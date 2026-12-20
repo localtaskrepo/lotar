@@ -615,6 +615,104 @@ fn env_layer_keys(snapshot: &crate::config::env_overrides::EnvOverrideSnapshot) 
     LayerKeys::from_fields(snapshot.applied_fields().iter().copied())
 }
 
+/// How a layer's field replaces the value below it (DEV-1211): one rule per
+/// kind of field, so a new field is one name in a list, not a hand-written
+/// `if` in each merge. `$layer` is moved from field by field.
+macro_rules! take_fields {
+    // A global layer's value wins when the layer set the key (`LayerKeys`)
+    // or it differs from the built-in default (DEV-265).
+    (set_or_changed $target:ident <- $layer:ident, $keys:ident, $defaults:ident: $($field:ident),+ $(,)?) => {$(
+        if $keys.has(stringify!($field)) || $layer.$field != $defaults.$field {
+            $target.$field = $layer.$field;
+        }
+    )+};
+    // The same for list fields, comparing their values.
+    (set_or_changed_values $target:ident <- $layer:ident, $keys:ident, $defaults:ident: $($field:ident),+ $(,)?) => {$(
+        if $keys.has(stringify!($field)) || $layer.$field.values != $defaults.$field.values {
+            $target.$field = $layer.$field;
+        }
+    )+};
+    // An optional value wins when present; absence keeps the value below.
+    (present $target:ident <- $layer:ident: $($field:ident),+ $(,)?) => {$(
+        if $layer.$field.is_some() {
+            $target.$field = $layer.$field;
+        }
+    )+};
+    // A list or map wins whole when not empty.
+    (non_empty $target:ident <- $layer:ident: $($field:ident),+ $(,)?) => {$(
+        if !$layer.$field.is_empty() {
+            $target.$field = $layer.$field;
+        }
+    )+};
+    // A map merges per entry: the layer wins for the entries it names.
+    (extend $target:ident <- $layer:ident: $($field:ident),+ $(,)?) => {$(
+        $target.$field.extend($layer.$field);
+    )+};
+    // A project layer's `Some` wins (`ProjectConfig` fields are all optional).
+    (some $target:ident <- $layer:ident: $($field:ident),+ $(,)?) => {$(
+        if let Some(value) = $layer.$field {
+            $target.$field = value;
+        }
+    )+};
+    // A project layer's map merges per entry over the one below.
+    (some_extend $target:ident <- $layer:ident: $($field:ident),+ $(,)?) => {$(
+        if let Some(entries) = $layer.$field {
+            $target.$field.extend(entries);
+        }
+    )+};
+    // A project layer's text wins unless blank.
+    (some_non_blank $target:ident <- $layer:ident: $($field:ident),+ $(,)?) => {$(
+        if let Some(text) = $layer.$field
+            && !text.trim().is_empty()
+        {
+            $target.$field = text.into();
+        }
+    )+};
+    // A project layer's branch alias map wins whole unless empty, its tokens lowercased.
+    (some_lowercase_keys $target:ident <- $layer:ident: $($field:ident),+ $(,)?) => {$(
+        if let Some(map) = $layer.$field
+            && !map.is_empty()
+        {
+            $target.$field = map.into_iter().map(|(token, value)| (token.to_lowercase(), value)).collect();
+        }
+    )+};
+}
+
+/// The global-layer fields both [`merge_global_config_with`] and
+/// [`overlay_global_into_resolved_with`] merge the same way into a field of
+/// the same name. The fields whose target differs (`ui_*`, `sprints`,
+/// `agents`, `agent_worktree`, `auth_profiles`) each merge does itself.
+macro_rules! merge_global_layer {
+    ($target:ident <- $layer:ident, $keys:ident, $defaults:ident) => {
+        take_fields!(set_or_changed $target <- $layer, $keys, $defaults:
+            server_port, default_project, strict_members, auto_populate_members, auto_set_reporter,
+            auto_reciprocal_relationships, auto_link_mentions, auto_assign_on_status, auto_codeowners_assign,
+            auto_tags_from_path, auto_branch_infer_type, auto_branch_infer_status, auto_branch_infer_priority,
+            auto_identity, auto_identity_git, default_priority, default_status, ui_custom_fields_from,
+            attachments_dir, attachments_max_upload_mb, sync_reports_dir, sync_write_reports,
+            agent_context_enabled, agent_context_extension, agent_memory_gate, agent_disk_gate, agent_stall,
+            agent_provider_gate, agent_provider_health, agent_anomaly, agent_planner, agent_job_history,
+            scan_signal_words, scan_strip_attributes, scan_enable_ticket_words, scan_enable_mentions,
+        );
+        take_fields!(set_or_changed_values $target <- $layer, $keys, $defaults: issue_states, issue_types, issue_priorities, tags, custom_fields);
+        // issue.done_states is presence-based: an explicit override wins even
+        // when it equals the base value, and absence keeps the base setting.
+        take_fields!(present $target <- $layer:
+            issue_done_states, default_assignee, default_reporter, server_public_url, scan_ticket_patterns,
+            agent_logs_dir, agent_instructions, agent_merge,
+        );
+        take_fields!(non_empty $target <- $layer: default_tags, members, branch_type_aliases, branch_status_aliases, branch_priority_aliases);
+        // Tag and field properties, prices, providers, model names and
+        // remotes merge per entry.
+        take_fields!(extend $target <- $layer: tag_properties, custom_field_properties, agent_model_prices, agent_providers, agent_models, remotes);
+        // `agent.hosts` comes from the user's own layers; set empty, it clears them.
+        if $keys.has("agent_hosts") || !$layer.agent_hosts.is_empty() {
+            $target.agent_hosts = $layer.agent_hosts;
+        }
+        merge_agent_worktree(&mut $target.agent_worktree, $layer.agent_worktree, $keys);
+    };
+}
+
 /// Merge a lower-precedence-aware layer: a field is taken from
 /// `override_config` when it differs from the built-in default.
 pub fn merge_global_config(base: &mut GlobalConfig, override_config: GlobalConfig) {
@@ -624,220 +722,12 @@ pub fn merge_global_config(base: &mut GlobalConfig, override_config: GlobalConfi
 /// Like [`merge_global_config`], but a field the layer explicitly set
 /// (listed in `keys`) wins even when it equals the built-in default
 /// (DEV-265: `LOTAR_AUTO_SET_REPORTER=true` over a global `false`).
-pub fn merge_global_config_with(base: &mut GlobalConfig, override_config: GlobalConfig, keys: &LayerKeys) {
+pub fn merge_global_config_with(base: &mut GlobalConfig, layer: GlobalConfig, keys: &LayerKeys) {
     let defaults = GlobalConfig::default();
-
-    if keys.has("server_port") || override_config.server_port != defaults.server_port {
-        base.server_port = override_config.server_port;
-    }
-    if keys.has("default_project") || override_config.default_project != defaults.default_project {
-        base.default_project = override_config.default_project;
-    }
-
-    // For configurable fields, we do full replacement if they differ
-    if keys.has("issue_states") || override_config.issue_states.values != defaults.issue_states.values {
-        base.issue_states = override_config.issue_states;
-    }
-    // issue.done_states is presence-based: an explicit override wins even
-    // when it equals the base value, and absence keeps the base setting.
-    if override_config.issue_done_states.is_some() {
-        base.issue_done_states = override_config.issue_done_states;
-    }
-    if keys.has("issue_types") || override_config.issue_types.values != defaults.issue_types.values {
-        base.issue_types = override_config.issue_types;
-    }
-    if keys.has("issue_priorities") || override_config.issue_priorities.values != defaults.issue_priorities.values {
-        base.issue_priorities = override_config.issue_priorities;
-    }
-    if keys.has("tags") || override_config.tags.values != defaults.tags.values {
-        base.tags = override_config.tags;
-    }
-    // Tag properties merge per tag: a later layer wins for the tags it names.
-    base.tag_properties.extend(override_config.tag_properties);
-
-    // Optional fields
-    if override_config.default_assignee.is_some() {
-        base.default_assignee = override_config.default_assignee;
-    }
-    if override_config.default_reporter.is_some() {
-        base.default_reporter = override_config.default_reporter;
-    }
-    if !override_config.default_tags.is_empty() {
-        base.default_tags = override_config.default_tags;
-    }
-    if !override_config.members.is_empty() {
-        base.members = override_config.members;
-    }
-    if keys.has("strict_members") || override_config.strict_members != defaults.strict_members {
-        base.strict_members = override_config.strict_members;
-    }
-    if keys.has("auto_populate_members") || override_config.auto_populate_members != defaults.auto_populate_members {
-        base.auto_populate_members = override_config.auto_populate_members;
-    }
-    if keys.has("auto_set_reporter") || override_config.auto_set_reporter != defaults.auto_set_reporter {
-        base.auto_set_reporter = override_config.auto_set_reporter;
-    }
-    if keys.has("auto_reciprocal_relationships") || override_config.auto_reciprocal_relationships != defaults.auto_reciprocal_relationships {
-        base.auto_reciprocal_relationships = override_config.auto_reciprocal_relationships;
-    }
-    if keys.has("auto_link_mentions") || override_config.auto_link_mentions != defaults.auto_link_mentions {
-        base.auto_link_mentions = override_config.auto_link_mentions;
-    }
-    if keys.has("auto_assign_on_status") || override_config.auto_assign_on_status != defaults.auto_assign_on_status {
-        base.auto_assign_on_status = override_config.auto_assign_on_status;
-    }
-    if keys.has("auto_codeowners_assign") || override_config.auto_codeowners_assign != defaults.auto_codeowners_assign {
-        base.auto_codeowners_assign = override_config.auto_codeowners_assign;
-    }
-    if keys.has("auto_tags_from_path") || override_config.auto_tags_from_path != defaults.auto_tags_from_path {
-        base.auto_tags_from_path = override_config.auto_tags_from_path;
-    }
-    if keys.has("auto_branch_infer_type") || override_config.auto_branch_infer_type != defaults.auto_branch_infer_type {
-        base.auto_branch_infer_type = override_config.auto_branch_infer_type;
-    }
-    if keys.has("auto_branch_infer_status") || override_config.auto_branch_infer_status != defaults.auto_branch_infer_status {
-        base.auto_branch_infer_status = override_config.auto_branch_infer_status;
-    }
-    if keys.has("auto_branch_infer_priority") || override_config.auto_branch_infer_priority != defaults.auto_branch_infer_priority {
-        base.auto_branch_infer_priority = override_config.auto_branch_infer_priority;
-    }
-    if keys.has("default_priority") || override_config.default_priority != defaults.default_priority {
-        base.default_priority = override_config.default_priority;
-    }
-    if keys.has("default_status") || override_config.default_status != defaults.default_status {
-        base.default_status = override_config.default_status;
-    }
-    if keys.has("custom_fields") || override_config.custom_fields.values != defaults.custom_fields.values {
-        base.custom_fields = override_config.custom_fields;
-    }
-    // Field properties merge per field: a later layer wins for the fields it names.
-    base.custom_field_properties.extend(override_config.custom_field_properties);
-    if keys.has("ui_custom_fields_from") || override_config.ui_custom_fields_from != defaults.ui_custom_fields_from {
-        base.ui_custom_fields_from = override_config.ui_custom_fields_from;
-    }
-
-    if keys.has("attachments_dir") || override_config.attachments_dir != defaults.attachments_dir {
-        base.attachments_dir = override_config.attachments_dir;
-    }
-    if keys.has("attachments_max_upload_mb") || override_config.attachments_max_upload_mb != defaults.attachments_max_upload_mb {
-        base.attachments_max_upload_mb = override_config.attachments_max_upload_mb;
-    }
-    if keys.has("sync_reports_dir") || override_config.sync_reports_dir != defaults.sync_reports_dir {
-        base.sync_reports_dir = override_config.sync_reports_dir;
-    }
-    if keys.has("sync_write_reports") || override_config.sync_write_reports != defaults.sync_write_reports {
-        base.sync_write_reports = override_config.sync_write_reports;
-    }
-    if keys.has("agent_context_enabled") || override_config.agent_context_enabled != defaults.agent_context_enabled {
-        base.agent_context_enabled = override_config.agent_context_enabled;
-    }
-    if keys.has("agent_context_extension") || override_config.agent_context_extension != defaults.agent_context_extension {
-        base.agent_context_extension = override_config.agent_context_extension;
-    }
-    if override_config.agent_logs_dir.is_some() {
-        base.agent_logs_dir = override_config.agent_logs_dir;
-    }
-    if override_config.ui_theme.is_some() {
-        base.ui_theme = override_config.ui_theme;
-    }
-    if override_config.ui_name.is_some() {
-        base.ui_name = override_config.ui_name;
-    }
-    if override_config.ui_logo.is_some() {
-        base.ui_logo = override_config.ui_logo;
-    }
-    if override_config.ui_logo_dark.is_some() {
-        base.ui_logo_dark = override_config.ui_logo_dark;
-    }
-    if override_config.ui_icon.is_some() {
-        base.ui_icon = override_config.ui_icon;
-    }
-    if override_config.ui_theme_file.is_some() {
-        base.ui_theme_file = override_config.ui_theme_file;
-    }
-    if override_config.server_public_url.is_some() {
-        base.server_public_url = override_config.server_public_url;
-    }
-    if override_config.agent_instructions.is_some() {
-        base.agent_instructions = override_config.agent_instructions;
-    }
-    if !override_config.agents.is_empty() {
-        base.agents.extend(override_config.agents);
-    }
-    merge_agent_worktree(&mut base.agent_worktree, override_config.agent_worktree, keys);
-    if override_config.agent_merge.is_some() {
-        base.agent_merge = override_config.agent_merge;
-    }
-    if keys.has("agent_memory_gate") || override_config.agent_memory_gate != defaults.agent_memory_gate {
-        base.agent_memory_gate = override_config.agent_memory_gate;
-    }
-    if keys.has("agent_disk_gate") || override_config.agent_disk_gate != defaults.agent_disk_gate {
-        base.agent_disk_gate = override_config.agent_disk_gate;
-    }
-    if keys.has("agent_stall") || override_config.agent_stall != defaults.agent_stall {
-        base.agent_stall = override_config.agent_stall;
-    }
-    if keys.has("agent_provider_gate") || override_config.agent_provider_gate != defaults.agent_provider_gate {
-        base.agent_provider_gate = override_config.agent_provider_gate;
-    }
-    if keys.has("agent_provider_health") || override_config.agent_provider_health != defaults.agent_provider_health {
-        base.agent_provider_health = override_config.agent_provider_health;
-    }
-    if keys.has("agent_anomaly") || override_config.agent_anomaly != defaults.agent_anomaly {
-        base.agent_anomaly = override_config.agent_anomaly;
-    }
-    if keys.has("agent_planner") || override_config.agent_planner != defaults.agent_planner {
-        base.agent_planner = override_config.agent_planner;
-    }
-    if keys.has("agent_job_history") || override_config.agent_job_history != defaults.agent_job_history {
-        base.agent_job_history = override_config.agent_job_history;
-    }
-    base.agent_model_prices.extend(override_config.agent_model_prices);
-    base.agent_providers.extend(override_config.agent_providers);
-    base.agent_models.extend(override_config.agent_models);
-    if keys.has("agent_hosts") || !override_config.agent_hosts.is_empty() {
-        base.agent_hosts = override_config.agent_hosts;
-    }
-    if keys.has("scan_signal_words") || override_config.scan_signal_words != defaults.scan_signal_words {
-        base.scan_signal_words = override_config.scan_signal_words;
-    }
-    if keys.has("scan_strip_attributes") || override_config.scan_strip_attributes != defaults.scan_strip_attributes {
-        base.scan_strip_attributes = override_config.scan_strip_attributes;
-    }
-    if override_config.scan_ticket_patterns.is_some() {
-        base.scan_ticket_patterns = override_config.scan_ticket_patterns;
-    }
-    if keys.has("scan_enable_ticket_words") || override_config.scan_enable_ticket_words != defaults.scan_enable_ticket_words {
-        base.scan_enable_ticket_words = override_config.scan_enable_ticket_words;
-    }
-    if keys.has("scan_enable_mentions") || override_config.scan_enable_mentions != defaults.scan_enable_mentions {
-        base.scan_enable_mentions = override_config.scan_enable_mentions;
-    }
-    if keys.has("sprints") || override_config.sprints != defaults.sprints {
-        base.sprints = override_config.sprints;
-    }
-    if !override_config.branch_type_aliases.is_empty() {
-        base.branch_type_aliases = override_config.branch_type_aliases;
-    }
-    if !override_config.branch_status_aliases.is_empty() {
-        base.branch_status_aliases = override_config.branch_status_aliases;
-    }
-    if !override_config.branch_priority_aliases.is_empty() {
-        base.branch_priority_aliases = override_config.branch_priority_aliases;
-    }
-    if keys.has("auto_identity") || override_config.auto_identity != defaults.auto_identity {
-        base.auto_identity = override_config.auto_identity;
-    }
-    if keys.has("auto_identity_git") || override_config.auto_identity_git != defaults.auto_identity_git {
-        base.auto_identity_git = override_config.auto_identity_git;
-    }
-
-    if !override_config.remotes.is_empty() {
-        base.remotes.extend(override_config.remotes);
-    }
-    if !override_config.auth_profiles.is_empty() {
-        base.auth_profiles.extend(override_config.auth_profiles);
-    }
+    take_fields!(present base <- layer: ui_theme, ui_name, ui_logo, ui_logo_dark, ui_icon, ui_theme_file);
+    take_fields!(set_or_changed base <- layer, keys, defaults: sprints);
+    take_fields!(extend base <- layer: agents, auth_profiles);
+    merge_global_layer!(base <- layer, keys, defaults);
 }
 
 /// Overlay fields from a GlobalConfig onto a ResolvedConfig using the same
@@ -849,214 +739,27 @@ pub fn overlay_global_into_resolved(resolved: &mut ResolvedConfig, override_conf
 
 /// [`overlay_global_into_resolved`] with explicitly set keys winning by
 /// presence (see [`merge_global_config_with`]).
-pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, override_config: GlobalConfig, keys: &LayerKeys) {
+pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, layer: GlobalConfig, keys: &LayerKeys) {
     let defaults = GlobalConfig::default();
-
-    if keys.has("server_port") || override_config.server_port != defaults.server_port {
-        resolved.server_port = override_config.server_port;
+    let ui = &mut resolved.ui;
+    let ui_layer = crate::config::types::UiSettings {
+        theme: layer.ui_theme,
+        name: layer.ui_name,
+        logo: layer.ui_logo,
+        logo_dark: layer.ui_logo_dark,
+        icon: layer.ui_icon,
+        theme_file: layer.ui_theme_file,
+    };
+    take_fields!(present ui <- ui_layer: theme, name, logo, logo_dark, icon, theme_file);
+    if keys.has("sprints") || layer.sprints != defaults.sprints {
+        resolved.sprint_defaults = layer.sprints.defaults;
+        resolved.sprint_notifications = layer.sprints.notifications;
     }
-    if keys.has("default_project") || override_config.default_project != defaults.default_project {
-        resolved.default_project = override_config.default_project;
-    }
-
-    if keys.has("issue_states") || override_config.issue_states.values != defaults.issue_states.values {
-        resolved.issue_states = override_config.issue_states;
-    }
-    // Presence-based optional override (see merge_global_config).
-    if override_config.issue_done_states.is_some() {
-        resolved.issue_done_states = override_config.issue_done_states;
-    }
-    if keys.has("issue_types") || override_config.issue_types.values != defaults.issue_types.values {
-        resolved.issue_types = override_config.issue_types;
-    }
-    if keys.has("issue_priorities") || override_config.issue_priorities.values != defaults.issue_priorities.values {
-        resolved.issue_priorities = override_config.issue_priorities;
-    }
-    if keys.has("tags") || override_config.tags.values != defaults.tags.values {
-        resolved.tags = override_config.tags;
-    }
-    resolved.tag_properties.extend(override_config.tag_properties);
-
-    if override_config.default_assignee.is_some() {
-        resolved.default_assignee = override_config.default_assignee;
-    }
-    if override_config.default_reporter.is_some() {
-        resolved.default_reporter = override_config.default_reporter;
-    }
-    if !override_config.default_tags.is_empty() {
-        resolved.default_tags = override_config.default_tags;
-    }
-    if !override_config.members.is_empty() {
-        resolved.members = override_config.members;
-    }
-    if keys.has("strict_members") || override_config.strict_members != defaults.strict_members {
-        resolved.strict_members = override_config.strict_members;
-    }
-    if keys.has("auto_populate_members") || override_config.auto_populate_members != defaults.auto_populate_members {
-        resolved.auto_populate_members = override_config.auto_populate_members;
-    }
-    if keys.has("auto_set_reporter") || override_config.auto_set_reporter != defaults.auto_set_reporter {
-        resolved.auto_set_reporter = override_config.auto_set_reporter;
-    }
-    if keys.has("auto_reciprocal_relationships") || override_config.auto_reciprocal_relationships != defaults.auto_reciprocal_relationships {
-        resolved.auto_reciprocal_relationships = override_config.auto_reciprocal_relationships;
-    }
-    if keys.has("auto_link_mentions") || override_config.auto_link_mentions != defaults.auto_link_mentions {
-        resolved.auto_link_mentions = override_config.auto_link_mentions;
-    }
-    if keys.has("auto_assign_on_status") || override_config.auto_assign_on_status != defaults.auto_assign_on_status {
-        resolved.auto_assign_on_status = override_config.auto_assign_on_status;
-    }
-    if keys.has("auto_codeowners_assign") || override_config.auto_codeowners_assign != defaults.auto_codeowners_assign {
-        resolved.auto_codeowners_assign = override_config.auto_codeowners_assign;
-    }
-    if keys.has("auto_tags_from_path") || override_config.auto_tags_from_path != defaults.auto_tags_from_path {
-        resolved.auto_tags_from_path = override_config.auto_tags_from_path;
-    }
-    if keys.has("auto_branch_infer_type") || override_config.auto_branch_infer_type != defaults.auto_branch_infer_type {
-        resolved.auto_branch_infer_type = override_config.auto_branch_infer_type;
-    }
-    if keys.has("auto_branch_infer_status") || override_config.auto_branch_infer_status != defaults.auto_branch_infer_status {
-        resolved.auto_branch_infer_status = override_config.auto_branch_infer_status;
-    }
-    if keys.has("auto_branch_infer_priority") || override_config.auto_branch_infer_priority != defaults.auto_branch_infer_priority {
-        resolved.auto_branch_infer_priority = override_config.auto_branch_infer_priority;
-    }
-    if keys.has("default_priority") || override_config.default_priority != defaults.default_priority {
-        resolved.default_priority = override_config.default_priority;
-    }
-    if keys.has("default_status") || override_config.default_status != defaults.default_status {
-        resolved.default_status = override_config.default_status;
-    }
-    if keys.has("custom_fields") || override_config.custom_fields.values != defaults.custom_fields.values {
-        resolved.custom_fields = override_config.custom_fields;
-    }
-    resolved.custom_field_properties.extend(override_config.custom_field_properties);
-    if keys.has("ui_custom_fields_from") || override_config.ui_custom_fields_from != defaults.ui_custom_fields_from {
-        resolved.ui_custom_fields_from = override_config.ui_custom_fields_from;
-    }
-
-    if keys.has("attachments_dir") || override_config.attachments_dir != defaults.attachments_dir {
-        resolved.attachments_dir = override_config.attachments_dir;
-    }
-    if keys.has("attachments_max_upload_mb") || override_config.attachments_max_upload_mb != defaults.attachments_max_upload_mb {
-        resolved.attachments_max_upload_mb = override_config.attachments_max_upload_mb;
-    }
-    if keys.has("sync_reports_dir") || override_config.sync_reports_dir != defaults.sync_reports_dir {
-        resolved.sync_reports_dir = override_config.sync_reports_dir;
-    }
-    if keys.has("sync_write_reports") || override_config.sync_write_reports != defaults.sync_write_reports {
-        resolved.sync_write_reports = override_config.sync_write_reports;
-    }
-    if keys.has("agent_context_enabled") || override_config.agent_context_enabled != defaults.agent_context_enabled {
-        resolved.agent_context_enabled = override_config.agent_context_enabled;
-    }
-    if keys.has("agent_context_extension") || override_config.agent_context_extension != defaults.agent_context_extension {
-        resolved.agent_context_extension = override_config.agent_context_extension;
-    }
-    if override_config.agent_logs_dir.is_some() {
-        resolved.agent_logs_dir = override_config.agent_logs_dir;
-    }
-    if override_config.ui_theme.is_some() {
-        resolved.ui.theme = override_config.ui_theme;
-    }
-    if override_config.ui_name.is_some() {
-        resolved.ui.name = override_config.ui_name;
-    }
-    if override_config.ui_logo.is_some() {
-        resolved.ui.logo = override_config.ui_logo;
-    }
-    if override_config.ui_logo_dark.is_some() {
-        resolved.ui.logo_dark = override_config.ui_logo_dark;
-    }
-    if override_config.ui_icon.is_some() {
-        resolved.ui.icon = override_config.ui_icon;
-    }
-    if override_config.ui_theme_file.is_some() {
-        resolved.ui.theme_file = override_config.ui_theme_file;
-    }
-    if override_config.server_public_url.is_some() {
-        resolved.server_public_url = override_config.server_public_url;
-    }
-    if override_config.agent_instructions.is_some() {
-        resolved.agent_instructions = override_config.agent_instructions;
-    }
-    if !override_config.agents.is_empty() {
-        resolved.agent_profiles_written.extend(override_config.agents.into_iter().map(|(k, v)| (k, v.to_detail())));
+    if !layer.agents.is_empty() {
+        resolved.agent_profiles_written.extend(layer.agents.iter().map(|(name, profile)| (name.clone(), profile.to_detail())));
         resolved.agent_profiles = crate::config::types::resolve_agent_profiles(&resolved.agent_profiles_written);
     }
-    merge_agent_worktree(&mut resolved.agent_worktree, override_config.agent_worktree, keys);
-    if override_config.agent_merge.is_some() {
-        resolved.agent_merge = override_config.agent_merge;
-    }
-    if keys.has("agent_memory_gate") || override_config.agent_memory_gate != defaults.agent_memory_gate {
-        resolved.agent_memory_gate = override_config.agent_memory_gate;
-    }
-    if keys.has("agent_disk_gate") || override_config.agent_disk_gate != defaults.agent_disk_gate {
-        resolved.agent_disk_gate = override_config.agent_disk_gate;
-    }
-    if keys.has("agent_stall") || override_config.agent_stall != defaults.agent_stall {
-        resolved.agent_stall = override_config.agent_stall;
-    }
-    if keys.has("agent_provider_gate") || override_config.agent_provider_gate != defaults.agent_provider_gate {
-        resolved.agent_provider_gate = override_config.agent_provider_gate;
-    }
-    if keys.has("agent_provider_health") || override_config.agent_provider_health != defaults.agent_provider_health {
-        resolved.agent_provider_health = override_config.agent_provider_health;
-    }
-    if keys.has("agent_anomaly") || override_config.agent_anomaly != defaults.agent_anomaly {
-        resolved.agent_anomaly = override_config.agent_anomaly;
-    }
-    if keys.has("agent_planner") || override_config.agent_planner != defaults.agent_planner {
-        resolved.agent_planner = override_config.agent_planner;
-    }
-    if keys.has("agent_job_history") || override_config.agent_job_history != defaults.agent_job_history {
-        resolved.agent_job_history = override_config.agent_job_history;
-    }
-    resolved.agent_model_prices.extend(override_config.agent_model_prices);
-    resolved.agent_providers.extend(override_config.agent_providers);
-    resolved.agent_models.extend(override_config.agent_models);
-    if keys.has("agent_hosts") || !override_config.agent_hosts.is_empty() {
-        resolved.agent_hosts = override_config.agent_hosts;
-    }
-    if keys.has("scan_signal_words") || override_config.scan_signal_words != defaults.scan_signal_words {
-        resolved.scan_signal_words = override_config.scan_signal_words;
-    }
-    if keys.has("scan_strip_attributes") || override_config.scan_strip_attributes != defaults.scan_strip_attributes {
-        resolved.scan_strip_attributes = override_config.scan_strip_attributes;
-    }
-    if override_config.scan_ticket_patterns.is_some() {
-        resolved.scan_ticket_patterns = override_config.scan_ticket_patterns;
-    }
-    if keys.has("scan_enable_ticket_words") || override_config.scan_enable_ticket_words != defaults.scan_enable_ticket_words {
-        resolved.scan_enable_ticket_words = override_config.scan_enable_ticket_words;
-    }
-    if keys.has("scan_enable_mentions") || override_config.scan_enable_mentions != defaults.scan_enable_mentions {
-        resolved.scan_enable_mentions = override_config.scan_enable_mentions;
-    }
-    if keys.has("sprints") || override_config.sprints != defaults.sprints {
-        resolved.sprint_defaults = override_config.sprints.defaults;
-        resolved.sprint_notifications = override_config.sprints.notifications;
-    }
-    if !override_config.branch_type_aliases.is_empty() {
-        resolved.branch_type_aliases = override_config.branch_type_aliases;
-    }
-    if !override_config.branch_status_aliases.is_empty() {
-        resolved.branch_status_aliases = override_config.branch_status_aliases;
-    }
-    if !override_config.branch_priority_aliases.is_empty() {
-        resolved.branch_priority_aliases = override_config.branch_priority_aliases;
-    }
-    if keys.has("auto_identity") || override_config.auto_identity != defaults.auto_identity {
-        resolved.auto_identity = override_config.auto_identity;
-    }
-    if keys.has("auto_identity_git") || override_config.auto_identity_git != defaults.auto_identity_git {
-        resolved.auto_identity_git = override_config.auto_identity_git;
-    }
-
-    if !override_config.remotes.is_empty() {
-        resolved.remotes.extend(override_config.remotes);
-    }
+    merge_global_layer!(resolved <- layer, keys, defaults);
 }
 
 /// Get project-specific configuration by merging with global config
@@ -1116,175 +819,37 @@ pub fn get_project_config(_resolved_config: &ResolvedConfig, project_name: &str,
     Ok(resolved)
 }
 
-fn apply_project_config_overrides(resolved: &mut ResolvedConfig, project_config: ProjectConfig) {
-    if let Some(states) = project_config.issue_states {
-        resolved.issue_states = states;
-    }
+fn apply_project_config_overrides(resolved: &mut ResolvedConfig, project: ProjectConfig) {
+    take_fields!(some resolved <- project:
+        issue_states, issue_types, issue_priorities, tags, default_tags, members, strict_members,
+        auto_populate_members, auto_set_reporter, auto_reciprocal_relationships, auto_link_mentions,
+        auto_assign_on_status, auto_codeowners_assign, auto_tags_from_path, auto_branch_infer_type,
+        auto_branch_infer_status, auto_branch_infer_priority, auto_identity, auto_identity_git, default_priority,
+        custom_fields, ui_custom_fields_from, attachments_dir, attachments_max_upload_mb, scan_signal_words,
+        scan_enable_ticket_words, scan_enable_mentions, scan_strip_attributes, sync_write_reports, agent_context_enabled,
+    );
     // An omitted project issue.done_states inherits the effective explicit
     // global list; Some(...) overrides it, including an explicit pin that
     // happens to equal the global value.
-    if let Some(done_states) = project_config.issue_done_states {
-        resolved.issue_done_states = Some(done_states);
-    }
-    if let Some(types) = project_config.issue_types {
-        resolved.issue_types = types;
-    }
-    if let Some(priorities) = project_config.issue_priorities {
-        resolved.issue_priorities = priorities;
-    }
-    if let Some(tags) = project_config.tags {
-        resolved.tags = tags;
-    }
-    if let Some(properties) = project_config.tag_properties {
-        resolved.tag_properties.extend(properties);
-    }
-    if let Some(default_tags) = project_config.default_tags {
-        resolved.default_tags = default_tags;
-    }
-    if let Some(assignee) = project_config.default_assignee {
-        resolved.default_assignee = Some(assignee);
-    }
-    if let Some(reporter) = project_config.default_reporter {
-        resolved.default_reporter = Some(reporter);
-    }
-    if let Some(members) = project_config.members {
-        resolved.members = members;
-    }
+    take_fields!(present resolved <- project:
+        issue_done_states, default_assignee, default_reporter, default_status, scan_ticket_patterns, agent_instructions, agent_merge,
+    );
+    take_fields!(some_extend resolved <- project: tag_properties, custom_field_properties);
+    take_fields!(some_non_blank resolved <- project: sync_reports_dir, agent_context_extension, agent_logs_dir);
+    take_fields!(some_lowercase_keys resolved <- project: branch_type_aliases, branch_status_aliases, branch_priority_aliases);
+    take_fields!(extend resolved <- project: remotes);
     // Never inherit review authority, and fail closed for invalid programmatic overrides.
     resolved.review_reviewers =
-        project_config.review_reviewers.as_deref().and_then(|values| crate::config::types::normalize_review_reviewers(values).ok()).unwrap_or_default();
-    if let Some(strict_members) = project_config.strict_members {
-        resolved.strict_members = strict_members;
-    }
-    if let Some(auto_populate) = project_config.auto_populate_members {
-        resolved.auto_populate_members = auto_populate;
-    }
-    if let Some(auto) = project_config.auto_set_reporter {
-        resolved.auto_set_reporter = auto;
-    }
-    if let Some(auto) = project_config.auto_reciprocal_relationships {
-        resolved.auto_reciprocal_relationships = auto;
-    }
-    if let Some(auto) = project_config.auto_link_mentions {
-        resolved.auto_link_mentions = auto;
-    }
-    if let Some(auto) = project_config.auto_assign_on_status {
-        resolved.auto_assign_on_status = auto;
-    }
-    if let Some(auto) = project_config.auto_codeowners_assign {
-        resolved.auto_codeowners_assign = auto;
-    }
-    if let Some(auto) = project_config.auto_tags_from_path {
-        resolved.auto_tags_from_path = auto;
-    }
-    if let Some(auto) = project_config.auto_branch_infer_type {
-        resolved.auto_branch_infer_type = auto;
-    }
-    if let Some(auto) = project_config.auto_branch_infer_status {
-        resolved.auto_branch_infer_status = auto;
-    }
-    if let Some(auto) = project_config.auto_branch_infer_priority {
-        resolved.auto_branch_infer_priority = auto;
-    }
-    if let Some(auto) = project_config.auto_identity {
-        resolved.auto_identity = auto;
-    }
-    if let Some(auto) = project_config.auto_identity_git {
-        resolved.auto_identity_git = auto;
-    }
-    if let Some(priority) = project_config.default_priority {
-        resolved.default_priority = priority;
-    }
-    if let Some(status) = project_config.default_status {
-        resolved.default_status = Some(status);
-    }
-    if let Some(custom_fields) = project_config.custom_fields {
-        resolved.custom_fields = custom_fields;
-    }
-    if let Some(properties) = project_config.custom_field_properties {
-        resolved.custom_field_properties.extend(properties);
-    }
-    if let Some(from) = project_config.ui_custom_fields_from {
-        resolved.ui_custom_fields_from = from;
-    }
-    if let Some(attachments_dir) = project_config.attachments_dir {
-        resolved.attachments_dir = attachments_dir;
-    }
-    if let Some(max_mb) = project_config.attachments_max_upload_mb {
-        resolved.attachments_max_upload_mb = max_mb;
-    }
-    if let Some(scan_words) = project_config.scan_signal_words {
-        resolved.scan_signal_words = scan_words;
-    }
-    if let Some(patterns) = project_config.scan_ticket_patterns {
-        resolved.scan_ticket_patterns = Some(patterns);
-    }
-    if let Some(enable) = project_config.scan_enable_ticket_words {
-        resolved.scan_enable_ticket_words = enable;
-    }
-    if let Some(enable) = project_config.scan_enable_mentions {
-        resolved.scan_enable_mentions = enable;
-    }
-    // project-level scan.strip_attributes override
-    if let Some(strip) = project_config.scan_strip_attributes {
-        resolved.scan_strip_attributes = strip;
-    }
-    if let Some(dir) = project_config.sync_reports_dir
-        && !dir.trim().is_empty()
-    {
-        resolved.sync_reports_dir = dir;
-    }
-    if let Some(enabled) = project_config.sync_write_reports {
-        resolved.sync_write_reports = enabled;
-    }
-    if let Some(enabled) = project_config.agent_context_enabled {
-        resolved.agent_context_enabled = enabled;
-    }
-    if let Some(ext) = project_config.agent_context_extension
-        && !ext.trim().is_empty()
-    {
-        resolved.agent_context_extension = ext;
-    }
-    if let Some(dir) = project_config.agent_logs_dir
-        && !dir.trim().is_empty()
-    {
-        resolved.agent_logs_dir = Some(dir);
-    }
-    if let Some(instructions) = project_config.agent_instructions {
-        resolved.agent_instructions = Some(instructions);
-    }
-    if let Some(profiles) = project_config.agents {
+        project.review_reviewers.as_deref().and_then(|values| crate::config::types::normalize_review_reviewers(values).ok()).unwrap_or_default();
+    if let Some(profiles) = project.agents {
         for (name, profile) in profiles {
             resolved.agent_profiles_written.insert(name, profile.to_detail());
         }
         resolved.agent_profiles = crate::config::types::resolve_agent_profiles(&resolved.agent_profiles_written);
     }
-    if let Some(worktree) = project_config.agent_worktree {
+    if let Some(worktree) = project.agent_worktree {
         apply_agent_worktree_override(&mut resolved.agent_worktree, worktree);
     }
-    if let Some(merge) = project_config.agent_merge {
-        resolved.agent_merge = Some(merge);
-    }
-    // Overlay project-level branch alias maps (if provided)
-    if let Some(m) = project_config.branch_type_aliases
-        && !m.is_empty()
-    {
-        resolved.branch_type_aliases = m.into_iter().map(|(k, v)| (k.to_lowercase(), v)).collect();
-    }
-    if let Some(m) = project_config.branch_status_aliases
-        && !m.is_empty()
-    {
-        resolved.branch_status_aliases = m.into_iter().map(|(k, v)| (k.to_lowercase(), v)).collect();
-    }
-    if let Some(m) = project_config.branch_priority_aliases
-        && !m.is_empty()
-    {
-        resolved.branch_priority_aliases = m.into_iter().map(|(k, v)| (k.to_lowercase(), v)).collect();
-    }
-    if !project_config.remotes.is_empty() {
-        resolved.remotes.extend(project_config.remotes);
-    }
-    // Smart toggles for branch/codeowners remain global/home/env scoped for now.
 }
 
 /// `agent.worktree` merges key by key (DEV-905): a layer's section keeps
@@ -1293,63 +858,34 @@ fn apply_project_config_overrides(resolved: &mut ResolvedConfig, project_config:
 fn merge_agent_worktree(base: &mut crate::config::types::AgentWorktreeConfig, layer: crate::config::types::AgentWorktreeConfig, keys: &LayerKeys) {
     let defaults = crate::config::types::AgentWorktreeConfig::default();
     macro_rules! take {
-        ($field:ident) => {
+        ($($field:ident),+) => {$(
             if keys.has(concat!("agent_worktree_", stringify!($field))) || layer.$field != defaults.$field {
                 base.$field = layer.$field;
             }
-        };
+        )+};
     }
-    take!(enabled);
-    take!(dir);
-    take!(build_root);
-    take!(branch_prefix);
-    take!(max_parallel_jobs);
-    take!(cleanup_on_done);
-    take!(cleanup_on_failure);
-    take!(cleanup_on_cancel);
-    take!(cleanup_delete_branches);
-    take!(cleanup_ignored_files);
-    take!(cleanup_paths);
-    take!(waiting_run);
+    take!(
+        enabled,
+        dir,
+        build_root,
+        branch_prefix,
+        max_parallel_jobs,
+        cleanup_on_done,
+        cleanup_on_failure,
+        cleanup_on_cancel,
+        cleanup_delete_branches,
+        cleanup_ignored_files,
+        cleanup_paths,
+        waiting_run
+    );
 }
 
-fn apply_agent_worktree_override(target: &mut crate::config::types::AgentWorktreeConfig, override_config: crate::config::types::AgentWorktreeConfigOverride) {
-    if let Some(enabled) = override_config.enabled {
-        target.enabled = enabled;
-    }
-    if let Some(dir) = override_config.dir {
-        target.dir = Some(dir);
-    }
-    if let Some(build_root) = override_config.build_root {
-        target.build_root = Some(build_root);
-    }
-    if let Some(prefix) = override_config.branch_prefix {
-        target.branch_prefix = prefix;
-    }
-    if let Some(max_jobs) = override_config.max_parallel_jobs {
-        target.max_parallel_jobs = Some(max_jobs);
-    }
-    if let Some(cleanup_on_done) = override_config.cleanup_on_done {
-        target.cleanup_on_done = cleanup_on_done;
-    }
-    if let Some(cleanup_on_failure) = override_config.cleanup_on_failure {
-        target.cleanup_on_failure = cleanup_on_failure;
-    }
-    if let Some(cleanup_on_cancel) = override_config.cleanup_on_cancel {
-        target.cleanup_on_cancel = cleanup_on_cancel;
-    }
-    if let Some(cleanup_delete_branches) = override_config.cleanup_delete_branches {
-        target.cleanup_delete_branches = cleanup_delete_branches;
-    }
-    if let Some(cleanup_ignored_files) = override_config.cleanup_ignored_files {
-        target.cleanup_ignored_files = cleanup_ignored_files;
-    }
-    if let Some(cleanup_paths) = override_config.cleanup_paths {
-        target.cleanup_paths = cleanup_paths;
-    }
-    if let Some(waiting_run) = override_config.waiting_run {
-        target.waiting_run = waiting_run;
-    }
+fn apply_agent_worktree_override(target: &mut crate::config::types::AgentWorktreeConfig, layer: crate::config::types::AgentWorktreeConfigOverride) {
+    take_fields!(some target <- layer:
+        enabled, branch_prefix, cleanup_on_done, cleanup_on_failure, cleanup_on_cancel, cleanup_delete_branches,
+        cleanup_ignored_files, cleanup_paths, waiting_run,
+    );
+    take_fields!(present target <- layer: dir, build_root, max_parallel_jobs);
 }
 
 /// Invalidate the cached resolved configuration for a specific tasks_dir.
@@ -1443,3 +979,7 @@ impl ResolvedConfig {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "merge_golden_tests.rs"]
+mod merge_golden_tests;

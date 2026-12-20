@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:27:06.480165+00:00
-modified: 2026-12-20T09:11:50.039044+00:00
+modified: 2026-12-20T09:51:38.606534+00:00
 relationships:
   depends_on:
   - DEV-1206
@@ -22,6 +22,7 @@ relationships:
   - DEV-1496
   - DEV-1480
   - DEV-1219
+  - DEV-1209
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:26.387753+00:00
@@ -237,6 +238,36 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1216` onto `main` conflicts in `.github/instructions/backend.instructions.md`, `crates/lotar-lib/src/cli/handlers/agent.rs`, `crates/lotar-lib/tests/dev292_performance_test.rs`; lotar aborted the rebase, `agent/DEV-1216` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-20T09:51:27.047595+00:00
+  author: claude
+  text: |-
+    Merged into main and pushed (`d7f3d76ae..dde4994de`)
+
+    - **Conflicts resolved** in the rebase, keeping both sides:
+      - `backend.instructions.md`: the branch's `web_server/` path plus main's lotar-agent DTO line (DEV-1210)
+      - `dev292_performance_test.rs`: main's `common::cli`/`common::git` imports plus the branch's `GitHistory` import
+      - `cli/handlers/agent.rs` (deleted by the branch): main's DEV-1209 change ported into `lotar-agent/src/services/running_jobs.rs`, so `takes_ticket_changes` calls `crate::job_env::is_job_lifecycle`
+    - Main moved twice during the checks, so the branch was rebased 3 times. CI passed on each commit: runs `50606122434`, `50607265901` and `50608551026` (the last one is on the merged `1a4c0c03b`)
+    - `cargo check --workspace --all-targets` passed locally before the first push; `worktree.ts create` ok
+    - Pending `.tasks` changes were amended into the last commit. The merge changed no rules or config, so `lotar trust` wasn't needed
+    - No follow-up outside existing tickets: the `api_types.rs` split is DEV-1496
+  report:
+    commits:
+    - hash: 82932718b
+      what: module splits (rebased daf535611)
+    - hash: dde4994de
+      what: four unused REST routes removed (rebased 350cb21fd, with pending .tasks changes)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/50608551026 on 1a4c0c03b
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/50608551026 on 1a4c0c03b
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/50608551026 on 1a4c0c03b
+  job: job-20261220T091140.723Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f5a19a582b7d30ed476c4e0dd034091ffd6e58997a63be00137e75b12de79d3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae77d3c417e02da715d8f749b775f2c10685c27a07e71c5876dc59c1f6ea3a2de
@@ -272,6 +303,7 @@ description: |-
 tags:
 - backend
 - spare
+- live-pending
 history:
 - at: 2026-12-08T16:29:26.875075+00:00
   actor: claude
@@ -528,4 +560,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad45979a90bac3ce636bf85b16a9ab5928924c78df294c86c2a35cede06fd1931
+- at: 2026-12-20T09:51:27.208062+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1209"]}'
+- at: 2026-12-20T09:51:38.606534+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
 fix_provider: claude
