@@ -14,8 +14,12 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 use thread_api::T3Cli;
 
+#[cfg(feature = "machine")]
 pub mod host;
+#[cfg(feature = "machine")]
+mod host_threads;
 mod kept;
+mod local;
 mod resumed;
 mod state;
 pub mod thread_api;
@@ -192,7 +196,9 @@ pub(crate) fn shell_word(value: &str) -> String {
 /// `CLI_TIMEOUT`: job start and end and the queue worker wait on it (DEV-1197).
 pub(crate) fn t3_thread_show(cli: &T3Cli, thread: &str) -> Option<serde_json::Value> {
     crate::storage::safety::check_no_storage_lock("t3 thread show");
-    let limit = crate::services::agent_hosts::t3_limit(host::CLI_TIMEOUT);
+    let limit = crate::services::agent_env::t3_limit(local::CLI_TIMEOUT);
+    // A host job's thread is shown on its host.
+    #[cfg(feature = "machine")]
     if let Some(ssh) = host::thread_route(thread) {
         let shown = ssh.run_within(&format!("t3 thread show {} --json --messages 0", crate::services::agent_hosts::quote(thread)), limit).ok()?;
         let mut shown: serde_json::Value = serde_json::from_str(shown.trim()).ok()?;
@@ -208,7 +214,7 @@ pub(crate) fn t3_thread_show(cli: &T3Cli, thread: &str) -> Option<serde_json::Va
 /// T3's CLI as harnessmux's t3 agent runs it, with its arguments and
 /// environment, in the tasks directory's repository.
 pub(crate) fn t3_cli(tasks_dir: &std::path::Path) -> Option<T3Cli> {
-    let host::LocalT3 { program, args, env } = local_t3()?;
+    let local::LocalT3 { program, args, env } = local_t3()?;
     let cwd = resolve_repo_root(tasks_dir).unwrap_or_else(|| tasks_dir.to_path_buf());
     Some(T3Cli { program, args, env, cwd })
 }
@@ -330,11 +336,11 @@ pub(crate) fn running_t3_thread(tasks_dir: &std::path::Path, ticket_id: &str) ->
 
 /// This machine's `t3` CLI as harnessmux runs it: the agent table's program,
 /// the arguments before its subcommand, and its env.
-pub(crate) fn local_t3() -> Option<host::LocalT3> {
+pub(crate) fn local_t3() -> Option<local::LocalT3> {
     let table = crate::services::agent_runner::agent_table().ok()?;
     let spec = table.get("t3").ok()?;
     let (program, args) = block_on(spec.launch_command()).ok()?;
-    Some(host::LocalT3 { program, args, env: spec.env.clone().into_iter().collect() })
+    Some(local::LocalT3 { program, args, env: spec.env.clone().into_iter().collect() })
 }
 
 /// Whether a thread `t3 thread show` describes runs or waits for an answer.
@@ -401,7 +407,7 @@ pub(crate) fn settle_t3_thread(job_id: &str, ticket_id: &str, tasks_dir: &std::p
             return;
         }
     };
-    note(match settle_session(&record, agent.as_deref(), config, crate::services::agent_hosts::t3_limit(SETTLE_TIMEOUT)) {
+    note(match settle_session(&record, agent.as_deref(), config, crate::services::agent_env::t3_limit(SETTLE_TIMEOUT)) {
         Ok(link) => format!("Settled the T3 Code thread {link}"),
         Err(err) => format!("The T3 Code thread was not settled: {err}"),
     });
@@ -436,9 +442,14 @@ pub(crate) fn resolve_t3_effort(launch: &SessionLaunch<'_>, table: &harnessmux::
         let spec = table.get(launch.agent).map_err(|err| err.to_string())?;
         let (program, args) = block_on(spec.launch_command()).map_err(|err| err.to_string())?;
         let env = spec.env.iter().chain(&profile.env).map(|(key, value)| (key.clone(), value.clone())).collect();
-        let ssh = launch.hosted.map(|hosted| &hosted.ssh);
         let cli = T3Cli { program, args, env, cwd: launch.cwd.to_path_buf() };
-        thread_api::effort_option(&cli, ssh, provider, model)
+        thread_api::effort_option(
+            &cli,
+            #[cfg(feature = "machine")]
+            launch.hosted.map(|hosted| &hosted.ssh),
+            provider,
+            model,
+        )
     })();
     match option {
         Ok(Some(id)) => {
@@ -532,7 +543,7 @@ impl RunnerBackend for T3 {
         session.title = Some(title);
         let mut notes = Vec::new();
         // A new thread's Claude settings (DEV-618), in the worktree lotar made.
-        if new_thread && launch.hosted.is_none() && worktree_context_at(tasks_dir, launch.cwd).worktree_path.is_some() {
+        if new_thread && !launch.on_host() && worktree_context_at(tasks_dir, launch.cwd).worktree_path.is_some() {
             let providers = crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(tasks_dir));
             notes.extend(write_t3_claude_settings(&providers, launch.cwd, profile, session.provider.as_deref()));
         }
@@ -670,10 +681,12 @@ impl RunnerBackend for T3 {
         job_t3_cli(tasks_dir, ticket_id, agent).and_then(|cli| t3_thread_show(&cli, thread)).is_some_and(|shown| t3_thread_busy(&shown))
     }
 
+    #[cfg(feature = "machine")]
     fn stop_host_thread(&self, thread: &str, why: &str) -> Result<(), String> {
         thread_api::stop_thread(&T3Cli::routed(), thread, why)
     }
 
+    #[cfg(feature = "machine")]
     /// This machine's T3 Code, whose version the host's must match (DEV-901).
     fn host_check(&self) -> Option<Result<crate::services::agent_hosts::Check, String>> {
         Some(
@@ -683,10 +696,12 @@ impl RunnerBackend for T3 {
         )
     }
 
+    #[cfg(feature = "machine")]
     fn route_thread(&self, thread: &str, ssh: &crate::services::agent_hosts::Ssh) {
         host::route_thread(thread, ssh);
     }
 
+    #[cfg(feature = "machine")]
     fn route_saved(&self, tasks_dir: &std::path::Path, jobs: &[crate::services::agent_log_service::SavedJob]) {
         host::route_saved(tasks_dir, jobs);
     }

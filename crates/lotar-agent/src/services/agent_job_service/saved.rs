@@ -113,7 +113,7 @@ impl AgentJobRecord {
             effort: self.effort.clone(),
             usage: self.usage.clone(),
             question: self.question.clone(),
-            host: crate::services::agent_hosts::job_host(&self.id),
+            host: job_host(&self.id),
         }
     }
 

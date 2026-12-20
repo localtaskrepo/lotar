@@ -73,7 +73,7 @@ pub(super) fn pause_cause(job_id: &str, note: Option<&str>) -> Option<(PauseReas
 /// tool calls are its words, and a failed job that only talked about a rate
 /// limit fails.
 pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig) -> Option<(String, String)> {
-    let (request, unrouted, fallback_kept_off, ticket_id, runner, errors, session, cached_agy_usage) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+    let (request, unrouted, fallback_kept_off, ticket_id, runner, errors, session) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id)?;
         Some((
             state.request.clone()?,
@@ -83,7 +83,6 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
             state.record.runner.clone(),
             state.runner_errors.clone(),
             state.record.session_id.clone(),
-            state.antigravity_usage.clone(),
         ))
     })?;
     let now = Timestamp::now();
@@ -94,43 +93,15 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
     if limit.resets_at.is_none() {
         limit.resets_at = crate::services::usage_limit::reset_named_in(failure_texts(job_id, None).iter().map(String::as_str), now);
     }
-    // The only reading Codex and T3 Code give (DEV-862); a reset too far
-    // away to believe is left out, as the retry leaves it.
     let profile = resolve_profile(config, &request).unwrap_or_else(|_| AgentProfileDetail {
         runner: runner.clone(),
         provider: request.provider.clone(),
         model: request.model.clone(),
         ..AgentProfileDetail::default()
     });
-    let providers = crate::services::provider_registry::ProviderRegistry::of(config);
-    let mut source = crate::services::provider_usage::Source::of(&providers, &profile);
-    // An `agy` provider's third-party quota counts under its usage group: the
-    // job's model named it already, or the agent's reply says so.
-    let agy = providers.of_usage(&source.provider).filter(|spec| spec.usage_reader == crate::config::types::AgentUsageReader::Agy);
-    let third_party = agy.and_then(|spec| {
-        if !spec.name.eq_ignore_ascii_case(&source.provider) {
-            Some(source.provider.clone())
-        } else if limit.line.to_ascii_lowercase().contains("third-party quota reached") {
-            let group = crate::services::provider_usage::agy_group(spec);
-            update_job(job_id, |state| {
-                state.scope.provider = group.clone();
-            });
-            Some(group)
-        } else {
-            None
-        }
-    });
-    if let Some(group) = &third_party {
-        source.provider = group.clone();
-    }
-    let agy_readings = cached_agy_usage.unwrap_or_else(|| crate::services::provider_usage::record_agy_usage(&providers, &source, &profile, job_id));
-    if limit.resets_at.is_none() {
-        // When Antigravity's error omits a reset timestamp, take the latest reset of rejected buckets in the job's own model group.
-        limit.resets_at = crate::services::provider_usage::antigravity_rejected_reset(&agy_readings, &source.provider);
-    }
-    let named_reset = limit.resets_at.filter(|_| limit.ignored_reset(now).is_none());
-    crate::services::provider_usage::record(crate::services::provider_usage::UsageReading::rejected(&source, &limit.line, named_reset, job_id, now));
+    let third_party = record_limit_reading(job_id, config, &profile, &mut limit, now);
     let resumes_at = limit.resume_at(now).to_rfc3339();
+    let providers = crate::services::provider_registry::ProviderRegistry::of(config);
     let provider = third_party.unwrap_or_else(|| profile.provider.clone().unwrap_or_else(|| runner.clone()));
     let backend = runner_backend_named(&runner);
     let paused = backend.paused_thread(session.as_deref());
@@ -183,6 +154,63 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
         format!("Paused, not failed: {provider} hit its usage limit ({}). The job runs again on {profile}{thread} at {resumes_at}, {when}.", limit.line)
     };
     Some((note, resumes_at))
+}
+
+/// Records the usage limit a paused job ran into (DEV-862): the only
+/// reading Codex and T3 Code give; a reset too far away to believe is left
+/// out, as the retry leaves it. An Antigravity reset the error omits comes
+/// from its quota readings. The third-party quota group the job's limit
+/// counts under, if any.
+#[cfg(feature = "machine")]
+fn record_limit_reading(
+    job_id: &str,
+    config: &ResolvedConfig,
+    profile: &AgentProfileDetail,
+    limit: &mut crate::services::usage_limit::UsageLimit,
+    now: Timestamp,
+) -> Option<String> {
+    let cached = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id)?.antigravity_usage.clone());
+    let providers = crate::services::provider_registry::ProviderRegistry::of(config);
+    let mut source = crate::services::provider_registry::UsageSource::of(&providers, profile);
+    // An `agy` provider's third-party quota counts under its usage group: the
+    // job's model named it already, or the agent's reply says so.
+    let agy = providers.of_usage(&source.provider).filter(|spec| spec.usage_reader == crate::config::types::AgentUsageReader::Agy);
+    let third_party = agy.and_then(|spec| {
+        if !spec.name.eq_ignore_ascii_case(&source.provider) {
+            Some(source.provider.clone())
+        } else if limit.line.to_ascii_lowercase().contains("third-party quota reached") {
+            let group = crate::services::provider_usage::agy_group(spec);
+            update_job(job_id, |state| {
+                state.scope.provider = group.clone();
+            });
+            Some(group)
+        } else {
+            None
+        }
+    });
+    if let Some(group) = &third_party {
+        source.provider = group.clone();
+    }
+    let agy_readings = cached.unwrap_or_else(|| crate::services::provider_usage::record_agy_usage(&providers, &source, profile, job_id));
+    if limit.resets_at.is_none() {
+        // When Antigravity's error omits a reset timestamp, take the latest reset of rejected buckets in the job's own model group.
+        limit.resets_at = crate::services::provider_usage::antigravity_rejected_reset(&agy_readings, &source.provider);
+    }
+    let named_reset = limit.resets_at.filter(|_| limit.ignored_reset(now).is_none());
+    crate::services::provider_usage::record(crate::services::provider_usage::UsageReading::rejected(&source, &limit.line, named_reset, job_id, now));
+    third_party
+}
+
+/// Without feature `machine` lotar keeps no usage readings.
+#[cfg(not(feature = "machine"))]
+fn record_limit_reading(
+    _job_id: &str,
+    _config: &ResolvedConfig,
+    _profile: &AgentProfileDetail,
+    _limit: &mut crate::services::usage_limit::UsageLimit,
+    _now: Timestamp,
+) -> Option<String> {
+    None
 }
 
 /// Save the job's retry with the status and assignee change the agent

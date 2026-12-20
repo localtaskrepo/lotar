@@ -33,6 +33,7 @@ pub(super) struct Thread {
     thread: String,
     ended_at: String,
     /// The agent host the thread runs on, by name (DEV-901).
+    #[cfg_attr(not(feature = "machine"), expect(dead_code, reason = "only feature `machine` lists threads on hosts"))]
     host: Option<String>,
 }
 
@@ -76,6 +77,7 @@ pub(super) fn threads(tasks_dir: &Path) -> BTreeMap<String, Vec<Thread>> {
     by_ticket
 }
 
+#[cfg(feature = "machine")]
 /// A job thread on an agent host, with the newest job that ran it (DEV-990).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct HostThread {
@@ -86,6 +88,7 @@ pub(super) struct HostThread {
     pub(super) job: String,
 }
 
+#[cfg(feature = "machine")]
 impl HostThread {
     /// The thread and its newest job, as lotar notes what a host's list showed of it.
     pub(super) fn key(&self) -> String {
@@ -93,6 +96,7 @@ impl HostThread {
     }
 }
 
+#[cfg(feature = "machine")]
 /// The threads of the tasks directory's ended `t3` jobs on agent hosts (DEV-990).
 pub(super) fn hosted_threads(tasks_dir: &Path) -> Vec<HostThread> {
     threads(tasks_dir)
@@ -126,7 +130,7 @@ const JOB_END_BUDGET: Duration = Duration::from_secs(3 * 60);
 /// Settle the kept threads now, asking T3 Code for its threads: as a job ends,
 /// within [`JOB_END_BUDGET`].
 pub(super) fn settle_now(tasks_dir: &Path) {
-    let deadline = Instant::now() + crate::services::agent_hosts::t3_limit(JOB_END_BUDGET);
+    let deadline = Instant::now() + crate::services::agent_env::t3_limit(JOB_END_BUDGET);
     let threads = threads(tasks_dir);
     if threads.is_empty() && !runs_t3(tasks_dir) {
         return;
@@ -259,7 +263,7 @@ fn settle_ticket(tasks_dir: &Path, ticket_id: &str, threads: &[(&Thread, &resume
     let prefix = crate::storage::TaskId::parse(ticket_id).ok().map(|parsed| parsed.project);
     let config = crate::config::resolution::config_for_project(tasks_dir, prefix.as_deref()).ok();
     for &(thread, shown) in threads {
-        let limit = crate::services::agent_hosts::t3_limit(SETTLE_TIMEOUT);
+        let limit = crate::services::agent_env::t3_limit(SETTLE_TIMEOUT);
         let limit = match deadline.map(|deadline| deadline.saturating_duration_since(Instant::now())) {
             Some(left) if left.is_zero() => return false,
             Some(left) => limit.min(left),

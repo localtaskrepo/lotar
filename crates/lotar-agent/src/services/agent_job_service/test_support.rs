@@ -58,6 +58,7 @@ pub fn unit_job_state(id: &str) -> AgentJobState {
         carried_outcome: None,
         after_limit: false,
         scope: JobScope { commits: true, provider: String::new(), function: None },
+        #[cfg(feature = "machine")]
         antigravity_usage: None,
         handed_back: false,
         queue_entry: None,

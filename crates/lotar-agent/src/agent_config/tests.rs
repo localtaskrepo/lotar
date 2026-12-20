@@ -37,7 +37,7 @@ mod agent_hosts_tests {
     use super::*;
     use crate::agent_config::types::{HostHours, validate_agent_hosts};
 
-    const HOSTS: &str = "agent:\n  hosts:\n    dyson:\n      ssh: dyson\n      t3_environment: dyson\n      max_jobs: 2\n      hours: \"09:00-21:00\"\n      timezone: America/Los_Angeles\n      wake: wake-dyson\n";
+    const HOSTS: &str = "agent:\n  hosts:\n    dyson:\n      ssh: dyson\n      t3_environment: dyson\n      max_jobs: 2\n      hours: \"09:00-21:00\"\n      timezone: America/Los_Angeles\n      wake: wake-dyson\n      note: no secrets here\n";
 
     fn check(yaml: &str) -> Result<(), String> {
         let config = parse_global_from_yaml_str(yaml).map_err(|err| err.to_string())?;
@@ -53,7 +53,10 @@ mod agent_hosts_tests {
     fn a_host_and_a_t3_profile_on_it_load() {
         let config = parse_global_from_yaml_str(&format!("{HOSTS}agents:\n  fix:\n    runner: t3\n    host: dyson\n")).expect("parses");
         let dyson = &config.agent().agent_hosts["dyson"];
-        assert_eq!((dyson.ssh.as_str(), dyson.max_jobs, dyson.wake.as_deref()), ("dyson", 2, Some("wake-dyson")));
+        assert_eq!(
+            (dyson.ssh.as_str(), dyson.max_jobs, dyson.wake.as_deref(), dyson.note.as_deref()),
+            ("dyson", 2, Some("wake-dyson"), Some("no secrets here"))
+        );
         assert_eq!(dyson.host_hours(), Ok(Some(HostHours { start: 540, end: 1260 })));
         assert_eq!(profiles(&config)["fix"].host.as_deref(), Some("dyson"));
         assert_eq!(validate_agent_hosts(&config.agent().agent_hosts, &profiles(&config)), Ok(()));

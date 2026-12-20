@@ -20,34 +20,11 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::config::types::{AgentProfileDetail, AgentUsageReader};
-use crate::services::provider_registry::{ProviderRegistry, ProviderSpec};
+use crate::services::provider_registry::{ProviderRegistry, ProviderSpec, UsageSource as Source};
 
 /// An unchanged reading rewrites the file at most this often: Claude sends
 /// one with every usage update.
 const UNCHANGED_REWRITE: Duration = Duration::from_secs(60);
-
-/// Who a reading is for: the provider and its login.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct Source {
-    /// `claude`, `codex`, or the runner's name for the others (`t3` when a
-    /// T3 Code profile names no provider).
-    pub provider: String,
-    /// The profile's `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, `None` for the
-    /// default login.
-    pub account: Option<String>,
-}
-
-impl Source {
-    /// The provider and account a job of `profile` runs on.
-    pub fn of(registry: &ProviderRegistry, profile: &AgentProfileDetail) -> Self {
-        let runner = profile.runner.trim().to_ascii_lowercase();
-        let named = if runner == "t3" { profile.provider.as_deref().map(str::to_ascii_lowercase) } else { None };
-        let provider = registry.usage_provider(named.as_deref().unwrap_or(&runner), profile.model.as_deref());
-        let account_var = registry.account_env(&provider);
-        let account = account_var.and_then(|var| profile.env.get(var)).map(|value| value.trim().to_string()).filter(|value| !value.is_empty());
-        Self { provider, account }
-    }
-}
 
 /// A reading's provider, account and window.
 type Key = (String, Option<String>, Option<String>);

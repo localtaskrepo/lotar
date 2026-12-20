@@ -1,28 +1,17 @@
-//! T3 Code on an agent host (DEV-901): this machine's `t3` CLI, the probe
-//! that compares it with the host's, the ssh forward to the host's T3 Code
-//! server, and the routes of host jobs' threads.
+//! T3 Code on an agent host (DEV-901), with feature `machine`: the probe
+//! that compares this machine's `t3` CLI with the host's, the ssh forward
+//! to the host's T3 Code server, and the routes of host jobs' threads.
 
+use super::local::{CLI_TIMEOUT, LocalT3};
 use crate::config::AgentConfigExt;
 use crate::config::types::AgentHostConfig;
-use crate::services::agent_hosts::{Probe, Ssh, ThreadHost, last_line, stop_child, t3_limit};
+use crate::services::agent_env::t3_limit;
+use crate::services::agent_hosts::{Probe, Ssh, ThreadHost, last_line, stop_child};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
-
-/// How long a `t3` CLI call, here or over ssh on an agent host, may take: a
-/// job's end work waits on it (DEV-969).
-pub(crate) const CLI_TIMEOUT: Duration = Duration::from_secs(60);
-
-/// The `t3` CLI on this machine, to compare versions and list environments.
-#[derive(Debug, Clone)]
-pub(crate) struct LocalT3 {
-    pub program: PathBuf,
-    /// What goes before each `t3` subcommand (`env t3`).
-    pub args: Vec<String>,
-    pub env: Vec<(String, String)>,
-}
 
 impl LocalT3 {
     fn run(&self, args: &[&str]) -> Result<String, String> {
@@ -181,6 +170,7 @@ mod tests {
             timezone: None,
             wake: None,
             repos: Vec::new(),
+            note: None,
         }
     }
 

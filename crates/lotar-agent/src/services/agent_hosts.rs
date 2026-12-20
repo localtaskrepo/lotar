@@ -92,7 +92,7 @@ impl Ssh {
     /// command that hangs there (a wedged T3 Code, a stuck git lock), and the
     /// queue worker or a job's host slot waits on it (DEV-1197).
     pub fn run(&self, script: &str) -> Result<String, String> {
-        self.run_within(script, t3_limit(SSH_LIMIT))
+        self.run_within(script, crate::services::agent_env::t3_limit(SSH_LIMIT))
     }
 
     /// [`Ssh::run`] that stops ssh after `limit`. A host that doesn't answer
@@ -411,12 +411,6 @@ impl Drop for HostWatch {
     fn drop(&mut self) {
         self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
     }
-}
-
-/// `limit`, or for a test the milliseconds `LOTAR_TEST_T3_LIMIT_MS` sets: the
-/// limits on T3 Code calls a job's end work makes (DEV-969).
-pub fn t3_limit(limit: Duration) -> Duration {
-    crate::services::agent_env::millis(crate::services::agent_env::TEST_T3_LIMIT_MS, limit)
 }
 
 /// `HH:MM` of `at` in the host's time zone.
@@ -831,6 +825,7 @@ mod tests {
             timezone: Some("America/Los_Angeles".to_string()),
             wake: None,
             repos: Vec::new(),
+            note: None,
         }
     }
 

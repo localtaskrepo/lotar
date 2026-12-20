@@ -110,9 +110,9 @@ pub(super) fn process_pending_queue() {
                         matches!(host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id, light), Ok(None))
                     };
                     // On this machine, a merge waits for its check lock.
-                    let on_host = crate::services::agent_hosts::job_host(&pending.job_id).is_some();
+                    let on_host = job_host(&pending.job_id).is_some();
                     if placed && lock_gated && (checks_here_first || !on_host) && lock_waits() {
-                        crate::services::agent_hosts::release(&pending.job_id);
+                        release_host(&pending.job_id);
                         return false;
                     }
                     placed
@@ -128,7 +128,7 @@ pub(super) fn process_pending_queue() {
                 } else {
                     place()
                 };
-                if !starts || crate::services::agent_hosts::job_host(&pending.job_id).is_some() {
+                if !starts || job_host(&pending.job_id).is_some() {
                     crate::services::provider_gate::release(&pending.tasks_dir, &pending.ticket_id, None);
                 }
                 starts.then_some((index, fallback, scope, (config, profile, runner_kind)))

@@ -1,11 +1,11 @@
 title: 'Refactor 9d: agent_hosts and provider_usage compiled only with feature machine; host notes as a config template'
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2026-12-20T12:51:11.889964+00:00
-modified: 2026-12-20T14:55:09.612842+00:00
+modified: 2026-12-20T20:59:04.832083+00:00
 relationships:
   depends_on:
   - DEV-1512
@@ -90,9 +90,80 @@ comments:
         status: Done
     recommended: note
   job: job-20261220T143306.831Z-1
+- date: 2026-12-20T20:45:44.937910+00:00
+  author: mallox
+  text: 'Answer: note (The built-in note keeps the general parts (tickets, check lock); a new agent.hosts.<name>.note adds your line)'
+  answer:
+    to: 2026-12-20T14:54:13.053728+00:00
+    choice:
+    - note
+- date: 2026-12-20T20:54:41.759366+00:00
+  author: claude
+  text: |-
+    Host note done as you chose, and the gating commit rebased onto main.
+
+    - **You need to do one thing:** once this is merged, host prompts no longer say a host "holds no secrets, credentials or opgate". To keep that line, add it to each host in `~/.lotar`, for example `agent.hosts.dyson.note: "dyson holds no secrets, credentials or opgate: when the work needs one, stop and say so in your last message."`
+    - `hosted.rs` `host_note` keeps the general parts (tickets via MCP, the host's check lock) and adds the host's `note` after them. The new field is `AgentHostConfig.note` in `agent_config/types.rs`, also added to `view/api/types.ts`, `docs/help/agent.md` and `config-reference.md`. Tests: `a_host_note_adds_the_hosts_configured_note`, plus the host config load test.
+    - Rebased onto main (`aa8ebd321` DEV-1516 T3 crate, `b8fbf2963` DEV-1506): the T3 split files `local.rs` and `host_threads.rs` now live in `crates/lotar-agent-t3/src/`. The T3 crate's host tests run only with feature `machine`. `backend.rs` re-exports host waits from `host_placement` with `machine` only.
+    - Left as it was: the probe needs in `agent_hosts.rs` (`t3 --version` match, `python3`). lotar's own host runner needs these on any host, so they aren't the owner's setup. lotar-lib's direct reads stay with DEV-1214.
+    - Overlap: none left. Main hadn't moved since the rebase, and `git merge-tree` is clean.
+  report:
+    commits:
+    - hash: 27842e39e
+      what: agent_hosts, provider_usage and budget_planner only with feature machine; host note without the secrets sentence, plus agent.hosts.<name>.note
+    checks:
+    - command: cargo clippy -p lotar-agent -p lotar-agent-t3 --all-targets --no-default-features -- -D warnings
+      result: passed
+    - command: cargo clippy --workspace --all-targets -- -D warnings
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-agent-t3 --no-default-features
+      result: passed
+      reason: 580 tests
+    - command: cargo nextest run -p lotar-agent -p lotar-agent-t3
+      result: passed
+      reason: 816 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 10 files, 77 tests
+    next: review, then merge; after the merge the owner adds his line as agent.hosts.<name>.note in ~/.lotar
+  job: job-20261220T204545.365Z-452
+- date: 2026-12-20T20:58:42.488983+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `27842e39e` on `agent/DEV-1515` (parent `0e09774ed` on `main`, 42 files changed): `agent_hosts`, `provider_usage`, and `budget_planner` compile only with feature `machine`; `host_placement.rs`, `provider_gate/usage.rs`, `lotar-agent-t3/src/local.rs`, and `lotar-agent-t3/src/host_threads.rs` cleanly separate `machine`-only code while keeping `provider_gate` slots/health holds and local T3 support without `machine`.
+    - Host note matches the owner's `note` choice: `hosted.rs` `host_note` keeps the general MCP/check-lock instructions, drops the owner-specific secrets/opgate sentence, and appends trimmed `AgentHostConfig.note` (`agent.hosts.<name>.note`), matched in `view/api/types.ts`, `docs/help/agent.md`, and `docs/help/config-reference.md`, with unit tests `a_host_note_adds_the_hosts_configured_note` and `a_host_and_a_t3_profile_on_it_load`.
+    - Leaving `lotar-lib`'s direct reads to `DEV-1214` and keeping the `t3 --version` / `python3` host probe requirements (needed by lotar's own host runner) is consistent with the ticket.
+    - Ran `node ~/Development/standards/scripts/worktree.ts create` and reran all targeted checks (`clippy` without default features / with `machine` / workspace, `nextest` with and without default features, `npm run lint`, `npm run test:changed` covering 144 UI unit specs and 10 smoke specs / 77 tests): all passed with no findings and no follow-up tickets filed.
+  report:
+    commits:
+    - hash: 27842e39e
+      what: agent_hosts, provider_usage and budget_planner gated behind feature machine; host note drops secrets sentence and appends agent.hosts.<name>.note
+    checks:
+    - command: cargo clippy -p lotar-agent -p lotar-agent-t3 --all-targets --no-default-features -- -D warnings
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets --no-default-features --features machine -- -D warnings
+      result: passed
+    - command: cargo clippy --workspace --all-targets -- -D warnings
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-agent-t3 --no-default-features
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-agent-t3
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: merge agent/DEV-1515; after merge, owner adds agent.hosts.<name>.note in ~/.lotar
+  job: job-20261220T205456.553Z-455
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04a414fbee3b58df33c43fd298105dfb415f07c1e43ed113650acc5a5de4381a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759fa2e72c975d50d187bf2a7139987197ac9b34379f97e56abf04d3dce56955
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f4a5ebb7fb5f1a079f293104dba5dec19b1e708db7b496588a0a1dcd92d2336
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e41f62c213bcf7059cb77dce988f124bafac66a97ca867a5be90041c58d958b
 description: |-
   The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1512 so each step stays reviewable, as DEV-1512 was split from DEV-1498.
 
@@ -111,7 +182,6 @@ tags:
 - backend
 - agent
 - spare
-- triaged
 history:
 - at: 2026-12-20T12:51:12.883822+00:00
   actor: claude
@@ -186,4 +256,62 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2026-12-20T20:45:44.962130+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-20T20:45:50.072769+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, triaged
+    new: backend, agent, spare
+- at: 2026-12-20T20:45:52.622146+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T20:45:53.636910+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f4a5ebb7fb5f1a079f293104dba5dec19b1e708db7b496588a0a1dcd92d2336
+- at: 2026-12-20T20:54:56.353314+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T20:55:02.449480+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e41f62c213bcf7059cb77dce988f124bafac66a97ca867a5be90041c58d958b
+- at: 2026-12-20T20:58:42.701442+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, review-passed
+- at: 2026-12-20T20:59:04.832083+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, review-passed
+    new: backend, agent, spare
 fix_provider: claude

@@ -4,7 +4,6 @@
 use super::*;
 use crate::config::types::GlobalConfig;
 use lotar_agent::services::agent_job_service::test_support::{sample_task, unit_job_state};
-use std::time::Instant;
 
 /// DEV-853: a t3 job's reporter is the agent its provider names in T3 Code.
 #[test]
@@ -53,6 +52,7 @@ fn thread_show_runs_the_t3_command_with_its_arguments() {
 /// DEV-1197: `t3 thread show` that hangs, on a host or here, ends at its
 /// limit: the queue worker and a job's start and end wait on it.
 #[cfg(unix)]
+#[cfg(feature = "machine")]
 #[test]
 fn a_hung_t3_thread_show_ends_at_its_limit() {
     use std::os::unix::fs::PermissionsExt;
@@ -68,7 +68,7 @@ fn a_hung_t3_thread_show_ends_at_its_limit() {
     }
     let cli = T3Cli { program: hang.clone(), args: Vec::new(), env: Vec::new(), cwd: dir.path().to_path_buf() };
     host::route_thread("thr-host", &crate::services::agent_hosts::Ssh::new("fakehost"));
-    let started = Instant::now();
+    let started = std::time::Instant::now();
     assert_eq!(t3_thread_show(&cli, "thr-host"), None);
     assert_eq!(t3_thread_show(&cli, "thr-here"), None);
     assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
@@ -78,6 +78,7 @@ fn a_hung_t3_thread_show_ends_at_its_limit() {
 /// host's T3 Code server, as T3 Code's Stop button sends it; a host whose
 /// T3 Code doesn't run refuses it and says so.
 #[cfg(unix)]
+#[cfg(feature = "machine")]
 #[test]
 fn a_thread_on_a_host_is_stopped_through_its_t3_code_server() {
     use std::os::unix::fs::PermissionsExt;

@@ -509,7 +509,7 @@ pub(super) fn own_providers(registry: &JobRegistry) -> Vec<crate::services::prov
         .active_by_ticket
         .values()
         .filter(|job| !registry.pending_queue.iter().any(|pending| &pending.job_id == *job))
-        .filter(|job| crate::services::agent_hosts::job_host(job).is_none())
+        .filter(|job| job_host(job).is_none())
         .filter_map(|job| {
             let state = registry.jobs.get(job)?;
             Some((crate::services::provider_gate::slot_key(&state.record.tasks_dir, &state.record.ticket_id), state.scope.provider.clone()))

@@ -527,6 +527,7 @@ pub(super) fn finalize_job(
     }
     end.step("the cleanup of done tickets' worktrees", || cleanup_done_worktrees(tasks_dir, config));
     // The slot this job held is free: the budget planner may start the next ticket (DEV-1457).
+    #[cfg(feature = "machine")]
     end.step("the budget planner", || crate::services::budget_planner::on_job_end(tasks_dir, job_id));
     end.finish();
 }
@@ -774,7 +775,7 @@ pub fn active_record_of(state: &AgentJobState, ticket_id: &str, started_at: &str
         unrouted_request: state.unrouted_request.clone(),
         fallback_not_before: state.fallback_not_before.clone(),
         fallback_limited: state.fallback_limited.clone(),
-        host: crate::services::agent_hosts::job_host(&state.record.id),
+        host: job_host(&state.record.id),
         provider: Some(state.scope.provider.clone()).filter(|provider| !provider.is_empty()),
         starting_since: None,
         child_started: None,

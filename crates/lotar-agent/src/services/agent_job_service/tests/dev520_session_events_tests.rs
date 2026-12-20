@@ -60,7 +60,7 @@ fn finished() -> EventBody {
 }
 
 fn drive(events: &mut SessionEvents, tasks_dir: &Path, job_id: &str) -> RunEnd {
-    let usage_source = crate::services::provider_usage::Source { provider: "fake".into(), account: None };
+    let usage_source = crate::services::provider_registry::UsageSource { provider: "fake".into(), account: None };
     let settings = TurnSettings {
         first: 1,
         prefixes: &[],
@@ -243,7 +243,7 @@ fn ends_idle_after(bodies: Vec<EventBody>, tasks_dir: &Path) -> RunEnd {
         tx.send(event(seq, 1, body)).unwrap();
     }
     tx.send(Event { turn: None, ..event(seq + 1, 1, EventBody::SessionEnded { reason: "idle".into() }) }).unwrap();
-    let usage_source = crate::services::provider_usage::Source { provider: "fake".into(), account: None };
+    let usage_source = crate::services::provider_registry::UsageSource { provider: "fake".into(), account: None };
     let settings = TurnSettings {
         first: 1,
         prefixes: &[],
@@ -277,6 +277,7 @@ fn a_session_that_ends_idle_after_its_turn_ended_keeps_the_turns_outcome() {
 
 /// The agent's usage window goes to `lotar usage` (DEV-862).
 #[test]
+#[cfg(feature = "machine")]
 fn a_usage_window_the_agent_reports_is_saved() {
     let dir = tempfile::tempdir().unwrap();
     // nextest runs each test in its own process.
@@ -307,7 +308,7 @@ fn a_failed_turns_error_stays_the_last_message_when_no_cost_came() {
     let (mut events, _) = SessionEvents::open(Err("no log".into()), || rx);
     tx.send(event(1, 1, EventBody::failed(error))).unwrap();
     tx.send(Event { turn: None, ..event(2, 1, EventBody::SessionEnded { reason: "idle".into() }) }).unwrap();
-    let usage_source = crate::services::provider_usage::Source { provider: "fake".into(), account: None };
+    let usage_source = crate::services::provider_registry::UsageSource { provider: "fake".into(), account: None };
     let settings = TurnSettings {
         first: 1,
         prefixes: &[],
@@ -347,7 +348,7 @@ fn t3_turn(job_id: &str, output: Option<serde_json::Value>) -> super::AgentJobSt
     for (seq, body) in (1..).zip(bodies) {
         tx.send(event(seq, 1, body)).unwrap();
     }
-    let usage_source = crate::services::provider_usage::Source { provider: "fake".into(), account: None };
+    let usage_source = crate::services::provider_registry::UsageSource { provider: "fake".into(), account: None };
     let settings = TurnSettings {
         first: 1,
         prefixes: &[],
@@ -510,7 +511,7 @@ fn drive_codex_turn_without_tokens(job_id: &str, reply: &str) -> RunEnd {
     for (seq, body) in (1..).zip([EventBody::Message { text: reply.into() }, finished()]) {
         tx.send(event(seq, 1, body)).unwrap();
     }
-    let usage_source = crate::services::provider_usage::Source { provider: "codex".into(), account: None };
+    let usage_source = crate::services::provider_registry::UsageSource { provider: "codex".into(), account: None };
     let settings = TurnSettings {
         first: 1,
         prefixes: &[],
@@ -586,7 +587,7 @@ fn turn_with_tool(job_id: &str, agent: &str, message: &str) -> super::AgentJobSt
     for (seq, body) in (1..).zip(bodies) {
         tx.send(event(seq, 1, body)).unwrap();
     }
-    let usage_source = crate::services::provider_usage::Source { provider: agent.into(), account: None };
+    let usage_source = crate::services::provider_registry::UsageSource { provider: agent.into(), account: None };
     let settings = TurnSettings {
         first: 1,
         prefixes: &[],

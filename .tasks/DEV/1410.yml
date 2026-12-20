@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-15T18:03:29.610618+00:00
-modified: 2026-12-20T17:07:23.649734+00:00
+modified: 2026-12-20T18:19:47.093146+00:00
 due_date: 2026-12-20
 relationships:
   depends_on:
@@ -114,6 +114,7 @@ relationships:
   - DEV-1505
   - DEV-1506
   - DEV-1516
+  - DEV-1517
 comments:
 - date: 2026-12-15T18:04:03.131009+00:00
   author: claude
@@ -140,9 +141,20 @@ comments:
     - No health finding against next.3 yet (open: DEV-1423, DEV-1386, DEV-1387 are older memory tickets; DEV-1434, DEV-1472 are checks)
     - Ran `brew pin lotar-next` so a new next build doesn't restart the 24h count; unpin after the tag is pushed or the build is ruled out
   job: job-20261219T205338.512Z-88
+- date: 2026-12-20T18:19:37.089571+00:00
+  author: claude
+  text: |-
+    Still waits for the soak: `0.17.0-next.3` has served 22h54m of 24h; due today 2026-12-20 after 19:25 UTC (checked 18:19 UTC).
+
+    - `lotar --version`: `lotar 0.17.0-next.3`; `brew list --pinned` still lists `lotar-next`
+    - `ps -o etime` on the standards `lotar … serve` (pid `76395`): `22:54:10`
+    - No new health finding against next.3 (`lotar list --tag health`: open ones are DEV-1423, DEV-1387, DEV-1434, DEV-1472, all older)
+    - No files changed, nothing committed
+  job: job-20261220T181858.598Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0415414d4fe7082f1c28ecfe1d1d720bbeeb76c0525ada4dc5b6e926c4cc1991
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6014c54301d9bbcca26df1469e2c4a0a007fa9d91f88e5bb3376bfafba70a81
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b4818c6abd44d3d33de4f4b4ea8db2e425ac4cca2337ec5332b06c981cecdad
 releases:
 - 21
 description: |-
@@ -787,4 +799,35 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1516"]}'
+- at: 2026-12-20T17:52:17.857388+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1517"]}'
+- at: 2026-12-20T18:18:45.837374+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: spare, waits
+    new: spare
+- at: 2026-12-20T18:19:24.002253+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b4818c6abd44d3d33de4f4b4ea8db2e425ac4cca2337ec5332b06c981cecdad
+- at: 2026-12-20T18:19:37.884255+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, waits
+- at: 2026-12-20T18:19:47.093146+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
 fix_provider: claude

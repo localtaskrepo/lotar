@@ -24,8 +24,9 @@ ignored = ["lotar-core"]
 workspace = true
 
 # `machine`: the launch gates that read this machine (memory and CPU, disk
-# space) and the check lock that merge checks take (DEV-1498), on by
-# default (DEV-1212). Without it jobs start on slots and provider limits
+# space), the check lock that merge checks take (DEV-1498), agent hosts,
+# provider usage readings and the budget planner (DEV-1515), on by default
+# (DEV-1212). Without it jobs start here on slots, provider slots and holds
 # alone, and merge checks run at once.
 # The T3 Code runner is crate lotar-agent-t3 (DEV-1516), which lotar-lib
 # registers at start.

@@ -4,7 +4,8 @@
 
 pub use super::events::{prune_finished_jobs, record_and_emit};
 pub use super::finalize::{active_record_of, carry_outcome, ticket_state, ticket_waits_for_a_person, update_job};
-pub use super::placement::{close_dropped_waits_on_host, hosts_waited_on};
+#[cfg(feature = "machine")]
+pub use super::host_placement::{close_dropped_waits_on_host, hosts_waited_on};
 pub use super::process::{REPORTER_VAR, RunningJobSlot, make_job_id};
 pub use super::registry::{AgentJobRecord, AgentJobState, AgentJobStatus, JOB_REGISTRY, JobRegistry, Registry};
 pub use super::run::{WAITS_FOR_ANSWER, start_job, worktree_context_at};

@@ -40,6 +40,9 @@ pub(crate) mod check_watch;
 pub(crate) use process::resolve_wrapper_program;
 mod end_work;
 mod follow;
+#[cfg(feature = "machine")]
+mod host_placement;
+#[cfg(feature = "machine")]
 mod hosted;
 mod load_pause;
 pub use load_pause::paused_time;
@@ -78,6 +81,8 @@ pub use build_root::*;
 use dispatch::*;
 use events::*;
 use finalize::*;
+#[cfg(feature = "machine")]
+pub(crate) use host_placement::*;
 pub(crate) use landing::*;
 pub use orphans::*;
 use pause::*;

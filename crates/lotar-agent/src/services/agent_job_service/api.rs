@@ -382,6 +382,7 @@ impl AgentJobService {
                 }
                 JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld => None,
                 JobStartMode::Immediate => {
+                    #[cfg(feature = "machine")]
                     if let Some(placement) = crate::services::agent_hosts::take_reserved(&ticket_id) {
                         crate::services::agent_hosts::assign(&job_id, placement);
                     }
@@ -394,13 +395,13 @@ impl AgentJobService {
             let held_otherwise = slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy;
             let merge_lock_wait = !held_otherwise
                 && merge_lock_gated
-                && (checks_here_first || crate::services::agent_hosts::job_host(&job_id).is_none())
+                && (checks_here_first || job_host(&job_id).is_none())
                 && Self::merge_waits_for_check_lock(tasks_dir, &ticket_id, false, true).is_some();
 
             should_queue = respect_limits && (held_otherwise || merge_lock_wait);
             if should_queue {
-                crate::services::agent_hosts::release(&job_id);
-            } else if let Some(slots) = provider_slots.as_mut().filter(|_| crate::services::agent_hosts::job_host(&job_id).is_none()) {
+                release_host(&job_id);
+            } else if let Some(slots) = provider_slots.as_mut().filter(|_| job_host(&job_id).is_none()) {
                 slots.reserve(tasks_dir, &ticket_id, &scope.provider);
             }
             drop(provider_slots);
@@ -464,6 +465,7 @@ impl AgentJobService {
                     carried_outcome,
                     after_limit,
                     scope: scope.clone(),
+                    #[cfg(feature = "machine")]
                     antigravity_usage: None,
                     handed_back: false,
                     queue_entry,

@@ -7,7 +7,7 @@
 use crate::config::AgentConfigExt;
 use std::collections::BTreeMap;
 
-use crate::config::types::{AgentProviderConfig, AgentUsageReader, ResolvedConfig};
+use crate::config::types::{AgentProfileDetail, AgentProviderConfig, AgentUsageReader, ResolvedConfig};
 
 /// One provider, with every field set.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -237,6 +237,29 @@ fn matches(pattern: &str, name: &str) -> bool {
         }
     }
     rest.ends_with(last)
+}
+
+/// Who a reading is for: the provider and its login.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct UsageSource {
+    /// `claude`, `codex`, or the runner's name for the others (`t3` when a
+    /// T3 Code profile names no provider).
+    pub provider: String,
+    /// The profile's `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, `None` for the
+    /// default login.
+    pub account: Option<String>,
+}
+
+impl UsageSource {
+    /// The provider and account a job of `profile` runs on.
+    pub fn of(registry: &ProviderRegistry, profile: &AgentProfileDetail) -> Self {
+        let runner = profile.runner.trim().to_ascii_lowercase();
+        let named = if runner == "t3" { profile.provider.as_deref().map(str::to_ascii_lowercase) } else { None };
+        let provider = registry.usage_provider(named.as_deref().unwrap_or(&runner), profile.model.as_deref());
+        let account_var = registry.account_env(&provider);
+        let account = account_var.and_then(|var| profile.env.get(var)).map(|value| value.trim().to_string()).filter(|value| !value.is_empty());
+        Self { provider, account }
+    }
 }
 
 #[cfg(test)]

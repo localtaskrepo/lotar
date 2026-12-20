@@ -1,7 +1,7 @@
 use super::super::RunnerBackend;
 use super::*;
 use crate::config::AgentConfigExt;
-use crate::services::agent_hosts::ThreadHost;
+use crate::services::agent_hosts::{self, ThreadHost};
 use std::io::{Read as _, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
 use std::sync::Arc;
@@ -165,7 +165,16 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
 }
 
 fn dyson() -> AgentHostConfig {
-    AgentHostConfig { ssh: "dyson".to_string(), t3_environment: "dyson".to_string(), max_jobs: 1, hours: None, timezone: None, wake: None, repos: Vec::new() }
+    AgentHostConfig {
+        ssh: "dyson".to_string(),
+        t3_environment: "dyson".to_string(),
+        max_jobs: 1,
+        hours: None,
+        timezone: None,
+        wake: None,
+        repos: Vec::new(),
+        note: None,
+    }
 }
 
 fn set_up(fixture: &Fixture) -> Result<(Hosted, Vec<String>), String> {
@@ -1614,4 +1623,17 @@ fn a_host_check_names_what_is_missing() {
     assert!(matches!(host_check(&profile("claude")), Ok(Check::Programs(_))));
     let refused = agent_hosts::cached_probe("dyson", &dyson(), Err("no codex agent command to run there".to_string()));
     assert_eq!(refused, Probe::Refused("no codex agent command to run there".to_string()));
+}
+
+/// DEV-1515: the host note says what lotar knows of every host; what a host
+/// may not hold is its config's `note`, read after it.
+#[test]
+fn a_host_note_adds_the_hosts_configured_note() {
+    let plain = host_note("dyson", true, None);
+    assert!(plain.contains("This thread runs on dyson, a second machine"), "{plain}");
+    assert!(plain.contains("dyson's own check lock"), "{plain}");
+    assert!(!plain.contains("secrets"), "the owner's setup comes from config only: {plain}");
+    assert_eq!(host_note("dyson", true, Some("  ")), plain);
+    let noted = host_note("dyson", true, Some(" dyson holds no secrets: stop and say so when the work needs one. "));
+    assert_eq!(noted, format!("{plain}dyson holds no secrets: stop and say so when the work needs one.\n"));
 }

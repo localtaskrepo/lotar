@@ -55,6 +55,12 @@ pub fn millis(name: &str, default: Duration) -> Duration {
     number(name).map_or(default, Duration::from_millis)
 }
 
+/// `limit`, or for a test the milliseconds `LOTAR_TEST_T3_LIMIT_MS` sets: the
+/// limits on T3 Code calls a job's end work makes (DEV-969).
+pub fn t3_limit(limit: Duration) -> Duration {
+    millis(TEST_T3_LIMIT_MS, limit)
+}
+
 /// `name` as a path, unless it is unset or blank.
 pub fn path(name: &str) -> Option<std::path::PathBuf> {
     std::env::var_os(name).filter(|value| !value.to_string_lossy().trim().is_empty()).map(std::path::PathBuf::from)

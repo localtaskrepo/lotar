@@ -15,7 +15,18 @@ pub struct SessionLaunch<'a> {
     pub cwd: &'a std::path::Path,
     pub writable_dirs: Vec<std::path::PathBuf>,
     /// The agent host the thread runs on (DEV-901).
+    #[cfg(feature = "machine")]
     pub hosted: Option<&'a hosted::Hosted>,
+}
+
+impl SessionLaunch<'_> {
+    /// Whether the session runs on an agent host, not this machine.
+    pub fn on_host(&self) -> bool {
+        #[cfg(feature = "machine")]
+        return self.hosted.is_some();
+        #[cfg(not(feature = "machine"))]
+        false
+    }
 }
 
 /// Run the job as a turn of its harnessmux session (DEV-503).
@@ -39,12 +50,14 @@ pub(super) fn run_session(
     if session_profile.permissions == harnessmux::Permissions::Workspace {
         session_profile.add_dirs = launch.writable_dirs.clone();
     }
-    let mut host_prompt = None;
-    if let Some(hosted) = launch.hosted {
+    #[cfg(feature = "machine")]
+    let host_prompt = launch.hosted.map(|hosted| {
         session_profile.environment = Some(hosted.host.t3_environment.clone());
-        host_prompt = Some(hosted::host_note(&hosted.name, hosted.lotar_mcp_server().is_some()));
-    }
-    if profile.mcp.as_ref().is_some_and(|mcp| mcp.lotar) && launch.hosted.is_none() {
+        hosted::host_note(&hosted.name, hosted.lotar_mcp_server().is_some(), hosted.host.note.as_deref())
+    });
+    #[cfg(not(feature = "machine"))]
+    let host_prompt: Option<String> = None;
+    if profile.mcp.as_ref().is_some_and(|mcp| mcp.lotar) && !launch.on_host() {
         if crate::services::agent_runner::takes_mcp_servers(launch.runner_kind) {
             let bin = current_lotar_binary().map(|bin| bin.to_string_lossy().to_string()).unwrap_or_else(|| "lotar".to_string());
             session_profile.mcp_servers.insert("lotar".to_string(), crate::services::agent_runner::lotar_mcp_server(&bin, tasks_dir));
@@ -58,12 +71,14 @@ pub(super) fn run_session(
         Err(err) => return RunEnd::Failed(err),
     };
     notes.extend(prepared.notes.iter().cloned());
+    #[cfg_attr(not(feature = "machine"), expect(unused_mut, reason = "only a headless agent on a host changes it"))]
     let mut table = match crate::services::agent_runner::job_agent_table(launch.agent, profile) {
         Ok(table) => table,
         Err(err) => return RunEnd::Failed(err.to_string()),
     };
     // A headless agent on a host runs over ssh there (DEV-911), with the
     // profile's env but not this machine's PATH and lotar paths.
+    #[cfg(feature = "machine")]
     if let Some(hosted) = launch.hosted.filter(|hosted| !hosted.thread) {
         table = match host_agent_table(hosted, table, launch.agent, profile) {
             Ok(table) => table,
@@ -95,7 +110,7 @@ pub(super) fn run_session(
     // them hold it, so the next jobs run on their usage fallback (DEV-1177,
     // DEV-1382). A session that can only not be resumed, or LoTaR's own failure
     // (a session in use, the registry, T3 Code's thread list), says nothing about it (DEV-1383).
-    let provider = launch.hosted.is_none().then(|| local_provider(job_id)).flatten();
+    let provider = (!launch.on_host()).then(|| local_provider(job_id)).flatten();
     let note = |note: Option<String>| {
         if let Some(note) = note {
             update_job(job_id, |state| {
@@ -454,7 +469,7 @@ pub(super) fn drive_session(
     };
     record_transcript(job_id, &transcript_ref(session.name(), &agent, agent_session.as_deref(), first, link));
     let providers = crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(tasks_dir));
-    let usage_source = crate::services::provider_usage::Source::of(&providers, profile);
+    let usage_source = crate::services::provider_registry::UsageSource::of(&providers, profile);
     let settings = TurnSettings {
         first,
         prefixes,
@@ -469,7 +484,9 @@ pub(super) fn drive_session(
         acp: profile.runner.parse().is_ok_and(crate::services::agent_runner::is_acp),
     };
     let end = drive_turns(job_id, tasks_dir, session, &mut events, settings, meter, context_messages);
+    #[cfg(feature = "machine")]
     let agy_readings = crate::services::provider_usage::record_agy_usage(&providers, &usage_source, profile, job_id);
+    #[cfg(feature = "machine")]
     if providers.of_usage(&usage_source.provider).is_some_and(|spec| spec.usage_reader == crate::config::types::AgentUsageReader::Agy) {
         update_job(job_id, |state| {
             state.antigravity_usage = Some(agy_readings.clone());
@@ -514,7 +531,7 @@ pub(super) struct TurnSettings<'a> {
     pub(super) agent_session: Option<&'a str>,
     pub(super) link: Option<&'a str>,
     /// Whom the agent's usage-limit readings are for (DEV-862).
-    pub(super) usage_source: &'a crate::services::provider_usage::Source,
+    pub(super) usage_source: &'a crate::services::provider_registry::UsageSource,
     /// The turns submit a `{summary}` result (t3, DEV-877) that becomes the job's last message.
     pub(super) asks_result: bool,
     /// An ACP agent: its `Message` joins every part it streamed, and the last part becomes the job's last message
@@ -804,6 +821,7 @@ pub(super) fn drive_turns(
                 record_and_emit(state, "agent_job_progress", Some(message));
             }),
             EventBody::Usage(usage) => {
+                #[cfg(feature = "machine")]
                 if let Some(limit) = &usage.rate_limit {
                     crate::services::provider_usage::record(crate::services::provider_usage::UsageReading::from_rate_limit(
                         usage_source,

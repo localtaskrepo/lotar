@@ -407,6 +407,7 @@ fn two_jobs_back_from_their_host_take_the_one_slot_in_turn() {
 /// DEV-1033: five jobs back from their host at a four-slot limit don't
 /// hold each other's slots: four start, the fifth waits for one of them.
 #[test]
+#[cfg(feature = "machine")]
 fn five_jobs_back_from_their_host_at_four_slots_start_four() {
     let tmp = tempfile::tempdir().unwrap();
     let tasks_dir = tmp.path().join("main").join(".tasks");
@@ -463,6 +464,7 @@ fn five_jobs_back_from_their_host_at_four_slots_start_four() {
 /// the ledger, and the claimed job's end gives it back.
 #[cfg(unix)]
 #[test]
+#[cfg(feature = "machine")]
 fn dev1108_two_claimers_in_two_tasks_folders_at_one_provider_slot_start_one_job() {
     use crate::services::provider_gate::{ProviderSlots, release};
     let tmp = tempfile::tempdir().unwrap();
@@ -578,6 +580,7 @@ fn only_memory_or_cpu_send_a_held_job_to_its_host() {
 /// slot taken.
 #[cfg(unix)]
 #[test]
+#[cfg(feature = "machine")]
 fn a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn() {
     let tmp = tempfile::tempdir().unwrap();
     let tasks_dir = tmp.path().join("main").join(".tasks");
@@ -650,6 +653,7 @@ fn a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn() {
 /// target, doesn't change it. A job resumed on a host takes the current
 /// config's definition; a host gone from every definition sends the job
 /// the gated way to this machine.
+#[cfg(feature = "machine")]
 #[test]
 fn a_job_launches_with_the_host_definition_that_admitted_it() {
     let tmp = tempfile::tempdir().unwrap();
@@ -672,6 +676,7 @@ fn a_job_launches_with_the_host_definition_that_admitted_it() {
         timezone: Some("UTC".into()),
         wake: None,
         repos: Vec::new(),
+        note: None,
     };
     crate::services::agent_hosts::fake_host("fix", "dyson", dyson("dyson"));
     crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);
@@ -715,6 +720,7 @@ fn a_job_launches_with_the_host_definition_that_admitted_it() {
 }
 
 #[cfg(unix)]
+#[cfg(feature = "machine")]
 #[test]
 fn a_paused_direct_job_only_wakes_its_host_when_it_can_take_the_retry() {
     use std::os::unix::fs::PermissionsExt;
@@ -1402,11 +1408,13 @@ fn a_t3_job_fails_at_its_start_where_no_t3_runner_is_registered() {
         resume: false,
         cwd: dir.path(),
         writable_dirs: Vec::new(),
+        #[cfg(feature = "machine")]
         hosted: None,
     };
     let unbuilt = "this lotar was built without cargo feature `t3`, so it runs no T3 Code threads".to_string();
     let backend = runner_backend(AgentRunnerKind::T3);
     assert_eq!(backend.prepare_launch(&launch, dir.path(), "TEST-1", &profile, &mut session).err(), Some(unbuilt.clone()));
+    #[cfg(feature = "machine")]
     assert!(matches!(backend.host_check(), Some(Err(err)) if err == unbuilt));
     assert!(thread_backends().is_empty(), "no runner's threads to look after");
     assert!(runner_backend(AgentRunnerKind::Codex).prepare_launch(&launch, dir.path(), "TEST-1", &profile, &mut session).is_ok());

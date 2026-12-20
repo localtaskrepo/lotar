@@ -20,7 +20,7 @@
 //! is over then, so all of it comes back (DEV-931).
 
 use crate::config::types::AgentHostConfig;
-use crate::services::agent_hosts::{self, Check, Probe, Ssh, quote, stop_child};
+use crate::services::agent_hosts::{Check, Probe, Ssh, quote, stop_child};
 use std::collections::BTreeMap;
 #[cfg(unix)]
 use std::os::unix::net::UnixListener;
@@ -349,7 +349,7 @@ impl Hosted {
     /// end would wait on it and keep the host's slot. A transfer that doesn't
     /// finish in time fails as a host that doesn't answer (DEV-1238).
     fn transfer(&self, args: &[&str]) -> Result<(), String> {
-        let limit = crate::services::agent_hosts::t3_limit(TRANSFER_LIMIT);
+        let limit = crate::services::agent_env::t3_limit(TRANSFER_LIMIT);
         let git_ssh = self.git_ssh();
         let args: Vec<&str> = ["-c", git_ssh.as_str()].into_iter().chain(args.iter().copied()).collect();
         git_within(&self.worktree, &args, limit, |err| match err.kind() {
@@ -616,7 +616,7 @@ fn git_within(dir: &Path, args: &[&str], limit: Duration, failed: impl FnOnce(st
     match git_out(dir, args, GitOpts { timeout: Some(limit), ..GitOpts::default() }) {
         Ok(out) => Ok(out.trim().to_string()),
         Err(GitError::Run(err)) => Err(failed(err)),
-        Err(GitError::Failed(text)) => Err(agent_hosts::last_line(&text).unwrap_or("git failed").to_string()),
+        Err(GitError::Failed(text)) => Err(crate::services::agent_hosts::last_line(&text).unwrap_or("git failed").to_string()),
     }
 }
 
@@ -799,18 +799,18 @@ fn serve(stream: std::os::unix::net::UnixStream, (program, env): &(PathBuf, BTre
 mod tests;
 
 /// What a thread on an agent host reads (DEV-901): the tickets stay on the
-/// main machine, so it changes them through lotar's MCP tools; the host has no
-/// secrets.
-pub(super) fn host_note(host: &str, lotar_mcp: bool) -> String {
+/// main machine, so it changes them through lotar's MCP tools; then the
+/// host's own `note` from its config (DEV-1515).
+pub(super) fn host_note(host: &str, lotar_mcp: bool, note: Option<&str>) -> String {
     let tickets = if lotar_mcp {
         "Read and change tickets only through the lotar MCP tools: the tickets live on the main machine, and the lotar CLI there sees none."
     } else {
         "The tickets live on the main machine, and the lotar CLI there sees none: report what you would change on the ticket in your last message."
     };
+    let note = note.map(str::trim).filter(|note| !note.is_empty()).map(|note| format!("{note}\n")).unwrap_or_default();
     format!(
         "\nAgent host:\nThis thread runs on {host}, a second machine, in a worktree at the same path as on the main machine; lotar brings your commits back. {tickets} \
-{host} holds no secrets, credentials or opgate: when the work needs one, stop and say so in your last message. \
 Checks you run there take {host}'s own check lock, not the main machine's: through the repository's scripts that take it, or `lotar agent check-lock -- <check>` \
-with the lotar on {host}'s PATH.\n"
+with the lotar on {host}'s PATH.\n{note}"
     )
 }

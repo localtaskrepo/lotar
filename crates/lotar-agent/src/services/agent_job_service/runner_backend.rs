@@ -239,6 +239,7 @@ pub trait RunnerBackend: Sync {
         false
     }
 
+    #[cfg(feature = "machine")]
     /// Stop the thread `thread` on the agent host its id routes to.
     fn stop_host_thread(&self, thread: &str, _why: &str) -> Result<(), String> {
         Err(format!("this runner has no thread {thread} to stop"))
@@ -246,12 +247,14 @@ pub trait RunnerBackend: Sync {
 
     /// What an agent host needs for a job of this runner, if the runner
     /// checks it itself rather than by its programs.
+    #[cfg(feature = "machine")]
     fn host_check(&self) -> Option<Result<crate::services::agent_hosts::Check, String>> {
         None
     }
 
     /// The thread `thread` of a host job runs on the host `ssh` reaches:
     /// stop, settle and show go there.
+    #[cfg(feature = "machine")]
     fn route_thread(&self, _thread: &str, _ssh: &crate::services::agent_hosts::Ssh) {}
 
     /// Learn the threads of saved host jobs, so a later process routes them too.
@@ -304,6 +307,7 @@ impl RunnerBackend for Unbuilt {
         true
     }
 
+    #[cfg(feature = "machine")]
     fn host_check(&self) -> Option<Result<crate::services::agent_hosts::Check, String>> {
         Some(Err(UNBUILT.to_string()))
     }
@@ -336,6 +340,7 @@ pub(super) fn runner_backend_named(runner: &str) -> &'static dyn RunnerBackend {
     runner.parse().map_or(&Harness, runner_backend)
 }
 
+#[cfg(feature = "machine")]
 /// The backend of an agent host's threads: hosts run threads only in T3 Code (DEV-901).
 pub(super) fn host_thread_backend() -> &'static dyn RunnerBackend {
     runner_backend(AgentRunnerKind::T3)

@@ -1597,6 +1597,8 @@ export interface AgentHostConfig {
     wake?: string | null
     /** Repositories whose jobs may run there (DEV-977), as paths; unset: any. */
     repos?: string[]
+    /** Text added to the prompt of the host's agents (DEV-1515). */
+    note?: string | null
 }
 
 /** `agent.job_history` (DEV-693, global only): how long job logs are kept. */

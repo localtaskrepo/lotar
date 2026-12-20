@@ -26,8 +26,8 @@ use std::process::{Command, Stdio};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use super::host::CLI_TIMEOUT;
-use crate::services::agent_hosts::t3_limit;
+use super::local::CLI_TIMEOUT;
+use crate::services::agent_env::t3_limit;
 use lotar_agent::services::agent_job_service::ModelSelection;
 use tungstenite::client::IntoClientRequest;
 use tungstenite::{Message, http::HeaderValue};
@@ -48,6 +48,7 @@ pub(crate) struct T3Cli {
 
 impl T3Cli {
     /// The `t3` CLI a thread on an agent host is reached with: its commands go over ssh.
+    #[cfg(any(feature = "machine", test))]
     pub(crate) fn routed() -> Self {
         Self { program: PathBuf::from("t3"), args: Vec::new(), env: Vec::new(), cwd: PathBuf::from("/") }
     }
@@ -84,7 +85,9 @@ pub(crate) fn stop_thread(cli: &T3Cli, thread: &str, reason: &str) -> Result<(),
 }
 
 fn send(cli: &T3Cli, command: &serde_json::Value) -> Result<(), String> {
+    #[cfg(feature = "machine")]
     let thread = command.get("threadId").and_then(serde_json::Value::as_str).unwrap_or_default();
+    #[cfg(feature = "machine")]
     if let Some(ssh) = super::host::thread_route(thread) {
         return with_remote_session(&ssh, "orchestration:operate", |origin, token| dispatch(origin, token, command));
     }
@@ -96,6 +99,7 @@ fn send(cli: &T3Cli, command: &serde_json::Value) -> Result<(), String> {
 }
 
 /// Run a request against the T3 Code server of the agent host.
+#[cfg(feature = "machine")]
 fn with_remote_session<T>(ssh: &crate::services::agent_hosts::Ssh, scope: &str, request: impl FnOnce(&str, &str) -> Result<T, String>) -> Result<T, String> {
     let limit = t3_limit(CLI_TIMEOUT);
     crate::storage::safety::check_no_storage_lock("remote t3 session");
@@ -257,10 +261,20 @@ fn read_project_default(cli: &T3Cli, home: &Path, project: &Path) -> Result<Mode
 }
 
 /// The reasoning option advertised by the T3 Code server that will launch the thread.
-pub(crate) fn effort_option(cli: &T3Cli, ssh: Option<&crate::services::agent_hosts::Ssh>, provider: &str, model: &str) -> Result<Option<String>, String> {
+/// A thread on an agent host asks the host's server, with feature `machine`.
+pub(crate) fn effort_option(
+    cli: &T3Cli,
+    #[cfg(feature = "machine")] ssh: Option<&crate::services::agent_hosts::Ssh>,
+    provider: &str,
+    model: &str,
+) -> Result<Option<String>, String> {
     let config = |origin: &str, token: &str| request_value(origin, token, "server.getConfig", &serde_json::json!({}));
-    let catalog = if let Some(ssh) = ssh {
-        with_remote_session(ssh, "orchestration:read", config)?
+    #[cfg(feature = "machine")]
+    let remote = ssh.map(|ssh| with_remote_session(ssh, "orchestration:read", config)).transpose()?;
+    #[cfg(not(feature = "machine"))]
+    let remote = None;
+    let catalog = if let Some(catalog) = remote {
+        catalog
     } else {
         let home = t3_home(&cli.env)?;
         let origin = server_origin(&cli.env)?;
@@ -569,6 +583,7 @@ mod tests {
 
     /// DEV-969: a thread on an agent host is settled over ssh; a host that
     /// takes the connection and never answers is given up on at the limit.
+    #[cfg(feature = "machine")]
     #[cfg(unix)]
     #[test]
     fn a_hosted_call_that_hangs_is_stopped_at_its_timeout() {

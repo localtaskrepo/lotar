@@ -477,6 +477,7 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
                     provider: crate::services::provider_gate::record_provider(Some(tasks_dir), &job),
                     function: job_function(job.request.as_ref(), &profile),
                 },
+                #[cfg(feature = "machine")]
                 antigravity_usage: None,
                 handed_back: false,
                 queue_entry: None,
@@ -610,11 +611,16 @@ pub fn resume_session_to_end(
     host: Option<&str>,
 ) {
     // Whatever way the resume ends, the job's slot on its host frees.
+    #[cfg(feature = "machine")]
     let _host_slot = HostSlot(job_id);
     // Its host cut it off at the end of its hours (DEV-998), also before a restart of lotar.
+    #[cfg(feature = "machine")]
     let after_cut_off = crate::services::agent_hosts::was_cut_off(job_id);
+    #[cfg(not(feature = "machine"))]
+    let after_cut_off = false;
     // A host with hours (one that cut the job off, DEV-998) is waited for:
     // until its hours, then until it answers, waking it.
+    #[cfg(feature = "machine")]
     if let Some((host_name, host_config)) = host.and_then(|host_name| Some((host_name, config.agent().agent_hosts.get(host_name)?)))
         && crate::services::agent_hosts::scheduled(host_config)
         && !wait_for_host_hours(job_id, tasks_dir, host_name, host_config)
@@ -625,11 +631,18 @@ pub fn resume_session_to_end(
     // (DEV-931): its session file is there, not here. A t3 thread runs in
     // the host's T3 Code; the job attaches its worktree first, so its
     // commits come back also when the thread can't be resumed (DEV-998).
+    #[cfg(feature = "machine")]
     let headless = !runner_backend(runner_kind).runs_on();
+    #[cfg(feature = "machine")]
     let mut on_host = resumed_on_host(job_id, ticket_id, host, tasks_dir, config, !headless, name);
+    #[cfg(feature = "machine")]
+    let attached = on_host.is_some();
+    // Without feature `machine` no host's worktree can be attached.
+    #[cfg(not(feature = "machine"))]
+    let attached = false;
     // A job whose work is on a host goes on only with that work attached,
     // so its commits come back at its end: never here without it (DEV-998).
-    if let (Some(host_name), None) = (host, on_host.as_ref()) {
+    if let Some(host_name) = host.filter(|_| !attached) {
         let message = format!(
             "{why}, and its worktree on {host_name} can't be attached here, so its session doesn't go on. Its worktree and commits stay there. It doesn't run again by itself."
         );
@@ -637,10 +650,12 @@ pub fn resume_session_to_end(
         return;
     }
     let session = (|| {
-        let mut table = crate::services::agent_runner::job_agent_table(agent, profile)?;
-        if let Some(hosted) = on_host.as_ref().filter(|_| headless) {
-            table = host_agent_table(hosted, table, agent, profile).map_err(LoTaRError::ValidationError)?;
-        }
+        let table = crate::services::agent_runner::job_agent_table(agent, profile)?;
+        #[cfg(feature = "machine")]
+        let table = match on_host.as_ref().filter(|_| headless) {
+            Some(hosted) => host_agent_table(hosted, table, agent, profile).map_err(LoTaRError::ValidationError)?,
+            None => table,
+        };
         // The turn it finishes keeps the environment the job gave it.
         let env = crate::services::agent_runner::registry().load(name).map(|record| record.profile.env.into_iter().collect()).unwrap_or_default();
         let profile = crate::services::agent_runner::session_profile(profile, env)?;
@@ -653,19 +668,21 @@ pub fn resume_session_to_end(
         // Cancelled while it resumed (DEV-1146): as when cancelled once it
         // resumed, below; what it left uncommitted stays on its host.
         Err(_) if should_stop_job(job_id) => {
+            #[cfg(feature = "machine")]
             if let Some(hosted) = on_host {
                 finish_on_host(job_id, ticket_id, hosted, RunEnd::Stopped, name);
             }
             return;
         }
         Err(err) => {
-            let mut message = format!("{why}, and its session {name} could not be resumed: {err}");
             // A t3 thread may still run in T3 Code, unless its host cut it
             // off (DEV-998) and it stopped there: a new session would start a
             // second thread beside it (DEV-738), and its worktree stays.
-            let mut thread_may_run = runner_backend(runner_kind).runs_on();
-            // What it did there comes back first, so the next run starts from it.
-            let mut recovered = host.is_none();
+            // What it did on a host comes back first, so the next run starts from it.
+            #[cfg_attr(not(feature = "machine"), expect(unused_mut, reason = "only a job on a host changes them"))]
+            let (mut message, mut thread_may_run, mut recovered) =
+                (format!("{why}, and its session {name} could not be resumed: {err}"), runner_backend(runner_kind).runs_on(), host.is_none());
+            #[cfg(feature = "machine")]
             if let Some(mut hosted) = on_host.take() {
                 if thread_may_run && after_cut_off {
                     match stop_host_thread(job_id, tasks_dir, name, &hosted) {
@@ -673,7 +690,7 @@ pub fn resume_session_to_end(
                         Err(err) => message.push_str(&format!(". {err}")),
                     }
                 }
-                crate::services::agent_hosts::release(job_id);
+                release_host(job_id);
                 if thread_may_run {
                     message.push_str(&format!(". Its worktree and commits stay on {}", hosted.name));
                 } else {
@@ -712,6 +729,7 @@ pub fn resume_session_to_end(
     if !publish_session(job_id, &session) {
         end_session(job_id, &session);
         // Cancelled meanwhile: its host slot frees and its commits come back.
+        #[cfg(feature = "machine")]
         if let Some(hosted) = on_host {
             finish_on_host(job_id, ticket_id, hosted, RunEnd::Stopped, name);
         }
@@ -728,14 +746,14 @@ pub fn resume_session_to_end(
         record_and_emit(state, "agent_job_progress", Some(note.clone()));
     });
     let mut context_messages = Vec::new();
+    #[cfg(feature = "machine")]
     let watch = on_host.as_ref().and_then(|hosted| watch_host(job_id, hosted));
     let opened_at = Timestamp::now();
     let end = drive_session(job_id, tasks_dir, &session, prompt, &[], profile, &mut context_messages);
-    if on_host.is_none()
-        && let Some(provider) = local_provider(job_id)
-    {
+    if !attached && let Some(provider) = local_provider(job_id) {
         record_session_health(job_id, tasks_dir, ticket_id, &provider, session.name(), opened_at, &end);
     }
+    #[cfg(feature = "machine")]
     let end = match on_host {
         Some(hosted) => match cut_off_by_hours(job_id, &hosted, &end, watch.as_ref()) {
             Some(host_name) => {
@@ -754,7 +772,7 @@ pub fn resume_session_to_end(
             {
                 let message = format!("{why}, and its thread's run there didn't go on once the hours started");
                 let stopped = stop_host_thread(job_id, tasks_dir, name, &hosted);
-                crate::services::agent_hosts::release(job_id);
+                release_host(job_id);
                 let mut hosted = hosted;
                 // It runs again only with its commits back and no thread
                 // that may still run there; else the ticket goes back.
@@ -793,10 +811,12 @@ pub fn resume_session_to_end(
 
 /// How long a job its host cut off (DEV-998) tries to stop its thread
 /// there: the host's T3 Code may come up after its ssh does.
+#[cfg(feature = "machine")]
 pub(super) const THREAD_STOP_FOR: Duration = if cfg!(test) { Duration::from_secs(1) } else { Duration::from_secs(60 * 60) };
 
 /// Stop the job's T3 Code thread on its host, with a note, trying again
 /// for [`THREAD_STOP_FOR`]; why not. The job keeps its slot there meanwhile.
+#[cfg(feature = "machine")]
 pub(super) fn stop_host_thread(job_id: &str, tasks_dir: &std::path::Path, session: &str, hosted: &hosted::Hosted) -> Result<(), String> {
     let thread = host_thread(session, &hosted.ssh).ok_or_else(|| format!("Its thread on {} isn't known, so it may still run there", hosted.name))?;
     let started = std::time::Instant::now();

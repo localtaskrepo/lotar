@@ -32,7 +32,7 @@ pub(super) fn init_job_log(
             model: profile.model.clone(),
             effort: profile.effort.clone(),
             agent_profile: JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).and_then(|state| state.record.agent_profile.clone())),
-            host: crate::services::agent_hosts::job_host(job_id),
+            host: job_host(job_id),
         },
     );
     if let Some(dir) = logs_dir.as_deref() {
@@ -113,6 +113,7 @@ pub(super) fn run_job(
 ) {
     update_job(&job_id, |state| state.worker_running = true);
     let _ends_here = EndsInOwnProcess { tasks_dir: &tasks_dir, ticket_id: &ticket_id };
+    #[cfg_attr(not(feature = "machine"), expect(unused_variables, unused_mut, reason = "only a job back from its host restarts its clock"))]
     let mut slot = RunningJobSlot { job_id: &job_id, ticket_id: &ticket_id, tasks_dir: &tasks_dir, started: jiff::Timestamp::now() };
     if should_stop_job(&job_id) {
         return;
@@ -403,10 +404,13 @@ pub(super) fn run_job(
         prompt.append("Handoff", &handoff_text(&tasks_dir, &ticket_id, &ticket_ref, record, events, handoff_why));
     }
     let env = job_env(&job_id, &tasks_dir, &ticket_id, &config, &profile, runner_kind);
+    #[cfg(feature = "machine")]
     collect_waiting_on_host(&job_id, &ticket_id, &tasks_dir);
     // A job on an agent host readies the host; one it can't take runs here
     // once the Mac has a slot (DEV-901).
+    #[cfg(feature = "machine")]
     let mut on_host = None;
+    #[cfg(feature = "machine")]
     if let Some((host_name, host)) = placed {
         let set_up = match (host.as_ref(), worktree_context.worktree_path.as_ref(), worktree_context.worktree_branch.as_ref(), resolve_repo_root(&tasks_dir)) {
             _ if commit_retry.is_some() => Err("the job only makes a commit".to_string()),
@@ -437,7 +441,7 @@ pub(super) fn run_job(
                 on_host = Some(hosted);
             }
             Err(why) => {
-                crate::services::agent_hosts::release(&job_id);
+                release_host(&job_id);
                 if let Some(host) = host.as_ref() {
                     crate::services::agent_hosts::forget_probe(&host_name, host);
                 }
@@ -477,11 +481,15 @@ pub(super) fn run_job(
     // next merge's checks run while it reads and edits (DEV-1077, DEV-1137).
     // A job that only commits runs no agent.
     if is_merge_job && commit_retry.is_none() {
+        #[cfg(feature = "machine")]
         let host = on_host.as_ref().map(|hosted| hosted.name.as_str());
+        #[cfg(not(feature = "machine"))]
+        let host = None;
         if let Some(note) = crate::services::check_gate::gate().agent_note(config.agent().agent_merge.as_ref().and_then(|merge| merge.check_cores), host) {
             prompt.append("Check lock", &note);
         }
     }
+    #[cfg(feature = "machine")]
     let watch = on_host.as_ref().and_then(|hosted| watch_host(&job_id, hosted));
     let end = match agent {
         _ if commit_retry.is_some() => launch_gate(&job_id, &tasks_dir).unwrap_or(RunEnd::Exited(Some(0))),
@@ -498,6 +506,7 @@ pub(super) fn run_job(
                 resume: continued.is_some(),
                 cwd: &worktree_context.working_dir,
                 writable_dirs: extra_writable_dirs(&worktree_context.working_dir, &tasks_dir, is_merge_job),
+                #[cfg(feature = "machine")]
                 hosted: on_host.as_ref(),
             };
             run_session(&job_id, &launch, &profile, &prompt, env, &tasks_dir, &ticket_id, &mut context_messages)
@@ -505,6 +514,7 @@ pub(super) fn run_job(
     };
     // The runner didn't launch: the job leaves its host and ends (DEV-964).
     if let RunEnd::Held { paused, note } = end {
+        #[cfg(feature = "machine")]
         if let Some(hosted) = on_host.take() {
             drop(watch);
             crate::services::agent_hosts::clear_cut_off(&job_id);
@@ -517,6 +527,7 @@ pub(super) fn run_job(
         }
         return;
     }
+    #[cfg(feature = "machine")]
     let end = match on_host {
         Some(hosted) => {
             let run =
@@ -531,6 +542,7 @@ pub(super) fn run_job(
     end_job(&job_id, &ticket_id, end, &context_messages, &tasks_dir, &config);
 }
 
+#[cfg(feature = "machine")]
 /// A job's run, as [`end_on_host`] goes on with it.
 pub(super) struct JobRun<'a> {
     pub(super) job_id: &'a str,
@@ -561,7 +573,7 @@ pub fn start_job(
     // Held before it has a log: the job leaves no record (DEV-964).
     let hold = launch_hold(job_id, tasks_dir, false);
     if matches!(hold, LaunchHold::PutBack(_)) {
-        crate::services::agent_hosts::release(job_id);
+        release_host(job_id);
         if let Ok(mut registry) = JOB_REGISTRY.lock() {
             registry.jobs.remove(job_id);
         }
@@ -747,6 +759,7 @@ pub(super) fn lotar_merge_checks_here(merge: Option<&crate::config::types::Agent
     merge.is_some_and(|merge| merge.ci.is_none() && merge.checks.iter().any(|check| !check.trim().is_empty()))
 }
 
+#[cfg(feature = "machine")]
 /// Whether a job that waits before its agent starts is to stop: cancelled
 /// in this process, or by `lotar agent cancel` from another, which leaves a
 /// cancel request (DEV-797).
@@ -813,6 +826,7 @@ pub(super) fn end_job(
         RunEnd::WaitingForAnswer(message) if !should_stop_job(job_id) => {
             hand_back_waiting_job(job_id, ticket_id, &message, tasks_dir, config);
             finalize_job(job_id, ticket_id, Some(WAITS_FOR_ANSWER), context_messages, tasks_dir, config);
+            #[cfg(feature = "machine")]
             note_question_on_host(job_id, ticket_id, tasks_dir);
         }
         RunEnd::HandedBack(message) if !should_stop_job(job_id) => {

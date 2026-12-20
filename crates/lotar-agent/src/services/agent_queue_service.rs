@@ -1506,6 +1506,7 @@ impl AgentQueueService {
         };
         let mut held = vec![(own.clone(), first)];
         // Its jobs' usage readings re-plan this folder's budget (DEV-1457).
+        #[cfg(feature = "machine")]
         crate::services::budget_planner::serve(&own);
         // The worker an exiting one started for an unreadable queue is its
         // one retry: it starts no further worker (DEV-1186).
@@ -1677,6 +1678,7 @@ impl AgentQueueService {
             for entry in entries {
                 let started = start_entry(tasks_dir, entry.clone());
                 // A placement its job didn't take ends with the start.
+                #[cfg(feature = "machine")]
                 let _ = crate::services::agent_hosts::take_reserved(&entry.ticket_id);
                 match started {
                     // The job settles its entry when its runner launches (DEV-964).
@@ -1902,7 +1904,7 @@ fn entries_waits(
                         on_entry.iter().all(|hold| hold.host_takes) && entry.waiting_until().is_none() && !pauses.iter().any(|pause| pause.holds(&scope));
                     // The status poll (DEV-1002) doesn't check hosts: it reports the hold.
                     break 'waits match slots.as_mut().filter(|_| check_hosts && host_may_take).and_then(|slots| slots.place(tasks_dir, entry, false)) {
-                        Some(Ok(placement)) => format!("starting on {} with the worker's next round", placement.name),
+                        Some(Ok(host)) => format!("starting on {host} with the worker's next round"),
                         Some(Err(why)) => format!("{held}; {why}"),
                         None => held,
                     };
@@ -1946,7 +1948,7 @@ fn entries_waits(
                 if let Some(reason) = provider_slots.wait_reason(&scope.provider) {
                     let placed = slots.as_mut().filter(|_| check_hosts).and_then(|slots| slots.place(tasks_dir, entry, false));
                     match placed {
-                        Some(Ok(placed)) => host = Some(placed.name),
+                        Some(Ok(placed)) => host = Some(placed),
                         Some(Err(why)) => break 'waits with_skipped(format!("{reason}; {why}")),
                         None => break 'waits with_skipped(reason),
                     }
@@ -1958,7 +1960,7 @@ fn entries_waits(
                         break 'waits reason;
                     }
                     match slots.place(tasks_dir, entry, false) {
-                        Some(Ok(placed)) => host = Some(placed.name),
+                        Some(Ok(placed)) => host = Some(placed),
                         Some(Err(why)) => break 'waits format!("{reason}; {why}"),
                         None => break 'waits reason,
                     }
@@ -2767,6 +2769,7 @@ fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQ
                 continue;
             }
             if !on_mac && lock_anywhere && lock_waits() {
+                #[cfg(feature = "machine")]
                 crate::services::agent_hosts::take_reserved(&entry.ticket_id);
                 keep.push(entry);
                 continue;
@@ -2854,6 +2857,7 @@ fn try_takes(scope: &JobScope, pauses: &[QueuePause], held: &[usize], due: &[boo
 /// The Mac has no slot for the entry: reserve it a place on its profile's
 /// agent host, waking that when it doesn't answer (DEV-901). The
 /// reservation counts as a job there for the entries after it (DEV-978).
+#[cfg(feature = "machine")]
 fn reserve_on_host(tasks_dir: &Path, entry: &AgentQueueEntry) -> bool {
     let agent = Some(entry.agent.as_str()).filter(|agent| !agent.is_empty());
     match crate::services::agent_job_service::place_on_host(tasks_dir, &entry.ticket_id, agent, &HashMap::new(), true) {
@@ -2862,6 +2866,23 @@ fn reserve_on_host(tasks_dir: &Path, entry: &AgentQueueEntry) -> bool {
             true
         }
         _ => false,
+    }
+}
+
+/// Without feature `machine` there is no agent host to reserve a place on.
+#[cfg(not(feature = "machine"))]
+fn reserve_on_host(_tasks_dir: &Path, _entry: &AgentQueueEntry) -> bool {
+    false
+}
+
+/// Whether the job runs on an agent host (DEV-901); never without feature `machine`.
+fn job_on_host(job_id: &str, others: &[crate::services::agent_active_jobs::ActiveJob]) -> bool {
+    #[cfg(feature = "machine")]
+    return crate::services::agent_hosts::on_host(job_id, others);
+    #[cfg(not(feature = "machine"))]
+    {
+        let _ = (job_id, others);
+        false
     }
 }
 
@@ -2879,6 +2900,7 @@ struct JobSlots {
     total: Slot,
     projects: HashMap<String, Slot>,
     /// The entries a listing placed on each agent host.
+    #[cfg(feature = "machine")]
     hosts: HashMap<String, usize>,
     /// How many jobs the load supervisor lets this machine run now (DEV-1233).
     #[cfg(feature = "machine")]
@@ -2913,13 +2935,20 @@ impl JobSlots {
     /// The Mac has no slot for the entry: the agent host its profile may run
     /// on now (DEV-901), else why not. `None`: its profile has no host. Only
     /// listings count the entry there; the queue reserves it instead.
-    fn place(&mut self, tasks_dir: &Path, entry: &AgentQueueEntry, may_wake: bool) -> Option<Result<crate::services::agent_hosts::Placement, String>> {
+    #[cfg(feature = "machine")]
+    fn place(&mut self, tasks_dir: &Path, entry: &AgentQueueEntry, may_wake: bool) -> Option<Result<String, String>> {
         let agent = Some(entry.agent.as_str()).filter(|agent| !agent.is_empty());
         let placed = crate::services::agent_job_service::place_on_host(tasks_dir, &entry.ticket_id, agent, &self.hosts, may_wake)?;
         if let Ok(placement) = &placed {
             *self.hosts.entry(placement.name.clone()).or_insert(0) += 1;
         }
-        Some(placed)
+        Some(placed.map(|placement| placement.name))
+    }
+
+    /// Without feature `machine` no profile has an agent host.
+    #[cfg(not(feature = "machine"))]
+    fn place(&mut self, _tasks_dir: &Path, _entry: &AgentQueueEntry, _may_wake: bool) -> Option<Result<String, String>> {
+        None
     }
 
     /// Why a job of the project waits, the global limit first. A `light`
@@ -2982,7 +3011,7 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
     jobs.extend(others.iter().map(|job| (job.ticket_id.clone(), job.job_id.clone())));
     let waiting: HashSet<String> = folders.iter().flat_map(|folder| crate::services::agent_active_jobs::mac_waiting(folder)).collect();
     // A job on an agent host holds a slot there, not here (DEV-901).
-    jobs.retain(|(_, job)| !crate::services::agent_hosts::on_host(job, &others) && !waiting.contains(job) && Some(job.as_str()) != except);
+    jobs.retain(|(_, job)| !job_on_host(job, &others) && !waiting.contains(job) && Some(job.as_str()) != except);
     let global = ConfigManager::new_manager_with_tasks_dir_readonly(&folders[0]).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
     let total = Slot { running: jobs.len(), limit: global.get_resolved_config().agent().agent_worktree.max_parallel_jobs };
     #[cfg(feature = "machine")]
@@ -2999,6 +3028,7 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
     Ok(JobSlots {
         total,
         projects: slots,
+        #[cfg(feature = "machine")]
         hosts: HashMap::new(),
         #[cfg(feature = "machine")]
         supervised,
@@ -3015,7 +3045,7 @@ fn supervised_slots(tasks_dir: &Path, own_jobs: &[(String, String)], except: Opt
     let (mac_dirs, mac_others): (Vec<_>, Vec<_>) = crate::services::agent_active_jobs::list_all().into_iter().unzip();
     let mac_waiting = crate::services::agent_active_jobs::mac_waiting_all();
     let mut mac_jobs: HashSet<String> = own_jobs.iter().map(|(_, job)| job.clone()).chain(mac_others.iter().map(|job| job.job_id.clone())).collect();
-    mac_jobs.retain(|job| !crate::services::agent_hosts::on_host(job, &mac_others) && !mac_waiting.contains(job) && Some(job.as_str()) != except);
+    mac_jobs.retain(|job| !job_on_host(job, &mac_others) && !mac_waiting.contains(job) && Some(job.as_str()) != except);
     let records: Vec<_> = mac_others
         .iter()
         .zip(&mac_dirs)
@@ -4002,6 +4032,7 @@ mod tests {
             timezone: Some("UTC".into()),
             wake: None,
             repos: Vec::new(),
+            note: None,
         };
         crate::services::agent_hosts::fake_host("merge", "dyson", dyson);
         crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);
@@ -4126,6 +4157,7 @@ mod tests {
             timezone: Some("UTC".into()),
             wake: None,
             repos: Vec::new(),
+            note: None,
         };
         crate::services::agent_hosts::fake_host("fix", "dyson", dyson);
         crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);
@@ -4184,6 +4216,7 @@ mod tests {
             timezone: Some("UTC".into()),
             wake: None,
             repos: Vec::new(),
+            note: None,
         };
         crate::services::agent_hosts::fake_host("fix", "dyson", dyson);
         crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);
@@ -5126,6 +5159,7 @@ mod tests {
     /// DEV-1403: `reserve_window_hours` from the config lets a window that
     /// resets soon use up its reserve; one resetting later stays held.
     #[test]
+    #[cfg(feature = "machine")]
     fn dev1403_the_reserve_window_from_the_config_lets_a_window_near_its_reset_run() {
         use crate::services::provider_usage::{UsageReading, record};
         let dir = tempdir().unwrap();
@@ -5153,6 +5187,7 @@ mod tests {
     /// Claude; a review waits. A paused job's reading, with no percent,
     /// holds nothing.
     #[test]
+    #[cfg(feature = "machine")]
     fn dev987_a_reading_over_the_threshold_holds_the_provider_and_routes_to_the_fallback() {
         use crate::services::provider_usage::{UsageReading, record};
         let dir = tempdir().unwrap();
@@ -5257,6 +5292,7 @@ mod tests {
     /// DEV-1101: a provider full on the Mac leaves the profile's agent host
     /// a job: the host's jobs count against its `max_jobs`, not the gate.
     #[test]
+    #[cfg(feature = "machine")]
     fn dev1101_a_full_provider_gate_starts_the_job_on_a_free_host_slot() {
         let dir = tempdir().unwrap();
         let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -5270,6 +5306,7 @@ mod tests {
             timezone: Some("UTC".into()),
             wake: None,
             repos: Vec::new(),
+            note: None,
         };
         crate::services::agent_hosts::fake_host("review", "dyson", dyson);
         crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);
@@ -5313,6 +5350,7 @@ mod tests {
 
     /// Codex's session file under `home` with one `token_count` event:
     /// `used` percent of its weekly window, read now.
+    #[cfg(feature = "machine")]
     fn codex_session(home: &Path, used: f64) {
         let now = jiff::Timestamp::now();
         let day = home.join("sessions").join(now.strftime("%Y/%m/%d").to_string());
@@ -5326,6 +5364,7 @@ mod tests {
     /// DEV-987 review: Codex's own reading of its weekly window, from its
     /// session files, holds Codex at the threshold.
     #[test]
+    #[cfg(feature = "machine")]
     fn dev987_codex_sessions_give_the_gate_its_window_reading() {
         let dir = tempdir().unwrap();
         let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().join("state").to_str().unwrap());
@@ -5342,6 +5381,7 @@ mod tests {
     /// DEV-987 review: a saved usage hold lifts, in every repository, once
     /// a reading newer than the hold says the provider has room again.
     #[test]
+    #[cfg(feature = "machine")]
     fn dev987_a_newer_reading_with_room_lifts_saved_usage_holds() {
         use crate::services::provider_usage::{UsageReading, record};
         let dir = tempdir().unwrap();
@@ -5375,6 +5415,7 @@ mod tests {
     /// so a newer reading for that window lifts it, though it replaced the
     /// reading at the limit in the usage file.
     #[test]
+    #[cfg(feature = "machine")]
     fn dev987_a_saved_hold_lifts_when_its_window_recovers() {
         use crate::services::provider_usage::{UsageReading, record};
         let dir = tempdir().unwrap();
@@ -5407,6 +5448,7 @@ mod tests {
     /// once the usage file's newer reading with room replaced the one at
     /// the limit; a deliberate hold (no reading showed a limit) stays.
     #[test]
+    #[cfg(feature = "machine")]
     fn dev987_a_hold_saved_before_limits_lifts_after_its_reading_is_replaced() {
         use crate::services::provider_usage::{UsageReading, record};
         fn strip(value: &mut serde_json::Value) {
@@ -5458,6 +5500,7 @@ mod tests {
     /// fresh reading is over the threshold, and one tasks folder's check
     /// on a provider is the machine's: another folder waits for its result.
     #[test]
+    #[cfg(feature = "machine")]
     fn dev987_a_recheck_keeps_the_threshold_and_is_one_per_provider() {
         use crate::services::provider_usage::{UsageReading, record};
         let dir = tempdir().unwrap();
@@ -5526,6 +5569,7 @@ mod tests {
     /// interval no longer keeps a saved hold's recheck back until the
     /// reading is stale; a newer one still does (DEV-987, above).
     #[test]
+    #[cfg(feature = "machine")]
     fn dev1203_an_old_threshold_reading_lets_the_saved_holds_recheck_through() {
         use crate::services::provider_usage::{UsageReading, record};
         let dir = tempdir().unwrap();
@@ -5558,6 +5602,7 @@ mod tests {
     /// threshold hold doesn't hide it: the queue says the later deadline and
     /// why, as dispatch applies both.
     #[test]
+    #[cfg(feature = "machine")]
     fn dev987_overlapping_holds_report_the_one_that_lasts() {
         use crate::services::provider_usage::{UsageReading, record};
         let dir = tempdir().unwrap();
@@ -6410,6 +6455,7 @@ agents:
     /// DEV-1265: a queue a provider's usage hold keeps waiting is looked at
     /// once per change too: the hold is no file of the queue's.
     #[test]
+    #[cfg(feature = "machine")]
     fn a_queue_a_usage_hold_keeps_is_looked_at_once_per_change() {
         use crate::services::provider_usage::{UsageReading, record};
         let dir = tempdir().unwrap();
@@ -6569,6 +6615,7 @@ agents:
                 timezone: None,
                 wake: Some(":".into()),
                 repos: Vec::new(),
+                note: None,
             },
         );
         fake_probe("offline", Probe::Down("doesn't answer".into()));
@@ -6739,6 +6786,7 @@ agents:
     /// repository; `agent queue` and `list-jobs` both show this reason.
     #[cfg(unix)]
     #[test]
+    #[cfg(feature = "machine")]
     fn a_busy_tickets_entry_names_its_job_not_the_host() {
         use crate::config::types::AgentHostConfig;
         use crate::services::agent_hosts::fake_host;
@@ -6761,6 +6809,7 @@ agents:
                 timezone: None,
                 wake: None,
                 repos: vec![elsewhere],
+                note: None,
             },
         );
         // Another live process (pid 1) runs RBQ-1's job in the only slot.

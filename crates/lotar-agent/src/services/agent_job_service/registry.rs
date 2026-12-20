@@ -172,6 +172,7 @@ pub struct AgentJobState {
     pub scope: JobScope,
     /// Quota readings already probed from `agy usage --json` when the session ended,
     /// reused by `usage_limit_pause` so a paused job probes Antigravity at most once.
+    #[cfg(feature = "machine")]
     pub antigravity_usage: Option<Vec<crate::services::provider_usage::UsageReading>>,
     /// The job handed its ticket back because its work isn't on the Mac
     /// (DEV-901, DEV-998): it fails, and neither a usage limit nor a queue

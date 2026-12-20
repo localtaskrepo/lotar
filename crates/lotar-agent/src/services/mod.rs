@@ -6,6 +6,7 @@ pub mod agent_active_jobs;
 pub mod agent_anomaly;
 pub mod agent_context_service;
 pub mod agent_env;
+#[cfg(feature = "machine")]
 pub mod agent_hosts;
 pub mod agent_job_service;
 pub mod agent_log_service;
@@ -15,6 +16,7 @@ pub mod agent_usage_history;
 pub mod automation_matching;
 pub mod automation_service;
 pub mod automation_validation;
+#[cfg(feature = "machine")]
 pub mod budget_planner;
 pub mod check_gate;
 pub mod claude_settings;
@@ -31,6 +33,7 @@ mod process_runner;
 pub mod profile_kind;
 pub mod provider_gate;
 pub mod provider_registry;
+#[cfg(feature = "machine")]
 pub mod provider_usage;
 pub mod queue_stall;
 pub mod running_jobs;

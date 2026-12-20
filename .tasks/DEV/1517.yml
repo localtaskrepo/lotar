@@ -1,17 +1,17 @@
 title: 'routes/jobs.rs: job_provider''s doc comment sits on t3_thread_in'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T16:28:23.599019+00:00
-modified: 2026-12-20T17:37:27.386149+00:00
+modified: 2026-12-20T17:52:22.953590+00:00
 effort: 1.77pt
 relationships:
   depends_on:
   - DEV-1516
   related:
   - DEV-1516
+  - DEV-1410
 comments:
 - date: 2026-12-20T17:36:54.444219+00:00
   author: claude
@@ -43,9 +43,45 @@ comments:
     - Reran `cargo clippy -p lotar-lib --all-targets -- -D warnings`: passes.
     - The diff is one line, with no stray files and nothing beyond what "Done when" asks.
   job: job-20261220T173705.404Z-439
+- date: 2026-12-20T17:49:59.421677+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1517` is in `main`.
+
+    - Rebase onto `main` changed nothing (`fd822ac97676`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `fd822ac97676`: https://github.com/localtaskrepo/lotar/actions/runs/50657797875
+    - Fast-forwarded `main` to `fd822ac97676`
+    - Amended the pending `.tasks` changes into the merged commit: `0e09774ed03f`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 0e09774ed
+      what: 'DEV-1517 routes/jobs.rs: job_provider''s doc comment sits on t3_thread_in'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50657797875'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50657797875'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50657797875'
+- date: 2026-12-20T17:52:17.702115+00:00
+  author: automation
+  text: DEV-1517 is on main (`@localtaskrepo/lotar` at `0e09774ed`, `step lotar` at `0e09774ed`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 0e09774ed03f9f25b4a0f2bc7cd43db6d51054a6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aedbaac60348ed6c4ad14f0ad3ffaa6cd6afb6a90d4f8fcbeeef1231f911fb142
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad24484b4c67d40af2eda80645994708d6dc2dcab0330143434742326e3df9487
+releases:
+- 21
 description: |-
   Found in the DEV-1516 review: `crates/lotar-lib/src/routes/jobs.rs:572` keeps `/// The provider of a job for the filter...` above the new `#[cfg(feature = "t3")] fn t3_thread_in`, so that function's doc has two lines and `job_provider` none.
 
@@ -130,5 +166,44 @@ history:
     new: '@merge'
   - field: tags
     old: backend, spare, small-diff, review-passed
+    new: backend, spare, small-diff
+- at: 2026-12-20T17:50:00.534428+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare, small-diff
+    new: backend, spare, small-diff, live-pending
+- at: 2026-12-20T17:52:16.855886+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T17:52:17.858085+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T17:52:18.458948+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, small-diff, live-pending
+    new: backend, spare, small-diff, live-closing
+- at: 2026-12-20T17:52:19.840828+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T17:52:22.174204+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T17:52:22.953590+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, small-diff, live-closing
     new: backend, spare, small-diff
 fix_provider: claude

@@ -1080,6 +1080,10 @@ pub struct AgentHostConfig {
     /// config's `repos`, or paths. Unset: any repository's.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub repos: Vec<String>,
+    /// What an agent on the host reads about it, after lotar's own host
+    /// note (DEV-1515): the host's setup, such as what it may not hold.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub note: Option<String>,
 }
 
 const fn default_host_max_jobs() -> usize {
