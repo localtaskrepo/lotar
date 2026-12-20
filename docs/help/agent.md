@@ -589,7 +589,8 @@ agent:
 - **Threshold.** `running`, or `max_parallel_jobs` (summed over a hub's folders) when that is lower: a queue that may run one job isn't stalled while it runs one.
 - **Shown.** Once stalled for `minutes`, the [status feed](serve.md#status-feed) and `GET /api/jobs` carry `stall` (since when, how long, running, queued, what the entries wait for, the provider holds among them), and the Agents page shows a red line above **Why work waits**. A look older than 5 minutes (the server stopped) shows nothing.
 - **Rules.** Once per stall, `queue_stall` [rules](automation.md#actions-on) fire on the first waiting ticket that could start, with `${{stall.*}}`; the first look without a stall after that fires `queue_moving` on the same ticket. A stall whose waiting entries all wait for provider usage holds the last fired stall already named (same provider, not extended) stays shown but fires nothing; a new provider, a later end, or any other wait fires as usual. A failing rule is logged to the server's output, not tried again.
-- The state lives in `stall-<hash>.json` next to the queue file, so a restarted server keeps counting.
+- The state lives in `stall-<hash>.json` next to the queue file, so a restarted server keeps a fired stall: it fires no second `queue_stall`, and `queue_moving` still follows. Looks more than 5 minutes apart (the server stopped) start the count over: the downtime doesn't count toward `minutes`.
+
 ### Runaway agent work
 
 A profile that keeps starting jobs, or a ticket that keeps getting them, costs usage without moving work. LoTaR counts the job starts of the last 24 hours (queued, else created; the same numbers as `jobs_24h` in `GET /api/status`) and flags two conditions:

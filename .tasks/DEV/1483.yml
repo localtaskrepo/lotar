@@ -1,11 +1,10 @@
 title: 'Queue stall: a hub sums the global max_parallel_jobs once per folder, so a full queue can count as stalled'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T01:23:54.165921+00:00
-modified: 2026-12-20T09:01:25.554562+00:00
+modified: 2026-12-20T09:22:28.467081+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1145
   - DEV-1508
+  - DEV-1410
 comments:
 - date: 2026-12-20T09:00:45.199394+00:00
   author: claude
@@ -54,9 +54,45 @@ comments:
     - `serve_handler.rs` passes the served folders in order, primary first (same as `hub.primary()`).
     - `/api/jobs` over-count is filed as DEV-1508; not blocking.
   job: job-20261220T090058.243Z-335
+- date: 2026-12-20T09:16:19.815210+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1483` is in `main`.
+
+    - Rebase onto `main` changed nothing (`c09d1148e7f5`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `c09d1148e7f5`: https://github.com/localtaskrepo/lotar/actions/runs/50605103649
+    - Fast-forwarded `main` to `c09d1148e7f5`
+    - Amended the pending `.tasks` changes into the merged commit: `d6e6c6f3191a`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d6e6c6f31
+      what: 'DEV-1483 Queue stall: a hub sums the global max_parallel_jobs once per folder, so a full queue can count as stalled'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50605103649'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50605103649'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50605103649'
+- date: 2026-12-20T09:22:20.896423+00:00
+  author: automation
+  text: DEV-1483 is on main (`@localtaskrepo/lotar` at `d6e6c6f31`, `step lotar` at `d6e6c6f31`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: d6e6c6f3191aa311bd25cc21b297965222a5d496
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4ffdc8e1a8487968b80f408b84c0e66a435da579caea3ec04824c43d6c8d69a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad9ce56ef875e5e9fdfc33b4f9ab3bb6fbf0dc0fcd4790512f1e65e3d00adcc51
+releases:
+- 21
 description: |-
   Found in the DEV-1479 review.
 
@@ -156,5 +192,44 @@ history:
     new: '@merge'
   - field: tags
     old: agent, backend, spare, small-diff, review-passed
+    new: agent, backend, spare, small-diff
+- at: 2026-12-20T09:16:21.047626+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, backend, spare, small-diff
+    new: agent, backend, spare, small-diff, live-pending
+- at: 2026-12-20T09:22:20.402643+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T09:22:21.085307+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T09:22:21.603758+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, spare, small-diff, live-pending
+    new: agent, backend, spare, small-diff, live-closing
+- at: 2026-12-20T09:22:22.499414+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T09:22:28.029445+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T09:22:28.467081+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, spare, small-diff, live-closing
     new: agent, backend, spare, small-diff
 fix_provider: claude

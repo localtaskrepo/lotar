@@ -7,7 +7,8 @@
 //! A stall whose waiting jobs all wait for provider holds the last fired
 //! stall already named (same provider, not extended) fires nothing; a new
 //! provider, a later end or another wait fires as usual. The state
-//! sits in a file beside the primary folder's queue, so a restart keeps it.
+//! sits in a file beside the primary folder's queue, so a restart keeps a
+//! fired stall; looks more than `FRESH_MS` apart start the count over (DEV-1484).
 
 use crate::api_types::{QueueStall, QueueStallHold, QueueStallWait};
 use crate::config::types::AgentStallConfig;
@@ -96,6 +97,10 @@ pub enum Step {
 /// What to keep from this look, and what to do now.
 pub fn next(mut state: State, look: &Look, minutes: u64) -> (State, Step) {
     let now_ms = look.at_ms;
+    // A gap in looks (the server stopped) says nothing about the queue then: the stall starts over, `fired` stays.
+    if state.last.as_ref().is_none_or(|last| now_ms - last.at_ms > FRESH_MS) {
+        state.since_ms = None;
+    }
     state.last = Some(look.clone());
     if !look.stalled() {
         state.since_ms = None;
@@ -364,30 +369,70 @@ mod tests {
         }
     }
 
+    /// Looks every minute after the last look up to `until_ms`, as `lotar serve` does: each one before the last waits.
+    fn every_minute(mut state: State, until_ms: i64, look: impl Fn(i64) -> Look) -> (State, Step) {
+        let mut at = state.last.as_ref().map_or(until_ms, |last| last.at_ms + MIN);
+        loop {
+            let step;
+            (state, step) = next(state, &look(at), 30);
+            if at >= until_ms {
+                return (state, step);
+            }
+            assert_eq!(step, Step::Wait, "look at minute {}", at / MIN);
+            at += MIN;
+        }
+    }
+
     #[test]
     fn a_stall_held_30_minutes_fires_once() {
         let (state, step) = next(State::default(), &stalled_at(0), 30);
         assert_eq!((state.since_ms, step), (Some(0), Step::Wait));
-        let (state, step) = next(state, &stalled_at(29 * MIN), 30);
+        let (state, step) = every_minute(state, 29 * MIN, stalled_at);
         assert_eq!(step, Step::Wait);
         let (state, step) = next(state, &stalled_at(30 * MIN), 30);
         assert_eq!((step, &state.fired), (Step::Stall, &Some(target())));
-        let (_, step) = next(state, &stalled_at(5 * 60 * MIN), 30);
+        let (_, step) = every_minute(state, 5 * 60 * MIN, stalled_at);
         assert_eq!(step, Step::Wait, "no second event while it goes on");
     }
 
     #[test]
     fn a_clear_look_in_between_starts_the_30_minutes_over() {
-        let (state, _) = next(State::default(), &stalled_at(0), 30);
-        let (state, _) = next(state, &clear_at(20 * MIN), 30);
+        let (state, _) = every_minute(State::default(), 0, stalled_at);
+        let (state, _) = every_minute(state, 19 * MIN, stalled_at);
+        let (state, _) = every_minute(state, 24 * MIN, clear_at);
         let (state, step) = next(state, &stalled_at(25 * MIN), 30);
         assert_eq!((state.since_ms, step), (Some(25 * MIN), Step::Wait));
-        assert_eq!(next(state, &stalled_at(54 * MIN), 30).1, Step::Wait);
+        assert_eq!(every_minute(state, 54 * MIN, stalled_at).1, Step::Wait);
+    }
+
+    #[test]
+    fn a_gap_in_looks_starts_the_stall_over_and_keeps_a_fired_stall() {
+        let (state, _) = every_minute(State::default(), 0, stalled_at);
+        let (state, _) = every_minute(state, 10 * MIN, stalled_at);
+        // The server stops for an hour; its first look sees the same stall.
+        let (state, step) = next(state, &stalled_at(70 * MIN), 30);
+        assert_eq!((state.since_ms, step), (Some(70 * MIN), Step::Wait), "the downtime does not count");
+        let (state, step) = every_minute(state, 99 * MIN, stalled_at);
+        assert_eq!(step, Step::Wait);
+        let (state, step) = next(state, &stalled_at(100 * MIN), 30);
+        assert_eq!(step, Step::Stall, "30 minutes of looks after the gap");
+
+        // A gap after the stall fired: the clock starts over, the fired stall stays.
+        let (state, step) = next(state, &stalled_at(200 * MIN), 30);
+        assert_eq!((state.since_ms, &state.fired, step), (Some(200 * MIN), &Some(target()), Step::Wait));
+        assert_eq!(every_minute(state.clone(), 240 * MIN, stalled_at).1, Step::Wait, "no second event");
+        assert_eq!(next(state, &clear_at(201 * MIN), 30).1, Step::Moving(target()));
+
+        let (state, _) = every_minute(State::default(), 0, stalled_at);
+        let (state, _) = every_minute(state, 5 * MIN, stalled_at);
+        assert_eq!(next(state, &stalled_at(10 * MIN), 30).0.since_ms, Some(0), "5 minutes between looks is no gap");
+        let no_last = State { since_ms: Some(0), ..State::default() };
+        assert_eq!(next(no_last, &stalled_at(60 * MIN), 30).0.since_ms, Some(60 * MIN), "no last look: starts over");
     }
 
     #[test]
     fn the_first_clear_look_after_a_fired_stall_says_moving_on_the_same_ticket() {
-        let state = State { since_ms: Some(0), fired: Some(target()), ..State::default() };
+        let state = State { since_ms: Some(0), fired: Some(target()), last: Some(stalled_at(39 * MIN)), ..State::default() };
         let (state, step) = next(state, &clear_at(40 * MIN), 30);
         assert_eq!((state.since_ms, &state.fired, step), (None, &None, Step::Moving(target())));
         assert_eq!(next(state, &clear_at(41 * MIN), 30).1, Step::Wait, "moving once");
@@ -397,12 +442,13 @@ mod tests {
     #[test]
     fn a_reported_provider_hold_does_not_fire_but_a_new_longer_or_other_wait_does() {
         let reported = State { reported: vec![Hold { provider: "claude".into(), until: String::new(), until_ms: 1000 }], ..State::default() };
-        let (state, step) = next(reported.clone(), &hold_at(0, &[("claude", 1000)], false), 30);
+        let claude = |at| hold_at(at, &[("claude", 1000)], false);
+        let (state, step) = next(reported.clone(), &claude(0), 30);
         assert_eq!((state.since_ms, step), (Some(0), Step::Wait));
-        let (state, step) = next(state, &hold_at(40 * MIN, &[("claude", 1000)], false), 30);
+        let (state, step) = every_minute(state, 40 * MIN, claude);
         assert_eq!((state.since_ms, &state.fired, step), (Some(0), &None, Step::Wait), "same provider and until: no event, still tracked");
         assert!(view(&state, 40 * MIN, 30).is_some(), "the status still shows the stall");
-        let (_, step) = next(state, &hold_at(45 * MIN, &[("codex", 1000)], false), 30);
+        let (_, step) = next(state, &hold_at(41 * MIN, &[("codex", 1000)], false), 30);
         assert_eq!(step, Step::Stall, "a new hold during a long known-hold stall fires at once");
 
         for (why, holds, other) in
@@ -410,7 +456,7 @@ mod tests {
         {
             let (state, step) = next(reported.clone(), &hold_at(0, holds, other), 30);
             assert_eq!((state.since_ms, step), (Some(0), Step::Wait), "{why}");
-            assert_eq!(next(state, &hold_at(30 * MIN, holds, other), 30).1, Step::Stall, "{why}");
+            assert_eq!(every_minute(state, 30 * MIN, |at| hold_at(at, holds, other)).1, Step::Stall, "{why}");
         }
     }
 

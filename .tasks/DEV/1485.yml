@@ -1,11 +1,11 @@
 title: 'Agents page: the Hosts card''s gate readings go stale on an idle page'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-20T01:26:08.988237+00:00
-modified: 2026-12-20T09:14:54.136958+00:00
+modified: 2026-12-20T09:19:39.799879+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -50,6 +50,19 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261220T091445.489Z-350
+- date: 2026-12-20T09:19:30.541424+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `d032cbf4f` (the only commit on `main..HEAD`; the ticket branch has nothing newer). It changes 3 files: `view/pages/AgentJobs.vue`, `view/__tests__/AgentJobs.spec.ts` and `docs/help/agent.md`.
+    - All of "Done when" holds. `AgentJobs.vue:1472-1477`: on a hidden page the poll returns before any read. `refreshActive()` still waits for a queue move; `loadStatus({ silent: true })` runs on every visible tick. In `loadStatus`, a silent read that fails keeps the last feed and shows no error, and `statusSeq` drops an older answer that arrives late.
+    - The test fails on main: with main's `AgentJobs.vue`, `expected '2 of 8' to be '5 of 8'`.
+    - Reran: `npm run lint` passed; `vitest --config view/vitest.config.ts` passed on `AgentJobs.spec.ts` and `AgentHostsCard.spec.ts` (69 tests); `npm run test:changed` passed (32 tests).
+    - Browser: I ran the branch's `target/debug/lotar serve` on a scratch workspace behind `vite`. On an idle page `/api/status` was read 3 times in 32 s (the first load plus 2 polls).
+    - Screenshots: I read the attached before/after shots. My own after shots (light and dark, 1920/1440/390) show the Hosts card the same as before, with no layout problems.
+    - The help text matches the behavior; nothing outside the ticket's scope changed. `worktree.ts create` ran fine. No minor findings, no tickets filed.
+  job: job-20261220T091449.548Z-351
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc1c09a67eb313dd36b738dd9917d453d8f5f2bceb09c057e91f4a7a14943e77
 - attachment: agents-after-dark-1440.8cac2cd51015be1b8e16dcd1cb0c0266.jpg
@@ -201,4 +214,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4eb0eb0f05d1fd097f3688a64a6b773487d8992ace803df1721724c4b31da42d
+- at: 2026-12-20T09:19:30.758175+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, review-passed
+- at: 2026-12-20T09:19:39.799879+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, spare, review-passed
+    new: ui, agent, spare
 fix_provider: claude
