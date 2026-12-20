@@ -70,7 +70,14 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { AgentFolderQueue, AgentProviderHold, AgentQueueOverview, AgentQueueStats, QueueStall } from '../api/types'
+import type {
+  AgentFolderQueue,
+  AgentProviderHold,
+  AgentQueueOverview,
+  AgentQueueStats,
+  QueueStall,
+  StatusMachine,
+} from '../api/types'
 import { NARROW_QUERY } from '../composables/useCompactLayout'
 import { formatDateTime, formatRelativeTime } from '../utils/date'
 import MarkdownContent from './MarkdownContent.vue'
@@ -83,6 +90,8 @@ const props = defineProps<{
   stats: AgentQueueStats | null
   queues?: Record<string, AgentFolderQueue> | null
   stall?: QueueStall | null
+  /** This machine's current reading (`/api/status` `machine`), as the Hosts card shows it (DEV-1513). */
+  machine?: StatusMachine | null
 }>()
 
 // A stall `lotar serve` sees (DEV-1479): work that could start waits while too few jobs run.
@@ -275,7 +284,27 @@ const PAUSES: Record<string, string> = {
   auth: 'login fails',
 }
 
-function items({ queue }: Folder): Item[] {
+// The saved check updates only when a job is about to start, so on an idle queue it can say nothing while the
+// current reading, which the Hosts card shows, is past a limit (DEV-1513): name what would hold the next job.
+// Only the server's own folder reads this machine; a saved hold wins over the reading.
+function readingItems({ repo, queue }: Folder): Item[] {
+  const machine = props.machine
+  if (!machine || repo !== '.') return []
+  const list: Item[] = []
+  const add = (key: string, label: string, detail: string | undefined) => {
+    const text = `would hold the next job${detail ? `: ${detail}` : ''}`
+    if (!list.some((item) => item.text === text)) list.push({ key: `reading-${key}`, kind: key, label, text })
+  }
+  if (!queue.memory_hold) {
+    if (machine.memory.holds) add('memory', 'Memory gate', machine.memory.detail)
+    if (machine.load.holds) add('memory', 'Memory gate', machine.load.detail)
+  }
+  if (!queue.disk_hold && machine.disk.holds) add('disk', 'Disk gate', machine.disk.detail)
+  return list
+}
+
+function items(folder: Folder): Item[] {
+  const { queue } = folder
   const list: Item[] = []
   // The reason `lotar agent queue` prints as `Queue: …` (DEV-1328). With a
   // worker running it names the first of: a pause, the memory or disk gate,
@@ -371,6 +400,7 @@ function items({ queue }: Folder): Item[] {
       text: `held by ${queue.check_lock.held_by}${next}`,
     })
   }
+  list.push(...readingItems(folder))
   return list
 }
 </script>

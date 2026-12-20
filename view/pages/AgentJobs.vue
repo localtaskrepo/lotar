@@ -218,7 +218,14 @@
         @open-job="openJobById"
       />
 
-      <AgentQueueState v-if="queue" :queue="queue" :stats="queueStats" :queues="queues" :stall="stall" />
+      <AgentQueueState
+        v-if="queue"
+        :queue="queue"
+        :stats="queueStats"
+        :queues="queues"
+        :stall="stall"
+        :machine="statusFeed?.machine"
+      />
 
       <UiCard class="agents-section" data-testid="agent-history" aria-label="History">
         <div class="agents-section__header">

@@ -1,16 +1,60 @@
 title: 'Test helpers: renamed copies of the git and MCP helpers and run/run_ok wrappers left after DEV-1219'
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T08:05:15.836534+00:00
-modified: 2026-12-20T08:05:21.084363+00:00
+modified: 2026-12-20T12:57:31.420280+00:00
 effort: 1.38pt
 relationships:
   depends_on:
   - DEV-1219
   related:
   - DEV-1219
+comments:
+- date: 2026-12-20T12:51:12.342341+00:00
+  author: claude
+  text: |-
+    The leftover helper copies now use the shared test helpers. Assertions are unchanged.
+
+    - MCP: `dev1185` and `dev393` call `common::mcp::tool_call`/`tool_result`, `dev236` `mcp()` and `dev280` call `common::mcp::request`. `tool_result` now also fails on an `isError` result, which `dev393` checked for before.
+    - git: `agent_safety_test.rs` uses `git_with(.., GIT_COMMITTER_DATE)` in place of `git_at`. `init_git_repository` keeps its own identity ("Agent Tests") and its first commit, through `common::git::git`. `changelog_integration_test.rs` makes its 12 git calls with `git()`.
+    - lotar: `cli_noop_mutations_test.rs` and `cli_single_field_automation_test.rs` drop `run`/`run_ok`/`stdout_of`/`combined` and use `common::cli::Run` (`succeeds`, `stdout_ok`, `text_ok`). Each keeps its own `lotar()` env.
+    - `dev503`: `Harness::run` is now `run_agent_job`.
+    - Overlap: `git log HEAD..main` touches none of these files, and `git merge-tree` against `main` merges cleanly.
+    - The first nextest run with `-p lotar-lib` failed with "binary is stale". That is an environment problem: after `cargo build` the rerun passed.
+  report:
+    commits:
+    - hash: 607fac6fd
+      what: test helpers call common::mcp, common::git and common::cli::Run; dev503 Harness::run_agent_job
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --test integration (12 changed or affected modules)
+      result: passed
+      reason: 267 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    next: Review, then merge
+  job: job-20261220T123348.237Z-402
+- date: 2026-12-20T12:57:23.182699+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `607fac6fd` (11 test files) against the ticket's "Done when", DEV-1219 and the shared helpers in `crates/lotar-lib/tests/common`.
+    - MCP: `dev1185`, `dev393`, `dev236`, `dev280` now call `common::mcp`. The new `isError` check in `tool_result` matches `dev393`'s old copy; its other users (`dev949`, `dev327`) pass.
+    - git: `git_at` → `git_with(.., GIT_COMMITTER_DATE)`; `init_git_repository` keeps the "Agent Tests" identity and first commit; `changelog_integration_test.rs` uses `git()` for all 12 calls.
+    - lotar: `cli_noop_mutations_test.rs` and `cli_single_field_automation_test.rs` use `common::cli::Run`; each `lotar()` keeps its env (`LOTAR_DEFAULT_REPORTER=devoneoh`, `--tasks-dir`). Assertions unchanged.
+    - `dev503`: `Harness::run` → `run_agent_job`, with a doc line.
+    - Reran: `npm run lint` passed; `cargo nextest run -p lotar-lib --test integration` on the 12 touched/affected modules: 267 passed.
+    - No findings, no tickets filed. Other raw `Command::new("git")` calls in these files are outside the ticket's list.
+  job: job-20261220T125125.451Z-421
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae94e0c7e28b7a3db90ed8e9ee232efa0c740d44a83acdcf41f025f0d2b9bb163
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A124869afad245e8aa287990cf220098fb5e55004e1f91d9251e2325aa7f9c730
 description: |-
   Found in the DEV-1219 review (2026-12-20). DEV-1219 moved the helpers named in its grep into `crates/lotar-lib/tests/common`, but some copies remain under other names, so its 'no test file keeps its own copy' is not fully met:
 
@@ -41,3 +85,64 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1219"]}'
+- at: 2026-12-20T12:33:46.781001+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend
+- at: 2026-12-20T12:33:47.868186+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-20T12:33:48.038582+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T12:36:59.419363+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T12:37:02.203642+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae94e0c7e28b7a3db90ed8e9ee232efa0c740d44a83acdcf41f025f0d2b9bb163
+- at: 2026-12-20T12:51:25.246294+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T12:51:32.998607+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A124869afad245e8aa287990cf220098fb5e55004e1f91d9251e2325aa7f9c730
+- at: 2026-12-20T12:57:31.236333+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-20T12:57:31.420280+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+fix_provider: claude

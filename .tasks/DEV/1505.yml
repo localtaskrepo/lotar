@@ -1,13 +1,17 @@
 title: 'Refactor 10b: the T3 Code runner as crate lotar-agent-t3, and the T3 paths left in shared job code behind RunnerBackend'
-status: Todo
+status: Blocked
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-20T08:27:41.958231+00:00
-modified: 2026-12-20T10:19:46.711194+00:00
+modified: 2026-12-20T12:51:12.558002+00:00
 relationships:
   depends_on:
   - DEV-1213
+  - DEV-1512
+  blocks:
+  - DEV-1515
   related:
   - DEV-1214
   - DEV-1498
@@ -17,6 +21,18 @@ comments:
 - date: 2026-12-20T08:27:50.198022+00:00
   author: claude
   text: 'Correction to the check: the grep counts **33** after DEV-1213 (not 42); 11 of them are `feature = "t3"` cfgs in `runner_backend.rs`, which stay.'
+- date: 2026-12-20T12:38:39.135629+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1512: no code changed. DEV-1512 is running now in the same files.
+
+    - DEV-1512 (InProgress, running thread) already edits `agent_job_service/load_pause.rs`, `agent_queue_service.rs` and `services/mod.rs`. It is about to put `agent_hosts` behind feature `machine`.
+    - The crate cut needs a public surface for what `t3/` uses (about 100 items, among them `agent_hosts::{Ssh, LocalT3, thread_route, route_thread, Check::T3}`). How DEV-1512 splits `agent_hosts` decides that surface. Its description also says `LocalT3` / `Check::T3` move with this ticket.
+    - The epic DEV-1489 runs its steps one after another, since parallel ones conflict. I added depends-on DEV-1512 and tag `waits`. This ticket continues when DEV-1512 is Done.
+    - I told the DEV-1512 thread about the overlap. Grep baseline today: 33 (`grep -c 'AgentRunnerKind::T3\|"t3"' crates/lotar-agent/src/services/agent_job_service/*.rs`).
+  job: job-20261220T123349.695Z-403
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b37ea3371aeef7443607f9361f7af682020c1f36cdc791350e46c47fcff47c7
 description: |-
   DEV-1213 added the `RunnerBackend` trait (`agent_job_service/runner_backend.rs`) and moved the T3 Code runner into `agent_job_service/t3/` behind cargo feature `t3`. Left for this step:
 
@@ -29,6 +45,8 @@ description: |-
 tags:
 - backend
 - agent
+- spare
+- waits
 history:
 - at: 2026-12-20T09:57:07.950121+00:00
   actor: automation
@@ -41,3 +59,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1512"]}'
+- at: 2026-12-20T12:33:49.361382+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare
+- at: 2026-12-20T12:33:49.534789+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T12:38:01.129016+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T12:38:02.422784+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b37ea3371aeef7443607f9361f7af682020c1f36cdc791350e46c47fcff47c7
+- at: 2026-12-20T12:38:38.584410+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1512"]}'
+- at: 2026-12-20T12:38:38.974674+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, waits
+- at: 2026-12-20T12:38:51.860896+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-20T12:51:12.558002+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1515"]}'
+fix_provider: claude

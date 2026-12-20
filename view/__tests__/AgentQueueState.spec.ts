@@ -1,6 +1,6 @@
 import { mount, type DOMWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AgentQueueOverview } from '../api/types'
+import type { AgentQueueOverview, StatusMachine } from '../api/types'
 import AgentQueueState from '../components/AgentQueueState.vue'
 
 // DEV-1326: the Agents page says why work waits, per folder, as `lotar agent queue` does.
@@ -130,6 +130,58 @@ describe('AgentQueueState', () => {
         expect(wrapper.get('[data-testid="agent-queue-state-line"]').text()).toBe(
             'Why work waitsWorker idle0 runningNothing holds work back',
         )
+    })
+
+    it('names the hold the current reading would put on the next job while no check saved one (DEV-1513)', () => {
+        const cpu = 'load average 60.0 over 5 minutes, CPU 95% busy'
+        const machine: StatusMachine = {
+            load: { enabled: true, value: 70, limit: 14, holds: true, detail: cpu },
+            memory: { enabled: true, value: 12, limit: 20, holds: true, detail: 'macOS reports memory pressure warn' },
+            disk: { enabled: true, value: 3, limit: 10, holds: true, detail: '3.0 GB free, limit 10 GB' },
+        }
+        const wrapper = mount(AgentQueueState, {
+            props: { queue: idle(), stats: { running: 0, queued: 0 }, queues: null, machine },
+        })
+        expect(texts(wrapper, '[data-testid="agent-queue-state-item"]')).toEqual([
+            'Memory gate would hold the next job: macOS reports memory pressure warn',
+            `Memory gate would hold the next job: ${cpu}`,
+            'Disk gate would hold the next job: 3.0 GB free, limit 10 GB',
+        ])
+        const line = wrapper.get('[data-testid="agent-queue-state-line"]').text()
+        expect(line).not.toContain('Nothing holds work back')
+        expect(line).toContain('Memory gate 2')
+        expect(line).toContain('Disk gate 1')
+
+        // A saved hold wins: the reading adds nothing to it.
+        const saved = mount(AgentQueueState, {
+            props: {
+                queue: idle({
+                    memory_hold: { reason: 'macOS reports memory pressure warn', since: '2026-12-10T10:00:00Z' },
+                    disk_hold: { reason: '3.0 GB free, limit 10 GB', since: '2026-12-10T10:00:00Z' },
+                }),
+                stats: null,
+                queues: null,
+                machine,
+            },
+        })
+        expect(
+            texts(saved, '[data-testid="agent-queue-state-item"]').filter((text) => text.includes('would hold')),
+        ).toEqual([])
+
+        // A reading within its limits holds nothing.
+        const clear = mount(AgentQueueState, {
+            props: {
+                queue: idle(),
+                stats: null,
+                queues: null,
+                machine: {
+                    load: { enabled: true, value: 2, limit: 14, holds: false },
+                    memory: { enabled: true, value: 60, limit: 20, holds: false },
+                    disk: { enabled: false, holds: false },
+                },
+            },
+        })
+        expect(clear.text()).toContain('Nothing holds work back.')
     })
 
     it('counts the waiting entries per reason on the closed line (DEV-1360)', () => {

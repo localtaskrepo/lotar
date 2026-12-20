@@ -1,14 +1,81 @@
 title: /api/jobs on a hub sums the global max_parallel_jobs once per served folder in queue_stats
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T09:00:37.780758+00:00
-modified: 2026-12-20T09:00:41.163121+00:00
+modified: 2026-12-20T12:59:48.680353+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1483
+comments:
+- date: 2026-12-20T12:51:29.533773+00:00
+  author: claude
+  text: |-
+    Hub `/api/jobs` now counts the global job limit once; the Agents page agrees.
+
+    - `crates/lotar-lib/src/routes/jobs.rs`: `queue_stats.max_parallel` takes the primary folder's limit (index 0), not the sum; none when unlimited.
+    - `view/components/AgentQueueState.vue`: "Why work waits" slots used the same sum; now the server's own folder's limit (listed first), running still summed.
+    - Route test `hub_jobs_count_the_global_job_limit_once` in `crates/lotar-lib/tests/cli_serve_features_test.rs`: limit 3, two folders → 3 (was 6); unlimited → null. Vitest case in `view/__tests__/AgentQueueState.spec.ts`.
+    - `docs/help/agent.md`: slots line counts the global limit once.
+    - Screenshots (scratch hub, limit 3): before `0 of 6 slots`, after `0 of 3 slots` / `0/3` on phone: attachments `agents-<before|after>-<light|dark>-<1920|1440|390>`.
+    - Overlap: `git log HEAD..main` on the changed files is empty; `git merge-tree` clean.
+  report:
+    commits:
+    - hash: 72c9b5bc6
+      what: hub queue_stats.max_parallel is the primary's global limit once; Agents slots line agrees
+    checks:
+    - command: cargo nextest run --workspace hub_jobs_count
+      result: passed
+      reason: fails at 6 without the fix
+    - command: npm run test:ui:agent -- AgentQueueState
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+  job: job-20261220T123442.681Z-408
+- date: 2026-12-20T12:51:49.309364+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T125144.566Z-422
+- date: 2026-12-20T12:59:39.578347+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `72c9b5bc6` (only commit on `main..HEAD`; the ticket branch holds nothing newer). It does what Done when asks and nothing more.
+    - `crates/lotar-lib/src/routes/jobs.rs`: hub `queue_stats.max_parallel` now comes from folder index 0, the primary `.` (`instance::served_folders` puts it first), and is none when there's no limit. Secondaries read the same limit through `worker_folder()`, so counting it once is right.
+    - `view/components/AgentQueueState.vue`: the slots use `folders[0]` (sorted `.` first), and running is still summed across folders. The UI agrees with the API.
+    - Test that fails before the fix: `hub_jobs_count_the_global_job_limit_once`. The old `zip`+`saturating_add` gives 6 on its limit-3 case and passes the unlimited case either way.
+    - Reran: `cargo nextest run -p lotar-lib --test integration -E 'test(/hub/)'` (29 passed), `vitest --config view/vitest.config.ts AgentQueueState.spec.ts` (8 passed), `npm run lint` (exit 0), `npm run test:changed` (32 passed). `worktree.ts create` ran clean.
+    - UI: read the 12 attached shots (before `0 of 6 slots`, after `0 of 3` / `0/3`). My own after-shots on a scratch 2-folder hub with limit 3, light and dark at 1920/1440/390, show `0 of 3 slots` and `0/3`, and `/api/jobs` reports 3 for the hub and for each folder. No layout problems.
+    - `docs/help/agent.md` matches. No stray files, no owner decision touched. No minor findings filed.
+  job: job-20261220T125150.746Z-423
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8323ce33e6f4673f5faf257656fcff4809635cc2d2802e121180f13da1f31d5
+- attachment: agents-after-dark-1440.cadcc42e1f47faaccd4271568417d037.png
+- attachment: agents-after-dark-1920.535f0ec4a2276d17a8cb3f41521918f4.png
+- attachment: agents-after-dark-390.4315e52d544d8f8b68321bfb830f47a5.png
+- attachment: agents-after-light-1440.d8a06348b334433c86805f121e4da695.png
+- attachment: agents-after-light-1920.7f138f23545915dbe5e404b0b77ec041.png
+- attachment: agents-after-light-390.1b49da6aff1c7818e335979de471e4cb.png
+- attachment: agents-before-dark-1440.e7c4d11d4beb11325342534658a55422.png
+- attachment: agents-before-dark-1920.e2afae1f85a808fe75f8cf61ed484465.png
+- attachment: agents-before-dark-390.efd0ea60d1aac561bb7244003c398530.png
+- attachment: agents-before-light-1440.a0171293c77c16c17382441f0805b4a2.png
+- attachment: agents-before-light-1920.9b8983370f126e70301058309e6d5e11.png
+- attachment: agents-before-light-390.868bdcc3408c7a8e59bb2e270b4919d7.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6c8d20fc0ca095825db08011d98c29d8a4d103a7c74ac353695070bb97913f4
 description: |-
   Found in DEV-1483.
 
@@ -22,6 +89,8 @@ description: |-
 tags:
 - backend
 - agent
+- spare
+- ui
 history:
 - at: 2026-12-20T09:00:39.314652+00:00
   actor: claude
@@ -33,3 +102,130 @@ history:
   changes:
   - field: effort
     new: 2.19pt
+- at: 2026-12-20T12:34:42.400179+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare
+- at: 2026-12-20T12:34:42.514126+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T12:41:02.497541+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T12:41:03.897544+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8323ce33e6f4673f5faf257656fcff4809635cc2d2802e121180f13da1f31d5
+- at: 2026-12-20T12:51:17.706670+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.cadcc42e1f47faaccd4271568417d037.png
+- at: 2026-12-20T12:51:17.843535+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.535f0ec4a2276d17a8cb3f41521918f4.png
+- at: 2026-12-20T12:51:17.982781+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.4315e52d544d8f8b68321bfb830f47a5.png
+- at: 2026-12-20T12:51:18.111081+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.d8a06348b334433c86805f121e4da695.png
+- at: 2026-12-20T12:51:18.244510+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.7f138f23545915dbe5e404b0b77ec041.png
+- at: 2026-12-20T12:51:18.367253+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.1b49da6aff1c7818e335979de471e4cb.png
+- at: 2026-12-20T12:51:18.488321+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.e7c4d11d4beb11325342534658a55422.png
+- at: 2026-12-20T12:51:18.606269+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.e2afae1f85a808fe75f8cf61ed484465.png
+- at: 2026-12-20T12:51:18.728346+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.efd0ea60d1aac561bb7244003c398530.png
+- at: 2026-12-20T12:51:18.844012+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.a0171293c77c16c17382441f0805b4a2.png
+- at: 2026-12-20T12:51:18.964889+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.9b8983370f126e70301058309e6d5e11.png
+- at: 2026-12-20T12:51:19.088534+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.868bdcc3408c7a8e59bb2e270b4919d7.png
+- at: 2026-12-20T12:51:19.339557+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, ui
+- at: 2026-12-20T12:51:44.350355+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T12:51:50.547571+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T12:51:57.759094+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6c8d20fc0ca095825db08011d98c29d8a4d103a7c74ac353695070bb97913f4
+- at: 2026-12-20T12:59:48.495692+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare, ui
+    new: backend, agent, spare, ui, review-passed
+- at: 2026-12-20T12:59:48.680353+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, ui, review-passed
+    new: backend, agent, spare, ui
+fix_provider: claude

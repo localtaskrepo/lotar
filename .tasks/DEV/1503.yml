@@ -1,10 +1,11 @@
 title: 'lotar-tasks still names agent jobs after the work-lease hooks: JobOutcome in hold_changes and the agent: filter''s AgentJobState'
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T08:02:09.280069+00:00
-modified: 2026-12-20T08:02:14.555935+00:00
+modified: 2026-12-20T12:51:34.507160+00:00
 effort: 1.38pt
 relationships:
   depends_on:
@@ -15,15 +16,85 @@ relationships:
   - DEV-1210
   - DEV-1214
   - DEV-1292
+  - DEV-320
+  - DEV-1512
+comments:
+- date: 2026-12-20T12:45:52.774846+00:00
+  author: claude
+  text: |-
+    lotar-tasks no longer names agent jobs: `grep -rn 'JobOutcome\|AgentJobState' crates/lotar-tasks/src` finds nothing.
+
+    - `crates/lotar-tasks/src/hooks.rs`: new `HeldChanges`/`HeldField` (field `holder`, serialized as `job_id`, so REST, MCP, CLI JSON and the agent outcome files keep their shape); `hold_changes` and `TaskUpdateReceipt.deferred` use it. Removed `JobOutcome` from `lotar-core` api_types.
+    - lotar-agent re-exports it as `JobOutcome`/`JobOutcomeField` (`crates/lotar-agent/src/api_types.rs`); the "will be set when job X ends" text is now `describe_job_outcome` there.
+    - `AgentJobState` moved to `crates/lotar-agent/src/task_hooks.rs`; the hook `agent_job_states` became `work_states()` + `tickets_at_work()`. lotar-tasks parses `agent:` values against the names the hooks give; messages unchanged. Without hooks every `agent:` value is refused as unknown.
+    - The query key `agent` itself stays in core search syntax, the REST param and the MCP schema: registering query keys belongs to DEV-1214.
+    - No overlap with main (`git merge-tree` clean). Told the DEV-1512 thread about the `task_hooks.rs` change.
+  report:
+    commits:
+    - hash: 225e0258a
+      what: 'HeldChanges in lotar-tasks, AgentJobState and the agent: filter''s states in lotar-agent'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 76 UI unit tests
+    - command: cargo nextest run -p lotar-tasks
+      result: passed
+      reason: 186 tests
+    - command: cargo nextest run --workspace -E dev320|dev230|dev528|dev1030|dev1292|deferred|job_outcome
+      result: passed
+      reason: 19 tests
+    - command: cargo nextest run -p lotar-agent -E outcome|deferred|hold
+      result: passed
+      reason: 98 tests
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261220T123345.215Z-401
+- date: 2026-12-20T12:48:02.048506+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `225e0258a` (only commit on `main..HEAD`) against the "Done when" list. Every item is met.
+    - `HeldChanges`/`HeldField` live in `crates/lotar-tasks/src/hooks.rs`. Its `holder` field keeps the JSON name `job_id` via `#[serde(rename)]`, so REST, MCP and CLI JSON and the outcome files on disk keep their shape. `openapi.json` and `types.ts` are untouched.
+    - `JobOutcome` is gone from `lotar-core`. lotar-agent re-exports the type as `JobOutcome` and has `describe_job_outcome` with the job wording.
+    - `AgentJobState` moved to `crates/lotar-agent/src/task_hooks.rs`. The hooks now provide `work_states()` and `tickets_at_work()`. With no hooks (`NoHooks`), every `agent:` value is refused, and `parse_agent` has a unit test for that.
+    - The `agent` query key stays in the search syntax, the REST param and the MCP schema; the MCP enum now reads `lotar_agent::AgentJobState::NAMES`.
+    - `grep -rn 'JobOutcome\|AgentJobState' crates/lotar-tasks/src crates/lotar-core/src` finds nothing.
+    - Reran these checks:
+      - `node ~/Development/standards/scripts/worktree.ts create`: OK.
+      - `cargo clippy --workspace --all-targets --all-features`: no warnings.
+      - `rustfmt --check` on the changed files: OK.
+      - `cargo nextest run` on `dev320_*`, `dev230_shared_task_query_test`, `dev528_*`, `dev1030_*` and `parse_agent`: 19/19 passed.
+    - No findings. No tickets filed, and no files changed.
+  job: job-20261220T124613.539Z-416
+- date: 2026-12-20T12:51:34.507160+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1512 (`9ca486f3b`, not merged yet): `crates/lotar-agent/src/task_hooks.rs` `agent_job_states`.
+
+    - Its `load_supervisor::paused()` loop now carries `#[cfg(feature = "machine")]` (the module compiles only with that feature). Keep the attribute on that loop when you move the hook to `work_states`.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad200c752af69a06b6e875c0f91d2b8ca9bbc60b54a8e16b34ba49c6ed71041a0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66e936b7565e9df6eb63c4c07d15870198141a32cf155029a43c8a2d7bdd7130
 description: |-
   Found in the DEV-1209 review (step 6 of the DEV-1174 plan, whose goal is that lotar-tasks no longer knows agents exist).
 
   - `crates/lotar-tasks/src/hooks.rs`: `hold_changes` takes and returns `api_types::JobOutcome` (field `job_id`), and `TaskUpdateReceipt.deferred` carries it; DEV-1210 moves the agent DTOs out of core but lists `JobOutcome` as one core/tasks still imports.
   - `crates/lotar-tasks/src/hooks.rs` `agent_job_states` and `services/task_query.rs` `AgentJobState` (the `agent:` filter, DEV-1292) live in lotar-tasks; DEV-1214 doesn't name them.
 
-  Done when: lotar-tasks holds a generic held-changes type (the REST shape of `JobOutcome` unchanged), and the agent filter registers from lotar-agent, or the owner decides they stay. Check: `grep -rn 'JobOutcome\|AgentJobState' crates/lotar-tasks/src`.
+  ## Done when
+  - [ ] lotar-tasks holds a generic held-changes type (`HeldChanges`, holder instead of job id); lotar-core no longer defines `JobOutcome`; lotar-agent names it `JobOutcome` and says it in job words ("will be set when job X ends").
+  - [ ] REST, MCP and CLI output of a held change unchanged: the JSON keeps `job_id`, `status`, `assignee`, `cleared`; agent outcome files on disk load as before. openapi.json and types.ts unchanged.
+  - [ ] `AgentJobState`, its names and what each ticket's jobs do live in lotar-agent; lotar-tasks asks the hooks for the `agent:` filter's state names and tickets. CLI, REST and MCP `agent:` results and error messages unchanged; without hooks installed (no agent layer), an `agent:` value is refused as unknown.
+  - [ ] The query key `agent` stays where it is (core search syntax, REST param, MCP schema): making query keys register themselves is DEV-1214's server/CLI/MCP registration.
+  - [ ] `grep -rn 'JobOutcome\|AgentJobState' crates/lotar-tasks/src` finds nothing; the DEV-320/DEV-1292 tests (`dev320_job_outcome_test`, `dev230_shared_task_query_test`, `dev528`, `dev1030`) pass.
 tags:
 - backend
+- spare
 history:
 - at: 2026-12-20T08:02:09.767445+00:00
   actor: claude
@@ -40,3 +111,73 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1209"]}'
+- at: 2026-12-20T12:33:44.899836+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-20T12:33:45.018083+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T12:35:54.298030+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T12:35:55.615347+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad200c752af69a06b6e875c0f91d2b8ca9bbc60b54a8e16b34ba49c6ed71041a0
+- at: 2026-12-20T12:37:32.851580+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -1 lines
+- at: 2026-12-20T12:37:33.039731+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-320"]}'
+- at: 2026-12-20T12:45:52.998283+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1512"]}'
+- at: 2026-12-20T12:46:11.803143+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T12:46:40.140438+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66e936b7565e9df6eb63c4c07d15870198141a32cf155029a43c8a2d7bdd7130
+- at: 2026-12-20T12:48:12.159456+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-20T12:48:13.461013+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+fix_provider: claude

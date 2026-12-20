@@ -1,16 +1,80 @@
 title: 'Agents page: Hosts says Holds new jobs while Why work waits says Nothing holds work back'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T11:28:36.132205+00:00
-modified: 2026-12-20T11:28:47.615847+00:00
+modified: 2026-12-20T12:46:59.226144+00:00
 effort: 2.19pt
 relationships:
   depends_on:
   - DEV-1491
   related:
   - DEV-1491
+  - DEV-1512
+comments:
+- date: 2026-12-20T12:40:31.199800+00:00
+  author: claude
+  text: |-
+    Why work waits now says "Memory gate: would hold the next job: …" when the Hosts card shows a hold that no saved check has yet.
+
+    - `view/components/AgentQueueState.vue`: new `machine` prop (`/api/status` `machine`); on the server's own folder, a memory/load or disk reading that holds with no saved `memory_hold`/`disk_hold` adds an item "would hold the next job: <reason>". A saved hold wins; the same reason for load and memory shows once.
+    - `view/pages/AgentJobs.vue` passes `statusFeed?.machine`.
+    - Test in `view/__tests__/AgentQueueState.spec.ts`: a reading past its limits with no saved hold, a saved hold, and a clear reading.
+    - Reproduced with `LOTAR_MEMORY_READING=free=12,swap=7/8,load=60/14,load1=70,cpu=95,pressure=warn` on a seeded demo: before says "Nothing holds work back", after says "Memory gate 1".
+    - Screenshots (cards only, Why work waits opened): `agents-before|after-light|dark-1920|1440|390`, 12 attached.
+    - Overlap: nothing on main touches these files since the branch (`git merge-tree` clean). DEV-1512 (running) changes only the Rust gate modules.
+  report:
+    commits:
+    - hash: 91ae0ab58
+      what: Why work waits names the hold the current reading would put on the next job
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui -- AgentQueueState AgentHostsCard
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review on another model, then merge
+  job: job-20261220T123443.915Z-409
+- date: 2026-12-20T12:43:34.303997+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T124045.395Z-411
+- date: 2026-12-20T12:46:43.500860+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `91ae0ab58` (only commit on `main..HEAD`, no rework branch). Both "Done when" items are met: on an idle queue Why work waits now names "Memory gate: would hold the next job: …" where Hosts says Holds new jobs; the new spec covers a reading past its limits with no saved hold, a saved hold, and a clear reading.
+    - Logic agrees with the server: `memory_gate::machine_of` sets `holds` from the saved hold or the current reading, so the UI adds an item only when no saved `memory_hold`/`disk_hold` exists and only on the server's own folder `.` (`view/components/AgentQueueState.vue:290`). Nothing outside the ticket changed; no owner decision touched.
+    - Reran: `vitest --config view/vitest.config.ts` on `AgentQueueState`, `AgentJobs`, `AgentHostsCard` specs (78 passed); `npm run lint:frontend`, oxlint, eslint, prettier on the 3 files: clean. Full suites not run (merge runs them).
+    - UI: read the fix agent's 12 shots (before/after, light/dark, 1920/1440/390). My own after shots of the full Agents page on a seeded demo with the ticket's `LOTAR_MEMORY_READING` (light 1440, dark 390, plus others): Hosts and Why work waits agree, wording wraps cleanly on phone. No visual problems.
+    - Note, not filed (needs a race between two fetches): when load and memory hold with different details, both items get key `reading-memory` (`AgentQueueState.vue:296`); the server gives both the same reason, so they dedupe in practice.
+    - `worktree.ts create` ran clean.
+  job: job-20261220T124338.130Z-415
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19cd2f443e0076ced7f5ba15f61076fb2c75681a9ca58777e9a56ae0e436545f
+- attachment: agents-after-dark-1440.9fab692dd768db9ccdd399b8f588f4d8.webp
+- attachment: agents-after-dark-1920.19ad6d5f0a1c2545b033e1f5c0bd49d3.webp
+- attachment: agents-after-dark-390.8de524ecdcba723ab4b4d9ed7b6bb089.webp
+- attachment: agents-after-light-1440.dc74fa9a06b8b52d6d933901ac7684e2.webp
+- attachment: agents-after-light-1920.5d1d0b59727bd1f54ddea9bcf3b0679c.webp
+- attachment: agents-after-light-390.0c9abf9b079c1ac615a7db36f95075be.webp
+- attachment: agents-before-dark-1440.18b7f9238b278feb123f80e6d38a6191.webp
+- attachment: agents-before-dark-1920.17d1907cf2859d6cc2a04f3c69bd11d3.webp
+- attachment: agents-before-dark-390.a1011cd750be097883ad5fa92a82b790.webp
+- attachment: agents-before-light-1440.e94e6d32bd79509f047a3efe918ca027.webp
+- attachment: agents-before-light-1920.cbd13a3cbf5e10bca6b720f8a5ee1fb9.webp
+- attachment: agents-before-light-390.dfe9c6b867951fcc5fb21d08b0a73493.webp
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A865a8a347202bdb3cf4784fd2d8606ed136d1748e70e67fa43f48840d314d660
 description: |-
   Found in the DEV-1491 review. Since DEV-1491, the Hosts card's This Mac reads holds from the current reading (memory_gate::machine, disk_gate::machine), but Why work waits still reads the last saved check (memory_gate::status / disk_gate::status via the queue overview). On an idle server with LOTAR_MEMORY_READING=free=12,swap=7/8,load=60/14,load1=70,cpu=95,pressure=warn the page shows This Mac 'Holds new jobs' and, right below, 'Why work waits: Nothing holds work back' (phone: 'Nothing waits').
 
@@ -47,3 +111,135 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1491"]}'
+- at: 2026-12-20T12:34:43.475468+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent
+- at: 2026-12-20T12:34:43.649909+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, spare
+- at: 2026-12-20T12:34:43.752737+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T12:34:48.039482+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T12:34:49.440307+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19cd2f443e0076ced7f5ba15f61076fb2c75681a9ca58777e9a56ae0e436545f
+- at: 2026-12-20T12:40:20.203573+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.9fab692dd768db9ccdd399b8f588f4d8.webp
+- at: 2026-12-20T12:40:20.341481+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.19ad6d5f0a1c2545b033e1f5c0bd49d3.webp
+- at: 2026-12-20T12:40:20.482612+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.8de524ecdcba723ab4b4d9ed7b6bb089.webp
+- at: 2026-12-20T12:40:20.619503+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.dc74fa9a06b8b52d6d933901ac7684e2.webp
+- at: 2026-12-20T12:40:20.752093+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.5d1d0b59727bd1f54ddea9bcf3b0679c.webp
+- at: 2026-12-20T12:40:20.886196+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.0c9abf9b079c1ac615a7db36f95075be.webp
+- at: 2026-12-20T12:40:21.021468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.18b7f9238b278feb123f80e6d38a6191.webp
+- at: 2026-12-20T12:40:21.152287+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.17d1907cf2859d6cc2a04f3c69bd11d3.webp
+- at: 2026-12-20T12:40:21.289796+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.a1011cd750be097883ad5fa92a82b790.webp
+- at: 2026-12-20T12:40:21.428410+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.e94e6d32bd79509f047a3efe918ca027.webp
+- at: 2026-12-20T12:40:21.562570+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.cbd13a3cbf5e10bca6b720f8a5ee1fb9.webp
+- at: 2026-12-20T12:40:21.702873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.dfe9c6b867951fcc5fb21d08b0a73493.webp
+- at: 2026-12-20T12:40:31.648837+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1512"]}'
+- at: 2026-12-20T12:40:45.187032+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T12:43:37.303074+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T12:44:00.755771+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A865a8a347202bdb3cf4784fd2d8606ed136d1748e70e67fa43f48840d314d660
+- at: 2026-12-20T12:46:44.366117+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, review-passed
+- at: 2026-12-20T12:46:59.226144+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, spare, review-passed
+    new: ui, agent, spare
+fix_provider: claude

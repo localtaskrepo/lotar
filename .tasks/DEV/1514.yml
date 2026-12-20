@@ -1,10 +1,11 @@
 title: 'Queue overview reads the memory and disk gates twice: reason and memory_hold can disagree again (DEV-681)'
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T11:30:20.235106+00:00
-modified: 2026-12-20T11:30:31.860836+00:00
+modified: 2026-12-20T12:50:40.041810+00:00
 effort: 1.51pt
 relationships:
   depends_on:
@@ -12,6 +13,55 @@ relationships:
   related:
   - DEV-1499
   - DEV-681
+  - DEV-1512
+comments:
+- date: 2026-12-20T12:47:40.260125+00:00
+  author: claude
+  text: |-
+    Overview now reads each gate once: reason, waits_for and memory/disk holds share one reading.
+
+    - `overview_with` builds `holds` with new `gate_holds(&memory, disk)` from the `MemoryHold`/`DiskHold` it already read (`launch_hold()`, memory first); without feature `machine` both are empty, so no holds
+    - removed the now-unused `launch_gate::statuses`
+    - `worker_state` doc names its `holds` parameter
+    - test `the_gate_holds_come_from_the_reading_the_overview_shows`
+    - no overlap with main (`git log HEAD..main` on both files empty, `merge-tree` clean)
+  report:
+    commits:
+    - hash: fb20ed040
+      what: overview builds the gate holds from its one memory/disk reading
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 784 tests
+    - command: cargo nextest run -p lotar-agent --no-default-features
+      result: passed
+      reason: 693 tests
+    - command: cargo clippy -p lotar-agent --no-default-features --all-targets
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: Rust-only change, no UI or smoke spec reaches it
+    next: Review, then merge
+  job: job-20261220T123550.284Z-410
+- date: 2026-12-20T12:50:30.088114+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `fb20ed040` (only commit on `main..HEAD`; ticket branch = HEAD)
+    - `overview_with` now builds `holds` via `gate_holds(&memory, disk)` from the same reading that fills `memory_hold`/`disk_hold`: same result as the removed `launch_gate::statuses` (memory then disk, `launch_hold()`), but one read. Without `machine` both readings are empty, so no holds
+    - `launch_gate::statuses` had no other caller (`grep` over `crates`); `worker_state` doc now names `holds`
+    - No new test can fail on the old code (double read needs real machine readings); the fix agent said so, acceptable for this chore
+    - Main's last changes to both files (`1b0184582`, `59db072ef`) are already under the branch
+    - Reran: `cargo nextest run -p lotar-agent` 784 passed; `--no-default-features` 693 passed; `cargo clippy -p lotar-agent --all-targets` with and without default features clean; `rustfmt --check` clean
+    - `worktree.ts create` ran fine. Not UI work, so no screenshots
+    - No findings filed
+  job: job-20261220T124805.550Z-418
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f3cce32df13f313072215fef30f7bc30fcd834374aa418c8399fb1d782d2228
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab9e263a0b8f74fa5d6a690bede3328c2bfe56c6126c3338a7672c8ab22cf55f
 description: |-
   Found in the review of DEV-1499 (commit c7bc4e7c8).
 
@@ -25,6 +75,7 @@ description: |-
 tags:
 - backend
 - agent
+- spare
 history:
 - at: 2026-12-20T11:30:20.787863+00:00
   actor: claude
@@ -41,3 +92,63 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1499"]}'
+- at: 2026-12-20T12:35:49.936024+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare
+- at: 2026-12-20T12:35:50.067801+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T12:41:26.617003+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T12:41:28.024142+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f3cce32df13f313072215fef30f7bc30fcd834374aa418c8399fb1d782d2228
+- at: 2026-12-20T12:47:49.631486+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1512"]}'
+- at: 2026-12-20T12:48:05.236542+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T12:48:16.807178+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab9e263a0b8f74fa5d6a690bede3328c2bfe56c6126c3338a7672c8ab22cf55f
+- at: 2026-12-20T12:50:39.615593+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, review-passed
+- at: 2026-12-20T12:50:40.041810+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, review-passed
+    new: backend, agent, spare
+fix_provider: claude

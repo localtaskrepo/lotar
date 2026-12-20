@@ -1,0 +1,43 @@
+title: 'Refactor 9d: agent_hosts and provider_usage compiled only with feature machine; host notes as a config template'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-20T12:51:11.889964+00:00
+modified: 2026-12-20T12:51:12.883822+00:00
+relationships:
+  depends_on:
+  - DEV-1512
+  - DEV-1505
+  related:
+  - DEV-1214
+  - DEV-1499
+  - DEV-1174
+  - DEV-1498
+  parent: DEV-1489
+description: |-
+  The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1512 so each step stays reviewable, as DEV-1512 was split from DEV-1498.
+
+  ## Done in DEV-1512
+  - `memory_gate`, `disk_gate` and `load_supervisor` compile only with feature `machine`. Without it: no launch gates, no load supervisor allowance (`JobSlots::supervised_wait`), no job paused (`load_pause.rs` `paused_why`), the queue overview's memory, disk and load fields empty.
+  - "this machine" / "the main machine" instead of "the Mac" in the user-facing strings of `hosted.rs`, `placement.rs` and the `agents.merge.host` config errors.
+
+  ## What is left
+  - Compile `agent_hosts` (~18 files: dispatch, placement, hosted, saved, orphans, the T3 module's remote routes) and `provider_usage` (~10 files: `provider_gate`, `budget_planner`, `session.rs`, `pause.rs`) only with feature `machine`. `agent_hosts`' `LocalT3` / `Check::T3` and the T3 module's `Ssh` routes move with DEV-1505 first.
+  - lotar-lib reads the machine modules directly (`status_feed.rs`, `cli/handlers/agent/queue.rs` and `run.rs`, `serve_handler.rs` hold logs, `routes/jobs.rs`, `cli/handlers/usage.rs`, `web_server/watch.rs`): behind the gate list or DEV-1214's capabilities. lotar-lib always builds lotar-agent with default features, so these compile today.
+  - Host notes as a config template, not code: `hosted.rs` `host_note` says the host "holds no secrets, credentials or opgate"; that is the owner's setup. A per-host text in `agent.hosts.<name>` (home config) could carry it, but the owner's `agent.hosts` lives in `~/.lotar`, which agents may not read or edit: the owner adds his text there when the default drops the sentence (ask him with options before the change). Also the `agent_hosts.rs` probe needs (`t3 --version` match, `python3`).
+
+  Check: `cargo clippy -p lotar-agent --all-targets --no-default-features -- -D warnings` stays green; `cargo nextest run -p lotar-agent --no-default-features` passes.
+  Size: M-L. Risk: medium (hosts and provider limits run the owner's queue: the default build keeps them on).
+tags:
+- backend
+- agent
+- spare
+- waits
+history:
+- at: 2026-12-20T12:51:12.883822+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1174","DEV-1498"]}'

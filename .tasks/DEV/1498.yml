@@ -1,11 +1,10 @@
 title: 'Refactor 9b: check lock behind a CheckGate trait, the machine modules compiled only with feature machine, local-machine wording'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T06:41:48.503734+00:00
-modified: 2026-12-20T12:14:40.626784+00:00
+modified: 2026-12-20T12:51:12.883098+00:00
 relationships:
   depends_on:
   - DEV-1212
@@ -18,6 +17,8 @@ relationships:
   - DEV-1499
   - DEV-1505
   - DEV-1491
+  - DEV-1410
+  - DEV-1515
   parent: DEV-1489
 comments:
 - date: 2026-12-20T10:20:11.788063+00:00
@@ -191,6 +192,40 @@ comments:
 
     No new findings, no tickets filed.
   job: job-20261220T120829.828Z-15
+- date: 2026-12-20T12:32:28.656329+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1498` is in `main`.
+
+    - Rebase onto `main` changed nothing (`5a2c5199fd2c`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `5a2c5199fd2c`: https://github.com/localtaskrepo/lotar/actions/runs/50623829968
+    - Fast-forwarded `main` to `5a2c5199fd2c`
+    - Amended the pending `.tasks` changes into the merged commit: `1b01845827d4`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1b0184582
+      what: 'DEV-1498 Refactor 9b: check lock behind a CheckGate trait, the machine modules compiled only with feature machine, local-machine wording'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50623829968'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50623829968'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50623829968'
+- date: 2026-12-20T12:33:48.365209+00:00
+  author: automation
+  text: DEV-1498 is on main (`@localtaskrepo/lotar` at `1b0184582`, `step lotar` at `1b0184582`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 1b01845827d477abe21a1fa98cb7cff367ee0b4c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79b30213e5dfb56d2f4a0b5cb20b29bf08d994be898148cc69f27675195f49f6
 - attachment: agents-after-dark-1440.240a35661c3e7db7d7a60276692f3256.webp
@@ -210,6 +245,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2144e940d554b3f144b7dbe0ece1b485df2137ccc39110a4186b6bcdf00f0d58
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A046b50111e2ab6d5f91de1409a1a6b0be4c02476e5fa1dc9c36a0b0410816fb2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08f7739ba22b2f05f76fdcf52f84cb469706fb6f7d1e3c36245b0e9a48c0dc7b
+releases:
+- 21
 description: |-
   The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1212 so each step stays reviewable. Runs after DEV-1212 and step 10 (DEV-1213, which touches the same host and runner files), before step 11 (DEV-1214).
 
@@ -228,7 +265,6 @@ tags:
 - agent
 - spare
 - ui
-- merge-retried
 history:
 - at: 2026-12-20T06:45:43.390723+00:00
   actor: claude
@@ -451,4 +487,48 @@ history:
   - field: tags
     old: backend, agent, spare, ui, merge-retried, review-passed
     new: backend, agent, spare, ui, merge-retried
+- at: 2026-12-20T12:32:33.214597+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, ui, merge-retried
+    new: backend, agent, spare, ui, live-pending
+- at: 2026-12-20T12:33:47.961160+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T12:33:48.509952+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T12:33:48.958485+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, ui, live-pending
+    new: backend, agent, spare, ui, live-closing
+- at: 2026-12-20T12:33:50.061165+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T12:33:52.208431+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T12:33:52.594552+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, ui, live-closing
+    new: backend, agent, spare, ui
+- at: 2026-12-20T12:51:12.883098+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1515"]}'
 fix_provider: claude
