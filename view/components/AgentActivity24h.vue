@@ -298,17 +298,21 @@ function openJob(event: MouseEvent, job: StatusFailedJob) {
 }
 
 @media (max-width: 640px) {
+  /* One column: the name sits above its bars, so a long name can't narrow every row's bars (DEV-1481). */
   .activity__rows {
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 4px 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .activity__profile {
+    overflow-wrap: anywhere;
   }
 
   .activity__counts {
-    grid-column: 1 / -1;
     margin-bottom: 6px;
   }
 
-  .activity__row--axis > span:last-child {
+  .activity__row--axis > span:empty {
     display: none;
   }
 

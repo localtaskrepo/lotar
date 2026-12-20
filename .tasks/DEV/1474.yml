@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-19T21:12:43.867603+00:00
-modified: 2026-12-20T08:43:23.918929+00:00
+modified: 2026-12-20T08:56:41.605456+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -69,6 +69,35 @@ comments:
     - My own run: Atlas demo with ATLS-32 due today, `lotar serve` + Vite, Planning at 1920/1440/390 in light and dark. The tile shows 7 "From today, open work". Clicking it opens `/?due_within=7&project=ATLS&status=Todo,InProgress,NeedsReview,Blocked` with 7 rows. scrollWidth at 390 px is 390.
     - The cut-off table at 390 px is already filed as DEV-1507. No new findings. Worktree is clean.
   job: job-20261220T083941.811Z-322
+- date: 2026-12-20T08:56:40.299948+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1474` is in `main`.
+
+    - Rebased `agent/DEV-1474` onto `main` (`655be846981d`): `f3674b58f5f0`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `f3674b58f5f0`: https://github.com/localtaskrepo/lotar/actions/runs/50603364120
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1474` onto `main` (`264c1c53caec`): `5eed9b31eb16`
+    - The CI run passed on `f3674b58f5f0`, and the rebase onto `main` was clean: `5eed9b31eb16` landed without a new run
+    - Fast-forwarded `main` to `5eed9b31eb16`
+    - Amended the pending `.tasks` changes into the merged commit: `c5829e48910e`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 264c1c53c
+      what: 'DEV-1210 Refactor 7: the agent config schema, agent REST types and workspace trust move out of lotar-core into lotar-agent'
+    - hash: c5829e489
+      what: 'DEV-1474 Insights: Planning''s "Due in the next 7 days" starts tomorrow, My Work''s same tile starts today'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50603364120, on `f3674b58f5f0` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50603364120, on `f3674b58f5f0` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50603364120, on `f3674b58f5f0` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae993c673215236265d687d10c869c2ee2e4a796c816d1810cfdfb7aa9ed49782
 - attachment: insights-planning-after-dark-1440.b24f270c93a539025c5ca9d70af44dbf.png
@@ -98,6 +127,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-19T21:12:44.328436+00:00
   actor: claude
@@ -244,4 +274,10 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-20T08:56:41.605456+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

@@ -333,7 +333,8 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                             const body = await response.json();
                             body.data.jobs_24h = {
                                 profiles: {
-                                    review: profile(0, 3),
+                                    // 33 characters: on a phone it must not narrow the other rows' bars (DEV-1481).
+                                    'a-very-long-profile-name-reviewer': profile(0, 3),
                                     fix: profile(2, 9),
                                     merge: profile(mergeLastHour, 2),
                                     idle: profile(0, 0),
@@ -369,7 +370,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         await expect.poll(() => rows.count(), { timeout: 10_000 }).toBe(3);
                         expect(
                             await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-profile'))),
-                        ).toEqual(['merge', 'fix', 'review']);
+                        ).toEqual(['merge', 'fix', 'a-very-long-profile-name-reviewer']);
                         expect(await rows.nth(0).getByTestId('agent-activity-counts').textContent()).toBe(
                             '1 in the last hour, 2 in 24 h',
                         );
@@ -404,6 +405,24 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         await expect
                             .poll(() => page.evaluate(() => document.documentElement.scrollWidth), { timeout: 5_000 })
                             .toBeLessThanOrEqual(390);
+                        // The name sits above the bars: every row's bars span the card, and the axis labels keep apart (DEV-1481).
+                        const layout = await card.evaluate((el) => {
+                            const box = (node: Element) => node.getBoundingClientRect();
+                            const rows = el.querySelector('.activity__rows');
+                            const labels = [...el.querySelectorAll('.activity__axis > span')].map(box);
+                            return {
+                                rows: rows ? box(rows).width : 0,
+                                bars: [
+                                    ...el.querySelectorAll('.activity__row:not(.activity__row--axis) .activity__bars'),
+                                ].map((bars) => box(bars).width),
+                                labels: labels.length,
+                                gaps: labels.slice(1).map((label, index) => label.left - (labels[index]?.right ?? 0)),
+                            };
+                        });
+                        expect(layout.bars).toHaveLength(3);
+                        for (const bars of layout.bars) expect(bars).toBeGreaterThanOrEqual(layout.rows - 1);
+                        expect(layout.labels).toBe(3);
+                        for (const gap of layout.gaps) expect(gap).toBeGreaterThan(20);
 
                         // The status request fails: the card says so with a retry; the rest of the page stays.
                         failStatus = true;
