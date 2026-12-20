@@ -1,11 +1,11 @@
 title: 'Refactor 16: integration test helpers copied into dozens of files move to tests/common'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-08T10:27:22.821972+00:00
-modified: 2026-12-20T07:49:14.624315+00:00
+modified: 2026-12-20T08:01:50.373456+00:00
 relationships:
   related:
   - DEV-1174
@@ -13,6 +13,8 @@ relationships:
   - DEV-1217
   - DEV-1489
   - DEV-1191
+  - DEV-1216
+  - DEV-1480
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:41.021608+00:00
@@ -62,8 +64,40 @@ comments:
 - date: 2026-12-20T02:15:39.907351+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): ready for an agent now (step 1 DEV-1191 is Done), so assignee cleared for @fix and the overdue due date dropped; child of epic DEV-1489; description refreshed with current paths.'
+- date: 2026-12-20T08:01:23.390323+00:00
+  author: claude
+  text: |-
+    Done: copied test helpers moved to `crates/lotar-lib/tests/common`; tests unchanged apart from call sites.
+
+    - New `common/cli.rs` (`lotar_in`, `silent_in`, `queue_lotar`, `Run`: `stdout_ok`, `text`, `text_ok`, `succeeds`, `json_ok`), `common/git.rs` (`git`, `git_with`, `init_repo`), `common/mcp.rs` (`request`, `tool_call`, `tool_result`), plus `write_minimal_config` and `process_runs` in `common/mod.rs`.
+    - `grep -cE '^\s*fn (run|run_ok|run_cli|run_lotar|run_binary|run_json|run_git|git|init_repo|write_minimal_config|mcp_call)\(' crates/lotar-lib/tests/*.rs`: 0 copies left. The remaining hits are struct methods and `utils_scan`'s `run(surface)`, none of them copies. Tests named `run_*` stay.
+    - Files that set env of their own keep a small `lotar(...)` builder, now built on `common::cli`. Steps that were only named `run` were renamed: `start_job`, `verbose_json`, `run_rule`, `through_hub`, `list_ids`.
+    - The shared `init_repo` uses one test identity, "Test User"; no test checks the name. `dev287` git calls now fail the test on a git error. `cli_unit_test` had a typo, `LOTAR_TESTS_SILENT`; it now uses `silent_in`.
+    - `workspace()` and `isolated_workspace()` stay per file: each builds a different fixture.
+    - `crates/lotar-lib/tests/README.md` names the shared helpers.
+    - 114 files, +1657 / −2218 lines. Overlap: DEV-1216 has a one-line import conflict in `dev292_performance_test.rs`, commented there. DEV-1480 merges cleanly with this branch.
+  report:
+    commits:
+    - hash: d9a63c4c8
+      what: shared cli, git and mcp helpers in tests/common; 110 test files use them
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo clippy -p lotar-lib --tests -- -D warnings
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration (the 111 changed modules, 862 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches tests-only changes
+    - command: full npm test and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge; DEV-1216 has a one-line import conflict in dev292_performance_test.rs
+  job: job-20261220T074654.401Z-303
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A906c40a01f31ca5e2813163356be3087cdd41e81626c68125d3337781cc64667
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A347a9d7198268a4082c136926a5b927cdf9a77be02191f78aebb639d45c843ba
 description: |-
   Step 16 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Runs any time: it touches only `crates/lotar-lib/tests/`. DEV-1173 (test build time) is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -175,3 +209,28 @@ history:
   changes:
   - field: description
     new: +10 -0 lines
+- at: 2026-12-20T08:01:23.130869+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1216"]}'
+- at: 2026-12-20T08:01:23.547585+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-20T08:01:41.216606+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T08:01:50.373456+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A347a9d7198268a4082c136926a5b927cdf9a77be02191f78aebb639d45c843ba
+fix_provider: claude

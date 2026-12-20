@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:26:12.365798+00:00
-modified: 2026-12-20T05:44:18.334425+00:00
+modified: 2026-12-20T08:02:09.766364+00:00
 relationships:
   depends_on:
   - DEV-1205
@@ -29,6 +29,7 @@ relationships:
   - DEV-1209
   - DEV-1489
   - DEV-1495
+  - DEV-1503
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:47.881107+00:00
@@ -260,3 +261,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1496"]}'
+- at: 2026-12-20T08:02:09.766364+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1503"]}'

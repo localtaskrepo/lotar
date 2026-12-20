@@ -3,7 +3,13 @@
 
 use super::*;
 
-pub(super) fn map_issue_to_local_fields(provider: SyncProvider, remote: &SyncRemoteConfig, issue: &JsonValue, existing: Option<&TaskDTO>) -> LocalFieldValues {
+pub(super) fn map_issue_to_local_fields(
+    provider: SyncProvider,
+    remote: &SyncRemoteConfig,
+    issue: &JsonValue,
+    existing: Option<&TaskDTO>,
+    config: Option<&crate::config::types::ResolvedConfig>,
+) -> LocalFieldValues {
     let mut out = LocalFieldValues::default();
 
     // Collect label values consumed by scalar field mappings (type, priority, status)
@@ -38,12 +44,23 @@ pub(super) fn map_issue_to_local_fields(provider: SyncProvider, remote: &SyncRem
             remote_value
         };
 
-        let mapped = apply_mapping_for_pull(local_key, &detail, remote_value, existing_value.as_ref());
+        let preferred = if local_key == "status" { preferred_statuses(config) } else { Vec::new() };
+        let mapped = apply_mapping_for_pull(local_key, &detail, remote_value, existing_value.as_ref(), &preferred);
         if let Some(value) = mapped {
             apply_local_value(&mut out, local_key, value);
         }
     }
     out
+}
+
+/// When several local statuses map to one remote value and the task has
+/// none of them yet, the project's default status wins, then the order of
+/// `issue.states` (DEV-1500).
+fn preferred_statuses(config: Option<&crate::config::types::ResolvedConfig>) -> Vec<String> {
+    let Some(config) = config else {
+        return Vec::new();
+    };
+    config.default_status.iter().chain(config.issue_states.values.iter()).map(|status| status.to_string()).collect()
 }
 
 pub(super) fn filter_consumed_labels(value: FieldValue, consumed: &HashSet<String>) -> FieldValue {
@@ -121,6 +138,7 @@ pub(super) fn apply_mapping_for_pull(
     detail: &SyncFieldMappingDetail,
     remote_value: Option<FieldValue>,
     existing_value: Option<&FieldValue>,
+    preferred: &[String],
 ) -> Option<FieldValue> {
     let empty = remote_value.as_ref().map(|v| v.is_empty()).unwrap_or(true);
     if empty {
@@ -132,7 +150,7 @@ pub(super) fn apply_mapping_for_pull(
 
     let mut value = remote_value?;
     if !detail.values.is_empty() {
-        value = map_remote_value_for_pull(local_key, detail, value, existing_value);
+        value = map_remote_value_for_pull(local_key, detail, value, existing_value, preferred);
         if value.is_empty() {
             return None;
         }
@@ -149,6 +167,7 @@ pub(super) fn map_remote_value_for_pull(
     detail: &SyncFieldMappingDetail,
     value: FieldValue,
     existing_value: Option<&FieldValue>,
+    preferred: &[String],
 ) -> FieldValue {
     let mut reverse: HashMap<String, Vec<String>> = HashMap::new();
     for (local, remote) in &detail.values {
@@ -163,7 +182,12 @@ pub(super) fn map_remote_value_for_pull(
                 return found.clone();
             }
         }
-        candidates.first().cloned().unwrap_or_default()
+        preferred
+            .iter()
+            .find_map(|wanted| candidates.iter().find(|candidate| candidate.eq_ignore_ascii_case(wanted)))
+            .or_else(|| candidates.first())
+            .cloned()
+            .unwrap_or_default()
     };
 
     match value {
@@ -431,6 +455,55 @@ mod sync_mapping_tests {
         assert!(update.status.is_none());
     }
 
+    fn github_open_closed_remote() -> SyncRemoteConfig {
+        let mut remote = SyncRemoteConfig {
+            provider: SyncProvider::Github,
+            project: None,
+            repo: Some("org/repo".to_string()),
+            filter: None,
+            push_tags: Vec::new(),
+            auth_profile: None,
+            mapping: std::collections::BTreeMap::new(),
+        };
+        remote.mapping.insert(
+            "status".to_string(),
+            SyncFieldMapping::Detailed(SyncFieldMappingDetail {
+                field: Some("state".to_string()),
+                values: std::collections::BTreeMap::from([
+                    (String::from("Todo"), String::from("open")),
+                    (String::from("InProgress"), String::from("open")),
+                    (String::from("Blocked"), String::from("open")),
+                    (String::from("Done"), String::from("closed")),
+                ]),
+                ..Default::default()
+            }),
+        );
+        remote
+    }
+
+    fn pulled_new_task_status(project_config: &str) -> Option<String> {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks_dir = tmp.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("SYNC")).unwrap();
+        std::fs::write(tasks_dir.join("SYNC").join("config.yml"), project_config).unwrap();
+        let config = crate::config::resolution::config_for_project(&tasks_dir, Some("SYNC")).unwrap();
+        let issue = json!({"state": "open", "title": "New issue", "number": 7});
+        build_task_create_from_issue(SyncProvider::Github, &github_open_closed_remote(), &issue, "SYNC", Some(&config)).unwrap().status
+    }
+
+    #[test]
+    fn github_pull_new_task_gets_default_status_among_candidates() {
+        let status = pulled_new_task_status("issue:\n  states: [Blocked, Todo, InProgress, Done]\ndefault:\n  status: InProgress\n");
+        assert_eq!(status.as_deref(), Some("InProgress"));
+    }
+
+    #[test]
+    fn github_pull_new_task_falls_back_to_first_listed_state() {
+        // No default status: the first state in issue.states that maps to "open".
+        let status = pulled_new_task_status("issue:\n  states: [Done, Todo, InProgress, Blocked]\n");
+        assert_eq!(status.as_deref(), Some("Todo"));
+    }
+
     #[test]
     fn sync_mapped_status_outside_project_enums_fails_loudly() {
         let tmp = tempfile::tempdir().unwrap();
@@ -460,7 +533,7 @@ mod sync_mapping_tests {
         );
 
         let issue = json!({"state": "open", "title": "Sync enum mismatch", "number": 1});
-        let create = build_task_create_from_issue(SyncProvider::Github, &remote, &issue, "SYNC").unwrap();
+        let create = build_task_create_from_issue(SyncProvider::Github, &remote, &issue, "SYNC", None).unwrap();
         assert_eq!(create.status.as_deref(), Some("Bogus"));
 
         let mut storage = crate::storage::manager::Storage::new(&tasks_dir);

@@ -1,0 +1,42 @@
+title: 'lotar-tasks still names agent jobs after the work-lease hooks: JobOutcome in hold_changes and the agent: filter''s AgentJobState'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-20T08:02:09.280069+00:00
+modified: 2026-12-20T08:02:14.555935+00:00
+effort: 1.38pt
+relationships:
+  depends_on:
+  - DEV-1209
+  related:
+  - DEV-1174
+  - DEV-1209
+  - DEV-1210
+  - DEV-1214
+  - DEV-1292
+description: |-
+  Found in the DEV-1209 review (step 6 of the DEV-1174 plan, whose goal is that lotar-tasks no longer knows agents exist).
+
+  - `crates/lotar-tasks/src/hooks.rs`: `hold_changes` takes and returns `api_types::JobOutcome` (field `job_id`), and `TaskUpdateReceipt.deferred` carries it; DEV-1210 moves the agent DTOs out of core but lists `JobOutcome` as one core/tasks still imports.
+  - `crates/lotar-tasks/src/hooks.rs` `agent_job_states` and `services/task_query.rs` `AgentJobState` (the `agent:` filter, DEV-1292) live in lotar-tasks; DEV-1214 doesn't name them.
+
+  Done when: lotar-tasks holds a generic held-changes type (the REST shape of `JobOutcome` unchanged), and the agent filter registers from lotar-agent, or the owner decides they stay. Check: `grep -rn 'JobOutcome\|AgentJobState' crates/lotar-tasks/src`.
+tags:
+- backend
+history:
+- at: 2026-12-20T08:02:09.767445+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1174","DEV-1209","DEV-1210","DEV-1214","DEV-1292"]}'
+- at: 2026-12-20T08:02:10.261795+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.38pt
+- at: 2026-12-20T08:02:14.555935+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1209"]}'

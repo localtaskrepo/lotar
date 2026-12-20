@@ -1,11 +1,11 @@
 title: 'Refactor 6: generic hooks in lotar-tasks: a work lease and ticket-moved hook instead of agent-named methods and env reads'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-08T10:25:57.798657+00:00
-modified: 2026-12-20T07:52:50.535452+00:00
+modified: 2026-12-20T08:02:32.299741+00:00
 relationships:
   depends_on:
   - DEV-1205
@@ -13,6 +13,7 @@ relationships:
   blocks:
   - DEV-1210
   - DEV-1218
+  - DEV-1503
   related:
   - DEV-1174
   - DEV-1191
@@ -26,6 +27,8 @@ relationships:
   - DEV-1210
   - DEV-1489
   - DEV-1214
+  - DEV-1503
+  - DEV-340
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:39.529990+00:00
@@ -141,6 +144,25 @@ comments:
     - Checks from comment #6 stand (clippy, `npm run lint`, 1153 lib + 75 integration + 1363 agent/job tests, `npm run test:changed`); nothing re-run since no code changed.
     - Next: review, then merge.
   job: job-20261220T075212.454Z-3
+- date: 2026-12-20T08:02:22.379990+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `8d28a8d` (the only commit on `main..HEAD`; the ticket branch has nothing newer). `git merge-tree` with `main` (4 new commits) is clean.
+    - Does what the ticket asks: `hooks.rs` has a work lease (`work_lease`, `caller_holds_lease`, `hold_changes`, `comment_lease`, `work_pending`) and `ticket_moved`. `JOB_VARS`, `job_var`, `is_job_lifecycle` and `posting_job` moved to `crates/lotar-agent/src/job_env.rs`. The context-file rename now lives in `AgentContextService::carry_on_move`.
+    - The ~700-line update is split into `ParsedFields`, `hold_for_lease`, `apply_fields` and `after_update`. I compared the old and new code line by line and found no change in behaviour: same lease rule, the same DEV-340 handling when a value is set back, the same order for the sprint, config and task steps, and the same error texts.
+    - No stale callers of the old names are left.
+    - Reran and passed:
+      - `cargo clippy --workspace --all-targets`
+      - `npm run lint`
+      - lib tests for tasks, core and agent: 1153 passed
+      - the integration tests the fix named (dev320/183/1030/1168/1356/1038/528, move, job_outcome): 78 passed
+      - the agent, job, automation, comment, instance, hook and question integration tests: 626 passed
+      - `worktree.ts create` ran fine
+    - Not run: `npm test` and `npm run smoke` (the merge runs them).
+    - Minor, filed: DEV-1503. lotar-tasks still uses `JobOutcome` in `hold_changes` and keeps the `agent:` filter's `AgentJobState`. Neither DEV-1210 nor DEV-1214 names these. DEV-1503 depends on this ticket.
+  job: job-20261220T075246.605Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdc2d3b1932d6cbf19cd2fdfd1af292ab55cea6a77f780eeb73944eff1f5da7e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19ed2e70770af6f62e9f36c3826911af62835cce02281999ab6098d91c97098f
@@ -342,4 +364,37 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ecea22e5838db67efde3b4da0c3e9caf69f927713ca92d4062752dca410d59a
+- at: 2026-12-20T08:02:09.765974+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1503"]}'
+- at: 2026-12-20T08:02:14.555524+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1503"]}'
+- at: 2026-12-20T08:02:22.543660+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-340"]}'
+- at: 2026-12-20T08:02:32.084921+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-20T08:02:32.299741+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
 fix_provider: claude

@@ -1,11 +1,10 @@
 title: Clarify when GitHub labels can opt pulled tasks into push
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-20T07:20:59.331125+00:00
-modified: 2026-12-20T07:48:03.427868+00:00
+modified: 2026-12-20T08:01:43.535021+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -48,6 +47,33 @@ comments:
     - Matches `mapping.rs:84-85` (tags written from labels) and `push.rs:7` (`push_tags` matched case-insensitively).
     - Not run: link/prettier rerun (single prose line, no links changed).
   job: job-20261220T074747.442Z-304
+- date: 2026-12-20T07:59:57.393725+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1501` is in `main`.
+
+    - Rebase onto `main` changed nothing (`9b1bc8f06951`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `9b1bc8f06951`: https://github.com/localtaskrepo/lotar/actions/runs/50598278118
+    - Fast-forwarded `main` to `9b1bc8f06951`
+    - Amended the pending `.tasks` changes into the merged commit: `1f771810f8a5`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1f771810f
+      what: DEV-1501 Clarify when GitHub labels can opt pulled tasks into push
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50598278118'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50598278118'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50598278118'
+- date: 2026-12-20T08:01:36.491373+00:00
+  author: automation
+  text: DEV-1501 is on main (`@localtaskrepo/lotar` at `1f771810f`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae326980b13ca6b052938e48c3dc1efff397cd865b42e9c7a9d62c55103096a0a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A521412655ee36717b30ec7624f3e0c1e8bdac2a02433a4fdd49985ee4d820747
@@ -137,5 +163,34 @@ history:
     new: '@merge'
   - field: tags
     old: spare, small-diff, review-passed
+    new: spare, small-diff
+- at: 2026-12-20T07:59:58.593838+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, live-pending
+- at: 2026-12-20T08:01:37.076508+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-pending
+    new: spare, small-diff, live-closing
+- at: 2026-12-20T08:01:38.182277+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T08:01:42.931062+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T08:01:43.535021+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-closing
     new: spare, small-diff
 fix_provider: claude

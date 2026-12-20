@@ -243,7 +243,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, client: &SyncC
                 ),
             );
         } else {
-            let create = build_task_create_from_issue(remote.provider, remote, &issue, project)?;
+            let create = build_task_create_from_issue(remote.provider, remote, &issue, project, config.as_ref())?;
             if dry_run {
                 recorder.record(
                     SyncEntryStatus::Created,
@@ -339,7 +339,7 @@ pub(super) fn build_task_update_from_issue(
     existing: Option<&TaskDTO>,
     config: Option<&crate::config::types::ResolvedConfig>,
 ) -> TaskUpdate {
-    let mut local = map_issue_to_local_fields(provider, remote, issue, existing);
+    let mut local = map_issue_to_local_fields(provider, remote, issue, existing, config);
     // A version field stores milestone `v0.15.0` as `0.15.0`; normalised
     // here, an unchanged remote value is no change. A value the field
     // rejects is left for the task update to report.
@@ -404,8 +404,14 @@ pub(super) fn build_task_update_from_issue(
     update
 }
 
-pub(super) fn build_task_create_from_issue(provider: SyncProvider, remote: &SyncRemoteConfig, issue: &JsonValue, project: &str) -> LoTaRResult<TaskCreate> {
-    let local = map_issue_to_local_fields(provider, remote, issue, None);
+pub(super) fn build_task_create_from_issue(
+    provider: SyncProvider,
+    remote: &SyncRemoteConfig,
+    issue: &JsonValue,
+    project: &str,
+    config: Option<&crate::config::types::ResolvedConfig>,
+) -> LoTaRResult<TaskCreate> {
+    let local = map_issue_to_local_fields(provider, remote, issue, None, config);
     let title = local.title.or_else(|| default_title_from_issue(provider, issue));
     let Some(title) = title else {
         return Err(LoTaRError::ValidationError("Remote issue missing title".to_string()));

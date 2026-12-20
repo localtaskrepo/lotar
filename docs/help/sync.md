@@ -187,7 +187,7 @@ mapping:
 
 A pull stores the Jira version's name or the milestone's title without a leading `v` (version `v0.15.0` becomes `0.15.0`). A title that is not a version fails that issue with the field's error.
 
-A pulled status, priority or type must exist in the project. If it does not, that issue fails and the report lists the allowed values. Extend `values` or the project config to fix it. When several local values map to the same remote value, a pull keeps the task's current value.
+A pulled status, priority or type must exist in the project. If it does not, that issue fails and the report lists the allowed values. Extend `values` or the project config to fix it. When several local values map to the same remote value, a pull keeps the task's current value. A new task, or one whose value is not among them, gets the project's default status when it is one of them, else the status listed first in `issue.states`; a priority or type gets the first one in alphabetical order.
 
 ## Jira and GitHub notes
 

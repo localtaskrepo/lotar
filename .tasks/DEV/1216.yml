@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:27:06.480165+00:00
-modified: 2026-12-20T07:06:44.700214+00:00
+modified: 2026-12-20T08:01:23.130449+00:00
 relationships:
   depends_on:
   - DEV-1206
@@ -21,6 +21,7 @@ relationships:
   - DEV-1214
   - DEV-1496
   - DEV-1480
+  - DEV-1219
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:26.387753+00:00
@@ -174,6 +175,13 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261220T070050.120Z-260
+- date: 2026-12-20T08:01:22.796830+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1219 (`d9a63c4c8`, test helpers into `tests/common`): one small conflict.
+
+    - `crates/lotar-lib/tests/dev292_performance_test.rs`: your `AuditService` → `GitHistory` import change sits next to the removed `fn git`/`fn lotar` copies. Whichever lands second keeps the `GitHistory` lines and the `common::git` / `common::cli` imports.
+    - `dev1035_comment_feed_test.rs`, `dev1338_feed_limit_test.rs`, `dev82_get_conformance_test.rs` merge cleanly (`git merge-tree`).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f5a19a582b7d30ed476c4e0dd034091ffd6e58997a63be00137e75b12de79d3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae77d3c417e02da715d8f749b775f2c10685c27a07e71c5876dc59c1f6ea3a2de
@@ -404,4 +412,9 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-20T08:01:23.130449+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1219"]}'
 fix_provider: claude

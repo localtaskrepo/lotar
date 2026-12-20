@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review-retry'
 created: 2026-12-19T21:24:34.588260+00:00
-modified: 2026-12-20T07:51:55.416749+00:00
+modified: 2026-12-20T08:01:23.547889+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -25,6 +25,7 @@ relationships:
   - DEV-1208
   - DEV-1216
   - DEV-1500
+  - DEV-1219
 comments:
 - date: 2026-12-20T00:30:20.519623+00:00
   author: claude
@@ -1378,4 +1379,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1500"]}'
+- at: 2026-12-20T08:01:23.547889+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1219"]}'
 fix_provider: claude
