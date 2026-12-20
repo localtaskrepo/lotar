@@ -975,7 +975,6 @@ fn holder_of(addr: SocketAddr) -> Option<String> {
     (!line.is_empty()).then_some(line)
 }
 
-/// `3 min` or `40 s`.
 /// A free port for a one-core check lock in a test of another module: its
 /// core's port after it is free too, in a block no other test picks.
 #[cfg(test)]

@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-20T03:48:19.868587+00:00
-modified: 2026-12-20T11:19:36.469468+00:00
+modified: 2026-12-20T11:36:03.308858+00:00
 effort: 1.28pt
 relationships:
   depends_on:
@@ -39,9 +39,42 @@ comments:
     - No other files or code changed; all "Done when" items covered.
     - Didn't rerun `npm run lint`: a doc-comment-only deletion; the fix agent reported it passing.
   job: job-20261220T111748.100Z-386
+- date: 2026-12-20T11:36:02.418597+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1511.yml
+    ```.
+
+    - Rebase onto `main` changed nothing (`5c715173ebf5`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `5c715173ebf5`: https://github.com/localtaskrepo/lotar/actions/runs/50618819518
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1493` onto `main` (`ee5d008f2f8b`): `6a2ae33e2c69`
+    - The CI run passed on `5c715173ebf5`, and the rebase onto `main` was clean: `6a2ae33e2c69` landed without a new run
+    - Fast-forwarded `main` to `6a2ae33e2c69`
+    - Amended the pending `.tasks` changes into the merged commit: `4585f39f1d58`
+  report:
+    commits:
+    - hash: ee5d008f2
+      what: 'DEV-1511 Refactor 8d: web UI config form sections own their populate, validate and build instead of three long switches'
+    - hash: 6a2ae33e2
+      what: DEV-1493 Stray doc comment in check_lock.rs documents free_test_port as a duration
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50618819518, on `5c715173ebf5` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50618819518, on `5c715173ebf5` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50618819518, on `5c715173ebf5` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98246f8b20480843f873bab1dde03dac5660f6865a8c0cbc8033fd4666387fb0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5c1ca3f589fe3039ccc875a3725bf5ec298f4e05a8b47df1e01af4d9ede38c6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7bc752ffdb78aca723178cf26a82010ffc113ed37a850da13db369433535480f
 description: |-
   DEV-1193 removed `check_lock::duration_text` but left its doc line (``/// `3 min` or `40 s`.``) at `crates/lotar-agent/src/services/agent_job_service/check_lock.rs:978`; it now attaches to `free_test_port`.
 
@@ -142,4 +175,9 @@ history:
   - field: tags
     old: backend, agent, spare, small-diff, review-passed
     new: backend, agent, spare, small-diff
+- at: 2026-12-20T11:36:03.308858+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7bc752ffdb78aca723178cf26a82010ffc113ed37a850da13db369433535480f
 fix_provider: claude

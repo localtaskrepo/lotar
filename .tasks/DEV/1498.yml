@@ -1,11 +1,11 @@
 title: 'Refactor 9b: check lock behind a CheckGate trait, the machine modules compiled only with feature machine, local-machine wording'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-20T06:41:48.503734+00:00
-modified: 2026-12-20T11:25:55.726090+00:00
+modified: 2026-12-20T11:35:57.625870+00:00
 relationships:
   depends_on:
   - DEV-1212
@@ -85,6 +85,29 @@ comments:
 
     - `git merge-tree agent/DEV-1498 agent/DEV-1499` conflicts in `crates/lotar-agent/src/services/agent_queue_service.rs` only: DEV-1499 replaces `Holds { memory, disk }`/`Holds::default()` with a `&[Hold]` slice from `launch_gate`, next to lines this branch rewords ("this Mac" → "this machine").
     - Whichever merges second rebases: keep both (the `&[...]` hold arguments and the new wording).
+- date: 2026-12-20T11:35:42.474367+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Reviewed `6f2aeae44` (one commit on `c7cb4e76f`; merges cleanly onto main `60fe84479`).
+
+    - **CheckGate**: `check_gate.rs` holds the trait, `gate()` picks `MachineLock` with feature `machine`, else `Open`. `merge.rs`, `api.rs` (`merge_takes_check_lock`, `merge_waits_for_check_lock`, `run_in_check_lock`, `check_lock_holder`) and the `run.rs` prompt note go through it. The default build behaves as before: same order of waits, `LOTAR_CHECK_LOCK_HELD` still set, lock dropped after the check.
+    - **Watch limits**: moved unchanged to `check_watch.rs` (`Limits::from_env()`); install and finding checks still use them.
+    - **Wording**: `grep -rn '"[^"]*this Mac' crates` is empty; Hosts card, spec, smoke and `docs/help/agent.md` say "this machine".
+    - **Scope**: compiling out `memory_gate`, `disk_gate`, `load_supervisor`, `provider_usage`, `agent_hosts`, the lotar-lib status reads and the host-notes template went to DEV-1512 (blocked on this ticket, child of DEV-1489), the same way this ticket was split from DEV-1212.
+    - **UI**: read the fix agent's before/after shots; took my own after shots of `/agents` at 1920/1440/390, light and dark, from a scratch workspace. "This machine" card renders correctly, no layout issues.
+
+    Reran:
+    - `cargo clippy -p lotar-agent --all-targets -- -D warnings`: default, `--no-default-features` and `--no-default-features --features machine` all passed
+    - `cargo nextest run -p lotar-agent`: 781 passed; `--no-default-features --features machine`: 730 passed
+    - `cargo nextest run -p lotar-agent --no-default-features`: 12 failed, the same memory/disk-hold tests DEV-1499 covers
+    - `cargo nextest run -p lotar-lib -E 'test(/check_lock|status|hosts|serve/)'`: the first run failed 5 tests within about 1 s of each other (`git_required` and `status_finds_a_job_another_process_holds_queued`), then 3 reruns passed all 434. The fix agent's first run did the same. Their code isn't touched here, so I'm not blocking on it.
+    - `npm run lint` passed; `npm run test:changed`: 94 passed
+    - `npm run smoke` not run (the merge runs it)
+
+    No tickets filed.
+  job: job-20261220T112448.899Z-9
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79b30213e5dfb56d2f4a0b5cb20b29bf08d994be898148cc69f27675195f49f6
 - attachment: agents-after-dark-1440.240a35661c3e7db7d7a60276692f3256.webp
@@ -255,4 +278,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aede2d4aae8fa90968cd89e7d47012c46ff36d664faddfa436c3cf6f5c1d96e4b
+- at: 2026-12-20T11:35:55.011697+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, ui
+    new: backend, agent, spare, ui, review-passed
+- at: 2026-12-20T11:35:57.625870+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, ui, review-passed
+    new: backend, agent, spare, ui
 fix_provider: claude

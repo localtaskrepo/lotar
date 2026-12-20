@@ -1,17 +1,17 @@
 title: 'Refactor 8d: web UI config form sections own their populate, validate and build instead of three long switches'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T09:01:07.455416+00:00
-modified: 2026-12-20T11:32:46.449727+00:00
+modified: 2026-12-20T11:36:02.317973+00:00
 relationships:
   depends_on:
   - DEV-1211
   related:
   - DEV-1211
   - DEV-1486
+  - DEV-1410
   parent: DEV-1489
 comments:
 - date: 2026-12-20T10:11:30.370583+00:00
@@ -126,6 +126,42 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50618431415'
     next: The merge agent takes over in a new session
+- date: 2026-12-20T11:33:34.748728+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `ee5d008f2`.
+
+    - lotar's merge stopped on a slow `git status` (20s timeout); it answered at once on retry. Main hadn't moved (`60fe84479`), so no new rebase.
+    - Fast-forwarded `main` to `9f0fc86b3`, then amended the pending `.tasks` ticket files into it: `ee5d008f2`. Code is unchanged from the commit CI checked.
+    - Checks: lint, `test:agent` and smoke passed on CI for `9f0fc86b3` (run 50618431415); not rerun.
+    - Pushed `60fe84479..ee5d008f2` to `origin/main`. `merge/DEV-1511` was already deleted.
+    - No rule or config files changed, so no `lotar trust` needed.
+    - No follow-ups: the review's save-bar note is not from this branch, as it says.
+  report:
+    commits:
+    - hash: ee5d008f2
+      what: DEV-1511 Refactor 8d config form sections (was 9f0fc86b3, amended with the pending .tasks files)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on 9f0fc86b3, https://github.com/localtaskrepo/lotar/actions/runs/50618431415
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI on 9f0fc86b3, https://github.com/localtaskrepo/lotar/actions/runs/50618431415
+    - command: npm run -s smoke
+      result: passed
+      reason: CI on 9f0fc86b3, https://github.com/localtaskrepo/lotar/actions/runs/50618431415
+  job: job-20261220T111946.221Z-6
+- date: 2026-12-20T11:35:53.687111+00:00
+  author: automation
+  text: DEV-1511 is on main (`@localtaskrepo/lotar` at `ee5d008f2`, `step lotar` at `ee5d008f2`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: ee5d008f2f8b569e2ee54b39cd5a9c0773ac17b6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff26694c10b6a48e798e92c6d7a5473529a86ad20a5111fd3c488a6c2c9badad
 - attachment: config-after-dark-1440.655b5b58f00780330717bea805b61e4d.webp
@@ -143,6 +179,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeff3b86a68a7a9349b08369038181f6a35866be54a1a1bf2872174d1f4012d1b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fba1d408b8737d7aa0e7b4510bbff63bcd1f44eb09852553d59b9008e2795db
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5838ffa00c0ca93697d00deedaba404f69dc8af28ebed4a4ee09c97b1c754580
+releases:
+- 21
 description: |-
   The UI part of step 8 (DEV-1211) of the refactor plan in `docs/research/architecture-review.md`.
 
@@ -300,4 +338,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5838ffa00c0ca93697d00deedaba404f69dc8af28ebed4a4ee09c97b1c754580
+- at: 2026-12-20T11:34:00.482012+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-20T11:35:52.765221+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T11:35:53.862143+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T11:35:54.829508+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-20T11:35:56.559561+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T11:36:01.799045+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T11:36:02.317973+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude
