@@ -144,6 +144,7 @@ fn context_append_respects_limit() {
 }
 
 #[test]
+#[cfg(feature = "machine")]
 fn a_held_job_waits_for_memory_even_with_a_free_slot() {
     let tmp = tempfile::tempdir().unwrap();
     let tasks_dir = tmp.path().join("main").join(".tasks");
@@ -278,6 +279,7 @@ fn a_queued_job_starts_on_the_runner_its_profile_names_now() {
 /// hold another process records while the start waits for that lock
 /// keeps the job queued.
 #[test]
+#[cfg(feature = "machine")]
 fn a_hold_recorded_while_a_start_waits_for_the_slot_lock_keeps_it_queued() {
     let tmp = tempfile::tempdir().unwrap();
     let tasks_dir = tmp.path().join("main").join(".tasks");
@@ -318,6 +320,7 @@ fn a_hold_recorded_while_a_start_waits_for_the_slot_lock_keeps_it_queued() {
 /// doesn't run here when the host's setup fails, slots free or not,
 /// until the gate opens.
 #[test]
+#[cfg(feature = "machine")]
 fn a_job_whose_host_setup_failed_waits_for_the_gate_not_only_a_slot() {
     let tmp = tempfile::tempdir().unwrap();
     let tasks_dir = tmp.path().join("main").join(".tasks");
@@ -343,6 +346,7 @@ fn a_job_whose_host_setup_failed_waits_for_the_gate_not_only_a_slot() {
 /// opens, the first claims the slot, and the second runs after it.
 #[cfg(unix)]
 #[test]
+#[cfg(feature = "machine")]
 fn two_jobs_back_from_their_host_take_the_one_slot_in_turn() {
     let tmp = tempfile::tempdir().unwrap();
     let tasks_dir = tmp.path().join("main").join(".tasks");
@@ -541,6 +545,7 @@ fn dev1108_two_claimers_in_two_tasks_folders_at_one_provider_slot_start_one_job(
 /// doesn't, as the hosted job sets up its worktree here first. A merge
 /// job passes the disk gate.
 #[test]
+#[cfg(feature = "machine")]
 fn only_memory_or_cpu_send_a_held_job_to_its_host() {
     let tmp = tempfile::tempdir().unwrap();
     let tasks_dir = tmp.path().join("main").join(".tasks");
@@ -792,6 +797,7 @@ fn a_paused_direct_job_only_wakes_its_host_when_it_can_take_the_retry() {
 /// DEV-870: a job that waited in the pending queue starts with the
 /// ticket as it is then, not as it was when the job was queued.
 #[test]
+#[cfg(feature = "machine")]
 fn a_job_from_the_pending_queue_builds_its_prompt_when_it_starts() {
     let tmp = tempfile::tempdir().unwrap();
     let tasks_dir = tmp.path().join("main").join(".tasks");
@@ -1343,6 +1349,7 @@ impl HeldJobTicket {
 }
 
 #[test]
+#[cfg(feature = "machine")]
 fn a_held_job_does_not_start_once_its_ticket_went_to_another_agent() {
     let held = HeldJobTicket::new();
     held.ticket("@review", "");
@@ -1365,6 +1372,7 @@ fn a_held_job_someone_started_for_another_profile_waits_while_the_ticket_stays()
 }
 
 #[test]
+#[cfg(feature = "machine")]
 fn a_held_merge_does_not_start_once_a_review_blocks_it() {
     let held = HeldJobTicket::new();
     held.ticket("@merge", "");
@@ -1376,6 +1384,7 @@ fn a_held_merge_does_not_start_once_a_review_blocks_it() {
 }
 
 #[test]
+#[cfg(feature = "machine")]
 fn a_held_job_does_not_start_once_its_ticket_is_gone() {
     let held = HeldJobTicket::new();
     held.ticket("@fix", "");
@@ -1386,6 +1395,7 @@ fn a_held_job_does_not_start_once_its_ticket_is_gone() {
 }
 
 #[test]
+#[cfg(feature = "machine")]
 fn a_held_job_does_not_start_once_its_ticket_is_done() {
     let held = HeldJobTicket::new();
     held.ticket("@fix", "");
@@ -1401,6 +1411,7 @@ fn a_held_job_does_not_start_once_its_ticket_is_done() {
 }
 
 #[test]
+#[cfg(feature = "machine")]
 fn a_held_job_does_not_start_once_its_ticket_is_an_epic() {
     let held = HeldJobTicket::new();
     held.ticket("@fix", "");

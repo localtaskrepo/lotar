@@ -247,11 +247,6 @@ impl MemoryHold {
     }
 }
 
-/// [`check`], for a job of a `light` profile or not (DEV-1266).
-pub fn check_job(tasks_dir: &Path, light: bool) -> Option<MemoryHold> {
-    check(tasks_dir).filter(|hold| hold.holds(light))
-}
-
 /// What the last reading found, for status lines.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GateStatus {

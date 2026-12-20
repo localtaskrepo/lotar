@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-20T06:14:16.573031+00:00
-modified: 2026-12-20T11:26:11.834606+00:00
+modified: 2026-12-20T11:49:22.142671+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -53,6 +53,31 @@ comments:
     - The docs match: `docs/help/agent.md:641` already says "its profile's name contains `review`".
     - Reran: `cargo nextest run -p lotar-lib --test integration -E 'test(/custom_stage|verdict/)'`: 5 passed. `worktree.ts create` ran fine. No stray files; the worktree is clean.
   job: job-20261220T112423.573Z-393
+- date: 2026-12-20T11:49:20.685002+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-1497` is in `main`.\n\n- Rebase onto `main` changed nothing (`96aed64e320e`)\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `96aed64e320e`: https://github.com/localtaskrepo/lotar/actions/runs/50619455384\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt's log:\n```\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6786433Z [perf-budget] OK      insights page, repeated requests                   0 limit 0 (DEV-1364)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6787694Z [perf-budget] OK      agents page, first data                        256ms limit 2000ms (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6788931Z [perf-budget] OK      agents page, requests                              9 limit 9 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6790165Z [perf-budget] OK      agents page, repeated requests                     0 limit 0 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6791516Z [perf-budget] OK      automations page, first data                   328ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6792948Z [perf-budget] OK      automations page, requests                         7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6794354Z [perf-budget] OK      automations page, repeated requests                0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6795655Z [perf-budget] OK      sync page, first data                          155ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6796832Z [perf-budget] OK      sync page, requests                                8 limit 8 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6798052Z [perf-budget] OK      sync page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6799295Z [perf-budget] OK      scan page, first data                          154ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6800518Z [perf-budget] OK      scan page, requests                                5 limit 5 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6801722Z [perf-budget] OK      scan page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6803203Z [perf-budget] OK      config page, first data                        225ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6804444Z [perf-budget] OK      config page, requests                              7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6805684Z [perf-budget] OK      config page, repeated requests                     0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6806956Z [perf-budget] OK      task panel page, first data                    466ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6808233Z [perf-budget] OK      task panel page, requests                         15 limit 15 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6809445Z [perf-budget] OK      task panel page, repeated requests                 0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:37.6810075Z \nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:38.1672006Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 53753^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:38.1674378Z    ^[[32m✓^[[39m perf budget on a standards-sized folder (DEV-1341) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:38.1676149Z      ^[[33m^[[2m✓^[[22m^[[39m keeps the main endpoints and pages under their budgets^[[33m 53751^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1005097Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.agent-activity.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 2472^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1006511Z    ^[[32m✓^[[39m UI agent activity indicator ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1007487Z      ^[[33m^[[2m✓^[[22m^[[39m shows while a job runs and disappears when it finishes^[[33m 2470^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1082087Z \nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1083083Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1083957Z \nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1090133Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.done-states.smoke.spec.ts^[[2m > ^[[22mDEV-21 done-state policy (actual backend)^[[2m > ^[[22muses project completion policy for Board badges without persisting visibility defaults\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1097323Z ^[[31m^[[1mAssertionError^[[22m: expected +0 to be 1 // Object.is equality^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1098118Z \nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1098648Z ^[[32m- Expected^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1099223Z ^[[31m+ Received^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1099491Z \nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1099730Z ^[[32m- 1^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1100174Z ^[[31m+ 0^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1100395Z \nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1101054Z ^[[36m ^[[2m❯^[[22m tests/ui.done-states.smoke.spec.ts:^[[2m313:70^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1199305Z     ^[[90m311|^[[39m                 expect(await card('Alpha due today').locator('.is-over…\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1200982Z     ^[[90m312|^[[39m                 expect(await card('Alpha closed finished').count()).to…\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1202853Z     ^[[90m313|^[[39m                 expect(await card('Alpha shipped finished').count()).t…\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1204413Z     ^[[90m   |^[[39m                                                                      ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1205887Z     ^[[90m314|^[[39m                 expect(await page.evaluate(() => localStorage.getItem(…\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1207217Z     ^[[90m315|^[[39m             })^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1208431Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1209655Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1211062Z ^[[90m ^[[2m❯^[[22m tests/ui.done-states.smoke.spec.ts:^[[2m305:13^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1212817Z ^[[90m ^[[2m❯^[[22m withDoneStatesFixture tests/ui.done-states.smoke.spec.ts:^[[2m102:13^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1213423Z \nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1214413Z ^[[90m ^[[2m❯^[[22m tests/ui.done-states.smoke.spec.ts:^[[2m304:9^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1214988Z \nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1215443Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1215824Z \nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1220409Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m128 passed^[[39m^[[22m^[[90m (129)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1223931Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m446 passed^[[39m^[[22m^[[90m (447)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1225064Z ^[[2m   Start at ^[[22m 11:36:14\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1230401Z ^[[2m   Duration ^[[22m 266.96s^[[2m (tests 83%, import 14%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1247766Z \nSmoke Tests\tRun smoke suite\t2026-12-20T11:40:41.1928828Z ##[error]Process completed with exit code 1.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1497` onto `main` (`d9a1dd892f58`): `1c78735dd63c`\n- The CI run passed on `96aed64e320e`, and the rebase onto `main` was clean: `1c78735dd63c` landed without a new run\n- Fast-forwarded `main` to `1c78735dd63c`\n- Amended the pending `.tasks` changes into the merged commit: `940b9547f7a0`\n- Pushed 5 commits to `origin/main`"
+  report:
+    commits:
+    - hash: ee5d008f2
+      what: 'DEV-1511 Refactor 8d: web UI config form sections own their populate, validate and build instead of three long switches'
+    - hash: 11700d642
+      what: DEV-1493 Stray doc comment in check_lock.rs documents free_test_port as a duration
+    - hash: ba1c41c3f
+      what: 'DEV-1509 Refactor 8b: config set, validate and clear driven by one field table instead of three hand-written matches'
+    - hash: d9a1dd892
+      what: 'DEV-1496 Refactor 13b: split crates/lotar-core/src/api_types.rs per domain after step 7'
+    - hash: 940b9547f
+      what: 'DEV-1497 Review verdict: a profile named fix-review or pre-merge-review no longer counts as a review on a custom stage'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619455384, on `96aed64e320e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619455384, on `96aed64e320e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619455384, on `96aed64e320e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40437ba30313ed54b852ba819ef68dc9163d471849ac458bd9288049c2a3f3cc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f86134ee1aa226416af1b4e639dd88bdd91ada9f12521255b8a1c9f0d577c10
@@ -72,6 +97,7 @@ tags:
 - backend
 - agent
 - spare
+- live-pending
 history:
 - at: 2026-12-20T06:14:17.023725+00:00
   actor: claude
@@ -142,4 +168,10 @@ history:
   - field: tags
     old: backend, agent, spare, review-passed
     new: backend, agent, spare
+- at: 2026-12-20T11:49:22.142671+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, live-pending
 fix_provider: claude
