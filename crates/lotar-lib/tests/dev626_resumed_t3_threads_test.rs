@@ -556,7 +556,7 @@ fn a_hung_t3_code_call_ends_the_end_work_with_lines_in_the_job_log() {
 
     assert!(started.elapsed() < Duration::from_secs(15), "the end work gave up long before `t3 thread show` ends: {:?}", started.elapsed());
     let logs = harness.logs();
-    assert!(logs.contains("The T3 Code thread was not settled: T3 Code did not answer within 500ms"), "{logs}");
+    assert!(logs.contains("The T3 Code thread was not settled: T3 Code did not answer within 500 ms"), "{logs}");
     let messages: Vec<String> = logs
         .lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())

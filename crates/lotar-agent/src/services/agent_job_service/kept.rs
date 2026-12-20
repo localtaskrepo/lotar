@@ -190,7 +190,7 @@ pub(super) fn settle(tasks_dir: &Path, mut threads: BTreeMap<String, Vec<Thread>
         let done = ticket_done_state(tasks_dir, &ticket_id) == Some(true);
         let due = due(&threads, listed, done);
         if !due.is_empty() && !settle_ticket(tasks_dir, &ticket_id, &due, deadline) {
-            if std::env::var("LOTAR_TEST_SILENT").as_deref() != Ok("1") {
+            if !crate::services::agent_env::test_silent() {
                 eprintln!("[lotar] Settling kept T3 Code threads took its time as the job ended: the next look settles the rest.");
             }
             return;
@@ -326,7 +326,7 @@ fn record_for(
 /// Write `message` to the process's log (the server's or queue worker's stderr) and, when a job log names the thread,
 /// to the log of its job, which ended: a job this process still holds gets it as an event too.
 fn note(tasks_dir: &Path, thread: &Thread, message: String) {
-    if std::env::var("LOTAR_TEST_SILENT").as_deref() != Ok("1") {
+    if !crate::services::agent_env::test_silent() {
         eprintln!("[lotar] {}: {message}", thread.ticket_id);
     }
     let Some((job_id, logs_dir)) = thread.job.as_ref() else { return };

@@ -1,11 +1,10 @@
 title: 'Agents page: a hosts panel (reachable, within hours, running jobs, load/memory/disk gates)'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-19T21:24:32.318550+00:00
-modified: 2026-12-20T02:32:51.874251+00:00
+modified: 2026-12-20T02:56:41.776317+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -20,6 +19,8 @@ relationships:
   - DEV-1479
   - DEV-1480
   - DEV-1491
+  - DEV-1492
+  - DEV-1410
 comments:
 - date: 2026-12-20T00:26:11.267529+00:00
   author: claude
@@ -294,6 +295,41 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1477` onto `main` conflicts in `docs/help/api-quick-reference.md`, `docs/help/serve.md`, `docs/openapi.json`; lotar aborted the rebase, `agent/DEV-1477` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-20T02:53:38.029007+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1477 is on main as `b9b9a623d`.
+
+    - **Rebase onto `40d019fb8` (DEV-1478):** conflicts only in `serve.md`, `api-quick-reference.md`, `openapi.json`. Kept both sides: the status feed lists `machine` and `odd`, version 4.
+    - **Fixture fix:** DEV-1478 made `StatusFeed.odd` required, so I added `odd: []` to `view/__tests__/AgentHostsCard.spec.ts` (amended).
+    - **Checks on GitHub Actions:** all passed on the second attempt ([run](https://github.com/localtaskrepo/lotar/actions/runs/50570966322)). The first attempt failed once in smoke `ui.live-update-requests`: the sprints page fetched a task it didn't need. That spec doesn't touch this work, and the rerun passed. Filed [DEV-1492](https://lotar.pyxzl.net/task/DEV-1492).
+    - **Main checkout:** fast-forwarded, `.tasks` amended in, pushed. No rule or profile files changed, so no `lotar trust`.
+    - **Follow-ups already filed:** [DEV-1491](https://lotar.pyxzl.net/task/DEV-1491), [DEV-1485](https://lotar.pyxzl.net/task/DEV-1485).
+  report:
+    commits:
+    - hash: b9b9a623d
+      what: DEV-1477 hosts panel, rebased onto DEV-1478, on main and pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/50570966322 (attempt 2, commit a2ebafa44; b9b9a623d adds only .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/50570966322
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/50570966322 attempt 2; attempt 1 failed once in ui.live-update-requests (sprints page), unrelated, filed DEV-1492
+  job: job-20261220T023205.949Z-2
+- date: 2026-12-20T02:56:34.686939+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: b9b9a623d41c4c7e157c4264d8d37807b4d4b952
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29f56197b71c29560cc4cd500384390a8d14c417f58255c37db121600c953646
 - attachment: agents-hosts-mockup-light-1440.af0cd6382a447e3e19a52e4a028830ac.png
@@ -316,6 +352,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6246ffbdf5fdcb49d90969c122e808444b6c45d252354ef0aa95cb270b02bf19
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72b8b9aa06862e5324144afe6ae6962eed6efebdc4c21481896e686c94bbd226
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1546b1785bd8f2333dad8b4a089fa9cb56ece280b524c9408994632e9d62706
+releases:
+- 21
 description: |-
   `/api/status` lists agent hosts (their hours, timezone, whether they're within hours and reachable, and the jobs running there), but the web UI only shows a job's host. The staff status page fills the gap with a Machines tile: this Mac's load against its cores, and the T3 environments that are off (staff src/health.rs, `hosts`).
 
@@ -340,7 +378,6 @@ tags:
 - ui
 - agent
 - spare
-- merge-retried
 history:
 - at: 2026-12-19T21:24:33.086761+00:00
   actor: claude
@@ -706,4 +743,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1546b1785bd8f2333dad8b4a089fa9cb56ece280b524c9408994632e9d62706
+- at: 2026-12-20T02:53:30.175492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1492"]}'
+- at: 2026-12-20T02:53:54.515226+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare, merge-retried
+    new: ui, agent, spare, live-pending
+- at: 2026-12-20T02:56:34.126164+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T02:56:34.850774+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T02:56:35.288895+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-pending
+    new: ui, agent, spare, live-closing
+- at: 2026-12-20T02:56:36.687597+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T02:56:41.456833+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T02:56:41.776317+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-closing
+    new: ui, agent, spare
 fix_provider: claude

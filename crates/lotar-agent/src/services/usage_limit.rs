@@ -66,7 +66,7 @@ impl UsageLimit {
 
 /// `LOTAR_AGENT_USAGE_LIMIT_WAIT_SECONDS`, else an hour.
 fn default_wait() -> SignedDuration {
-    let seconds = std::env::var("LOTAR_AGENT_USAGE_LIMIT_WAIT_SECONDS").ok().and_then(|value| value.trim().parse::<i64>().ok()).unwrap_or(DEFAULT_WAIT_SECONDS);
+    let seconds = crate::services::agent_env::number::<i64>(crate::services::agent_env::USAGE_LIMIT_WAIT_SECONDS).unwrap_or(DEFAULT_WAIT_SECONDS);
     SignedDuration::from_secs(seconds.max(0))
 }
 

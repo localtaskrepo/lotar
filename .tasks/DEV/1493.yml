@@ -1,0 +1,41 @@
+title: Stray doc comment in check_lock.rs documents free_test_port as a duration
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-20T03:48:19.868587+00:00
+modified: 2026-12-20T03:48:28.546667+00:00
+effort: 1.28pt
+relationships:
+  depends_on:
+  - DEV-1193
+  related:
+  - DEV-1193
+description: |-
+  DEV-1193 removed `check_lock::duration_text` but left its doc line (``/// `3 min` or `40 s`.``) at `crates/lotar-agent/src/services/agent_job_service/check_lock.rs:978`; it now attaches to `free_test_port`.
+
+  Fix: delete that one line. Check: `npm run lint`.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-20T03:48:20.253547+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1193"]}'
+- at: 2026-12-20T03:48:20.731999+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.28pt
+- at: 2026-12-20T03:48:28.244838+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-20T03:48:28.546667+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1193"]}'

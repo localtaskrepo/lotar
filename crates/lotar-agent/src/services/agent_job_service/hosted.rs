@@ -349,11 +349,9 @@ impl Hosted {
         let git_ssh = self.git_ssh();
         let args: Vec<&str> = ["-c", git_ssh.as_str()].into_iter().chain(args.iter().copied()).collect();
         git_within(&self.worktree, &args, limit, |err| match err.kind() {
-            std::io::ErrorKind::TimedOut => format!(
-                "{} doesn't answer over ssh: nothing within {}, so git was stopped",
-                self.ssh.target,
-                crate::services::automation_service::format_duration(limit)
-            ),
+            std::io::ErrorKind::TimedOut => {
+                format!("{} doesn't answer over ssh: nothing within {}, so git was stopped", self.ssh.target, crate::services::text::duration_text(limit))
+            }
             _ => format!("could not run git: {err}"),
         })
         .map(|_| ())
@@ -610,12 +608,11 @@ fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
 
 /// [`git`] stopped after `limit`; `failed` says why git didn't run or finish.
 fn git_within(dir: &Path, args: &[&str], limit: Duration, failed: impl FnOnce(std::io::Error) -> String) -> Result<String, String> {
-    let output = crate::utils::git::git_command(dir).args(args).timeout(limit).output().map_err(failed)?;
-    if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        Err(agent_hosts::last_line(&stderr).unwrap_or("git failed").to_string())
+    use crate::utils::git::{GitError, GitOpts, git_out};
+    match git_out(dir, args, GitOpts { timeout: Some(limit), ..GitOpts::default() }) {
+        Ok(out) => Ok(out.trim().to_string()),
+        Err(GitError::Run(err)) => Err(failed(err)),
+        Err(GitError::Failed(text)) => Err(agent_hosts::last_line(&text).unwrap_or("git failed").to_string()),
     }
 }
 

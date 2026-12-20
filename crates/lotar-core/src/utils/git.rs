@@ -168,6 +168,61 @@ impl GitCommand {
     }
 }
 
+/// How [`git_out`] runs git.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct GitOpts {
+    /// How long git may take; unset: [`git_command`]'s limit for the subcommand.
+    pub timeout: Option<Duration>,
+    /// `GIT_EDITOR=true`: a merge, rebase or commit that would open an editor
+    /// takes its default message instead.
+    pub no_editor: bool,
+}
+
+/// Why [`git_out`] has no output.
+#[derive(Debug)]
+pub enum GitError {
+    /// Git did not start, or did not finish within its time limit (`TimedOut`).
+    Run(std::io::Error),
+    /// Git failed: its stderr, else its stdout, trimmed.
+    Failed(String),
+}
+
+impl std::fmt::Display for GitError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Run(err) => write!(f, "could not run git: {err}"),
+            Self::Failed(text) => f.write_str(text),
+        }
+    }
+}
+
+impl std::error::Error for GitError {}
+
+/// `git <args>` in `dir`: its stdout as it printed it, or why it failed.
+pub fn git_out(dir: &Path, args: &[&str], opts: GitOpts) -> Result<String, GitError> {
+    let mut git = git_command(dir);
+    git.args(args);
+    if let Some(timeout) = opts.timeout {
+        git.timeout(timeout);
+    }
+    if opts.no_editor {
+        git.env("GIT_EDITOR", "true");
+    }
+    let output = git.output().map_err(GitError::Run)?;
+    if output.status.success() {
+        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    Err(GitError::Failed(if stderr.is_empty() { String::from_utf8_lossy(&output.stdout).trim().to_string() } else { stderr }))
+}
+
+/// The shared git directory of the repository `dir` is in, which its
+/// worktrees share too; `None` outside a repository.
+pub fn common_dir(dir: &Path) -> Option<PathBuf> {
+    let common = git_out(dir, &["rev-parse", "--path-format=absolute", "--git-common-dir"], GitOpts::default()).ok()?;
+    fs::canonicalize(common.trim()).ok()
+}
+
 /// [`Command::output`] that stops the command and its children after
 /// `timeout` and answers with a `TimedOut` error. Stdin is empty. The timeout
 /// covers the output as well: a command that exits while a process it started
@@ -269,7 +324,7 @@ pub fn spawn_in_process_group(command: &mut Command) -> std::io::Result<Child> {
 /// group too (DEV-808).
 pub fn kill_process_group(child: &mut Child) {
     #[cfg(unix)]
-    kill_tree(child.id());
+    kill_tree(child.id(), &[]);
     let _ = child.kill();
     let _ = child.wait();
 }
@@ -280,30 +335,78 @@ pub fn kill_process_group(child: &mut Child) {
 /// on SIGTERM, not on SIGKILL: when git had to be killed, `stale_lock` is
 /// removed, the `index.lock` only that git can have held.
 fn stop_git(child: &mut Child, grace: Duration, stale_lock: Option<&Path>) {
-    let exited = terminate(child, grace);
-    kill_process_group(child);
+    let exited = stop_process_tree(child, grace);
     if let Some(lock) = stale_lock.filter(|_| !exited) {
         let _ = fs::remove_file(lock);
     }
 }
 
-/// Sends SIGTERM to `child`'s process group and answers whether the child
-/// exited within `grace`.
-fn terminate(child: &mut Child, grace: Duration) -> bool {
+/// Stops a child started by [`spawn_in_process_group`] and everything it
+/// started, gracefully (DEV-1187, DEV-1200): SIGTERM to its process group,
+/// each process below it and the group each of those leads (some CLIs run
+/// commands in a group of their own), up to `grace` for them to exit, then
+/// SIGKILL to what is left and what it started meanwhile. Reaps the child
+/// and answers whether it exited within `grace`. On Windows the tree is
+/// killed at once.
+pub fn stop_process_tree(child: &mut Child, grace: Duration) -> bool {
     #[cfg(unix)]
-    if let Ok(pid) = i32::try_from(child.id()) {
-        // SAFETY: plain kill(2) on the child's process group.
-        unsafe { libc::kill(-pid, libc::SIGTERM) };
+    {
+        let root = child.id();
+        let Ok(group) = i32::try_from(root) else {
+            kill_process_group(child);
+            return false;
+        };
+        let tree = descendants(&[group]);
+        signal_tree(group, &tree, libc::SIGTERM);
+        let deadline = Instant::now() + grace;
+        let mut exited = false;
+        loop {
+            exited = exited || !matches!(child.try_wait(), Ok(None));
+            if exited && !alive(-group) && tree.iter().all(|&pid| !alive(pid)) {
+                let _ = child.wait();
+                return true;
+            }
+            if Instant::now() >= deadline {
+                break;
+            }
+            std::thread::sleep(POLL * 5);
+        }
+        kill_tree(root, &tree);
+        let _ = child.kill();
+        let _ = child.wait();
+        exited
     }
-    let deadline = Instant::now() + grace;
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => return true,
-            Err(_) => return false,
-            Ok(None) if Instant::now() >= deadline => return false,
-            Ok(None) => std::thread::sleep(POLL),
+    #[cfg(not(unix))]
+    {
+        kill_process_tree(child.id());
+        let _ = child.kill();
+        let _ = child.wait();
+        false
+    }
+}
+
+/// Sends `signal` to `root`'s process group, each of `tree` and the group
+/// each of `tree` leads.
+#[cfg(unix)]
+fn signal_tree(root: i32, tree: &[i32], signal: i32) {
+    // SAFETY: plain kill(2) on processes and groups this process started;
+    // getpgid(2) only reads a process's group.
+    unsafe {
+        libc::kill(-root, signal);
+        for &pid in tree {
+            if libc::getpgid(pid) == pid {
+                libc::kill(-pid, signal);
+            }
+            libc::kill(pid, signal);
         }
     }
+}
+
+/// Whether the process `pid`, or the group `-pid`, still exists.
+#[cfg(unix)]
+fn alive(pid: i32) -> bool {
+    // SAFETY: signal 0 only checks that the process or group exists.
+    unsafe { libc::kill(pid, 0) == 0 }
 }
 
 /// Kills the process `pid`, which need not be this process's child, with its
@@ -311,7 +414,7 @@ fn terminate(child: &mut Child, grace: Duration) -> bool {
 /// merge check that a process which died left running.
 pub fn kill_process_tree(pid: u32) {
     #[cfg(unix)]
-    kill_tree(pid);
+    kill_tree(pid, &[]);
     #[cfg(windows)]
     {
         let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
@@ -358,20 +461,28 @@ fn default_excludes_file() -> Option<PathBuf> {
     Some(config.join("git").join("ignore"))
 }
 
-/// Stops `root`'s process group and every process below `root` with its
-/// group. The processes are stopped before they are listed and killed, so
-/// none can start a new one in between or lose its parent link to `root`.
+/// Stops `root`'s process group and every process below `root` or `known`
+/// (processes found below `root` earlier, which may have lost their parent
+/// link since) with its group. The processes are stopped before they are
+/// listed and killed, so none can start a new one in between or lose its
+/// parent link to `root`.
 #[cfg(unix)]
-fn kill_tree(root: u32) {
+fn kill_tree(root: u32, known: &[i32]) {
     let Ok(root) = i32::try_from(root) else { return };
     let signal = |pid: i32, signal: i32| {
         // SAFETY: plain kill(2) on a pid or, when negative, a process group.
         unsafe { libc::kill(pid, signal) };
     };
+    let roots: Vec<i32> = std::iter::once(root).chain(known.iter().copied()).collect();
     signal(-root, libc::SIGSTOP);
-    let mut tree = descendants(root);
+    let mut tree = descendants(&roots);
+    for &pid in known {
+        if !tree.contains(&pid) {
+            tree.push(pid);
+        }
+    }
     tree.iter().for_each(|&pid| signal(pid, libc::SIGSTOP));
-    for pid in descendants(root) {
+    for pid in descendants(&roots) {
         if !tree.contains(&pid) {
             signal(pid, libc::SIGSTOP);
             tree.push(pid);
@@ -389,9 +500,9 @@ fn kill_tree(root: u32) {
     signal(-root, libc::SIGKILL);
 }
 
-/// Every process below `root`, from the process table `ps` lists.
+/// Every process below `roots`, from the process table `ps` lists.
 #[cfg(unix)]
-fn descendants(root: i32) -> Vec<i32> {
+fn descendants(roots: &[i32]) -> Vec<i32> {
     let Ok(ps) = Command::new("ps").args(["-A", "-o", "pid=", "-o", "ppid="]).stdin(Stdio::null()).stderr(Stdio::null()).output() else {
         return Vec::new();
     };
@@ -402,13 +513,15 @@ fn descendants(root: i32) -> Vec<i32> {
             Some((fields.next()?.ok()?, fields.next()?.ok()?))
         })
         .collect();
-    let mut found = Vec::new();
-    let mut parents = vec![root];
+    let mut found: Vec<i32> = Vec::new();
+    let mut parents = roots.to_vec();
     while let Some(parent) = parents.pop() {
-        let children = pairs.iter().filter(|&&(pid, ppid)| ppid == parent && pid != root).map(|&(pid, _)| pid);
-        let before = found.len();
-        found.extend(children);
-        parents.extend_from_slice(&found[before..]);
+        for &(pid, ppid) in &pairs {
+            if ppid == parent && !roots.contains(&pid) && !found.contains(&pid) {
+                found.push(pid);
+                parents.push(pid);
+            }
+        }
     }
     found
 }

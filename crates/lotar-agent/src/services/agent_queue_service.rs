@@ -2023,7 +2023,7 @@ fn take_free_locks(held: &mut Vec<(PathBuf, std::fs::File)>, waiting: &mut Vec<P
 /// True when workers are enabled and no worker holds this tasks directory's lock.
 /// A served folder's worker is its instance's (DEV-1145).
 fn worker_slot_free(tasks_dir: &Path) -> LoTaRResult<bool> {
-    if std::env::var("LOTAR_AGENT_QUEUE_DISABLE_WORKER").is_ok() {
+    if crate::services::agent_env::is_set(crate::services::agent_env::QUEUE_DISABLE_WORKER) {
         return Ok(false);
     }
     let Some(lock) = try_worker_lock(&crate::services::instance::worker_folder(tasks_dir))? else {
@@ -3095,7 +3095,7 @@ impl<'a> FallbackKeptOff<'a> {
 /// How long a pause waits before its next try: `LOTAR_AGENT_PAUSE_RETRY_SECONDS`,
 /// else ten minutes.
 fn retry_interval() -> jiff::SignedDuration {
-    let seconds = std::env::var("LOTAR_AGENT_PAUSE_RETRY_SECONDS").ok().and_then(|value| value.trim().parse::<i64>().ok()).unwrap_or(PAUSE_RETRY_SECONDS);
+    let seconds = crate::services::agent_env::number::<i64>(crate::services::agent_env::PAUSE_RETRY_SECONDS).unwrap_or(PAUSE_RETRY_SECONDS);
     jiff::SignedDuration::from_secs(seconds.max(0))
 }
 
@@ -3159,14 +3159,10 @@ where
 
 fn lock_queue(tasks_dir: &Path) -> LoTaRResult<(File, PathBuf)> {
     let queue_path = queue_file_path(tasks_dir);
-    if let Some(parent) = queue_path.parent() {
-        std::fs::create_dir_all(parent).map_err(LoTaRError::IoError)?;
-    }
-    let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&queue_path).map_err(LoTaRError::IoError)?;
     // A worker's start pass holds the lock; under load that took minutes
-    // without a word (DEV-1316).
+    // without a word (DEV-1316), so the wait has no limit but is reported.
     let _watch = crate::utils::step_watch::watch(None, &format!("the agent queue lock {}", queue_path.display()));
-    file.lock_exclusive().map_err(LoTaRError::IoError)?;
+    let file = crate::services::locked_file::lock_file(&queue_path, None).map_err(LoTaRError::IoError)?;
     Ok((file, queue_path))
 }
 
@@ -3399,7 +3395,7 @@ fn spawn_worker(tasks_dir: &Path) -> LoTaRResult<()> {
         cmd.process_group(0);
     }
 
-    if std::env::var("LOTAR_AGENT_WORKER_VERBOSE").is_ok() {
+    if crate::services::agent_env::is_set(crate::services::agent_env::WORKER_VERBOSE) {
         cmd.stdout(Stdio::inherit());
         cmd.stderr(Stdio::inherit());
     } else {
@@ -3500,28 +3496,6 @@ fn merge_paths(current: &str, login: &str) -> String {
     entries.join(":")
 }
 
-/// lotar's machine-wide state directory: the agent queue and the
-/// providers' usage readings (DEV-862).
-pub(crate) fn queue_base_dir() -> PathBuf {
-    if let Ok(dir) = std::env::var("LOTAR_AGENT_QUEUE_DIR")
-        && !dir.trim().is_empty()
-    {
-        return PathBuf::from(dir);
-    }
-
-    if let Ok(dir) = std::env::var("XDG_RUNTIME_DIR")
-        && !dir.trim().is_empty()
-    {
-        return PathBuf::from(dir).join("lotar");
-    }
-
-    if let Some(cache) = dirs::cache_dir() {
-        return cache.join("lotar");
-    }
-
-    std::env::temp_dir().join("lotar")
-}
-
 fn queue_file_path(tasks_dir: &Path) -> PathBuf {
     let hash = queue_hash(&canonical_tasks_dir(tasks_dir));
     queue_dir().join(format!("queue-{hash}.json"))
@@ -3599,7 +3573,7 @@ fn worker_lock_path(tasks_dir: &Path) -> Option<PathBuf> {
 }
 
 pub(crate) fn queue_dir() -> PathBuf {
-    queue_base_dir().join("agent-queue")
+    crate::services::state_dir::machine().join("agent-queue")
 }
 
 /// The tasks folder that keys its queue, lock and state files: resolved

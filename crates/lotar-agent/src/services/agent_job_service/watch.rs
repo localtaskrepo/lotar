@@ -19,7 +19,7 @@ const LOOK_EVERY: Duration = Duration::from_secs(5);
 pub(super) const MOVED_ON_GRACE: Duration = Duration::from_secs(120);
 
 /// The grace, in milliseconds, for a test that can't wait 120s; the ticket is then also looked at that often.
-const TEST_GRACE_VAR: &str = "LOTAR_TEST_MOVED_ON_GRACE_MS";
+const TEST_GRACE_VAR: &str = crate::services::agent_env::TEST_MOVED_ON_GRACE_MS;
 
 /// Why the watch ends the job.
 #[derive(Debug, PartialEq, Eq)]
@@ -68,7 +68,7 @@ impl JobWatch {
             crate::config::resolution::config_for_project(tasks_dir, prefix).map(|config| determine_done_statuses_from_config(&config)).unwrap_or_default()
         };
         let status_at_start = ticket_state(tasks_dir, ticket_id).map(|(status, _)| status.to_ascii_lowercase());
-        let grace = std::env::var(TEST_GRACE_VAR).ok().and_then(|ms| ms.trim().parse().ok()).map_or(MOVED_ON_GRACE, Duration::from_millis);
+        let grace = crate::services::agent_env::millis(TEST_GRACE_VAR, MOVED_ON_GRACE);
         Self {
             job_id: job_id.to_string(),
             tasks_dir: tasks_dir.to_path_buf(),

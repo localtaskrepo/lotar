@@ -440,7 +440,7 @@ pub(crate) const CLI_TIMEOUT: Duration = Duration::from_secs(60);
 /// `limit`, or for a test the milliseconds `LOTAR_TEST_T3_LIMIT_MS` sets: the
 /// limits on T3 Code calls a job's end work makes (DEV-969).
 pub(crate) fn t3_limit(limit: Duration) -> Duration {
-    std::env::var("LOTAR_TEST_T3_LIMIT_MS").ok().and_then(|ms| ms.trim().parse().ok()).map_or(limit, Duration::from_millis)
+    crate::services::agent_env::millis(crate::services::agent_env::TEST_T3_LIMIT_MS, limit)
 }
 
 fn t3(cli: &T3Cli, args: &[&str]) -> Result<Vec<u8>, String> {
@@ -623,7 +623,7 @@ mod tests {
         crate::services::agent_hosts::route_thread("t-hosted", &crate::services::agent_hosts::Ssh::new("dyson"));
         let started = Instant::now();
         let err = settle_thread(&T3Cli::routed(), "t-hosted").expect_err("a host that never answers fails the settle");
-        assert!(err.contains("dyson doesn't answer over ssh: nothing within 300ms"), "{err}");
+        assert!(err.contains("dyson doesn't answer over ssh: nothing within 300 ms"), "{err}");
         assert!(started.elapsed() < Duration::from_secs(20), "stopped long before ssh ends: {:?}", started.elapsed());
     }
 

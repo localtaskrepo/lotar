@@ -91,22 +91,14 @@ fn cooldown_record(rule: &AutomationRule, rule_key: &str, ticket_id: &str, tasks
 mod cooldown_store {
     use super::time;
     use crate::utils::time::Rfc3339;
-    use fs2::FileExt;
     use jiff::Timestamp;
     use std::collections::BTreeMap;
-    use std::io::{Read, Seek, SeekFrom, Write};
     use std::path::{Path, PathBuf};
 
     const MAX_AGE_DAYS: i64 = 90;
 
     fn state_file() -> Option<PathBuf> {
-        let dir = match std::env::var("LOTAR_AUTOMATION_STATE_DIR") {
-            Ok(dir) if !dir.trim().is_empty() => PathBuf::from(dir),
-            // Unit tests never touch the user's cache directory.
-            _ if cfg!(test) => return None,
-            _ => dirs::cache_dir()?.join("lotar"),
-        };
-        Some(dir.join("automation-cooldowns.json"))
+        Some(crate::services::state_dir::automation()?.join("automation-cooldowns.json"))
     }
 
     fn entry_key(tasks_dir: &Path, rule: &str, ticket: &str) -> String {
@@ -115,22 +107,7 @@ mod cooldown_store {
     }
 
     fn with_state<T>(apply: impl FnOnce(&mut BTreeMap<String, String>) -> T) -> Option<T> {
-        let path = state_file()?;
-        std::fs::create_dir_all(path.parent()?).ok()?;
-        let mut file = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&path).ok()?;
-        file.lock_exclusive().ok()?;
-        let mut text = String::new();
-        let _ = file.read_to_string(&mut text);
-        let mut state: BTreeMap<String, String> = serde_json::from_str(&text).unwrap_or_default();
-        let before = state.clone();
-        let result = apply(&mut state);
-        if state != before {
-            let _ = file.set_len(0);
-            let _ = file.seek(SeekFrom::Start(0));
-            let _ = file.write_all(serde_json::to_string(&state).unwrap_or_default().as_bytes());
-        }
-        let _ = file.unlock();
-        Some(result)
+        crate::services::locked_file::locked_json_file(&state_file()?, crate::services::locked_file::STATE_LOCK_WAIT, apply).ok()
     }
 
     pub(super) fn last_fired(tasks_dir: &Path, rule: &str, ticket: &str) -> Option<Timestamp> {
@@ -2375,40 +2352,17 @@ const DEFAULT_RUN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 /// output goes to stderr, so it can't corrupt MCP frames or `--format json`
 /// output. A command that outlives `timeout` is stopped with its children.
 /// Returns its output, and the exit status `ignore_failure` let pass.
-fn run_and_wait(mut cmd: Command, timeout: std::time::Duration, ignore_failure: bool) -> LoTaRResult<(String, Option<std::process::ExitStatus>)> {
-    use std::io::Read;
-    cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
-    let mut child = crate::utils::git::spawn_in_process_group(&mut cmd)?;
-    let drain = |pipe: Option<Box<dyn Read + Send>>| {
-        std::thread::spawn(move || {
-            let mut tail = BoundedTail { limit: ASYNC_STDERR_LOG_LIMIT, ..BoundedTail::default() };
-            if let Some(mut pipe) = pipe {
-                let mut buf = [0u8; 4096];
-                while let Ok(n) = pipe.read(&mut buf) {
-                    if n == 0 {
-                        break;
-                    }
-                    tail.push(&buf[..n]);
-                }
-            }
-            tail.snapshot()
-        })
-    };
-    let stdout = drain(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
-    let stderr = drain(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+fn run_and_wait(cmd: Command, timeout: std::time::Duration, ignore_failure: bool) -> LoTaRResult<(String, Option<std::process::ExitStatus>)> {
+    use crate::services::process_runner::{Ended, ProcessRunner};
     let deadline = Instant::now() + timeout;
-    let status = loop {
-        if let Some(status) = child.try_wait()? {
-            break Some(status);
-        }
-        if Instant::now() >= deadline {
-            crate::utils::git::kill_process_group(&mut child);
-            break None;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    };
-    let out = stdout.join().unwrap_or_default();
-    let err = stderr.join().unwrap_or_default();
+    let finished = ProcessRunner::new(cmd)
+        .tail(ASYNC_STDERR_LOG_LIMIT)
+        .poll(std::time::Duration::from_millis(20))
+        .drain_wait(timeout)
+        .spawn()?
+        .wait(|_| (Instant::now() >= deadline).then_some(()))?;
+    let out = finished.stdout.snapshot();
+    let err = finished.stderr.snapshot();
     for text in [&out, &err] {
         let text = text.trim_end();
         if !text.is_empty() {
@@ -2416,13 +2370,13 @@ fn run_and_wait(mut cmd: Command, timeout: std::time::Duration, ignore_failure: 
         }
     }
     let output = format!("{out}\n{err}");
-    match status {
-        None => Err(LoTaRError::ValidationError(format!("{RUN_TIMED_OUT} {}s and was stopped", timeout.as_secs()))),
-        Some(status) if !status.success() && !ignore_failure => {
+    match finished.ended {
+        Ended::Stopped(()) => Err(LoTaRError::ValidationError(format!("{RUN_TIMED_OUT} {}s and was stopped", timeout.as_secs()))),
+        Ended::Exited(status) if !status.success() && !ignore_failure => {
             let detail = err.trim();
             Err(LoTaRError::ValidationError(if detail.is_empty() { format!("{RUN_FAILED} {status}") } else { format!("{RUN_FAILED} {status}: {detail}") }))
         }
-        Some(status) => Ok((output, Some(status).filter(|status| !status.success()))),
+        Ended::Exited(status) => Ok((output, Some(status).filter(|status| !status.success()))),
     }
 }
 
@@ -2453,10 +2407,6 @@ fn run_timeout(err: &LoTaRError) -> Option<String> {
         }
         _ => None,
     }
-}
-
-fn build_shell_command(raw: &str) -> (String, Vec<String>) {
-    if cfg!(windows) { ("cmd".to_string(), vec!["/C".to_string(), raw.to_string()]) } else { ("sh".to_string(), vec!["-c".to_string(), raw.to_string()]) }
 }
 
 /// A `run` with its templates expanded: what runs, where and how.
@@ -2497,13 +2447,13 @@ fn execute_run_action(
             task.id,
             rerun + 1,
             RUN_BUSY_RERUNS + 1,
-            format_duration(wait)
+            crate::services::text::duration_text(wait)
         ));
         std::thread::sleep(wait);
         wait = wait.saturating_mul(2);
         result = execute_prepared_run(prepared.clone(), &task.id);
     }
-    let took = format_duration(started.elapsed());
+    let took = crate::services::text::duration_text(started.elapsed());
     note_run(match &result {
         Ok(None) => format!("Automation rule '{}' started `{shown}` on {} (wait: false, so its end isn't logged here).", context.rule, task.id),
         Ok(Some((output, None))) => format!("Automation rule '{}' ran `{shown}` on {}: exit 0 in {took}.{}", context.rule, task.id, output_tail(output)),
@@ -2532,16 +2482,6 @@ fn exit_label(status: std::process::ExitStatus) -> String {
         }
     }
     status.to_string()
-}
-
-/// A run's duration for its note: `850ms`, `12s`, `1m43s`.
-pub(crate) fn format_duration(elapsed: std::time::Duration) -> String {
-    let secs = elapsed.as_secs();
-    match secs {
-        0 => format!("{}ms", elapsed.as_millis()),
-        1..60 => format!("{secs}s"),
-        _ => format!("{}m{:02}s", secs / 60, secs % 60),
-    }
 }
 
 /// The command a prepared run starts, as one line: a short-form `run` shows
@@ -2626,7 +2566,7 @@ fn prepare_run(
                     "Template values in a short-form run command are not supported on Windows; use the command/args form or the LOTAR_TICKET_* environment variables".to_string(),
                 ));
             }
-            let (program, args) = build_shell_command(&trimmed);
+            let (program, args) = crate::services::process_runner::shell_argv(&trimmed);
             (program, args, expanded.env.into_iter().collect::<HashMap<String, String>>(), None, false, true, DEFAULT_RUN_TIMEOUT)
         }
         AutomationRunAction::Command(command) => {
@@ -2700,43 +2640,7 @@ const ASYNC_STDERR_LOG_LIMIT: usize = 8 * 1024;
 /// own lifetime; the monitor must report without following it.
 const ASYNC_STDERR_EOF_GRACE: std::time::Duration = std::time::Duration::from_secs(1);
 
-/// Bounded byte buffer keeping the final `limit` bytes and counting what
-/// was dropped from the front, so logged stderr can say how much was
-/// skipped instead of growing without bound.
-#[derive(Default)]
-#[doc(hidden)]
-pub struct BoundedTail {
-    pub data: Vec<u8>,
-    pub dropped: usize,
-    limit: usize,
-}
-
-impl BoundedTail {
-    pub fn new(limit: usize) -> Self {
-        Self { data: Vec::new(), dropped: 0, limit }
-    }
-
-    pub fn push(&mut self, bytes: &[u8]) {
-        if self.limit == 0 {
-            self.dropped += bytes.len();
-            return;
-        }
-        self.data.extend_from_slice(bytes);
-        if self.data.len() > self.limit {
-            let overflow = self.data.len() - self.limit;
-            self.data.drain(..overflow);
-            self.dropped += overflow;
-        }
-    }
-
-    pub fn snapshot(&self) -> String {
-        let mut text = String::from_utf8_lossy(&self.data).into_owned();
-        if self.dropped > 0 && !self.data.is_empty() {
-            text.insert_str(0, &format!("[+{} earlier stderr bytes]\n", self.dropped));
-        }
-        text
-    }
-}
+pub use crate::services::process_runner::BoundedTail;
 
 /// Monitor a fire-and-forget automation child: one reader thread drains
 /// stderr concurrently (so pipe backpressure can never wedge the child
@@ -5248,13 +5152,6 @@ mod run_note_tests {
         let task = TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap();
         assert_eq!(task.comments.iter().map(|comment| comment.text.as_str()).collect::<Vec<_>>(), vec!["A comment"]);
         assert_eq!(crate::services::ticket_event_log::load(&tasks_dir, "PX-1").pop().map(|event| event.text).as_deref(), Some("A note"));
-    }
-
-    #[test]
-    fn a_duration_reads_in_ms_s_or_m_s() {
-        assert_eq!(format_duration(std::time::Duration::from_millis(850)), "850ms");
-        assert_eq!(format_duration(std::time::Duration::from_secs(12)), "12s");
-        assert_eq!(format_duration(std::time::Duration::from_secs(103)), "1m43s");
     }
 
     #[test]

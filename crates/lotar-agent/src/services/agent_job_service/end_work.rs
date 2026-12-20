@@ -7,7 +7,7 @@
 //! a line naming its slow steps.
 
 use super::{flush_event_log, record_and_emit, update_job};
-use crate::services::automation_service::format_duration;
+use crate::services::text::duration_text;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -30,8 +30,7 @@ pub(super) struct EndWork {
 impl EndWork {
     pub(super) fn start(job_id: &str) -> Self {
         // A test that can't take a minute sets the report's threshold in milliseconds.
-        let report_after =
-            std::env::var("LOTAR_TEST_END_WORK_REPORT_MS").ok().and_then(|ms| ms.trim().parse().ok()).map_or(REPORT_AFTER, Duration::from_millis);
+        let report_after = crate::services::agent_env::millis(crate::services::agent_env::TEST_END_WORK_REPORT_MS, REPORT_AFTER);
         Self::with_limits(job_id, STILL_AFTER, report_after)
     }
 
@@ -49,7 +48,7 @@ impl EndWork {
                     continue;
                 }
                 named = Some((step, since));
-                let note = format!("The job's end work still runs {step} after {}.", format_duration(since.elapsed()));
+                let note = format!("The job's end work still runs {step} after {}.", duration_text(since.elapsed()));
                 update_job(&watched_job, |state| {
                     record_and_emit(state, "agent_job_progress", Some(note.clone()));
                 });
@@ -79,8 +78,8 @@ impl EndWork {
         // The steps that took a share of it worth naming, slowest first.
         let mut slow: Vec<_> = self.steps.iter().filter(|(_, step)| step.as_secs_f64() * 100.0 >= took.as_secs_f64()).collect();
         slow.sort_by_key(|(_, took)| std::cmp::Reverse(*took));
-        let steps = slow.iter().take(3).map(|(name, took)| format!("{name} {}", format_duration(*took))).collect::<Vec<_>>().join(", ");
-        let note = format!("The job's end work took {}: {steps}.", format_duration(took));
+        let steps = slow.iter().take(3).map(|(name, took)| format!("{name} {}", duration_text(*took))).collect::<Vec<_>>().join(", ");
+        let note = format!("The job's end work took {}: {steps}.", duration_text(took));
         update_job(&self.job_id, |state| {
             record_and_emit(state, "agent_job_progress", Some(note.clone()));
         });

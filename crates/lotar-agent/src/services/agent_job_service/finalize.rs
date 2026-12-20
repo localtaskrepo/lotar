@@ -635,9 +635,7 @@ pub(super) fn settle_session(record: &harnessmux::SessionRecord, agent: Option<&
     // harnessmux's `t3 thread show` and MCP calls have no time limit, and a job's end work waits on them: a candidate
     // for the wait DEV-969 found, though the unsymbolized sample doesn't prove it (DEV-984).
     let settled = crate::services::agent_runner::block_on_within(limit, harnessmux::backend::t3::settle(spec, record));
-    settled
-        .ok_or_else(|| format!("T3 Code did not answer within {}", crate::services::automation_service::format_duration(limit)))?
-        .map_err(|err| err.to_string())
+    settled.ok_or_else(|| format!("T3 Code did not answer within {}", crate::services::text::duration_text(limit)))?.map_err(|err| err.to_string())
 }
 
 /// How long settling one T3 Code thread may take.

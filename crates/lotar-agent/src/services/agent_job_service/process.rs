@@ -49,7 +49,7 @@ pub(super) fn is_executable_file(path: &std::path::Path) -> bool {
 }
 
 pub(crate) fn resolve_wrapper_program() -> Option<String> {
-    if let Ok(raw) = std::env::var("LOTAR_AGENT_WRAPPER") {
+    if let Ok(raw) = std::env::var(crate::services::agent_env::WRAPPER) {
         let trimmed = raw.trim();
         if !trimmed.is_empty() {
             return Some(trimmed.to_string());
@@ -86,46 +86,10 @@ pub(super) const TERMINATE_GRACE: Duration = Duration::from_secs(5);
 
 /// Stop a runner and everything it started: SIGTERM, then SIGKILL after
 /// [`TERMINATE_GRACE`] to what is left (DEV-1187), so a process that ignores
-/// SIGTERM doesn't outlive the job or a merge check's lock. Some CLIs (Codex,
-/// Copilot) run shell commands in their own process group, which signalling
-/// the runner's group misses, so every descendant and its group are
-/// signalled too. The caller reaps the root.
+/// SIGTERM doesn't outlive the job or a merge check's lock; also the
+/// processes some CLIs (Codex, Copilot) start in a group of their own.
 pub(super) fn terminate_child(child: &mut Child) {
-    #[cfg(unix)]
-    {
-        let root = child.id();
-        let mut tree = descendant_pids(&[root]);
-        signal_tree(root, &tree, libc::SIGTERM);
-        let deadline = Instant::now() + TERMINATE_GRACE;
-        while Instant::now() < deadline {
-            let root_running = matches!(child.try_wait(), Ok(None));
-            if !root_running && !group_alive(root) && tree.iter().all(|pid| !pid_alive(*pid)) {
-                return;
-            }
-            thread::sleep(Duration::from_millis(50));
-        }
-        // What the survivors started during the grace dies with them.
-        let mut roots = tree.clone();
-        roots.push(root);
-        for pid in descendant_pids(&roots) {
-            if !tree.contains(&pid) {
-                tree.push(pid);
-            }
-        }
-        signal_tree(root, &tree, libc::SIGKILL);
-    }
-    // Windows has no process groups here: end the wrapper's whole process
-    // tree, or the agent CLI it started keeps running (DEV-279).
-    #[cfg(windows)]
-    {
-        let _ = std::process::Command::new("taskkill")
-            .args(["/PID", &child.id().to_string(), "/T", "/F"])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status();
-    }
-    let _ = child.kill();
+    crate::utils::git::stop_process_tree(child, TERMINATE_GRACE);
 }
 
 /// Stop what a runner or merge check that exited by itself left in its
@@ -200,63 +164,11 @@ fn signal_each(pids: &[u32], signal: i32) {
     }
 }
 
-/// Send `signal` to `root`'s process group, each of `tree` and the group
-/// each of `tree` leads.
-#[cfg(unix)]
-pub(super) fn signal_tree(root: u32, tree: &[u32], signal: i32) {
-    let Ok(root) = i32::try_from(root) else { return };
-    // SAFETY: plain signal delivery to processes LoTaR started.
-    unsafe {
-        let _ = libc::kill(-root, signal);
-        for pid in tree {
-            let Ok(pid) = i32::try_from(*pid) else { continue };
-            if libc::getpgid(pid) == pid {
-                let _ = libc::kill(-pid, signal);
-            }
-            let _ = libc::kill(pid, signal);
-        }
-    }
-}
-
-/// Whether a process of `root`'s group still runs.
-#[cfg(unix)]
-pub(super) fn group_alive(root: u32) -> bool {
-    // SAFETY: signal 0 only checks that the group exists.
-    i32::try_from(root).is_ok_and(|root| unsafe { libc::kill(-root, 0) } == 0)
-}
-
 /// Whether `pid` still exists.
-#[cfg(unix)]
+#[cfg(all(unix, test))]
 pub(super) fn pid_alive(pid: u32) -> bool {
     // SAFETY: signal 0 only checks that the process exists.
     i32::try_from(pid).is_ok_and(|pid| unsafe { libc::kill(pid, 0) } == 0)
-}
-
-/// All processes below `roots`, found through their parent links.
-#[cfg(unix)]
-pub(super) fn descendant_pids(roots: &[u32]) -> Vec<u32> {
-    // Without a process list only the root itself is stopped.
-    let Ok(mut system) = sysinfo::System::new() else {
-        return Vec::new();
-    };
-    system.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
-    let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
-    for (pid, process) in system.processes() {
-        if let Some(parent) = process.parent() {
-            children.entry(parent.as_u32()).or_default().push(pid.as_u32());
-        }
-    }
-    let mut found = Vec::new();
-    let mut queue = roots.to_vec();
-    while let Some(pid) = queue.pop() {
-        for child in children.get(&pid).into_iter().flatten() {
-            if !found.contains(child) && !roots.contains(child) {
-                found.push(*child);
-                queue.push(*child);
-            }
-        }
-    }
-    found
 }
 
 /// The identity variable a job's agent records comments and tickets under.

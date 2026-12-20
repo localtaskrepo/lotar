@@ -29,7 +29,7 @@ use std::time::{Duration, Instant};
 const LOOK_EVERY: Duration = Duration::from_secs(30);
 
 fn look_every() -> Duration {
-    std::env::var("LOTAR_AGENT_RESUMED_LOOK_SECONDS").ok().and_then(|value| value.trim().parse().ok()).map_or(LOOK_EVERY, Duration::from_secs)
+    crate::services::agent_env::seconds(crate::services::agent_env::RESUMED_LOOK_SECONDS, LOOK_EVERY)
 }
 
 static LAST_LOOK: LazyLock<Mutex<HashMap<PathBuf, Instant>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -269,7 +269,7 @@ fn list_on(cli: &T3Cli, project: &Path) -> Option<Vec<serde_json::Value>> {
     match crate::services::t3_thread_api::list_threads(cli, project) {
         Ok(threads) => Some(threads),
         Err(err) => {
-            if !API_LIST_FAILED.swap(true, Ordering::Relaxed) && std::env::var("LOTAR_TEST_SILENT").as_deref() != Ok("1") {
+            if !API_LIST_FAILED.swap(true, Ordering::Relaxed) && !crate::services::agent_env::test_silent() {
                 eprintln!("[lotar] T3 Code's internal API can't list threads, so `t3 thread list` lists them: {err}");
             }
             let mut command = cli.command();
@@ -308,7 +308,7 @@ fn lists_dir(tasks_dir: &Path) -> PathBuf {
 }
 
 fn host_file(dir: &Path, name: &str, kind: &str) -> PathBuf {
-    dir.join(format!("{}.{kind}", name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect::<String>()))
+    dir.join(format!("{}.{kind}", crate::services::text::safe_name(name, "-_", '_')))
 }
 
 fn failure_file(dir: &Path, name: &str) -> PathBuf {
@@ -336,19 +336,16 @@ fn with_pending(dir: &Path, hosts: &BTreeMap<String, crate::config::types::Agent
 /// its threads to the note and removes only those it knows settled, so
 /// neither drops a thread the other noted meanwhile (DEV-990).
 fn note_pending(dir: &Path, hosts: &BTreeMap<String, crate::config::types::AgentHostConfig>, hosted: &[HostThread]) {
-    use fs2::FileExt;
     let settled = KNOWN_SETTLED.lock().map(|known| known.clone()).unwrap_or_default();
     if std::fs::create_dir_all(dir).is_err() {
         return;
     }
     for name in hosts.keys() {
         let file = host_file(dir, name, "pending");
-        let Ok(lock) = std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(host_file(dir, name, "pending.lock")) else {
+        let Ok(lock) = crate::services::locked_file::lock_file(&host_file(dir, name, "pending.lock"), Some(crate::services::locked_file::STATE_LOCK_WAIT))
+        else {
             continue;
         };
-        if lock.lock_exclusive().is_err() {
-            continue;
-        }
         let noted = std::fs::read_to_string(&file).unwrap_or_default();
         let mut pending: Vec<String> = noted.lines().map(str::to_string).collect();
         for key in hosted.iter().filter(|known| &known.host == name).map(HostThread::key) {
@@ -365,7 +362,7 @@ fn note_pending(dir: &Path, hosts: &BTreeMap<String, crate::config::types::Agent
                 let _ = std::fs::rename(&partial, &file);
             }
         }
-        let _ = FileExt::unlock(&lock);
+        drop(lock);
     }
 }
 

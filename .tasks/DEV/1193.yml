@@ -1,15 +1,17 @@
 title: 'Refactor 2: one helper each in lotar-agent for git, process kill, command running, file locks, durations, names, env and state dir'
-status: Todo
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@merge'
 created: 2026-12-08T10:25:18.627800+00:00
-modified: 2026-12-20T02:15:39.441930+00:00
+modified: 2026-12-20T03:48:46.403078+00:00
 relationships:
   blocks:
   - DEV-1205
   - DEV-1212
   - DEV-1208
+  - DEV-1493
   related:
   - DEV-1174
   - DEV-1209
@@ -21,6 +23,7 @@ relationships:
   - DEV-1218
   - DEV-1430
   - DEV-1489
+  - DEV-1493
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:18.198379+00:00
@@ -77,8 +80,71 @@ comments:
 - date: 2026-12-20T02:15:39.441930+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): ready for an agent now (step 1 DEV-1191 is Done), so assignee cleared for @fix and the overdue due date dropped; child of epic DEV-1489; description refreshed with current paths.'
+- date: 2026-12-20T03:44:50.730862+00:00
+  author: claude
+  text: |-
+    **Done:** the step 2 helpers are in lotar-agent, and every caller uses them.
+
+    - **git:** `git_out(dir, args, GitOpts)` and `common_dir` in lotar-core `utils::git`. The worktree, merge and hosted git calls use them.
+    - **kill:** one killer, `stop_process_tree`. It sends SIGTERM to the whole tree, then SIGKILL after the grace period. Both git and agent jobs use it.
+    - **running commands:** `ProcessRunner` keeps bounded output, takes a stop condition, kills gracefully and sweeps leftover processes. Merge checks and automation runs use it.
+    - **file locks:** `lock_file` and `locked_json_file` back the cooldowns, anomaly events, provider health and ledger, pending notes and the queue lock.
+    - **durations and names:** one `duration_text` and one `safe_name`.
+      - `duration_text` replaces three formats: `850 ms`, `12 s`, `3 min`, `2 h 5 min`.
+      - Automation notes now say `in 2 min`, not `1m43s`. End work and timeouts read the same way.
+      - The docs and two tests are updated.
+    - **env:** `agent_env` holds the `LOTAR_AGENT_*` settings and the `LOTAR_TEST_*` hooks.
+    - **state dir:** `state_dir` has the machine folder, the cooldown folder, the check-lock line and `~/` expansion.
+    - `check_lock::run_in` already ran in its own process group, so that item needed no change.
+  report:
+    commits:
+    - hash: ba392e8b2
+      what: one helper each for git, process kill, command running, file locks, durations, names, env and state dir
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-core
+      result: passed
+      reason: 994 tests, includes the check-lock tests
+    - command: cargo nextest run -p lotar-lib --test integration (merge, check-lock, automation, safety, end work, anomaly, usage limit)
+      result: passed
+      reason: 385 tests
+    - command: npm run test:changed
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflict, main has no commits on these files
+    next: Merge agent_job DEV-1193 to main; then step 3 of DEV-1489
+  job: job-20261220T031957.004Z-231
+- date: 2026-12-20T03:48:36.791785+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `ba392e8b2` (only commit on `agent/DEV-1193`, based on main `b9b9a623d`), 30 files.
+    - Every item of the Fix list is there: `git_out`/`common_dir` and `stop_process_tree` in lotar-core `utils::git`; `process_runner`, `locked_file`, `text`, `agent_env`, `state_dir` in lotar-agent. Grep finds no leftover copies of the listed duplicates (fs2 locks, env reads, `~/` expansion, cache dirs, name sanitizers).
+    - `stop_process_tree` keeps the old `terminate_child` behaviour (SIGTERM to the group and each descendant's group, SIGKILL after the grace) and now also serves git; `sysinfo` lookup replaced by `ps`.
+    - Merge checks and automation runs keep their limits, tail, cancel and leftover sweep on `ProcessRunner`. Automation output is no longer joined without a limit.
+    - Visible change: one duration format (`850 ms`, `12 s`, `3 min`, `2 h 5 min`); help docs and test strings updated to match.
+    - `check_lock::run_in` stays on its own runner: it already starts a process group, as the fix comment says.
+    - Left as is: the 3 duration formatters in lotar-lib (sprint/timeline output), outside this lotar-agent step.
+    - Minor, filed: [DEV-1493](https://lotar.pyxzl.net/task/DEV-1493), a stray doc line at `check_lock.rs:978` (depends on DEV-1193).
+    - Worktree setup (`worktree.ts create`) ran. No files changed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-core
+      result: passed
+      reason: 994 tests
+    - command: cargo nextest run -p lotar-lib --test integration (dev626, dev744, dev278, agent_safety, dev1188, dev605, dev797, dev279)
+      result: passed
+      reason: 138 tests
+  job: job-20261220T034503.760Z-232
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8943bbaffa72db3a5f2463e7f6a2fb78044ecdb4ce8f815c2c0c0ce52d739183
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7939bb8960a40ea7800d90b5e651f38357b5ba81a3c4d6e977f84abc2184d0cc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6bb8e0a6862661726ae62f226edf2c7b07f29c569a239698700f2bb61729bc99
 description: |-
   Step 2 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 1 (DEV-1191, Done). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -101,6 +167,7 @@ description: |-
 tags:
 - backend
 - agent
+- urgent
 history:
 - at: 2026-12-08T16:28:18.610609+00:00
   actor: claude
@@ -230,3 +297,80 @@ history:
   changes:
   - field: relationships
     new: 'added: {"parent":"DEV-1489"}'
+- at: 2026-12-20T03:18:12.582882+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, urgent
+- at: 2026-12-20T03:19:38.622201+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, urgent
+    new: backend, agent
+- at: 2026-12-20T03:19:38.773634+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, urgent
+- at: 2026-12-20T03:19:56.840254+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T03:20:03.837103+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T03:20:04.879102+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7939bb8960a40ea7800d90b5e651f38357b5ba81a3c4d6e977f84abc2184d0cc
+- at: 2026-12-20T03:45:03.251189+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T03:45:11.373383+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6bb8e0a6862661726ae62f226edf2c7b07f29c569a239698700f2bb61729bc99
+- at: 2026-12-20T03:48:20.253197+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1493"]}'
+- at: 2026-12-20T03:48:28.546323+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1493"]}'
+- at: 2026-12-20T03:48:46.208695+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, urgent
+    new: backend, agent, urgent, review-passed
+- at: 2026-12-20T03:48:46.403078+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, urgent, review-passed
+    new: backend, agent, urgent
+fix_provider: claude

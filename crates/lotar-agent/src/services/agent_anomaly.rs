@@ -7,11 +7,8 @@ use crate::api_types::{StatusJobActivity, StatusOdd};
 use crate::config::types::AgentAnomalyConfig;
 use crate::services::automation_service::{AutomationEvent, AutomationService, report_automation_failure};
 use crate::storage::manager::Storage;
-use fs2::FileExt;
 use jiff::{SignedDuration, Timestamp};
 use std::collections::BTreeMap;
-use std::fs::OpenOptions;
-use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 pub const PROFILE_LOOP: &str = "profile_loop";
@@ -147,34 +144,17 @@ pub fn check_job_start(tasks_dir: &Path, ticket_id: &str, profile: Option<&str>)
 /// jobs at once send each event once.
 fn note_events(tasks_dir: &Path, found: &[StatusOdd], now: Timestamp) -> Result<Vec<StatusOdd>, String> {
     let path = crate::services::agent_queue_service::anomaly_state_path(tasks_dir);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|err| format!("Cannot create {}: {err}", dir.display()))?;
-    }
-    let mut file =
-        OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&path).map_err(|err| format!("Cannot open {}: {err}", path.display()))?;
-    file.lock_exclusive().map_err(|err| format!("Cannot lock {}: {err}", path.display()))?;
-    let mut text = String::new();
-    file.read_to_string(&mut text).map_err(|err| format!("Cannot read {}: {err}", path.display()))?;
-    let mut sent = record(&text, now);
-    let fresh = fresh_events(&mut sent, found, now);
-    if !fresh.is_empty() {
-        let json = serde_json::to_string_pretty(&sent).map_err(|err| err.to_string())?;
-        file.set_len(0)
-            .and_then(|()| file.seek(SeekFrom::Start(0)))
-            .and_then(|_| file.write_all(json.as_bytes()))
-            .map_err(|err| format!("Cannot write {}: {err}", path.display()))?;
-    }
-    file.unlock().map_err(|err| format!("Cannot unlock {}: {err}", path.display()))?;
-    Ok(fresh)
+    crate::services::locked_file::locked_json_file(&path, crate::services::locked_file::STATE_LOCK_WAIT, |sent| {
+        prune(sent, now);
+        fresh_events(sent, found, now)
+    })
+    .map_err(|err| format!("Cannot update {}: {err}", path.display()))
 }
 
-/// The events sent, by `<kind>:<subject>`, without those older than a day:
-/// no window is longer. A record that doesn't parse starts empty.
-fn record(text: &str, now: Timestamp) -> BTreeMap<String, String> {
-    let mut sent: BTreeMap<String, String> = serde_json::from_str(text).unwrap_or_default();
+/// Forgets the events sent over a day before `now`: no window is longer.
+fn prune(sent: &mut BTreeMap<String, String>, now: Timestamp) {
     let day_ago = now - SignedDuration::from_hours(24);
     sent.retain(|_, at| at.parse::<Timestamp>().is_ok_and(|at| at > day_ago));
-    sent
 }
 
 fn fresh_events(sent: &mut BTreeMap<String, String>, found: &[StatusOdd], now: Timestamp) -> Vec<StatusOdd> {
@@ -278,14 +258,8 @@ mod tests {
             "the loop's hour is over, the ticket's day isn't"
         );
         let next_day = now + SignedDuration::from_hours(25);
-        let text = serde_json::to_string(&sent).unwrap();
-        let mut reloaded = record(&text, next_day);
-        assert_eq!(reloaded.len(), 1, "only the loop's event of an hour later is younger than a day");
-        assert_eq!(fresh_events(&mut reloaded, &found, next_day).len(), 2);
-    }
-
-    #[test]
-    fn a_record_that_does_not_parse_starts_empty() {
-        assert!(record("{not json", Timestamp::now()).is_empty());
+        prune(&mut sent, next_day);
+        assert_eq!(sent.len(), 1, "only the loop's event of an hour later is younger than a day");
+        assert_eq!(fresh_events(&mut sent, &found, next_day).len(), 2);
     }
 }

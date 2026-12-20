@@ -51,7 +51,7 @@ impl Ssh {
     }
 
     pub fn program() -> PathBuf {
-        std::env::var_os("LOTAR_SSH").filter(|program| !program.is_empty()).map_or_else(|| PathBuf::from("ssh"), PathBuf::from)
+        crate::services::agent_env::path(crate::services::agent_env::SSH).unwrap_or_else(|| PathBuf::from("ssh"))
     }
 
     /// The options every connection takes.
@@ -99,11 +99,7 @@ impl Ssh {
     pub fn run_within(&self, script: &str, limit: Duration) -> Result<String, String> {
         let output = crate::utils::git::output_within(&mut self.command(script), limit).map_err(|err| match err.kind() {
             std::io::ErrorKind::TimedOut => {
-                format!(
-                    "{} doesn't answer over ssh: nothing within {}, so ssh was stopped",
-                    self.target,
-                    crate::services::automation_service::format_duration(limit)
-                )
+                format!("{} doesn't answer over ssh: nothing within {}, so ssh was stopped", self.target, crate::services::text::duration_text(limit))
             }
             _ => format!("could not run {}: {err}", Self::program().display()),
         })?;
@@ -291,15 +287,6 @@ fn clock(at: Timestamp, zone: &TimeZone) -> String {
     at.to_zoned_datetime(zone.clone()).strftime("%H:%M").to_string()
 }
 
-fn duration_text(duration: SignedDuration) -> String {
-    let minutes = duration.as_mins().max(1);
-    match (minutes / 60, minutes % 60) {
-        (0, m) => format!("{m}m"),
-        (h, 0) => format!("{h}h"),
-        (h, m) => format!("{h}h {m}m"),
-    }
-}
-
 /// Whether a job may start on the host `name` now, else why not, in the
 /// order: hours, slots, the expected duration, what the host answered.
 pub(crate) fn decide(name: &str, host: &AgentHostConfig, running: usize, probe: &Probe, now: Timestamp, expected: SignedDuration) -> Result<(), String> {
@@ -308,7 +295,11 @@ pub(crate) fn decide(name: &str, host: &AgentHostConfig, running: usize, probe: 
     match window(hours, &zone, now) {
         Window::Closed { opens } => return Err(format!("{name}: quiet hours until {}", clock(opens, &zone))),
         Window::Open { closes } if now.checked_add(expected).is_ok_and(|end| end > closes) => {
-            return Err(format!("{name}: the job takes about {}, past {}", duration_text(expected), clock(closes, &zone)));
+            return Err(format!(
+                "{name}: the job takes about {}, past {}",
+                crate::services::text::duration_text(expected.unsigned_abs()),
+                clock(closes, &zone)
+            ));
         }
         _ => {}
     }
@@ -354,7 +345,7 @@ pub(crate) static CLOCK_AHEAD: std::sync::atomic::AtomicI64 = std::sync::atomic:
 /// in the queue folder: it outlives lotar, so the job's takeover after a
 /// restart knows its thread's run there ended with the host.
 fn cut_off_mark(job_id: &str) -> PathBuf {
-    crate::services::agent_queue_service::queue_dir().join(format!("cut-off-{}", sanitize(job_id)))
+    crate::services::agent_queue_service::queue_dir().join(format!("cut-off-{}", crate::services::text::safe_name(job_id, "-_", '_')))
 }
 
 /// Mark the job cut off, with when its host's hours start again: it
@@ -523,7 +514,7 @@ impl LocalT3 {
         let limit = crate::services::t3_thread_api::t3_limit(crate::services::t3_thread_api::CLI_TIMEOUT);
         let output = crate::utils::git::output_within(&mut command, limit).map_err(|err| match err.kind() {
             std::io::ErrorKind::TimedOut => {
-                format!("`t3 {}` did not finish within {} and was stopped", args.join(" "), crate::services::automation_service::format_duration(limit))
+                format!("`t3 {}` did not finish within {} and was stopped", args.join(" "), crate::services::text::duration_text(limit))
             }
             _ => format!("could not run {}: {err}", self.program.display()),
         })?;
@@ -741,7 +732,7 @@ pub(crate) fn wake(name: &str, host: &AgentHostConfig, now: Timestamp) -> bool {
     if !within_hours(host, now) {
         return false;
     }
-    let stamp = crate::services::agent_queue_service::queue_dir().join(format!("host-{}.woke", sanitize(name)));
+    let stamp = crate::services::agent_queue_service::queue_dir().join(format!("host-{}.woke", crate::services::text::safe_name(name, "-_", '_')));
     let recent = std::fs::metadata(&stamp).and_then(|meta| meta.modified()).is_ok_and(|at| at.elapsed().is_ok_and(|age| age < WAKE_EVERY));
     if recent {
         return false;
@@ -763,10 +754,6 @@ pub(crate) fn wake(name: &str, host: &AgentHostConfig, now: Timestamp) -> bool {
         }
         Err(_) => false,
     }
-}
-
-fn sanitize(name: &str) -> String {
-    name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect()
 }
 
 /// A host a placement admitted a job to, with the definition it read: the
@@ -930,10 +917,7 @@ fn refused_repo(host: &AgentHostConfig, tasks_dir: &Path) -> Option<String> {
     let root = crate::utils::git::find_repo_root(&tasks).map_or_else(|| holder.clone(), |root| canonical(&root));
     let listed = host.repos.iter().any(|entry| {
         let entry = entry.trim();
-        let path = match entry.strip_prefix("~/") {
-            Some(rest) => dirs::home_dir().map_or_else(|| PathBuf::from(entry), |home| home.join(rest)),
-            None => PathBuf::from(entry),
-        };
+        let path = crate::services::state_dir::expand_home(entry).unwrap_or_else(|| PathBuf::from(entry));
         let path = canonical(&if path.is_relative() { holder.join(path) } else { path });
         path == root || path == holder || path == tasks
     });
@@ -1013,7 +997,7 @@ mod tests {
     fn a_job_that_would_end_past_the_window_stays_on_the_mac() {
         let host = host(Some("09:00-21:00"));
         let late = decide("dyson", &host, 0, &Probe::Ready, at("2026-11-26T20:15"), SignedDuration::from_mins(50));
-        assert_eq!(late, Err("dyson: the job takes about 50m, past 21:00".to_string()));
+        assert_eq!(late, Err("dyson: the job takes about 50 min, past 21:00".to_string()));
         assert_eq!(decide("dyson", &host, 0, &Probe::Ready, at("2026-11-26T20:15"), SignedDuration::from_mins(40)), Ok(()));
     }
 

@@ -14,15 +14,13 @@
 
 use super::check_lock;
 use super::{
-    JOB_REGISTRY, git_command, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse, should_stop_job,
-    terminate_child, update_job,
+    JOB_REGISTRY, git_command, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse, should_stop_job, update_job,
 };
 use crate::config::trust::{TrustService, TrustState};
 use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
 use crate::types::{CommentReport, ReportCheck, ReportCommit, TaskComment};
-use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::Duration;
 
 /// Rounds of rebase and checks when main moves on meanwhile.
@@ -412,7 +410,7 @@ impl Merge<'_> {
                         let names = on_ci.iter().map(|check| format!("`{check}`")).collect::<Vec<_>>().join(", ");
                         self.done.push(format!(
                             "The checks {names} passed on CI in {} on `{}`: {url}{}",
-                            check_lock::duration_text(took),
+                            crate::services::text::duration_text(took),
                             short(&after),
                             note.map(|note| format!("\n{note}")).unwrap_or_default()
                         ));
@@ -661,7 +659,7 @@ impl Merge<'_> {
             self.pause(Duration::from_secs(2))?;
         }
         if told {
-            self.done.push(format!("Waited {} after CI for the other merge job to land or hand off", check_lock::duration_text(waited.elapsed())));
+            self.done.push(format!("Waited {} after CI for the other merge job to land or hand off", crate::services::text::duration_text(waited.elapsed())));
         }
         Ok(())
     }
@@ -865,7 +863,7 @@ impl Merge<'_> {
         match check_lock::for_job(self.job_id, self.tasks_dir, self.ticket_id, self.settings.check_cores, &holder, |line| self.progress(line)) {
             check_lock::ForJob::Held(lock, waited) => {
                 if let Some((held_by, waited)) = waited {
-                    self.done.push(format!("Waited {} for the machine's check lock, held by {held_by}", check_lock::duration_text(waited)));
+                    self.done.push(format!("Waited {} for the machine's check lock, held by {held_by}", crate::services::text::duration_text(waited)));
                 }
                 self.lock = Some(lock);
                 Ok(true)
@@ -1030,12 +1028,11 @@ impl Merge<'_> {
 
 /// `git` in `dir`: its trimmed output, or its error output.
 fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let output = git_command(dir).args(args).env("GIT_EDITOR", "true").output().map_err(|err| format!("git {}: {err}", args.join(" ")))?;
-    if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
-    } else {
-        let err = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        Err(if err.is_empty() { String::from_utf8_lossy(&output.stdout).trim().to_string() } else { err })
+    use crate::utils::git::{GitError, GitOpts, git_out};
+    match git_out(dir, args, GitOpts { no_editor: true, ..GitOpts::default() }) {
+        Ok(out) => Ok(out.trim().to_string()),
+        Err(GitError::Run(err)) => Err(format!("git {}: {err}", args.join(" "))),
+        Err(GitError::Failed(text)) => Err(text),
     }
 }
 
@@ -1196,7 +1193,7 @@ pub(super) fn built_anywhere(tasks_dir: &Path, ticket_id: &str, root: &Path) -> 
 fn named_checkouts(tasks_dir: &Path, ticket_id: &str, root: &Path) -> Option<Vec<(PathBuf, String)>> {
     let storage = crate::storage::manager::Storage::new(tasks_dir);
     let task = crate::services::task_service::TaskService::get(&storage, ticket_id, None).ok()?;
-    let ours = common_dir(root)?;
+    let ours = crate::utils::git::common_dir(root)?;
     let texts = std::iter::once(task.description.unwrap_or_default()).chain(
         task.comments
             .into_iter()
@@ -1206,7 +1203,9 @@ fn named_checkouts(tasks_dir: &Path, ticket_id: &str, root: &Path) -> Option<Vec
     let mut seen = vec![ours];
     let mut checkouts = Vec::new();
     for path in texts.flat_map(|text| named_paths(&text)) {
-        let Some(common) = path.ancestors().find(|dir| dir.exists()).and_then(crate::utils::git::find_repo_root).and_then(|repo| common_dir(&repo)) else {
+        let Some(common) =
+            path.ancestors().find(|dir| dir.exists()).and_then(crate::utils::git::find_repo_root).and_then(|repo| crate::utils::git::common_dir(&repo))
+        else {
             continue;
         };
         if seen.contains(&common) {
@@ -1224,20 +1223,12 @@ fn named_checkouts(tasks_dir: &Path, ticket_id: &str, root: &Path) -> Option<Vec
     Some(checkouts)
 }
 
-/// The repository's shared git directory, which its worktrees share too.
-fn common_dir(dir: &Path) -> Option<PathBuf> {
-    git(dir, &["rev-parse", "--path-format=absolute", "--git-common-dir"]).ok().and_then(|common| std::fs::canonicalize(common).ok())
-}
-
 /// The absolute and `~/` paths in `text`.
 fn named_paths(text: &str) -> Vec<PathBuf> {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
     text.split(|ch: char| ch.is_whitespace() || "`'\"()[]<>,;".contains(ch))
         .map(|token| token.trim_end_matches(['.', ':']))
-        .filter_map(|token| match token.strip_prefix("~/") {
-            Some(rest) => home.as_ref().map(|home| home.join(rest)),
-            None => token.starts_with('/').then(|| PathBuf::from(token)),
-        })
+        .filter(|token| token.starts_with("~/") || token.starts_with('/'))
+        .filter_map(crate::services::state_dir::expand_home)
         .collect()
 }
 
@@ -1257,15 +1248,7 @@ fn run_shell(
 /// `command` for [`run_shell`]: through the shell in `dir`, without LoTaR's own environment.
 fn shell_command(command: &str, dir: &Path, env: &[(&str, &str)]) -> Command {
     crate::storage::safety::check_no_storage_lock("a merge check");
-    let mut cmd = if cfg!(windows) {
-        let mut cmd = Command::new("cmd");
-        cmd.args(["/C", command]);
-        cmd
-    } else {
-        let mut cmd = Command::new("sh");
-        cmd.args(["-c", command]);
-        cmd
-    };
+    let mut cmd = crate::services::process_runner::shell_command(command);
     cmd.current_dir(dir);
     crate::utils::git::clear_repository_env(&mut cmd);
     for (name, _) in std::env::vars_os() {
@@ -1292,95 +1275,54 @@ fn run_process(
 /// [`run_process`] with the exit status, for a step that tells exit codes apart.
 fn run_process_status(
     job_id: Option<&str>,
-    mut cmd: Command,
+    cmd: Command,
     limit: Option<Duration>,
     mut watch: Option<&mut check_lock::Watch>,
 ) -> Result<Result<(std::process::ExitStatus, String), String>, Stop> {
-    let started = std::time::Instant::now();
-    let mut watched = started;
-    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    #[cfg(unix)]
+    use crate::services::process_runner::{Ended, ProcessRunner};
+    let running = match ProcessRunner::new(cmd)
+        .tail(OUTPUT_TAIL_BYTES)
+        .merged_output()
+        .grace(super::process::TERMINATE_GRACE)
+        // What the command left running in its group is stopped after
+        // `OUTPUT_DRAIN_LIMIT`, or one dev server a check starts holds up
+        // every later merge; a shared sccache server stays (DEV-1226).
+        .sweep_leftovers(super::OUTPUT_DRAIN_LIMIT, sweep)
+        .spawn()
     {
-        use std::os::unix::process::CommandExt;
-        cmd.process_group(0);
-    }
-    let mut child = match cmd.spawn() {
-        Ok(child) => child,
+        Ok(running) => running,
         Err(err) => return Ok(Err(err.to_string())),
     };
     // Recorded while it runs, so a takeover ends it should this process die (DEV-1188).
-    let _marked = job_id.map(|job_id| MarkedCheck::new(job_id, child.id()));
-    let tail = std::sync::Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
-    let drains: Vec<_> =
-        [child.stdout.take().map(|pipe| Box::new(pipe) as Box<dyn Read + Send>), child.stderr.take().map(|pipe| Box::new(pipe) as Box<dyn Read + Send>)]
-            .into_iter()
-            .flatten()
-            .map(|mut pipe| {
-                let tail = std::sync::Arc::clone(&tail);
-                std::thread::spawn(move || {
-                    let mut buf = [0u8; 4096];
-                    while let Ok(n) = pipe.read(&mut buf) {
-                        if n == 0 {
-                            break;
-                        }
-                        if let Ok(mut tail) = tail.lock() {
-                            tail.extend_from_slice(&buf[..n]);
-                            let excess = tail.len().saturating_sub(OUTPUT_TAIL_BYTES);
-                            tail.drain(..excess);
-                        }
-                    }
-                })
-            })
-            .collect();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => {}
-            Err(err) => return Ok(Err(err.to_string())),
-        }
+    let _marked = job_id.map(|job_id| MarkedCheck::new(job_id, running.pid()));
+    let started = std::time::Instant::now();
+    let mut watched = started;
+    let finished = running.wait(|pid| {
         if job_id.is_some_and(should_stop_job) {
-            terminate_child(&mut child);
-            let _ = child.wait();
-            return Err(Stop::Cancelled);
+            return Some(Err(Stop::Cancelled));
         }
         if let Some(limit) = limit.filter(|limit| started.elapsed() >= *limit) {
-            terminate_child(&mut child);
-            let _ = child.wait();
-            return Ok(Err(format!("did not finish within {}s", limit.as_secs())));
+            return Some(Ok(format!("did not finish within {}s", limit.as_secs())));
         }
-        if let Some(watch) = watch.as_deref_mut().filter(|watch| watched.elapsed() >= watch.every()) {
-            watched = std::time::Instant::now();
-            if let Some(ended) = watch.check(child.id()) {
-                terminate_child(&mut child);
-                let _ = child.wait();
-                return Ok(Err(format!("it was ended {ended}")));
-            }
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    };
-    // What the command left running in its group is stopped after
-    // `OUTPUT_DRAIN_LIMIT`, or one dev server a check starts holds up every
-    // later merge; a shared sccache server stays (DEV-1226).
-    let exited = std::time::Instant::now();
+        let watch = watch.as_deref_mut().filter(|watch| watched.elapsed() >= watch.every())?;
+        watched = std::time::Instant::now();
+        watch.check(pid).map(|ended| Ok(format!("it was ended {ended}")))
+    });
+    match finished {
+        Err(err) => Ok(Err(err.to_string())),
+        Ok(finished) => match finished.ended {
+            Ended::Exited(status) => Ok(Ok((status, finished.stdout.text()))),
+            Ended::Stopped(stopped) => stopped.map(Err),
+        },
+    }
+}
+
+/// What a merge step left running in its process group.
+fn sweep(root: u32, exited: std::time::Instant) {
     #[cfg(unix)]
-    super::process::sweep_leftovers(child.id(), exited);
+    super::process::sweep_leftovers(root, exited);
     #[cfg(not(unix))]
-    {
-        let deadline = exited + super::OUTPUT_DRAIN_LIMIT;
-        while !drains.iter().all(std::thread::JoinHandle::is_finished) && std::time::Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        if !drains.iter().all(std::thread::JoinHandle::is_finished) {
-            terminate_child(&mut child);
-        }
-    }
-    // Output the leftovers wrote before they stopped.
-    let deadline = std::time::Instant::now() + Duration::from_millis(500);
-    while !drains.iter().all(std::thread::JoinHandle::is_finished) && std::time::Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let output = tail.lock().map(|tail| String::from_utf8_lossy(&tail).to_string()).unwrap_or_default();
-    Ok(Ok((status, output)))
+    let _ = (root, exited);
 }
 
 /// A merge step's process in its job's record, until dropped.

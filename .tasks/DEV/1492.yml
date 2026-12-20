@@ -1,0 +1,27 @@
+title: 'Smoke ui.live-update-requests flaky on CI: sprints page refetched a task it didn''t need'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-20T02:53:29.742210+00:00
+modified: 2026-12-20T02:53:30.665599+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1477
+description: 'Found: DEV-1477 merge CI run https://github.com/localtaskrepo/lotar/actions/runs/50570966322 attempt 1 failed: `sprints sent more than the changed tasks: expected [ ''/api/tasks/get?id=LSUL-5'', …(1) ] to deeply equal []`; the rerun of the same commit passed and main passes. Check: `npm run smoke -- ui.live-update-requests` repeated, or CI reruns. Done: the sprints case sends only the changed tasks every run (or the extra request is explained and the spec fixed).'
+tags:
+- health
+custom_fields:
+  finding: smoke:ui.live-update-requests
+history:
+- at: 2026-12-20T02:53:30.176231+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1477"]}'
+- at: 2026-12-20T02:53:30.665599+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt

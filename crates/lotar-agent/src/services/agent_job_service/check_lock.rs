@@ -37,6 +37,7 @@
 //! round (DEV-1161) and a run of `scripts/check-lock.mjs`, which reads the
 //! same settings.
 
+use crate::services::text::duration_text;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -50,7 +51,7 @@ pub(super) const PORT: u16 = 47_586;
 /// Another port for the lock, where tests hold their own.
 pub(super) const PORT_ENV: &str = "LOTAR_CHECK_LOCK_PORT";
 /// Set for the commands of a run that holds the lock.
-pub(super) const HELD_ENV: &str = "LOTAR_CHECK_LOCK_HELD";
+pub(super) const HELD_ENV: &str = crate::services::agent_env::CHECK_LOCK_HELD;
 /// Another budget of cores than the machine's core count.
 pub(super) const CORES_ENV: &str = "LOTAR_CHECK_LOCK_CORES";
 /// How often a waiting run tries again.
@@ -221,7 +222,7 @@ pub(super) enum ForJob {
 /// Cancelling the job ends the wait, also `lotar agent cancel` from another
 /// process; after [`MAX_WAIT`] it gives up.
 pub(super) fn for_job(job_id: &str, tasks_dir: &Path, ticket_id: &str, cores: Option<usize>, holder: &str, progress: impl Fn(&str)) -> ForJob {
-    if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
+    if crate::services::agent_env::is_one(HELD_ENV) {
         return ForJob::HeldAbove;
     }
     let ports = Ports::machine();
@@ -234,7 +235,15 @@ pub(super) fn for_job(job_id: &str, tasks_dir: &Path, ticket_id: &str, cores: Op
         progress(&waiting_line(ports, cores, &wait));
     };
     let cancelled = || super::wait_cancelled(job_id, tasks_dir);
-    match acquire_in(ports, cores, &queue_dir(ports.port), holder, WaitFor { max: MAX_WAIT, merge_of: Some(ticket_id) }, waiting, cancelled) {
+    match acquire_in(
+        ports,
+        cores,
+        &crate::services::state_dir::check_lock_line(ports.port),
+        holder,
+        WaitFor { max: MAX_WAIT, merge_of: Some(ticket_id) },
+        waiting,
+        cancelled,
+    ) {
         Acquired::Held(lock) => {
             let waited = lock.waited.map(|waited| {
                 progress(&format!("Took the check lock after {}", duration_text(waited)));
@@ -270,11 +279,11 @@ fn waiting_line(ports: Ports, cores: usize, wait: &Waiting) -> String {
 /// signal that ended it, [`ENDED`] past a limit), or why it couldn't start.
 pub(super) fn run_command(command: &[String], cores: Option<usize>, progress: impl Fn(&str)) -> Result<i32, String> {
     catch_signals();
-    if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
+    if crate::services::agent_env::is_one(HELD_ENV) {
         return run_in(None, command, Limits::machine(), progress);
     }
     let ports = Ports::machine();
-    run_on(ports, ports.share(cores), &queue_dir(ports.port), command, Limits::machine(), progress)
+    run_on(ports, ports.share(cores), &crate::services::state_dir::check_lock_line(ports.port), command, Limits::machine(), progress)
 }
 
 fn run_on(ports: Ports, cores: usize, queue: &Path, command: &[String], limits: Limits, progress: impl Fn(&str)) -> Result<i32, String> {
@@ -561,11 +570,11 @@ fn exit_code(status: std::process::ExitStatus) -> i32 {
 /// once; `own` is the entry's place in line ([`queued_merge`]): only runs
 /// ahead of it count.
 pub(super) fn taken_by(cores: Option<usize>, named: bool, own: Option<&str>) -> Option<String> {
-    if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
+    if crate::services::agent_env::is_one(HELD_ENV) {
         return None;
     }
     let ports = Ports::machine();
-    taken_on(ports, ports.share(cores), &queue_dir(ports.port), named, own)
+    taken_on(ports, ports.share(cores), &crate::services::state_dir::check_lock_line(ports.port), named, own)
 }
 
 /// Who holds the machine's check lock, all of it or cores of it, and the
@@ -577,7 +586,7 @@ pub(super) fn held() -> Option<(String, Option<String>)> {
         return None;
     }
     let holder = holders(ports).unwrap_or_else(|| "another check run".to_string());
-    Some((holder, first_in_line(&queue_dir(ports.port), None)))
+    Some((holder, first_in_line(&crate::services::state_dir::check_lock_line(ports.port), None)))
 }
 
 /// Whether the ports hold `cores` free: each is tried as [`take`] tries it
@@ -598,16 +607,16 @@ fn taken_on(ports: Ports, cores: usize, queue: &Path, named: bool, own: Option<&
 /// wait behind it; else only a fresh one is read. `None` under a lock held
 /// above, or where the queue can't be written.
 pub(super) fn queued_merge(ticket_id: &str, join: bool) -> Option<String> {
-    if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
+    if crate::services::agent_env::is_one(HELD_ENV) {
         return None;
     }
-    let queue = queue_dir(port());
+    let queue = crate::services::state_dir::check_lock_line(port());
     if join { join_merge_line(&queue, ticket_id) } else { merge_line(&queue, ticket_id) }
 }
 
 /// The end of a queued merge's file name: names sort by the time before it.
 fn merge_suffix(ticket_id: &str) -> String {
-    let ticket: String = ticket_id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+    let ticket: String = crate::services::text::safe_name(ticket_id, "-", '_');
     format!("-merge-{ticket}")
 }
 
@@ -835,13 +844,6 @@ fn holders(ports: Ports) -> Option<String> {
     (!lines.is_empty()).then(|| lines.join(" and "))
 }
 
-/// The machine's queue of runs waiting for the lock on `port`: a folder
-/// every process sees, also `scripts/check-lock.mjs`.
-pub(super) fn queue_dir(port: u16) -> PathBuf {
-    let base = if cfg!(unix) { PathBuf::from("/tmp") } else { std::env::temp_dir() };
-    base.join(format!("lotar-check-lock-{port}"))
-}
-
 /// A waiting run's file in the queue, named by when it started waiting so
 /// names sort in line; removed when the run takes the lock or gives up,
 /// with the folder when it is empty then.
@@ -974,11 +976,6 @@ fn holder_of(addr: SocketAddr) -> Option<String> {
 }
 
 /// `3 min` or `40 s`.
-pub(super) fn duration_text(duration: Duration) -> String {
-    let secs = duration.as_secs();
-    if secs < 60 { format!("{secs} s") } else { format!("{} min", secs.div_ceil(60)) }
-}
-
 /// A free port for a one-core check lock in a test of another module: its
 /// core's port after it is free too, in a block no other test picks.
 #[cfg(test)]
@@ -1310,7 +1307,7 @@ mod tests {
         let wait = WaitFor { max: Duration::from_millis(300), merge_of: None };
         let Acquired::TimedOut(why) = acquire_in(port, port.budget, queue.path(), "me", wait, |_| {}, || false) else { panic!("the wait didn't give up") };
         let p = port.port;
-        assert_eq!(why, format!("The machine's check lock (port {p}) stayed held for 0 s by OTHER-1's merge checks (pid 1); find it with `lsof -i :{p}`"));
+        assert_eq!(why, format!("The machine's check lock (port {p}) stayed held for 300 ms by OTHER-1's merge checks (pid 1); find it with `lsof -i :{p}`"));
     }
 
     /// DEV-1192: only a refused listen runs without the lock; other bind errors are tried again.
@@ -1481,11 +1478,5 @@ mod tests {
     fn places_read_as_ordinals() {
         let places: Vec<_> = [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 111].into_iter().map(in_line).collect();
         assert_eq!(places, ["next", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "111th"]);
-    }
-
-    #[test]
-    fn durations_read_in_seconds_then_minutes() {
-        assert_eq!(duration_text(Duration::from_secs(40)), "40 s");
-        assert_eq!(duration_text(Duration::from_secs(61)), "2 min");
     }
 }

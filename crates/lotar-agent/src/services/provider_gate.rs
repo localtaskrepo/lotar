@@ -19,10 +19,9 @@
 //!   whose failure doubles it (DEV-1177, DEV-1382).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fs::{File, OpenOptions};
+use std::fs::File;
 use std::path::{Path, PathBuf};
 
-use fs2::FileExt;
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
@@ -247,7 +246,7 @@ fn health_dir() -> PathBuf {
 }
 
 fn health_file(dir: &Path, provider: &str) -> PathBuf {
-    let name: String = provider.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
+    let name = crate::services::text::safe_name(provider, "-_", '_');
     dir.join(format!("{name}.json"))
 }
 
@@ -255,9 +254,7 @@ fn health_file(dir: &Path, provider: &str) -> PathBuf {
 /// can't be locked or written.
 fn with_health<R>(provider: &str, change: impl FnOnce(Option<Health>) -> (Option<Health>, R)) -> Option<R> {
     let dir = health_dir();
-    std::fs::create_dir_all(&dir).ok()?;
-    let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(dir.join(".lock")).ok()?;
-    lock.lock_exclusive().ok()?;
+    let _lock = crate::services::locked_file::lock_file(&dir.join(".lock"), Some(crate::services::locked_file::STATE_LOCK_WAIT)).ok()?;
     let path = health_file(&dir, provider);
     let health = std::fs::read(&path).ok().and_then(|json| serde_json::from_slice::<Health>(&json).ok());
     let before = health.clone();
@@ -499,11 +496,7 @@ fn read_ledger() -> Ledger {
 
 /// The ledger's lock, shared by every tasks folder's worker and server.
 fn lock_ledger() -> Option<File> {
-    let path = ledger_path().with_extension("lock");
-    std::fs::create_dir_all(path.parent()?).ok()?;
-    let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&path).ok()?;
-    file.lock_exclusive().ok()?;
-    Some(file)
+    crate::services::locked_file::lock_file(&ledger_path().with_extension("lock"), Some(crate::services::locked_file::STATE_LOCK_WAIT)).ok()
 }
 
 fn save_ledger(ledger: &Ledger) {

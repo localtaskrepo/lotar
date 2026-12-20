@@ -166,7 +166,7 @@ struct UsageFile {
 /// `usage.json` in lotar's machine-wide state directory, next to the agent
 /// queue.
 pub fn file_path() -> PathBuf {
-    crate::services::agent_queue_service::queue_base_dir().join("usage.json")
+    crate::services::state_dir::machine().join("usage.json")
 }
 
 /// The saved readings by provider, account and window; none when there is
@@ -190,7 +190,7 @@ static CODEX_READ: LazyLock<Mutex<HashMap<(PathBuf, PathBuf), Instant>>> = LazyL
 pub fn refresh_codex() {
     let home = match std::env::var_os("CODEX_HOME").filter(|home| !home.is_empty()) {
         Some(home) => PathBuf::from(home),
-        None if std::env::var_os("LOTAR_AGENT_QUEUE_DIR").is_some() => return,
+        None if crate::services::agent_env::is_set(crate::services::agent_env::QUEUE_DIR) => return,
         None => match dirs::home_dir() {
             Some(home) => home.join(".codex"),
             None => return,
@@ -407,7 +407,7 @@ impl UsageReading {
 
 /// `usage-readings.jsonl` in lotar's state directory, next to `usage.json`.
 pub fn history_path() -> PathBuf {
-    crate::services::agent_queue_service::queue_base_dir().join(HISTORY_FILE)
+    crate::services::state_dir::machine().join(HISTORY_FILE)
 }
 
 fn append_history(path: &std::path::Path, reading: &UsageReading) -> Result<(), String> {

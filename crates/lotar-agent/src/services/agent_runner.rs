@@ -4,6 +4,7 @@
 
 use crate::config::types::{AgentPermissionPolicy, AgentPermissions, AgentProfileDetail, AgentRunnerKind};
 use crate::errors::{LoTaRError, LoTaRResult};
+use crate::services::agent_env;
 use crate::utils::time;
 use jiff::Timestamp;
 use std::collections::{BTreeMap, HashMap};
@@ -87,7 +88,7 @@ pub fn session_project(tasks_dir: &std::path::Path) -> std::path::PathBuf {
 }
 
 fn clean_name(raw: &str) -> String {
-    raw.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '-' }).collect()
+    crate::services::text::safe_name(raw, "._-", '-')
 }
 
 /// What every session name of a ticket starts with: the repository's folder name and a hash of its path, so two
@@ -259,11 +260,7 @@ impl OpenSessionError {
 /// `stall_timeout_seconds` only counts once the session runs. `LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS` sets
 /// another limit.
 pub fn session_start_limit() -> Duration {
-    std::env::var("LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS")
-        .ok()
-        .and_then(|seconds| seconds.trim().parse::<u64>().ok())
-        .filter(|seconds| *seconds > 0)
-        .map_or(Duration::from_secs(300), Duration::from_secs)
+    agent_env::number::<u64>(agent_env::SESSION_START_TIMEOUT_SECONDS).filter(|seconds| *seconds > 0).map_or(Duration::from_secs(300), Duration::from_secs)
 }
 
 /// Agents whose session starts on this machine run one at a time (DEV-1046): a burst of Antigravity starts (52 in
@@ -580,7 +577,7 @@ fn same_launch(a: &harnessmux::Profile, b: &harnessmux::Profile) -> bool {
 /// Whether harnessmux, resuming the t3 session `name`, found a thread its last launch made: `None` while its lookup
 /// hasn't decided ([`T3_THREAD_LOOKUP`]; T3 Code's thread list unreadable), and the session's next prompt looks again.
 async fn t3_thread_lookup(registry: &harnessmux::Registry, name: &str) -> Option<bool> {
-    let lookup = std::env::var("LOTAR_TEST_T3_THREAD_LOOKUP_MS").ok().and_then(|ms| ms.trim().parse().ok()).map_or(T3_THREAD_LOOKUP, Duration::from_millis);
+    let lookup = agent_env::millis(agent_env::TEST_T3_THREAD_LOOKUP_MS, T3_THREAD_LOOKUP);
     let until = tokio::time::Instant::now() + lookup;
     loop {
         match registry.load(name) {
@@ -609,7 +606,7 @@ pub fn takes_mcp_servers(kind: AgentRunnerKind) -> bool {
 /// How long a session stays open without a turn, also before its job's first prompt; then its agent stops and the
 /// session stays resumable. A test that can't wait sets `LOTAR_TEST_SESSION_IDLE_TTL_MS`.
 pub fn session_idle_ttl() -> Duration {
-    std::env::var("LOTAR_TEST_SESSION_IDLE_TTL_MS").ok().and_then(|ms| ms.trim().parse().ok()).map_or(Duration::from_secs(60), Duration::from_millis)
+    agent_env::millis(agent_env::TEST_SESSION_IDLE_TTL_MS, Duration::from_secs(60))
 }
 
 /// Tools of LoTaR's MCP server an agent job may use: reading and updating

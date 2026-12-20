@@ -331,7 +331,7 @@ struct Calibration {
 }
 
 fn state_path() -> PathBuf {
-    crate::services::agent_queue_service::queue_base_dir().join("planner.json")
+    crate::services::state_dir::machine().join("planner.json")
 }
 
 fn load_state() -> PlannerState {
@@ -418,7 +418,7 @@ fn replan(tasks_dir: &Path, ended_job: Option<&str>) {
 }
 
 fn plan_locked(tasks_dir: &Path, ended_job: Option<&str>) -> Result<(), String> {
-    let dir = crate::services::agent_queue_service::queue_base_dir();
+    let dir = crate::services::state_dir::machine();
     std::fs::create_dir_all(&dir).map_err(|err| format!("Cannot create {}: {err}", dir.display()))?;
     let _lock = crate::storage::safety::acquire_storage_lock_within(&dir, "planner", LOCK_WAIT).map_err(|err| err.to_string())?;
     let overview = plan(tasks_dir, None, true, ended_job)?;
@@ -433,7 +433,7 @@ fn plan_locked(tasks_dir: &Path, ended_job: Option<&str>) -> Result<(), String> 
 /// Plan once and start what the plan admits, under the planner's lock
 /// (`lotar agent plan --start`).
 pub fn start_now(tasks_dir: &Path, provider: Option<&str>) -> Result<PlanOverview, String> {
-    let dir = crate::services::agent_queue_service::queue_base_dir();
+    let dir = crate::services::state_dir::machine();
     std::fs::create_dir_all(&dir).map_err(|err| format!("Cannot create {}: {err}", dir.display()))?;
     let _lock = crate::storage::safety::acquire_storage_lock_within(&dir, "planner", LOCK_WAIT).map_err(|err| err.to_string())?;
     plan(tasks_dir, provider, true, None)
