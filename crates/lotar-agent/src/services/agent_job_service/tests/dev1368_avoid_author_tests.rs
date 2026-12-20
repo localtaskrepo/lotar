@@ -206,7 +206,7 @@ fn a_queued_fallbacks_model_id_is_not_resolved_again_when_its_job_starts() {
     assert_eq!(resolve_queued_profile(&config, &own, None).unwrap().model.as_deref(), Some("gemini-different"));
 }
 
-fn t3_default(provider: &str, model: &str) -> crate::services::t3_thread_api::ModelSelection {
+fn t3_default(provider: &str, model: &str) -> ModelSelection {
     serde_json::from_value(serde_json::json!({"instanceId": provider, "model": model})).unwrap()
 }
 

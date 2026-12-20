@@ -213,7 +213,7 @@ pub(super) fn run_job(
     // however long it waited: T3 Code resumes that thread's paused turn at
     // the reset, so a new thread would run beside it (DEV-833).
     let after_limit =
-        runner_kind == AgentRunnerKind::T3 && JOB_REGISTRY.lock().is_ok_and(|registry| registry.jobs.get(&job_id).is_some_and(|state| state.after_limit));
+        runner_backend(runner_kind).runs_on() && JOB_REGISTRY.lock().is_ok_and(|registry| registry.jobs.get(&job_id).is_some_and(|state| state.after_limit));
     if runner_kind == AgentRunnerKind::T3
         && let Some(record) = continued.as_ref()
         && let Some(provider) = profile.provider.as_deref()
@@ -434,7 +434,7 @@ pub(super) fn run_job(
                 Some(host_mcp_server(
                     &tasks_dir,
                     &env,
-                    lost_host_connection(&job_id, &name, crate::services::agent_hosts::Ssh::new(&host.ssh), runner_kind == AgentRunnerKind::T3),
+                    lost_host_connection(&job_id, &name, crate::services::agent_hosts::Ssh::new(&host.ssh), runner_backend(runner_kind).runs_on()),
                 )),
                 host_check(&profile),
                 &|| wait_cancelled(&job_id, &tasks_dir),

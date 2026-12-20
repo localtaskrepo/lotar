@@ -139,7 +139,11 @@ impl AgentJobService {
         let providers = ProviderRegistry::of(config);
         let ticket_id = crate::storage::TaskId::parse(req.ticket_id.trim()).map_or_else(|_| req.ticket_id.trim().to_string(), |id| id.canonical());
         let gate_limited = config.agent_provider_gate.max_parallel_jobs > 0 || avoids_ticket_author(tasks_dir, &ticket_id, &profile);
-        let t3_default = if ensure_profile_trusted(tasks_dir, req).is_ok() { t3_default_for_holds(tasks_dir, &profile, pauses, gate_limited) } else { None };
+        let t3_default = if ensure_profile_trusted(tasks_dir, req).is_ok() {
+            runner_backend_named(&profile.runner).default_model(tasks_dir, &profile, pauses, gate_limited)
+        } else {
+            None
+        };
         // Off the fix's provider before a hold or a full slot picks a usage
         // fallback (DEV-1368); with none left the job's start refuses it.
         let run_provider = non_blank(req.provider.as_deref()).is_some();
@@ -205,8 +209,10 @@ impl AgentJobService {
         let respect_limits = mode != JobStartMode::Immediate;
         let pauses = if respect_limits { AgentQueueService::pauses(tasks_dir) } else { Vec::new() };
         let gate_limited = (respect_limits && config.agent_provider_gate.max_parallel_jobs > 0) || avoids_ticket_author(tasks_dir, &ticket_id, &profile);
-        let t3_default =
-            queued.as_ref().and_then(|entry| entry.t3_default.clone()).or_else(|| t3_default_for_holds(tasks_dir, &profile, &pauses, gate_limited));
+        let t3_default = queued
+            .as_ref()
+            .and_then(|entry| entry.t3_default.clone())
+            .or_else(|| runner_backend_named(&profile.runner).default_model(tasks_dir, &profile, &pauses, gate_limited));
         // A profile that doesn't review its author's provider leaves it
         // (DEV-1368). A queued entry's own provider is the caller's; the
         // one its usage fallback set in `req` is the queue's.
@@ -307,7 +313,7 @@ impl AgentJobService {
         if has_active_job(&*JOB_REGISTRY.lock().map_err(|_| LoTaRError::ValidationError("Job registry unavailable".to_string()))?) {
             return Err(active_job_error());
         }
-        if let Some(hold) = running_t3_thread(tasks_dir, &ticket_id) {
+        if let Some(hold) = thread_hold(tasks_dir, &ticket_id) {
             return Err(LoTaRError::ValidationError(format!("Ticket '{ticket_id}' already has an active job: {}", hold.describe())));
         }
 
@@ -543,9 +549,11 @@ impl AgentJobService {
     }
 
     /// Take over the threads of ended `t3` jobs that T3 Code runs again,
-    /// with no job, after a restart (DEV-626); see [`resumed::look`].
+    /// with no job, after a restart (DEV-626); see [`RunnerBackend::look`].
     pub fn adopt_resumed_t3_threads(tasks_dir: &std::path::Path) {
-        resumed::look(tasks_dir);
+        for backend in thread_backends() {
+            backend.look(tasks_dir);
+        }
     }
 
     pub fn list_jobs() -> Vec<AgentJob> {
@@ -816,7 +824,7 @@ impl AgentJobService {
     /// waits for an answer, described, as a new job's start sees it: such a
     /// thread still works in the ticket's worktree (DEV-713).
     pub fn t3_thread_holding(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<String> {
-        running_t3_thread(tasks_dir, ticket_id).map(|hold| hold.describe())
+        thread_hold(tasks_dir, ticket_id).map(|hold| hold.describe())
     }
 
     pub fn get_job(id: &str) -> Option<AgentJob> {

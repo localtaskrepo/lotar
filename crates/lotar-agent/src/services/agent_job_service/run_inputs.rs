@@ -172,6 +172,7 @@ pub(super) fn command_inputs(
 /// The `run_inputs` of a job that took over a thread T3 Code ran again
 /// (DEV-932): it sends no turn, so its prompt is the request it asks should
 /// it run again, which the next takeover reads in another process.
+#[cfg(feature = "t3")]
 pub(super) fn takeover_inputs(request: &str, agent_profile: Option<String>, profile: &AgentProfileDetail, session: &str) -> AgentJobRunInputs {
     let mut prompt = JobPrompt::default();
     prompt.section("User request");

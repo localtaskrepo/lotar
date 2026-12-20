@@ -132,9 +132,9 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
     crate::services::provider_usage::record(crate::services::provider_usage::UsageReading::rejected(&source, &limit.line, named_reset, job_id, now));
     let resumes_at = limit.resume_at(now).to_rfc3339();
     let provider = third_party.unwrap_or_else(|| profile.provider.clone().unwrap_or_else(|| runner.clone()));
-    let record =
-        (runner == AgentRunnerKind::T3.as_str()).then(|| session.and_then(|name| crate::services::agent_runner::registry().load(&name).ok())).flatten();
-    let thread = record.as_ref().and_then(|record| record.agent_session.clone());
+    let backend = runner_backend_named(&runner);
+    let paused = backend.paused_thread(session.as_deref());
+    let thread = paused.as_ref().map(|(_, thread)| thread.clone());
     // A job on its usage fallback retries on the profile's usual route, in
     // a fresh thread, without waiting for the reset; only this retry keeps
     // off the fallback's provider until then; the profile's other fallback
@@ -142,8 +142,7 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
     // at the reset beside the retry: the thread is settled first, which turns
     // that off, and the job waits for the reset as before when it can't be
     // (DEV-963).
-    let rerouted =
-        unrouted.is_some() && record.as_ref().zip(thread.as_deref()).is_none_or(|(record, thread)| settle_paused_thread(tasks_dir, record, &profile, thread));
+    let rerouted = unrouted.is_some() && paused.as_ref().is_none_or(|(record, thread)| backend.settle_paused(tasks_dir, record, &profile, thread));
     let (mut request, (fallback_not_before, fallback_limited)) = match unrouted.filter(|_| rerouted) {
         Some(mut unrouted) => {
             unrouted.session = Some(AgentSession::Fresh);
@@ -184,31 +183,6 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
         format!("Paused, not failed: {provider} hit its usage limit ({}). The job runs again on {profile}{thread} at {resumes_at}, {when}.", limit.line)
     };
     Some((note, resumes_at))
-}
-
-/// Settle the T3 Code thread whose turn T3 Code paused at a usage limit, so
-/// it doesn't resume the turn at the reset. Whether it is settled. It goes
-/// to the T3 Code the session ran on: a profile's own `T3CODE_HOME` or
-/// command names another server than the global agent table.
-pub(super) fn settle_paused_thread(
-    tasks_dir: &std::path::Path,
-    record: &harnessmux::registry::SessionRecord,
-    profile: &AgentProfileDetail,
-    thread: &str,
-) -> bool {
-    session_t3_cli(record, profile).or_else(|| t3_cli(tasks_dir)).is_some_and(|cli| crate::services::t3_thread_api::settle_thread(&cli, thread).is_ok())
-}
-
-/// T3's CLI as harnessmux's t3 backend ran it for the session: the job's
-/// agent command with its arguments (a profile's `command` and `args` win),
-/// the agent table's env with the session's on top, in the session's
-/// directory.
-pub(super) fn session_t3_cli(record: &harnessmux::registry::SessionRecord, profile: &AgentProfileDetail) -> Option<T3Cli> {
-    let table = crate::services::agent_runner::job_agent_table(&record.agent, profile).ok()?;
-    let spec = table.get(&record.agent).ok()?;
-    let (program, args) = block_on(spec.launch_command()).ok()?;
-    let env = spec.env.iter().chain(&record.profile.env).map(|(key, value)| (key.clone(), value.clone())).collect();
-    Some(T3Cli { program, args, env, cwd: record.cwd.clone() })
 }
 
 /// Save the job's retry with the status and assignee change the agent

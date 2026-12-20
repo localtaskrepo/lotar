@@ -537,6 +537,7 @@ fn tasks(fixture: &Fixture) -> PathBuf {
 
 /// T3 Code's server on the host: it answers one command with success
 /// and hands it to the test.
+#[cfg(feature = "t3")]
 fn t3_server_on_host(fixture: &Fixture) -> std::thread::JoinHandle<serde_json::Value> {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen");
     let origin = format!("http://{}", listener.local_addr().expect("address"));
@@ -564,6 +565,7 @@ fn t3_server_on_host(fixture: &Fixture) -> std::thread::JoinHandle<serde_json::V
     })
 }
 
+#[cfg(feature = "t3")]
 fn comments(tasks_dir: &Path) -> Vec<String> {
     let storage = crate::storage::manager::Storage::new(tasks_dir);
     let task = crate::services::task_service::TaskService::get(&storage, "DEV-1", None).expect("ticket");
@@ -572,6 +574,7 @@ fn comments(tasks_dir: &Path) -> Vec<String> {
 
 /// DEV-929: a new job of the ticket brings the waiting thread's commits
 /// back, closes its MCP connection, then stops the thread on the host.
+#[cfg(feature = "t3")]
 #[test]
 fn a_new_job_stops_the_thread_that_waits_on_the_host() {
     use crate::services::agent_job_service::{WAITING_ON_HOST, collect_waiting_on_host, wait_on_host};
@@ -600,6 +603,7 @@ fn a_new_job_stops_the_thread_that_waits_on_the_host() {
 
 /// DEV-929: a stop that fails leaves the new job to run, says why on the
 /// ticket, and the MCP connection still closes.
+#[cfg(feature = "t3")]
 #[test]
 fn a_thread_that_cant_be_stopped_is_named_on_the_ticket() {
     use crate::services::agent_job_service::{WAITING_ON_HOST, collect_waiting_on_host, wait_on_host};
@@ -620,6 +624,7 @@ fn a_thread_that_cant_be_stopped_is_named_on_the_ticket() {
 /// host ends the wait at the next look: the commits come back, the MCP
 /// connection closes and the thread stops. A job that comes later finds
 /// nothing left to stop.
+#[cfg(feature = "t3")]
 fn a_dropped_question_ends_the_wait(patch: crate::api_types::TaskUpdate, job_id: &str, thread: &str) {
     use crate::services::agent_job_service::{WAITING_ON_HOST, close_dropped_waits_on_host, collect_waiting_on_host, note_question_on_host, wait_on_host};
     let fixture = fixture();
@@ -674,12 +679,14 @@ fn a_thread_taken_over_keeps_its_wait_while_its_job_runs() {
     entry.hosted.close();
 }
 
+#[cfg(feature = "t3")]
 #[test]
 fn a_ticket_closed_while_its_thread_waits_ends_the_wait() {
     let patch = crate::api_types::TaskUpdate { status: Some("Done".to_string()), ..Default::default() };
     a_dropped_question_ends_the_wait(patch, "job-dev929-closed", "thread-closed");
 }
 
+#[cfg(feature = "t3")]
 #[test]
 fn a_ticket_reassigned_while_its_thread_waits_ends_the_wait_before_a_later_job() {
     let patch = crate::api_types::TaskUpdate { assignee: Some("sam".to_string()), ..Default::default() };
@@ -689,6 +696,7 @@ fn a_ticket_reassigned_while_its_thread_waits_ends_the_wait_before_a_later_job()
 /// DEV-1198: a second wait for the ticket in the same worktree ends the
 /// first: its thread stops and its MCP connection closes; the worktree
 /// stays for the second, whose bring-back covers the same branch.
+#[cfg(feature = "t3")]
 #[test]
 fn a_second_wait_for_the_ticket_stops_the_first_thread() {
     use crate::services::agent_job_service::{WAITING_ON_HOST, wait_on_host};
@@ -1279,6 +1287,7 @@ fn a_taken_over_job_whose_host_work_cant_be_attached_goes_back() {
 /// job waits for the next day's hours and wakes dyson; its thread's run
 /// doesn't go on there, so the thread stops, its commits come back and
 /// the job runs again in a new session.
+#[cfg(feature = "t3")]
 #[test]
 fn a_t3_job_cut_off_at_the_end_of_its_hosts_hours_brings_its_work_back_the_next_day_and_runs_again() {
     use crate::services::agent_job_service::AgentJobService;
@@ -1300,6 +1309,7 @@ fn a_t3_job_cut_off_at_the_end_of_its_hosts_hours_brings_its_work_back_the_next_
 /// DEV-998: as above, but dyson is back half an hour after it went,
 /// before T3 Code reports the loss. The job still waits for the next
 /// day's hours, and only then goes on there.
+#[cfg(feature = "t3")]
 #[test]
 fn a_t3_job_whose_host_comes_back_early_still_waits_for_its_hours() {
     use crate::services::agent_job_service::AgentJobService;
@@ -1315,6 +1325,7 @@ fn a_t3_job_whose_host_comes_back_early_still_waits_for_its_hours() {
 /// the wake, and its thread's run there ended on a usage limit. The job
 /// doesn't run again without them, neither in a new session nor as a
 /// failure's or the limit's retry: it hands the ticket back.
+#[cfg(feature = "t3")]
 #[test]
 fn a_t3_job_cut_off_whose_commits_cant_come_back_runs_no_retry() {
     use crate::services::agent_job_service::AgentJobService;
@@ -1330,6 +1341,7 @@ fn a_t3_job_cut_off_whose_commits_cant_come_back_runs_no_retry() {
 }
 
 /// What happens to dyson in the night after it cut a t3 job off.
+#[cfg(feature = "t3")]
 #[derive(Clone, Copy, PartialEq)]
 enum Night {
     /// It stays off until lotar wakes it.
@@ -1343,6 +1355,7 @@ enum Night {
 
 /// A t3 job on dyson cut off at the end of its hours, through the next
 /// day's wake and the stop of its thread there. Returns the tasks directory.
+#[cfg(feature = "t3")]
 fn t3_job_cut_off_until_the_next_day(fixture: &Fixture, job_id: &'static str, night: Night) -> PathBuf {
     use crate::config::types::AgentRunnerKind;
     use crate::services::agent_job_service::{AgentJobService, JobRun, end_on_host, watch_host};

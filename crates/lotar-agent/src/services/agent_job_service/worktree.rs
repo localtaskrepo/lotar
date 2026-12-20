@@ -1008,7 +1008,7 @@ pub(crate) fn run_waiting_command(ticket_id: &str, tasks_dir: &std::path::Path, 
     let skipped = if busy {
         Some(format!("a job runs for {ticket_id}"))
     } else {
-        running_t3_thread(tasks_dir, ticket_id).filter(|hold| !hold.waiting).map(|hold| hold.describe())
+        thread_hold(tasks_dir, ticket_id).filter(|hold| !hold.waiting).map(|hold| hold.describe())
     };
     if let Some(reason) = skipped {
         return note(false, format!("{ticket_id} waits ({waiting}), but agent.worktree.waiting_run (`{command_line}`) ran nothing: {reason}."));

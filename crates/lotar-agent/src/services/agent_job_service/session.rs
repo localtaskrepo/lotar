@@ -42,7 +42,7 @@ pub(super) fn run_session(
     let mut host_prompt = None;
     if let Some(hosted) = launch.hosted {
         session_profile.environment = Some(hosted.host.t3_environment.clone());
-        host_prompt = Some(host_note(&hosted.name, hosted.lotar_mcp_server().is_some()));
+        host_prompt = Some(hosted::host_note(&hosted.name, hosted.lotar_mcp_server().is_some()));
     }
     if profile.mcp.as_ref().is_some_and(|mcp| mcp.lotar) && launch.hosted.is_none() {
         if crate::services::agent_runner::takes_mcp_servers(launch.runner_kind) {
@@ -52,28 +52,12 @@ pub(super) fn run_session(
             notes.push(format!("The {} runner can't be given LoTaR's MCP server; the agent uses the lotar CLI instead.", launch.agent));
         }
     }
-    // harnessmux starts the thread of a t3 session in a worktree there
-    // (`t3_thread_launch`, DEV-657); T3 Code makes no worktree of its own.
-    let mut t3_rename_to = None;
-    // A continued t3 session without a thread launches one (DEV-966).
-    let t3_launches = launch.runner_kind == AgentRunnerKind::T3
-        && (!launch.resume
-            || crate::services::agent_runner::registry()
-                .load(launch.name)
-                .is_ok_and(|record| crate::services::agent_runner::t3_session_without_thread(&record)));
-    if launch.runner_kind == AgentRunnerKind::T3 {
-        let task = Storage::try_open(tasks_dir).and_then(|storage| TaskService::get(&storage, ticket_id, None).ok());
-        let title = t3_thread_title(ticket_id, task.as_ref(), profile.thread_name.as_deref());
-        if !t3_launches && profile.thread_name.is_some() {
-            t3_rename_to = Some(title.clone());
-        }
-        session_profile.title = Some(title);
-        // A new thread's Claude settings (DEV-618), in the worktree lotar made.
-        if t3_launches && launch.hosted.is_none() && worktree_context_at(tasks_dir, launch.cwd).worktree_path.is_some() {
-            let providers = crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(tasks_dir));
-            notes.extend(write_t3_claude_settings(&providers, launch.cwd, profile, session_profile.provider.as_deref()));
-        }
-    }
+    let backend = runner_backend(launch.runner_kind);
+    let prepared = match backend.prepare_launch(launch, tasks_dir, ticket_id, profile, &mut session_profile) {
+        Ok(prepared) => prepared,
+        Err(err) => return RunEnd::Failed(err),
+    };
+    notes.extend(prepared.notes.iter().cloned());
     let mut table = match crate::services::agent_runner::job_agent_table(launch.agent, profile) {
         Ok(table) => table,
         Err(err) => return RunEnd::Failed(err.to_string()),
@@ -91,18 +75,16 @@ pub(super) fn run_session(
             session_profile.mcp_servers.insert("lotar".to_string(), server);
         }
     }
-    if t3_launches {
-        notes.extend(resolve_t3_effort(launch, &table, &mut session_profile));
-    }
+    notes.extend(backend.launch_options(launch, &prepared, &table, &mut session_profile));
     for note in notes {
         update_job(job_id, |state| {
             record_and_emit(state, "agent_job_progress", Some(note.clone()));
         });
     }
-    let t3_profile_env = session_profile.env.clone();
+    let profile_env: Vec<(String, String)> = session_profile.env.clone().into_iter().collect();
     // A session the agent can't resume gets a new one with a handoff (DEV-757);
-    // not a t3 one, whose thread may still run in T3 Code (DEV-738).
-    let fallback_profile = (launch.resume && launch.runner_kind != AgentRunnerKind::T3).then(|| session_profile.clone());
+    // not a thread that may still run in its server (DEV-738).
+    let fallback_profile = (launch.resume && !backend.runs_on()).then(|| session_profile.clone());
     let mut resumed = launch.resume;
     let mut prompt = std::borrow::Cow::Borrowed(prompt);
     if let Some(note) = host_prompt {
@@ -176,7 +158,7 @@ pub(super) fn run_session(
     // A thread the last launch of a session without one made after all keeps its provider, model and effort: the job
     // shows and records those (DEV-966).
     let mut recorded_profile = recorded_profile;
-    if t3_launches
+    if prepared.new_thread
         && launch.resume
         && let Ok(record) = crate::services::agent_runner::registry().load(launch.name)
         && let Some(thread) = record.agent_session.as_deref()
@@ -213,20 +195,15 @@ pub(super) fn run_session(
     // open session stops after its idle TTL without one, and a slow T3 Code
     // server took longer than that (DEV-1128).
     std::thread::scope(|scope| {
-        if launch.runner_kind == AgentRunnerKind::T3 {
-            let own = crate::services::agent_runner::registry().load(launch.name).ok().and_then(|record| record.agent_session);
-            scope.spawn(move || {
-                for note in kept::settle_superseded(tasks_dir, ticket_id, own.as_deref()) {
-                    update_job(job_id, |state| {
-                        record_and_emit(state, "agent_job_progress", Some(note.clone()));
-                    });
-                }
-            });
-        }
-        if let Some(title) = t3_rename_to {
-            let t3_env: Vec<(String, String)> =
-                table.get(launch.agent).map(|spec| spec.env.clone()).unwrap_or_default().into_iter().chain(t3_profile_env).collect();
-            let note = rename_continued_t3_thread(launch, &table, &t3_env, resolve_repo_root(tasks_dir).as_deref(), &title);
+        scope.spawn(move || {
+            for note in backend.beside_turn(launch, tasks_dir, ticket_id) {
+                update_job(job_id, |state| {
+                    record_and_emit(state, "agent_job_progress", Some(note.clone()));
+                });
+            }
+        });
+        let env: Vec<(String, String)> = table.get(launch.agent).map(|spec| spec.env.clone()).unwrap_or_default().into_iter().chain(profile_env).collect();
+        if let Some(note) = backend.before_turn(launch, tasks_dir, &prepared, &table, &env) {
             update_job(job_id, |state| {
                 record_and_emit(state, "agent_job_progress", Some(note.clone()));
             });
@@ -342,35 +319,6 @@ pub(super) fn model_never_ran(
     // "did not start its session", like a start that timed out: the automation's start-failure retry matches it
     // (`.tasks/DEV/automation.yml`, "Review session did not start: start it once more").
     Some(format!("the {agent} agent did not start its session: {MODEL_NOT_RUN} (no tool call, no tokens); it said: {}", said.as_deref().unwrap_or("nothing")))
-}
-
-/// Pass the resolved option through harnessmux's native options because its generic T3 effort always uses `effort`.
-pub(super) fn resolve_t3_effort(launch: &SessionLaunch<'_>, table: &harnessmux::AgentTable, profile: &mut harnessmux::Profile) -> Option<String> {
-    let effort = profile.effort.take()?;
-    let (Some(provider), Some(model)) = (&profile.provider, &profile.model) else {
-        return Some(format!("T3 Code will use the project's default model and effort; skipping requested effort {effort} without a provider and model."));
-    };
-    let option = (|| {
-        let spec = table.get(launch.agent).map_err(|err| err.to_string())?;
-        let (program, args) = block_on(spec.launch_command()).map_err(|err| err.to_string())?;
-        let env = spec.env.iter().chain(&profile.env).map(|(key, value)| (key.clone(), value.clone())).collect();
-        let ssh = launch.hosted.map(|hosted| &hosted.ssh);
-        let cli = T3Cli { program, args, env, cwd: launch.cwd.to_path_buf() };
-        crate::services::t3_thread_api::effort_option(&cli, ssh, provider, model)
-    })();
-    match option {
-        Ok(Some(id)) => {
-            profile.options.insert(id, effort.to_string());
-            None
-        }
-        Ok(None) => Some(format!("T3 Code's {provider} model {model} has no reasoning effort option; skipping requested effort {effort}.")),
-        Err(err) => {
-            // Without the catalog, keep harnessmux's generic `effort`: it is right for Claude, the default provider.
-            let note = format!("Could not look up T3 Code's reasoning effort option for {provider}/{model}; passing effort {effort} as `effort`: {err}");
-            profile.effort = Some(effort);
-            Some(note)
-        }
-    }
 }
 
 /// Note in the job's record that other processes read whether its session is still starting (DEV-1046), so
@@ -801,7 +749,7 @@ pub(super) fn drive_turns(
                 summary = output.get("summary").and_then(serde_json::Value::as_str).map(str::trim).filter(|text| !text.is_empty()).map(str::to_string);
             }
             EventBody::Milestone { name, run, outcome, request, kind } => {
-                let message = t3_state::milestone_message(&name, run.as_deref(), outcome.as_deref(), request.as_deref(), kind.as_deref());
+                let message = milestone_message(&name, run.as_deref(), outcome.as_deref(), request.as_deref(), kind.as_deref());
                 update_job(job_id, |state| {
                     record_and_emit(state, "agent_job_progress", Some(message.clone()));
                 });
@@ -1091,6 +1039,18 @@ impl SessionEvents {
         self.pending.extend(read.into_iter().map(|event| (event.seq, event)));
         Ok(())
     }
+}
+
+/// How a milestone starts in the job log.
+pub(super) const MILESTONE: &str = "T3 Code milestone ";
+
+/// The log line of a milestone: `T3 Code milestone <name>: run <run>, outcome <outcome>, request <request>, kind <kind>`.
+pub(super) fn milestone_message(name: &str, run: Option<&str>, outcome: Option<&str>, request: Option<&str>, kind: Option<&str>) -> String {
+    let details = [("run", run), ("outcome", outcome), ("request", request), ("kind", kind)]
+        .into_iter()
+        .filter_map(|(label, value)| value.map(|value| format!("{label} {value}")))
+        .collect::<Vec<_>>();
+    if details.is_empty() { format!("{MILESTONE}{name}") } else { format!("{MILESTONE}{name}: {}", details.join(", ")) }
 }
 
 #[cfg(test)]

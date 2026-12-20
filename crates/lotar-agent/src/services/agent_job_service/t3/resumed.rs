@@ -8,12 +8,12 @@
 //! worktree. A Blocked ticket's threads are all stopped.
 
 use super::kept::HostThread;
+use super::thread_api::T3Cli;
 use super::{
     AgentJobRecord, AgentJobService, AgentJobState, AgentJobStatus, JOB_REGISTRY, RunningJobSlot, active_record_of, is_merge_job_candidate, make_job_id,
     prune_finished_jobs, record_and_emit, resume_session_to_end, saved_job_summaries, start_job, t3_clis, t3_thread_show, ticket_done_state, update_job,
 };
 use crate::config::types::{AgentProfileDetail, AgentRunnerKind};
-use crate::services::t3_thread_api::T3Cli;
 use crate::services::task_service::{CommentContext, TaskService, TaskUpdateContext};
 use crate::storage::manager::Storage;
 use crate::utils::time;
@@ -207,7 +207,7 @@ impl Listing {
 }
 
 /// The project's unsettled threads by id, and the recently settled ones, from the internal API of each
-/// T3 Code server `clis` reach ([`crate::services::t3_thread_api::list_threads`], DEV-941); where that
+/// T3 Code server `clis` reach ([`super::thread_api::list_threads`], DEV-941); where that
 /// fails, every thread from `t3 thread list --json`. A thread a server doesn't list is settled or
 /// archived, unless it is in [`Listing::unknown`]; a server that can't list its threads keeps the
 /// others' ([`Listing::lists_job`]). `None` when no server listed its threads, or no `t3` reaches one.
@@ -266,7 +266,7 @@ pub(super) fn list_threads(clis: &[T3Cli], tasks_dir: &Path) -> Option<Listing> 
 
 /// The project's threads on the T3 Code server `cli` reaches.
 fn list_on(cli: &T3Cli, project: &Path) -> Option<Vec<serde_json::Value>> {
-    match crate::services::t3_thread_api::list_threads(cli, project) {
+    match super::thread_api::list_threads(cli, project) {
         Ok(threads) => Some(threads),
         Err(err) => {
             if !API_LIST_FAILED.swap(true, Ordering::Relaxed) && !crate::services::agent_env::test_silent() {
@@ -275,7 +275,7 @@ fn list_on(cli: &T3Cli, project: &Path) -> Option<Vec<serde_json::Value>> {
             let mut command = cli.command();
             command.args(["thread", "list", "--project"]).arg(project).arg("--json");
             // It pages through every thread the project ever had, but a job's end work waits on it (DEV-969).
-            let output = crate::utils::git::output_within(&mut command, crate::services::t3_thread_api::t3_limit(Duration::from_secs(120)))
+            let output = crate::utils::git::output_within(&mut command, crate::services::agent_hosts::t3_limit(Duration::from_secs(120)))
                 .ok()
                 .filter(|output| output.status.success())?;
             match serde_json::from_slice(&output.stdout).ok()? {
@@ -602,7 +602,7 @@ fn newest_job_cancelled(tasks_dir: &Path, ticket_id: &str) -> bool {
 fn stop(tasks_dir: &Path, ticket_id: &str, resumed: &Resumed, why: &str) {
     let reason = format!("lotar runs one thread of {ticket_id} at a time, none while it is Blocked");
     let stopped = resumed.cli(tasks_dir).ok_or_else(|| "harnessmux has no t3 agent to reach T3 Code with".to_string());
-    let text = match stopped.and_then(|cli| crate::services::t3_thread_api::stop_thread(&cli, &resumed.thread, &reason)) {
+    let text = match stopped.and_then(|cli| super::thread_api::stop_thread(&cli, &resumed.thread, &reason)) {
         Ok(()) => format!(
             "T3 Code ran the thread {} of the job {} again, {why}. lotar stopped it: a ticket runs one thread at a time, none while it is Blocked.",
             resumed.shown(),

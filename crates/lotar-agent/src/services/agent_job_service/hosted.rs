@@ -345,7 +345,7 @@ impl Hosted {
     /// end would wait on it and keep the host's slot. A transfer that doesn't
     /// finish in time fails as a host that doesn't answer (DEV-1238).
     fn transfer(&self, args: &[&str]) -> Result<(), String> {
-        let limit = crate::services::t3_thread_api::t3_limit(TRANSFER_LIMIT);
+        let limit = crate::services::agent_hosts::t3_limit(TRANSFER_LIMIT);
         let git_ssh = self.git_ssh();
         let args: Vec<&str> = ["-c", git_ssh.as_str()].into_iter().chain(args.iter().copied()).collect();
         git_within(&self.worktree, &args, limit, |err| match err.kind() {
@@ -360,7 +360,7 @@ impl Hosted {
     /// The Claude settings and `.mcp.json` the thread reads, out of its commits.
     fn write_settings(&self, settings: &ThreadSettings, socket: Option<&str>) -> Result<(), String> {
         let mut claude = serde_json::json!({});
-        crate::services::t3_claude_settings::merge(&mut claude, &settings.deny, &settings.env)?;
+        crate::services::claude_settings::merge(&mut claude, &settings.deny, &settings.env)?;
         let mut files = vec![];
         if let Some(socket) = socket {
             claude["enabledMcpjsonServers"] = serde_json::json!(["lotar"]);
@@ -793,3 +793,20 @@ fn serve(stream: std::os::unix::net::UnixStream, (program, env): &(PathBuf, BTre
 
 #[cfg(all(test, unix))]
 mod tests;
+
+/// What a thread on an agent host reads (DEV-901): the tickets stay on the
+/// Mac, so it changes them through lotar's MCP tools; the host has no
+/// secrets.
+pub(super) fn host_note(host: &str, lotar_mcp: bool) -> String {
+    let tickets = if lotar_mcp {
+        "Read and change tickets only through the lotar MCP tools: the tickets live on the Mac, and the lotar CLI there sees none."
+    } else {
+        "The tickets live on the Mac, and the lotar CLI there sees none: report what you would change on the ticket in your last message."
+    };
+    format!(
+        "\nAgent host:\nThis thread runs on {host}, a second machine, in a worktree at the same path as on the Mac; lotar brings your commits back. {tickets} \
+{host} holds no secrets, credentials or opgate: when the work needs one, stop and say so in your last message. \
+Checks you run there take {host}'s own check lock, not the Mac's: through the repository's scripts that take it, or `lotar agent check-lock -- <check>` \
+with the lotar on {host}'s PATH.\n"
+    )
+}

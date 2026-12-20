@@ -48,11 +48,11 @@ pub(super) fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateReque
     profile.model = non_blank(profile.model.as_deref());
     profile.effort = non_blank(profile.effort.as_deref());
     profile.provider = non_blank(profile.provider.as_deref());
-    if profile.runner.parse::<AgentRunnerKind>() == Ok(AgentRunnerKind::T3) {
-        profile.provider = profile.provider.map(|provider| providers.t3_instance(provider));
-        for fallback in profile.usage_fallback.iter_mut().flat_map(|fallbacks| fallbacks.entries_mut()) {
-            fallback.provider = providers.t3_instance(std::mem::take(&mut fallback.provider));
-        }
+    // The provider instance the runner runs a provider as.
+    let backend = runner_backend_named(&profile.runner);
+    profile.provider = profile.provider.map(|provider| backend.provider_instance(&providers, provider));
+    for fallback in profile.usage_fallback.iter_mut().flat_map(|fallbacks| fallbacks.entries_mut()) {
+        fallback.provider = backend.provider_instance(&providers, std::mem::take(&mut fallback.provider));
     }
     resolve_model_names(config, &mut profile);
     if let Some(provider) = profile.provider.as_deref() {
@@ -215,7 +215,7 @@ pub(super) fn route_profile(
     tasks_dir: &std::path::Path,
     ticket_id: &str,
     profile: &mut AgentProfileDetail,
-    t3_default: Option<&crate::services::t3_thread_api::ModelSelection>,
+    t3_default: Option<&ModelSelection>,
     agent: Option<&str>,
     run_provider: bool,
 ) -> LoTaRResult<Option<String>> {
@@ -468,7 +468,9 @@ pub(super) fn skipped_fallbacks(registry: &JobRegistry, job_id: &str, pauses: &[
         return Vec::new();
     };
     let mut profile = pending.profile.clone();
-    if let Some(selection) = t3_default_for_holds(&pending.tasks_dir, &profile, pauses, pending.config.agent_provider_gate.max_parallel_jobs > 0) {
+    if let Some(selection) =
+        runner_backend_named(&profile.runner).default_model(&pending.tasks_dir, &profile, pauses, pending.config.agent_provider_gate.max_parallel_jobs > 0)
+    {
         selection.apply(&mut profile);
     }
     let providers = ProviderRegistry::of(&pending.config);
@@ -493,31 +495,6 @@ pub(super) fn review_stage_or_profile(stage: &str, agent: Option<&str>) -> bool 
     stage.eq_ignore_ascii_case("review")
         || stage.eq_ignore_ascii_case("reviewing")
         || agent.and_then(crate::services::profile_kind::ProfileKind::of) == Some(crate::services::profile_kind::ProfileKind::Review)
-}
-
-/// T3 Code's default provider and model for a T3 job that names none,
-/// while a usage hold, `agent.provider_gate.max_parallel_jobs` or
-/// `avoid_author` (`gate_limited`, DEV-987, DEV-1368) needs the provider it
-/// would run on.
-pub(super) fn t3_default_for_holds(
-    tasks_dir: &std::path::Path,
-    profile: &AgentProfileDetail,
-    pauses: &[QueuePause],
-    gate_limited: bool,
-) -> Option<crate::services::t3_thread_api::ModelSelection> {
-    if profile.runner.parse::<AgentRunnerKind>() != Ok(AgentRunnerKind::T3)
-        || profile.provider.is_some()
-        || !(gate_limited || pauses.iter().any(|pause| pause.reason == PauseReason::Usage))
-    {
-        return None;
-    }
-    let table = crate::services::agent_runner::job_agent_table("t3", profile).ok()?;
-    let spec = table.get("t3").ok()?;
-    let (program, args) = block_on(spec.launch_command()).ok()?;
-    let env = spec.env.iter().chain(&profile.env).map(|(key, value)| (key.clone(), value.clone())).collect();
-    let project = crate::services::agent_runner::session_project(tasks_dir);
-    let cli = T3Cli { program, args, env, cwd: project.clone() };
-    crate::services::t3_thread_api::project_default(&cli, &project).ok()
 }
 
 /// The registry's running jobs (slot key, provider) on this Mac: not those

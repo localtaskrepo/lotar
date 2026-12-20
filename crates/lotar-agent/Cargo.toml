@@ -26,9 +26,13 @@ workspace = true
 # `machine`: the launch gates that read this machine (memory and CPU, disk
 # space), on by default (DEV-1212). Without it jobs start on slots and
 # provider limits alone.
+# `t3`: the T3 Code runner (DEV-1213): its threads, the T3 Code server's
+# API, threads that run on after their job. On by default; without it a
+# `t3` job fails at its start.
 [features]
-default = ["machine"]
+default = ["machine", "t3"]
 machine = []
+t3 = ["dep:tungstenite"]
 
 [dependencies]
 lotar-core.workspace = true
@@ -45,7 +49,7 @@ serde_json.workspace = true
 serde_yaml_ng.workspace = true
 sysinfo = { version = "0.40.1", default-features = false, features = ["system"] }
 # Renames T3 Code threads over the T3 Code server's WebSocket API (DEV-619).
-tungstenite = "0.30.0"
+tungstenite = { version = "0.30.0", optional = true }
 tokio.workspace = true
 
 # The CPU time of a check's exited children comes in Mach ticks (DEV-1322).

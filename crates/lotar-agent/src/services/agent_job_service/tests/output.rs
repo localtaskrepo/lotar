@@ -624,6 +624,7 @@ fn resolve_profile_uses_agent_map() {
 /// DEV-966: T3 Code knows Claude only as `claudeAgent`, so a t3 job's
 /// `--provider claude` (and a fallback's) launches there; other runners
 /// keep the name.
+#[cfg(feature = "t3")]
 #[test]
 fn a_t3_jobs_claude_provider_is_t3s_claude_agent() {
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
@@ -764,8 +765,10 @@ fn a_runs_thread_name_wins_over_the_profiles() {
 
 /// DEV-619: the thread name fills in the ticket's templates once (a title that holds `${{` stays as written);
 /// unset or empty, it is `<ID> <title>`.
+#[cfg(feature = "t3")]
 #[test]
 fn a_t3_threads_title_comes_from_thread_name_or_the_ticket() {
+    use super::t3::t3_thread_title;
     let task = crate::api_types::TaskDTO { title: "Fix ${{ticket.id}}".to_string(), ..sample_task() };
     assert_eq!(t3_thread_title("TEST-1", Some(&task), Some("${{ticket.id}} fix: ${{ticket.title}}")), "TEST-1 fix: Fix ${{ticket.id}}");
     assert_eq!(t3_thread_title("TEST-1", Some(&task), None), "TEST-1 Fix ${{ticket.id}}");

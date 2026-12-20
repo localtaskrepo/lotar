@@ -186,7 +186,7 @@ pub(super) fn lost_host_connection(job_id: &str, session: &str, ssh: crate::serv
         };
         if thread
             && let Some(thread) = host_thread(&session, &ssh)
-            && let Err(err) = crate::services::t3_thread_api::stop_thread(&T3Cli::routed(), &thread, why)
+            && let Err(err) = host_thread_backend().stop_host_thread(&thread, why)
         {
             note = format!("{why}; stopping its thread on {} failed: {err}", ssh.target);
         }
@@ -254,7 +254,7 @@ pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::
     let lost = hosted.lost();
     if (lost.is_some() || should_stop_job(job_id) || matches!(end, RunEnd::Stopped))
         && let Some(thread) = thread.as_ref()
-        && let Err(err) = crate::services::t3_thread_api::stop_thread(&T3Cli::routed(), thread, "lotar's job stopped")
+        && let Err(err) = host_thread_backend().stop_host_thread(thread, "lotar's job stopped")
     {
         progress(&format!("Could not stop the thread {thread} on {}: {err}", hosted.name));
     }
@@ -316,6 +316,7 @@ pub(super) struct WaitingOnHost {
 }
 
 /// The hosts, by name, where a host job's thread waits for an answer (DEV-990).
+#[cfg(feature = "t3")]
 pub(super) fn hosts_waited_on() -> Vec<String> {
     WAITING_ON_HOST.lock().map(|waiting| waiting.values().map(|entry| entry.hosted.name.clone()).collect()).unwrap_or_default()
 }
@@ -393,6 +394,7 @@ pub(super) fn collect_waiting_on_host(job_id: &str, ticket_id: &str, tasks_dir: 
 /// left. A new job or takeover that took the entry first wins, also one
 /// that runs but hasn't taken it yet: a takeover moves the ticket to its
 /// agent before its job reaches [`resumed_on_host`].
+#[cfg(any(feature = "t3", test))]
 pub(super) fn close_dropped_waits_on_host(tasks_dir: &std::path::Path) {
     let canonical = |path: &std::path::Path| fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let here = canonical(tasks_dir);
@@ -453,7 +455,7 @@ pub(super) fn end_wait_on_host(mut entry: WaitingOnHost, ticket_id: &str, tasks_
 /// the job log.
 fn stop_waiting_thread(entry: &WaitingOnHost, ticket_id: &str, tasks_dir: Option<&std::path::Path>, why: &str) -> Option<String> {
     let (thread, waited, host) = (entry.thread.as_ref()?, &entry.job_id, &entry.hosted.name);
-    match crate::services::t3_thread_api::stop_thread(&T3Cli::routed(), thread, why) {
+    match host_thread_backend().stop_host_thread(thread, why) {
         Ok(()) => Some(format!("Stopped the thread {thread} of the job {waited} that waited for an answer on {host}: {why}.")),
         Err(err) => {
             let note = format!(
@@ -694,8 +696,8 @@ pub(crate) fn place_on_host(
 /// over ssh (DEV-911). Else what is missing for it (DEV-931).
 pub(super) fn host_check(profile: &AgentProfileDetail) -> Result<crate::services::agent_hosts::Check, String> {
     let kind: AgentRunnerKind = profile.runner.parse().map_err(|_| format!("lotar has no runner {}", profile.runner))?;
-    if kind == AgentRunnerKind::T3 {
-        return local_t3().map(crate::services::agent_hosts::Check::T3).ok_or_else(|| "no t3 CLI on this Mac to compare versions with".to_string());
+    if let Some(check) = runner_backend(kind).host_check() {
+        return check;
     }
     let agent = harness_agent(kind).ok_or_else(|| format!("a {} job doesn't run on an agent host", profile.runner))?;
     let table = crate::services::agent_runner::job_agent_table(agent, profile).map_err(|err| format!("no {agent} agent command to run there: {err}"))?;

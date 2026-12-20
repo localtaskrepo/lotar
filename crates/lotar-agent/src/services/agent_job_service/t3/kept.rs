@@ -125,7 +125,7 @@ const JOB_END_BUDGET: Duration = Duration::from_secs(3 * 60);
 /// Settle the kept threads now, asking T3 Code for its threads: as a job ends,
 /// within [`JOB_END_BUDGET`].
 pub(super) fn settle_now(tasks_dir: &Path) {
-    let deadline = Instant::now() + crate::services::t3_thread_api::t3_limit(JOB_END_BUDGET);
+    let deadline = Instant::now() + crate::services::agent_hosts::t3_limit(JOB_END_BUDGET);
     let threads = threads(tasks_dir);
     if threads.is_empty() && !runs_t3(tasks_dir) {
         return;
@@ -258,7 +258,7 @@ fn settle_ticket(tasks_dir: &Path, ticket_id: &str, threads: &[(&Thread, &resume
     let prefix = crate::storage::TaskId::parse(ticket_id).ok().map(|parsed| parsed.project);
     let config = crate::config::resolution::config_for_project(tasks_dir, prefix.as_deref()).ok();
     for &(thread, shown) in threads {
-        let limit = crate::services::t3_thread_api::t3_limit(SETTLE_TIMEOUT);
+        let limit = crate::services::agent_hosts::t3_limit(SETTLE_TIMEOUT);
         let limit = match deadline.map(|deadline| deadline.saturating_duration_since(Instant::now())) {
             Some(left) if left.is_zero() => return false,
             Some(left) => limit.min(left),
@@ -292,7 +292,7 @@ fn settle_ticket(tasks_dir: &Path, ticket_id: &str, threads: &[(&Thread, &resume
 fn settle_ended(tasks_dir: &Path, thread: &Thread) -> Result<(), String> {
     let cli = super::job_t3_cli(tasks_dir, &thread.ticket_id, thread.agent.as_deref())
         .ok_or_else(|| "harnessmux has no t3 agent to reach T3 Code with".to_string())?;
-    crate::services::t3_thread_api::settle_thread(&cli, &thread.thread)
+    super::thread_api::settle_thread(&cli, &thread.thread)
 }
 
 /// The harnessmux record to settle `thread` with: the session that holds it, else one made for it, as a ticket's next

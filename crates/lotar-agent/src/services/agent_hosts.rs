@@ -91,7 +91,7 @@ impl Ssh {
     /// command that hangs there (a wedged T3 Code, a stuck git lock), and the
     /// queue worker or a job's host slot waits on it (DEV-1197).
     pub fn run(&self, script: &str) -> Result<String, String> {
-        self.run_within(script, crate::services::t3_thread_api::t3_limit(SSH_LIMIT))
+        self.run_within(script, t3_limit(SSH_LIMIT))
     }
 
     /// [`Ssh::run`] that stops ssh after `limit`. A host that doesn't answer
@@ -119,11 +119,13 @@ impl Ssh {
 
 /// An ssh local forward to `host:port` on the remote machine, on a free port
 /// here, for as long as it lives.
+#[cfg(feature = "t3")]
 pub(crate) struct Forward {
     pub port: u16,
     child: std::process::Child,
 }
 
+#[cfg(feature = "t3")]
 impl Forward {
     pub fn open(ssh: &Ssh, host: &str, port: u16) -> Result<Self, String> {
         crate::storage::safety::check_no_storage_lock("ssh forward");
@@ -160,6 +162,7 @@ impl Forward {
     }
 }
 
+#[cfg(feature = "t3")]
 impl Drop for Forward {
     fn drop(&mut self) {
         stop_child(&mut self.child);
@@ -200,6 +203,7 @@ pub(crate) fn route_thread(thread: &str, ssh: &Ssh) {
 }
 
 /// The host a thread runs on, if it is one of a host job.
+#[cfg(feature = "t3")]
 pub(crate) fn thread_route(thread: &str) -> Option<Ssh> {
     THREAD_ROUTES.lock().ok()?.get(thread).cloned()
 }
@@ -492,6 +496,16 @@ impl Drop for HostWatch {
     }
 }
 
+/// How long a `t3` CLI call, here or over ssh on an agent host, may take: a
+/// job's end work waits on it (DEV-969).
+pub(crate) const CLI_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// `limit`, or for a test the milliseconds `LOTAR_TEST_T3_LIMIT_MS` sets: the
+/// limits on T3 Code calls a job's end work makes (DEV-969).
+pub(crate) fn t3_limit(limit: Duration) -> Duration {
+    crate::services::agent_env::millis(crate::services::agent_env::TEST_T3_LIMIT_MS, limit)
+}
+
 /// `HH:MM` of `at` in the host's time zone.
 pub(crate) fn host_clock(host: &AgentHostConfig, at: Timestamp) -> String {
     clock(at, &host.time_zone().unwrap_or(TimeZone::UTC))
@@ -511,7 +525,7 @@ impl LocalT3 {
         crate::storage::safety::check_no_storage_lock("t3");
         let mut command = Command::new(&self.program);
         command.args(&self.args).args(args).envs(self.env.iter().map(|(key, value)| (key, value)));
-        let limit = crate::services::t3_thread_api::t3_limit(crate::services::t3_thread_api::CLI_TIMEOUT);
+        let limit = t3_limit(CLI_TIMEOUT);
         let output = crate::utils::git::output_within(&mut command, limit).map_err(|err| match err.kind() {
             std::io::ErrorKind::TimedOut => {
                 format!("`t3 {}` did not finish within {} and was stopped", args.join(" "), crate::services::text::duration_text(limit))
@@ -530,7 +544,8 @@ impl LocalT3 {
 #[derive(Debug, Clone)]
 pub(crate) enum Check {
     /// A T3 Code thread: the host's `t3 --version` is this Mac's and its
-    /// environment is reachable.
+    /// environment is reachable. Only the `t3` runner asks for it.
+    #[cfg_attr(all(not(feature = "t3"), not(test)), expect(dead_code, reason = "only the t3 runner checks a host for a thread"))]
     T3(LocalT3),
     /// A `claude` or `codex` agent over ssh (DEV-911): these programs are
     /// on the host's login PATH.

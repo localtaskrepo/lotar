@@ -257,7 +257,9 @@ impl PendingJob {
         let mut profile = resolve_queued_profile(&config, req, queued).ok()?;
         ensure_profile_trusted(&self.tasks_dir, req).ok()?;
         let t3_default = if avoids_ticket_author(&self.tasks_dir, &self.ticket_id, &profile) {
-            queued.and_then(|entry| entry.t3_default.clone()).or_else(|| t3_default_for_holds(&self.tasks_dir, &profile, &[], true))
+            queued
+                .and_then(|entry| entry.t3_default.clone())
+                .or_else(|| runner_backend_named(&profile.runner).default_model(&self.tasks_dir, &profile, &[], true))
         } else {
             None
         };
@@ -330,5 +332,5 @@ pub(in crate::services) struct QueueRoute {
     /// The usage fallback entries that can't take the job while its own
     /// provider is held or full, each with why (DEV-1085).
     pub skipped: Vec<String>,
-    pub t3_default: Option<crate::services::t3_thread_api::ModelSelection>,
+    pub t3_default: Option<ModelSelection>,
 }

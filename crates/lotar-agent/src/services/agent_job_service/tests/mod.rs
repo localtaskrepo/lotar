@@ -96,9 +96,10 @@ fn sweep_leftovers_stops_what_a_runner_left_but_spares_sccache() {
 
 /// DEV-1021: an agent command with arguments (`env t3`) keeps them
 /// before the subcommand when lotar reads a thread.
-#[cfg(unix)]
+#[cfg(all(unix, feature = "t3"))]
 #[test]
 fn thread_show_runs_the_t3_command_with_its_arguments() {
+    use super::t3::{t3_thread_show, thread_api::T3Cli};
     let dir = tempfile::tempdir().unwrap();
     let t3 = dir.path().join("t3.sh");
     fs::write(&t3, "[ \"$1 $2 $3\" = 'thread show mcp:abc' ] || exit 1\necho '{\"thread\":{\"status\":\"running\"}}'\n").unwrap();

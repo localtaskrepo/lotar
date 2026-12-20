@@ -474,7 +474,7 @@ pub struct AgentQueueEntry {
     #[serde(skip)]
     pub(crate) fallback_why: Option<String>,
     #[serde(skip)]
-    pub(crate) t3_default: Option<super::t3_thread_api::ModelSelection>,
+    pub(crate) t3_default: Option<super::agent_job_service::ModelSelection>,
     /// When the entry's ticket was created: a ticket deleted and re-created
     /// under the same ID is another ticket, whose entry this is not (DEV-843).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2241,7 +2241,7 @@ fn is_ticket_busy(err: &LoTaRError) -> bool {
 /// thread holds it, once per entry and thread: the queue tries the entry
 /// again every few hundred milliseconds (DEV-600).
 fn say_why_entry_waits(tasks_dir: &Path, entry: &mut AgentQueueEntry) {
-    let Some(hold) = crate::services::agent_job_service::recent_t3_thread_hold(&entry.ticket_id) else {
+    let Some(hold) = crate::services::agent_job_service::recent_thread_hold(&entry.ticket_id) else {
         return;
     };
     if entry.held_by.as_deref() == Some(hold.thread.as_str()) {
@@ -2660,7 +2660,7 @@ fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQ
             // Code answered recently (DEV-600): once that answer is old, the
             // entry is tried again and T3 Code asked.
             if busy.iter().any(|ticket| crate::storage::identity::aliases_match(ticket, &entry.ticket_id))
-                || crate::services::agent_job_service::recent_t3_thread_hold(&entry.ticket_id).is_some()
+                || crate::services::agent_job_service::recent_thread_hold(&entry.ticket_id).is_some()
             {
                 keep.push(entry);
                 continue;

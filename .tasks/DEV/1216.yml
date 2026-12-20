@@ -1,11 +1,10 @@
 title: 'Refactor 13: split the oversized Rust modules outside the agent crate'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:27:06.480165+00:00
-modified: 2026-12-20T09:51:38.606534+00:00
+modified: 2026-12-20T09:52:15.455662+00:00
 relationships:
   depends_on:
   - DEV-1206
@@ -23,6 +22,7 @@ relationships:
   - DEV-1480
   - DEV-1219
   - DEV-1209
+  - DEV-1410
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:26.387753+00:00
@@ -268,6 +268,16 @@ comments:
       result: passed
       reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/50608551026 on 1a4c0c03b
   job: job-20261220T091140.723Z-8
+- date: 2026-12-20T09:52:08.419870+00:00
+  author: automation
+  text: DEV-1216 is on main (`@localtaskrepo/lotar` at `dde4994de`, `step lotar` at `ac07690c0`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: dde4994de5f52193a162395f5d4311f55a0a1f0d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f5a19a582b7d30ed476c4e0dd034091ffd6e58997a63be00137e75b12de79d3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae77d3c417e02da715d8f749b775f2c10685c27a07e71c5876dc59c1f6ea3a2de
@@ -276,6 +286,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade239b71e24d3e28e19b88a1260454d9b74ce2b32dd14e9dc6527e31ec4ac59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7e46c88f02146b583faa3eddca06c4710a9cb1e9fae327127250070dee14049
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad45979a90bac3ce636bf85b16a9ab5928924c78df294c86c2a35cede06fd1931
+releases:
+- 21
 description: |-
   Step 13 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 4 (DEV-1206); the `api_types.rs` bullet after step 7 (DEV-1210). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489. Each bullet can be its own commit.
 
@@ -303,7 +315,6 @@ description: |-
 tags:
 - backend
 - spare
-- live-pending
 history:
 - at: 2026-12-08T16:29:26.875075+00:00
   actor: claude
@@ -571,4 +582,37 @@ history:
   - field: tags
     old: backend, spare
     new: backend, spare, live-pending
+- at: 2026-12-20T09:52:07.702473+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T09:52:08.565783+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T09:52:09.043929+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-20T09:52:10.245480+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T09:52:15.063555+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T09:52:15.455662+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
+    new: backend, spare
 fix_provider: claude

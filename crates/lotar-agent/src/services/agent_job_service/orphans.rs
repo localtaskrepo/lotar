@@ -364,11 +364,9 @@ pub(super) fn finished_job_worktree(tasks_dir: &std::path::Path, path: &std::pat
     // Each `t3` job's thread on the T3 Code server its job's profile ran it
     // on; another runner's session is no T3 Code thread, and its profile's
     // command no `t3`.
-    !jobs.iter().filter(|job| job.header.runner == AgentRunnerKind::T3.as_str()).any(|job| {
+    !jobs.iter().any(|job| {
         job.status.as_ref().and_then(|status| status.agent_session.as_deref()).is_some_and(|thread| {
-            job_t3_cli(tasks_dir, &job.header.ticket_id, job.header.agent_profile.as_deref())
-                .and_then(|cli| t3_thread_show(&cli, thread))
-                .is_some_and(|shown| t3_thread_busy(&shown))
+            runner_backend_named(&job.header.runner).thread_busy(tasks_dir, &job.header.ticket_id, job.header.agent_profile.as_deref(), thread)
         })
     })
 }
@@ -650,7 +648,7 @@ pub(super) fn resume_session_to_end(
     // (DEV-931): its session file is there, not here. A t3 thread runs in
     // the host's T3 Code; the job attaches its worktree first, so its
     // commits come back also when the thread can't be resumed (DEV-998).
-    let headless = runner_kind != AgentRunnerKind::T3;
+    let headless = !runner_backend(runner_kind).runs_on();
     let mut on_host = resumed_on_host(job_id, ticket_id, host, tasks_dir, config, !headless, name);
     // A job whose work is on a host goes on only with that work attached,
     // so its commits come back at its end: never here without it (DEV-998).
@@ -688,7 +686,7 @@ pub(super) fn resume_session_to_end(
             // A t3 thread may still run in T3 Code, unless its host cut it
             // off (DEV-998) and it stopped there: a new session would start a
             // second thread beside it (DEV-738), and its worktree stays.
-            let mut thread_may_run = runner_kind == AgentRunnerKind::T3;
+            let mut thread_may_run = runner_backend(runner_kind).runs_on();
             // What it did there comes back first, so the next run starts from it.
             let mut recovered = host.is_none();
             if let Some(mut hosted) = on_host.take() {
@@ -744,7 +742,7 @@ pub(super) fn resume_session_to_end(
     }
     let prompt = "The process that ran this job stopped before your turn ended. Continue the work from where you stopped, and finish it.";
     // harnessmux's t3 agent follows the thread's run instead of sending the prompt, as that run may still go on (DEV-510).
-    let note = if runner_kind == AgentRunnerKind::T3 {
+    let note = if runner_backend(runner_kind).runs_on() {
         format!("Resumed the session {name}; the job ends with its T3 Code thread's run.")
     } else {
         format!("Resumed the session {name}; asked the agent to continue.")
@@ -826,7 +824,7 @@ pub(super) fn stop_host_thread(job_id: &str, tasks_dir: &std::path::Path, sessio
     let thread = host_thread(session, &hosted.ssh).ok_or_else(|| format!("Its thread on {} isn't known, so it may still run there", hosted.name))?;
     let started = std::time::Instant::now();
     loop {
-        match crate::services::t3_thread_api::stop_thread(&T3Cli::routed(), &thread, "lotar's job runs again") {
+        match host_thread_backend().stop_host_thread(&thread, "lotar's job runs again") {
             Ok(_) => break,
             Err(err) if started.elapsed() >= THREAD_STOP_FOR || wait_cancelled(job_id, tasks_dir) => {
                 return Err(format!("Its thread {thread} on {} didn't stop, so it may still run there: {err}", hosted.name));

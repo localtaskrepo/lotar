@@ -711,8 +711,10 @@ fn a_job_launches_with_the_host_definition_that_admitted_it() {
 #[cfg(unix)]
 /// DEV-1197: `t3 thread show` that hangs, on a host or here, ends at its
 /// limit: the queue worker and a job's start and end wait on it.
+#[cfg(feature = "t3")]
 #[test]
 fn a_hung_t3_thread_show_ends_at_its_limit() {
+    use super::t3::{t3_thread_show, thread_api::T3Cli};
     use std::os::unix::fs::PermissionsExt;
 
     let dir = tempfile::tempdir().unwrap();
@@ -887,8 +889,10 @@ fn a_taken_over_merge_job_keeps_its_starting_assignee() {
 }
 
 /// DEV-710: a t3 job whose thread can't be settled says why in its log instead of ending silently.
+#[cfg(feature = "t3")]
 #[test]
 fn a_t3_job_that_cannot_settle_its_thread_says_why() {
+    use super::t3::settle_t3_thread;
     let dir = tempdir().unwrap();
     let config = ResolvedConfig::from_global(GlobalConfig::default());
     let notes = |id: &str, session: Option<&str>| {

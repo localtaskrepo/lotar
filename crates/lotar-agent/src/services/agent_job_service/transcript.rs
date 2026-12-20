@@ -9,7 +9,7 @@
 //! entries shaped like the job log's: a tool call's events one entry, a run of
 //! thinking one entry, the session's raw agent messages dropped.
 
-use super::{AgentJobService, t3_state, tools};
+use super::{AgentJobService, tools};
 use crate::api_types::{AgentJobEvent, AgentJobTranscript, AgentJobTranscriptRef};
 use crate::utils::time;
 use harnessmux::EventBody;
@@ -77,7 +77,7 @@ struct Pointer {
 fn pointer(events: &[AgentJobEvent]) -> Option<Pointer> {
     let references: Vec<&AgentJobTranscriptRef> =
         events.iter().filter_map(|event| event.transcript.as_ref()).filter(|reference| reference.source == "harnessmux").collect();
-    let recorded_link = || t3_state::recorded_thread(events).and_then(|(_, link)| link);
+    let recorded_link = || recorded_thread(events).and_then(|(_, link)| link);
     if let Some(last) = references.last() {
         return Some(Pointer {
             session: last.session.clone(),
@@ -355,6 +355,22 @@ impl Builder {
             .filter(|entry| entry.tool.is_some() || entry.plan.is_some() || entry.message.as_deref().is_some_and(|text| !text.trim().is_empty()))
             .collect()
     }
+}
+
+/// The thread and link of the job's last session start in its log:
+/// `<agent> session <how>, <thread>[: <link>]`.
+pub(super) fn recorded_thread(events: &[AgentJobEvent]) -> Option<(String, Option<String>)> {
+    events.iter().rev().filter(|event| event.kind == "agent_job_init").find_map(|event| {
+        let message = event.message.as_deref()?;
+        let (_, rest) = message.split_once(" session ")?;
+        let (_, named) = rest.split_once(", ")?;
+        let (thread, link) = match named.split_once(": ") {
+            Some((thread, link)) if link.starts_with("http") => (thread, Some(link.trim().to_string())),
+            _ => (named, None),
+        };
+        let thread = thread.trim();
+        (!thread.is_empty() && !thread.contains(' ')).then(|| (thread.to_string(), link))
+    })
 }
 
 #[cfg(test)]

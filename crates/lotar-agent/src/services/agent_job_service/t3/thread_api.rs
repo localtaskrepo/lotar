@@ -26,6 +26,8 @@ use std::process::{Command, Stdio};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+use super::super::runner_backend::ModelSelection;
+use crate::services::agent_hosts::{CLI_TIMEOUT, t3_limit};
 use tungstenite::client::IntoClientRequest;
 use tungstenite::{Message, http::HeaderValue};
 
@@ -198,37 +200,6 @@ pub(crate) fn list_threads(cli: &T3Cli, project: &Path) -> Result<Vec<serde_json
     let snapshot = shell_snapshot(socket)?;
     let environment = std::fs::read_to_string(home.join("userdata").join("environment-id")).ok().map(|id| id.trim().to_string()).filter(|id| !id.is_empty());
     project_threads(&snapshot, project, environment.as_deref())
-}
-
-#[derive(Debug, Clone, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ModelSelection {
-    pub instance_id: String,
-    pub model: String,
-    #[serde(default)]
-    options: Vec<ModelOption>,
-}
-
-#[derive(Debug, Clone, serde::Deserialize)]
-struct ModelOption {
-    id: String,
-    value: serde_json::Value,
-}
-
-impl ModelSelection {
-    pub(super) fn apply(&self, profile: &mut crate::config::types::AgentProfileDetail) {
-        profile.provider = Some(self.instance_id.clone());
-        // A model the job names, a run's resolved `--model` too, stays (DEV-1368).
-        profile.model.get_or_insert_with(|| self.model.clone());
-        for option in &self.options {
-            let value = match &option.value {
-                serde_json::Value::String(value) => value.clone(),
-                serde_json::Value::Bool(value) => value.to_string(),
-                _ => continue,
-            };
-            profile.options.entry(option.id.clone()).or_insert(value);
-        }
-    }
 }
 
 /// The model T3 Code inherits for new threads in this project; `t3` runs there.
@@ -431,16 +402,6 @@ fn hosted_segment(id: &str) -> String {
 /// Revoke the session; it expires within two minutes if this fails.
 fn revoke_session(cli: &T3Cli, session_id: &str) {
     let _ = t3(cli, &["auth", "session", "revoke", session_id]);
-}
-
-/// How long a `t3` CLI call, here or over ssh on an agent host, may take: a
-/// job's end work waits on it (DEV-969).
-pub(crate) const CLI_TIMEOUT: Duration = Duration::from_secs(60);
-
-/// `limit`, or for a test the milliseconds `LOTAR_TEST_T3_LIMIT_MS` sets: the
-/// limits on T3 Code calls a job's end work makes (DEV-969).
-pub(crate) fn t3_limit(limit: Duration) -> Duration {
-    crate::services::agent_env::millis(crate::services::agent_env::TEST_T3_LIMIT_MS, limit)
 }
 
 fn t3(cli: &T3Cli, args: &[&str]) -> Result<Vec<u8>, String> {

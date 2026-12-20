@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:26:14.154211+00:00
-modified: 2026-12-20T09:09:36.398311+00:00
+modified: 2026-12-20T09:51:51.860942+00:00
 relationships:
   depends_on:
   - DEV-1210
@@ -163,6 +163,44 @@ comments:
     - **No overlap with main:** `git log HEAD..main -- crates/lotar-core/src/config` is empty. The working tree is clean, and the checks changed no files.
     - **Findings:** none. No tickets filed.
   job: job-20261220T090830.900Z-6
+- date: 2026-12-20T09:51:50.982752+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1211` is in `main`.
+
+    - Rebased `agent/DEV-1211` onto `main` (`6f639f4b6465`): `a2048529c817`
+    - Waited 31 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `a2048529c817`: https://github.com/localtaskrepo/lotar/actions/runs/50605822866
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1211` onto `main` (`dde4994de5f5`): `3d5eb1f9f90e`
+    - The CI run passed on `a2048529c817`, and the rebase onto `main` was clean: `3d5eb1f9f90e` landed without a new run
+    - Fast-forwarded `main` to `3d5eb1f9f90e`
+    - Amended the pending `.tasks` changes into the merged commit: `ac07690c00bb`
+    - Pushed 6 commits to `origin/main`
+  report:
+    commits:
+    - hash: d6e6c6f31
+      what: 'DEV-1483 Queue stall: a hub sums the global max_parallel_jobs once per folder, so a full queue can count as stalled'
+    - hash: 76488b2d2
+      what: 'DEV-1484 Queue stall: a stall clock from before a server stop counts the downtime, so the first look after a restart can fire at once'
+    - hash: d7f3d76ae
+      what: 'DEV-1485 Agents page: the Hosts card''s gate readings go stale on an idle page'
+    - hash: 82932718b
+      what: 'DEV-1216 Refactor 13: split the oversized Rust modules outside the agent crate'
+    - hash: dde4994de
+      what: 'DEV-1216 Refactor 13: split the oversized Rust modules outside the agent crate'
+    - hash: ac07690c0
+      what: 'DEV-1211 Refactor 8: config fields driven by one table instead of about 40 hand edits in 7 files per field'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50605822866, on `a2048529c817` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50605822866, on `a2048529c817` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50605822866, on `a2048529c817` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08c9292778d44bbc7fa1843396c5c00368406fffb41785468082679f050be2af
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bd51bf85b7e6239a60a61adcdd5b1ca5b83254a9fd97b8d17bed527183484d4
@@ -181,7 +219,7 @@ description: |-
 tags:
 - backend
 - spare
-- review-returned
+- live-pending
 history:
 - at: 2026-12-08T16:28:54.219329+00:00
   actor: claude
@@ -392,4 +430,10 @@ history:
   - field: tags
     old: backend, spare, review-returned, review-passed
     new: backend, spare, review-returned
+- at: 2026-12-20T09:51:51.860942+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare, review-returned
+    new: backend, spare, live-pending
 fix_provider: claude

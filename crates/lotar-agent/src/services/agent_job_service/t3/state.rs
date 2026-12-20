@@ -16,7 +16,8 @@
 //! came after its last change. A thread it shows past the run (waiting on
 //! background work, a newer run) keeps its own state.
 
-use super::{AgentJobService, job_t3_cli, saved_job, t3_thread_waits};
+use super::super::transcript::recorded_thread;
+use super::{AgentJobService, MILESTONE, job_t3_cli, saved_job, t3_thread_waits};
 use crate::api_types::{AgentJobEvent, AgentJobT3Thread};
 use crate::config::types::AgentRunnerKind;
 use std::collections::HashMap;
@@ -176,34 +177,6 @@ fn unavailable(thread: Option<String>, link: Option<String>, reason: &str) -> Ag
     }
 }
 
-/// The thread and link of the job's last session start in its log:
-/// `<agent> session <how>, <thread>[: <link>]`.
-pub(super) fn recorded_thread(events: &[AgentJobEvent]) -> Option<(String, Option<String>)> {
-    events.iter().rev().filter(|event| event.kind == "agent_job_init").find_map(|event| {
-        let message = event.message.as_deref()?;
-        let (_, rest) = message.split_once(" session ")?;
-        let (_, named) = rest.split_once(", ")?;
-        let (thread, link) = match named.split_once(": ") {
-            Some((thread, link)) if link.starts_with("http") => (thread, Some(link.trim().to_string())),
-            _ => (named, None),
-        };
-        let thread = thread.trim();
-        (!thread.is_empty() && !thread.contains(' ')).then(|| (thread.to_string(), link))
-    })
-}
-
-/// How a milestone starts in the job log.
-const MILESTONE: &str = "T3 Code milestone ";
-
-/// The log line of a milestone: `T3 Code milestone <name>: run <run>, outcome <outcome>, request <request>, kind <kind>`.
-pub(super) fn milestone_message(name: &str, run: Option<&str>, outcome: Option<&str>, request: Option<&str>, kind: Option<&str>) -> String {
-    let details = [("run", run), ("outcome", outcome), ("request", request), ("kind", kind)]
-        .into_iter()
-        .filter_map(|(label, value)| value.map(|value| format!("{label} {value}")))
-        .collect::<Vec<_>>();
-    if details.is_empty() { format!("{MILESTONE}{name}") } else { format!("{MILESTONE}{name}: {}", details.join(", ")) }
-}
-
 /// The thread's state from a milestone, its run and the run's outcome, and when it came.
 #[derive(Debug, PartialEq)]
 struct Milestone {
@@ -285,6 +258,7 @@ fn first_error_line(stderr: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::agent_job_service::milestone_message;
 
     fn init(message: &str) -> AgentJobEvent {
         AgentJobEvent { kind: "agent_job_init".to_string(), message: Some(message.to_string()), ..AgentJobEvent::default() }
