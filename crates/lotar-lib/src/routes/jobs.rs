@@ -569,7 +569,6 @@ impl JobQuery {
     }
 }
 
-/// The provider of a job for the filter: the one its usage names, else its runner.
 /// A `t3` job's T3 Code thread and its state now; `None` for an unknown job.
 #[cfg(feature = "t3")]
 fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<Result<crate::api_types::AgentJobT3Thread, String>> {
@@ -583,6 +582,7 @@ fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<Result<crate::api_types::A
         .map(|_| Err("this lotar was built without cargo feature `t3`, so it runs no T3 Code threads".to_string()))
 }
 
+/// The provider of a job for the filter: the one its usage names, else its runner.
 fn job_provider(job: &AgentJob) -> String {
     job.usage.as_ref().and_then(|usage| usage.provider.clone()).unwrap_or_else(|| job.runner.clone()).to_ascii_lowercase()
 }

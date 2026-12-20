@@ -1,11 +1,10 @@
 title: 'Refactor 10c: the T3 Code runner as crate lotar-agent-t3'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T13:49:41.977866+00:00
-modified: 2026-12-20T16:42:56.294440+00:00
+modified: 2026-12-20T17:07:33.140350+00:00
 relationships:
   depends_on:
   - DEV-1505
@@ -18,6 +17,8 @@ relationships:
   - DEV-1498
   - DEV-1512
   - DEV-1517
+  - DEV-1506
+  - DEV-1410
   parent: DEV-1489
 comments:
 - date: 2026-12-20T14:36:05.864334+00:00
@@ -204,12 +205,49 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50650528460'
     next: The merge agent takes over in a new session
+- date: 2026-12-20T16:57:52.552954+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `aa8ebd321` on `main`.
+
+    - Rebase onto `b8fbf2963` (DEV-1506) conflicted in `crates/lotar-agent-t3/src/lib.rs` and `crates/lotar-lib/src/lib.rs`. Both sides kept: main's `config.agent()` accessor and `AgentConfigExt` import / `config` re-export, the branch's crate move, `pub(crate)` and `install_hooks` wrapper.
+    - `cargo check --workspace --all-targets` clean after the resolution; `rustfmt` on both files.
+    - CI on the rebased `d1f0f163a` passed all jobs (lint, Rust, UI unit, smoke): https://github.com/localtaskrepo/lotar/actions/runs/50652049009; `merge/DEV-1516` deleted.
+    - `.tasks` changes in the main checkout amended into the commit. No rules or config changed: no `lotar trust` needed.
+    - Follow-up already tracked: DEV-1517.
+  report:
+    commits:
+    - hash: aa8ebd321
+      what: DEV-1516 Refactor 10c, rebased onto DEV-1506
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50652049009 on d1f0f163a
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50652049009 on d1f0f163a
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50652049009 on d1f0f163a
+  job: job-20261220T162909.803Z-10
+- date: 2026-12-20T17:07:23.496010+00:00
+  author: automation
+  text: DEV-1516 is on main (`@localtaskrepo/lotar` at `aa8ebd321`, `step lotar` at `aa8ebd321`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: aa8ebd321e45fb66db1e35dc33e8395d82f78c04
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9c26644db99f90a491cdef35702c98ee7365a03b333f4bb377f2b120b9283a8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add4689744cfdad3e523d8a2f6b501064e1c8929f35f3fe3e1c205e0e8ab2e356
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2098638e65e9bd433d9e02a92cc4808c8abcf4afe7a27db8f3521df4959b2062
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdcacb221014fc51063b802ab88f855c7b64545acc6882dc62e0f538d48ec3f1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9252124bdda9452d565e407a570d4755479c5c5a8cbcfe937e8ccff0dabf3109
+releases:
+- 21
 description: |-
   The crate cut of step 10 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1505 as DEV-1512 was split from DEV-1498.
 
@@ -233,7 +271,6 @@ tags:
 - backend
 - agent
 - spare
-- review-returned
 history:
 - at: 2026-12-20T13:49:42.718175+00:00
   actor: claude
@@ -356,4 +393,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9252124bdda9452d565e407a570d4755479c5c5a8cbcfe937e8ccff0dabf3109
+- at: 2026-12-20T16:57:52.889130+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1506"]}'
+- at: 2026-12-20T16:58:07.887341+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, review-returned
+    new: backend, agent, spare, live-pending
+- at: 2026-12-20T17:07:22.740117+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T17:07:23.650441+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T17:07:24.286721+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-pending
+    new: backend, agent, spare, live-closing
+- at: 2026-12-20T17:07:25.506855+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T17:07:32.614065+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T17:07:33.140350+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-closing
+    new: backend, agent, spare
 fix_provider: claude
