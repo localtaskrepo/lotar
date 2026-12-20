@@ -1,11 +1,11 @@
 title: 'Refactor 9b: check lock behind a CheckGate trait, the machine modules compiled only with feature machine, local-machine wording'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-20T06:41:48.503734+00:00
-modified: 2026-12-20T08:27:42.430005+00:00
+modified: 2026-12-20T09:57:23.876287+00:00
 relationships:
   depends_on:
   - DEV-1212
@@ -17,6 +17,8 @@ relationships:
   - DEV-1499
   - DEV-1505
   parent: DEV-1489
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79b30213e5dfb56d2f4a0b5cb20b29bf08d994be898148cc69f27675195f49f6
 description: |-
   The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1212 so each step stays reviewable. Runs after DEV-1212 and step 10 (DEV-1213, which touches the same host and runner files), before step 11 (DEV-1214).
 
@@ -46,3 +48,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1505"]}'
+- at: 2026-12-20T09:57:22.848447+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T09:57:23.876287+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79b30213e5dfb56d2f4a0b5cb20b29bf08d994be898148cc69f27675195f49f6

@@ -1,11 +1,11 @@
 title: 'Refactor 8b: config set, validate and clear driven by one field table instead of three hand-written matches'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-20T09:01:03.748367+00:00
-modified: 2026-12-20T09:01:14.105703+00:00
+modified: 2026-12-20T09:58:33.021295+00:00
 relationships:
   depends_on:
   - DEV-1211
@@ -16,6 +16,8 @@ relationships:
   related:
   - DEV-1211
   parent: DEV-1489
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96009a0acf925d589b4f819bc7db7fea7af5eac859784c65f00dc5e525c8c7dc
 description: |-
   The rest of step 8 (DEV-1211) of the refactor plan in `docs/research/architecture-review.md`. DEV-1211 put the three layer merges in `crates/lotar-core/src/config/resolution.rs` on one rule table (`take_fields!`, `merge_global_layer!`) with a golden test over every field (`config/merge_golden_tests.rs`). The `config set` path still spells each field out.
 
@@ -46,3 +48,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1218"]}'
+- at: 2026-12-20T09:58:32.034474+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T09:58:33.021295+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96009a0acf925d589b4f819bc7db7fea7af5eac859784c65f00dc5e525c8c7dc

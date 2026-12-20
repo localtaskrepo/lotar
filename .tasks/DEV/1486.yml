@@ -1,19 +1,84 @@
 title: 'Agents page: a failed /api/status read keeps a stale Needs attention card'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-20T01:28:20.687227+00:00
-modified: 2026-12-20T09:51:58.310080+00:00
+modified: 2026-12-20T10:05:16.119713+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1478
   related:
   - DEV-1478
+  - DEV-1213
+comments:
+- date: 2026-12-20T09:59:44.875299+00:00
+  author: claude
+  text: |-
+    A failed `/api/status` read now clears the Needs attention card, as DEV-1478 asked; the rest of the page is unchanged.
+
+    - `view/pages/AgentJobs.vue`: a `statusFailed` flag, set by any failed read (including the silent 15 s poll) and cleared by the next good one; `odd` is empty while it is set. Last 24 hours and Hosts keep their last readings, as before.
+    - `view/__tests__/AgentJobs.spec.ts`: a read that lists 2 entries, then a failed poll read (card gone, no page error, Running now still there), then a good read (card back).
+    - `docs/help/agent.md` (Web UI): the card is left out after a failed read until a later read lists entries again.
+    - Screenshots attached: `agents-<before|after>-<light|dark>-<1920|1440|390>` (12), each taken after a failed read. Before shows the stale card; after shows none. At 390 px the page does not scroll sideways.
+    - Overlap with main: `c7cb4e76f` (DEV-1213) touched these files; `git merge-tree` shows no conflict.
+  report:
+    commits:
+    - hash: 75208e4d4
+      what: a failed /api/status read clears Needs attention; test and help updated
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: vitest view/__tests__/AgentJobs.spec.ts
+      result: passed
+      reason: 64 tests; the new one fails on main's AgentJobs.vue
+    - command: npm run test:changed
+      result: passed
+      reason: 7 files, 32 tests
+    - command: browser check
+      result: passed
+      reason: Playwright on a seeded workspace, /api/status lists 2 entries then returns 500; before the card stays, after it is gone
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+  job: job-20261220T095151.709Z-361
+- date: 2026-12-20T10:00:02.512849+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T095958.234Z-369
+- date: 2026-12-20T10:05:05.052965+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `75208e4d4` (only commit on `agent/DEV-1486` over `main` `c7cb4e76f`): `view/pages/AgentJobs.vue` adds `statusFailed` (set by any failed read, current request only; cleared by the next good read), `odd` empty while set. Last 24 hours and Hosts keep their readings. Matches DEV-1478's "a failed `/api/status` read leaves the card out".
+    - Done when: all three met (code, spec test for a failed read after one with entries, `docs/help/agent.md` Web UI line).
+    - Test fails before the fix: in a detached scratch copy with main's `AgentJobs.vue`, the new spec fails (1 failed, 63 passed); with the fix 64/64 pass.
+    - Reran: `npm run lint` passed, `vitest --config view/vitest.config.ts view/__tests__/AgentJobs.spec.ts` 64 passed, `npm run test:changed` 7 files / 32 tests passed. `node ~/Development/standards/scripts/worktree.ts create` ran fine.
+    - UI: read the fix agent's 12 screenshots (before shows the stale card, after none). Took my own after shots (light/dark × 1920/1440/390) with this branch's UI on a scratch workspace, `/api/status` listing 2 entries and then failing: the card goes away after the 15 s poll, no page error, no sideways scroll at 390 px. Usage showed "Route not found" only because the installed `lotar` server is older than this UI; that has nothing to do with this change.
+    - Nothing else in the diff, no stray files, no owner decisions touched. No minor findings filed.
+  job: job-20261220T100003.558Z-370
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9de675e8c4e20e04229c770b3ec8f1c354e7296ea6cbcd35406603ce6e5ec51f
+- attachment: agents-after-dark-1440.083e96750cc9323dd950ea0a374d6068.png
+- attachment: agents-after-dark-1920.26c433efc09df8c6224c8457b64ebf95.png
+- attachment: agents-after-dark-390.45cde36a744e3fde6390e2dcfa079097.png
+- attachment: agents-after-light-1440.8add748c561f51b546b647452ce1e566.png
+- attachment: agents-after-light-1920.a9e6c089976603ccf8d60341d523ffd9.png
+- attachment: agents-after-light-390.ad82e7db35be5fb069e0f48a41845d22.png
+- attachment: agents-before-dark-1440.5ffcec9718d68717692445f4df4b61d4.png
+- attachment: agents-before-dark-1920.fe7131f3f1ae663e1baee3ef74ee4bad.png
+- attachment: agents-before-dark-390.4047b53c0872773523e31e1858b19b4e.png
+- attachment: agents-before-light-1440.9c0c74b166483f5db564e6a37be4ca1b.png
+- attachment: agents-before-light-1920.f36839a6ee96d85f4838e8cd3505bb08.png
+- attachment: agents-before-light-390.130407e16affa5ed01e355495b334c84.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa85beac0c0c4a8f1cdcf03712bc21db5e1af908c36ca8fbc7f33b190a6c7ee21
 description: |-
   Found in the DEV-1478 review. DEV-1478's Done when says a failed `/api/status` read leaves the Needs attention card out; `refreshOdd` in `view/pages/AgentJobs.vue` (around line 888) keeps the last list on an error instead, and `docs/help/agent.md` (Web UI) documents that. Only reachable after an earlier read succeeded.
 
@@ -73,3 +138,107 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9de675e8c4e20e04229c770b3ec8f1c354e7296ea6cbcd35406603ce6e5ec51f
+- at: 2026-12-20T09:59:35.941672+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.083e96750cc9323dd950ea0a374d6068.png
+- at: 2026-12-20T09:59:36.050491+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.26c433efc09df8c6224c8457b64ebf95.png
+- at: 2026-12-20T09:59:36.150482+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.45cde36a744e3fde6390e2dcfa079097.png
+- at: 2026-12-20T09:59:36.250354+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.8add748c561f51b546b647452ce1e566.png
+- at: 2026-12-20T09:59:36.353459+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.a9e6c089976603ccf8d60341d523ffd9.png
+- at: 2026-12-20T09:59:36.453481+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.ad82e7db35be5fb069e0f48a41845d22.png
+- at: 2026-12-20T09:59:36.555710+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.5ffcec9718d68717692445f4df4b61d4.png
+- at: 2026-12-20T09:59:36.656377+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.fe7131f3f1ae663e1baee3ef74ee4bad.png
+- at: 2026-12-20T09:59:36.761990+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.4047b53c0872773523e31e1858b19b4e.png
+- at: 2026-12-20T09:59:36.860541+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.9c0c74b166483f5db564e6a37be4ca1b.png
+- at: 2026-12-20T09:59:36.960555+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.f36839a6ee96d85f4838e8cd3505bb08.png
+- at: 2026-12-20T09:59:37.060314+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.130407e16affa5ed01e355495b334c84.png
+- at: 2026-12-20T09:59:45.024839+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1213"]}'
+- at: 2026-12-20T09:59:58.062216+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T10:00:03.377463+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T10:00:10.815913+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa85beac0c0c4a8f1cdcf03712bc21db5e1af908c36ca8fbc7f33b190a6c7ee21
+- at: 2026-12-20T10:05:05.666121+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, review-passed
+- at: 2026-12-20T10:05:16.119713+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, spare, review-passed
+    new: ui, agent, spare
+fix_provider: claude

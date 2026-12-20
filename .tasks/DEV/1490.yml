@@ -1,16 +1,51 @@
 title: architecture-review.md still says the refactor steps wait for the owner's go-ahead
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T02:14:53.080619+00:00
-modified: 2026-12-20T02:14:58.542454+00:00
+modified: 2026-12-20T09:55:35.180822+00:00
 effort: 1.28pt
 relationships:
   related:
   - DEV-1489
   - DEV-1174
   - DEV-1191
+comments:
+- date: 2026-12-20T09:55:18.521214+00:00
+  author: claude
+  text: |-
+    architecture-review.md now says the refactor steps are approved and run under epic DEV-1489.
+
+    - `docs/research/architecture-review.md` "Refactor plan, in order": replaced the "wait for the owner's go-ahead (tag `proposal`)" line with the 2026-12-08/09 approval (quoted), epic DEV-1489 with depends-on links, step 1 (DEV-1191) Done
+    - No status column: status points to `lotar list parent:DEV-1489` (statuses change daily)
+    - Notes that step 1 split `agent_job_service.rs` and later steps moved code, so cited file sizes and line numbers are from `f4e799fb7`
+    - No overlap with main on this file
+  report:
+    commits:
+    - hash: d39b83fab
+      what: plan section says approved 2026-12-08/09, epic DEV-1489, step 1 Done
+    checks:
+    - command: npx prettier --check docs/research/architecture-review.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs-only change
+    - command: git merge-tree main HEAD
+      result: passed
+      reason: no overlap
+    next: Diff check, then merge
+  job: job-20261220T095446.043Z-365
+- date: 2026-12-20T09:55:34.028489+00:00
+  author: automation
+  text: |-
+    Review: passed by the docs-only check, no review agent (STD-707): the merge's checks are the gate
+
+    - `docs/research/architecture-review.md`
+  job: job-20261220T095531.564Z-367
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2693d072b988a0bf83471a55c0be17cfb6ffad3f0862352ce53c44d2f695c8c2
 description: |-
   `docs/research/architecture-review.md` still says the refactor steps wait for the owner's go-ahead (tag `proposal`). The owner approved all of them on 2026-12-08/09 ("later: start after the earlier steps"), and on 2026-12-19 the series was set up as epic DEV-1489 with depends-on links.
 
@@ -23,6 +58,8 @@ description: |-
   - [ ] The doc no longer says the steps wait for approval and names epic DEV-1489.
 tags:
 - docs
+- spare
+- small-diff
 history:
 - at: 2026-12-20T02:14:55.585803+00:00
   actor: claude
@@ -40,3 +77,59 @@ history:
   - field: tags
     old: ''
     new: docs
+- at: 2026-12-20T09:54:45.575822+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs
+    new: docs, spare
+- at: 2026-12-20T09:54:45.698655+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T09:54:52.504479+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T09:54:53.782899+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2693d072b988a0bf83471a55c0be17cfb6ffad3f0862352ce53c44d2f695c8c2
+- at: 2026-12-20T09:55:18.326121+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs, spare
+    new: docs, spare, small-diff, docs-only
+- at: 2026-12-20T09:55:31.378376+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-docs'
+- at: 2026-12-20T09:55:34.561180+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, docs-only
+    new: docs, spare, small-diff, docs-only, review-passed
+- at: 2026-12-20T09:55:35.180822+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-docs'
+    new: '@merge'
+  - field: tags
+    old: docs, spare, small-diff, docs-only, review-passed
+    new: docs, spare, small-diff
+fix_provider: claude

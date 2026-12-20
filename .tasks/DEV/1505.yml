@@ -1,10 +1,10 @@
 title: 'Refactor 10b: the T3 Code runner as crate lotar-agent-t3, and the T3 paths left in shared job code behind RunnerBackend'
-status: Blocked
+status: Todo
 priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-20T08:27:41.958231+00:00
-modified: 2026-12-20T08:27:50.198022+00:00
+modified: 2026-12-20T09:57:07.950121+00:00
 relationships:
   depends_on:
   - DEV-1213
@@ -28,3 +28,10 @@ description: |-
 tags:
 - backend
 - agent
+history:
+- at: 2026-12-20T09:57:07.950121+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo

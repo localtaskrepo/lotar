@@ -67,7 +67,11 @@ Findings that need no plan decision start now (fix agents):
 | [DEV-1184](https://lotar.pyxzl.net/task/DEV-1184) | MCP agent tools see only their own process's jobs | M | medium |
 | [DEV-1185](https://lotar.pyxzl.net/task/DEV-1185) | REST and MCP parse task JSON differently; sprint delete 3x | M | medium |
 
-The plan steps wait for the owner's go-ahead (tag `proposal`):
+The owner approved all plan steps on 2026-12-08/09 ("later: start after the earlier steps"). They run one after
+another under epic [DEV-1489](https://lotar.pyxzl.net/task/DEV-1489), linked by depends-on; step 1 (DEV-1191) is
+Done. For each step's current status run `lotar list parent:DEV-1489`; this doc does not track it. Step 1 split
+`agent_job_service.rs` into modules and later steps moved more code, so the file names, sizes and line numbers this
+doc cites are from `f4e799fb7`, before the refactor.
 
 | Step | Ticket | What | Size | Risk |
 | --- | --- | --- | --- | --- |
