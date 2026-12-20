@@ -85,11 +85,6 @@ pub fn first_hold(tasks_dir: &Path, job: JobKind) -> Option<Hold> {
     gates().iter().filter_map(|gate| gate.check(tasks_dir)).find(|hold| hold.holds(job))
 }
 
-/// The holds of the gates' last readings, in gate order (see [`LaunchGate::status`]).
-pub fn statuses(tasks_dir: &Path) -> Vec<Hold> {
-    gates().iter().filter_map(|gate| gate.status(tasks_dir)).collect()
-}
-
 /// The first hold on a job of this kind, from the last readings.
 pub fn first_status(tasks_dir: &Path, job: JobKind) -> Option<Hold> {
     gates().iter().filter_map(|gate| gate.status(tasks_dir)).find(|hold| hold.holds(job))

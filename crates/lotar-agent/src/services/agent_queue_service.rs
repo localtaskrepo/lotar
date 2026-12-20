@@ -987,8 +987,8 @@ impl AgentQueueService {
     }
 
     /// The worker's state and, with entries queued, what they wait for.
-    /// `memory_hold` and `disk_hold` are the caller's one reading of the
-    /// gates, so the reason and the hold it shows beside it agree (DEV-681).
+    /// `holds` are the launch gates' holds from the caller's one reading of
+    /// them, so the reason and the holds it shows beside it agree (DEV-681).
     pub fn worker_state(tasks_dir: &Path, pending: &[AgentQueueEntry], holds: &[Hold]) -> (WorkerState, Option<String>) {
         let pauses = Self::pauses(tasks_dir);
         // The last worker failed: one that runs again clears it (DEV-1074).
@@ -1078,7 +1078,7 @@ impl AgentQueueService {
         // Only the gates this build starts jobs by show holds (DEV-1499).
         let memory = if cfg!(feature = "machine") { crate::services::memory_gate::status(tasks_dir) } else { Default::default() };
         let disk = if cfg!(feature = "machine") { crate::services::disk_gate::status(tasks_dir) } else { None };
-        let holds = crate::services::launch_gate::statuses(tasks_dir);
+        let holds = gate_holds(&memory, disk.as_ref());
         let pauses = Self::pauses(tasks_dir);
         let (state, reason) = Self::worker_state(tasks_dir, &pending, &holds);
         let waits_for = entries_waits(tasks_dir, state, &pending, &taken, &pauses, &holds, check_hosts);
@@ -2332,6 +2332,12 @@ fn entry_key(entry: &AgentQueueEntry) -> EntryKey {
 
 fn same_entry(a: &AgentQueueEntry, b: &AgentQueueEntry) -> bool {
     a.ticket_id == b.ticket_id && a.agent == b.agent && a.runner == b.runner
+}
+
+/// The launch gates' holds, in gate order, from the one reading of the
+/// memory and disk gates the overview shows beside them (DEV-681, DEV-1514).
+fn gate_holds(memory: &crate::services::memory_gate::GateStatus, disk: Option<&DiskHold>) -> Vec<Hold> {
+    memory.hold.iter().map(MemoryHold::launch_hold).chain(disk.map(DiskHold::launch_hold)).collect()
 }
 
 /// With the queue file empty, the jobs a lotar process (`lotar serve`, this
@@ -4131,6 +4137,17 @@ mod tests {
     /// A disk hold, as the launch gates give it (DEV-1212).
     fn disk_hold() -> Hold {
         DiskHold { reason: "41.5 GB free, under the floor of 60 GB".into(), since: "2026-12-01T19:35:00Z".parse().unwrap() }.launch_hold()
+    }
+
+    /// The overview's reason and its `memory`/`disk` holds come from one
+    /// reading: the gate holds are built from it, memory first (DEV-1514).
+    #[test]
+    fn the_gate_holds_come_from_the_reading_the_overview_shows() {
+        let disk = DiskHold { reason: "41.5 GB free, under the floor of 60 GB".into(), since: "2026-12-01T19:35:00Z".parse().unwrap() };
+        let memory = crate::services::memory_gate::GateStatus { hold: Some(memory_hold()), error: None };
+        assert_eq!(gate_holds(&memory, Some(&disk)), [memory_hold().launch_hold(), disk_hold()]);
+        assert_eq!(gate_holds(&Default::default(), Some(&disk)), [disk_hold()]);
+        assert!(gate_holds(&Default::default(), None).is_empty(), "no reading, no hold");
     }
 
     fn entry(ticket: &str) -> AgentQueueEntry {
