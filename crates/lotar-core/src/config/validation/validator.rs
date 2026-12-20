@@ -50,6 +50,9 @@ impl ConfigValidator {
         // check runs against the project's own states when both are set and
         // otherwise defers to resolved-config validation.
         self.validate_issue_done_states_optional(config.issue_done_states.as_ref(), config.issue_states.as_ref(), &mut result);
+        if let (Some(waiting), Some(states)) = (&config.issue_waiting_states, &config.issue_states) {
+            self.validate_issue_waiting_states(waiting, states, &mut result);
+        }
 
         if let Some(types) = &config.issue_types {
             if types.values.is_empty() {
@@ -172,6 +175,9 @@ impl ConfigValidator {
 
         self.warn_on_duplicate_values("issue_states", config.issue_states.values.iter().map(|v| v.as_str()), &mut result);
         self.validate_issue_done_states(config.issue_done_states.as_ref(), &config.issue_states, &mut result);
+        if let Some(waiting) = &config.issue_waiting_states {
+            self.validate_issue_waiting_states(waiting, &config.issue_states, &mut result);
+        }
         self.warn_on_duplicate_values("issue_types", config.issue_types.values.iter().map(|v| v.as_str()), &mut result);
         self.warn_on_duplicate_values("issue_priorities", config.issue_priorities.values.iter().map(|v| v.as_str()), &mut result);
         self.warn_on_duplicate_values("default_tags", config.default_tags.iter().map(|v| v.as_str()), &mut result);
@@ -290,6 +296,9 @@ impl ConfigValidator {
         // Similar validations as global config but for the resolved state
 
         self.validate_issue_done_states(config.issue_done_states.as_ref(), &config.issue_states, &mut result);
+        if let Some(waiting) = &config.issue_waiting_states {
+            self.validate_issue_waiting_states(waiting, &config.issue_states, &mut result);
+        }
 
         if !config.issue_states.values.is_empty()
             && let Some(default_status) = config.default_status.as_ref()
@@ -465,6 +474,32 @@ impl ConfigValidator {
                     format!("issue_done_states contains values not present in issue_states: {}", invalid.join(", ")),
                 )
                 .with_fix("Add the statuses to issue_states or remove them from issue_done_states".to_string()),
+            );
+        }
+    }
+
+    /// `issue.waiting_states` (DEV-1480): every entry must be in the
+    /// effective `issue_states`; an empty list is a valid "none".
+    fn validate_issue_waiting_states(
+        &self,
+        waiting: &crate::config::types::ConfigurableField<crate::types::TaskStatus>,
+        states: &crate::config::types::ConfigurableField<crate::types::TaskStatus>,
+        result: &mut ValidationResult,
+    ) {
+        self.warn_on_duplicate_values("issue_waiting_states", waiting.values.iter().map(|v| v.as_str()), result);
+        let invalid: Vec<String> = waiting
+            .values
+            .iter()
+            .filter(|value| !states.values.iter().any(|state| state.eq_ignore_case(value.as_str())))
+            .map(|value| value.as_str().to_string())
+            .collect();
+        if !invalid.is_empty() {
+            result.add_error(
+                ValidationError::error(
+                    Some("issue_waiting_states".to_string()),
+                    format!("issue_waiting_states contains values not present in issue_states: {}", invalid.join(", ")),
+                )
+                .with_fix("Add the statuses to issue_states or remove them from issue_waiting_states".to_string()),
             );
         }
     }

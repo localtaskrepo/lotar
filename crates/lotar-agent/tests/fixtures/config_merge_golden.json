@@ -180,6 +180,9 @@
       "Epic-1",
       "extra-1"
     ],
+    "issue_waiting_states": [
+      "Waiting1"
+    ],
     "members": [
       "member1"
     ],
@@ -399,6 +402,9 @@
       "Bug",
       "Chore",
       "Epic"
+    ],
+    "issue_waiting_states": [
+      "Waiting1"
     ],
     "members": [
       "member1"
@@ -642,6 +648,9 @@
       "Chore-1",
       "Epic-1",
       "extra-1"
+    ],
+    "issue_waiting_states": [
+      "Waiting1"
     ],
     "members": [
       "member1"
@@ -896,6 +905,9 @@
       "Chore-2",
       "Epic-2",
       "extra-2"
+    ],
+    "issue_waiting_states": [
+      "Waiting2"
     ],
     "members": [
       "member2"
@@ -1152,6 +1164,9 @@
       "Epic-1",
       "extra-1"
     ],
+    "issue_waiting_states": [
+      "Waiting1"
+    ],
     "members": [
       "member1"
     ],
@@ -1368,6 +1383,9 @@
       "Bug",
       "Chore",
       "Epic"
+    ],
+    "issue_waiting_states": [
+      "Waiting1"
     ],
     "members": [
       "member1"
@@ -1608,6 +1626,9 @@
       "Chore-1",
       "Epic-1",
       "extra-1"
+    ],
+    "issue_waiting_states": [
+      "Waiting1"
     ],
     "members": [
       "member1"
@@ -1868,6 +1889,9 @@
       "Epic-2",
       "extra-2"
     ],
+    "issue_waiting_states": [
+      "Waiting2"
+    ],
     "members": [
       "member2"
     ],
@@ -2126,6 +2150,9 @@
       "Epic-3",
       "extra-3"
     ],
+    "issue_waiting_states": [
+      "Waiting3"
+    ],
     "members": [
       "member3"
     ],
@@ -2377,6 +2404,9 @@
       "Epic-1",
       "extra-1"
     ],
+    "issue_waiting_states": [
+      "Waiting1"
+    ],
     "members": [
       "member1"
     ],
@@ -2573,6 +2603,9 @@
       "Chore-3",
       "Epic-3",
       "extra-3"
+    ],
+    "issue_waiting_states": [
+      "Waiting3"
     ],
     "members": [
       "member3"
@@ -2818,6 +2851,9 @@
       "Chore-3",
       "Epic-3",
       "extra-3"
+    ],
+    "issue_waiting_states": [
+      "Waiting3"
     ],
     "members": [
       "member3"

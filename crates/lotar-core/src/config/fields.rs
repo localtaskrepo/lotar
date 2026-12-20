@@ -240,6 +240,13 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
         .resolved()
         .set(&Setter::new(done_states).global(|g| &mut g.issue_done_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_done_states)))
         .check(Parse),
+    field("issue_waiting_states")
+        .both()
+        .aliases(&["issue.waiting_states"])
+        .source("issue.waiting_states")
+        .resolved()
+        .set(&Setter::new(waiting_states).global(|g| &mut g.issue_waiting_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_waiting_states)))
+        .check(Parse),
     field("issue_types")
         .both()
         .aliases(&["issue.types"])
@@ -555,6 +562,7 @@ mod tests {
         "ui_custom_fields_from",
         "issue_states",
         "issue_done_states",
+        "issue_waiting_states",
         "issue_types",
         "issue_priorities",
         "auto_set_reporter",
@@ -610,6 +618,7 @@ mod tests {
         "default_status",
         "issue_states",
         "issue_done_states",
+        "issue_waiting_states",
         "issue_types",
         "issue_priorities",
         "tags",
@@ -664,6 +673,7 @@ mod tests {
         ("issue.tags", "tags"),
         ("issue.states", "issue_states"),
         ("issue.done_states", "issue_done_states"),
+        ("issue.waiting_states", "issue_waiting_states"),
         ("issue.types", "issue_types"),
         ("issue.priorities", "issue_priorities"),
         ("custom.fields", "custom_fields"),
@@ -718,6 +728,7 @@ mod tests {
         ("default.status", "default_status", "default_status"),
         ("issue.states", "issue_states", "issue_states"),
         ("issue.done_states", "issue_done_states", "issue_done_states"),
+        ("issue.waiting_states", "issue_waiting_states", "issue_waiting_states"),
         ("issue.types", "issue_types", "issue_types"),
         ("issue.priorities", "issue_priorities", "issue_priorities"),
         ("issue.tags", "issue_tags", "tags"),
@@ -808,6 +819,7 @@ mod tests {
             set([
                 "issue_states",
                 "issue_done_states",
+                "issue_waiting_states",
                 "issue_types",
                 "issue_priorities",
                 "tags",

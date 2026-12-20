@@ -76,6 +76,11 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
         }
     }
 
+    // The count of tickets waiting for the server's user spans projects (DEV-1480).
+    let waiting_dir = (project_filter.is_none() && kinds_filter.as_ref().is_none_or(|kinds| kinds.iter().any(|k| k.eq_ignore_ascii_case(WAITING_FOR_YOU))))
+        .then(resolve_server_tasks_dir)
+        .flatten();
+
     // Spawn a thread to forward events
     let Ok(mut stream_clone) = stream.try_clone() else {
         return;
@@ -85,6 +90,11 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
         let mut deadline: Option<Instant> = None;
         let debounce = Duration::from_millis(if fast { debounce_ms.min(20) } else { debounce_ms });
         let heartbeat_every = if fast { Duration::from_secs(2) } else { Duration::from_secs(15) };
+        let mut waiting_sent = None;
+        let mut recount = waiting_dir.is_some();
+        if recount {
+            deadline = Some(Instant::now());
+        }
         loop {
             let timeout = match deadline {
                 Some(d) => {
@@ -99,6 +109,10 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
                     // While two folders hold one prefix, no event can name its folder.
                     if hub.as_ref().is_some_and(|hub| hub.conflict().is_some()) {
                         continue;
+                    }
+                    if waiting_dir.is_some() && matches!(evt.kind.as_str(), "task_created" | "task_updated" | "task_deleted" | "config_updated") {
+                        recount = true;
+                        deadline = Some(flush_deadline(deadline, Instant::now(), debounce));
                     }
                     if let Some(ref kinds) = kinds_filter
                         && !kinds.iter().any(|k| k.eq_ignore_ascii_case(&evt.kind))
@@ -152,6 +166,18 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
                         buffer.clear();
                         deadline = None;
                     }
+                    if recount && let Some(dir) = waiting_dir.as_deref() {
+                        recount = false;
+                        let waiting = crate::services::status_feed::waiting_for_you(dir);
+                        if waiting_sent.as_ref() != Some(&waiting) {
+                            buffer.push(crate::api_events::ApiEvent {
+                                kind: WAITING_FOR_YOU.into(),
+                                data: serde_json::to_value(&waiting).unwrap_or(serde_json::Value::Null),
+                            });
+                            waiting_sent = Some(waiting);
+                        }
+                        deadline = None;
+                    }
                     if !buffer.is_empty() {
                         for evt in buffer.drain(..) {
                             let line = format!("event: {}\ndata: {}\n\n", evt.kind, serde_json::to_string(&evt.data).unwrap_or("null".to_string()));
@@ -173,6 +199,9 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
         }
     });
 }
+
+/// The SSE event with the count of tickets waiting for the server's user (DEV-1480).
+const WAITING_FOR_YOU: &str = "waiting_for_you";
 
 /// Flush early once a client has this many events waiting.
 const MAX_SSE_BUFFER: usize = 500;

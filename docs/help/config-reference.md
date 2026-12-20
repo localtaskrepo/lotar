@@ -20,6 +20,7 @@ CLI > env > project > home > global > defaults (commands without a project skip 
 - review.reviewers: string[] (project only; default empty) — people besides the reporter who may resolve review status and assignee changes. Entries are plain names or emails, not `@me`. Set it with `--project`; see [config](./config.md).
 - issue.states: string[] (e.g., [Todo, InProgress, NeedsReview, Done])
 - issue.done_states: optional nonempty string[] of finished task statuses, all drawn from the effective `issue.states`. An explicit list replaces inference; omitted project values inherit, and without any explicit list LoTaR infers completion after resolving the project's workflow. See [Done States](./config.md#done-states).
+- issue.waiting_states: optional string[] of statuses that mean a ticket waits for its assignee (for example a question to answer), all drawn from the effective `issue.states`. A project list replaces the global one, and an empty list switches it off for that project. Unset everywhere, nothing counts as waiting. See [Waiting States](./config.md#waiting-states).
 - issue.types: string[] (built-in [Feature, Bug, Chore, Epic])
 - issue.priorities: string[] (built-in [Low, Medium, High]; Critical requires configuration)
 - issue.tags: list of tag names (default wildcard ["*"]); an entry can also be an object with properties, `{ name: ui, color: "#0ea5e9" }`. See [Tag colours](./config.md#tag-colours)

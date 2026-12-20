@@ -1,11 +1,11 @@
 title: 'Navigation badge: tickets waiting for me (configured waiting statuses), with a count in /api/status'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-retry'
+assignee: '@merge'
 created: 2026-12-19T21:24:34.588260+00:00
-modified: 2026-12-20T11:23:53.272475+00:00
+modified: 2026-12-21T01:47:34.934410+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -559,6 +559,46 @@ comments:
 
     - `9fe2ea914` edits `handle_sse_connection`, which now lives in `crates/lotar-lib/src/web_server/sse.rs` (same code, moved).
     - Whichever lands second reapplies its 29 lines there; `git merge-tree` will show the conflict on `web_server.rs`.
+- date: 2026-12-21T01:42:15.853071+00:00
+  author: claude
+  text: 'Stalled since 2026-12-20T11:23Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-21T01:46:12.986413+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `9fe2ea914` (33 files) against DEV-1480 "Done when", comments #1–#20, and related tickets `DEV-1482`, `DEV-1487`, `DEV-1488`, `DEV-1495`.
+    - Previous blocking finding (sidebar header row overflow) is fixed in `view/App.vue`: when `WaitingForYou` is rendered in the expanded sidebar, `.palette-trigger` hides its shortcut hint; verified in the smoke test and live app (`rowOverflow: -15` at 1920/1440, `0` at 390, `scrollWidth === innerWidth`).
+    - Verified `issue.waiting_states` config/validation/docs, `/api/status` `version: 3` + `waiting_count` (unassigned under `""`, zero omitted), `waiting_for_you` SSE event, and contract agreement across `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/serve.md`, and `docs/help/api-quick-reference.md`.
+    - Inspected the attached before/after screenshots for `tasks`, `tasks-collapsed`, `tasks-topbar`, and `board-linked` (light/dark, 1920/1440/390) and took fresh screenshots against `target/debug/lotar serve` in a scratch workspace; all layouts and the linked board (`/boards?assignee=%40me&status=NeedsAnswer`) match the count with no visual regressions.
+    - Known minor follow-ups remain tracked in `DEV-1487` and `DEV-1488` (both depend on `DEV-1480`); no new blocking or minor findings.
+    - Note for merge: `main` has moved past `0c653241f` (refactors splitting `web_server.rs`, `api_types.rs`, and config field tables in `DEV-1216`, `DEV-1496`, `DEV-1506`, `DEV-1509`, `DEV-1510`), so rebasing `9fe2ea914` onto `main` will require reapplying those hunks in the new modules.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui:agent -- view/__tests__/WaitingForYou.spec.ts
+      result: passed
+      reason: 5 passed
+    - command: cargo nextest run -p lotar-core
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/status_feed|waiting|serve_features|config_validation/)'
+      result: passed
+    - command: npx vitest run --config smoke/vitest.config.ts smoke/tests/ui.waiting-for-you.smoke.spec.ts
+      result: passed
+      reason: 1 passed
+    - command: npm test (full)
+      result: not_run
+      reason: merge runs the full suites
+  job: job-20261221T014232.090Z-1
+- date: 2026-12-21T01:47:32.209529+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1480` onto `main` conflicts in `crates/lotar-core/src/api_types.rs`, `crates/lotar-core/src/config/fields.rs`, `crates/lotar-core/src/config/normalization.rs`, `crates/lotar-core/src/config/operations.rs`, `crates/lotar-core/src/config/resolution.rs`, `crates/lotar-core/src/config/source_labels.rs`, `crates/lotar-lib/src/services/status_feed.rs`, `crates/lotar-lib/src/web_server.rs`, `docs/help/api-quick-reference.md`, `docs/help/serve.md`, `docs/openapi.json`; lotar aborted the rebase, `agent/DEV-1480` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A81ce1c68de5c0ff7dc92a5fcebc39e382278f725ba7b684b15c8beb1dd4a0241
 - attachment: mock-before-sidebar-light-1440.a0aacd8fee2d9dea99447466a81ba2c7.png
@@ -620,6 +660,8 @@ references:
 - attachment: tasks-topbar-before-light-1920.2323f28a612d760372dd96fbc0b826c1.png
 - attachment: tasks-topbar-before-light-390.ed08b4d08eb4bba55de37983b57734d9.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae38bb1435036e7c73ff5863d761f7dfd405c211b0920fb56318c007b3d446294
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4feb9e40caa3470944028de6c00518ab1639e8556a62d777e165f57d17fd6422
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab509bb176708ed7c3be730a9051edccae86ac35235f3efc50445bf02f957c7ba
 description: |-
   The owner's questions are HelpNeeded tickets assigned to him. The staff status page counts them in its header button, read from the board query (staff src/overview.rs, `inbox`, STAF-140, STAF-152). lotar's web UI has the board but shows no count, and `/api/status` `waiting` lists the tickets without one.
 
@@ -1390,4 +1432,32 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1496"]}'
+- at: 2026-12-21T01:42:57.168906+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4feb9e40caa3470944028de6c00518ab1639e8556a62d777e165f57d17fd6422
+- at: 2026-12-21T01:46:13.425409+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, backend, spare, fix-retried, review-returned, automation-limit-reached
+    new: ui, backend, spare, fix-retried, review-returned, automation-limit-reached, review-passed
+- at: 2026-12-21T01:46:37.468853+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-retry'
+    new: '@merge'
+  - field: tags
+    old: ui, backend, spare, fix-retried, review-returned, automation-limit-reached, review-passed
+    new: ui, backend, spare, fix-retried, review-returned, automation-limit-reached
+- at: 2026-12-21T01:47:34.934410+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab509bb176708ed7c3be730a9051edccae86ac35235f3efc50445bf02f957c7ba
 fix_provider: claude

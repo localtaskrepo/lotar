@@ -14,6 +14,7 @@ const feed = (extra: Partial<StatusFeed> = {}, machine: Partial<StatusMachine> =
     running: [],
     queue: { count: 0, held: false, entries: [] },
     waiting: [],
+    waiting_count: {},
     jobs_24h: { profiles: {}, runs_by_ticket: {}, failed_jobs: [] },
     hosts: [],
     machine: { load: off, memory: off, disk: off, ...machine },

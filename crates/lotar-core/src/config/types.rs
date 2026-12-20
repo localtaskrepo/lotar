@@ -335,6 +335,12 @@ pub struct ProjectConfig {
     /// non-empty subset of the effective `issue_states`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_done_states: Option<ConfigurableField<TaskStatus>>,
+    /// Statuses that mean a ticket waits for its assignee (DEV-1480): the
+    /// web UI's "waiting for you" count and `/api/status` `waiting_count`.
+    /// `None` inherits the global list; an empty list switches it off.
+    /// Entries must be in the effective `issue_states`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_waiting_states: Option<ConfigurableField<TaskStatus>>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_types: Option<ConfigurableField<TaskType>>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -441,6 +447,7 @@ impl ProjectConfig {
             review_reviewers: None,
             issue_states: None,
             issue_done_states: None,
+            issue_waiting_states: None,
             issue_types: None,
             issue_priorities: None,
             tags: None,
@@ -533,6 +540,12 @@ pub struct GlobalConfig {
     /// be a non-empty subset of `issue_states`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_done_states: Option<ConfigurableField<TaskStatus>>,
+    /// Statuses that mean a ticket waits for its assignee (DEV-1480): the
+    /// web UI's "waiting for you" count and `/api/status` `waiting_count`.
+    /// `None` inherits the global list; an empty list switches it off.
+    /// Entries must be in the effective `issue_states`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_waiting_states: Option<ConfigurableField<TaskStatus>>,
     #[serde(default = "default_issue_types")]
     pub issue_types: ConfigurableField<TaskType>,
     #[serde(default = "default_issue_priorities")]
@@ -690,6 +703,9 @@ pub struct ResolvedConfig {
     /// global). `None` means no layer set them and the completion policy
     /// infers done states from `issue_states` after project resolution.
     pub issue_done_states: Option<ConfigurableField<TaskStatus>>,
+    /// Effective waiting statuses (project override > env > home > global);
+    /// `None` when no layer sets them: nothing counts as waiting.
+    pub issue_waiting_states: Option<ConfigurableField<TaskStatus>>,
     pub issue_types: ConfigurableField<TaskType>,
     pub issue_priorities: ConfigurableField<Priority>,
     pub tags: StringConfigField,
@@ -938,6 +954,7 @@ impl Default for GlobalConfig {
             default_project: default_project_name(),
             issue_states: default_issue_states(),
             issue_done_states: None,
+            issue_waiting_states: None,
             issue_types: default_issue_types(),
             issue_priorities: default_issue_priorities(),
             tags: default_tags(),

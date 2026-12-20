@@ -36,6 +36,7 @@
             <span class="brand__name" :class="{ 'brand__name--visible': branding.name }">{{ appName }}</span>
           </component>
           <div class="topbar-actions">
+            <WaitingForYou />
             <UiButton
               variant="ghost"
               type="button"
@@ -137,6 +138,7 @@ import { DEFAULT_APP_NAME, useBranding } from './composables/useBranding'
 import TaskPanelHost from './components/TaskPanelHost.vue'
 import ToastHost from './components/ToastHost.vue'
 import UiButton from './components/UiButton.vue'
+import WaitingForYou from './components/WaitingForYou.vue'
 import { showToast } from './components/toast'
 import { useActiveFilterBar } from './composables/useFilterCommands'
 import { useCompactLayout } from './composables/useCompactLayout'
@@ -788,6 +790,7 @@ button.brand:hover {
 /* Phones, and the collapsed sidebar: the new-task and search buttons show
    only their icons. */
 .app-shell--collapsed .global-new-task,
+.app-shell--collapsed .waiting-for-you,
 .app-shell--collapsed .palette-trigger {
   width: 2.75rem;
   height: 2.75rem;
@@ -798,6 +801,20 @@ button.brand:hover {
 
 .app-shell--collapsed .global-new-task__label,
 .app-shell--collapsed .palette-trigger__keys {
+  display: none;
+}
+
+/* The expanded sidebar is too narrow for three buttons and the ⌘K hint: with
+   the waiting-for-you button there, search shows only its icon (DEV-1480).
+   Its title and accessible name still name the shortcut. */
+.app-shell:not(.app-shell--topbar, .app-shell--collapsed) .topbar-actions:has(.waiting-for-you) .palette-trigger {
+  width: var(--control-height);
+  min-width: auto;
+  padding: 0;
+  gap: 0;
+}
+
+.app-shell:not(.app-shell--topbar, .app-shell--collapsed) .topbar-actions:has(.waiting-for-you) .palette-trigger__keys {
   display: none;
 }
 

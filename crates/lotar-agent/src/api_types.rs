@@ -643,6 +643,22 @@ pub struct ProviderUsageResponse {
     pub readings: Vec<ProviderUsageReading>,
 }
 
+/// The `waiting_for_you` SSE event (DEV-1480): how many tickets in the
+/// server's folder are in a status their project's `issue.waiting_states`
+/// lists and assigned to the server's user. Sent when a stream opens and
+/// whenever a task or config change alters it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaitingForYouEvent {
+    /// The server's user, as `@me` resolves; none when it can't be found (the count is then 0).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub assignee: Option<String>,
+    pub count: usize,
+    /// Every project's configured waiting statuses, each once; empty when
+    /// `issue.waiting_states` is set nowhere, and the count is then 0.
+    #[serde(default)]
+    pub statuses: Vec<String>,
+}
+
 /// The agent queue as `lotar agent queue` shows it (DEV-771).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentQueueOverview {
@@ -1022,6 +1038,10 @@ pub struct StatusFeed {
     pub queue: StatusQueue,
     /// Tickets HelpNeeded or Blocked, longest waiting first.
     pub waiting: Vec<StatusWaitingTicket>,
+    /// Tickets in a status their project's `issue.waiting_states` lists, by assignee, unassigned under
+    /// `""`; assignees with none are left out, and it is empty when no list is set (DEV-1480).
+    #[serde(default)]
+    pub waiting_count: std::collections::BTreeMap<String, usize>,
     pub jobs_24h: StatusJobActivity,
     pub hosts: Vec<StatusAgentHost>,
     /// This machine's gates that hold new jobs (DEV-1477).

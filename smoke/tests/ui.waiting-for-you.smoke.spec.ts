@@ -1,0 +1,80 @@
+import { describe, it } from 'vitest';
+import { stringify } from 'yaml';
+import { startLotarServer } from '../helpers/server.js';
+import { withPage } from '../helpers/ui.js';
+import { SmokeWorkspace } from '../helpers/workspace.js';
+
+// DEV-1480: the header button counts the tickets in a configured waiting
+// status (issue.waiting_states; NeedsAnswer is sample config) assigned to the
+// signed-in person in every project, and opens the board of exactly those.
+function task(title: string, status: string, assignee: string): string {
+    return stringify({
+        title,
+        status,
+        assignee,
+        priority: 'Low',
+        type: 'Feature',
+        reporter: 'Fixture',
+        created: '2026-10-01T00:00:00Z',
+        modified: '2026-10-01T00:00:00Z',
+    });
+}
+
+function seed(): Record<string, string> {
+    return {
+        '.tasks/config.yml': stringify({
+            default: { reporter: 'Fixture' },
+            auto: { identity: false, set_reporter: false, assign_on_status: false },
+            issue: { states: ['Todo', 'NeedsAnswer', 'Done'], waiting_states: ['NeedsAnswer'] },
+        }),
+        '.tasks/ONE/1.yml': task('Mine in one', 'NeedsAnswer', 'Fixture'),
+        '.tasks/ONE/2.yml': task('Someone else waits', 'NeedsAnswer', 'other'),
+        '.tasks/ONE/3.yml': task('Mine to do', 'Todo', 'Fixture'),
+        '.tasks/TWO/1.yml': task('Mine in two', 'NeedsAnswer', 'Fixture'),
+    };
+}
+
+describe.concurrent('UI waiting for you (DEV-1480)', () => {
+    it('counts my waiting tickets in every project, opens their board and follows changes', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({ name: 'ui-waiting-for-you-', seedFiles: seed() });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/`, async (page) => {
+                    await page.setViewportSize({ width: 1280, height: 900 });
+                    const badge = page.getByTestId('waiting-for-you');
+                    await expect.poll(() => badge.getAttribute('aria-label')).toBe('Waiting for you: 2 tickets');
+
+                    // The expanded sidebar's button row still fits its column (DEV-1480 review).
+                    const overflow = await page.evaluate(() => {
+                        const row = document.querySelector('.topbar-actions');
+                        const column = row?.parentElement;
+                        if (!row || !column) return null;
+                        return Math.round(row.getBoundingClientRect().right - column.getBoundingClientRect().right);
+                    });
+                    expect(overflow).not.toBeNull();
+                    expect(overflow).toBeLessThanOrEqual(0);
+
+                    await badge.click();
+                    await expect.poll(() => new URL(page.url()).search).toBe('?assignee=%40me&status=NeedsAnswer');
+                    const cards = page.locator('article.card.task');
+                    await expect
+                        .poll(async () =>
+                            (await cards.allTextContents())
+                                .map((text) => text.match(/Mine in (one|two)/)?.[0] ?? text)
+                                .sort((a, b) => a.localeCompare(b)),
+                        )
+                        .toEqual(['Mine in one', 'Mine in two']);
+
+                    // Another process answers one: the count follows.
+                    await workspace.write('.tasks/TWO/1.yml', task('Mine in two', 'Done', 'Fixture'));
+                    await expect.poll(() => badge.getAttribute('aria-label')).toBe('Waiting for you: 1 ticket');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+});

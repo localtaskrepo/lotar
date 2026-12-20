@@ -3709,7 +3709,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of kinds: task_created, task_updated, task_deleted, task_error, task_order_changed, sprint_changed, release_changed, automation_failed, automation_skipped, config_updated, project_changed, sync_started, sync_progress, sync_completed, sync_failed, agent_queue_changed, agent_job_started, agent_job_progress, agent_job_message, agent_job_thought, agent_job_tool, agent_job_plan, agent_job_input, agent_job_completed, agent_job_failed, agent_job_stalled, agent_job_orphaned, agent_job_cancelled, agent_job_paused, agent_job_transcript, usage_changed (payloads in docs/help/sse.md). agent_queue_changed carries an AgentQueueChangedEvent; usage_changed (DEV-1475) carries {} and says GET /api/usage is stale."
+            "description": "CSV of kinds: task_created, task_updated, task_deleted, task_error, task_order_changed, sprint_changed, release_changed, automation_failed, automation_skipped, config_updated, project_changed, sync_started, sync_progress, sync_completed, sync_failed, agent_queue_changed, agent_job_started, agent_job_progress, agent_job_message, agent_job_thought, agent_job_tool, agent_job_plan, agent_job_input, agent_job_completed, agent_job_failed, agent_job_stalled, agent_job_orphaned, agent_job_cancelled, agent_job_paused, agent_job_transcript, usage_changed, waiting_for_you (payloads in docs/help/sse.md). agent_queue_changed carries an AgentQueueChangedEvent; usage_changed (DEV-1475) carries {} and says GET /api/usage is stale, waiting_for_you a WaitingForYouEvent."
           },
           {
             "name": "project",
@@ -5540,6 +5540,11 @@
             "minItems": 1,
             "items": { "type": "string" },
             "description": "Optional explicit finished-status list, a subset of the effective issue_states. Absent/null project values inherit; when no explicit list exists the resolved-project legacy rule is inferred. An explicit list is authoritative, even if it equals the inherited list."
+          },
+          "issue_waiting_states": {
+            "type": ["array", "null"],
+            "items": { "type": "string" },
+            "description": "Statuses that mean a ticket waits for its assignee (DEV-1480), a subset of the effective issue_states; empty for none. Absent/null project values inherit; unset everywhere, nothing counts as waiting."
           }
         },
         "additionalProperties": true
@@ -12160,6 +12165,23 @@
           "repo"
         ]
       },
+      "WaitingForYouEvent": {
+        "type": "object",
+        "description": "The waiting_for_you SSE event (DEV-1480): the tickets in the server's folder in a status their project's issue.waiting_states lists, assigned to the server's user. Sent when a stream without a project filter opens and whenever a task or config change alters it.",
+        "properties": {
+          "assignee": {
+            "type": "string",
+            "description": "The server's user, as @me resolves; absent when it can't be found (the count is then 0)."
+          },
+          "count": { "type": "integer", "minimum": 0 },
+          "statuses": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Every project's configured waiting statuses (issue.waiting_states), each once; empty when none is set, and the count is then 0."
+          }
+        },
+        "required": ["count", "statuses"]
+      },
       "AgentFolderQueue": {
         "type": "object",
         "properties": {
@@ -12294,6 +12316,7 @@
           "running": {"type": "array", "description": "Jobs running now, oldest first.", "items": {"$ref": "#/components/schemas/StatusRunningJob"}},
           "queue": {"$ref": "#/components/schemas/StatusQueue"},
           "waiting": {"type": "array", "description": "Tickets HelpNeeded or Blocked, longest waiting first.", "items": {"$ref": "#/components/schemas/StatusWaitingTicket"}},
+          "waiting_count": {"type": "object", "description": "Tickets in a status their project's issue.waiting_states lists, by assignee, unassigned under the empty string; assignees with none are left out, and it is empty when no list is set (DEV-1480).", "additionalProperties": {"type": "integer", "minimum": 1}},
           "jobs_24h": {"$ref": "#/components/schemas/StatusJobActivity"},
           "hosts": {"type": "array", "items": {"$ref": "#/components/schemas/StatusAgentHost"}},
           "machine": {"$ref": "#/components/schemas/StatusMachine"},
@@ -12308,7 +12331,7 @@
           },
           "odd": {"type": "array", "description": "Runaway agent work (DEV-1478): looping profiles, most runs first, then tickets with many jobs in 24 hours, most jobs first.", "items": {"$ref": "#/components/schemas/StatusOdd"}}
         },
-        "required": ["version", "instance", "generated_at", "running", "queue", "waiting", "jobs_24h", "hosts", "machine", "questions_24h", "stall", "odd"]
+        "required": ["version", "instance", "generated_at", "running", "queue", "waiting", "waiting_count", "jobs_24h", "hosts", "machine", "questions_24h", "stall", "odd"]
       },
       "QueueStall": {
         "type": "object",

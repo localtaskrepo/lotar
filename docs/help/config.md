@@ -333,6 +333,26 @@ Completion affects project and sprint metrics, cross-project dependency checks, 
 
 Resolved configuration responses expose `effective_done_states`, `done_states_mode` (`explicit` or `inferred`), and the live server-local `task_calendar_day`. `config show` also lists `custom_fields_offered`, the field names the web UI offers per `ui.custom_fields_from` (it reads the scope's tasks unless the setting is `config`). These are computed metadata, not writable configuration keys. Changing completion policy reclassifies existing tasks and reports; it does not rewrite task YAML or snapshot the old policy for historical reports.
 
+## Waiting States
+
+`issue.waiting_states` names the statuses that mean a ticket waits for its assignee, such as a question only they can answer. LoTaR never guesses them from status names. The web UI's waiting-for-you button and the status feed's `waiting_count` ([serve](./serve.md#status-feed)) count the tickets in these statuses. The dotted spelling, nested YAML spelling, and flat `issue_waiting_states` alias address the same field.
+
+```yaml
+issue:
+  states: [Todo, InProgress, NeedsAnswer, Done]
+  waiting_states: [NeedsAnswer]
+```
+
+Values must belong to the resolved project's `issue.states`. A project list replaces the global one, and `[]` turns waiting off for that project. When no layer sets it, nothing counts as waiting: `waiting_count` is empty and the web UI shows no button.
+
+```bash
+lotar config set issue.waiting_states 'NeedsAnswer' --global
+lotar config set issue.waiting_states '[]' --project=ENG
+lotar config set issue.waiting_states '' --project=ENG
+```
+
+The last command clears the project override, so the project inherits the global list again.
+
 ## Configuration Keys
 
 > Legacy note: `issue.categories` is no longer read, and a canonical rewrite drops it. Model the same information with `custom_fields` (the older `custom.fields` alias remains accepted).
@@ -341,6 +361,7 @@ Resolved configuration responses expose `effective_done_states`, `done_states_mo
 - `project.name` - Optional human-readable project name; folder name remains the canonical identifier
 - `issue.states` - Available task statuses
 - `issue.done_states` - Explicit finished task statuses; a nonempty subset of the effective `issue.states`. Omit or clear the override to inherit.
+- `issue.waiting_states` - Statuses that wait for the assignee; a subset of the effective `issue.states`, `[]` for none. Omit or clear the override to inherit. See [Waiting States](#waiting-states).
 - `issue.types` - Available task types  
 - `issue.priorities` - Available priorities, lowest to highest (sorting by priority and the board use this order)
 - `issue.tags` - Available tags, optionally with properties such as a colour ([Tag colours](#tag-colours))
@@ -398,6 +419,7 @@ Automation (defaults inherited from global):
 - `default.project` - Default project prefix
 - `issue.states` - Default task statuses for all projects
 - `issue.done_states` - Optional default finished task statuses. When unset throughout the precedence chain, use automatic inference for each resolved project workflow.
+- `issue.waiting_states` - Optional default statuses that wait for the assignee. Unset, nothing counts as waiting.
 - `issue.types` - Default task types for all projects
 - `issue.priorities` - Default priorities for all projects
 - `issue.tags` - Default tags for all projects

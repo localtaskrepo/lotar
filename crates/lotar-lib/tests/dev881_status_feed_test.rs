@@ -24,7 +24,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     let queue_dir = root.join("queue");
     std::fs::write(
         fixtures.tasks_root.join("config.yml"),
-        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Blocked, Done]\nui:\n  name: Scenario\nagent:\n  memory_gate:\n    enabled: true\nagents:\n  quick:\n    runner: command\n    command: 'true'\n",
+        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Blocked, Done]\n  waiting_states: [HelpNeeded]\nui:\n  name: Scenario\nagent:\n  memory_gate:\n    enabled: true\nagents:\n  quick:\n    runner: command\n    command: 'true'\n",
     )
     .unwrap();
     let cmd = || {
@@ -204,6 +204,8 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     assert_eq!(waiting[0]["assignee"], "mallox");
     assert!(waiting[0]["since"].as_str().is_some_and(|since| since.starts_with("20")), "{feed}");
     assert_eq!(waiting[0]["ticket_url"], "http://127.0.0.1:4242/task/TEST-2");
+    // DEV-1480: tickets in a configured waiting status (sample config: HelpNeeded) by assignee.
+    assert_eq!(feed["waiting_count"], json!({"mallox": 1}), "{feed}");
 
     // A new terminal status replaces a pause, and a pruned log drops out.
     let resumed_end = json!({"type": "status", "status": "failed", "at": ago(1), "usage": {"cost_usd": 1.0}});
@@ -236,6 +238,8 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     agent_active_jobs::unregister(&fixtures.tasks_root, &elsewhere.job_id);
     let tickets: Vec<_> = feed["waiting"].as_array().unwrap().iter().map(|ticket| (ticket["ticket_id"].clone(), ticket["status"].clone())).collect();
     assert_eq!(tickets, [("TEST-2".into(), "HelpNeeded".into()), ("TEST-4".into(), "Blocked".into())], "{feed}");
+    // A Blocked ticket waits too, but only the configured waiting statuses count.
+    assert_eq!(feed["waiting_count"], json!({"mallox": 1}), "{feed}");
     assert_eq!(feed["questions_24h"], json!({"TEST-3": 1}));
     let jobs = &feed["jobs_24h"];
     assert_eq!(jobs["profiles"]["quick"]["finished"], 0);

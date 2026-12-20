@@ -2,7 +2,9 @@
 //! list and question dates by ticket. The feed reads the backlog at startup,
 //! after a config change, and every [`FULL_READ_EVERY`] to catch missed events.
 
-use crate::api_types::{StatusAgentHost, StatusFeed, StatusInstance, StatusMachine, StatusQueue, StatusQueueEntry, StatusRunningJob, StatusWaitingTicket};
+use crate::api_types::{
+    StatusAgentHost, StatusFeed, StatusInstance, StatusMachine, StatusQueue, StatusQueueEntry, StatusRunningJob, StatusWaitingTicket, WaitingForYouEvent,
+};
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::services::agent_queue_service::{AgentQueueService, QueuedEntry};
@@ -59,8 +61,9 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
             ..job
         })
         .collect();
-    let (waiting, questions_24h) = ticket_activity(tasks_dir, now);
-    let waiting = waiting.into_iter().map(|ticket| StatusWaitingTicket { ticket_url: ticket_url(&ticket.ticket_id), ..ticket }).collect();
+    let Activity { waiting, questions: questions_24h, waiting_count, .. } = ticket_activity(tasks_dir, now);
+    let waiting: Vec<StatusWaitingTicket> =
+        waiting.into_iter().map(|ticket| StatusWaitingTicket { ticket_url: ticket_url(&ticket.ticket_id), ..ticket }).collect();
 
     let jobs_24h = agent_job_service::job_activity(tasks_dir, &base, now);
     let anomaly = config.as_ref().map(|config| config.agent().agent_anomaly.clone()).unwrap_or_default();
@@ -73,6 +76,7 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
         running,
         queue: queue(tasks_dir, &ticket_url),
         waiting,
+        waiting_count,
         jobs_24h,
         hosts,
         machine: machine(tasks_dir),
@@ -185,6 +189,12 @@ struct TicketActivity {
     read_at: Instant,
     waiting: BTreeMap<String, StatusWaitingTicket>,
     questions: BTreeMap<String, Vec<Timestamp>>,
+    /// The tickets in a status their project's `issue.waiting_states` lists,
+    /// with their assignee (`""` for none) (DEV-1480).
+    waiting_for: BTreeMap<String, String>,
+    /// Each project's effective `issue.waiting_states`, the global list under
+    /// `""`; a config change reads everything again, which clears it.
+    waiting_states: BTreeMap<String, Vec<String>>,
 }
 
 impl TicketActivity {
@@ -193,6 +203,9 @@ impl TicketActivity {
             && let Some(waiting) = waiting_ticket(&id, task)
         {
             self.waiting.insert(id.clone(), waiting);
+        }
+        if !task.archived && self.is_waiting_state(&id, task.status.as_str()) {
+            self.waiting_for.insert(id.clone(), task.assignee.clone().map(|assignee| assignee.trim().to_string()).unwrap_or_default());
         }
         let dates: Vec<_> = task
             .comments
@@ -204,6 +217,36 @@ impl TicketActivity {
         if !dates.is_empty() {
             self.questions.insert(id, dates);
         }
+    }
+}
+
+impl TicketActivity {
+    fn waiting_states_of(&mut self, project: &str) -> &[String] {
+        let tasks_dir = &self.tasks_dir;
+        self.waiting_states.entry(project.to_string()).or_insert_with(|| {
+            crate::config::resolution::config_for_project(tasks_dir, Some(project).filter(|project| !project.is_empty()))
+                .ok()
+                .and_then(|config| config.issue_waiting_states)
+                .map(|states| states.values.iter().map(|state| state.as_str().to_string()).collect())
+                .unwrap_or_default()
+        })
+    }
+
+    fn is_waiting_state(&mut self, id: &str, status: &str) -> bool {
+        let project = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default();
+        self.waiting_states_of(&project).iter().any(|state| state.eq_ignore_ascii_case(status))
+    }
+
+    /// Every project's waiting statuses, the global ones first, each once.
+    fn all_waiting_states(&mut self) -> Vec<String> {
+        self.waiting_states_of("");
+        let mut all: Vec<String> = Vec::new();
+        for state in self.waiting_states.values().flatten() {
+            if !all.iter().any(|seen| seen.eq_ignore_ascii_case(state)) {
+                all.push(state.clone());
+            }
+        }
+        all
     }
 }
 
@@ -248,12 +291,24 @@ fn listen_for_changes() {
     });
 }
 
-/// The waiting tickets (longest waiting first) and counts in the rolling window.
-fn ticket_activity(tasks_dir: &Path, now: Timestamp) -> (Vec<StatusWaitingTicket>, BTreeMap<String, usize>) {
+/// What [`ticket_activity`] reads.
+#[derive(Default)]
+struct Activity {
+    /// The waiting tickets, longest waiting first.
+    waiting: Vec<StatusWaitingTicket>,
+    /// Questions in the rolling window, by ticket.
+    questions: BTreeMap<String, usize>,
+    /// Tickets in a configured waiting status by assignee, unassigned under `""`.
+    waiting_count: BTreeMap<String, usize>,
+    /// The configured waiting statuses of every project.
+    waiting_states: Vec<String>,
+}
+
+fn ticket_activity(tasks_dir: &Path, now: Timestamp) -> Activity {
     listen_for_changes();
     let since = now - SignedDuration::from_hours(24);
     let Ok(mut guard) = TICKETS.lock() else {
-        return (Vec::new(), BTreeMap::new());
+        return Activity::default();
     };
     let changes = CHANGES.lock().map(|mut changes| std::mem::take(&mut *changes)).unwrap_or_default();
     let storage = Storage::open_read_only(tasks_dir);
@@ -263,6 +318,7 @@ fn ticket_activity(tasks_dir: &Path, now: Timestamp) -> (Vec<StatusWaitingTicket
             for id in changes.ids {
                 list.waiting.remove(&id);
                 list.questions.remove(&id);
+                list.waiting_for.remove(&id);
                 if let Some(task) = load(&storage, &id) {
                     list.update(id, &task, since);
                 }
@@ -285,16 +341,36 @@ fn ticket_activity(tasks_dir: &Path, now: Timestamp) -> (Vec<StatusWaitingTicket
         .collect();
     let mut tickets: Vec<StatusWaitingTicket> = list.waiting.values().cloned().collect();
     tickets.sort_by(|a, b| a.since.cmp(&b.since).then_with(|| a.ticket_id.cmp(&b.ticket_id)));
-    (tickets, questions)
+    let mut waiting_count = BTreeMap::new();
+    for assignee in list.waiting_for.values() {
+        *waiting_count.entry(assignee.clone()).or_insert(0) += 1;
+    }
+    Activity { waiting: tickets, questions, waiting_count, waiting_states: list.all_waiting_states() }
 }
 
 fn read_all(tasks_dir: &Path, storage: &Storage, since: Timestamp) -> TicketActivity {
-    let mut activity = TicketActivity { tasks_dir: tasks_dir.to_path_buf(), read_at: Instant::now(), waiting: BTreeMap::new(), questions: BTreeMap::new() };
+    let mut activity = TicketActivity {
+        tasks_dir: tasks_dir.to_path_buf(),
+        read_at: Instant::now(),
+        waiting: BTreeMap::new(),
+        questions: BTreeMap::new(),
+        waiting_for: BTreeMap::new(),
+        waiting_states: BTreeMap::new(),
+    };
     let filter = TaskFilter { archived: ArchiveFilter::All, ..TaskFilter::default() };
     for (id, task) in storage.search(&filter) {
         activity.update(id, &task, since);
     }
     activity
+}
+
+/// The tickets in a configured waiting status assigned to the server's user,
+/// from the feed's kept reading (DEV-1480): the `waiting_for_you` SSE event.
+pub fn waiting_for_you(tasks_dir: &Path) -> WaitingForYouEvent {
+    let assignee = crate::utils::identity::resolve_current_user(Some(tasks_dir));
+    let activity = ticket_activity(tasks_dir, Timestamp::now());
+    let count = assignee.as_deref().and_then(|me| activity.waiting_count.get(me).copied()).unwrap_or(0);
+    WaitingForYouEvent { assignee, count, statuses: activity.waiting_states }
 }
 
 /// The ticket as the feed lists it, when its status waits for someone.

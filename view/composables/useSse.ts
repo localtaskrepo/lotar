@@ -13,11 +13,13 @@ export interface SseOptions {
 const connections = new Map<string, { es: EventSource; consumers: number; opens: number }>()
 
 const LIFECYCLE_EVENTS = ['open', 'error', 'ready']
+/** A count that follows the task events which already reported the change (DEV-1480). */
+const DERIVED_EVENTS = ['waiting_for_you']
 let lastChange: Event | null = null
 
 /** An event reports a change: a GET sent before it may hold the old state (DEV-1359 review). Once per event. */
 function forgetGetsBefore(ev: Event) {
-    if (ev === lastChange || LIFECYCLE_EVENTS.includes(ev.type)) return
+    if (ev === lastChange || LIFECYCLE_EVENTS.includes(ev.type) || DERIVED_EVENTS.includes(ev.type)) return
     lastChange = ev
     forgetSharedGets()
 }

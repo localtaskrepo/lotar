@@ -17,6 +17,7 @@ fn make_cfg(priorities: Vec<Priority>, default_priority: Priority, statuses: Vec
         default_project: "TEST".to_string(),
         issue_states: ConfigurableField { values: statuses },
         issue_done_states: None,
+        issue_waiting_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug")] },
         issue_priorities: ConfigurableField { values: priorities },
         tags: StringConfigField { values: vec!["*".to_string()] },

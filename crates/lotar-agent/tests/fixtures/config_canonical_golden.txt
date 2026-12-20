@@ -44,6 +44,8 @@ issue:
   - extra-1
   done_states:
   - Done1
+  waiting_states:
+  - Waiting1
   types:
   - Feature-1
   - Bug-1
@@ -246,6 +248,8 @@ issue:
   - extra-2
   done_states:
   - Done2
+  waiting_states:
+  - Waiting2
   types:
   - Feature-2
   - Bug-2
@@ -475,6 +479,8 @@ issue:
   - extra-3
   done_states:
   - Done3
+  waiting_states:
+  - Waiting3
   types:
   - Feature-3
   - Bug-3
@@ -648,6 +654,7 @@ issue.states: default
 issue.tag-properties: default
 issue.tags: default
 issue.types: default
+issue.waiting_states: default
 members: default
 review.reviewers: default
 scan.enable-mentions: default
@@ -725,6 +732,7 @@ issue.states: global
 issue.tag-properties: global
 issue.tags: global
 issue.types: global
+issue.waiting_states: global
 members: global
 review.reviewers: default
 scan.enable-mentions: global
@@ -802,6 +810,7 @@ issue.states: global
 issue.tag-properties: global
 issue.tags: global
 issue.types: global
+issue.waiting_states: global
 members: global
 review.reviewers: default
 scan.enable-mentions: global
@@ -875,6 +884,7 @@ issue.states: default
 issue.tag-properties: default
 issue.tags: default
 issue.types: default
+issue.waiting_states: default
 members: default
 review.reviewers: default
 scan.enable-mentions: default
@@ -893,52 +903,52 @@ sync.write_reports: default
 ui.custom-fields-from: default
 
 ## global labels: home sets half the keys over global
-agent.anomaly: home
-agent.context-enabled: home
-agent.context-extension: default
-agent.disk_gate: home
-agent.instructions: default
-agent.job_history: home
-agent.memory_gate: global
+agent.anomaly: global
+agent.context-enabled: global
+agent.context-extension: home
+agent.disk_gate: global
+agent.instructions: home
+agent.job_history: global
+agent.memory_gate: home
 agent.models.big1: global
 agent.models.big2: home
 agent.models.shared: home
-agent.planner: global
-agent.provider_gate: home
-agent.provider_health: global
-agent.stall: global
-agent.worktree.branch_prefix: home
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: global
-agent.worktree.cleanup_ignored_files: home
-agent.worktree.cleanup_on_cancel: home
-agent.worktree.cleanup_on_done: home
-agent.worktree.cleanup_on_failure: global
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: home
-agent.worktree.enabled: global
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: home
+agent.planner: home
+agent.provider_gate: global
+agent.provider_health: home
+agent.stall: home
+agent.worktree.branch_prefix: default
+agent.worktree.build_root: home
+agent.worktree.cleanup_delete_branches: home
+agent.worktree.cleanup_ignored_files: global
+agent.worktree.cleanup_on_cancel: global
+agent.worktree.cleanup_on_done: global
+agent.worktree.cleanup_on_failure: home
+agent.worktree.cleanup_paths: home
+agent.worktree.dir: default
+agent.worktree.enabled: home
+agent.worktree.max_parallel_jobs: home
+agent.worktree.waiting_run: default
 agents.fix1: global
 agents.fix2: home
 agents.shared: home
-attachments.dir: home
-attachments.max_upload_mb: default
-auto.assign-on-status: home
-auto.branch-infer-priority: global
-auto.branch-infer-status: home
-auto.branch-infer-type: global
-auto.codeowners-assign: global
-auto.identity: home
-auto.identity-git: global
-auto.link-mentions: global
+attachments.dir: default
+attachments.max_upload_mb: home
+auto.assign-on-status: global
+auto.branch-infer-priority: home
+auto.branch-infer-status: global
+auto.branch-infer-type: home
+auto.codeowners-assign: home
+auto.identity: global
+auto.identity-git: home
+auto.link-mentions: home
 auto.populate-members: global
-auto.reciprocal-relationships: home
-auto.set-reporter: global
-auto.tags-from-path: home
-branch.priority-aliases: default
-branch.status-aliases: home
-branch.type-aliases: default
+auto.reciprocal-relationships: global
+auto.set-reporter: home
+auto.tags-from-path: global
+branch.priority-aliases: home
+branch.status-aliases: default
+branch.type-aliases: home
 custom.field-properties: default
 custom.fields: home
 default.assignee: home
@@ -949,44 +959,45 @@ default.status: default
 default.strict-members: home
 default.tags: home
 issue.done_states: home
-issue.priorities: home
+issue.priorities: default
 issue.states: default
 issue.tag-properties: default
 issue.tags: home
-issue.types: default
+issue.types: home
+issue.waiting_states: default
 members: default
 review.reviewers: default
-scan.enable-mentions: global
-scan.enable-ticket-words: home
-scan.signal-words: home
-scan.strip-attributes: home
-scan.ticket-patterns: default
+scan.enable-mentions: home
+scan.enable-ticket-words: global
+scan.signal-words: default
+scan.strip-attributes: global
+scan.ticket-patterns: home
 server.port: home
-sprints.defaults.capacity_hours: default
-sprints.defaults.capacity_points: home
-sprints.defaults.length: home
-sprints.defaults.overdue_after: default
-sprints.notifications.enabled: home
-sync.reports_dir: home
-sync.write_reports: global
+sprints.defaults.capacity_hours: home
+sprints.defaults.capacity_points: default
+sprints.defaults.length: default
+sprints.defaults.overdue_after: home
+sprints.notifications.enabled: global
+sync.reports_dir: default
+sync.write_reports: home
 ui.custom-fields-from: home
 
 ## global labels: served folder, global sets half the keys
-agent.anomaly: global
+agent.anomaly: instance
 agent.context-enabled: global
 agent.context-extension: global
-agent.disk_gate: global
+agent.disk_gate: instance
 agent.instructions: global
-agent.job_history: global
-agent.memory_gate: instance
+agent.job_history: instance
+agent.memory_gate: global
 agent.models.big1: global
 agent.models.big2: home
 agent.models.big3: instance
 agent.models.shared: global
-agent.planner: instance
-agent.provider_gate: global
-agent.provider_health: instance
-agent.stall: instance
+agent.planner: global
+agent.provider_gate: instance
+agent.provider_health: global
+agent.stall: global
 agent.worktree.branch_prefix: global
 agent.worktree.build_root: home
 agent.worktree.cleanup_delete_branches: global
@@ -1035,6 +1046,7 @@ issue.states: global
 issue.tag-properties: default
 issue.tags: global
 issue.types: global
+issue.waiting_states: global
 members: global
 review.reviewers: default
 scan.enable-mentions: global
@@ -1053,20 +1065,20 @@ sync.write_reports: global
 ui.custom-fields-from: global
 
 ## global labels: served folder, instance sets half the keys
-agent.anomaly: instance
+agent.anomaly: home
 agent.context-enabled: instance
 agent.context-extension: instance
-agent.disk_gate: instance
+agent.disk_gate: home
 agent.instructions: instance
-agent.job_history: instance
-agent.memory_gate: home
+agent.job_history: home
+agent.memory_gate: instance
 agent.models.big2: home
 agent.models.big3: instance
 agent.models.shared: instance
-agent.planner: home
-agent.provider_gate: instance
-agent.provider_health: home
-agent.stall: home
+agent.planner: instance
+agent.provider_gate: home
+agent.provider_health: instance
+agent.stall: instance
 agent.worktree.branch_prefix: instance
 agent.worktree.build_root: home
 agent.worktree.cleanup_delete_branches: instance
@@ -1114,6 +1126,7 @@ issue.states: instance
 issue.tag-properties: default
 issue.tags: instance
 issue.types: instance
+issue.waiting_states: instance
 members: instance
 review.reviewers: default
 scan.enable-mentions: instance
@@ -1193,6 +1206,7 @@ issue.states: env
 issue.tag-properties: default
 issue.tags: env
 issue.types: env
+issue.waiting_states: env
 members: env
 review.reviewers: default
 scan.enable-mentions: env
@@ -1270,6 +1284,7 @@ issue.states: global
 issue.tag-properties: global
 issue.tags: global
 issue.types: global
+issue.waiting_states: global
 members: global
 review.reviewers: default
 scan.enable-mentions: global
@@ -1347,6 +1362,7 @@ issue.states: global
 issue.tag-properties: global
 issue.tags: global
 issue.types: global
+issue.waiting_states: global
 members: global
 review.reviewers: default
 scan.enable-mentions: global
@@ -1425,6 +1441,7 @@ issue.states: project
 issue.tag-properties: project
 issue.tags: project
 issue.types: project
+issue.waiting_states: project
 members: project
 review.reviewers: project
 scan.enable-mentions: project
@@ -1500,6 +1517,7 @@ issue.states: project
 issue.tag-properties: project
 issue.tags: project
 issue.types: project
+issue.waiting_states: project
 members: project
 review.reviewers: project
 scan.enable-mentions: project
@@ -1577,6 +1595,7 @@ issue.states: global
 issue.tag-properties: global
 issue.tags: project
 issue.types: global
+issue.waiting_states: global
 members: global
 review.reviewers: default
 scan.enable-mentions: global
@@ -1657,6 +1676,7 @@ issue.states: env
 issue.tag-properties: project
 issue.tags: env
 issue.types: env
+issue.waiting_states: env
 members: env
 review.reviewers: project
 scan.enable-mentions: env

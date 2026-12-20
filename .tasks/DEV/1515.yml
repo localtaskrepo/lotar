@@ -1,11 +1,10 @@
 title: 'Refactor 9d: agent_hosts and provider_usage compiled only with feature machine; host notes as a config template'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T12:51:11.889964+00:00
-modified: 2026-12-20T20:59:04.832083+00:00
+modified: 2026-12-20T21:17:08.911133+00:00
 relationships:
   depends_on:
   - DEV-1512
@@ -17,6 +16,7 @@ relationships:
   - DEV-1498
   - DEV-1516
   - DEV-1506
+  - DEV-1410
   parent: DEV-1489
 comments:
 - date: 2026-12-20T14:54:03.205058+00:00
@@ -159,11 +159,50 @@ comments:
       result: passed
     next: merge agent/DEV-1515; after merge, owner adds agent.hosts.<name>.note in ~/.lotar
   job: job-20261220T205456.553Z-455
+- date: 2026-12-20T21:11:33.137491+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1515` is in `main`.
+
+    - Rebase onto `main` changed nothing (`27842e39edc1`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `27842e39edc1`: https://github.com/localtaskrepo/lotar/actions/runs/50679148351
+    - Fast-forwarded `main` to `27842e39edc1`
+    - Amended the pending `.tasks` changes into the merged commit: `6fc59b124ad0`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 6fc59b124
+      what: 'DEV-1515 Refactor 9d: agent_hosts and provider_usage compiled only with feature machine; host notes as a config template'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50679148351'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50679148351'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50679148351'
+- date: 2026-12-20T21:11:34.290712+00:00
+  author: automation
+  text: 'The queued @fix job didn''t start: DEV-1515 is assigned to @merge now.'
+- date: 2026-12-20T21:17:01.187447+00:00
+  author: automation
+  text: DEV-1515 is on main (`@localtaskrepo/lotar` at `6fc59b124`, `step lotar` at `6fc59b124`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 6fc59b124ad08d655c2c196cfa614f0ca6ebf906
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04a414fbee3b58df33c43fd298105dfb415f07c1e43ed113650acc5a5de4381a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759fa2e72c975d50d187bf2a7139987197ac9b34379f97e56abf04d3dce56955
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f4a5ebb7fb5f1a079f293104dba5dec19b1e708db7b496588a0a1dcd92d2336
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e41f62c213bcf7059cb77dce988f124bafac66a97ca867a5be90041c58d958b
+releases:
+- 21
 description: |-
   The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1512 so each step stays reviewable, as DEV-1512 was split from DEV-1498.
 
@@ -313,5 +352,44 @@ history:
     new: '@merge'
   - field: tags
     old: backend, agent, spare, review-passed
+    new: backend, agent, spare
+- at: 2026-12-20T21:11:33.881747+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, live-pending
+- at: 2026-12-20T21:17:00.764172+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T21:17:01.360920+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T21:17:01.792468+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-pending
+    new: backend, agent, spare, live-closing
+- at: 2026-12-20T21:17:02.953265+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T21:17:07.959495+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T21:17:08.911133+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-closing
     new: backend, agent, spare
 fix_provider: claude

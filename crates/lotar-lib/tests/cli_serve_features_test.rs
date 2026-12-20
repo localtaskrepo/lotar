@@ -1651,3 +1651,75 @@ fn serve_reads_provider_usage_and_announces_its_changes() {
     drop(reader);
     assert!(serve.stop().success());
 }
+
+fn write_assigned_task(path: &std::path::Path, title: &str, status: &str, assignee: &str) {
+    std::fs::write(path, format!("title: {title}\nstatus: {status}\nassignee: {assignee}\npriority: Medium\ntype: Feature\ncreated: {AT}\nmodified: {AT}\n"))
+        .unwrap();
+}
+
+/// DEV-1480: the stream sends how many tickets in a configured waiting status
+/// wait for the server's user when it opens, and again when another process
+/// changes that. A project's `issue.waiting_states` replaces the global list;
+/// the statuses are sample config, none is built in.
+#[test]
+fn serve_streams_the_count_of_tickets_waiting_for_you() {
+    let temp = tempfile::tempdir().unwrap();
+    let repo = temp.path().join("repo");
+    std::fs::create_dir_all(repo.join(".tasks/FIRST")).unwrap();
+    std::fs::create_dir_all(repo.join(".tasks/OTHER")).unwrap();
+    std::fs::write(
+        repo.join(".tasks/config.yml"),
+        "default.reporter: mallox\nauto.identity: false\nissue:\n  states: [Todo, NeedsAnswer, Blocked, Done]\n  waiting_states: [NeedsAnswer]\n",
+    )
+    .unwrap();
+    std::fs::write(repo.join(".tasks/OTHER/config.yml"), "issue:\n  waiting_states: [Blocked]\n").unwrap();
+    write_assigned_task(&repo.join(".tasks/FIRST/1.yml"), "Mine", "NeedsAnswer", "mallox");
+    write_assigned_task(&repo.join(".tasks/FIRST/2.yml"), "Theirs", "NeedsAnswer", "jun");
+    write_assigned_task(&repo.join(".tasks/FIRST/3.yml"), "Blocked here", "Blocked", "mallox");
+    write_assigned_task(&repo.join(".tasks/OTHER/1.yml"), "Asked over there", "NeedsAnswer", "mallox");
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&repo, HUB_ARGS, |cmd| {
+        cmd.env("LOTAR_TEST_FAST_IO", "1");
+    }) else {
+        panic!("serve did not start");
+    };
+    let mut socket = serve.connect();
+    socket.set_read_timeout(Some(RESPONSE_TIMEOUT)).unwrap();
+    write!(socket, "GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+    let mut reader = BufReader::new(socket);
+    let event = |count: usize| serde_json::json!({ "assignee": "mallox", "count": count, "statuses": ["NeedsAnswer", "Blocked"] });
+    // FIRST counts NeedsAnswer, OTHER only Blocked.
+    assert_eq!(await_event(&mut reader, "waiting_for_you"), event(1));
+
+    // Another project, written by another process: the file watcher's event.
+    write_assigned_task(&repo.join(".tasks/OTHER/1.yml"), "Asked over there", "Blocked", "mallox");
+    assert_eq!(await_event(&mut reader, "waiting_for_you"), event(2));
+    write_assigned_task(&repo.join(".tasks/FIRST/1.yml"), "Mine", "Done", "mallox");
+    assert_eq!(await_event(&mut reader, "waiting_for_you"), event(1));
+    let status = hub_json(&serve, "GET", "/api/status", None, 200);
+    assert_eq!(status["data"]["waiting_count"], serde_json::json!({ "jun": 1, "mallox": 1 }), "{status}");
+    drop(reader);
+    assert!(serve.stop().success());
+}
+
+/// DEV-1480: with `issue.waiting_states` set nowhere nothing counts as
+/// waiting, whatever the statuses are called.
+#[test]
+fn serve_counts_no_waiting_tickets_without_configured_waiting_states() {
+    let temp = tempfile::tempdir().unwrap();
+    let repo = temp.path().join("repo");
+    std::fs::create_dir_all(repo.join(".tasks/FIRST")).unwrap();
+    std::fs::write(repo.join(".tasks/config.yml"), "default.reporter: mallox\nauto.identity: false\nissue:\n  states: [Todo, HelpNeeded, Done]\n").unwrap();
+    write_assigned_task(&repo.join(".tasks/FIRST/1.yml"), "Mine", "HelpNeeded", "mallox");
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&repo, HUB_ARGS, |_| {}) else {
+        panic!("serve did not start");
+    };
+    let mut socket = serve.connect();
+    socket.set_read_timeout(Some(RESPONSE_TIMEOUT)).unwrap();
+    write!(socket, "GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+    let mut reader = BufReader::new(socket);
+    assert_eq!(await_event(&mut reader, "waiting_for_you"), serde_json::json!({ "assignee": "mallox", "count": 0, "statuses": [] }));
+    let status = hub_json(&serve, "GET", "/api/status", None, 200);
+    assert_eq!(status["data"]["waiting_count"], serde_json::json!({}), "{status}");
+    drop(reader);
+    assert!(serve.stop().success());
+}

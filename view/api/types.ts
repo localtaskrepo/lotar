@@ -1677,6 +1677,8 @@ export interface ResolvedConfigDTO {
     issue_priorities: string[]
     /** Raw inherited explicit done-state list; null/absent when unset. */
     issue_done_states?: string[] | null
+    /** Statuses that wait for the assignee (DEV-1480); null/absent when unset. */
+    issue_waiting_states?: string[] | null
     /** Server-resolved terminal statuses; always present. */
     effective_done_states: string[]
     /** Whether the effective list came from an explicit setting or inference. */
@@ -1771,6 +1773,8 @@ export interface GlobalConfigRaw {
     issue_priorities: string[]
     /** Explicit done states; null/absent = automatic legacy inference. */
     issue_done_states?: string[] | null
+    /** Statuses that wait for the assignee (DEV-1480); null/absent = none. */
+    issue_waiting_states?: string[] | null
     tags: string[]
     default_assignee?: string | null
     default_reporter?: string | null
@@ -1828,6 +1832,8 @@ export interface ProjectConfigRaw {
     issue_priorities?: string[]
     /** Explicit done states; null/absent = inherit the global setting. */
     issue_done_states?: string[] | null
+    /** Waiting statuses; null/absent = inherit the global setting. */
+    issue_waiting_states?: string[] | null
     tags?: string[]
     default_assignee?: string | null
     default_reporter?: string | null
@@ -2371,6 +2377,8 @@ export interface StatusFeed {
     running: StatusRunningJob[]
     queue: StatusQueue
     waiting: StatusWaitingTicket[]
+    /** DEV-1480: tickets in a status their project's `issue.waiting_states` lists, by assignee, unassigned under `""`; assignees with none are left out, empty when no list is set. */
+    waiting_count: Record<string, number>
     jobs_24h: StatusJobActivity
     hosts: StatusAgentHost[]
     /** This machine's gates that hold new jobs (DEV-1477). */
@@ -2555,6 +2563,19 @@ export interface ProviderUsageResponse {
 export interface AgentQueueChangedEvent {
     /** The queue's key in `GET /api/jobs` `queues`: `.` for the server's own folder. */
     repo: string
+}
+
+/**
+ * The `waiting_for_you` SSE event (DEV-1480): the tickets in the server's folder in a status their project's
+ * `issue.waiting_states` lists, assigned to the server's user. Sent when a stream opens and whenever a task or
+ * config change alters it.
+ */
+export interface WaitingForYouEvent {
+    /** The server's user, as `@me` resolves; absent when it can't be found (the count is then 0). */
+    assignee?: string
+    count: number
+    /** Every project's configured waiting statuses, each once; empty when none is set (no badge). */
+    statuses: string[]
 }
 
 export interface AgentJobListResponse {
