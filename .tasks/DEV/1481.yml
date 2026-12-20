@@ -1,17 +1,17 @@
 title: 'Agents page ''Last 24 hours'' on a phone: a long profile name squeezes every row''s bars and the axis labels run together'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T00:41:13.266040+00:00
-modified: 2026-12-20T08:45:44.509590+00:00
+modified: 2026-12-20T09:02:34.149395+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1476
   related:
   - DEV-1476
+  - DEV-1410
 comments:
 - date: 2026-12-20T08:42:44.211745+00:00
   author: claude
@@ -60,6 +60,47 @@ comments:
     - My own screenshots (light and dark at 1920, 1440 and 390 px) add a 52-character name with no breaks. At 390 px it wraps inside the card, `scrollWidth` is 390 and every row's bars span the card. No visual problems.
     - No owner decisions touched, no stray files. Nothing on main since DEV-1476 touches these files. No minor findings filed.
   job: job-20261220T084259.764Z-324
+- date: 2026-12-20T08:58:03.895172+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1481` is in `main`.
+
+    - Rebase onto `main` changed nothing (`d1849117061a`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `d1849117061a`: https://github.com/localtaskrepo/lotar/actions/runs/50603587689
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1481` onto `main` (`c5829e48910e`): `b30b5b0f2353`
+    - The CI run passed on `d1849117061a`, and the rebase onto `main` was clean: `b30b5b0f2353` landed without a new run
+    - Fast-forwarded `main` to `b30b5b0f2353`
+    - Amended the pending `.tasks` changes into the merged commit: `6f639f4b6465`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 264c1c53c
+      what: 'DEV-1210 Refactor 7: the agent config schema, agent REST types and workspace trust move out of lotar-core into lotar-agent'
+    - hash: c5829e489
+      what: 'DEV-1474 Insights: Planning''s "Due in the next 7 days" starts tomorrow, My Work''s same tile starts today'
+    - hash: 6f639f4b6
+      what: 'DEV-1481 Agents page ''Last 24 hours'' on a phone: a long profile name squeezes every row''s bars and the axis labels run together'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50603587689, on `d1849117061a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50603587689, on `d1849117061a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50603587689, on `d1849117061a` before a clean rebase'
+- date: 2026-12-20T09:02:25.754509+00:00
+  author: automation
+  text: DEV-1481 is on main (`@localtaskrepo/lotar` at `6f639f4b6`, `step lotar` at `6f639f4b6`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 6f639f4b64657fd257aeac1bcfaa6e65ffee4d46
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57762097d4e05bc921d5a14e2fd6adf993f4f4c916f6a06e6a8660c629c83d28
 - attachment: agents-activity-after-dark-1440.0a03db7429f5fb5bf525813420c8eb7f.png
@@ -75,6 +116,8 @@ references:
 - attachment: agents-activity-before-light-1920.887f57970087e2a21af8dc78b8bf9bf5.png
 - attachment: agents-activity-before-light-390.7464841b4b9a36cccc70a1b880d78c96.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8390ff8f6946ec0a5ffc32b898598d6283cdde348ff2f9344c497f6921c08082
+releases:
+- 21
 description: |-
   Found in the DEV-1476 review.
 
@@ -244,5 +287,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, agent, spare, review-passed
+    new: ui, agent, spare
+- at: 2026-12-20T08:58:05.353509+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, live-pending
+- at: 2026-12-20T09:02:24.880135+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T09:02:25.940839+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T09:02:26.925402+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-pending
+    new: ui, agent, spare, live-closing
+- at: 2026-12-20T09:02:28.664383+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T09:02:33.765190+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T09:02:34.149395+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-closing
     new: ui, agent, spare
 fix_provider: claude

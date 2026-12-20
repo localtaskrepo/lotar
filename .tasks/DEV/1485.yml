@@ -1,20 +1,83 @@
 title: 'Agents page: the Hosts card''s gate readings go stale on an idle page'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-20T01:26:08.988237+00:00
-modified: 2026-12-20T01:26:14.930455+00:00
+modified: 2026-12-20T09:14:54.136958+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1477
   related:
   - DEV-1477
-description: 'Found in the DEV-1477 review: `view/pages/AgentJobs.vue` reads `/api/status` (and so This Mac''s load, memory and disk in `AgentHostsCard.vue`) only on the page''s refresh and after job or queue events; the 15 s queue poll calls `refreshActive()` only. On an open page with nothing happening, Load shows the value from when the page loaded. Fix: read the status feed with the 15 s poll while the page is visible (silent, as `scheduleQueueRefresh` does). Done when a UI unit test shows the poll reading the feed again.'
+comments:
+- date: 2026-12-20T09:14:28.974031+00:00
+  author: claude
+  text: |-
+    Fixed: the Agents page now rereads the status feed with its 15 s poll, so This Mac's Load, Memory and Disk stay current on an idle page.
+
+    - `view/pages/AgentJobs.vue`: each poll tick on a visible page calls `loadStatus({ silent: true })`. It still reads while a queue entry is being moved; only the queue reload waits for the move. A hidden page reads nothing. A failed read keeps the last readings and shows no error.
+    - `view/__tests__/AgentJobs.spec.ts`: a new test covers a new value after a tick, a failed tick, a hidden page, and the next tick reading again. Without the fix it fails: `expected '2 of 8' to be '5 of 8'`.
+    - `docs/help/agent.md`: the Hosts paragraph says the card reads again every 15 s.
+    - Added "## Done when" to the description.
+    - Screenshots: `agents-<before|after>-<light|dark>-<1920|1440|390>.jpg`, all 12 attached. They were taken 31 s after the page opened, on a scratch workspace through `vite`. The page looks the same before and after; only the Load value changes. The header in the middle of the 390 px shots comes from the sticky header in a full-page capture, the same in both sets.
+    - Overlap: none. `git log HEAD..main` shows nothing for these files, and `git merge-tree` is clean.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: d032cbf4f
+      what: the 15 s queue poll rereads /api/status (silent, visible page only); test; Hosts docs
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/AgentJobs.spec.ts view/__tests__/AgentHostsCard.spec.ts
+      result: passed
+      reason: 69 tests; the new test fails on main's page (2 of 8 stays)
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 7 files, 32 tests
+    - command: browser before/after on a seeded workspace
+      result: passed
+      reason: after, Load 8.4 → 7.5 of 56 in 31 s; before, 7.2 stays
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261220T090230.069Z-338
+- date: 2026-12-20T09:14:48.187959+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T091445.489Z-350
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc1c09a67eb313dd36b738dd9917d453d8f5f2bceb09c057e91f4a7a14943e77
+- attachment: agents-after-dark-1440.8cac2cd51015be1b8e16dcd1cb0c0266.jpg
+- attachment: agents-after-dark-1920.a339d6597352f50bfc44eab74d96d058.jpg
+- attachment: agents-after-dark-390.3e2b2f5d2b0fd38801a2a97a10053742.jpg
+- attachment: agents-after-light-1440.0f8758c26c1df582dd06fe7a23542131.jpg
+- attachment: agents-after-light-1920.93ee739bc845e61284729454089afc06.jpg
+- attachment: agents-after-light-390.6da09228bdf9d78fb73eddb6b30f571d.jpg
+- attachment: agents-before-dark-1440.9650fda23d77822679511f48f16ec423.jpg
+- attachment: agents-before-dark-1920.21ee488499aabac68bc1210fdaa941a0.jpg
+- attachment: agents-before-dark-390.e04d5dec97ca8cf439af7b23e757d558.jpg
+- attachment: agents-before-light-1440.06499cc437b15f0b2b81162c20fffefd.jpg
+- attachment: agents-before-light-1920.05bd264f0fe3db108bbbe6c68cf0248e.jpg
+- attachment: agents-before-light-390.c52994affa450ad43343253e52c220e4.jpg
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4eb0eb0f05d1fd097f3688a64a6b773487d8992ace803df1721724c4b31da42d
+description: |-
+  Found in the DEV-1477 review: `view/pages/AgentJobs.vue` reads `/api/status` (and so This Mac's load, memory and disk in `AgentHostsCard.vue`) only on the page's refresh and after job or queue events; the 15 s queue poll calls `refreshActive()` only. On an open page with nothing happening, Load shows the value from when the page loaded. Fix: read the status feed with the 15 s poll while the page is visible (silent, as `scheduleQueueRefresh` does).
+
+  ## Done when
+  - [ ] Each 15 s queue poll tick on a visible page reads `/api/status` again and the Hosts card and "Last 24 hours" show the new values.
+  - [ ] A hidden page (`document.visibilityState` not `visible`) reads nothing on the tick.
+  - [ ] The poll's status read is silent: a failed read keeps the cards showing the last feed, no error; the next tick tries again.
+  - [ ] The status read runs on the tick also while a queue entry is being moved (only the queue reload waits for the move).
+  - [ ] A UI unit test in `view/__tests__/AgentJobs.spec.ts` shows the poll reading the feed again, and not on a hidden page.
 tags:
 - ui
 - agent
+- spare
 history:
 - at: 2026-12-20T01:26:09.345891+00:00
   actor: claude
@@ -31,3 +94,111 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1477"]}'
+- at: 2026-12-20T09:02:29.719597+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, spare
+- at: 2026-12-20T09:02:29.868298+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T09:04:03.055499+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T09:04:04.134204+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc1c09a67eb313dd36b738dd9917d453d8f5f2bceb09c057e91f4a7a14943e77
+- at: 2026-12-20T09:04:25.096730+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -1 lines
+- at: 2026-12-20T09:14:15.045490+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.8cac2cd51015be1b8e16dcd1cb0c0266.jpg
+- at: 2026-12-20T09:14:15.159584+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.a339d6597352f50bfc44eab74d96d058.jpg
+- at: 2026-12-20T09:14:15.272661+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.3e2b2f5d2b0fd38801a2a97a10053742.jpg
+- at: 2026-12-20T09:14:15.391668+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.0f8758c26c1df582dd06fe7a23542131.jpg
+- at: 2026-12-20T09:14:15.512335+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.93ee739bc845e61284729454089afc06.jpg
+- at: 2026-12-20T09:14:15.633998+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.6da09228bdf9d78fb73eddb6b30f571d.jpg
+- at: 2026-12-20T09:14:15.759778+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.9650fda23d77822679511f48f16ec423.jpg
+- at: 2026-12-20T09:14:15.872726+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.21ee488499aabac68bc1210fdaa941a0.jpg
+- at: 2026-12-20T09:14:15.988555+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.e04d5dec97ca8cf439af7b23e757d558.jpg
+- at: 2026-12-20T09:14:16.102703+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.06499cc437b15f0b2b81162c20fffefd.jpg
+- at: 2026-12-20T09:14:16.209910+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.05bd264f0fe3db108bbbe6c68cf0248e.jpg
+- at: 2026-12-20T09:14:16.321716+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.c52994affa450ad43343253e52c220e4.jpg
+- at: 2026-12-20T09:14:45.078380+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T09:14:49.334317+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T09:14:54.136958+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4eb0eb0f05d1fd097f3688a64a6b773487d8992ace803df1721724c4b31da42d
+fix_provider: claude

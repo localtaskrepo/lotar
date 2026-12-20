@@ -1,0 +1,48 @@
+title: 'Refactor 8b: config set, validate and clear driven by one field table instead of three hand-written matches'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-20T09:01:03.748367+00:00
+modified: 2026-12-20T09:01:14.105703+00:00
+relationships:
+  depends_on:
+  - DEV-1211
+  blocks:
+  - DEV-1510
+  - DEV-1506
+  - DEV-1218
+  related:
+  - DEV-1211
+  parent: DEV-1489
+description: |-
+  The rest of step 8 (DEV-1211) of the refactor plan in `docs/research/architecture-review.md`. DEV-1211 put the three layer merges in `crates/lotar-core/src/config/resolution.rs` on one rule table (`take_fields!`, `merge_global_layer!`) with a golden test over every field (`config/merge_golden_tests.rs`). The `config set` path still spells each field out.
+
+  ## What (verified 2026-12-20 at `b5d944e9b`)
+  - `crates/lotar-core/src/config/operations.rs` (1.8k lines): `apply_field_to_global_config` (568-890) and `apply_field_to_project_config` (892-1180) parse the same value per field twice (global writes the value, project wraps it in `Some`); `validate_field_value` (1252-1550) repeats the parse; `clear_project_override_field` (1551-1700) lists the fields again.
+
+  ## Fix
+  One parser per field kind (bool flag, CSV list, token list, optional string, alias map, ...) named in the `CONFIG_FIELDS` table (`config/fields.rs`), so set, validate and clear look a field up instead of matching it. First a golden test over every settable field: set, validate and clear in both scopes, with valid and invalid values.
+
+  Size: L. Risk: high (error messages are part of the CLI and REST output).
+tags:
+- backend
+- spare
+- waits
+history:
+- at: 2026-12-20T09:01:12.810386+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1510"]}'
+- at: 2026-12-20T09:01:13.256277+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1506"]}'
+- at: 2026-12-20T09:01:14.105703+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1218"]}'

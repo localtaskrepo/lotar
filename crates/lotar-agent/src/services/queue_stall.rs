@@ -180,7 +180,8 @@ impl FolderQueue {
 /// A look over the folders' queues.
 pub fn look(queues: &[FolderQueue], config: &AgentStallConfig, now_ms: i64) -> Look {
     let running = queues.iter().map(|queue| queue.running).sum();
-    let max_parallel: Option<usize> = queues.iter().filter_map(|queue| queue.max_parallel).reduce(|a, b| a + b);
+    // The served folders share the primary's global limit (DEV-1145): count it once (DEV-1483).
+    let max_parallel = queues.first().and_then(|queue| queue.max_parallel);
     let threshold = max_parallel.map_or(config.running, |max| config.running.min(max));
     let mut look = Look { at_ms: now_ms, running, threshold, ..Look::default() };
     for queue in queues {
@@ -453,6 +454,19 @@ mod tests {
         assert!(super::look(&[idle], &config, 0).stalled());
         let off = AgentStallConfig { running: 0, minutes: 30 };
         assert!(!super::look(&[overview("/a", 0, None, &[("DEV-2", "starting")])], &off, 0).stalled(), "running 0: off");
+    }
+
+    #[test]
+    fn a_hub_counts_the_global_limit_once() {
+        let config = AgentStallConfig { running: 5, minutes: 30 };
+        let slot = "waiting for a free slot (3 of the global agent.worktree.max_parallel_jobs 3 running)";
+        let full = [overview("/a", 3, Some(3), &[("DEV-2", slot)]), overview("/b", 0, Some(3), &[("STD-1", slot)])];
+        let look = look(&full, &config, 0);
+        assert_eq!((look.threshold, look.stalled()), (3, false), "3 of the global 3 running is not a stall");
+        let short = [overview("/a", 2, Some(3), &[("DEV-2", "starting")]), overview("/b", 0, Some(3), &[])];
+        assert!(super::look(&short, &config, 0).stalled(), "2 of 3 is");
+        let unlimited = [overview("/a", 3, None, &[("DEV-2", "starting")]), overview("/b", 0, Some(1), &[])];
+        assert_eq!(super::look(&unlimited, &config, 0).threshold, 5, "no global limit: no cap");
     }
 
     #[test]

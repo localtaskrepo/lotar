@@ -1,0 +1,49 @@
+title: 'Refactor 8c: canonical config YAML and config inspect source labels driven by one field table'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-20T09:01:05.681034+00:00
+modified: 2026-12-20T09:01:14.595327+00:00
+relationships:
+  depends_on:
+  - DEV-1211
+  - DEV-1509
+  blocks:
+  - DEV-1506
+  - DEV-1218
+  related:
+  - DEV-1211
+  parent: DEV-1489
+description: |-
+  The rest of step 8 (DEV-1211) of the refactor plan in `docs/research/architecture-review.md`. DEV-1211 put the layer merges on one rule table; writing config back and labelling its sources still list each field by hand.
+
+  ## What (verified 2026-12-20 at `b5d944e9b`)
+  - `crates/lotar-core/src/config/normalization.rs`: `to_canonical_global_yaml_with` (369-705) and `to_canonical_project_yaml` (734-1000) write each field by hand into its nested section.
+  - `crates/lotar-core/src/config/source_labels.rs`: `source_label_for_global` (254-444), `env_value_matches` (463-541) and `source_label_for_project` (541-780) match each field again.
+
+  ## Fix
+  Write the canonical YAML from the `CONFIG_FIELDS` table (`config/fields.rs`: dotted path per field) over the serialized config, and derive source labels from the same table plus the per-layer `LayerKeys`. First a golden test: canonical YAML of a layer that sets every field, and the inspect labels of every field from each layer.
+
+  Size: L. Risk: high (written config files must stay byte-compatible; see `yaml_patch.rs`).
+tags:
+- backend
+- spare
+- waits
+history:
+- at: 2026-12-20T09:01:12.810480+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1509"]}'
+- at: 2026-12-20T09:01:13.670232+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1506"]}'
+- at: 2026-12-20T09:01:14.595327+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1218"]}'

@@ -1,11 +1,11 @@
 title: 'Refactor 13: split the oversized Rust modules outside the agent crate'
-status: Blocked
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:27:06.480165+00:00
-modified: 2026-12-20T08:01:23.130449+00:00
+modified: 2026-12-20T09:11:50.039044+00:00
 relationships:
   depends_on:
   - DEV-1206
@@ -182,11 +182,69 @@ comments:
 
     - `crates/lotar-lib/tests/dev292_performance_test.rs`: your `AuditService` → `GitHistory` import change sits next to the removed `fn git`/`fn lotar` copies. Whichever lands second keeps the `GitHistory` lines and the `common::git` / `common::cli` imports.
     - `dev1035_comment_feed_test.rs`, `dev1338_feed_limit_test.rs`, `dev82_get_conformance_test.rs` merge cleanly (`git merge-tree`).
+- date: 2026-12-20T09:02:31.630856+00:00
+  author: claude
+  text: 'Stalled since 2026-12-20T08:01Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-20T09:03:53.096023+00:00
+  author: claude
+  text: |-
+    Restarted after the stall: nothing left to do; the work from the 07:06 turn is complete.
+
+    - Branch `agent/DEV-1216` is clean at `350cb21fd`; no new edits in this turn
+    - `grep` over `crates`, `src`, `view`, `docs`: the four routes appear only in the 404 test `removed_routes_answer_not_found` (`web_api_integration_test.rs:1011`)
+    - Every "Done when" point is met; status and assignee left for review and merge
+  report:
+    commits:
+    - hash: daf535611
+      what: module splits
+    - hash: 350cb21fd
+      what: four unused REST routes removed
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: in the 07:06 turn, no change since
+    - command: npm run test:changed
+      result: passed
+      reason: in the 07:06 turn
+    - command: npm test
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: review, then merge (rebase on main keeps the GitHistory import in dev292_performance_test.rs, see the 08:01 comment)
+  job: job-20261220T090332.910Z-3
+- date: 2026-12-20T09:11:27.547451+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed** `daf535611` (module splits) and `350cb21fd` (four routes removed) on `agent/DEV-1216`, base `d73a33144`
+    - **Moves only:** a line-level compare of each old file against its new folder shows only visibility (`pub(super)`), `AuditService`→`GitHistory` paths and the new `register` calls. The MCP agent-state enum now comes from `AgentJobState::ALL`, which has the same four values in the same order
+    - **Routes:** handlers and the `/api/tasks/stream` alias are gone from `routes/activity.rs`, `routes/tasks/history.rs` and `web_server/http.rs`, and from openapi, help, developer docs and `architecture-decisions.md`. `removed_routes_answer_not_found` checks for 404. `/api/events`, `/api/activity/feed` and `/api/activity/series` are unchanged
+    - **No dead code:** `list_authors_activity`, `list_changed_tasks`, `show_file_diff` and `path_at_commit` are still used by `lotar stats` and `task history`. `sysinfo` moved to lotar-agent, and `cargo machete` is clean
+    - **Checks:** `worktree.ts create` ok. `npm run lint:agent` passed. `cargo nextest` passed: lotar-tasks + lotar-agent lib (899) and lotar-lib lib plus the touched integration specs (openapi contract, dev82 conformance, web API, changelog, stats, MCP, relationships, SSE: 504)
+    - **For the merge:** main is 13 commits ahead and the rebase has 3 conflicts:
+      - `cli/handlers/agent.rs` was deleted here but modified on main by DEV-1210. Port the `takes_ticket_changes` change into `lotar-agent/src/services/running_jobs.rs` as `crate::job_env::is_job_lifecycle`
+      - `backend.instructions.md`
+      - `dev292_performance_test.rs`: keep the `GitHistory` import next to the `common::*` imports
+    - **Not run:** `test:changed`, full `npm test` and smoke. The branch changes no UI, and the merge runs the full suites
+    - No minor findings filed
+  job: job-20261220T090405.306Z-5
+- date: 2026-12-20T09:11:49.250696+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1216` onto `main` conflicts in `.github/instructions/backend.instructions.md`, `crates/lotar-lib/src/cli/handlers/agent.rs`, `crates/lotar-lib/tests/dev292_performance_test.rs`; lotar aborted the rebase, `agent/DEV-1216` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f5a19a582b7d30ed476c4e0dd034091ffd6e58997a63be00137e75b12de79d3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae77d3c417e02da715d8f749b775f2c10685c27a07e71c5876dc59c1f6ea3a2de
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee5225580d90378f32304408e76798028c9eae5109103a070ca84a5e061b7549
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b01fc754353d5e807f30127127543d7605f049fa9749b91b2d4220cc62d7f49
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade239b71e24d3e28e19b88a1260454d9b74ce2b32dd14e9dc6527e31ec4ac59c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7e46c88f02146b583faa3eddca06c4710a9cb1e9fae327127250070dee14049
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad45979a90bac3ce636bf85b16a9ab5928924c78df294c86c2a35cede06fd1931
 description: |-
   Step 13 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 4 (DEV-1206); the `api_types.rs` bullet after step 7 (DEV-1210). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489. Each bullet can be its own commit.
 
@@ -214,7 +272,6 @@ description: |-
 tags:
 - backend
 - spare
-- waits
 history:
 - at: 2026-12-08T16:29:26.875075+00:00
   actor: claude
@@ -417,4 +474,58 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1219"]}'
+- at: 2026-12-20T09:02:26.120948+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T09:02:27.806430+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare, waits
+    new: backend, spare
+- at: 2026-12-20T09:03:41.832319+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade239b71e24d3e28e19b88a1260454d9b74ce2b32dd14e9dc6527e31ec4ac59c
+- at: 2026-12-20T09:04:04.533584+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T09:04:11.073689+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7e46c88f02146b583faa3eddca06c4710a9cb1e9fae327127250070dee14049
+- at: 2026-12-20T09:11:28.068148+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-20T09:11:39.947760+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+- at: 2026-12-20T09:11:50.039044+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad45979a90bac3ce636bf85b16a9ab5928924c78df294c86c2a35cede06fd1931
 fix_provider: claude

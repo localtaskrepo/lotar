@@ -1,0 +1,28 @@
+title: 'Refactor 8d: web UI config form sections own their populate, validate and build instead of three long switches'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-20T09:01:07.455416+00:00
+relationships:
+  depends_on:
+  - DEV-1211
+  related:
+  - DEV-1211
+  parent: DEV-1489
+description: |-
+  The UI part of step 8 (DEV-1211) of the refactor plan in `docs/research/architecture-review.md`.
+
+  ## What (verified 2026-12-20 at `b5d944e9b`)
+  - `view/composables/useConfigForm.ts` (1.7k lines): `validateField` is a long switch over every field, `populateForm` and `buildPayload` list them again.
+  - `view/utils/configSections.ts` already groups the fields per section.
+
+  ## Fix
+  Each section in `configSections.ts` owns its fields' populate, validate and build; `useConfigForm.ts` loops over the sections. First a unit test over every field: populate from a config, build the payload back unchanged, and each validation message.
+
+  Size: M-L. Risk: medium (Config page; smoke `ui.config*` specs and screenshots).
+tags:
+- ui
+- spare
+- waits

@@ -1,14 +1,55 @@
 title: 'Queue stall: a stall clock from before a server stop counts the downtime, so the first look after a restart can fire at once'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T01:24:02.806274+00:00
-modified: 2026-12-20T01:24:03.616424+00:00
+modified: 2026-12-20T09:09:51.908217+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1479
+comments:
+- date: 2026-12-20T09:08:18.362144+00:00
+  author: claude
+  text: |-
+    Fixed: after a gap of more than 5 minutes between looks (such as a server restart), the stall clock starts over at the next look. A stall that already fired stays fired.
+
+    - `next()` in `crates/lotar-agent/src/services/queue_stall.rs` clears `since_ms` when the previous look is older than `FRESH_MS` or there is none. `fired` and `reported` stay, so a fired stall fires no second `queue_stall`, and `queue_moving` still fires afterwards.
+    - New test `a_gap_in_looks_starts_the_stall_over_and_keeps_a_fired_stall`. It fails without the fix.
+    - Older tests jumped up to 29 minutes between looks, which now counts as a gap. They now look every minute (`every_minute` helper), as `lotar serve` does.
+    - `docs/help/agent.md` said "a restarted server keeps counting". It now describes the new behaviour, and the missing blank line before "Runaway agent work" is fixed.
+    - No overlap with main (`git log HEAD..main` on both files is empty, merge-tree clean).
+  report:
+    commits:
+    - hash: 1f61ee4c4
+      what: a gap in looks starts the stall clock over, fired stays
+    checks:
+    - command: cargo nextest run -p lotar-agent queue_stall
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: Rust-only change, no UI or smoke spec reaches it
+    next: Review, then merge
+  job: job-20261220T090201.319Z-337
+- date: 2026-12-20T09:09:42.305954+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `1f61ee4c4` (only commit on `main..HEAD`, no newer ticket branch): `next()` in `crates/lotar-agent/src/services/queue_stall.rs` clears `since_ms` when the last look is missing or more than `FRESH_MS` old; `fired` and `reported` stay. All four "Done when" points hold.
+    - One-minute looks are unchanged: the reset only fires on a >5 min gap; `lotar serve` looks every `LOOK_EVERY` (60 s, `serve_handler.rs:381`). Same rule `view()` already uses for display.
+    - Old tests changed to look every minute (`every_minute` helper) because their 29-min jumps now count as a gap; their assertions are kept.
+    - `cargo nextest run -p lotar-agent queue_stall`: 9 passed. With the reset removed, `a_gap_in_looks_starts_the_stall_over_and_keeps_a_fired_stall` fails (restored after).
+    - `cargo clippy -p lotar-agent --all-targets -D warnings`, `rustfmt --check`, `prettier --check docs/help/agent.md`: clean. Docs in `docs/help/agent.md` match the behaviour.
+    - Main has no newer commits on these files; no stray files. No findings, no tickets filed.
+  job: job-20261220T090829.050Z-342
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87393cdc4bf72bce812f1f3ff8946731fa74b9bca88b069a3de6a1b568ee0c8f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85c47c90db78c20bba38d492be199efb1a2b4256a7c52ba63e2e0b5f967983d9
 description: |-
   Found in the DEV-1479 review.
 
@@ -17,13 +58,79 @@ description: |-
   - So a server stopped during a stall (even one a few minutes old) and started more than `agent.stall.minutes` later fires `on.queue_stall` at its first look, though no look saw the queue stalled for that long. DEV-1479 says the stall starts at the first stalled look.
   - Restarts are common here (each release install restarts the server).
 
-  Done when: a last look older than `FRESH_MS` (or a gap in looks) starts the stall clock over, keeping `fired` so a fired stall still fires once; a test covers it.
+  ## Done when
+
+  - [ ] A stalled look whose previous look is older than `FRESH_MS` (5 minutes), or missing, starts the stall clock over at this look (`since_ms` = this look), so the first look after a restart does not fire `on.queue_stall`.
+  - [ ] `fired` and `reported` are kept across the gap: a stall that fired before the stop fires no second `on.queue_stall`, and the first clear look after the restart still fires `on.queue_moving` on the same ticket.
+  - [ ] Looks a minute apart behave as before (no change to the 30-minute count, clear-look reset or hold rules).
+  - [ ] A unit test in `queue_stall.rs` covers the gap: no fire at the first look after it, fire once `agent.stall.minutes` after it, and a fired stall not fired again.
 tags:
 - agent
 - backend
+- spare
 history:
 - at: 2026-12-20T01:24:03.616424+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-20T09:02:00.858407+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend
+    new: agent, backend, spare
+- at: 2026-12-20T09:02:01.025178+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T09:02:59.269833+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T09:03:00.382380+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87393cdc4bf72bce812f1f3ff8946731fa74b9bca88b069a3de6a1b568ee0c8f
+- at: 2026-12-20T09:03:15.994678+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -1 lines
+- at: 2026-12-20T09:08:28.594303+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T09:08:42.611591+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85c47c90db78c20bba38d492be199efb1a2b4256a7c52ba63e2e0b5f967983d9
+- at: 2026-12-20T09:09:51.587168+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, backend, spare
+    new: agent, backend, spare, review-passed
+- at: 2026-12-20T09:09:51.908217+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, backend, spare, review-passed
+    new: agent, backend, spare
+fix_provider: claude

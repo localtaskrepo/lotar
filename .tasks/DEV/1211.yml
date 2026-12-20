@@ -1,17 +1,20 @@
 title: 'Refactor 8: config fields driven by one table instead of about 40 hand edits in 7 files per field'
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:26:14.154211+00:00
-modified: 2026-12-20T08:52:41.263598+00:00
+modified: 2026-12-20T09:09:36.398311+00:00
 relationships:
   depends_on:
   - DEV-1210
   blocks:
   - DEV-1218
   - DEV-1506
+  - DEV-1509
+  - DEV-1510
+  - DEV-1511
   related:
   - DEV-1174
   - DEV-1191
@@ -24,6 +27,9 @@ relationships:
   - DEV-1218
   - DEV-1489
   - DEV-1214
+  - DEV-1509
+  - DEV-1510
+  - DEV-1511
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:53.704891+00:00
@@ -78,9 +84,90 @@ comments:
 - date: 2026-12-20T02:15:35.890277+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1210, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
+- date: 2026-12-20T09:01:28.182411+00:00
+  author: claude
+  text: |-
+    Step 8, part 1 done: the three config layer merges now run from one rule table; set, YAML, labels and UI split off as 8b-8d.
+
+    - **Golden test first:** `config/merge_golden_tests.rs` builds a global and a project layer that set every field (checked against `CONFIG_FIELDS`). It records 12 merge scenarios in `tests/fixtures/config_merge_golden.json`. I recorded them before the rewrite, and they are unchanged after it.
+    - **One table:** `resolution.rs` `take_fields!` holds one rule per field kind, and `merge_global_layer!` lists the shared fields once. Both `merge_global_config_with` and `overlay_global_into_resolved_with` use it. `apply_project_config_overrides` and `apply_agent_worktree_override` use the same rules. A new field is now one name in one list, not an `if` in three places. `resolution.rs`: +164/−628.
+    - **Guard:** a new test fails when a `GlobalConfig` field is missing from the merge. I checked that the golden test fails when one field is dropped (`auto_codeowners_assign`).
+    - **Split off, same chain:** [DEV-1509](https://lotar.pyxzl.net/task/DEV-1509) for `config set`/validate/clear in `operations.rs`, [DEV-1510](https://lotar.pyxzl.net/task/DEV-1510) for canonical YAML and source labels, [DEV-1511](https://lotar.pyxzl.net/task/DEV-1511) for the UI `useConfigForm.ts`. Each is large and needs its own golden test. DEV-1510 waits for DEV-1509. DEV-1506 and DEV-1218 now also wait for both.
+    - **No behaviour change:** no docs or REST change. No overlap with main (`git log HEAD..main -- crates/lotar-core/src/config/` is empty, merge-tree clean).
+    - **Guidance:** no correction found.
+  report:
+    commits:
+    - hash: b5d944e9b
+      what: layer merges on one rule table, golden test over every field
+    checks:
+    - command: cargo nextest run -p lotar-core
+      result: passed
+      reason: 238 tests, incl. 3 new golden tests
+    - command: cargo nextest run --test integration -E config/precedence/auto_/codeowners/serve_port/branch_alias/dev102/instance/env_override/home
+      result: passed
+      reason: 405 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI spec reaches the change (Rust only)
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge; the rest of step 8 continues in DEV-1509, DEV-1510, DEV-1511
+  job: job-20261220T085229.093Z-1
+- date: 2026-12-20T09:03:36.638302+00:00
+  author: claude
+  text: |-
+    Review: blocking. The new golden test fails in a workspace test run, and the merge runs the tests that way.
+
+    - **Bug:** `merges_match_the_golden_output` (`crates/lotar-core/src/config/merge_golden_tests.rs:185-200`) passes with `cargo nextest run -p lotar-core` but fails with `cargo nextest run --workspace -E 'test(merges_match_the_golden_output)'`. The first line that differs is line 2: `"merge/layer over defaults"` in the output, `"merge/defaults over layer"` in the fixture.
+    - **Cause:** another workspace crate turns on serde_json's `preserve_order` feature (`cargo tree -e features -i serde_json --workspace`). With it, `serde_json::Map` keeps insertion order instead of sorting keys, so the output no longer matches `tests/fixtures/config_merge_golden.json`, which was recorded with sorted keys. Fields that are `HashMap`s would also serialize in a random order.
+    - **Merge impact:** `test:agent` runs `scripts/rust-test-runner.mjs` with `--workspace`, so this test fails there.
+    - **Fix:** sort object keys recursively before comparing and writing, for example by building the scenarios in a `BTreeMap` and canonicalizing each value. Then the result doesn't depend on the feature set. Rerun the test both with `-p lotar-core` and with `--workspace`.
+    - **Merge refactor is otherwise sound:** I compared every field in the old `merge_global_config_with`, `overlay_global_into_resolved_with`, `apply_project_config_overrides` and `apply_agent_worktree_override` with the new `take_fields!` lists. None is missing and no rule changed.
+    - **Golden test holds on the old code:** I copied the test and fixture into a detached checkout of `main`, and the 3 tests passed there with `-p lotar-core`.
+    - **Reran:** `cargo nextest run -p lotar-core` passed (238). Workspace config tests: 414 of 415 passed, the 1 failure being the one above. `cargo clippy -p lotar-core --all-targets -D warnings` passed. `rustfmt --check` on the 2 changed files passed. Setup with `worktree.ts create` passed.
+    - **Scope:** filing set/validate/clear, YAML/labels and the UI as DEV-1509, DEV-1510 and DEV-1511, each depending on this ticket, is fine. No docs or REST changes. No UI is touched, so no screenshots are needed.
+  job: job-20261220T090149.718Z-2
+- date: 2026-12-20T09:08:16.973113+00:00
+  author: claude
+  text: 'Review blocker fixed: the golden test failed in a workspace run because another crate turns on serde_json''s preserve_order, so object keys kept insertion order. merge_golden_tests.rs now sorts object keys at every level (sorted_keys) before comparing or writing; the fixture is unchanged and passes with and without the feature. Amended the commit (was b5d944e9b).'
+  report:
+    commits:
+    - hash: 5b0be44d3
+      what: DEV-1211 Refactor 8, golden test independent of serde_json's preserve_order
+    dropped:
+    - hash: b5d944e9b
+      what: replaced by the amended 5b0be44d3
+    checks:
+    - command: cargo nextest run -p lotar-core merge_golden
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/merge_golden/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: no UI or smoke changes on the branch
+    next: review agent re-checks the golden test in a workspace run
+  job: job-20261220T090347.953Z-4
+- date: 2026-12-20T09:09:26.247706+00:00
+  author: claude
+  text: |-
+    Review: passed. The earlier blocker is fixed, and the golden test now passes both in a single-crate run and in a workspace run.
+
+    - **Read:** HEAD `5b0be44d3`, the only commit on `main..HEAD`, with nothing newer on the ticket branch. Since `b5d944e9b`, only `merge_golden_tests.rs` changed (+15/−1). `sorted_keys` sorts object keys at every level before comparing or writing, and the fixture is unchanged.
+    - **Reran:** `cargo nextest run -p lotar-core` passed (238). `cargo nextest run --workspace -E 'test(/merge_golden/) | test(/config/) | test(/precedence/)'` passed (415 of 415, including the test that failed in the last review). `cargo clippy -p lotar-core --all-targets -- -D warnings` passed. `rustfmt --edition 2024 --check` on the 2 changed `.rs` files passed. `worktree.ts create` passed.
+    - **Scope:** the merge table (`take_fields!`, `merge_global_layer!` in `resolution.rs`) is the same as in the last review, which compared it field by field with the old merges. Set, validate and clear, YAML and labels, and the UI are split off into DEV-1509, DEV-1510 and DEV-1511, each depending on this ticket. There are no docs, REST or UI changes, so no screenshots are needed.
+    - **No overlap with main:** `git log HEAD..main -- crates/lotar-core/src/config` is empty. The working tree is clean, and the checks changed no files.
+    - **Findings:** none. No tickets filed.
+  job: job-20261220T090830.900Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08c9292778d44bbc7fa1843396c5c00368406fffb41785468082679f050be2af
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bd51bf85b7e6239a60a61adcdd5b1ca5b83254a9fd97b8d17bed527183484d4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba6f861912674c1a70ff51f362f3baab4bf69e866069bfb9032017630d6f71a7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa6c53f8e11e9a0d8d4b53971f4e3576ddb329b3d1525eca3d50a8b22b0868d8c
 description: |-
   Step 8 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 7 (DEV-1210). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -94,7 +181,7 @@ description: |-
 tags:
 - backend
 - spare
-- waits
+- review-returned
 history:
 - at: 2026-12-08T16:28:54.219329+00:00
   actor: claude
@@ -217,3 +304,92 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bd51bf85b7e6239a60a61adcdd5b1ca5b83254a9fd97b8d17bed527183484d4
+- at: 2026-12-20T09:01:04.157599+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1509"],"related":["DEV-1509"]}'
+- at: 2026-12-20T09:01:06.020312+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1510"],"related":["DEV-1510"]}'
+- at: 2026-12-20T09:01:07.761828+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1511"],"related":["DEV-1511"]}'
+- at: 2026-12-20T09:01:27.864078+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare, waits
+    new: backend, spare
+- at: 2026-12-20T09:01:47.529165+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T09:01:56.224815+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba6f861912674c1a70ff51f362f3baab4bf69e866069bfb9032017630d6f71a7
+- at: 2026-12-20T09:03:37.008259+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-blocked
+- at: 2026-12-20T09:03:47.161598+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: backend, spare, review-blocked
+    new: backend, spare, review-returned
+- at: 2026-12-20T09:03:52.567644+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-20T09:08:28.455519+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T09:08:39.494268+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa6c53f8e11e9a0d8d4b53971f4e3576ddb329b3d1525eca3d50a8b22b0868d8c
+- at: 2026-12-20T09:09:36.173375+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare, review-returned
+    new: backend, spare, review-returned, review-passed
+- at: 2026-12-20T09:09:36.398311+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-returned, review-passed
+    new: backend, spare, review-returned
+fix_provider: claude

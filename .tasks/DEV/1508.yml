@@ -1,0 +1,35 @@
+title: /api/jobs on a hub sums the global max_parallel_jobs once per served folder in queue_stats
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-20T09:00:37.780758+00:00
+modified: 2026-12-20T09:00:41.163121+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1483
+description: |-
+  Found in DEV-1483.
+
+  - `crates/lotar-lib/src/routes/jobs.rs` adds each folder's `queue_stats.max_parallel` (`zip` + `saturating_add`).
+  - Every served folder reports the hub primary's global `agent.worktree.max_parallel_jobs` (`folder_queue_stats` reads `instance::worker_folder()`), so a hub of 2 folders with limit 3 shows 6.
+  - DEV-1483 fixed the same over-count in the queue stall threshold (`queue_stall::look()` uses the primary's limit once).
+
+  ## Done when
+
+  - [ ] `/api/jobs` `queue_stats.max_parallel` on a hub is the global limit once (none when unlimited), with a route test; UI showing it agrees.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-20T09:00:39.314652+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1483"]}'
+- at: 2026-12-20T09:00:41.163121+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
