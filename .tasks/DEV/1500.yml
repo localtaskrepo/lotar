@@ -1,17 +1,63 @@
 title: Sync pull gives a new task the alphabetically first status that maps to the issue's state
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T07:09:17.409214+00:00
-modified: 2026-12-20T07:09:18.562130+00:00
+modified: 2026-12-20T07:52:05.615199+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-182
+  - DEV-1501
+  - DEV-1480
+comments:
+- date: 2026-12-20T07:49:42.861736+00:00
+  author: claude
+  text: |-
+    Fixed: a pulled open issue now becomes the project's default status, else the first matching state in `issue.states`.
+
+    - `map_remote_value_for_pull` (`sync_service/mapping.rs`) takes a preferred order for `status`: default status, then `issue.states`; existing task value still wins
+    - `build_task_create_from_issue` now gets the project config (`pull.rs`)
+    - Tests: `github_pull_new_task_gets_default_status_among_candidates`, `github_pull_new_task_falls_back_to_first_listed_state` (Todo/InProgress/Blocked → open)
+    - `docs/help/sync.md` mapping paragraph says how the tie is broken
+    - Overlap: none on main; DEV-1501 edits `docs/help/sync.md` push_tags section only, a different paragraph
+  report:
+    commits:
+    - hash: 54fb90dc6
+      what: pull prefers default status, then issue.states order, among mapped candidates
+    checks:
+    - command: cargo nextest run -p lotar-lib sync_mapping_tests
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: Rust-only change, no UI specs reach it
+    next: Review, then merge
+  job: job-20261220T074649.650Z-301
+- date: 2026-12-20T07:51:55.231610+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `54fb90dc6` (only commit on `main..HEAD`; ticket branch = HEAD): `mapping.rs`, `pull.rs`, `docs/help/sync.md`
+    - Done-when met: status tie goes to `default_status` if a candidate, else first candidate in `issue.states`; existing task value still wins; priority/type unchanged (not asked)
+    - Both new tests would fail on main: BTreeMap order puts `Blocked` first, tests expect `InProgress` / `Todo`
+    - No status names hardcoded, statuses come from config (AGENTS.md, DEV-1480); docs paragraph matches the code
+    - Update path also gets the config now: a reopened `Done` task gets the default status instead of `Blocked`, consistent with the doc line
+    - Reran: `cargo nextest run --workspace sync` 92/92 passed, `cargo clippy -p lotar-lib --all-targets` clean, `rustfmt --check` on both files clean
+    - Note: first run had 3 `dev300_cli_sync_followups_test` failures from a stale `target/debug/lotar` cloned from the main checkout (`tests/common/mod.rs:46`); passed after rebuilding it. Environment only, not the change
+    - No findings, no tickets filed
+  job: job-20261220T074957.952Z-306
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abaddcca402ee889ef50c89c602995df25b6c763206d08133179f862a8e7635f8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef1ca68d151a6a60dd84ad1a14694711295b1fb0f8670c93b6a3c9383488eda
 description: 'Found 2026-12-19 in DEV-182: `map_remote_value_for_pull` (`crates/lotar-lib/src/services/sync_service/mapping.rs`) picks `candidates.first()` when several local values map to one remote value and the task is new. `values` is a BTreeMap, so with the documented GitHub mapping (Todo/InProgress/Blocked...: open) a pulled open issue becomes a `Blocked` task. Check: a unit test pulling a new open issue with that mapping. Done when a new task gets the project''s default status when it is among the candidates (else the first listed in `issue.states`), with a test.'
 tags:
 - health
+- spare
 custom_fields:
   finding: sync-pull:new-task-status
 history:
@@ -20,3 +66,68 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-20T07:46:49.380804+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-20T07:46:49.488383+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T07:46:58.714958+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T07:46:59.907495+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abaddcca402ee889ef50c89c602995df25b6c763206d08133179f862a8e7635f8
+- at: 2026-12-20T07:47:36.494015+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1501"]}'
+- at: 2026-12-20T07:49:57.777587+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T07:50:04.894383+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef1ca68d151a6a60dd84ad1a14694711295b1fb0f8670c93b6a3c9383488eda
+- at: 2026-12-20T07:51:55.418233+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-20T07:52:05.022495+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-20T07:52:05.615199+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

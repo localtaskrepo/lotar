@@ -1,11 +1,10 @@
 title: 'dev592 serve_starts_the_worker_for_a_queue_left_behind fails under load: join the wall-clock group'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T04:58:54.701373+00:00
-modified: 2026-12-20T07:46:03.598994+00:00
+modified: 2026-12-20T07:47:07.700100+00:00
 effort: 1.30pt
 relationships:
   related:
@@ -93,6 +92,9 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50597127690, on `ad41cc8e612f` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-20T07:46:59.346136+00:00
+  author: automation
+  text: DEV-1494 is on main (`@localtaskrepo/lotar` at `c664e446e`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5ae9a0807fc923d718076c776c8aed08dbf19977e772ddd3786a0a1db2921e3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3bef3135d4a9e9058dec139647a126019f800bbae9983b38e750cb79ee935f3
@@ -107,7 +109,6 @@ tags:
 - backend
 - spare
 - small-diff
-- live-pending
 custom_fields:
   finding: flaky-test:dev592-serve-starts-worker
 history:
@@ -187,4 +188,27 @@ history:
   - field: tags
     old: health, backend, spare, small-diff
     new: health, backend, spare, small-diff, live-pending
+- at: 2026-12-20T07:46:59.870389+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, backend, spare, small-diff, live-pending
+    new: health, backend, spare, small-diff, live-closing
+- at: 2026-12-20T07:47:01.489832+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T07:47:07.109739+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T07:47:07.700100+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, backend, spare, small-diff, live-closing
+    new: health, backend, spare, small-diff
 fix_provider: claude

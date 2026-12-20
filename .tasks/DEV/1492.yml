@@ -1,11 +1,10 @@
 title: 'Smoke ui.live-update-requests flaky on CI: sprints page refetched a task it didn''t need'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T02:53:29.742210+00:00
-modified: 2026-12-20T07:33:20.567204+00:00
+modified: 2026-12-20T07:52:14.443588+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1477
   - DEV-1502
+  - DEV-1410
 comments:
 - date: 2026-12-20T07:31:28.804458+00:00
   author: claude
@@ -68,9 +68,56 @@ comments:
       reason: merge CI
     next: Merge through CI
   job: job-20261220T073146.170Z-297
+- date: 2026-12-20T07:46:36.103605+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1492` is in `main`.
+
+    - Rebase onto `main` changed nothing (`85da15b4d7fb`)
+    - Waited 22 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `85da15b4d7fb`: https://github.com/localtaskrepo/lotar/actions/runs/50597000086
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1492` onto `main` (`c664e446ec27`): `ac4fd58cb193`
+    - The CI run passed on `85da15b4d7fb`, and the rebase onto `main` was clean: `ac4fd58cb193` landed without a new run
+    - Fast-forwarded `main` to `ac4fd58cb193`
+    - Amended the pending `.tasks` changes into the merged commit: `ead3c63c5701`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[smoke:ui.live-update-requests]`
+  report:
+    commits:
+    - hash: d766d1152
+      what: DEV-182 Sync tickets with GitHub
+    - hash: c664e446e
+      what: 'DEV-1494 dev592 serve_starts_the_worker_for_a_queue_left_behind fails under load: join the wall-clock group'
+    - hash: ead3c63c5
+      what: 'DEV-1492 Smoke ui.live-update-requests flaky on CI: sprints page refetched a task it didn''t need'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50597000086, on `85da15b4d7fb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50597000086, on `85da15b4d7fb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50597000086, on `85da15b4d7fb` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-20T07:52:05.139725+00:00
+  author: automation
+  text: DEV-1492 is on main (`@localtaskrepo/lotar` at `ead3c63c5`, `step lotar` at `ead3c63c5`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: ead3c63c5701e8523e5bbb0887d337d4bade893e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aedde1571d9834ca9e99933d7458f72f3ec8dc64a7f278fa275c01f01d97435e9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A199bb10208c3e583b16170f76b152e9dcca006a575bd1390a4663e5fbf037609
+releases:
+- 21
 description: 'Found: DEV-1477 merge CI run https://github.com/localtaskrepo/lotar/actions/runs/50570966322 attempt 1 failed: `sprints sent more than the changed tasks: expected [ ''/api/tasks/get?id=LSUL-5'', …(1) ] to deeply equal []`; the rerun of the same commit passed and main passes. Check: `npm run smoke -- ui.live-update-requests` repeated, or CI reruns. Done: the sprints case sends only the changed tasks every run (or the extra request is explained and the spec fixed).'
 tags:
 - health
@@ -146,5 +193,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-20T07:46:37.467419+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-20T07:52:04.299012+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T07:52:05.509604+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T07:52:06.005070+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-20T07:52:07.930268+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T07:52:14.082905+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T07:52:14.443588+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude

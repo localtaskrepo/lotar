@@ -103,7 +103,7 @@ remotes:
     push_tags: [public]    # push: only tasks tagged public
 ```
 
-A task that a pull created has no `public` tag until you add one, so a push leaves its issue alone.
+This example maps no `tags`, so a task that a pull created has no `public` tag until you add one, and a push leaves its issue alone. If the remote maps `tags` to `labels`, a pull copies an issue's `public` label into the task's tags, and the next push sends that task. To decide in LoTaR alone which tasks go public, leave `tags` out of that remote's `mapping`.
 
 The **Sync** page does not edit `push_tags`; saving a remote there keeps the list as it is in the config file.
 

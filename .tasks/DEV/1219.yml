@@ -1,10 +1,11 @@
 title: 'Refactor 16: integration test helpers copied into dozens of files move to tests/common'
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-08T10:27:22.821972+00:00
-modified: 2026-12-20T02:15:40.243208+00:00
+modified: 2026-12-20T07:49:14.624315+00:00
 relationships:
   related:
   - DEV-1174
@@ -61,6 +62,8 @@ comments:
 - date: 2026-12-20T02:15:39.907351+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): ready for an agent now (step 1 DEV-1191 is Done), so assignee cleared for @fix and the overdue due date dropped; child of epic DEV-1489; description refreshed with current paths.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A906c40a01f31ca5e2813163356be3087cdd41e81626c68125d3337781cc64667
 description: |-
   Step 16 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Runs any time: it touches only `crates/lotar-lib/tests/`. DEV-1173 (test build time) is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -74,8 +77,19 @@ description: |-
 
   ## Note (2026-12-19)
   The copying grew: 76 of 287 test files now define their own top-level `fn run` (`grep -c '^fn run' crates/lotar-lib/tests/*.rs`).
+
+  ## Done when
+  - [ ] `tests/common/cli.rs` runs `lotar` for every test file: `lotar_in(dir)`, `queue_lotar(root, queue)` (the base env of the queue tests) and a `Run` trait on both command types (`stdout_ok`, `text`, `text_ok`, `succeeds`, `json_ok`). No test file keeps its own `run`, `run_ok`, `run_cli`, `run_lotar`, `run_binary` or `run_json` wrapper.
+  - [ ] `tests/common/git.rs` has `git`, `git_with` and `init_repo`; `tests/common/mcp.rs` has the in-process MCP `request` and `tool_call`; `common` has `write_minimal_config` and `process_runs(pid)`. No test file keeps its own copy.
+  - [ ] `grep -cE '^fn (run|run_ok|run_cli|run_lotar|run_binary|run_json|run_git|git|init_repo|write_minimal_config|mcp_call)\(' crates/lotar-lib/tests/*.rs` is 0 for every file. (The note's plain `'^fn run'` also counts tests named `run_*` and `fn runs`; those stay.) A file's own step that was only called `run` (start one agent job, run one rule) gets a name that says what it does.
+  - [ ] A file keeps its own `lotar(...)` builder only where it sets env of its own, and builds it on `common::cli`.
+  - [ ] `workspace()` and `isolated_workspace()` stay per file: each builds a different fixture (its own config and struct), they are not copies.
+  - [ ] Each command keeps the env it had (`LOTAR_TEST_SILENT`, reporter, removed variables), so the output the tests read stays the same; assertions are unchanged. Where two copies differed, the file passes what it needs (git identity, reporter).
+  - [ ] A failing command still panics with its args and stderr (stdout too where the copy showed it).
+  - [ ] `npm run lint` passes; the changed modules of the `integration` binary pass under nextest.
 tags:
 - backend
+- spare
 history:
 - at: 2026-12-08T16:29:41.531563+00:00
   actor: claude
@@ -134,3 +148,30 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1191"]}'
+- at: 2026-12-20T07:46:54.098842+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-20T07:46:54.225819+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T07:46:59.787551+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T07:47:01.024981+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A906c40a01f31ca5e2813163356be3087cdd41e81626c68125d3337781cc64667
+- at: 2026-12-20T07:49:14.624315+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -0 lines

@@ -1,20 +1,141 @@
 title: Clarify when GitHub labels can opt pulled tasks into push
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: codex
+assignee: '@merge'
 created: 2026-12-20T07:20:59.331125+00:00
-modified: 2026-12-20T07:21:01.173403+00:00
+modified: 2026-12-20T07:48:03.427868+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-182
   related:
   - DEV-182
-description: docs/help/sync.md:106 says pulled tasks have no public tag until added locally. With tags mapped to labels, mapping.rs:34-45,84-85 imports a public label into tags and push.rs:6-9 accepts it. Done when the guide scopes that statement to the example and advises leaving tags unmapped for local-only opt-in. Check against the GitHub labels mapping and the documented push_tags example.
+  - DEV-1500
+comments:
+- date: 2026-12-20T07:47:36.345457+00:00
+  author: claude
+  text: |-
+    Guide now says when GitHub labels opt pulled tasks into push.
+
+    - `docs/help/sync.md`: the "no `public` tag" note is scoped to the example (no `tags` mapping)
+    - Adds: with `tags` mapped to `labels`, a pull copies a `public` label into tags (`mapping.rs:84-85`) and push sends it (`push.rs:6-9`); leave `tags` unmapped for local-only opt-in
+    - Overlap: none on main (`git log HEAD..main -- docs/help/sync.md` empty, `git merge-tree` clean); told the DEV-1500 thread, which also works on sync
+    - Tagged `small-diff` (1 line changed)
+  report:
+    commits:
+    - hash: 9b1bc8f06
+      what: scope the push_tags note in docs/help/sync.md
+    checks:
+    - command: npx prettier --check docs/help/sync.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs-only one-line change, prettier covers it
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: Review, then merge
+  job: job-20261220T074653.154Z-302
+- date: 2026-12-20T07:48:00.129165+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Diff `9b1bc8f06`: one line in `docs/help/sync.md`; docs only, no UI.
+    - Sentence scoped to the example (no `tags` mapping); added labels→tags on pull and leave-`tags`-unmapped advice. All four "Done when" items covered.
+    - Matches `mapping.rs:84-85` (tags written from labels) and `push.rs:7` (`push_tags` matched case-insensitively).
+    - Not run: link/prettier rerun (single prose line, no links changed).
+  job: job-20261220T074747.442Z-304
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae326980b13ca6b052938e48c3dc1efff397cd865b42e9c7a9d62c55103096a0a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A521412655ee36717b30ec7624f3e0c1e8bdac2a02433a4fdd49985ee4d820747
+description: |-
+  docs/help/sync.md:106 says pulled tasks have no public tag until added locally. With tags mapped to labels, mapping.rs:34-45,84-85 imports a public label into tags and push.rs:6-9 accepts it.
+
+  ## Done when
+  - [ ] The sentence after the push_tags example is scoped to that example (no tags mapping).
+  - [ ] The guide says that with tags mapped to labels, a pull brings a push_tags label (such as public) into tags, so push sends that task.
+  - [ ] The guide advises leaving tags unmapped on that remote to keep opting in local-only.
+  - [ ] Wording agrees with mapping.rs (labels → tags on pull) and push.rs (push_tags matched in any case).
+tags:
+- spare
+- small-diff
 history:
 - at: 2026-12-20T07:21:01.173403+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-20T07:46:52.880083+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-20T07:46:52.992148+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T07:46:58.903528+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T07:47:00.044425+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae326980b13ca6b052938e48c3dc1efff397cd865b42e9c7a9d62c55103096a0a
+- at: 2026-12-20T07:47:21.496791+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -1 lines
+- at: 2026-12-20T07:47:36.183599+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, small-diff
+- at: 2026-12-20T07:47:36.494106+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1500"]}'
+- at: 2026-12-20T07:47:47.269778+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-20T07:47:52.656703+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A521412655ee36717b30ec7624f3e0c1e8bdac2a02433a4fdd49985ee4d820747
+- at: 2026-12-20T07:48:03.228888+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, review-passed
+- at: 2026-12-20T07:48:03.427868+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: spare, small-diff, review-passed
+    new: spare, small-diff
+fix_provider: claude
