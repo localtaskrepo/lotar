@@ -226,14 +226,15 @@ const reasonsTitle = computed(
   () => reasons.value.map((reason) => `${reason.label} ${reason.count}`).join(' · ') || undefined,
 )
 
-// The slots of every folder together: "2 of 4 slots", "paused (max_parallel 0)", or the running count when
-// a folder sets no limit.
+// The jobs of every folder against the one global limit: "2 of 4 slots", "paused (max_parallel 0)", or the
+// running count without a limit. Every folder reports the server's global limit, read once from its own
+// folder, listed first (DEV-1508).
 const slotsLine = computed(() => {
   const stats = folders.value.map((folder) => folder.stats).filter((each): each is AgentQueueStats => Boolean(each))
   if (!stats.length) return ''
   const running = stats.reduce((sum, each) => sum + each.running, 0)
-  if (stats.some((each) => each.max_parallel === null || each.max_parallel === undefined)) return `${running} running`
-  const max = stats.reduce((sum, each) => sum + (each.max_parallel ?? 0), 0)
+  const max = folders.value[0]?.stats?.max_parallel
+  if (max === null || max === undefined) return `${running} running`
   return max === 0 ? 'Paused (max_parallel 0)' : `${running} of ${max} slots`
 })
 const slotsShort = computed(() =>

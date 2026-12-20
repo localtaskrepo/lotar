@@ -289,7 +289,7 @@ fn list_hub_jobs(hub: &hub::Hub, query: &JobQuery) -> HttpResponse {
         load_allowance: None,
         check_lock: None,
     };
-    let mut stats = AgentQueueStats { running: 0, queued: 0, max_parallel: Some(0) };
+    let mut stats = AgentQueueStats { running: 0, queued: 0, max_parallel: None };
     let mut reasons = Vec::new();
     // A trace crosses the served folders: a child is read where its project lives (DEV-1360).
     let owner = |id: &str| crate::storage::TaskId::parse(id).ok().and_then(|id| hub.project_owner(&id.project).map(Path::to_path_buf));
@@ -316,7 +316,10 @@ fn list_hub_jobs(hub: &hub::Hub, query: &JobQuery) -> HttpResponse {
         let snapshot = AgentFolderQueue { queue: overview.to_api(), queue_stats: overview.stats };
         stats.running += snapshot.queue_stats.running;
         stats.queued += snapshot.queue_stats.queued;
-        stats.max_parallel = stats.max_parallel.zip(snapshot.queue_stats.max_parallel).map(|(a, b)| a.saturating_add(b));
+        // Every folder reports the hub's global agent.worktree.max_parallel_jobs: the primary's counts once (DEV-1508).
+        if index == 0 {
+            stats.max_parallel = snapshot.queue_stats.max_parallel;
+        }
         if snapshot.queue.worker_state == "active" || queue.worker_state == "idle" {
             queue.worker_state.clone_from(&snapshot.queue.worker_state);
         }

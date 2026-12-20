@@ -1,17 +1,17 @@
 title: 'Test helpers: renamed copies of the git and MCP helpers and run/run_ok wrappers left after DEV-1219'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T08:05:15.836534+00:00
-modified: 2026-12-20T12:57:31.420280+00:00
+modified: 2026-12-20T13:12:15.374055+00:00
 effort: 1.38pt
 relationships:
   depends_on:
   - DEV-1219
   related:
   - DEV-1219
+  - DEV-1410
 comments:
 - date: 2026-12-20T12:51:12.342341+00:00
   author: claude
@@ -52,9 +52,54 @@ comments:
     - Reran: `npm run lint` passed; `cargo nextest run -p lotar-lib --test integration` on the 12 touched/affected modules: 267 passed.
     - No findings, no tickets filed. Other raw `Command::new("git")` calls in these files are outside the ticket's list.
   job: job-20261220T125125.451Z-421
+- date: 2026-12-20T13:08:26.383263+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1504` is in `main`.
+
+    - Rebase onto `main` changed nothing (`607fac6fdfd6`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `607fac6fdfd6`: https://github.com/localtaskrepo/lotar/actions/runs/50628116599
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1504` onto `main` (`3e7ed57e088a`): `ff7d7f34d6d7`
+    - The CI run passed on `607fac6fdfd6`, and the rebase onto `main` was clean: `ff7d7f34d6d7` landed without a new run
+    - Fast-forwarded `main` to `ff7d7f34d6d7`
+    - Amended the pending `.tasks` changes into the merged commit: `e5916cc3c44f`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 70eefee4d
+      what: 'DEV-1513 Agents page: Hosts says Holds new jobs while Why work waits says Nothing holds work back'
+    - hash: 98a464259
+      what: 'DEV-1503 lotar-tasks still names agent jobs after the work-lease hooks: JobOutcome in hold_changes and the agent: filter''s AgentJobState'
+    - hash: 3e7ed57e0
+      what: 'DEV-1514 Queue overview reads the memory and disk gates twice: reason and memory_hold can disagree again (DEV-681)'
+    - hash: e5916cc3c
+      what: 'DEV-1504 Test helpers: renamed copies of the git and MCP helpers and run/run_ok wrappers left after DEV-1219'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50628116599, on `607fac6fdfd6` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50628116599, on `607fac6fdfd6` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50628116599, on `607fac6fdfd6` before a clean rebase'
+- date: 2026-12-20T13:12:08.021953+00:00
+  author: automation
+  text: DEV-1504 is on main (`@localtaskrepo/lotar` at `e5916cc3c`, `step lotar` at `e5916cc3c`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: e5916cc3c44f15431c5a1ebda010b7dbe6cf2028
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae94e0c7e28b7a3db90ed8e9ee232efa0c740d44a83acdcf41f025f0d2b9bb163
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A124869afad245e8aa287990cf220098fb5e55004e1f91d9251e2325aa7f9c730
+releases:
+- 21
 description: |-
   Found in the DEV-1219 review (2026-12-20). DEV-1219 moved the helpers named in its grep into `crates/lotar-lib/tests/common`, but some copies remain under other names, so its 'no test file keeps its own copy' is not fully met:
 
@@ -144,5 +189,44 @@ history:
     new: '@merge'
   - field: tags
     old: backend, spare, review-passed
+    new: backend, spare
+- at: 2026-12-20T13:08:27.333225+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
+- at: 2026-12-20T13:12:07.343300+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T13:12:08.170059+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T13:12:08.764232+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-20T13:12:09.606606+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T13:12:14.950181+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T13:12:15.374055+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
     new: backend, spare
 fix_provider: claude

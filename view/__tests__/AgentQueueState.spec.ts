@@ -289,6 +289,22 @@ describe('AgentQueueState', () => {
         ])
     })
 
+    // DEV-1508: every folder of a hub reports the one global limit; the closed line counts it once.
+    it('counts the global job limit once across folders', () => {
+        const wrapper = mount(AgentQueueState, {
+            props: {
+                queue: idle(),
+                stats: null,
+                queues: {
+                    standards: { queue: idle(), queue_stats: { running: 1, queued: 0, max_parallel: 3 } },
+                    '.': { queue: idle(), queue_stats: { running: 2, queued: 0, max_parallel: 3 } },
+                },
+            },
+        })
+        const line = wrapper.get('[data-testid="agent-queue-state-line"]')
+        expect(line.get('[data-testid="agent-queue-state-line-slots"]').text()).toBe('3 of 3 slots')
+    })
+
     // DEV-1328: with a worker running, the reason no item explains is on the card.
     it("shows an active worker's reason when no item covers it, and Markdown in the reason", () => {
         const slot = "waiting for a free slot (2 of DEV's agent.worktree.max_parallel_jobs 2 running)"

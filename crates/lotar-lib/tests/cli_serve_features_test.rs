@@ -1571,6 +1571,28 @@ fn serve_announces_queue_changes_of_other_processes_and_hold_expiry() {
     assert!(serve.stop().success());
 }
 
+/// Every served folder reports the hub's global `agent.worktree.max_parallel_jobs`:
+/// `queue_stats` counts it once, not once per folder, and none without a limit (DEV-1508).
+#[test]
+fn hub_jobs_count_the_global_job_limit_once() {
+    let (_temp, primary, _second) = hub_workspace();
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    let data = hub_json(&serve, "GET", "/api/jobs", None, 200)["data"].clone();
+    assert_eq!(data["queue_stats"]["max_parallel"], serde_json::Value::Null);
+    assert!(serve.stop().success());
+
+    std::fs::write(primary.join(".tasks/config.yml"), format!("{HUB_CONFIG}agent:\n  worktree:\n    max_parallel_jobs: 3\n")).unwrap();
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    let data = hub_json(&serve, "GET", "/api/jobs", None, 200)["data"].clone();
+    let queues = data["queues"].as_object().unwrap();
+    assert_eq!(queues.len(), 2, "{queues:?}");
+    for (repo, folder) in queues {
+        assert_eq!(folder["queue_stats"]["max_parallel"], 3, "{repo}");
+    }
+    assert_eq!(data["queue_stats"]["max_parallel"], 3);
+    assert!(serve.stop().success());
+}
+
 #[test]
 fn hub_announces_a_queue_change_in_a_secondary_folder() {
     let (temp, primary, second) = hub_workspace();
