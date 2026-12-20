@@ -3,6 +3,31 @@
 //! re-exports so `crate::api_types::X` names either.
 
 pub use lotar_core::api_types::*;
+/// A status and/or assignee change made while an agent job runs on the
+/// ticket (DEV-320): the job holds the ticket's work lease, so the change
+/// waits for the job's end and applies there in place of the `set` of the
+/// `job_completed`, `job_failed` or `job_cancelled` rules, which decide the
+/// fields it cleared (DEV-340). The holder is the job's id.
+pub use lotar_tasks::hooks::{HeldChanges as JobOutcome, HeldField as JobOutcomeField};
+
+/// One line per field of a job's outcome, for command output: "HelpNeeded
+/// will be set when job <id> ends".
+pub fn describe_job_outcome(outcome: &JobOutcome) -> Vec<String> {
+    let job = &outcome.holder;
+    let mut lines = Vec::new();
+    if let Some(status) = outcome.status.as_deref() {
+        lines.push(format!("{status} will be set when job {job} ends"));
+    }
+    match outcome.assignee.as_deref() {
+        Some("") => lines.push(format!("The assignee will be cleared when job {job} ends")),
+        Some(assignee) => lines.push(format!("{assignee} will be assigned when job {job} ends")),
+        None => {}
+    }
+    for field in &outcome.cleared {
+        lines.push(format!("deferred {} cleared; the job's rules decide when job {job} ends", field.as_str()));
+    }
+    lines
+}
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

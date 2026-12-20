@@ -537,7 +537,7 @@ pub(super) fn carry_outcome(job_id: &str, tasks_dir: &std::path::Path, ticket_id
     let Some((status, assignee)) = ticket_state(tasks_dir, ticket_id) else {
         return;
     };
-    let mut outcome = crate::api_types::JobOutcome { job_id: job_id.to_string(), ..carried.outcome };
+    let mut outcome = crate::api_types::JobOutcome { holder: job_id.to_string(), ..carried.outcome };
     let mut dropped = Vec::new();
     if outcome.status.is_some() && status != carried.status_at_pause {
         outcome.status = None;

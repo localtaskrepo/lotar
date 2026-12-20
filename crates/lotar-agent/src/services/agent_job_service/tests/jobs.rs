@@ -934,7 +934,7 @@ fn a_taken_over_merge_job_handed_back_directly_stays_unmerged() {
 #[test]
 fn a_taken_over_merge_job_without_a_starting_assignee_still_sees_a_recorded_handback() {
     let (dir, tasks_dir) = taken_over_merge_job("job-tko-recorded", None);
-    let outcome = crate::api_types::JobOutcome { job_id: "job-tko-recorded".to_string(), assignee: Some("reviewer".to_string()), ..Default::default() };
+    let outcome = crate::api_types::JobOutcome { holder: "job-tko-recorded".to_string(), assignee: Some("reviewer".to_string()), ..Default::default() };
     crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
     let note = ensure_branch_merged("job-tko-recorded", "TKO-1", &tasks_dir, "agent/", &[], None).unwrap();
     assert_eq!(note.as_deref(), Some("The agent handed TKO-1 back (to reviewer): LoTaR leaves agent/TKO-1 unmerged"));

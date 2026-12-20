@@ -125,8 +125,9 @@ pub struct TaskQuery {
     pub releases: Option<crate::services::release_service::ReleaseFilter>,
     /// A task must be a child of one of these (DEV-1061).
     pub parents: Vec<String>,
-    /// A task must have an agent job in one of these states (DEV-1292).
-    pub agent: BTreeSet<task_query::AgentJobState>,
+    /// Something must work on a task in one of these states (DEV-1292),
+    /// named by [`crate::hooks::TaskHooks::work_states`].
+    pub agent: BTreeSet<&'static str>,
 }
 
 /// Why a query was rejected. Interfaces map these onto their own error
@@ -462,7 +463,7 @@ impl TaskQueryInput {
         };
 
         let parents = self.parent.iter().map(|raw| raw.trim().to_string()).filter(|raw| !raw.is_empty()).collect();
-        let agent = self.agent.as_deref().map(task_query::parse_agent).transpose()?.unwrap_or_default();
+        let agent = self.agent.as_deref().map(|raw| task_query::parse_agent(raw, crate::hooks::get().work_states())).transpose()?.unwrap_or_default();
         Ok(TaskQuery { filter, field_filters, options, config, exclude, releases, parents, agent })
     }
 }
@@ -556,15 +557,14 @@ pub(crate) fn apply_parent_filter<T: task_query::TaskQueryView>(storage: &Storag
     });
 }
 
-/// Keep the tasks an agent job works on in one of `states` (DEV-1292). The
-/// job registry lives in lotar-agent, which answers through the task hooks;
-/// without them no task has a job.
-pub(crate) fn apply_agent_filter<T>(storage: &Storage, tasks: &mut Vec<(String, T)>, states: &BTreeSet<task_query::AgentJobState>) {
+/// Keep the tasks something works on in one of `states` (DEV-1292): what
+/// works on them (lotar-agent's jobs) answers through the task hooks.
+pub(crate) fn apply_agent_filter<T>(storage: &Storage, tasks: &mut Vec<(String, T)>, states: &BTreeSet<&'static str>) {
     if states.is_empty() {
         return;
     }
     let tickets: Vec<String> =
-        crate::hooks::get().agent_job_states(&storage.root_path).into_iter().filter(|(_, state)| states.contains(state)).map(|(ticket, _)| ticket).collect();
+        crate::hooks::get().tickets_at_work(&storage.root_path).into_iter().filter(|(_, state)| states.contains(state)).map(|(ticket, _)| ticket).collect();
     tasks.retain(|(id, _)| tickets.iter().any(|ticket| crate::storage::identity::aliases_match(ticket, id)));
 }
 

@@ -768,7 +768,7 @@ fn an_owners_change_while_the_pause_fails_outlasts_the_failed_jobs_end() {
     )
     .unwrap();
     let recorded = crate::api_types::JobOutcome {
-        job_id: "job-1".to_string(),
+        holder: "job-1".to_string(),
         status: Some("HelpNeeded".to_string()),
         assignee: Some("claude".to_string()),
         ..Default::default()
@@ -777,7 +777,7 @@ fn an_owners_change_while_the_pause_fails_outlasts_the_failed_jobs_end() {
 
     let saved = save_retry(&tasks_dir, "job-1", &task.id, |carried| {
         assert_eq!(carried.map(|carried| carried.outcome), Some(recorded.clone()));
-        let owners = crate::api_types::JobOutcome { job_id: "job-1".to_string(), assignee: Some("mallox".to_string()), ..Default::default() };
+        let owners = crate::api_types::JobOutcome { holder: "job-1".to_string(), assignee: Some("mallox".to_string()), ..Default::default() };
         assert_eq!(crate::services::agent_active_jobs::record_outcome(&tasks_dir, &owners).unwrap(), None, "the pause closed the outcome");
         let patch = crate::api_types::TaskUpdate { assignee: Some("mallox".to_string()), ..Default::default() };
         crate::services::task_service::TaskService::update(&mut Storage::new(&tasks_dir), &task.id, patch).unwrap();

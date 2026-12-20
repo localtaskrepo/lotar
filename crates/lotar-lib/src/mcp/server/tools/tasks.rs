@@ -519,7 +519,7 @@ pub(super) fn make_task_list_tool(enum_hints: Option<&EnumHints>) -> Value {
         "agent".into(),
         json!({
             "type": ["string", "array", "null"],
-            "items": {"type": "string", "enum": crate::services::task_query::AgentJobState::ALL.map(crate::services::task_query::AgentJobState::name)},
+            "items": {"type": "string", "enum": lotar_agent::AgentJobState::NAMES},
             "description": "Keep only tasks an agent job works on in one of these states (any of them): running (also when it asks a question or is paused), queued (in the agent queue or waiting for prerequisites), waiting (a running job asks a question), paused (stopped by the load supervisor, or a paused job's retry in the queue). Without project, across all projects. In query, -agent:running leaves them out. Accepts CSV string or array."
         }),
     );

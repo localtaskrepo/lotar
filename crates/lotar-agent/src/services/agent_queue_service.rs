@@ -5858,7 +5858,7 @@ agents:
             main_head_at_start: None,
         };
         let carried = CarriedOutcome {
-            outcome: crate::api_types::JobOutcome { job_id: "job-1".to_string(), status: Some("Merging".to_string()), ..Default::default() },
+            outcome: crate::api_types::JobOutcome { holder: "job-1".to_string(), status: Some("Merging".to_string()), ..Default::default() },
             status_at_pause: "Reviewing".to_string(),
             assignee_at_pause: Some("@review".to_string()),
         };

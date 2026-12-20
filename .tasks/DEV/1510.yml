@@ -1,11 +1,11 @@
 title: 'Refactor 8c: canonical config YAML and config inspect source labels driven by one field table'
-status: Blocked
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-20T09:01:05.681034+00:00
-modified: 2026-12-20T11:59:59.441910+00:00
+modified: 2026-12-20T13:03:18.172763+00:00
 relationships:
   depends_on:
   - DEV-1211
@@ -52,8 +52,33 @@ comments:
       reason: targeted checks only; merge runs the full suites
     next: merge 17b8b9522 onto main; DEV-1506 and DEV-1218 can start
   job: job-20261220T114236.804Z-12
+- date: 2026-12-20T13:02:42.696364+00:00
+  author: claude
+  text: 'Stalled since 2026-12-20T11:59Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-20T13:03:04.182566+00:00
+  author: claude
+  text: |-
+    Nothing left to do: the work in `17b8b9522` is complete, the job only ended without moving the ticket.
+
+    - Comment #1 lists the change and its passing checks (`npm run lint`, `cargo nextest run -p lotar-core`, targeted workspace run, `npm run test:changed`).
+    - Main moved to `70eefee4d`; none of its commits touch `crates/lotar-core/src/config`, and `git merge-tree` merges cleanly.
+  report:
+    commits:
+    - hash: 17b8b9522
+      what: table-driven canonical YAML and source labels, golden test
+    checks:
+    - command: git merge-tree main HEAD
+      result: passed
+      reason: merges cleanly onto main 70eefee4d
+    - command: cargo nextest run -p lotar-core
+      result: not_run
+      reason: 'unchanged since comment #1 passed it; main touched no config code'
+    next: merge 17b8b9522 onto main; DEV-1506 and DEV-1218 can start
+  job: job-20261220T130243.148Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90662ec09cbb075051e3c6a42eef2f46ad0b8e1ab150e018319d0ea5ffe9d5f1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac426c89e06cfde8a2b23e8a705073cc57f5531463e50c2c2a4e31c4a465073a2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A687d7dabdcf1e54b33e68896a5a7952180fb045d6af1b20e62fb015905d4c01d
 description: |-
   The rest of step 8 (DEV-1211) of the refactor plan in `docs/research/architecture-review.md`. DEV-1211 put the layer merges on one rule table; writing config back and labelling its sources still list each field by hand.
 
@@ -68,7 +93,6 @@ description: |-
 tags:
 - backend
 - spare
-- waits
 history:
 - at: 2026-12-20T09:01:12.810480+00:00
   actor: claude
@@ -107,4 +131,35 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-20T13:02:36.880472+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T13:02:38.299789+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare, waits
+    new: backend, spare
+- at: 2026-12-20T13:02:49.138842+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac426c89e06cfde8a2b23e8a705073cc57f5531463e50c2c2a4e31c4a465073a2
+- at: 2026-12-20T13:03:13.705691+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T13:03:18.172763+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A687d7dabdcf1e54b33e68896a5a7952180fb045d6af1b20e62fb015905d4c01d
 fix_provider: claude

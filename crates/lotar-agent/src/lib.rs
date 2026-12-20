@@ -19,7 +19,7 @@ pub mod services;
 mod task_hooks;
 pub mod trust;
 
-pub use task_hooks::install_hooks;
+pub use task_hooks::{AgentJobState, install_hooks};
 
 #[cfg(test)]
 #[path = "../../lotar-core/tests/common/env_mutex.rs"]

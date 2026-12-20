@@ -912,7 +912,7 @@ impl AutomationService {
         replay_end_actions(tasks_dir);
         Self::replay_kept_job_ends(tasks_dir);
         for pending in crate::services::agent_active_jobs::pending_outcomes(tasks_dir) {
-            if end_action_path(tasks_dir, &pending.outcome.job_id).exists() || is_unsaved_end_action(tasks_dir, &pending.outcome.job_id) {
+            if end_action_path(tasks_dir, &pending.outcome.holder).exists() || is_unsaved_end_action(tasks_dir, &pending.outcome.holder) {
                 continue;
             }
             let project = crate::storage::TaskId::parse(&pending.ticket_id).map(|parsed| parsed.project).unwrap_or_default();
@@ -922,7 +922,7 @@ impl AutomationService {
             };
             let result = apply_job_outcome(&mut Storage::new(tasks_dir), &pending.ticket_id, &config, &pending.outcome);
             if !result.as_ref().is_err_and(is_busy) {
-                crate::services::agent_active_jobs::settle_outcome(tasks_dir, &pending.outcome.job_id);
+                crate::services::agent_active_jobs::settle_outcome(tasks_dir, &pending.outcome.holder);
             }
         }
     }
@@ -3421,7 +3421,7 @@ fn without_outcome_fields<'a>(action: &'a AutomationAction, outcome: Option<&cra
 fn apply_job_outcome(storage: &mut Storage, ticket_id: &str, config: &ResolvedConfig, outcome: &crate::api_types::JobOutcome) -> LoTaRResult<()> {
     let base = TaskService::get(storage, ticket_id, None)?;
     let patch = TaskUpdate { status: outcome.status.clone(), assignee: outcome.assignee.clone(), ..TaskUpdate::default() };
-    let receipt = noting_refusal(storage, &base.id, Some(&outcome.job_id), |storage| {
+    let receipt = noting_refusal(storage, &base.id, Some(&outcome.holder), |storage| {
         TaskService::update_with_receipt(storage, &base.id, patch, TaskUpdateContext::automation_disabled())
     })?;
     if !receipt.changed {
@@ -5464,14 +5464,14 @@ mod pending_outcome_tests {
         assert_eq!(TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap().comments.len(), 2);
 
         // The agent's recorded outcome.
-        let outcome = crate::api_types::JobOutcome { job_id: "outcome".into(), status: Some("Done".into()), ..Default::default() };
+        let outcome = crate::api_types::JobOutcome { holder: "outcome".into(), status: Some("Done".into()), ..Default::default() };
         crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
         let err = AutomationService::apply_job_event(&tasks_dir, "PX-2", AutomationEvent::JobCompleted, Some(job("outcome"))).unwrap_err();
         assert!(err.to_string().contains("PX-2 waits for its live step"), "{err}");
         AutomationService::apply_pending_outcomes(&tasks_dir);
         assert_eq!(refusals("PX-2", "outcome"), 1);
         // The next job's recorded Done, refused again the same day (DEV-1352).
-        let outcome = crate::api_types::JobOutcome { job_id: "outcome-2".into(), status: Some("Done".into()), ..Default::default() };
+        let outcome = crate::api_types::JobOutcome { holder: "outcome-2".into(), status: Some("Done".into()), ..Default::default() };
         crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
         assert!(AutomationService::apply_job_event(&tasks_dir, "PX-2", AutomationEvent::JobCompleted, Some(job("outcome-2"))).is_err());
         assert_eq!(refusals("PX-2", "outcome-2"), 1);
@@ -5500,7 +5500,7 @@ mod pending_outcome_tests {
             "automation:\n  rules:\n    - name: Review\n      on:\n        job_completed:\n          set:\n            status: Reviewing\n          comment: finished ${{agent.job_id}}\n",
         )
         .unwrap();
-        let outcome = crate::api_types::JobOutcome { job_id: "broken".into(), assignee: Some("bob".into()), ..Default::default() };
+        let outcome = crate::api_types::JobOutcome { holder: "broken".into(), assignee: Some("bob".into()), ..Default::default() };
         crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
         let job = AutomationJobContext {
             job_id: "broken".into(),
@@ -5802,7 +5802,7 @@ mod pending_outcome_tests {
         )
         .unwrap();
         let outcome =
-            crate::api_types::JobOutcome { job_id: "job-1".into(), status: Some("HelpNeeded".into()), assignee: Some("claude".into()), ..Default::default() };
+            crate::api_types::JobOutcome { holder: "job-1".into(), status: Some("HelpNeeded".into()), assignee: Some("claude".into()), ..Default::default() };
         crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
         let job = AutomationJobContext {
             job_id: "job-1".into(),
@@ -5853,7 +5853,7 @@ mod pending_outcome_tests {
             "automation:\n  rules:\n    - name: End\n      on:\n        job_completed:\n          add:\n            tags: [ended]\n          comment: end\n    - name: Outcome\n      when:\n        status: Done\n      on:\n        updated:\n          comment: outcome\n",
         )
         .unwrap();
-        let outcome = crate::api_types::JobOutcome { job_id: "job-1".into(), status: Some("Done".into()), ..Default::default() };
+        let outcome = crate::api_types::JobOutcome { holder: "job-1".into(), status: Some("Done".into()), ..Default::default() };
         crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
         // The tag step applies, the comment step finds the lock busy on
         // both tries, and the lock frees before the outcome.
@@ -5913,7 +5913,7 @@ mod pending_outcome_tests {
             "title: t1\nstatus: Todo\npriority: medium\ntype: task\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\ntags: []\n",
         )
         .unwrap();
-        let outcome = crate::api_types::JobOutcome { job_id: "job-1".into(), status: Some("Done".into()), ..Default::default() };
+        let outcome = crate::api_types::JobOutcome { holder: "job-1".into(), status: Some("Done".into()), ..Default::default() };
         crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
         let job = AutomationJobContext {
             job_id: "job-1".into(),

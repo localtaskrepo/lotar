@@ -372,8 +372,8 @@ fn mark_ended(dir: &Path, name: &str) {
 /// already ended: nobody would apply the outcome, so the caller applies the
 /// change directly (DEV-350).
 pub fn record_outcome(tasks_dir: &Path, outcome: &JobOutcome) -> std::io::Result<Option<JobOutcome>> {
-    let Some(name) = safe_name(&outcome.job_id) else {
-        return Err(std::io::Error::other(format!("invalid job id '{}'", outcome.job_id)));
+    let Some(name) = safe_name(&outcome.holder) else {
+        return Err(std::io::Error::other(format!("invalid job id '{}'", outcome.holder)));
     };
     let dir = dir(tasks_dir);
     std::fs::create_dir_all(&dir)?;
@@ -382,7 +382,7 @@ pub fn record_outcome(tasks_dir: &Path, outcome: &JobOutcome) -> std::io::Result
         return Ok(None);
     }
     let path = dir.join(format!("{name}.outcome.json"));
-    let mut merged = read_outcome(&path).unwrap_or_else(|| JobOutcome { job_id: outcome.job_id.clone(), ..JobOutcome::default() });
+    let mut merged = read_outcome(&path).unwrap_or_else(|| JobOutcome { holder: outcome.holder.clone(), ..JobOutcome::default() });
     let mut recorded = outcome.clone();
     recorded.cleared.retain(|field| {
         let slot = match field {
@@ -507,8 +507,8 @@ pub fn end_and_hold_outcome(tasks_dir: &Path, job_id: &str) -> Option<JobOutcome
 
 /// Put back an outcome [`end_and_hold_outcome`] took, for its job end's replay.
 pub fn restore_outcome(tasks_dir: &Path, outcome: &JobOutcome) -> std::io::Result<()> {
-    let Some(name) = safe_name(&outcome.job_id) else {
-        return Err(std::io::Error::other(format!("invalid job id '{}'", outcome.job_id)));
+    let Some(name) = safe_name(&outcome.holder) else {
+        return Err(std::io::Error::other(format!("invalid job id '{}'", outcome.holder)));
     };
     let dir = dir(tasks_dir);
     std::fs::create_dir_all(&dir)?;
@@ -1066,7 +1066,7 @@ mod tests {
         // SAFETY: test-local override of the queue directory.
         unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
         let tasks = tempfile::tempdir().unwrap();
-        let outcome = |job_id: &str| JobOutcome { job_id: job_id.into(), assignee: Some("owner".into()), ..JobOutcome::default() };
+        let outcome = |job_id: &str| JobOutcome { holder: job_id.into(), assignee: Some("owner".into()), ..JobOutcome::default() };
 
         assert_eq!(record_outcome(tasks.path(), &outcome("job-1")).unwrap(), Some(outcome("job-1")));
         assert_eq!(end_and_take_outcome(tasks.path(), "job-1", "T-1", Some), Some(outcome("job-1")));
@@ -1101,7 +1101,7 @@ mod tests {
         // SAFETY: test-local override of the queue directory.
         unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
         let tasks = tempfile::tempdir().unwrap();
-        let outcome = JobOutcome { job_id: "job-1".into(), status: Some("Done".into()), ..JobOutcome::default() };
+        let outcome = JobOutcome { holder: "job-1".into(), status: Some("Done".into()), ..JobOutcome::default() };
         record_outcome(tasks.path(), &outcome).unwrap();
         assert_eq!(end_and_take_outcome(tasks.path(), "job-1", "T-1", Some), Some(outcome.clone()));
         unregister(tasks.path(), "job-1");
@@ -1186,7 +1186,7 @@ mod tests {
         let tasks = tempfile::tempdir().unwrap();
         let active = dir(tasks.path());
         let queue = crate::services::agent_queue_service::queue_dir();
-        let outcome = |job_id: &str| JobOutcome { job_id: job_id.into(), status: Some("Done".into()), ..JobOutcome::default() };
+        let outcome = |job_id: &str| JobOutcome { holder: job_id.into(), status: Some("Done".into()), ..JobOutcome::default() };
         let job = |job_id: &str| ActiveJob {
             job_id: job_id.into(),
             ticket_id: "T-1".into(),

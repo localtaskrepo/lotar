@@ -13,15 +13,58 @@
 //! is held back for it ([`TaskHooks::hold_changes`]) and applied when it lets
 //! go. Other fields stay editable.
 
-use crate::api_types::{JobOutcome, TaskDTO, TaskUpdate};
+use crate::api_types::{TaskDTO, TaskUpdate};
 use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::services::task_query::AgentJobState;
 use crate::storage::manager::Storage;
 use crate::types::{OptionSet, TaskComment};
+use serde::{Deserialize, Serialize};
 use std::cell::Cell;
 use std::path::Path;
 use std::sync::OnceLock;
+
+/// A status and/or assignee change held back for the work lease's holder
+/// (DEV-320, DEV-1503): applied when it lets go, in place of what it would
+/// set then. An empty `assignee` clears the assignee. `cleared` names fields
+/// whose held change was dropped because they were set back to the ticket's
+/// current value (DEV-340); the holder decides them again.
+///
+/// The holder serializes as `job_id`: the REST shape and the files lotar-agent
+/// keeps them in predate this type.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HeldChanges {
+    #[serde(rename = "job_id")]
+    pub holder: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assignee: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cleared: Vec<HeldField>,
+}
+
+/// A field [`HeldChanges`] can hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HeldField {
+    Status,
+    Assignee,
+}
+
+impl HeldField {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Status => "status",
+            Self::Assignee => "assignee",
+        }
+    }
+}
+
+impl HeldChanges {
+    pub fn is_empty(&self) -> bool {
+        self.status.is_none() && self.assignee.is_none() && self.cleared.is_empty()
+    }
+}
 
 /// An update's check, prepared before the task locks (DEV-955).
 pub trait UpdateCheck {
@@ -125,7 +168,7 @@ pub trait TaskHooks: Sync {
     /// Hold status and assignee changes back for the lease holder (the
     /// changes recorded so far); `None` when it no longer holds the lease,
     /// so the caller applies them directly.
-    fn hold_changes(&self, tasks_dir: &Path, changes: &JobOutcome) -> std::io::Result<Option<JobOutcome>>;
+    fn hold_changes(&self, tasks_dir: &Path, changes: &HeldChanges) -> std::io::Result<Option<HeldChanges>>;
     /// The lease holder a comment the caller writes on the ticket comes
     /// from, recorded on the comment (DEV-1356).
     fn comment_lease(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String>;
@@ -135,9 +178,13 @@ pub trait TaskHooks: Sync {
     /// The update an answered option's `set:` makes, as an automation
     /// `set:` would (DEV-488).
     fn option_set_patch(&self, storage: &Storage, task: &TaskDTO, config: &ResolvedConfig, set: &OptionSet) -> LoTaRResult<TaskUpdate>;
-    /// The tickets agent jobs work on in this tasks folder, in any process,
-    /// each with what its job does now, for the `agent:` filter (DEV-1292).
-    fn agent_job_states(&self, tasks_dir: &Path) -> Vec<(String, AgentJobState)>;
+    /// The states the `agent:` filter takes (DEV-1292), lowercase, in the
+    /// order errors and tool schemas list them. None without hooks: every
+    /// value is refused.
+    fn work_states(&self) -> &'static [&'static str];
+    /// The tickets something works on in this tasks folder, in any process,
+    /// each with one of [`Self::work_states`] per state it is in.
+    fn tickets_at_work(&self, tasks_dir: &Path) -> Vec<(String, &'static str)>;
 }
 
 struct NoHooks;
@@ -161,7 +208,7 @@ impl TaskHooks for NoHooks {
     fn caller_holds_lease(&self, _: &str, _: &str) -> bool {
         false
     }
-    fn hold_changes(&self, _: &Path, _: &JobOutcome) -> std::io::Result<Option<JobOutcome>> {
+    fn hold_changes(&self, _: &Path, _: &HeldChanges) -> std::io::Result<Option<HeldChanges>> {
         Ok(None)
     }
     fn comment_lease(&self, _: &Path, _: &str) -> Option<String> {
@@ -173,7 +220,10 @@ impl TaskHooks for NoHooks {
     fn option_set_patch(&self, _: &Storage, _: &TaskDTO, _: &ResolvedConfig, _: &OptionSet) -> LoTaRResult<TaskUpdate> {
         Err(LoTaRError::ValidationError("an answer that sets fields needs automation (lotar_agent::install_hooks)".to_string()))
     }
-    fn agent_job_states(&self, _: &Path) -> Vec<(String, AgentJobState)> {
+    fn work_states(&self) -> &'static [&'static str] {
+        &[]
+    }
+    fn tickets_at_work(&self, _: &Path) -> Vec<(String, &'static str)> {
         Vec::new()
     }
 }

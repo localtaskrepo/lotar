@@ -253,7 +253,7 @@ mod tests {
             let mut watch = JobWatch::new(id, &tasks_dir, "TEST-1", None);
             let start = Instant::now();
             assert_eq!(watch.check_at(start), None, "nothing moved");
-            record_outcome(&tasks_dir, &JobOutcome { job_id: id.into(), ..outcome }).unwrap();
+            record_outcome(&tasks_dir, &JobOutcome { holder: id.into(), ..outcome }).unwrap();
             assert_eq!(watch.check_at(start + Duration::from_secs(1)), None, "looks every {LOOK_EVERY:?}");
             let seen = start + LOOK_EVERY;
             assert_eq!(watch.check_at(seen), None, "the agent may still end its turn");
@@ -292,7 +292,7 @@ mod tests {
         let id = "dev682-merge";
         let tasks_dir = job_on_a_ticket(dir.path(), id, true);
         let mut watch = JobWatch::new(id, &tasks_dir, "TEST-1", None);
-        record_outcome(&tasks_dir, &JobOutcome { job_id: id.into(), status: Some("Done".into()), ..Default::default() }).unwrap();
+        record_outcome(&tasks_dir, &JobOutcome { holder: id.into(), status: Some("Done".into()), ..Default::default() }).unwrap();
         let start = Instant::now();
         assert_eq!(watch.check_at(start + MOVED_ON_GRACE * 2), None);
         assert!(notes(id).is_empty());

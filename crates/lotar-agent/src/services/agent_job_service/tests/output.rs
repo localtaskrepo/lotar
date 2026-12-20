@@ -584,7 +584,7 @@ fn padded_job_start_registers_canonical_and_holds_back_canonical_updates() {
         assert!(!receipt.changed, "update via {id} must wait for the job");
         assert_eq!(receipt.dto.status.as_str(), "Todo");
         let deferred = receipt.deferred.expect("recorded as the outcome");
-        assert_eq!(deferred.job_id, job.id);
+        assert_eq!(deferred.holder, job.id);
         assert_eq!(deferred.status.as_deref(), Some(status));
     }
     let recorded = crate::services::agent_active_jobs::peek_outcome(&tasks_dir, &job.id).unwrap();

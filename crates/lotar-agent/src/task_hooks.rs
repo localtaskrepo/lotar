@@ -11,11 +11,42 @@ use crate::services::agent_context_service::AgentContextService;
 use crate::services::agent_job_service::{AgentJobService, cleanup_done_ticket_worktree, running_jobs_in_memory};
 use crate::services::agent_queue_service::AgentQueueService;
 use crate::services::automation_service::{AutomationEvent, AutomationService, option_set_patch};
-use crate::services::task_query::AgentJobState;
 use crate::storage::manager::Storage;
 use crate::types::{OptionSet, TaskComment};
 use std::collections::HashMap;
 use std::path::Path;
+
+/// What an agent job does on a ticket, for the `agent:` filter (DEV-1292).
+/// One ticket can be in several: a job that asks a question or that the
+/// load supervisor paused still runs, and a paused job's retry is still
+/// queued.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum AgentJobState {
+    /// A job runs on the ticket.
+    Running,
+    /// A job waits in the agent queue, or for the ticket's prerequisites.
+    Queued,
+    /// A running job asks a question and waits for the answer.
+    Waiting,
+    /// The load supervisor stopped the running job for now (DEV-1241), or a
+    /// paused job's retry waits in the queue (DEV-604, DEV-584).
+    Paused,
+}
+
+impl AgentJobState {
+    pub const ALL: [AgentJobState; 4] = [AgentJobState::Running, AgentJobState::Queued, AgentJobState::Waiting, AgentJobState::Paused];
+    /// [`Self::ALL`]'s names, the values the `agent:` filter takes.
+    pub const NAMES: [&'static str; 4] = [Self::ALL[0].name(), Self::ALL[1].name(), Self::ALL[2].name(), Self::ALL[3].name()];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            AgentJobState::Running => "running",
+            AgentJobState::Queued => "queued",
+            AgentJobState::Waiting => "waiting",
+            AgentJobState::Paused => "paused",
+        }
+    }
+}
 
 struct AgentHooks;
 
@@ -112,8 +143,12 @@ impl TaskHooks for AgentHooks {
         option_set_patch(storage, task, config, set)
     }
 
-    fn agent_job_states(&self, tasks_dir: &Path) -> Vec<(String, AgentJobState)> {
-        agent_job_states(tasks_dir)
+    fn work_states(&self) -> &'static [&'static str] {
+        &AgentJobState::NAMES
+    }
+
+    fn tickets_at_work(&self, tasks_dir: &Path) -> Vec<(String, &'static str)> {
+        agent_job_states(tasks_dir).into_iter().map(|(ticket, state)| (ticket, state.name())).collect()
     }
 }
 

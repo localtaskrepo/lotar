@@ -339,7 +339,7 @@ pub(crate) fn handle_task_update(req: JsonRpcRequest) -> JsonRpcResponse {
             Some(deferred) => {
                 let mut value = serde_json::to_value(&receipt.dto).unwrap_or_default();
                 if let Some(object) = value.as_object_mut() {
-                    object.insert("message".into(), json!(deferred.describe().join("; ")));
+                    object.insert("message".into(), json!(crate::api_types::describe_job_outcome(&deferred).join("; ")));
                     object.insert("deferred".into(), json!(deferred));
                 }
                 text_result(req.id, &value)
@@ -528,7 +528,7 @@ pub(crate) fn handle_task_bulk_update(req: JsonRpcRequest) -> JsonRpcResponse {
         match crate::services::instance_writes::update(&mut storage, &id, patch.clone(), &|_| {}) {
             Ok(receipt) => {
                 if let Some(outcome) = receipt.deferred {
-                    deferred.push(json!({"id": receipt.dto.id, "message": outcome.describe().join("; "), "outcome": outcome}));
+                    deferred.push(json!({"id": receipt.dto.id, "message": crate::api_types::describe_job_outcome(&outcome).join("; "), "outcome": outcome}));
                 }
                 updated.push(receipt.dto);
             }

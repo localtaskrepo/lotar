@@ -343,7 +343,7 @@ fn option_to_value(value: Option<String>) -> Value {
 /// (DEV-320): one line per field, `changed: false` and the `deferred`
 /// outcome in JSON.
 pub fn render_job_outcome(renderer: &OutputRenderer, task_id: &str, outcome: &crate::api_types::JobOutcome) {
-    let lines = outcome.describe();
+    let lines = crate::api_types::describe_job_outcome(outcome);
     match renderer.format {
         OutputFormat::Json => {
             let payload = serde_json::json!({

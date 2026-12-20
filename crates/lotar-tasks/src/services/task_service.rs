@@ -384,7 +384,7 @@ pub struct TaskUpdateReceipt {
     pub changed: bool,
     /// Status/assignee changes held for the ticket's work lease holder
     /// instead of applied (DEV-320).
-    pub deferred: Option<crate::api_types::JobOutcome>,
+    pub deferred: Option<crate::hooks::HeldChanges>,
 }
 
 /// A comment just written by [`TaskService::push_comment`].
@@ -1320,7 +1320,7 @@ impl TaskService {
             crate::hooks::get().prepare_update_check(storage, &TaskId::parse(&current).map_or(current.clone(), |parsed| parsed.canonical()))
         });
         let (check, cache) = (update_check.as_deref(), &cache);
-        let attempt = move |storage: &mut Storage, deferred: &mut Option<crate::api_types::JobOutcome>| {
+        let attempt = move |storage: &mut Storage, deferred: &mut Option<crate::hooks::HeldChanges>| {
             crate::services::relationships::with_cache(cache, |cache| {
                 *deferred = None;
                 Self::update_composed_inner(
@@ -1368,7 +1368,7 @@ impl TaskService {
         mut patch: TaskUpdate,
         context: &TaskUpdateContext,
         relationship_delta: Option<F>,
-        deferred: &mut Option<crate::api_types::JobOutcome>,
+        deferred: &mut Option<crate::hooks::HeldChanges>,
         before_locks: BeforeLocks<'_>,
     ) -> LoTaRResult<TaskUpdateReceipt> {
         let BeforeLocks { cache, update_check } = before_locks;
@@ -1624,8 +1624,8 @@ impl TaskService {
         holder: String,
         patch: &mut TaskUpdate,
         status: &mut Option<TaskStatus>,
-    ) -> Option<crate::api_types::JobOutcome> {
-        let mut outcome = crate::api_types::JobOutcome { job_id: holder, ..Default::default() };
+    ) -> Option<crate::hooks::HeldChanges> {
+        let mut outcome = crate::hooks::HeldChanges { holder, ..Default::default() };
         if let Some(next) = patch.assignee.take() {
             let trimmed = next.trim();
             let next_value = if trimmed.is_empty() { None } else { resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(derived)) };
@@ -1642,7 +1642,7 @@ impl TaskService {
                 _ => false,
             };
             if same {
-                outcome.cleared.push(crate::api_types::JobOutcomeField::Assignee);
+                outcome.cleared.push(crate::hooks::HeldField::Assignee);
             } else {
                 outcome.assignee = Some(next_value.unwrap_or_default());
             }
@@ -1650,7 +1650,7 @@ impl TaskService {
         if let Some(next_status) = status.take() {
             patch.status = None;
             if existing.status == next_status {
-                outcome.cleared.push(crate::api_types::JobOutcomeField::Status);
+                outcome.cleared.push(crate::hooks::HeldField::Status);
             } else {
                 outcome.status = Some(next_status.to_string());
             }
