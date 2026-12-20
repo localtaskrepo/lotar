@@ -45,6 +45,7 @@ References are stored as typed reference entries on the task (see `ReferenceEntr
 Behavior:
 - Pull: if a remote issue has no matching local reference, create a new local task and attach the platform reference.
 - Push: if a local task has no platform reference, create a remote issue and attach the platform reference.
+- Push selection: a remote with `push_tags` pushes only tasks carrying one of those tags (case-insensitive), linked or not; a `--task` push of an untagged task records a skipped entry. Without `push_tags` every task in the project is pushed.
 - If the reference is removed locally after a completed sync, a subsequent push creates a new remote issue (by definition, the reference is the source-of-truth for link identity). An unfinished creation is reconciled first, not recreated.
 
 ### Creation recovery

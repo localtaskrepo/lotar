@@ -2,6 +2,11 @@
 
 use super::*;
 
+/// `push_tags` limits a push to tasks with one of those tags (DEV-182); none set selects every task.
+fn carries_push_tag(remote: &SyncRemoteConfig, task: &TaskDTO) -> bool {
+    remote.push_tags.is_empty() || task.tags.iter().any(|tag| remote.push_tags.iter().any(|wanted| wanted.trim().eq_ignore_ascii_case(tag.trim())))
+}
+
 pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client: Option<&SyncClient>, sinks: SyncSinks<'_>) -> LoTaRResult<()> {
     let SyncTarget { resolver, remote, task_id, dry_run } = target;
     let SyncSinks { recorder, warnings, journal } = sinks;
@@ -34,6 +39,17 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
             continue;
         }
         let task = TaskService::get(&storage, &task.id, None)?;
+        if !carries_push_tag(remote, &task) {
+            // A project push leaves untagged tasks out silently; a named task says why.
+            if task_id.is_some() {
+                let message = format!("Not tagged for push (push_tags: {})", remote.push_tags.join(", "));
+                recorder.record(
+                    SyncEntryStatus::Skipped,
+                    make_entry(SyncEntryStatus::Skipped, Some(task.id.clone()), None, Some(task.title.clone()), Some(message)),
+                );
+            }
+            continue;
+        }
         let skipped = |recorder: &mut SyncReportRecorder, reference: &str, message: &str| {
             recorder.record(
                 SyncEntryStatus::Skipped,

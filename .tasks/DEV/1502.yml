@@ -1,0 +1,24 @@
+title: Make the task write echo regression test observe publication deterministically
+status: Todo
+priority: Medium
+type: Feature
+reporter: codex
+created: 2026-12-20T07:32:59.665254+00:00
+modified: 2026-12-20T07:33:00.706036+00:00
+effort: 3.96pt
+relationships:
+  depends_on:
+  - DEV-1492
+  related:
+  - DEV-1492
+description: In `crates/lotar-lib/tests/task_noop_update_test.rs:1008-1016` the watcher returns true if the update finishes before the thread reads the renamed task. That bypasses the assertion on a busy runner. Use a deterministic observation point at publication before DTO emission. Done when `cargo nextest run --workspace -E "test(an_announced_write)"` reliably fails with the early registration removed and passes with it in place, without a sleep or scheduler dependency.
+tags:
+- health
+custom_fields:
+  finding: test:own-task-write-observation
+history:
+- at: 2026-12-20T07:33:00.706036+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt

@@ -1,17 +1,80 @@
 title: 'Smoke ui.live-update-requests flaky on CI: sprints page refetched a task it didn''t need'
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T02:53:29.742210+00:00
-modified: 2026-12-20T02:53:30.665599+00:00
+modified: 2026-12-20T07:33:20.567204+00:00
 effort: 3.96pt
 relationships:
+  blocks:
+  - DEV-1502
   related:
   - DEV-1477
+  - DEV-1502
+comments:
+- date: 2026-12-20T07:31:28.804458+00:00
+  author: claude
+  text: |-
+    Fixed: the server could send an extra ID-only `task_updated` for its own API writes.
+
+    - Cause: `update_with_receipt` writes the task file and only then records the write as its own (inside `emit_task_updated`), after it has built the DTOs. If the file watcher (40 ms batch) reads the file in that gap, `is_own_task_write` is false and it sends an ID-only event. Pages without a store query (sprints, releases, insights) then fetch `tasks/get?id=`. In the failed CI run, all three fetched LSUL-5 and LSUL-9.
+    - Fix: new `api_events::expect_own_task_write(id, modified)`, called before `txn.commit_checked` in `crates/lotar-tasks/src/services/task_service.rs`.
+    - Test: `an_announced_write_is_known_as_own_before_the_file_changes` in `crates/lotar-lib/tests/task_noop_update_test.rs` watches the file and checks the moment the new content appears. It failed every run before the fix.
+    - Not changed: create, relationship and other routes still record the write only when they send the event; the smoke spec only exercises update.
+    - No overlap with main.
+  report:
+    commits:
+    - hash: 85da15b4d
+      what: mark the API's own task write before the file is committed
+    checks:
+    - command: cargo nextest run --workspace -E 'test(task_noop_update_test) | test(/watcher|sse_|own_task|api_events|coalesce/)'
+      result: passed
+      reason: 50/50; new test failed 6/6 before the fix
+    - command: npm run smoke -- ui.live-update-requests
+      result: passed
+      reason: 5 runs in a row
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI spec reaches the change
+    next: Review, then merge; the merge runs the full suites on CI
+  job: job-20261220T072416.052Z-287
+- date: 2026-12-20T07:33:09.186889+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `85da15b4d` against `46c461424`, DEV-1477, recent history and `docs/help/sse.md`. No blocking findings.
+    - `task_service.rs:1781` registers the ID and modified stamp before publication. `web_server.rs:1531` can suppress the echo while the full event is being built. Both smoke runs passed without extra task GETs.
+    - Nonblocking DEV-1502 tracks `task_noop_update_test.rs:1016`. The watcher can return success without seeing the write. The fix agent reported six failures before the fix.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no mapped UI specs
+    - command: cargo nextest run --workspace -E 'test(task_noop_update_test) | test(/watcher|sse_|own_task|api_events|coalesce/)'
+      result: passed
+      reason: 50/50
+    - command: npm run smoke -- ui.live-update-requests
+      result: passed
+      reason: twice
+    - command: Full suites
+      result: not_run
+      reason: merge CI
+    next: Merge through CI
+  job: job-20261220T073146.170Z-297
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aedde1571d9834ca9e99933d7458f72f3ec8dc64a7f278fa275c01f01d97435e9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A199bb10208c3e583b16170f76b152e9dcca006a575bd1390a4663e5fbf037609
 description: 'Found: DEV-1477 merge CI run https://github.com/localtaskrepo/lotar/actions/runs/50570966322 attempt 1 failed: `sprints sent more than the changed tasks: expected [ ''/api/tasks/get?id=LSUL-5'', …(1) ] to deeply equal []`; the rerun of the same commit passed and main passes. Check: `npm run smoke -- ui.live-update-requests` repeated, or CI reruns. Done: the sprints case sends only the changed tasks every run (or the extra request is explained and the spec fixed).'
 tags:
 - health
+- spare
 custom_fields:
   finding: smoke:ui.live-update-requests
 history:
@@ -25,3 +88,63 @@ history:
   changes:
   - field: effort
     new: 3.96pt
+- at: 2026-12-20T07:24:15.580309+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-20T07:24:15.741299+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T07:24:24.065884+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T07:24:25.183326+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aedde1571d9834ca9e99933d7458f72f3ec8dc64a7f278fa275c01f01d97435e9
+- at: 2026-12-20T07:31:45.689826+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T07:31:58.256942+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A199bb10208c3e583b16170f76b152e9dcca006a575bd1390a4663e5fbf037609
+- at: 2026-12-20T07:33:00.156121+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1502"],"related":["DEV-1502"]}'
+- at: 2026-12-20T07:33:20.377475+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-20T07:33:20.567204+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

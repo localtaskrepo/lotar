@@ -1,11 +1,11 @@
 title: 'Refactor 10: a runner backend trait; the T3 Code runner moves into its own module behind a cargo feature'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:26:39.640983+00:00
-modified: 2026-12-20T06:41:50.182060+00:00
+modified: 2026-12-20T07:03:31.723384+00:00
 relationships:
   depends_on:
   - DEV-1208
@@ -81,6 +81,7 @@ comments:
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1208, DEV-1212, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7d4a2197ce470576edca002c55631b8cb6ae057046e8340ab99cca447afecac
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa83468dd235b69b206b98889c1d426e35db34ef9c06b4f57ec4e214278b78732
 description: |-
   Step 10 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 5 and 9 (DEV-1208, DEV-1212); step 1 is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -220,3 +221,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1498"]}'
+- at: 2026-12-20T07:03:30.742647+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T07:03:31.723384+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa83468dd235b69b206b98889c1d426e35db34ef9c06b4f57ec4e214278b78732

@@ -1,0 +1,22 @@
+title: Sync pull gives a new task the alphabetically first status that maps to the issue's state
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-20T07:09:17.409214+00:00
+modified: 2026-12-20T07:09:18.562130+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-182
+description: 'Found 2026-12-19 in DEV-182: `map_remote_value_for_pull` (`crates/lotar-lib/src/services/sync_service/mapping.rs`) picks `candidates.first()` when several local values map to one remote value and the task is new. `values` is a BTreeMap, so with the documented GitHub mapping (Todo/InProgress/Blocked...: open) a pulled open issue becomes a `Blocked` task. Check: a unit test pulling a new open issue with that mapping. Done when a new task gets the project''s default status when it is among the candidates (else the first listed in `issue.states`), with a test.'
+tags:
+- health
+custom_fields:
+  finding: sync-pull:new-task-status
+history:
+- at: 2026-12-20T07:09:18.562130+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

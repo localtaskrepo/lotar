@@ -1511,6 +1511,7 @@ export interface SyncRemoteConfig {
     project?: string | null
     repo?: string | null
     filter?: string | null
+    push_tags?: string[]
     auth_profile?: string | null
     mapping?: Record<string, SyncFieldMapping>
 }

@@ -9,7 +9,7 @@ lotar sync check jira-home              # test the credentials and settings; cha
 lotar pull jira-home --dry-run          # preview what a pull would change
 lotar pull jira-home                    # bring remote issues into local tasks
 lotar push jira-home --task DEMO-1      # send one task to the remote
-lotar push jira-home                    # send every task in the project
+lotar push jira-home                    # send every task in the project (or those with a push_tags tag)
 ```
 
 `jira-home` is the name of a remote you set up in the config (see below). The same runs are on the **Sync** page of the web UI (`lotar serve`), and as the `sync_pull` and `sync_push` [MCP tools](./mcp-tools.md).
@@ -17,7 +17,7 @@ lotar push jira-home                    # send every task in the project
 ## How it works
 
 - **Pull** reads the issues that match the remote's filter. An issue that is not linked to a task yet becomes a new task. A linked task gets the remote values.
-- **Push** sends tasks to the remote. A task that is not linked yet becomes a new issue. A linked issue gets the local values.
+- **Push** sends tasks to the remote. A task that is not linked yet becomes a new issue. A linked issue gets the local values. With `push_tags` set on the remote, push sends only tasks that carry one of those tags.
 - Only the fields listed under `mapping` change. Everything else stays as it is, on both sides.
 - A task and an issue are linked by a reference on the task, such as `jira: ENG-12` or `github: your-org/your-repo#12`. Sync adds it when it creates a task or an issue. Titles are never used to match.
 - Nothing runs in the background. There is no polling and no webhook.
@@ -91,6 +91,21 @@ The `filter` setting chooses which issues a pull reads:
 
 - **Jira**: `filter` is the whole JQL query and replaces the default `project = <key>`. Include the project yourself, for example `filter: "project = ENG AND status != Done"`.
 - **GitHub**: `filter` adds search terms to the repository, for example `filter: "label:bug"`. Without a `state:` term, LoTaR adds `state:all`. GitHub search returns at most 1000 issues and can leave out some fields.
+
+`push_tags` chooses which tasks a push sends. A task goes only when it has one of the listed tags (any case); a task named with `--task` that has none is skipped. Without `push_tags`, push sends every task in the project. This lets a public GitHub repository take in new issues by pull while only the tasks you tag become public issues:
+
+```yaml
+remotes:
+  github:
+    provider: github
+    repo: your-org/your-repo
+    filter: "state:open"   # pull: bring in open issues
+    push_tags: [public]    # push: only tasks tagged public
+```
+
+A task that a pull created has no `public` tag until you add one, so a push leaves its issue alone.
+
+The **Sync** page does not edit `push_tags`; saving a remote there keeps the list as it is in the config file.
 
 ## Set up credentials
 

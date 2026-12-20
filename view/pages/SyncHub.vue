@@ -571,6 +571,7 @@ const remoteForm = ref<RemoteFormState>({
   filter: '',
   auth_profile: '',
   mapping: '',
+  push_tags: [],
 })
 
 /** Bumped on every dialog open/close so late async results cannot leak across sessions. */
@@ -672,6 +673,7 @@ function resetRemoteForm() {
     filter: '',
     auth_profile: '',
     mapping: '',
+    push_tags: [],
   }
   filterHelpOpen.value = false
   remoteDialogValidationStatus.value = 'idle'
@@ -718,6 +720,7 @@ function openEditRemoteDialog(entry: { name: string; remote: SyncRemoteConfig; o
     filter: entry.remote.filter ?? '',
     auth_profile: entry.remote.auth_profile ?? '',
     mapping: formatMapping(entry.remote.mapping),
+    push_tags: entry.remote.push_tags ?? [],
   }
   dialogBaseDefYaml.value = stringifyYaml(remoteDefFromForm(entry.remote)).trim()
   const inherited = Boolean(scope.value) && entry.origin === 'global'

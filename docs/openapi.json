@@ -9844,6 +9844,12 @@
           "filter": {
             "type": ["string", "null"]
           },
+          "push_tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "auth_profile": {
             "type": ["string", "null"]
           },

@@ -17,7 +17,15 @@ mod auth {
     use super::*;
 
     fn remote(provider: SyncProvider) -> SyncRemoteConfig {
-        SyncRemoteConfig { provider, project: None, repo: None, filter: None, auth_profile: None, mapping: std::collections::BTreeMap::new() }
+        SyncRemoteConfig {
+            provider,
+            project: None,
+            repo: None,
+            filter: None,
+            push_tags: Vec::new(),
+            auth_profile: None,
+            mapping: std::collections::BTreeMap::new(),
+        }
     }
 
     fn build(provider: SyncProvider, profile: &SyncAuthProfile) -> (LoTaRResult<AuthContext>, Vec<String>) {
@@ -220,6 +228,7 @@ mod http {
             project: Some("ENG".into()),
             repo: None,
             filter: None,
+            push_tags: Vec::new(),
             auth_profile: None,
             mapping: std::collections::BTreeMap::from([("points".to_string(), serde_yaml_ng::from_str("{field: customfield_10016}").unwrap())]),
         };
@@ -499,6 +508,7 @@ mod entry_points {
             project: None,
             repo: Some("org/repo".into()),
             filter: None,
+            push_tags: Vec::new(),
             auth_profile: None,
             mapping: std::collections::BTreeMap::new(),
         };
@@ -674,5 +684,49 @@ mod versions {
         assert!(payload.to_json(true).get("milestone").is_none());
         assert!(payload.is_empty(true));
         assert_eq!(warnings, vec![format!("{}: GitHub milestone '0.16.0' does not exist in org/repo; create it on GitHub first", task.id)]);
+    }
+}
+
+mod push_tags {
+    use super::*;
+
+    fn push(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, task_id: Option<&str>) -> SyncReportRecorder {
+        let mut recorder = recorder(SyncDirection::Push, true);
+        let mut journal = SyncJournal::open(&resolver.path, true).unwrap();
+        perform_push(
+            SyncTarget { resolver, remote, task_id, dry_run: true },
+            Some("TEST"),
+            None,
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+        recorder
+    }
+
+    fn create(resolver: &TasksDirectoryResolver, title: &str, tags: &[&str]) -> String {
+        let create =
+            TaskCreate { title: title.into(), project: Some("TEST".into()), tags: tags.iter().map(|tag| tag.to_string()).collect(), ..Default::default() };
+        TaskService::create(&mut Storage::new(&resolver.path), create).unwrap().id
+    }
+
+    // GitHub as public intake: only tasks tagged for it become issues (DEV-182).
+    #[test]
+    fn push_selects_only_tasks_with_a_push_tag() {
+        let (_temp, resolver, mut remote) = workspace(SyncProvider::Github);
+        remote.push_tags = vec!["public".into()];
+        let public = create(&resolver, "Shown", &["Public"]);
+        let private = create(&resolver, "Internal", &["agent"]);
+
+        let run = push(&resolver, &remote, None);
+        let ids: Vec<_> = run.entries.iter().map(|entry| entry.task_id.clone()).collect();
+        assert_eq!(ids, vec![Some(public.clone())], "the untagged task is left out");
+        assert_eq!(run.entries[0].status, "created");
+
+        let named = push(&resolver, &remote, Some(&private));
+        assert_eq!(named.entries[0].status, "skipped");
+        assert_eq!(named.entries[0].message.as_deref(), Some("Not tagged for push (push_tags: public)"));
+
+        remote.push_tags.clear();
+        assert_eq!(push(&resolver, &remote, None).entries.len(), 2, "no push_tags pushes every task");
     }
 }

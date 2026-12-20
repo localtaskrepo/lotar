@@ -1,11 +1,10 @@
 title: 'Refactor 9: launch gates and the check lock behind traits, as optional machine features'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:26:36.977771+00:00
-modified: 2026-12-20T06:46:08.324521+00:00
+modified: 2026-12-20T07:02:09.821229+00:00
 relationships:
   depends_on:
   - DEV-1193
@@ -27,6 +26,7 @@ relationships:
   - DEV-1213
   - DEV-1489
   - DEV-1499
+  - DEV-1410
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:01.559178+00:00
@@ -135,11 +135,47 @@ comments:
     - Minor, filed [DEV-1499](https://lotar.pyxzl.net/task/DEV-1499) (depends on DEV-1212): `memory_gate::check_job` (`memory_gate.rs:251`) has no caller left; the queue overview still reads memory/disk directly (`agent_queue_service.rs:1086`); `cargo nextest run -p lotar-agent --no-default-features` fails in 2 memory-hold tests that need `#[cfg(feature = "machine")]`.
     - Not run: `npm test`, `npm run smoke` (the merge runs them). No UI changes.
   job: job-20261220T064223.104Z-7
+- date: 2026-12-20T06:58:57.444231+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1212` is in `main`.
+
+    - Rebase onto `main` changed nothing (`98bbf15b1b1e`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `98bbf15b1b1e`: https://github.com/localtaskrepo/lotar/actions/runs/50592879674
+    - Fast-forwarded `main` to `98bbf15b1b1e`
+    - Amended the pending `.tasks` changes into the merged commit: `46c4614245e8`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 46c461424
+      what: 'DEV-1212 Refactor 9: launch gates and the check lock behind traits, as optional machine features'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50592879674'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50592879674'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50592879674'
+- date: 2026-12-20T07:02:01.349447+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 46c4614245e8726f5419d24781bef576d9149679
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5b0855f3db18c4997fef92d4d8bf52d78f758286ed9c7a60db82ccb8ba4f76e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58f86dbd58365143fa4020b76c18a65902c6c2d5883bda92ed409ee652d7a2e5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc0c6a81b9d71d96ae5618a088ac334a415a3ec01e032dd8aaa80ae0350b8236
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ac25892f18a961961d5fafaefc8ade632b3516c9bab0aefa81b4a75fd649d39
+releases:
+- 21
 description: |-
   Step 9 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 2 and 5 (DEV-1193, DEV-1208); step 1 is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -391,5 +427,44 @@ history:
     new: '@merge'
   - field: tags
     old: backend, agent, spare, review-passed
+    new: backend, agent, spare
+- at: 2026-12-20T06:58:57.958539+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, live-pending
+- at: 2026-12-20T07:02:00.798268+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T07:02:01.531184+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T07:02:01.999335+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-pending
+    new: backend, agent, spare, live-closing
+- at: 2026-12-20T07:02:02.804808+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T07:02:09.457858+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T07:02:09.821229+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-closing
     new: backend, agent, spare
 fix_provider: claude

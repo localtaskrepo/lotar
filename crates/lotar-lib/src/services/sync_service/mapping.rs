@@ -329,6 +329,7 @@ mod sync_mapping_tests {
             project: Some("DEMO".to_string()),
             repo: None,
             filter: Some("project = HELLO".to_string()),
+            push_tags: Vec::new(),
             auth_profile: None,
             mapping: std::collections::BTreeMap::new(),
         };
@@ -343,6 +344,7 @@ mod sync_mapping_tests {
             project: Some("DEMO".to_string()),
             repo: None,
             filter: None,
+            push_tags: Vec::new(),
             auth_profile: None,
             mapping: std::collections::BTreeMap::new(),
         };
@@ -365,6 +367,7 @@ mod sync_mapping_tests {
             project: None,
             repo: Some("org/repo".to_string()),
             filter: None,
+            push_tags: Vec::new(),
             auth_profile: None,
             mapping: std::collections::BTreeMap::new(),
         };
@@ -407,6 +410,7 @@ mod sync_mapping_tests {
             project: None,
             repo: Some("org/repo".to_string()),
             filter: None,
+            push_tags: Vec::new(),
             auth_profile: None,
             mapping: std::collections::BTreeMap::new(),
         };
@@ -439,6 +443,7 @@ mod sync_mapping_tests {
             project: None,
             repo: Some("org/repo".to_string()),
             filter: None,
+            push_tags: Vec::new(),
             auth_profile: None,
             mapping: std::collections::BTreeMap::new(),
         };
@@ -480,6 +485,7 @@ mod sync_mapping_tests {
             project: None,
             repo: Some("org/repo".to_string()),
             filter: None,
+            push_tags: Vec::new(),
             auth_profile: None,
             mapping: std::collections::BTreeMap::new(),
         };

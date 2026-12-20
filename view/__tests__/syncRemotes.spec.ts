@@ -3,6 +3,7 @@ import {
     buildRemoteConfig,
     formatMappingErrors,
     parseMappingInput,
+    remoteDefFromForm,
     remoteProviderLabel,
     validateMapping,
     type RemoteFormState,
@@ -16,6 +17,7 @@ const form = (overrides: Partial<RemoteFormState> = {}): RemoteFormState => ({
     filter: '',
     auth_profile: '',
     mapping: '',
+    push_tags: [],
     ...overrides,
 })
 
@@ -57,5 +59,14 @@ describe('syncRemotes', () => {
         expect(buildRemoteConfig(form({ provider: 'github' })).errors).toEqual(['GitHub repository is required.'])
         expect(buildRemoteConfig(form({ mapping: 'a: [' })).errors).toEqual(['Mapping must be valid YAML.'])
         expect(remoteProviderLabel({ provider: 'github', repo: ' ' } as never)).toBe('GitHub')
+    })
+
+    // A save from the Sync page must not drop push_tags: the next push would publish every task (DEV-182).
+    it('keeps push_tags through a save and in comparisons', () => {
+        expect(
+            buildRemoteConfig(form({ provider: 'github', repo: 'org/repo', push_tags: ['public'] })).config?.push_tags,
+        ).toEqual(['public'])
+        const remote = { provider: 'github', repo: 'org/repo' } as const
+        expect(remoteDefFromForm({ ...remote, push_tags: ['public'] })).not.toEqual(remoteDefFromForm(remote))
     })
 })

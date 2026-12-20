@@ -54,6 +54,7 @@ fn fixture(provider: SyncProvider) -> (tempfile::TempDir, TasksDirectoryResolver
         project: (provider == SyncProvider::Jira).then(|| "ENG".into()),
         repo: (provider == SyncProvider::Github).then(|| "org/repo".into()),
         filter: None,
+        push_tags: Vec::new(),
         auth_profile: None,
         mapping: match provider {
             SyncProvider::Jira => std::collections::BTreeMap::from([

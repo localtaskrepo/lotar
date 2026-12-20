@@ -1,14 +1,69 @@
 title: 'dev592 serve_starts_the_worker_for_a_queue_left_behind fails under load: join the wall-clock group'
-status: Todo
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T04:58:54.701373+00:00
-modified: 2026-12-20T04:58:55.664933+00:00
+modified: 2026-12-20T07:34:49.269054+00:00
 effort: 1.30pt
 relationships:
   related:
   - DEV-1206
+comments:
+- date: 2026-12-20T07:33:27.644553+00:00
+  author: claude
+  text: |-
+    The test now runs in the serial wall-clock group.
+
+    - `.config/nextest.toml`: added `test(=dev592_queue_resumes_after_restart_test::serve_starts_the_worker_for_a_queue_left_behind)` next to its dev592 siblings
+    - `cargo nextest show-config test-groups` lists it under `wall-clock (max threads = 1)`
+    - Passes alone in 0.7 s; no overlap with main on this file
+  report:
+    commits:
+    - hash: ad41cc8e6
+      what: add the test to the wall-clock override in .config/nextest.toml
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(serve_starts_the_worker_for_a_queue_left_behind)'
+      result: passed
+      reason: alone, after cargo build (binary was stale)
+    - command: cargo nextest show-config test-groups -p lotar-lib --test integration
+      result: passed
+      reason: test listed under wall-clock
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: config-only change, no UI or smoke specs reach it
+    next: review, then merge
+  job: job-20261220T073053.653Z-296
+- date: 2026-12-20T07:34:38.014840+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Checked DEV-1206 #6, the 15 s assertion, `AGENTS.md` and main history. Only `ad41cc8e6` changes `.config/nextest.toml:75` against `46c461424`. No assertion or timeout changed.
+    - Nextest lists `serve_starts_the_worker_for_a_queue_left_behind` under `wall-clock (max threads = 1)`. Passed alone in 0.70 s and in a 24-test dev592/dev89 run with `--retries 0` in 0.83 s. All 24 passed. Original 770-test load not repeated.
+    - Fix comment lacks `Predicts`, `Must not change` and `Check on` lines. No blocking findings or follow-ups.
+  report:
+    checks:
+    - command: cargo nextest show-config test-groups -p lotar-lib --test integration
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(serve_starts_the_worker_for_a_queue_left_behind)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 0 applicable specs
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Merge via automation
+  job: job-20261220T073338.943Z-299
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5ae9a0807fc923d718076c776c8aed08dbf19977e772ddd3786a0a1db2921e3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3bef3135d4a9e9058dec139647a126019f800bbae9983b38e750cb79ee935f3
 description: |-
   Found in the DEV-1206 review (2026-12-19): failed in a parallel `cargo nextest run -p lotar-lib --test integration` run (770 tests) with `the queued job did not run after the server started` (15 s wait, `crates/lotar-lib/tests/dev592_queue_resumes_after_restart_test.rs:430`), passed alone. Unrelated to DEV-1206's change (the test already clears RUST_TEST_THREADS). Its siblings are in `[test-groups.wall-clock]` in `.config/nextest.toml`; this one is not.
 
@@ -18,6 +73,8 @@ description: |-
 tags:
 - health
 - backend
+- spare
+- small-diff
 custom_fields:
   finding: flaky-test:dev592-serve-starts-worker
 history:
@@ -31,3 +88,64 @@ history:
   changes:
   - field: effort
     new: 1.30pt
+- at: 2026-12-20T07:30:52.639276+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend
+    new: health, backend, spare
+- at: 2026-12-20T07:30:52.858236+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T07:31:03.334721+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T07:31:04.519310+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5ae9a0807fc923d718076c776c8aed08dbf19977e772ddd3786a0a1db2921e3
+- at: 2026-12-20T07:33:27.500729+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend, spare
+    new: health, backend, spare, small-diff
+- at: 2026-12-20T07:33:38.763772+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-20T07:33:43.834975+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3bef3135d4a9e9058dec139647a126019f800bbae9983b38e750cb79ee935f3
+- at: 2026-12-20T07:34:49.091776+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, backend, spare, small-diff
+    new: health, backend, spare, small-diff, review-passed
+- at: 2026-12-20T07:34:49.269054+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: health, backend, spare, small-diff, review-passed
+    new: health, backend, spare, small-diff
+fix_provider: claude

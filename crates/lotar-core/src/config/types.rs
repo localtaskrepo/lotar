@@ -85,6 +85,9 @@ pub struct SyncRemoteConfig {
     pub repo: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub filter: Option<String>,
+    /// Push only tasks carrying one of these tags (case-insensitive); empty pushes every task (DEV-182).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub push_tags: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub auth_profile: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

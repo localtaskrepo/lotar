@@ -142,6 +142,7 @@ pub(super) fn workspace(provider: SyncProvider) -> (tempfile::TempDir, TasksDire
         project: (provider == SyncProvider::Jira).then(|| "ENG".into()),
         repo: (provider == SyncProvider::Github).then(|| "org/repo".into()),
         filter: None,
+        push_tags: Vec::new(),
         auth_profile: None,
         mapping: std::collections::BTreeMap::new(),
     };

@@ -149,6 +149,7 @@ CLI > env > project > home > global > defaults (commands without a project skip 
 - remotes.<name>.project: string (Jira project key)
 - remotes.<name>.repo: string (GitHub owner/repo)
 - remotes.<name>.filter: string (JQL or GitHub qualifiers)
+- remotes.<name>.push_tags: string[] (push only tasks with one of these tags; empty pushes every task)
 - remotes.<name>.auth_profile: string (home profile name)
 - remotes.<name>.mapping: map (local field name -> mapping)
 - remotes.<name>.mapping.<field>.field: string (remote field name)

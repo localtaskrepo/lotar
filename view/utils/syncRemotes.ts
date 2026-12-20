@@ -10,6 +10,8 @@ export interface RemoteFormState {
     filter: string
     auth_profile: string
     mapping: string
+    /** Not edited in the dialog; carried so a save keeps the remote's push selection (DEV-182). */
+    push_tags: string[]
 }
 
 export function hasValue(value?: string | null): boolean {
@@ -37,6 +39,7 @@ export function remoteDefFromForm(remote: SyncRemoteConfig): SyncRemoteConfig {
         project: remote.project ?? null,
         repo: remote.repo ?? null,
         filter: remote.filter ?? null,
+        push_tags: remote.push_tags ?? [],
         auth_profile: remote.auth_profile ?? null,
         mapping: remote.mapping ?? {},
     }
@@ -133,6 +136,7 @@ export function buildRemoteConfig(form: RemoteFormState): { config: SyncRemoteCo
             project: provider === 'jira' ? projectValue || null : null,
             repo: provider === 'github' ? repoValue || null : null,
             filter: form.filter.trim() || null,
+            ...(form.push_tags.length ? { push_tags: [...form.push_tags] } : {}),
             auth_profile: form.auth_profile.trim() || null,
             // validateMapping checked the shape above.
             mapping: Object.keys(mapping).length ? (mapping as Record<string, SyncFieldMapping>) : {},

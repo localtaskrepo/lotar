@@ -569,6 +569,7 @@ mod tests {
             project: None,
             repo: Some("org/repo".to_string()),
             filter: None,
+            push_tags: Vec::new(),
             auth_profile: None,
             mapping: std::collections::BTreeMap::new(),
         };
@@ -594,6 +595,7 @@ mod tests {
             project: Some("DEMO".to_string()),
             repo: None,
             filter: None,
+            push_tags: Vec::new(),
             auth_profile: None,
             mapping: std::collections::BTreeMap::new(),
         };

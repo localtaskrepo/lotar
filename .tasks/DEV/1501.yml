@@ -1,0 +1,20 @@
+title: Clarify when GitHub labels can opt pulled tasks into push
+status: Todo
+priority: Medium
+type: Bug
+reporter: codex
+created: 2026-12-20T07:20:59.331125+00:00
+modified: 2026-12-20T07:21:01.173403+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-182
+  related:
+  - DEV-182
+description: docs/help/sync.md:106 says pulled tasks have no public tag until added locally. With tags mapped to labels, mapping.rs:34-45,84-85 imports a public label into tags and push.rs:6-9 accepts it. Done when the guide scopes that statement to the example and advises leaving tags unmapped for local-only opt-in. Check against the GitHub labels mapping and the documented push_tags example.
+history:
+- at: 2026-12-20T07:21:01.173403+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
