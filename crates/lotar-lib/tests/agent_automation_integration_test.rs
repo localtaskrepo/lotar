@@ -3,6 +3,7 @@ use lotar::utils::time;
 
 use crate::common;
 use common::TestFixtures;
+use common::git::git;
 use lotar::api_types::{AgentJobCreateRequest, TaskCreate, TaskUpdate};
 use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
 use lotar::services::agent_queue_service::AgentQueueService;
@@ -48,25 +49,16 @@ fn enable_server_mode() {
     AgentJobService::set_orchestrator_mode(AgentOrchestratorMode::Server);
 }
 
+/// A repository with the agent tests' identity and a first commit.
 #[cfg(unix)]
 fn init_git_repository(root: &Path) {
     fs::write(root.join("README.md"), "test repo\n").expect("write repo file");
-
-    let status = Command::new("git").arg("init").current_dir(root).status().expect("git init");
-    assert!(status.success(), "git init should succeed");
-
-    for args in
-        [&["config", "user.name", "Agent Tests"][..], &["config", "user.email", "agent-tests@example.com"][..], &["config", "commit.gpgsign", "false"][..]]
-    {
-        let status = Command::new("git").args(args).current_dir(root).status().expect("git config");
-        assert!(status.success(), "git config should succeed: {:?}", args);
+    git(root, &["init"]);
+    for (key, value) in [("user.name", "Agent Tests"), ("user.email", "agent-tests@example.com"), ("commit.gpgsign", "false")] {
+        git(root, &["config", key, value]);
     }
-
-    let add_status = Command::new("git").args(["add", "."]).current_dir(root).status().expect("git add");
-    assert!(add_status.success(), "git add should succeed");
-
-    let commit_status = Command::new("git").args(["commit", "-m", "Initial commit"]).current_dir(root).status().expect("git commit");
-    assert!(commit_status.success(), "git commit should succeed");
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "Initial commit"]);
 }
 
 /// Set up a project the way users do, with `lotar init --workflow`, then

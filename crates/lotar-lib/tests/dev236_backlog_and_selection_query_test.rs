@@ -71,8 +71,7 @@ fn rest(api: &ApiServer, method: &str, path: &str, query: &[(&str, &str)], body:
 }
 
 fn mcp(method: &str, params: Value) -> Value {
-    let line = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
-    let resp: Value = serde_json::from_str(&lotar::mcp::server::handle_json_line(&line.to_string())).unwrap();
+    let resp = common::mcp::request(1, method, params);
     if resp.get("error").is_some() {
         return resp;
     }

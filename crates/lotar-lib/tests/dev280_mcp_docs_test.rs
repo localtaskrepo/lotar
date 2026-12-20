@@ -3,16 +3,16 @@
 
 use std::collections::BTreeSet;
 
-fn call(method: &str) -> serde_json::Value {
-    let req = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": {}});
-    let line = lotar::mcp::server::handle_json_line(&serde_json::to_string(&req).unwrap());
-    serde_json::from_str(&line).unwrap()
-}
+use crate::common::mcp::request;
 
 #[test]
 fn docs_tool_table_matches_tools_list() {
-    let advertised: BTreeSet<String> =
-        call("tools/list")["result"]["tools"].as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap().to_string()).collect();
+    let advertised: BTreeSet<String> = request(1, "tools/list", serde_json::json!({}))["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap().to_string())
+        .collect();
 
     let docs = std::fs::read_to_string(std::path::Path::new(env!("REPO_ROOT")).join("docs/help/mcp.md")).unwrap();
     let section = docs.split("## Tool Surface").nth(1).and_then(|rest| rest.split("\n## ").next()).unwrap();

@@ -2,7 +2,7 @@
 
 use crate::common;
 use common::TestFixtures;
-use common::git::git;
+use common::git::{git, git_with};
 use lotar::api_types::{AgentJobCreateRequest, TaskCreate, TaskUpdate};
 use lotar::services::agent_job_service::AgentJobService;
 use lotar::services::task_service::{TaskService, TaskUpdateContext};
@@ -12,12 +12,6 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
-
-/// `git` with the commits it makes dated `date`.
-fn git_at(root: &Path, date: &str, args: &[&str]) {
-    let output = Command::new("git").args(args).env("GIT_COMMITTER_DATE", date).current_dir(root).output().unwrap();
-    assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
-}
 
 fn setup(body: &str, worktree: bool) -> (TestFixtures, String) {
     let fixture = TestFixtures::new();
@@ -1057,7 +1051,7 @@ mod git_required {
             git(root, &["worktree", "add", "-q", "-b", "t3/review-1", third.to_str().unwrap(), "t3/review"]);
             commit(&third, "unlanded.txt");
             // Committed after the fix and review landed, so main doesn't supersede it (DEV-541).
-            git_at(&third, "2095-01-01T00:00:00Z", &["commit", "--amend", "--no-edit", "-q"]);
+            git_with(&third, &["commit", "--amend", "--no-edit", "-q"], &[("GIT_COMMITTER_DATE", "2095-01-01T00:00:00Z")]);
             git(&third, &["switch", "--quiet", "--detach"]);
             git(&review, &["switch", "--quiet", "--detach"]);
             fs::write(review.join("notes.txt"), "notes").unwrap();
@@ -1117,7 +1111,7 @@ mod git_required {
             let commit = |dir: &Path, name: &str, date: &str| {
                 fs::write(dir.join(name), format!("{name} {date}")).unwrap();
                 git(dir, &["add", name]);
-                git_at(dir, date, &["commit", "-q", "-m", &format!("{ticket} {name}")]);
+                git_with(dir, &["commit", "-q", "-m", &format!("{ticket} {name}")], &[("GIT_COMMITTER_DATE", date)]);
             };
             let branch = format!("agent/{ticket}");
             let (fix, review, dirty, busy, later) = (worktree("fix"), worktree("review"), worktree("dirty"), worktree("busy"), worktree("later"));

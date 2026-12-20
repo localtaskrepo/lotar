@@ -1,11 +1,10 @@
 title: 'Agents page: Hosts says Holds new jobs while Why work waits says Nothing holds work back'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T11:28:36.132205+00:00
-modified: 2026-12-20T13:02:41.412162+00:00
+modified: 2026-12-20T13:07:33.004527+00:00
 effort: 2.19pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1491
   - DEV-1512
+  - DEV-1410
 comments:
 - date: 2026-12-20T12:40:31.199800+00:00
   author: claude
@@ -84,6 +84,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50627468862'
+- date: 2026-12-20T13:07:25.874454+00:00
+  author: automation
+  text: DEV-1513 is on main (`@localtaskrepo/lotar` at `70eefee4d`, `step lotar` at `3e7ed57e0`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 70eefee4dd8df49d86349bd748b58c244c6a5fd6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19cd2f443e0076ced7f5ba15f61076fb2c75681a9ca58777e9a56ae0e436545f
 - attachment: agents-after-dark-1440.9fab692dd768db9ccdd399b8f588f4d8.webp
@@ -99,6 +109,8 @@ references:
 - attachment: agents-before-light-1920.cbd13a3cbf5e10bca6b720f8a5ee1fb9.webp
 - attachment: agents-before-light-390.dfe9c6b867951fcc5fb21d08b0a73493.webp
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A865a8a347202bdb3cf4784fd2d8606ed136d1748e70e67fa43f48840d314d660
+releases:
+- 21
 description: |-
   Found in the DEV-1491 review. Since DEV-1491, the Hosts card's This Mac reads holds from the current reading (memory_gate::machine, disk_gate::machine), but Why work waits still reads the last saved check (memory_gate::status / disk_gate::status via the queue overview). On an idle server with LOTAR_MEMORY_READING=free=12,swap=7/8,load=60/14,load1=70,cpu=95,pressure=warn the page shows This Mac 'Holds new jobs' and, right below, 'Why work waits: Nothing holds work back' (phone: 'Nothing waits').
 
@@ -109,7 +121,6 @@ tags:
 - ui
 - agent
 - spare
-- live-pending
 history:
 - at: 2026-12-20T11:28:37.712192+00:00
   actor: claude
@@ -273,4 +284,37 @@ history:
   - field: tags
     old: ui, agent, spare
     new: ui, agent, spare, live-pending
+- at: 2026-12-20T13:07:25.341158+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T13:07:26.026070+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T13:07:26.586541+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-pending
+    new: ui, agent, spare, live-closing
+- at: 2026-12-20T13:07:27.790790+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T13:07:32.561024+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T13:07:33.004527+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-closing
+    new: ui, agent, spare
 fix_provider: claude

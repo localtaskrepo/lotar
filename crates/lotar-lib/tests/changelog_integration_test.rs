@@ -1,9 +1,7 @@
-use assert_cmd::prelude::*;
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
-use crate::common::git::init_repo;
+use crate::common::git::{git, init_repo};
 
 fn write_task(dir: &Path, proj: &str, id: &str, title: &str) {
     let tasks = dir.join(".tasks").join(proj);
@@ -44,13 +42,13 @@ mod git_required {
 
             // initial commit
             write_task(root, "TEST", "1", "first");
-            Command::new("git").current_dir(root).args(["add", "."]).assert().success();
-            Command::new("git").current_dir(root).args(["commit", "-m", "init"]).assert().success();
+            git(root, &["add", "."]);
+            git(root, &["commit", "-m", "init"]);
 
             // second change
             write_task(root, "TEST", "1", "second");
-            Command::new("git").current_dir(root).args(["add", "."]).assert().success();
-            Command::new("git").current_dir(root).args(["commit", "-m", "second"]).assert().success();
+            git(root, &["add", "."]);
+            git(root, &["commit", "-m", "second"]);
 
             // run changelog for HEAD~1..HEAD (implicitly via since ref)
             crate::common::lotar_cmd().unwrap().current_dir(root).args(["changelog", "HEAD~1", "--global"]).assert().success();
@@ -69,12 +67,12 @@ mod git_required {
             init_repo(root);
 
             write_task(root, "PRJ", "1", "v1");
-            Command::new("git").current_dir(root).args(["add", "."]).assert().success();
-            Command::new("git").current_dir(root).args(["commit", "-m", "init"]).assert().success();
+            git(root, &["add", "."]);
+            git(root, &["commit", "-m", "init"]);
 
             write_task(root, "PRJ", "1", "v2");
-            Command::new("git").current_dir(root).args(["add", "."]).assert().success();
-            Command::new("git").current_dir(root).args(["commit", "-m", "second"]).assert().success();
+            git(root, &["add", "."]);
+            git(root, &["commit", "-m", "second"]);
 
             let out = crate::common::lotar_cmd()
                 .unwrap()
@@ -108,8 +106,8 @@ mod git_required {
 
             // commit initial task
             write_task(root, "TEST", "1", "first");
-            Command::new("git").current_dir(root).args(["add", "."]).assert().success();
-            Command::new("git").current_dir(root).args(["commit", "-m", "init"]).assert().success();
+            git(root, &["add", "."]);
+            git(root, &["commit", "-m", "init"]);
 
             // modify working tree (not committed)
             write_task(root, "TEST", "1", "changed");
@@ -147,8 +145,8 @@ mod git_required {
 
             // commit initial task 1
             write_task(root, "TEST", "1", "first");
-            Command::new("git").current_dir(root).args(["add", "."]).assert().success();
-            Command::new("git").current_dir(root).args(["commit", "-m", "init"]).assert().success();
+            git(root, &["add", "."]);
+            git(root, &["commit", "-m", "init"]);
 
             // create new task 2 (uncommitted) and delete 1 from working tree
             write_task(root, "TEST", "2", "new");

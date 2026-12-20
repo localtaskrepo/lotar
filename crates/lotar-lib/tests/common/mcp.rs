@@ -14,10 +14,11 @@ pub fn tool_call(id: u64, name: &str, arguments: &Value) -> Value {
 }
 
 /// The JSON a successful `tools/call` of `name` returns in its text content;
-/// panics with the response when the call failed.
+/// panics with the response when the call failed, also as an `isError` result.
 pub fn tool_result(id: u64, name: &str, arguments: &Value) -> Value {
     let resp = tool_call(id, name, arguments);
     assert!(resp.get("error").is_none(), "{name}: {resp}");
     let text = resp["result"]["content"][0]["text"].as_str().unwrap_or_else(|| panic!("{name}: {resp}"));
+    assert_ne!(resp["result"]["isError"], true, "{name}: {text}");
     serde_json::from_str(text).unwrap_or_else(|err| panic!("{name}: {err}: {text}"))
 }

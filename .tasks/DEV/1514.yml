@@ -1,11 +1,10 @@
 title: 'Queue overview reads the memory and disk gates twice: reason and memory_hold can disagree again (DEV-681)'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T11:30:20.235106+00:00
-modified: 2026-12-20T12:50:40.041810+00:00
+modified: 2026-12-20T13:07:10.795674+00:00
 effort: 1.51pt
 relationships:
   depends_on:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1499
   - DEV-681
   - DEV-1512
+  - DEV-1410
 comments:
 - date: 2026-12-20T12:47:40.260125+00:00
   author: claude
@@ -59,9 +59,52 @@ comments:
     - `worktree.ts create` ran fine. Not UI work, so no screenshots
     - No findings filed
   job: job-20261220T124805.550Z-418
+- date: 2026-12-20T13:04:08.266700+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1514` is in `main`.
+
+    - Rebase onto `main` changed nothing (`fb20ed04067f`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `fb20ed04067f`: https://github.com/localtaskrepo/lotar/actions/runs/50627491391
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1514` onto `main` (`98a464259577`): `419e33835986`
+    - The CI run passed on `fb20ed04067f`, and the rebase onto `main` was clean: `419e33835986` landed without a new run
+    - Fast-forwarded `main` to `419e33835986`
+    - Amended the pending `.tasks` changes into the merged commit: `3e7ed57e088a`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 70eefee4d
+      what: 'DEV-1513 Agents page: Hosts says Holds new jobs while Why work waits says Nothing holds work back'
+    - hash: 98a464259
+      what: 'DEV-1503 lotar-tasks still names agent jobs after the work-lease hooks: JobOutcome in hold_changes and the agent: filter''s AgentJobState'
+    - hash: 3e7ed57e0
+      what: 'DEV-1514 Queue overview reads the memory and disk gates twice: reason and memory_hold can disagree again (DEV-681)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50627491391, on `fb20ed04067f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50627491391, on `fb20ed04067f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50627491391, on `fb20ed04067f` before a clean rebase'
+- date: 2026-12-20T13:07:02.578745+00:00
+  author: automation
+  text: DEV-1514 is on main (`@localtaskrepo/lotar` at `3e7ed57e0`, `step lotar` at `3e7ed57e0`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 3e7ed57e088af6c13b52cf88fc145e73e1d2691f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f3cce32df13f313072215fef30f7bc30fcd834374aa418c8399fb1d782d2228
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab9e263a0b8f74fa5d6a690bede3328c2bfe56c6126c3338a7672c8ab22cf55f
+releases:
+- 21
 description: |-
   Found in the review of DEV-1499 (commit c7bc4e7c8).
 
@@ -150,5 +193,44 @@ history:
     new: '@merge'
   - field: tags
     old: backend, agent, spare, review-passed
+    new: backend, agent, spare
+- at: 2026-12-20T13:04:09.505444+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, live-pending
+- at: 2026-12-20T13:07:01.862093+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T13:07:02.735645+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T13:07:03.807662+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-pending
+    new: backend, agent, spare, live-closing
+- at: 2026-12-20T13:07:04.860221+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T13:07:10.387113+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T13:07:10.795674+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-closing
     new: backend, agent, spare
 fix_provider: claude

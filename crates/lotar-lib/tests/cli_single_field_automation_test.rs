@@ -8,6 +8,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::Run;
 use std::path::PathBuf;
 
 const MARKER_PRIORITY_HIGH: &str = "priority-high";
@@ -98,21 +99,8 @@ impl AutomationCliEnv {
     }
 
     fn add_task(&self, title: &str) -> String {
-        let output = self.lotar().arg("add").arg(title).arg("--project=DEV28").output().expect("spawn lotar add");
-        assert!(output.status.success(), "lotar add failed: {}", String::from_utf8_lossy(&output.stderr));
-        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stdout = self.lotar().stdout_ok(&["add", title, "--project=DEV28"]);
         common::extract_task_id_from_output(&stdout).unwrap_or_else(|| panic!("no task id in add output: {stdout}"))
-    }
-
-    fn run_ok(&self, args: &[&str]) {
-        let output = self.lotar().args(args).output().expect("spawn lotar");
-        assert!(output.status.success(), "lotar {:?} failed: {}", args, String::from_utf8_lossy(&output.stderr));
-    }
-
-    fn stdout_of(&self, args: &[&str]) -> String {
-        let output = self.lotar().args(args).output().expect("spawn lotar");
-        assert!(output.status.success(), "lotar {:?} failed: {}", args, String::from_utf8_lossy(&output.stderr));
-        String::from_utf8_lossy(&output.stdout).to_string()
     }
 
     fn marker_count(&self, marker: &str) -> usize {
@@ -133,11 +121,11 @@ fn cli_priority_set_routes_through_automation_and_persists() {
     let env = AutomationCliEnv::new();
     let task_id = env.add_task("Priority automation target");
 
-    env.run_ok(&["priority", &task_id, "High"]);
+    env.lotar().succeeds(&["priority", &task_id, "High"]);
 
     assert_eq!(env.marker_count(MARKER_PRIORITY_HIGH), 1);
     assert!(env.task_yaml(&task_id).contains("priority: High"), "priority value must be persisted in the task file");
-    let current = env.stdout_of(&["priority", &task_id]);
+    let current = env.lotar().stdout_ok(&["priority", &task_id]);
     assert!(current.contains("priority: High"), "getter must reload the persisted priority: {current}");
 }
 
@@ -146,10 +134,10 @@ fn cli_priority_repeat_value_is_noop_without_automation() {
     let env = AutomationCliEnv::new();
     let task_id = env.add_task("Priority noop target");
 
-    env.run_ok(&["priority", &task_id, "High"]);
+    env.lotar().succeeds(&["priority", &task_id, "High"]);
     assert_eq!(env.marker_count(MARKER_PRIORITY_HIGH), 1);
 
-    env.run_ok(&["priority", &task_id, "High"]);
+    env.lotar().succeeds(&["priority", &task_id, "High"]);
     assert_eq!(env.marker_count(MARKER_PRIORITY_HIGH), 1, "a no-op priority command must not fire update automation");
 }
 
@@ -158,11 +146,11 @@ fn cli_duedate_set_routes_through_automation_and_persists() {
     let env = AutomationCliEnv::new();
     let task_id = env.add_task("Due date automation target");
 
-    env.run_ok(&["due-date", &task_id, "2030-01-15"]);
+    env.lotar().succeeds(&["due-date", &task_id, "2030-01-15"]);
 
     assert_eq!(env.marker_count(MARKER_DUE_SET), 1);
     assert!(env.task_yaml(&task_id).contains("due_date: 2030-01-15"), "normalized due date must be persisted in the task file");
-    let current = env.stdout_of(&["due-date", &task_id]);
+    let current = env.lotar().stdout_ok(&["due-date", &task_id]);
     assert!(current.contains("due date: 2030-01-15"), "getter must reload the persisted due date: {current}");
 }
 
@@ -171,19 +159,19 @@ fn cli_effort_set_and_clear_route_through_automation() {
     let env = AutomationCliEnv::new();
     let task_id = env.add_task("Effort automation target");
 
-    env.run_ok(&["effort", &task_id, "3h"]);
+    env.lotar().succeeds(&["effort", &task_id, "3h"]);
     assert_eq!(env.marker_count(MARKER_EFFORT_SET), 1);
     assert_eq!(env.marker_count(MARKER_EFFORT_CLEARED), 0);
     assert!(env.task_yaml(&task_id).contains("effort: 3.00h"), "normalized effort must be persisted in the task file");
 
-    env.run_ok(&["effort", &task_id, "--clear"]);
+    env.lotar().succeeds(&["effort", &task_id, "--clear"]);
     assert_eq!(env.marker_count(MARKER_EFFORT_CLEARED), 1);
     let yaml = env.task_yaml(&task_id);
     assert!(!yaml.lines().any(|line| line.starts_with("effort:")), "cleared effort must be removed from the task file: {yaml}");
-    let current = env.stdout_of(&["effort", &task_id]);
+    let current = env.lotar().stdout_ok(&["effort", &task_id]);
     assert!(current.contains("effort: -"), "getter must show no effort after clear: {current}");
 
-    env.run_ok(&["priority", &task_id, "High"]);
+    env.lotar().succeeds(&["priority", &task_id, "High"]);
     assert_eq!(env.marker_count(MARKER_EFFORT_SET), 1, "an unrelated field update must not re-fire effort rules");
     assert_eq!(env.marker_count(MARKER_EFFORT_CLEARED), 1);
 }
@@ -193,7 +181,7 @@ fn cli_effort_clear_on_effortless_task_is_noop() {
     let env = AutomationCliEnv::new();
     let task_id = env.add_task("Effort clear noop target");
 
-    env.run_ok(&["effort", &task_id, "--clear"]);
+    env.lotar().succeeds(&["effort", &task_id, "--clear"]);
 
     assert_eq!(env.marker_count(MARKER_EFFORT_CLEARED), 0, "clearing an already-empty effort must not fire update automation");
 }
@@ -203,17 +191,17 @@ fn cli_status_and_assignee_set_route_through_automation() {
     let env = AutomationCliEnv::new();
     let task_id = env.add_task("Status and assignee automation target");
 
-    env.run_ok(&["assignee", &task_id, "alice"]);
+    env.lotar().succeeds(&["assignee", &task_id, "alice"]);
     assert_eq!(env.marker_count(MARKER_ASSIGNEE_ALICE), 1);
     assert!(env.task_yaml(&task_id).contains("assignee: alice"), "assignee must be persisted in the task file");
 
-    env.run_ok(&["status", &task_id, "Done"]);
+    env.lotar().succeeds(&["status", &task_id, "Done"]);
     assert_eq!(env.marker_count(MARKER_STATUS_DONE), 1);
     assert!(env.task_yaml(&task_id).contains("status: Done"), "status must be persisted in the task file");
 
-    let assignee = env.stdout_of(&["assignee", &task_id]);
+    let assignee = env.lotar().stdout_ok(&["assignee", &task_id]);
     assert!(assignee.contains("assignee: alice"), "getter must reload the persisted assignee: {assignee}");
-    let status = env.stdout_of(&["status", &task_id]);
+    let status = env.lotar().stdout_ok(&["status", &task_id]);
     assert!(status.contains("status: Done"), "getter must reload the persisted status: {status}");
 }
 
@@ -226,12 +214,12 @@ fn nested_task_subcommands_delegate_to_automated_update_path() {
     let duedate_task = env.add_task("Nested duedate target");
     let effort_task = env.add_task("Nested effort target");
 
-    env.run_ok(&["task", "status", &status_task, "Done"]);
-    env.run_ok(&["task", "assignee", &assignee_task, "alice"]);
-    env.run_ok(&["task", "priority", &priority_task, "High"]);
-    env.run_ok(&["task", "due-date", &duedate_task, "2030-02-20"]);
-    env.run_ok(&["task", "effort", &effort_task, "90m"]);
-    env.run_ok(&["task", "effort", &effort_task, "--clear"]);
+    env.lotar().succeeds(&["task", "status", &status_task, "Done"]);
+    env.lotar().succeeds(&["task", "assignee", &assignee_task, "alice"]);
+    env.lotar().succeeds(&["task", "priority", &priority_task, "High"]);
+    env.lotar().succeeds(&["task", "due-date", &duedate_task, "2030-02-20"]);
+    env.lotar().succeeds(&["task", "effort", &effort_task, "90m"]);
+    env.lotar().succeeds(&["task", "effort", &effort_task, "--clear"]);
 
     assert_eq!(env.marker_count(MARKER_STATUS_DONE), 1);
     assert_eq!(env.marker_count(MARKER_ASSIGNEE_ALICE), 1);
@@ -246,7 +234,7 @@ fn nested_task_subcommands_delegate_to_automated_update_path() {
     assert!(env.task_yaml(&duedate_task).contains("due_date: 2030-02-20"));
     assert!(!env.task_yaml(&effort_task).lines().any(|line| line.starts_with("effort:")), "nested effort clear must remove the effort value");
 
-    let effort_get = env.stdout_of(&["effort", &effort_task]);
+    let effort_get = env.lotar().stdout_ok(&["effort", &effort_task]);
     assert!(effort_get.contains("effort: -"), "getter must show no effort after nested clear: {effort_get}");
 }
 
@@ -255,13 +243,13 @@ fn cli_comment_fires_commented_automation_exactly_once_and_persists() {
     let env = AutomationCliEnv::new();
     let task_id = env.add_task("Comment automation target");
 
-    env.run_ok(&["comment", &task_id, "first body"]);
+    env.lotar().succeeds(&["comment", &task_id, "first body"]);
 
     assert_eq!(env.marker_count(MARKER_COMMENT_ADDED), 1, "a single comment must fire on.commented exactly once");
     let yaml = env.task_yaml(&task_id);
     assert!(yaml.contains("text: first body"), "comment must be persisted in the task file: {yaml}");
 
-    env.run_ok(&["comment", &task_id, "second body"]);
+    env.lotar().succeeds(&["comment", &task_id, "second body"]);
 
     assert_eq!(env.marker_count(MARKER_COMMENT_ADDED), 2, "each additional comment must fire on.commented exactly once more");
     let yaml = env.task_yaml(&task_id);
@@ -274,10 +262,10 @@ fn cli_comment_list_does_not_fire_commented_automation() {
     let env = AutomationCliEnv::new();
     let task_id = env.add_task("Comment list automation target");
 
-    env.run_ok(&["comment", &task_id, "only body"]);
+    env.lotar().succeeds(&["comment", &task_id, "only body"]);
     assert_eq!(env.marker_count(MARKER_COMMENT_ADDED), 1);
 
-    let listing = env.stdout_of(&["comment", &task_id]);
+    let listing = env.lotar().stdout_ok(&["comment", &task_id]);
     assert!(listing.contains("only body"), "comment list must show the persisted comment: {listing}");
     assert_eq!(env.marker_count(MARKER_COMMENT_ADDED), 1, "listing comments must not fire on.commented");
 }
@@ -287,7 +275,7 @@ fn cli_comment_json_reports_action_and_exact_count() {
     let env = AutomationCliEnv::new();
     let task_id = env.add_task("Comment JSON automation target");
 
-    let stdout = env.stdout_of(&["-f", "json", "comment", &task_id, "json body"]);
+    let stdout = env.lotar().stdout_ok(&["-f", "json", "comment", &task_id, "json body"]);
     let payload: serde_json::Value = serde_json::from_str(&stdout).unwrap_or_else(|e| panic!("comment must emit one JSON object: {e}\n{stdout}"));
     assert_eq!(payload["status"], "success");
     assert_eq!(payload["action"], "task.comment");

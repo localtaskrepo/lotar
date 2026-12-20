@@ -9,8 +9,8 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::Run;
 use std::path::{Path, PathBuf};
-use std::process::Output;
 use std::time::SystemTime;
 
 struct NoopCliEnv {
@@ -36,24 +36,8 @@ impl NoopCliEnv {
     }
 
     fn add_task(&self, title: &str) -> String {
-        let output = self.lotar().arg("add").arg(title).arg("--project=NOP").output().expect("spawn lotar add");
-        assert!(output.status.success(), "lotar add failed: {}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr),);
-        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+        let stdout = self.lotar().stdout_ok(&["add", title, "--project=NOP"]);
         common::extract_task_id_from_output(&stdout).unwrap_or_else(|| panic!("no task id in add output: {stdout}"))
-    }
-
-    fn run(&self, args: &[&str]) -> Output {
-        self.lotar().args(args).output().expect("spawn lotar")
-    }
-
-    fn run_ok(&self, args: &[&str]) -> Output {
-        let output = self.run(args);
-        assert!(output.status.success(), "lotar {args:?} failed: {}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr),);
-        output
-    }
-
-    fn combined(output: &Output) -> String {
-        format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr))
     }
 
     fn task_path(&self, task_id: &str) -> PathBuf {
@@ -113,19 +97,33 @@ fn cli_task_noops_freeze_task_state_and_report_no_change() {
     let id = env.add_task("Edit no-op target");
 
     // Give the task a stable populated state first (real changes).
-    env.run_ok(&["task", "edit", &id, "--effort", "3h", "--due", "2031-01-15", "--tag", "svc", "--field", "product=Core", "--description", "Keep me"]);
+    env.lotar().succeeds(&[
+        "task",
+        "edit",
+        &id,
+        "--effort",
+        "3h",
+        "--due",
+        "2031-01-15",
+        "--tag",
+        "svc",
+        "--field",
+        "product=Core",
+        "--description",
+        "Keep me",
+    ]);
     let yaml = std::fs::read_to_string(env.task_path(&id)).unwrap();
     assert!(yaml.contains("effort: 3.00h"), "canonical effort: {yaml}");
-    let added = env.run_ok(&["task", "reference", "add", "link", &id, "https://example.com/docs"]);
-    assert!(NoopCliEnv::combined(&added).contains("reference updated"), "first link add is a real change");
+    let added = env.lotar().text_ok(&["task", "reference", "add", "link", &id, "https://example.com/docs"]);
+    assert!(added.contains("reference updated"), "first link add is a real change");
 
     let frozen = freeze(&env.task_path(&id));
     let before = yaml_snapshot(&env.task_path(&id));
 
     // All-None patch: no edit flags at all.
-    env.run_ok(&["task", "edit", &id]);
+    env.lotar().succeeds(&["task", "edit", &id]);
     // Same scalars, same tag merge, same custom-field map.
-    env.run_ok(&[
+    env.lotar().succeeds(&[
         "task",
         "edit",
         &id,
@@ -141,21 +139,21 @@ fn cli_task_noops_freeze_task_state_and_report_no_change() {
         "2031-01-15",
     ]);
     // Normalized effort: 180m canonicalizes to the stored 3.00h.
-    env.run_ok(&["task", "edit", &id, "--effort", "180m"]);
+    env.lotar().succeeds(&["task", "edit", &id, "--effort", "180m"]);
     // Clearing an already-absent assignee (null-clear of a missing value).
-    env.run_ok(&["task", "edit", &id, "--assignee", ""]);
+    env.lotar().succeeds(&["task", "edit", &id, "--assignee", ""]);
     // Duplicate reference add reports the desired-state no-op; removing an
     // absent reference changes nothing either.
-    let duplicate = env.run_ok(&["task", "reference", "add", "link", &id, "https://example.com/docs"]);
-    assert!(NoopCliEnv::combined(&duplicate).contains("already in desired state"), "duplicate link add must report the desired-state no-op");
-    env.run_ok(&["task", "reference", "remove", "link", &id, "https://example.com/absent"]);
+    let duplicate = env.lotar().text_ok(&["task", "reference", "add", "link", &id, "https://example.com/docs"]);
+    assert!(duplicate.contains("already in desired state"), "duplicate link add must report the desired-state no-op");
+    env.lotar().succeeds(&["task", "reference", "remove", "link", &id, "https://example.com/absent"]);
 
     assert_frozen(&env.task_path(&id), &frozen, "no-op edit matrix");
     assert_eq!(yaml_snapshot(&env.task_path(&id)), before, "no-op edit matrix must not touch modified or history");
     assert_eq!(live_reference_urls(&env.task_path(&id)), vec!["https://example.com/docs".to_string()], "typed live link reference must be preserved verbatim");
 
     // Genuine change: bytes differ, modified moves, history grows by one.
-    env.run_ok(&["task", "edit", &id, "--title", "Edited for real"]);
+    env.lotar().succeeds(&["task", "edit", &id, "--title", "Edited for real"]);
     let after = freeze(&env.task_path(&id));
     assert_ne!(after.bytes, frozen.bytes, "genuine edit must write");
     let (modified, history) = yaml_snapshot(&env.task_path(&id));
@@ -165,10 +163,9 @@ fn cli_task_noops_freeze_task_state_and_report_no_change() {
     // Same-value `assignee` (@me resolves to the configured identity) reports
     // the PropertyNoop contract: success, "unchanged", and no mutation
     // metadata in the JSON payload, without touching the file.
-    env.run_ok(&["assignee", &id, "devoneoh"]);
+    env.lotar().succeeds(&["assignee", &id, "devoneoh"]);
     let frozen = freeze(&env.task_path(&id));
-    let output = env.run_ok(&["-f", "json", "assignee", &id, "@me"]);
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stdout = env.lotar().stdout_ok(&["-f", "json", "assignee", &id, "@me"]);
     let payload: serde_json::Value = serde_json::from_str(&stdout).unwrap_or_else(|e| panic!("assignee noop must emit one JSON object: {e}\n{stdout}"));
     assert_eq!(payload["status"], "success", "noop payload: {payload}");
     assert_eq!(payload["task_id"], id, "noop payload: {payload}");

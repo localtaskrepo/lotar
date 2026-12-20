@@ -4,6 +4,7 @@
 
 use crate::common;
 use common::env_mutex::EnvVarGuard;
+use common::mcp::tool_result;
 use lotar::api_types::{TaskCreate, TaskUpdate};
 use lotar::services::release_service::{ReleaseAssignmentAction, ReleaseService};
 use lotar::services::task_service::TaskService;
@@ -261,14 +262,6 @@ fn rest_creates_fills_releases_and_marks_them_released() {
 
 // MCP
 
-fn mcp(tool: &str, arguments: Value) -> Value {
-    let line = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}});
-    let response: Value = serde_json::from_str(&lotar::mcp::server::handle_json_line(&line.to_string())).unwrap();
-    let text = response["result"]["content"][0]["text"].as_str().unwrap_or_else(|| panic!("{tool}: {response}"));
-    assert_ne!(response["result"]["isError"], true, "{tool}: {text}");
-    serde_json::from_str(text).unwrap()
-}
-
 #[test]
 fn mcp_tools_create_fill_and_find_releases() {
     let ws = workspace();
@@ -276,23 +269,23 @@ fn mcp_tools_create_fill_and_find_releases() {
     let mut storage = Storage::new(&ws.tasks_dir);
     let task = create_task(&mut storage, "MCP task");
 
-    let created = mcp("release_create", json!({"version": "3.1.0", "label": "Autumn"}));
+    let created = tool_result(1, "release_create", &json!({"version": "3.1.0", "label": "Autumn"}));
     assert_eq!(created["release"]["display_name"], "3.1.0 (Autumn)");
-    let added = mcp("release_add", json!({"release": "autumn", "query": "title:mcp"}));
+    let added = tool_result(1, "release_add", &json!({"release": "autumn", "query": "title:mcp"}));
     assert_eq!(added["modified"], json!([task]));
-    let listed = mcp("task_list", json!({"releases": "3.1"}));
+    let listed = tool_result(1, "task_list", &json!({"releases": "3.1"}));
     assert_eq!(listed["total"], 1, "{listed}");
-    let fetched = mcp("release_get", json!({"release": 1}));
+    let fetched = tool_result(1, "release_get", &json!({"release": 1}));
     assert_eq!(fetched["release"]["open_count"], 1);
-    let released = mcp("release_release", json!({"release": "3.1.0"}));
+    let released = tool_result(1, "release_release", &json!({"release": "3.1.0"}));
     assert_eq!(released["release"]["state"], "released");
-    let backlog = mcp("release_backlog", json!({}));
+    let backlog = tool_result(1, "release_backlog", &json!({}));
     assert_eq!(backlog["total"], 0);
-    mcp("release_remove", json!({"release": 1, "tasks": task}));
-    assert_eq!(mcp("release_list", json!({}))["releases"][0]["task_count"], 0);
-    let updated = mcp("task_update", json!({"id": task, "patch": {"releases": [1]}}));
+    tool_result(1, "release_remove", &json!({"release": 1, "tasks": task}));
+    assert_eq!(tool_result(1, "release_list", &json!({}))["releases"][0]["task_count"], 0);
+    let updated = tool_result(1, "task_update", &json!({"id": task, "patch": {"releases": [1]}}));
     assert_eq!(updated["task"]["releases"].as_array().map(Vec::len).or(updated["releases"].as_array().map(Vec::len)), Some(1), "{updated}");
-    assert_eq!(mcp("release_delete", json!({"release": "#1"}))["removed_from"], json!([task]));
+    assert_eq!(tool_result(1, "release_delete", &json!({"release": "#1"}))["removed_from"], json!([task]));
 }
 
 // Automation

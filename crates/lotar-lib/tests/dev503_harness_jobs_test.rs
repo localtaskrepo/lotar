@@ -160,7 +160,8 @@ impl Harness {
         std::fs::read_to_string(&self.log).unwrap_or_default()
     }
 
-    fn run(&self, extra: &[&str]) -> assert_cmd::assert::Assert {
+    /// Run one `lotar agent run TEST-1 --agent fixer --wait` job with `extra` flags.
+    fn run_agent_job(&self, extra: &[&str]) -> assert_cmd::assert::Assert {
         let mut cmd = crate::common::lotar_cmd().unwrap();
         cmd.current_dir(self.root()).args(["agent", "run", "TEST-1", "Fix it", "--agent", "fixer", "--wait"]).args(extra);
         cmd.assert()
@@ -196,7 +197,7 @@ fn status(job_id: &str) -> String {
 #[test]
 fn a_job_runs_as_the_tickets_harnessmux_session_and_its_reply_is_the_summary() {
     let harness = harness("", &[("FAKE_REPLY", "Fixed it".into())]);
-    harness.run(&[]).success().stdout(predicate::str::contains("Fixed it 1"));
+    harness.run_agent_job(&[]).success().stdout(predicate::str::contains("Fixed it 1"));
     let log = harness.log();
     assert!(log.contains("\"method\":\"session/new\""), "{log}");
     assert!(log.contains("User request:"), "the job's prompt reaches the agent: {log}");
@@ -208,12 +209,12 @@ fn a_job_runs_as_the_tickets_harnessmux_session_and_its_reply_is_the_summary() {
 #[test]
 fn session_continue_resumes_the_tickets_session_from_another_process() {
     let harness = harness("", &[]);
-    harness.run(&[]).success();
-    harness.run(&["--session", "continue"]).success().stdout(predicate::str::contains("Done 1"));
+    harness.run_agent_job(&[]).success();
+    harness.run_agent_job(&["--session", "continue"]).success().stdout(predicate::str::contains("Done 1"));
     let log = harness.log();
     assert_eq!(log.matches("\"method\":\"session/new\"").count(), 1, "{log}");
     assert!(log.contains("\"method\":\"session/resume\""), "{log}");
-    harness.run(&[]).success();
+    harness.run_agent_job(&[]).success();
     assert_eq!(harness.log().matches("\"method\":\"session/new\"").count(), 2, "without continue a job starts a new session");
 }
 
@@ -222,7 +223,7 @@ fn session_continue_resumes_the_tickets_session_from_another_process() {
 #[test]
 fn a_job_records_its_turn_and_reads_only_that_turns_conversation() {
     let harness = harness("", &[("FAKE_TOOL", "1".into())]);
-    harness.run(&[]).success();
+    harness.run_agent_job(&[]).success();
     let (second, _) = continue_job_with_id(&harness);
     let tasks = harness.fixtures.tasks_root.as_path();
     let jobs = AgentJobService::list_jobs_in(tasks);
@@ -338,7 +339,7 @@ fn assert_recorded_handoff(harness: &Harness, job: &str) {
 #[test]
 fn session_continue_resumes_a_session_used_within_the_time() {
     let harness = harness("", &[]);
-    harness.run(&[]).success();
+    harness.run_agent_job(&[]).success();
     age_session(&harness, 50);
     let notes = continue_job(&harness);
     assert!(notes.iter().any(|note| note.contains("last used 50 minutes ago (within continue_within_minutes, 55)")), "{notes:?}");
@@ -365,7 +366,7 @@ fn log_header(harness: &Harness, job_id: &str) -> serde_json::Value {
 #[test]
 fn a_continued_session_shows_the_model_and_effort_it_runs_on() {
     let harness = harness("    model: sonnet\n", &[]);
-    harness.run(&["--model", "opus", "--effort", "high"]).success();
+    harness.run_agent_job(&["--model", "opus", "--effort", "high"]).success();
     let shown = |job: &str| AgentJobService::get_job(job).map(|job| (job.model, job.effort)).unwrap();
     let opus = (Some("opus".to_string()), Some("high".to_string()));
     AgentJobService::set_orchestrator_mode(AgentOrchestratorMode::Server);
@@ -394,7 +395,7 @@ fn a_continued_session_shows_the_model_and_effort_it_runs_on() {
 #[test]
 fn session_continue_starts_a_new_session_with_a_handoff_after_the_time() {
     let harness = harness("    continue_within_minutes: 30\n", &[]);
-    harness.run(&[]).success();
+    harness.run_agent_job(&[]).success();
     let mut storage = harness.fixtures.create_storage();
     TaskService::add_comment(&mut storage, "TEST-1", "Review: blocking, the test is missing").unwrap();
     age_session(&harness, 31);
@@ -413,7 +414,7 @@ fn session_continue_starts_a_new_session_with_a_handoff_after_the_time() {
 #[test]
 fn a_continue_job_whose_session_cant_be_resumed_starts_a_new_one_with_a_handoff() {
     let harness = harness("", &[("FAKE_NO_RESUME", "1".into())]);
-    harness.run(&[]).success();
+    harness.run_agent_job(&[]).success();
     let mut storage = harness.fixtures.create_storage();
     TaskService::add_comment(&mut storage, "TEST-1", "Review: blocking, the test is missing").unwrap();
     let (job, notes) = continue_job_with_id(&harness);
@@ -475,7 +476,7 @@ fn a_continue_job_whose_agent_refuses_initialize_fails_and_keeps_the_session() {
     let no_init = TestFixtures::new();
     let flag = no_init.get_temp_path().join("no-init");
     let harness = harness("", &[("FAKE_NO_INIT", flag.display().to_string())]);
-    harness.run(&[]).success();
+    harness.run_agent_job(&[]).success();
     std::fs::write(&flag, "").unwrap();
     AgentJobService::set_orchestrator_mode(AgentOrchestratorMode::Server);
     let req = AgentJobCreateRequest {
@@ -504,7 +505,7 @@ fn a_continue_job_whose_agent_refuses_initialize_fails_and_keeps_the_session() {
 #[test]
 fn a_continue_job_whose_agent_cant_start_still_fails() {
     let harness = harness("", &[]);
-    harness.run(&[]).success();
+    harness.run_agent_job(&[]).success();
     let agents = harness.root().join("harnessmux/config/agents.toml");
     std::fs::write(&agents, format!("[agents.claude]\ncommand = [\"{}\"]\n", harness.root().join("missing-agent").display())).unwrap();
     AgentJobService::set_orchestrator_mode(AgentOrchestratorMode::Server);
@@ -534,7 +535,7 @@ fn a_continue_job_whose_agent_cant_start_still_fails() {
 #[test]
 fn a_skipped_session_is_kept_and_the_handoff_names_its_event_log() {
     let harness = harness("    continue_within_minutes: 30\n", &[("FAKE_REPLY", "First round".into())]);
-    harness.run(&[]).success();
+    harness.run_agent_job(&[]).success();
     age_session(&harness, 31);
     continue_job(&harness);
     let sessions = harness.root().join("harnessmux/state/sessions");
@@ -570,7 +571,7 @@ fn a_skipped_session_is_kept_and_the_handoff_names_its_event_log() {
 #[test]
 fn a_failed_keep_fails_the_job_and_starts_no_session() {
     let harness = harness("    continue_within_minutes: 30\n", &[("FAKE_REPLY", "First round".into())]);
-    harness.run(&[]).success();
+    harness.run_agent_job(&[]).success();
     age_session(&harness, 31);
     let sessions = harness.root().join("harnessmux/state/sessions");
     let old = std::fs::read_dir(&sessions)
@@ -611,7 +612,7 @@ fn a_failed_keep_fails_the_job_and_starts_no_session() {
 #[test]
 fn checkouts_with_the_same_ticket_and_profile_keep_their_own_sessions() {
     let first = harness("", &[]);
-    first.run(&[]).success();
+    first.run_agent_job(&[]).success();
     // A second checkout with its own TEST-1 and fixer profile, on the same harnessmux home and fake agent.
     let second = TestFixtures::new();
     let log = second.get_temp_path().join("fake.log");
@@ -638,7 +639,7 @@ fn checkouts_with_the_same_ticket_and_profile_keep_their_own_sessions() {
 #[test]
 fn an_error_the_agent_sends_as_its_reply_fails_the_job() {
     let harness = harness("", &[("FAKE_REPLY", "Error: model_not_found".into())]);
-    harness.run(&[]).failure();
+    harness.run_agent_job(&[]).failure();
 }
 
 /// DEV-512: a profile's `command` and `args` start its agent instead of the agent table's command.
@@ -650,7 +651,7 @@ fn a_profile_command_starts_the_agent_with_its_args() {
     let fake = harness.root().join("fake-acp.sh");
     std::fs::write(&own, format!("#!/bin/sh\nFAKE_REPLY=\"Own agent, $1,\" exec \"{}\"\n", fake.display())).unwrap();
     std::fs::set_permissions(&own, std::fs::Permissions::from_mode(0o755)).unwrap();
-    harness.run(&[]).success().stdout(predicate::str::contains("Own agent, from the profile, 1"));
+    harness.run_agent_job(&[]).success().stdout(predicate::str::contains("Own agent, from the profile, 1"));
 }
 
 /// DEV-986, DEV-1381: a review profile on codex, with a codex program of its own and a claude usage fallback. Under a
@@ -1067,13 +1068,13 @@ fn a_job_records_what_it_cost_and_stops_at_the_profiles_budget() {
 #[test]
 fn profile_options_set_the_agents_own_config_options() {
     let ultra = harness("    options:\n      reasoning_effort: ultra\n", &[]);
-    ultra.run(&[]).success();
+    ultra.run_agent_job(&[]).success();
     let log = ultra.log();
     let set = log.lines().find(|line| line.contains("\"method\":\"session/set_config_option\"")).unwrap_or_else(|| panic!("{log}"));
     assert!(set.contains("\"configId\":\"reasoning_effort\"") && set.contains("\"value\":\"ultra\""), "{set}");
     drop(ultra);
     let refused = harness("    options:\n      reasoning_effort: bogus\n", &[]);
-    refused.run(&[]).failure().stdout(predicate::str::contains("bogus is not a value"));
+    refused.run_agent_job(&[]).failure().stdout(predicate::str::contains("bogus is not a value"));
 }
 
 /// The owner, 2026-11-14: an agent that continues a ticket another CLI worked on needs that work's context, as a T3
@@ -3657,7 +3658,7 @@ fn last_comment_author(fixtures: &TestFixtures) -> Option<String> {
 fn a_jobs_comment_carries_its_agents_name() {
     let harness = harness("", &[("FAKE_RUN", "$LOTAR_BIN comment TEST-1 from-the-agent".into())]);
     let _person = EnvVarGuard::set("LOTAR_DEFAULT_REPORTER", "person");
-    harness.run(&[]).success();
+    harness.run_agent_job(&[]).success();
     assert_eq!(last_comment_author(&harness.fixtures).as_deref(), Some("claude"));
 }
 
@@ -3665,7 +3666,7 @@ fn a_jobs_comment_carries_its_agents_name() {
 #[test]
 fn a_profiles_own_reporter_wins_over_the_agents_name() {
     let harness = harness("", &[("FAKE_RUN", "$LOTAR_BIN comment TEST-1 from-the-bot".into()), ("LOTAR_DEFAULT_REPORTER", "reviewer-bot".into())]);
-    harness.run(&[]).success();
+    harness.run_agent_job(&[]).success();
     assert_eq!(last_comment_author(&harness.fixtures).as_deref(), Some("reviewer-bot"));
 }
 
@@ -3750,7 +3751,7 @@ fn a_taken_over_merge_job_resumes_its_session_without_the_check_lock() {
     use std::io::Write;
     use std::net::{Ipv4Addr, TcpListener};
     let harness = harness("", &[]);
-    harness.run(&[]).success();
+    harness.run_agent_job(&[]).success();
     let sessions = harness.root().join("harnessmux/state/sessions");
     let session = std::fs::read_dir(&sessions)
         .unwrap()

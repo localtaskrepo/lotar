@@ -1,11 +1,11 @@
 title: 'Refactor 8c: canonical config YAML and config inspect source labels driven by one field table'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-20T09:01:05.681034+00:00
-modified: 2026-12-20T13:03:18.172763+00:00
+modified: 2026-12-20T13:06:26.126989+00:00
 relationships:
   depends_on:
   - DEV-1211
@@ -75,6 +75,18 @@ comments:
       reason: 'unchanged since comment #1 passed it; main touched no config code'
     next: merge 17b8b9522 onto main; DEV-1506 and DEV-1218 can start
   job: job-20261220T130243.148Z-5
+- date: 2026-12-20T13:06:17.437621+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `17b8b9522` (the only commit on `main..agent/DEV-1510`, Rust only, no UI).
+    - YAML: `GLOBAL_LAYOUT`/`PROJECT_LAYOUT` in `normalization.rs` read each value through the `CONFIG_FIELDS` aliases (`fields::value_at`). The per-field writers are gone, and `every_config_key_has_a_place_in_the_canonical_layout` fails when a new field is left out of the layout.
+    - Byte-compatibility checked independently: I ran the golden YAML scenarios against the old writers (parent `d9a1dd892`, scratch worktree). The output is identical to the YAML part of `tests/fixtures/config_canonical_golden.txt`.
+    - Labels: one `global_label`/`project_label` per table row in `source_labels.rs`. The two label changes in the golden are fixes of wrong labels: project auto keys now say `project`, and project `agent.worktree.*` keys are labelled one by one. Neither changes behaviour, and neither is an owner decision.
+    - Reran: `cargo nextest run -p lotar-core` (243 passed), `cargo nextest run --workspace -E 'test(/config|inspect|canonical|yaml|source|label|golden/)'` (487 passed), `npm run lint` (passed). `node ~/Development/standards/scripts/worktree.ts create` ran clean.
+    - No stray files, no minor findings filed.
+  job: job-20261220T130314.398Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90662ec09cbb075051e3c6a42eef2f46ad0b8e1ab150e018319d0ea5ffe9d5f1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac426c89e06cfde8a2b23e8a705073cc57f5531463e50c2c2a4e31c4a465073a2
@@ -162,4 +174,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A687d7dabdcf1e54b33e68896a5a7952180fb045d6af1b20e62fb015905d4c01d
+- at: 2026-12-20T13:06:25.913770+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-20T13:06:26.126989+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
 fix_provider: claude
