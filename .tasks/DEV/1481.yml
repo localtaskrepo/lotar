@@ -1,0 +1,49 @@
+title: 'Agents page ''Last 24 hours'' on a phone: a long profile name squeezes every row''s bars and the axis labels run together'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-20T00:41:13.266040+00:00
+modified: 2026-12-20T00:41:25.061939+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-1476
+  related:
+  - DEV-1476
+description: |-
+  Found in the DEV-1476 review.
+
+  - `view/components/AgentActivity24h.vue` at <=640 px: `.activity__rows` is `grid-template-columns: max-content minmax(0, 1fr)`, so the longest profile name sets the first column for all rows.
+  - With a 33-character profile (`@a-very-long-profile-name-reviewer`) at 390 px the bars of every row shrink to about a third of the card and the axis reads "24 h ago12 h now". No sideways scroll.
+  - Fix idea: cap the name column (e.g. `minmax(0, 40%)` with ellipsis and the full name in a title), or put the name above the bars on a phone.
+  - Check: smoke at 390 px with a long profile name; the axis labels don't overlap.
+tags:
+- ui
+- agent
+history:
+- at: 2026-12-20T00:41:13.814681+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1476"]}'
+- at: 2026-12-20T00:41:14.541011+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-20T00:41:18.428011+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1476"]}'
+- at: 2026-12-20T00:41:24.088086+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"blocks":["DEV-1476"]}'
+- at: 2026-12-20T00:41:25.061939+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1476"]}'

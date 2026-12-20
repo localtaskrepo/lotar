@@ -74,6 +74,7 @@ type IconName =
   | 'bolt'
   | 'scan'
   | 'sliders'
+  | 'alert'
 
 type IconDef = {
   paths: string[]
@@ -269,6 +270,9 @@ const ICONS: Record<IconName, IconDef> = {
   },
   sliders: {
     paths: ['M4 7h9', 'M17 7h3', 'M15 5v4', 'M4 17h3', 'M11 17h9', 'M9 15v4'],
+  },
+  alert: {
+    paths: ['M12 4L2.5 20h19L12 4z', 'M12 10v4.5', 'M12 17.5h.01'],
   },
 }
 

@@ -159,8 +159,9 @@ export const PAGES: readonly PageBudget[] = [
         data: 'button.job-row',
         dataRequest: '/api/jobs?active=true',
         firstDataMs: 1_000,
-        // DEV-1327: Running now reads `/api/jobs?active=true` apart from the history page.
-        requests: 7,
+        // DEV-1327: Running now reads `/api/jobs?active=true` apart from the history page. DEV-1476: the "Last 24
+        // hours" card reads `/api/status`, the only answer with the runs per hour.
+        requests: 8,
         ticket: 'DEV-1335',
     },
     {

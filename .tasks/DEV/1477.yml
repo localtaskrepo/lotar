@@ -1,14 +1,56 @@
 title: 'Agents page: a hosts panel (reachable, within hours, running jobs, load/memory/disk gates)'
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
+assignee: mallox
 created: 2026-12-19T21:24:32.318550+00:00
-modified: 2026-12-19T21:24:46.031249+00:00
+modified: 2026-12-20T00:26:49.044190+00:00
 effort: 3.88pt
 relationships:
   related:
   - staff:STAF-155
+  - DEV-1478
+comments:
+- date: 2026-12-20T00:26:11.267529+00:00
+  author: claude
+  text: |-
+    Mockup ready for your OK: a "Hosts" card under Queue on the Agents page.
+
+    ![agents-hosts-mockup-light-1440](attachment:agents-hosts-mockup-light-1440.af0cd6382a447e3e19a52e4a028830ac.png)
+    ![agents-hosts-mockup-light-390](attachment:agents-hosts-mockup-light-390.fc0b3ef4440e10467b505bbeff092d51.png)
+
+    - One card per host: This Mac first, then `agent.hosts`. Reachable, within hours and running jobs as text pills.
+    - Unreachable host: amber card, "Last seen 2 h ago". lotar keeps no such time today: adds `hosts[].last_seen_at` to `/api/status` (the server's last good probe, in memory).
+    - Gates (load, memory, disk) with value vs limit and "holds": This Mac only. lotar reads no remote machine's load; that would be a new ssh reading, out of this ticket.
+    - Today `/api/jobs` only shows a gate when it holds: the current values against limits need a new field too.
+    - No code yet. "Done when" rewritten with each state.
+    - DEV-1478 also adds a card from `/api/status` and bumps its version: whoever lands second rebases.
+  job: job-20261220T002129.877Z-132
+- date: 2026-12-20T00:26:11.885928+00:00
+  author: claude
+  text: |-
+    Build the Hosts card as in the mockup (gates on This Mac only, last seen for unreachable hosts)?
+
+    Options:
+    - ok: Build it as shown (recommended)
+    - remote: Also read remote hosts' load over ssh
+    - change: Change the design first (say what)
+  question:
+    options:
+    - key: ok
+      label: Build it as shown
+    - key: remote
+      label: Also read remote hosts' load over ssh
+    - key: change
+      label: Change the design first (say what)
+    recommended: ok
+  job: job-20261220T002129.877Z-132
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29f56197b71c29560cc4cd500384390a8d14c417f58255c37db121600c953646
+- attachment: agents-hosts-mockup-light-1440.af0cd6382a447e3e19a52e4a028830ac.png
+- attachment: agents-hosts-mockup-light-390.fc0b3ef4440e10467b505bbeff092d51.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A159d92cbc6989ba4c26ab0fe5ab3753f74192be066a37818d49dda747fb22a43
 description: |-
   `/api/status` lists agent hosts (their hours, timezone, whether they're within hours and reachable, and the jobs running there), but the web UI only shows a job's host. The staff status page fills the gap with a Machines tile: this Mac's load against its cores, and the T3 environments that are off (staff src/health.rs, `hosts`).
 
@@ -19,11 +61,21 @@ description: |-
   - A host that is off or unreachable shows as a warning, with when it was last seen.
 
   ## Done when
-  - [ ] The panel is on the Agents page, from `/api/status` `hosts` and the load supervisor's state.
-  - [ ] Before and after screenshots at 390 px and on desktop (skill ui-review). Show a mockup first and wait for the OK.
+  - [ ] Mockup (`agents-hosts-mockup-light-1440.png`, `-390.png`) OK'd by the owner before building.
+  - [ ] A "Hosts" card on the Agents page below Queue: "This Mac" first, then each `agent.hosts` entry by name.
+  - [ ] Each host shows in text, not colour alone: reachable / unreachable / not checked yet (no probe answer yet, `reachable` null); within hours, or its hours and timezone when outside; its running jobs (ticket ID, profile, how long), each opening that job.
+  - [ ] An unreachable host is a warning card with "Last seen <time>": `/api/status` `hosts[].last_seen_at` (new, optional RFC 3339, the server's last good probe); none since the server started: "Not seen since the server started".
+  - [ ] This Mac shows its gates, value against limit, and "holds" when one holds: 1-minute load against `max_load_per_core` × cores (with CPU busy %), free memory against `warn_min_free_percent` (and swap), disk free against `agent.disk_gate.min_free_gb`; plus the load supervisor's allowance and why. A gate switched off shows "off"; a failed reading shows its error, not a zero.
+  - [ ] Remote hosts show no gates ("Gates are read on this Mac only"): lotar reads no remote machine's load.
+  - [ ] `/api/status` failing shows an error with Retry in the card; the rest of the page keeps working. No `agent.hosts`: the card shows This Mac only.
+  - [ ] `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and the help docs agree; the StatusFeed version grows once (DEV-1478 also bumps it: who lands second rebases).
+  - [ ] Tests: Rust for the new fields, a UI unit test for the states, a smoke spec for the card.
+  - [ ] Before/after screenshots, light and dark, at 1920, 1440 and 390 px (skill ui-review).
 tags:
 - ui
 - agent
+- spare
+- triaged
 history:
 - at: 2026-12-19T21:24:33.086761+00:00
   actor: claude
@@ -35,3 +87,87 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["staff:STAF-155"]}'
+- at: 2026-12-20T00:21:29.515432+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, spare
+- at: 2026-12-20T00:21:29.644960+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T00:24:36.002982+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T00:24:36.999218+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29f56197b71c29560cc4cd500384390a8d14c417f58255c37db121600c953646
+- at: 2026-12-20T00:26:03.344015+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -2 lines
+- at: 2026-12-20T00:26:03.706032+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1478"]}'
+- at: 2026-12-20T00:26:03.941322+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-mockup-light-1440.af0cd6382a447e3e19a52e4a028830ac.png
+- at: 2026-12-20T00:26:04.058195+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-mockup-light-390.fc0b3ef4440e10467b505bbeff092d51.png
+- at: 2026-12-20T00:26:27.543076+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-20T00:26:27.990742+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, triage-start
+- at: 2026-12-20T00:26:28.208934+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, agent, spare, triage-start
+    new: ui, agent, spare
+- at: 2026-12-20T00:26:38.568582+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, triaged
+- at: 2026-12-20T00:26:39.209473+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A159d92cbc6989ba4c26ab0fe5ab3753f74192be066a37818d49dda747fb22a43
+- at: 2026-12-20T00:26:49.044190+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+fix_provider: claude

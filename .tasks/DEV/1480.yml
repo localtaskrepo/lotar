@@ -1,14 +1,82 @@
 title: 'Navigation badge: tickets waiting for me (HelpNeeded), with a count in /api/status'
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
+assignee: mallox
 created: 2026-12-19T21:24:34.588260+00:00
-modified: 2026-12-19T21:24:47.016345+00:00
+modified: 2026-12-20T00:31:09.151491+00:00
 effort: 3.88pt
 relationships:
   related:
   - staff:STAF-155
+  - DEV-1479
+comments:
+- date: 2026-12-20T00:30:20.519623+00:00
+  author: claude
+  text: |-
+    Mockup ready: two places for the "waiting for you" count, attached to this ticket. No code yet.
+
+    - **Header** (`mock-header-*`): a ? icon with the count next to "+ Task", in every layout. On a phone it sits in the top row beside + and search (`mock-header-sidebar-light-390`).
+    - **Nav entry** (`mock-nav-*`): "Waiting for you 3" above Preferences under "You", an icon with a dot when the sidebar is folded. On a phone it's at the end of the scrolling tab row, off screen (`mock-nav-sidebar-light-390` is the same file as `mock-before-sidebar-light-390`, stored once under that name).
+    - Both open `/boards?assignee=@me&status=HelpNeeded` across all projects and update live; zero shows no number.
+    - `/api/status`: I'd add `waiting_count` = HelpNeeded tickets per assignee (`{"mallox": 3}`), so staff reads its own name. The feed has no signed-in person. `version` goes to 3.
+    - I rewrote "Done when" with each case.
+  job: job-20261220T002310.797Z-138
+- date: 2026-12-20T00:30:20.883336+00:00
+  author: claude
+  text: |-
+    Where should the 'waiting for you' count go in lotar's UI? Mockups are attached (mock-header-*, mock-nav-*).
+
+    Options:
+    - header: Header icon next to + Task, visible on phones too (recommended)
+    - nav: Nav entry 'Waiting for you' under You (off screen on phones)
+    - both: Nav entry on wide screens, header icon on phones
+  question:
+    options:
+    - key: header
+      label: Header icon next to + Task, visible on phones too
+    - key: nav
+      label: Nav entry 'Waiting for you' under You (off screen on phones)
+    - key: both
+      label: Nav entry on wide screens, header icon on phones
+    recommended: header
+  job: job-20261220T002310.797Z-138
+- date: 2026-12-20T00:30:35.973974+00:00
+  author: claude
+  text: |-
+    Overlap noted: DEV-1479 also changes the status feed.
+
+    - It adds `stall` to `StatusFeed` (`api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `status_feed.rs`) and moves `version` from 2 to 3.
+    - Whichever of the two lands second rebases and keeps both fields. One move to version 3 covers both.
+- date: 2026-12-20T00:31:06.300488+00:00
+  author: triage
+  text: |-
+    placement is a design choice, so it stays with you. The question above is open; the mockups, per option:
+
+    **header**
+    ![header, 1440](attachment:mock-header-sidebar-light-1440.70db4de7e055a7f3bd8ddb553439c894.png)
+    ![header, 390](attachment:mock-header-sidebar-light-390.22c921eff17ed87c4d4182f50c36312d.png)
+
+    **nav**
+    ![nav, 1440](attachment:mock-nav-sidebar-light-1440.e884d7ab5cb42a0eaea931088bb1513b.png)
+    ![nav, collapsed](attachment:mock-nav-collapsed-light-1440.21e3590ccd2f65bcce592e14fc4cb4f6.png)
+
+    - No decision of yours covers this, no job failed, and no other ticket asks the same.
+    - `both` combines the two sets above.
+  job: job-20261220T003047.245Z-1
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A81ce1c68de5c0ff7dc92a5fcebc39e382278f725ba7b684b15c8beb1dd4a0241
+- attachment: mock-before-sidebar-light-1440.a0aacd8fee2d9dea99447466a81ba2c7.png
+- attachment: mock-before-sidebar-light-390.2fbb1900fda0a5541dcbfacded6e975c.png
+- attachment: mock-header-sidebar-light-1440.70db4de7e055a7f3bd8ddb553439c894.png
+- attachment: mock-header-sidebar-dark-1440.c1c4516864c275d308c3a2c7d9e3db24.png
+- attachment: mock-header-sidebar-light-390.22c921eff17ed87c4d4182f50c36312d.png
+- attachment: mock-nav-sidebar-light-1440.e884d7ab5cb42a0eaea931088bb1513b.png
+- attachment: mock-nav-sidebar-dark-1440.d20b4a4a4368b8c07040fadaf484633b.png
+- attachment: mock-nav-collapsed-light-1440.21e3590ccd2f65bcce592e14fc4cb4f6.png
+- attachment: mock-nav-sidebar-light-390.2fbb1900fda0a5541dcbfacded6e975c.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec3915ee21a18c994c05991a600c168e036a96d38aa5361e0a45df8d5cce2f23
 description: |-
   The owner's questions are HelpNeeded tickets assigned to him. The staff status page counts them in its header button, read from the board query (staff src/overview.rs, `inbox`, STAF-140, STAF-152). lotar's web UI has the board but shows no count, and `/api/status` `waiting` lists the tickets without one.
 
@@ -19,11 +87,20 @@ description: |-
   - `/api/status` gets a count next to `waiting`, so other tools stop counting by themselves.
 
   ## Done when
-  - [ ] The badge and the count, with tests; before and after screenshots (skill ui-review). Show a mockup first and wait for the OK.
-  - [ ] Then staff's header button links to the badge's board and drops its own count.
+  - [ ] Mockup shown and the placement OKed by the owner before any UI code (skill ui-review gotcha).
+  - [ ] The badge counts tickets with status HelpNeeded whose assignee is the signed-in person (`/api/whoami`, the same identity `@me` resolves to), across every project; Blocked and tickets assigned to others don't count.
+  - [ ] It links to the all-projects board filtered to `assignee:@me` and status HelpNeeded, and that board shows exactly the counted tickets.
+  - [ ] It updates live: a ticket that becomes HelpNeeded for me, is answered (status changes) or is reassigned changes the number without a reload (task events).
+  - [ ] Zero: no number shown (the control stays, without a badge, so the layout doesn't shift). Unknown identity or a failed count request: no number, no error toast; the board link still works.
+  - [ ] The control has an accessible name with the count ("Waiting for you: 3 tickets"), works in the sidebar, the collapsed sidebar, the top bar and at 390 px.
+  - [ ] `/api/status` gets `waiting_count`: HelpNeeded tickets by assignee, `{ "<assignee>": <n> }`, unassigned under `""`, zero omitted; `version` goes to 3. `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/serve.md` and `api-quick-reference.md` agree.
+  - [ ] Tests: Rust for the feed count, UI unit for the badge (count, zero, failure, live update), a smoke check of the link; before and after screenshots (skill ui-review).
+  - [ ] Then staff's header button links to the badge's board and drops its own count (a STAF ticket, after this one is merged).
 tags:
 - ui
 - backend
+- spare
+- triaged
 history:
 - at: 2026-12-19T21:24:35.240887+00:00
   actor: claude
@@ -35,3 +112,122 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["staff:STAF-155"]}'
+- at: 2026-12-20T00:23:10.515612+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, backend
+    new: ui, backend, spare
+- at: 2026-12-20T00:23:10.629415+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T00:27:41.150337+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T00:27:42.181903+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A81ce1c68de5c0ff7dc92a5fcebc39e382278f725ba7b684b15c8beb1dd4a0241
+- at: 2026-12-20T00:29:57.798156+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-before-sidebar-light-1440.a0aacd8fee2d9dea99447466a81ba2c7.png
+- at: 2026-12-20T00:29:57.923167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-before-sidebar-light-390.2fbb1900fda0a5541dcbfacded6e975c.png
+- at: 2026-12-20T00:29:58.032203+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-header-sidebar-light-1440.70db4de7e055a7f3bd8ddb553439c894.png
+- at: 2026-12-20T00:29:58.140652+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-header-sidebar-dark-1440.c1c4516864c275d308c3a2c7d9e3db24.png
+- at: 2026-12-20T00:29:58.249705+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-header-sidebar-light-390.22c921eff17ed87c4d4182f50c36312d.png
+- at: 2026-12-20T00:29:58.360093+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-nav-sidebar-light-1440.e884d7ab5cb42a0eaea931088bb1513b.png
+- at: 2026-12-20T00:29:58.468595+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-nav-sidebar-dark-1440.d20b4a4a4368b8c07040fadaf484633b.png
+- at: 2026-12-20T00:29:58.578038+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-nav-collapsed-light-1440.21e3590ccd2f65bcce592e14fc4cb4f6.png
+- at: 2026-12-20T00:29:58.692704+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-nav-sidebar-light-390.2fbb1900fda0a5541dcbfacded6e975c.png
+- at: 2026-12-20T00:30:12.739347+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -2 lines
+- at: 2026-12-20T00:30:33.918981+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-20T00:30:34.432779+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, backend, spare
+    new: ui, backend, spare, triage-start
+- at: 2026-12-20T00:30:34.680464+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, backend, spare, triage-start
+    new: ui, backend, spare
+- at: 2026-12-20T00:30:36.167418+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1479"]}'
+- at: 2026-12-20T00:30:49.321220+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, backend, spare
+    new: ui, backend, spare, triaged
+- at: 2026-12-20T00:30:50.183074+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec3915ee21a18c994c05991a600c168e036a96d38aa5361e0a45df8d5cce2f23
+- at: 2026-12-20T00:31:09.151491+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+fix_provider: claude

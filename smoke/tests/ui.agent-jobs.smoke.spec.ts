@@ -284,6 +284,151 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
+    it('shows the last 24 hours per profile, merge first, with the slow-merge warning (DEV-1476)', async () => {
+        const agents = await createFixtureAgents({ merge: {}, fix: {} }, 'lotar-smoke-agents-activity-');
+
+        try {
+            const workspace = await SmokeWorkspace.create({
+                seedFiles: { '.tasks/config.yml': configWithAgents(agents.yaml) },
+            });
+
+            try {
+                const server = await startLotarServer(workspace);
+                try {
+                    await withPage(`${server.url}/agents`, async (page) => {
+                        const card = page.getByTestId('agent-activity');
+                        // No job ran: one line, no bars, no warning.
+                        await card.getByTestId('agent-activity-empty').waitFor({ timeout: 15_000 });
+                        expect(await card.getByTestId('agent-activity-empty').textContent()).toBe(
+                            'No runs in the last 24 hours',
+                        );
+                        expect(await card.getByTestId('agent-activity-row').count()).toBe(0);
+                        expect(await card.getByTestId('agent-activity-warning').count()).toBe(0);
+                        expect(await card.getByTestId('agent-activity-merges').textContent()).toBe('0 merges wait');
+
+                        // `runs_per_hour` is newest first; the bars are oldest left.
+                        const hours = (lastHour: number, total: number) => {
+                            const counts = Array.from({ length: 24 }, () => 0);
+                            counts[0] = lastHour;
+                            counts[23] = total - lastHour;
+                            return counts;
+                        };
+                        const profile = (lastHour: number, total: number) => ({
+                            finished: total,
+                            failed: 0,
+                            cancelled: 0,
+                            cost_usd: 0,
+                            runs_per_hour: hours(lastHour, total),
+                        });
+                        let mergeLastHour = 1;
+                        let failStatus = false;
+                        await page.route('**/api/status*', async (route) => {
+                            if (failStatus) {
+                                return route.fulfill({
+                                    status: 500,
+                                    json: { error: { code: 'INTERNAL', message: 'status broke' } },
+                                });
+                            }
+                            const response = await route.fetch();
+                            const body = await response.json();
+                            body.data.jobs_24h = {
+                                profiles: {
+                                    review: profile(0, 3),
+                                    fix: profile(2, 9),
+                                    merge: profile(mergeLastHour, 2),
+                                    idle: profile(0, 0),
+                                },
+                                runs_by_ticket: {},
+                                failed_jobs: [
+                                    {
+                                        ticket_id: 'UIAG-7',
+                                        profile: 'fix',
+                                        finished_at: new Date().toISOString(),
+                                        job_url: `${server.url}/agents?job=job-7`,
+                                    },
+                                ],
+                            };
+                            const entry = (ticket: string, agent: string) => ({
+                                ticket_id: ticket,
+                                profile: agent,
+                                queued_at: new Date().toISOString(),
+                                waits_for: 'a free slot',
+                                ticket_url: `${server.url}/task/${ticket}`,
+                            });
+                            body.data.queue = {
+                                ...body.data.queue,
+                                count: 3,
+                                entries: [entry('UIAG-1', 'merge'), entry('UIAG-2', 'merge'), entry('UIAG-3', 'fix')],
+                            };
+                            await route.fulfill({ response, json: body });
+                        });
+                        await page.getByRole('button', { name: 'Refresh jobs' }).click();
+
+                        // Merge first, then by 24 h count; a profile without runs has no row.
+                        const rows = card.getByTestId('agent-activity-row');
+                        await expect.poll(() => rows.count(), { timeout: 10_000 }).toBe(3);
+                        expect(
+                            await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-profile'))),
+                        ).toEqual(['merge', 'fix', 'review']);
+                        expect(await rows.nth(0).getByTestId('agent-activity-counts').textContent()).toBe(
+                            '1 in the last hour, 2 in 24 h',
+                        );
+                        expect(await rows.nth(1).getByTestId('agent-activity-counts').textContent()).toBe(
+                            '2 in the last hour, 9 in 24 h',
+                        );
+                        const bars = rows.nth(1).locator('.activity__bar');
+                        expect(await bars.count()).toBe(24);
+                        // Oldest left: 7 runs 23 hours ago, then nothing, then the last hour's 2.
+                        expect(await rows.nth(1).locator('[role="img"]').getAttribute('aria-label')).toBe(
+                            `@fix runs per hour, oldest first: 7, ${Array.from({ length: 22 }, () => 0).join(', ')}, 2`,
+                        );
+
+                        // One merge in the last hour while two wait: slow, said in words with an icon.
+                        const warning = card.getByTestId('agent-activity-warning');
+                        expect(await warning.textContent()).toContain(
+                            'Merges slow: 1 in the last hour while 2 merges wait.',
+                        );
+                        expect(await warning.locator('svg').count()).toBe(1);
+                        expect(await card.getByTestId('agent-activity-merges').textContent()).toBe('2 merges wait');
+                        const failed = card.getByTestId('agent-activity-failed-job');
+                        expect(await failed.textContent()).toBe('UIAG-7 @fix');
+                        expect(await failed.getAttribute('href')).toBe('/agents?job=job-7');
+
+                        // Two merges in the last hour: no warning.
+                        mergeLastHour = 2;
+                        await page.getByRole('button', { name: 'Refresh jobs' }).click();
+                        await expect.poll(() => warning.count(), { timeout: 10_000 }).toBe(0);
+
+                        // No sideways scroll on a phone.
+                        await page.setViewportSize({ width: 390, height: 844 });
+                        await expect
+                            .poll(() => page.evaluate(() => document.documentElement.scrollWidth), { timeout: 5_000 })
+                            .toBeLessThanOrEqual(390);
+
+                        // The status request fails: the card says so with a retry; the rest of the page stays.
+                        failStatus = true;
+                        await page.getByRole('button', { name: 'Refresh jobs' }).click();
+                        await card.getByTestId('agent-activity-error').waitFor({ timeout: 10_000 });
+                        expect(await card.getByTestId('agent-activity-error').textContent()).toContain('status broke');
+                        expect(await page.getByTestId('agent-queue-count').isVisible()).toBe(true);
+                        failStatus = false;
+                        await card.getByTestId('agent-activity-retry').click();
+                        await expect
+                            .poll(() => card.getByTestId('agent-activity-error').count(), { timeout: 10_000 })
+                            .toBe(0);
+                        expect(await rows.count()).toBe(3);
+                    });
+                } finally {
+                    await server.stop();
+                }
+            } finally {
+                await workspace.dispose();
+            }
+        } finally {
+            await agents.dispose();
+        }
+    });
+
     it('lists the queue by priority with kinds and moves an entry to the top', async () => {
         const agents = await createFixtureAgents({ fix: {}, review: {} }, 'lotar-smoke-agents-queue-');
 

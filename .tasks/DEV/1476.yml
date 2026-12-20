@@ -1,15 +1,18 @@
 title: 'Agents page: finished runs per hour over 24 h per profile, merges first'
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2026-12-19T21:24:31.743518+00:00
-modified: 2026-12-19T21:30:28.346279+00:00
+modified: 2026-12-20T00:42:14.673997+00:00
 effort: 3.88pt
 relationships:
+  blocks:
+  - DEV-1481
   related:
   - staff:STAF-155
+  - DEV-1481
 comments:
 - date: 2026-12-19T21:29:56.115092+00:00
   author: claude
@@ -45,6 +48,112 @@ comments:
       label: Change the layout first (say what in the thread)
     recommended: a
   job: job-20261219T212706.788Z-105
+- date: 2026-12-20T00:22:10.272098+00:00
+  author: mallox
+  text: 'Answer: a (Yes, runs by queued hour (today''s /api/status data))'
+  answer:
+    to: 2026-12-19T21:29:56.867087+00:00
+    choice:
+    - a
+- date: 2026-12-20T00:35:38.952572+00:00
+  author: claude
+  text: |-
+    Built the "Last 24 hours" card as in the approved mockup (owner 2026-12-20: option a, runs by queued hour).
+
+    - New `view/components/AgentActivity24h.vue`, at the top of the Agents page; data from `GET /api/status` (new `api.status()`)
+    - Rows: `@merge` first, then by 24 h count; 24 bars, oldest left; "N in the last hour, M in 24 h"
+    - Below: failed runs linked to their job (a click opens the job drawer), "N merges wait" from queued merge entries
+    - Warning "Merges slow…" with an icon (new `alert` glyph) when merge < 2 in the last hour and a merge waits
+    - Empty state: "No runs in the last 24 hours". A failed load shows the error and **Retry**; the rest of the page still works
+    - Reads again on page refresh and on job start/end or queue change
+    - Perf budget: the agents page now makes 8 requests, up from 7, because `/api/status` is the only answer that has the per-hour counts (`smoke/helpers/perf-pages.ts`)
+    - Help: `docs/help/agent.md` Web UI section
+    - Smoke: `ui.agent-jobs.smoke.spec.ts` covers the empty state, rows, order, the warning on and off, the failed-job link, no sideways scroll at 390 px, and error plus retry
+
+    Screenshots (status data mocked to match the mockup; before = installed lotar):
+    ![agents-after-light-1440](attachment:agents-after-light-1440.7dff04ab792b6cb653a1a5dd7fd1fd24.png)
+    ![agents-after-dark-390](attachment:agents-after-dark-390.b65ed1d3ebd95dbb3dcb67f6c41177cd.png)
+    - After: `agents-after-light-1920`, `agents-after-dark-1920`, `agents-after-dark-1440`, `agents-after-light-390`
+    - Before: `agents-before-{light,dark}-{1920,1440,390}`
+    - Page width matched the window at every size (390 px: 390), so no sideways scroll
+  report:
+    commits:
+    - hash: 2d82a715b
+      what: Last 24 hours card on the Agents page, smoke test, help, perf budget 7 to 8 requests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.agent-jobs.smoke.spec.ts -t 'last 24 hours'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1581 UI unit tests passed; the only failure was the agents page's request budget (8 > 7), raised in the commit; perf.budgets.smoke.spec.ts passed on rerun
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261220T002210.951Z-135
+- date: 2026-12-20T00:36:02.413754+00:00
+  author: automation
+  text: |-
+    Screenshot check: 8 missing, 2 views (STD-1041)
+
+    - `agents-mockup-before-light-1920`
+    - `agents-mockup-before-light-1440`
+    - `agents-mockup-before-light-390`
+    - `agents-mockup-before-dark-1920`
+    - `agents-mockup-before-dark-1440`
+    - `agents-mockup-before-dark-390`
+    - `agents-mockup-after-light-1920`
+    - `agents-mockup-after-dark-1920`
+    - Names: `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width
+  job: job-20261220T003556.949Z-144
+- date: 2026-12-20T00:36:46.023693+00:00
+  author: claude
+  text: |-
+    Screenshot set is complete: the 8 "missing" shots are of the mockup, which is not a view, so they can't exist. No new uploads.
+
+    - The check read the mockup attachments `agents-mockup-{light,dark}-{1440,390}` (comment 1, the owner OK'd them before any code, STD-910) as a view `agents-mockup`, and asked for its before/after at each size. A mockup is a design picture: it has no before and no 1920 version.
+    - The real view `agents` has all 12: `agents-before-{light,dark}-{1920,1440,390}` and `agents-after-{light,dark}-{1920,1440,390}`, attached in round 1 (comment 4)
+    - `scripts/shots.ts` says it skips mockup names but reads any name with a theme and width: filed [STD-1180](https://standards.pyxzl.net/task/STD-1180)
+
+    ![agents-after-light-1920](attachment:agents-after-light-1920.3088744bdc17646a9e22f0b5117b6b39.png)
+    ![agents-after-dark-1920](attachment:agents-after-dark-1920.b2a0b1c89724ee83b1de837fee6b796d.png)
+    ![agents-before-light-1920](attachment:agents-before-light-1920.c58a5d8c8f9195c67cc061d1f3bdbad4.png)
+  job: job-20261220T003604.486Z-145
+- date: 2026-12-20T00:37:14.963611+00:00
+  author: automation
+  text: |-
+    Screenshot check: 8 missing, 2 views (STD-1041)
+
+    - `agents-mockup-before-light-1920`
+    - `agents-mockup-before-light-1440`
+    - `agents-mockup-before-light-390`
+    - `agents-mockup-before-dark-1920`
+    - `agents-mockup-before-dark-1440`
+    - `agents-mockup-before-dark-390`
+    - `agents-mockup-after-light-1920`
+    - `agents-mockup-after-dark-1920`
+    - Names: `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width
+  job: job-20261220T003708.699Z-146
+- date: 2026-12-20T00:41:36.123064+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The "Last 24 hours" card does what "Done when" asks and uses the data the owner chose (option a, runs by queued hour). The checks pass and both sets of screenshots look right. One minor phone layout issue is filed as DEV-1481.
+
+    - **Read:** commit `2d82a715b` (7 files, only commit on `main..HEAD`), the ticket, all 7 comments and the owner's answer, STAF-155, AGENTS.md, and the last 5 main commits to `AgentJobs.vue` and `perf-pages.ts`
+    - **Data:** `runs_per_hour[0]` is the newest hour (`api_types.rs:1622`, `activity.rs:236`), so the reversed bars, "N in the last hour" and the warning read the right bucket. Failed-job links (`status_feed.rs:56`, `/agents?job=`) open the drawer through the new `openJobById`.
+    - **Done when:** merge first, then by 24 h count. Each row has 24 bars, oldest left. Failed runs are linked, and "N merges wait" counts the queue's merge entries. The warning is text plus an icon (<2 an hour and ≥1 waiting). The empty line and the error with Retry work, and the rest of the page still loads. The card reloads with the page, on job events and on `agent_queue_changed`. The help in `docs/help/agent.md` matches.
+    - **Perf budget:** 7 → 8 requests (`smoke/helpers/perf-pages.ts`) for the one extra `/api/status` read. It answers in about 14 ms here.
+    - **Reran:** `npm run lint`, `npm run test:smoke:quick -- smoke/tests/ui.agent-jobs.smoke.spec.ts -t 'last 24 hours'` and `npm run test:changed` (1581 UI and 40 smoke tests) all passed. `worktree.ts create` ran fine.
+    - **Screenshots:** the fix agent's 12 agents before/after shots are fine. I took my own with `target/debug/lotar serve` on a scratch workspace with `/api/status` mocked: empty state, plus 4 profiles, 7 failed runs and 2 merges waiting, light and dark, at 1920/1440/390. No sideways scroll at any width. The automation's 8 "missing" `agents-mockup-*` shots are a bug in the check itself (STD-1180), not missing work.
+    - **Minor, filed:** [DEV-1481](https://lotar.pyxzl.net/task/DEV-1481). At 390 px a very long profile name (33 characters) squeezes every row's bars, and the axis labels run together. It depends on DEV-1476.
+  job: job-20261220T003717.778Z-147
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73122eee5ad58604e56867c0111dbdfbc728a525debd1d8d70365017373949a0
 - attachment: agents-mockup-dark-1440.0eb3d65e112433d505565ff90e43631a.png
@@ -52,6 +161,20 @@ references:
 - attachment: agents-mockup-light-1440.b1607210509576ffed20e609e507a375.png
 - attachment: agents-mockup-light-390.70f07edab2d56d66f917ce2d0a8d6d9d.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32e33c5d673413c2c22413c747390d7c313292064ce70f83451004e6e5fffb41
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae08d3b7274cc99e41ed27a0d7115570ab7a5c8bfbc477dc2f9c9967c2c11a642
+- attachment: agents-before-dark-1440.c9ebe8fb409200f1f0e95bbdf530c2e0.png
+- attachment: agents-before-dark-1920.797f15156a6952de20d07eaf651ebff9.png
+- attachment: agents-before-dark-390.58f1bd89e49fbe3f898df0b7eab69d0c.png
+- attachment: agents-before-light-1440.abe3ff200c015141404480e3a2bc70ea.png
+- attachment: agents-before-light-1920.c58a5d8c8f9195c67cc061d1f3bdbad4.png
+- attachment: agents-before-light-390.0f7724555bc157cb4ea9a8883cffbe3f.png
+- attachment: agents-after-dark-1440.d6a70c5334b670f25e2d8f0e58de6fb3.png
+- attachment: agents-after-dark-1920.b2a0b1c89724ee83b1de837fee6b796d.png
+- attachment: agents-after-dark-390.b65ed1d3ebd95dbb3dcb67f6c41177cd.png
+- attachment: agents-after-light-1440.7dff04ab792b6cb653a1a5dd7fd1fd24.png
+- attachment: agents-after-light-1920.3088744bdc17646a9e22f0b5117b6b39.png
+- attachment: agents-after-light-390.2fd259e1b9121b3cd279ad4850704848.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05d5b1aa95279fe8eb7667b8859018df60cd338792fc05ce803d02e9968f7211
 description: |-
   The staff status page charts merges per hour for the last 24 hours (staff src/health.rs, `merges`): the owner's quickest sign that work flows. lotar's `/api/status` already has `runs_per_hour` per profile, but the web UI has no chart.
 
@@ -75,7 +198,6 @@ tags:
 - ui
 - agent
 - spare
-- triaged
 history:
 - at: 2026-12-19T21:24:32.435393+00:00
   actor: claude
@@ -175,4 +297,184 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2026-12-20T00:22:10.771909+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-20T00:26:19.822580+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-20T00:26:20.151351+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare, triaged
+    new: ui, agent, spare
+- at: 2026-12-20T00:26:21.004018+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae08d3b7274cc99e41ed27a0d7115570ab7a5c8bfbc477dc2f9c9967c2c11a642
+- at: 2026-12-20T00:35:12.884118+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.c9ebe8fb409200f1f0e95bbdf530c2e0.png
+- at: 2026-12-20T00:35:12.999511+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.797f15156a6952de20d07eaf651ebff9.png
+- at: 2026-12-20T00:35:13.104870+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.58f1bd89e49fbe3f898df0b7eab69d0c.png
+- at: 2026-12-20T00:35:13.215074+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.abe3ff200c015141404480e3a2bc70ea.png
+- at: 2026-12-20T00:35:13.337674+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.c58a5d8c8f9195c67cc061d1f3bdbad4.png
+- at: 2026-12-20T00:35:13.447792+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.0f7724555bc157cb4ea9a8883cffbe3f.png
+- at: 2026-12-20T00:35:13.564454+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.d6a70c5334b670f25e2d8f0e58de6fb3.png
+- at: 2026-12-20T00:35:13.693060+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.b2a0b1c89724ee83b1de837fee6b796d.png
+- at: 2026-12-20T00:35:13.806887+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.b65ed1d3ebd95dbb3dcb67f6c41177cd.png
+- at: 2026-12-20T00:35:13.921784+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.7dff04ab792b6cb653a1a5dd7fd1fd24.png
+- at: 2026-12-20T00:35:14.032811+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.3088744bdc17646a9e22f0b5117b6b39.png
+- at: 2026-12-20T00:35:14.150413+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.2fd259e1b9121b3cd279ad4850704848.png
+- at: 2026-12-20T00:35:56.720716+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T00:36:03.323505+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, shots-missing
+- at: 2026-12-20T00:36:04.274898+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@fix'
+  - field: tags
+    old: ui, agent, spare, shots-missing
+    new: ui, agent, spare, shots-returned
+- at: 2026-12-20T00:36:10.409206+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-20T00:37:05.567470+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T00:37:15.879577+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, shots-returned
+    new: ui, agent, spare, shots-returned, shots-missing
+- at: 2026-12-20T00:37:17.375611+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+  - field: tags
+    old: ui, agent, spare, shots-returned, shots-missing
+    new: ui, agent, spare
+- at: 2026-12-20T00:37:28.816887+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05d5b1aa95279fe8eb7667b8859018df60cd338792fc05ce803d02e9968f7211
+- at: 2026-12-20T00:41:13.814158+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1481"]}'
+- at: 2026-12-20T00:41:18.427490+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1481"]}'
+- at: 2026-12-20T00:41:24.087443+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-1481"]}'
+- at: 2026-12-20T00:41:25.061327+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1481"]}'
+- at: 2026-12-20T00:42:13.115662+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, review-passed
+- at: 2026-12-20T00:42:14.673997+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, spare, review-passed
+    new: ui, agent, spare
 fix_provider: claude

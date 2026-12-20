@@ -1,14 +1,95 @@
 title: 'Detect runaway agent work: a profile looping, a ticket with 6+ jobs in 24 h (status, Agents page, event)'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@review-shots'
 created: 2026-12-19T21:24:32.947090+00:00
-modified: 2026-12-19T21:24:46.312336+00:00
+modified: 2026-12-20T00:50:10.923969+00:00
 effort: 3.88pt
 relationships:
   related:
   - staff:STAF-155
+  - DEV-1477
+  - DEV-1479
+comments:
+- date: 2026-12-20T00:47:53.190348+00:00
+  author: claude
+  text: |-
+    Runaway agent work is flagged: a profile looping, a ticket with 6+ jobs in 24 h, in `/api/status` `odd`, the Agents page and an `agent_anomaly` event.
+
+    - Settings `agent.anomaly.loop_runs` (10), `loop_factor` (3), `ticket_jobs` (6); `0` turns a check off
+    - Checked at each job start (`crates/lotar-agent/src/services/agent_anomaly.rs`); the event fires once per profile or ticket per window, kept in `anomalies-<hash>.json` next to the queue file
+    - `/api/status` is now version 3 with `odd` (contract files agree); the Agents page shows **Needs attention** above Running now, with **Show jobs**
+    - Docs: `agent.md#runaway-agent-work`, `automation.md`, `config-reference.md`, `serve.md`
+    - The perf budget for the Agents page goes from 7 to 8 requests (`smoke/helpers/perf-pages.ts`): the card reads `/api/status`
+    - Screenshots (seeded scratch workspace, before = main's UI):
+      - agents before: [light 1920](attachment:agents-before-light-1920.837641eb3931e1cd8752539f6108ec7d.png) [light 1440](attachment:agents-before-light-1440.2b8adbb6580192806db33d11b12c3c97.png) [light 390](attachment:agents-before-light-390.5ff0b0f5ca1f311fd7157536acd298aa.png) [dark 1920](attachment:agents-before-dark-1920.038c9ac753ddfdfa6c62dcf32f859f05.png) [dark 1440](attachment:agents-before-dark-1440.8e6bc18f0e3fc969510a03705fb28f31.png) [dark 390](attachment:agents-before-dark-390.b9077f2a0db5bcdc35344309e937b1c7.png)
+      - agents after: [light 1920](attachment:agents-after-light-1920.4e8ba33fab73fe93c8ba357274b4785f.png) [light 1440](attachment:agents-after-light-1440.0eb3bd0f4013aee40a1fb86208f6e05e.png) [light 390](attachment:agents-after-light-390.a92f6062d0d63f93d6ff3c73f9c537e2.png) [dark 1920](attachment:agents-after-dark-1920.41fe4d7f6f6276f45705c2833d806b93.png) [dark 1440](attachment:agents-after-dark-1440.eaeaba45254a75d44709f15d6ac73312.png) [dark 390](attachment:agents-after-dark-390.3d4c1f91f953000a2be0834fdb9eb6ca.png)
+      - automations-simulator before: [light 1920](attachment:automations-simulator-before-light-1920.e296969402f0210466c1970b171c4edc.png) [light 1440](attachment:automations-simulator-before-light-1440.e2658877f394e6e4c5fdecfd61cae573.png) [light 390](attachment:automations-simulator-before-light-390.b8ad433d5b685d8ba8861dbc49f31d79.png) [dark 1920](attachment:automations-simulator-before-dark-1920.7173fc3dce1049cb32440a15b6ed8b19.png) [dark 1440](attachment:automations-simulator-before-dark-1440.987c42006280ef6fb9e4346e5fc79447.png) [dark 390](attachment:automations-simulator-before-dark-390.e3f2adc0fa78793d874307c96d1fdc61.png)
+      - automations-simulator after: [light 1920](attachment:automations-simulator-after-light-1920.294b2f4db31b8bd708cae2a11d8a37f1.png) [light 1440](attachment:automations-simulator-after-light-1440.ef64cd02b521c7783cac3dbef8200957.png) [light 390](attachment:automations-simulator-after-light-390.f5bd2b6cff0dcee09c9d1b50408a1c68.png) [dark 1920](attachment:automations-simulator-after-dark-1920.9048e9a459b702c0a8ebf3d4df654835.png) [dark 1440](attachment:automations-simulator-after-dark-1440.6ef8445c691231dc1e3bcd2a62f4af57.png) [dark 390](attachment:automations-simulator-after-dark-390.a573c418de74b1969731b81e40fead3f.png)
+  report:
+    commits:
+    - hash: 84596decc
+      what: anomaly checks, /api/status odd, Agents page card, agent_anomaly event, docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent agent_anomaly
+      result: passed
+      reason: 6 tests
+    - command: cargo nextest run --workspace -E 'test(/anomaly|dev1478|dev881|automation|openapi|config|status_feed|template/)'
+      result: passed
+      reason: 670 tests
+    - command: vitest view/__tests__/AgentJobs.spec.ts
+      result: passed
+      reason: 62 tests
+    - command: npm run test:changed
+      result: passed
+      reason: after raising the Agents page request budget to 8; first run failed only on perf.budgets (8 > 7)
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review the Needs attention card in the screenshots, then merge
+  job: job-20261220T002131.339Z-133
+- date: 2026-12-20T00:50:10.770174+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1479 (queue stall): both change the same files, so whoever lands second rebases and keeps both.
+
+    - `StatusFeed` gets `odd` here and `stall` there: keep both fields; `VERSION` stays `3` for both
+    - `AutomationEvent`: keep `agent_anomaly` beside `queue_stall`/`queue_moving` in the enum, `on` fields, validation, CLI list, `automation.md`, `view/utils/automationRules.ts`
+    - Config: `agent.anomaly` beside `agent.stall` in `types.rs`, `fields.rs`, `resolution.rs`, `normalization.rs`, `render.rs`, `config-reference.md`
+    - `docs/openapi.json` and `view/api/types.ts`: both schemas
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b148c59ae0dacdd6d2f76c6ba2dd72397abbdf6f5194c5d16bc7ed38667c62e
+- attachment: agents-after-dark-1440.eaeaba45254a75d44709f15d6ac73312.png
+- attachment: agents-after-dark-1920.41fe4d7f6f6276f45705c2833d806b93.png
+- attachment: agents-after-dark-390.3d4c1f91f953000a2be0834fdb9eb6ca.png
+- attachment: agents-after-light-1440.0eb3bd0f4013aee40a1fb86208f6e05e.png
+- attachment: agents-after-light-1920.4e8ba33fab73fe93c8ba357274b4785f.png
+- attachment: agents-after-light-390.a92f6062d0d63f93d6ff3c73f9c537e2.png
+- attachment: agents-before-dark-1440.8e6bc18f0e3fc969510a03705fb28f31.png
+- attachment: agents-before-dark-1920.038c9ac753ddfdfa6c62dcf32f859f05.png
+- attachment: agents-before-dark-390.b9077f2a0db5bcdc35344309e937b1c7.png
+- attachment: agents-before-light-1440.2b8adbb6580192806db33d11b12c3c97.png
+- attachment: agents-before-light-1920.837641eb3931e1cd8752539f6108ec7d.png
+- attachment: agents-before-light-390.5ff0b0f5ca1f311fd7157536acd298aa.png
+- attachment: automations-simulator-after-dark-1440.6ef8445c691231dc1e3bcd2a62f4af57.png
+- attachment: automations-simulator-after-dark-1920.9048e9a459b702c0a8ebf3d4df654835.png
+- attachment: automations-simulator-after-dark-390.a573c418de74b1969731b81e40fead3f.png
+- attachment: automations-simulator-after-light-1440.ef64cd02b521c7783cac3dbef8200957.png
+- attachment: automations-simulator-after-light-1920.294b2f4db31b8bd708cae2a11d8a37f1.png
+- attachment: automations-simulator-after-light-390.f5bd2b6cff0dcee09c9d1b50408a1c68.png
+- attachment: automations-simulator-before-dark-1440.987c42006280ef6fb9e4346e5fc79447.png
+- attachment: automations-simulator-before-dark-1920.7173fc3dce1049cb32440a15b6ed8b19.png
+- attachment: automations-simulator-before-dark-390.e3f2adc0fa78793d874307c96d1fdc61.png
+- attachment: automations-simulator-before-light-1440.e2658877f394e6e4c5fdecfd61cae573.png
+- attachment: automations-simulator-before-light-1920.e296969402f0210466c1970b171c4edc.png
+- attachment: automations-simulator-before-light-390.b8ad433d5b685d8ba8861dbc49f31d79.png
 description: |-
   lotar doesn't notice its own jobs running away. Today the staff status page does it (staff src/health.rs, `odd`):
   - A profile (worker group) loops: at least 10 runs in the last hour, and over 3 times its usual hourly rate.
@@ -24,11 +105,19 @@ description: |-
   - An automation event (for example `on.agent_anomaly`), once per profile or ticket per window, so a rule can comment or hold.
 
   ## Done when
-  - [ ] `/api/status` `odd` and the Agents page show both kinds; tests cover the thresholds.
-  - [ ] The event fires once per condition and window, documented in agent.md.
+  - [ ] Settings `agent.anomaly.loop_runs` (default 10), `agent.anomaly.loop_factor` (default 3) and `agent.anomaly.ticket_jobs` (default 6) in the global config; `0` turns that check off; documented in config-reference.md.
+  - [ ] A profile loops when its runs in the last hour are at least `loop_runs` AND more than `loop_factor` times its usual hourly rate (its runs in the 23 hours before, / 23). Both must hold. Runs count from when the job was queued, else created, as `jobs_24h` counts them. A bare runner (no profile) is not checked.
+  - [ ] A ticket runs away when it has `ticket_jobs` or more jobs (any profile) in the last 24 hours.
+  - [ ] `GET /api/status` (version 3) lists both in `odd`: `kind` (`profile_loop` / `ticket_jobs`), `profile` or `ticket_id`, `count`, `usual` (loops), `text` and `url` (the Agents page filtered to that profile or ticket); loops first, then tickets by count. Contract in api_types.rs, types.ts, openapi.json and help docs agree.
+  - [ ] The Agents page shows a "Needs attention" card above "Running now" with each entry and its link, only when `odd` is not empty; it reloads with the page and on queue changes. A failed `/api/status` read leaves the card out (the rest of the page works).
+  - [ ] A job start fires the `agent_anomaly` rules on its ticket for each condition that job's start makes true, once per profile (1 h) or ticket (24 h) window, also across restarts (state saved next to the queue). Variables `${{anomaly.kind}}`, `.subject`, `.count`, `.usual`, `.text`. A check or rule that fails is reported to stderr and an `automation_failed` event; the job starts anyway.
+  - [ ] Rule builder, simulate and validation know `agent_anomaly`; documented in agent.md and automation.md.
+  - [ ] Tests cover the thresholds (at and below each limit, the factor) and the once-per-window event.
 tags:
 - agent
 - backend
+- spare
+- ui
 history:
 - at: 2026-12-19T21:24:33.732934+00:00
   actor: claude
@@ -40,3 +129,176 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["staff:STAF-155"]}'
+- at: 2026-12-20T00:21:30.994805+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend
+    new: agent, backend, spare
+- at: 2026-12-20T00:21:31.146299+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T00:23:33.757104+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T00:23:34.756566+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b148c59ae0dacdd6d2f76c6ba2dd72397abbdf6f5194c5d16bc7ed38667c62e
+- at: 2026-12-20T00:25:47.042628+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -2 lines
+- at: 2026-12-20T00:26:03.706157+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1477"]}'
+- at: 2026-12-20T00:47:19.129113+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.eaeaba45254a75d44709f15d6ac73312.png
+- at: 2026-12-20T00:47:19.279472+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.41fe4d7f6f6276f45705c2833d806b93.png
+- at: 2026-12-20T00:47:19.426600+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.3d4c1f91f953000a2be0834fdb9eb6ca.png
+- at: 2026-12-20T00:47:19.557412+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.0eb3bd0f4013aee40a1fb86208f6e05e.png
+- at: 2026-12-20T00:47:19.695390+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.4e8ba33fab73fe93c8ba357274b4785f.png
+- at: 2026-12-20T00:47:19.845889+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.a92f6062d0d63f93d6ff3c73f9c537e2.png
+- at: 2026-12-20T00:47:19.996547+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.8e6bc18f0e3fc969510a03705fb28f31.png
+- at: 2026-12-20T00:47:20.139999+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.038c9ac753ddfdfa6c62dcf32f859f05.png
+- at: 2026-12-20T00:47:20.285364+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.b9077f2a0db5bcdc35344309e937b1c7.png
+- at: 2026-12-20T00:47:20.426491+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.2b8adbb6580192806db33d11b12c3c97.png
+- at: 2026-12-20T00:47:20.575453+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.837641eb3931e1cd8752539f6108ec7d.png
+- at: 2026-12-20T00:47:20.730408+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.5ff0b0f5ca1f311fd7157536acd298aa.png
+- at: 2026-12-20T00:47:20.892125+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-simulator-after-dark-1440.6ef8445c691231dc1e3bcd2a62f4af57.png
+- at: 2026-12-20T00:47:21.064625+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-simulator-after-dark-1920.9048e9a459b702c0a8ebf3d4df654835.png
+- at: 2026-12-20T00:47:21.236068+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-simulator-after-dark-390.a573c418de74b1969731b81e40fead3f.png
+- at: 2026-12-20T00:47:21.404641+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-simulator-after-light-1440.ef64cd02b521c7783cac3dbef8200957.png
+- at: 2026-12-20T00:47:21.561596+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-simulator-after-light-1920.294b2f4db31b8bd708cae2a11d8a37f1.png
+- at: 2026-12-20T00:47:21.724643+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-simulator-after-light-390.f5bd2b6cff0dcee09c9d1b50408a1c68.png
+- at: 2026-12-20T00:47:21.886157+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-simulator-before-dark-1440.987c42006280ef6fb9e4346e5fc79447.png
+- at: 2026-12-20T00:47:22.056098+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-simulator-before-dark-1920.7173fc3dce1049cb32440a15b6ed8b19.png
+- at: 2026-12-20T00:47:22.220980+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-simulator-before-dark-390.e3f2adc0fa78793d874307c96d1fdc61.png
+- at: 2026-12-20T00:47:22.388773+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-simulator-before-light-1440.e2658877f394e6e4c5fdecfd61cae573.png
+- at: 2026-12-20T00:47:22.568402+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-simulator-before-light-1920.e296969402f0210466c1970b171c4edc.png
+- at: 2026-12-20T00:47:22.775494+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-simulator-before-light-390.b8ad433d5b685d8ba8861dbc49f31d79.png
+- at: 2026-12-20T00:47:25.363441+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend, spare
+    new: agent, backend, spare, ui
+- at: 2026-12-20T00:50:07.089230+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T00:50:10.923969+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1479"]}'
+fix_provider: claude

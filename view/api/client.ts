@@ -10,6 +10,7 @@ import type {
     AgentUsageReport,
     InsightsQuery,
     InsightsResponse,
+    StatusFeed,
     AgentJobAnswerRequest,
     AgentJobCancelResponse,
     AgentJobCreateRequest,
@@ -507,6 +508,10 @@ export const api = {
     },
     agentUsage(params: AgentUsageQuery = {}): Promise<AgentUsageReport> {
         return get('/api/agent-usage', params)
+    },
+    /** This instance's jobs, queue and 24-hour activity (DEV-881); the Agents page's "Last 24 hours" (DEV-1476). */
+    status(): Promise<StatusFeed> {
+        return get('/api/status')
     },
     /** The Insights page's numbers for the filters and period (DEV-1364). */
     insights(params: InsightsQuery): Promise<InsightsResponse> {

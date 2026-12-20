@@ -1,11 +1,11 @@
 title: Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
-status: HelpNeeded
+status: Blocked
 priority: High
 type: Bug
 reporter: triage
-assignee: mallox
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-19T20:54:14.436761+00:00
+modified: 2026-12-20T00:38:44.956429+00:00
+due_date: 2026-12-20
 relationships:
   blocks:
   - DEV-1386
@@ -213,8 +213,50 @@ comments:
     choice:
     - live-wait
     note: 'The 24 h checks cannot run yet: listener PID 76395 on 0.17.0-next.3 (has the fix) is up 8 min (checked 2026-12-19). Earliest check 2026-12-20 ~19:30 UTC. Early signal: footprint is already 540 MB at 8 min, so the 400 MB check may miss; diagnose then.'
+- date: 2026-12-19T22:29:36.260920+00:00
+  author: claude
+  text: 'Chief of staff: off the owner''s list (his decision 2026-12-19, STD-1179: live failures stay with agents). Blocked until the 24 h run on 0.17.0-next.3 ends, 2026-12-20 ~19:30 UTC; then run the after-install checks here. If the footprint is still over 400 MB, diagnose and fix it as agents'' work, not a question to him.'
+- date: 2026-12-19T22:31:38.792178+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `ae5883e15`, `step lotar` at `c638847dc`.'
+- date: 2026-12-19T22:31:39.082598+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-19T22:31:58.727150+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Leave it open: the 24 h run on 0.17.0-next.3 ends about 2026-12-20 19:30 UTC (comment 10, owner decision 2026-12-19, STD-1179: live failures stay with agents). The checks can't run earlier.
+  answer:
+    to: 2026-12-19T22:31:39.082598+00:00
+    choice:
+    - live-wait
+    note: 'Leave it open: the 24 h run on 0.17.0-next.3 ends about 2026-12-20 19:30 UTC (comment 10, owner decision 2026-12-19, STD-1179: live failures stay with agents). The checks can''t run earlier.'
+- date: 2026-12-20T00:38:19.863581+00:00
+  author: claude
+  text: |-
+    Off the owner's list (STD-1179, point 1): a wait on the 24 h soak, not his question.
+    - Blocked, unassigned, tag `waits`, due `2026-12-20`: live.ts stays quiet until the due day has passed, then rechecks.
+    - Over 400 MB then is agents' work: `@fix`, then `@fix-fable`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
 description: |-
   DEV-1386 failed its post-install footprint check on 2026-12-17 at 08:02 UTC. The standards listener on port 19305 was PID 41041 on v0.16.19, up 38 h. `footprint 41041` reported 501 MB, 88 MB reclaimable and a 683 MB peak. The tag contains `80fc1e823`. The lifetime CPU total (139m12s) includes traffic and cannot establish idle CPU.
 
@@ -232,7 +274,7 @@ tags:
 - health
 - backend
 - live-pending
-- triaged
+- waits
 custom_fields:
   finding: live:DEV-1386-v0.16.19
 history:
@@ -399,4 +441,101 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T22:29:36.891099+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-19T22:29:37.292031+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend, live-pending, triaged
+    new: health, backend, live-pending
+- at: 2026-12-19T22:29:44.654418+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-19T22:31:39.510753+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-19T22:31:40.119530+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-19T22:31:40.523673+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend, live-pending
+    new: health, backend, live-pending, triage-start
+- at: 2026-12-19T22:31:40.722701+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: health, backend, live-pending, triage-start
+    new: health, backend, live-pending
+- at: 2026-12-19T22:31:51.519325+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend, live-pending
+    new: health, backend, live-pending, triaged
+- at: 2026-12-19T22:31:52.213971+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
+- at: 2026-12-19T22:32:01.596825+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+- at: 2026-12-20T00:38:15.154335+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-20
+  - field: tags
+    old: health, backend, live-pending, triaged
+    new: health, backend, live-pending, triaged, waits
+- at: 2026-12-20T00:38:15.409413+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-20T00:38:15.931111+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend, live-pending, triaged, waits
+    new: health, backend, live-pending, waits
+- at: 2026-12-20T00:38:19.452465+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-20T00:38:25.963756+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend, live-pending, waits
+    new: health, backend, live-pending, waits, triaged
+- at: 2026-12-20T00:38:44.956429+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend, live-pending, waits, triaged
+    new: health, backend, live-pending, waits
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: 'Agents page: provider usage windows (left %, status, reset), as lotar usage has them'
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-19T21:24:30.914146+00:00
-modified: 2026-12-19T21:29:19.598408+00:00
+modified: 2026-12-20T00:54:56.539238+00:00
 effort: 3.88pt
 relationships:
   related:
@@ -45,14 +45,159 @@ comments:
       label: No, I'll say what to change
     recommended: go
   job: job-20261219T212638.876Z-104
+- date: 2026-12-20T00:22:21.879100+00:00
+  author: mallox
+  text: 'Answer: go (Yes, build it as shown)'
+  answer:
+    to: 2026-12-19T21:28:56.669506+00:00
+    choice:
+    - go
+- date: 2026-12-20T00:45:56.746999+00:00
+  author: claude
+  text: |-
+    Built the Usage card on the Agents page as in the mockup: what's left per window, status, reset, out line on top.
+
+    - API: `GET /api/usage` returns `{readings}` from the machine-wide `usage.json` (empty list when none, 400 on any parameter, 500 when unreadable). Contract in `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/usage.md`, `sse.md`, `api-quick-reference.md`.
+    - Live: the server watches `usage.json` and sends `usage_changed`, which passes every project filter. The card refetches once per burst and after a reconnect; it never polls. A 30 s clock moves passed resets to "not read".
+    - UI: `view/components/AgentUsagePanel.vue`, rules in `view/utils/providerUsage.ts`. Hidden without readings; a failed read shows an alert and keeps the last rows. At 390 px each window takes two lines; the page doesn't scroll sideways at any width.
+    - The card sits outside the block that unmounts while profiles load, so it reads once per visit. The perf budget caught a second read there. Agents page budget is now 8 requests (`smoke/helpers/perf-pages.ts`).
+    - Tests: server test `serve_reads_provider_usage_and_announces_its_changes`, `/api/usage` added to the GET conformance recipe, unit specs for the rules and the card, smoke test that seeds `usage.json` and sees the out line appear without reload.
+    - Last edit after `test:changed`: `role="region"` on the card. After it I re-ran ESLint, Prettier and the card's vitest specs, and the commit hook's checks passed.
+    - Screenshots (ui-review set, 12 files, none identical): `agents-before-{light,dark}-{1920,1440,390}.png` and `agents-after-{light,dark}-{1920,1440,390}.png`, attached to this ticket. Demo workspace with a copy of this Mac's readings (accounts removed). The headless browser shows 12-hour times.
+    - Tags: `ui` stays; not `small-diff` (1,011 lines). No instruction changes, so no STD-390 lines.
+  report:
+    commits:
+    - hash: a180693da
+      what: Usage card on the Agents page, GET /api/usage, usage_changed event, docs and tests
+    checks:
+    - command: cargo nextest run --test integration -E 'test(/provider_usage|dev82_get_conformance|openapi_contract|announces_queue_changes|announces_a_queue/)'
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(/usage/)'
+      result: passed
+    - command: npx vitest run view/__tests__/AgentUsagePanel.spec.ts view/__tests__/providerUsage.spec.ts view/__tests__/AgentJobs.spec.ts
+      result: passed
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts -t 'DEV-1475|renders page heading|guides setting up'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 13 files, 47 tests, perf budget included
+    - command: agent-browser snapshot /agents
+      result: passed
+      reason: named region, meters and not-read images have names
+    - command: npx lighthouse --only-categories=agentic-browsing
+      result: not_run
+      reason: the card has no controls
+    - command: npm test, npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge; after that a STAF follow-up drops the staff Usage tile
+  job: job-20261220T002222.405Z-136
+- date: 2026-12-20T00:46:22.374891+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T004615.683Z-155
+- date: 2026-12-20T00:49:12.763197+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `view/components/AgentUsagePanel.vue:182-201` clips both `.claude-work-1` and `.claude-work-2` to “Claude (.claude-w…” at 1440 px. At 641 px even default Claude rows widen the page to 685 px (641 without readings). Let labels use spare meter space and switch to the compact layout before the grid overflows.
+    - `view/utils/providerUsage.ts:46-51,90-91` and `view/components/AgentUsagePanel.vue:26` group by display name. Logins `work/.claude` and `home/.claude` appear as one account with two 5-hour rows. Group by provider and full account key, and show distinct short labels when basenames collide.
+    - `view/utils/providerUsage.ts:125-131` showed “last reading before Dec 19 reset” for both resets 10 and 20 minutes ago. Use the local time for today. A missing percentage with a future reset says “resets …” instead of the required “last reading before …”. Update the corresponding assertions in `view/__tests__/providerUsage.spec.ts:141-143`.
+    - Reviewed `a180693da` against `main`, touched-file history, DEV-1456, STAF-155, the approved mockup and all 12 attachments. Ran the app, inspected six fresh light/dark shots at 390, 1440 and 1920. Phone scroll width was 390. The card has no controls. Checked the accessibility tree, Lighthouse, empty state, 503 alert and malformed file (500).
+    - `smoke/helpers/perf-pages.ts:162` raises the request limit from 7 to 8 for the added GET. The budget passed. The fix comment omitted Predicts / Must not change / Check on for this check change.
+    - No separate findings filed. Worktree clean.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1752 unit, 47 smoke
+    - command: cargo nextest run (targeted integration and lotar-agent usage)
+      result: passed
+      reason: 6 + 51
+    - command: npx vitest run (bare from root)
+      result: failed
+      reason: document is not defined without view config
+    - command: npm run test:ui -- AgentUsagePanel providerUsage AgentJobs
+      result: passed
+      reason: '71'
+    - command: npm run test:smoke:quick:agent (Agents subset)
+      result: passed
+      reason: '3'
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge only
+    next: Rework account labels, responsive grid and reset text, add regression cases and refresh screenshots.
+  job: job-20261220T004624.488Z-156
+- date: 2026-12-20T00:54:56.539238+00:00
+  author: claude
+  text: |-
+    Fixed all three review findings and amended the commit as `0a93899ee`.
+
+    - **Clipped labels, overflow at 641 px:** the rows now share one grid (`subgrid`), so the account column grows to its longest name (`fit-content(14rem)`, wraps between words) and is never cut off. The stacked layout now follows the card's width (`@container (max-width: 46rem)`), not the viewport. Checked with four extra logins (`.claude-work-1`, `.claude-work-2`, `work/.claude`, `home/.claude`) at 1920, 1440, 1100, 900, 641 and 390 px, light and dark: no cell clipped, nothing past the card's edge, `scrollWidth` equal to the viewport each time (641 → 641).
+    - **Logins grouped by display name:** rows and out lines now group by provider plus full account (`group` in `view/utils/providerUsage.ts`). When two folders end alike, the labels add path parts until they differ: `Claude (work/.claude)`, `Claude (home/.claude)`. Tests: rules spec and `AgentUsagePanel.spec.ts` "starts a group per login".
+    - **Reset text:** every not-read row now says `last reading before <reset> reset`, with the reset shown as everywhere else in the card (only the time today). This also covers a missing % with a reset still ahead. The test checks resets 10 and 20 minutes ago read differently.
+    - Screenshots: the six `agents-after-*` shots were replaced (`--replace`), on the same data as the before set; the before set is unchanged.
+    - Perf budget (`smoke/helpers/perf-pages.ts`, Agents page 7 → 8 requests), the three lines the review asked for:
+      - Predicts: the Agents page makes 8 requests, with `/api/usage` once.
+      - Must not change: no other page's budget, and the repeated-request limit stays 0, so a second read of `/api/usage` still fails.
+      - Check on: the next merge's smoke run (`perf.budgets.smoke.spec.ts`); it passed in `npm run test:changed` here.
+    - Tags: `ui` stays; not `small-diff` (1,096 lines).
+  report:
+    commits:
+    - hash: 0a93899ee
+      what: Usage card on the Agents page, GET /api/usage, usage_changed event; amended with the review's three fixes
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/AgentUsagePanel.spec.ts view/__tests__/providerUsage.spec.ts view/__tests__/AgentJobs.spec.ts
+      result: passed
+      reason: '73'
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts -t 'DEV-1475|renders page heading|guides setting up'
+      result: passed
+      reason: '3'
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1754 unit, 47 smoke
+    - command: Playwright width check, 1920/1440/1100/900/641/390 light+dark, 4 extra logins
+      result: passed
+      reason: no clipped cell, nothing past the card, scrollWidth = viewport
+    - command: cargo nextest (server, conformance)
+      result: not_run
+      reason: no Rust change since a180693da, where they passed
+    - command: npm test, npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    next: Review again; after merge a STAF follow-up drops the staff Usage tile
+  job: job-20261220T004921.314Z-158
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03cbc4ac3177bcadf11f23bf592438e37ac8ee3698ee69239124d98e1a021ede
 - attachment: usage-panel-mockup.6f5ada45b6c39b5e66cea46f5e9674d8.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A612b064f7f5c66d5b0eb8a53e137bac32cbeaa027b7dbd1db72e8a7236248993
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f454936ad225ec1c2390dff8f92648778cb7e9dfc7f4f1a08c8d77438b7699f
+- attachment: agents-after-dark-1440.145d966497a37432854bc0e7a4e2bd1a.png
+- attachment: agents-after-dark-1920.37fd127aa8bd42243323fd1dbdd71a8d.png
+- attachment: agents-after-dark-390.bf8ca84efac58d44dd4621b89bc1e743.png
+- attachment: agents-after-light-1440.19d19962a3a2610d69b6b0d0ad0f0444.png
+- attachment: agents-after-light-1920.91c020afa31404ab95f7bc5a450afd97.png
+- attachment: agents-after-light-390.dcd83c04455e499485db19fcbc9cd0d6.png
+- attachment: agents-before-dark-1440.718ce31b02d7061dd7586f50b30af29e.png
+- attachment: agents-before-dark-1920.e198d1d50e1d900f53ec9861fd6be250.png
+- attachment: agents-before-dark-390.98a519428d21060061c648341828cec5.png
+- attachment: agents-before-light-1440.06035612055ad0f58690de5f2ed0ab20.png
+- attachment: agents-before-light-1920.89a05b36911fa1d83a815ac202b3571b.png
+- attachment: agents-before-light-390.033970eee164e7b772ce786573b32167.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade793fa28a819eb3e6368fd78a01c28625d654256110034205928cbfad0485bd
 description: |-
   The Agents page doesn't show the providers' usage windows, so the owner reads them on the staff status page (staff src/health.rs, the Usage tile). lotar already has the data: `lotar usage` lists each provider's newest reading per window (used %, status, reset), and `--history` its changes (DEV-1456). Only the web UI lacks it.
 
   Owner 2026-12-19 (staff thread, STAF-155): "The status page we're running right now shows a lot of info that is now centralized in lotar. Rather than duplicate we should retire this page for what's actually not there and useful to understand the status. And then if it's not in lotar we should think about whether it's something that belongs in there or is specific to our use case only." Picker, same day: "All three" (retire what lotar shows now, file lotar tickets for the generic rest, keep what is ours).
+
+  Owner 2026-12-20: "go (Yes, build it as shown)": the mockup in comment 1.
 
   ## Want
   - On the Agents page, a usage panel: one row per provider and window (Claude five_hour and seven_day, Codex, Antigravity), with a meter of what's **left**, the status (ok, warning, out) and when it resets.
@@ -61,14 +206,21 @@ description: |-
   - On a phone (390 px), it fits without breaking words.
 
   ## Done when
-  - [ ] The panel is on the Agents page, fed by the same readings as `lotar usage`, and updates live through `/api/events`.
-  - [ ] Before and after screenshots at 390 px and on desktop (skill ui-review). Show a mockup first and wait for the OK.
-  - [ ] Then the staff status page drops its Usage tile (the STAF follow-up linked below).
+  - [ ] API: `GET /api/usage` returns `{ readings }`, the same readings `lotar usage --format json` lists (provider, account, window, status, used_percent, resets_at, read_at, job_id); no readings is `readings: []`, not an error; an unreadable usage file is a 500 with its message. Unknown query parameters are a 400. `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and the help docs agree.
+  - [ ] Live: when `usage.json` changes (any server or job writes it), `/api/events` sends `usage_changed`; it passes every project filter. The panel refetches on it; it never polls otherwise.
+  - [ ] Panel: the first card on the Agents page, above "Running now"; hidden when there are no readings (a fresh install shows no empty card). One row per provider (and account, when not the default) and window, providers in order Claude, Codex, Antigravity, Antigravity 3P, then others by name; windows five hours, week, then others by name.
+  - [ ] Meter: what's left, 100 − used %, rounded; status chip ok (`allowed`), warning (`allowed_warning`), out (`rejected`); an unknown status shows as its own text.
+  - [ ] Not read: a window with no used % (and not out), or whose reset has passed, shows "not read" with a hatched bar, never a full one, and "last reading before <reset>"; no reset given shows "reset not given".
+  - [ ] Out line: a provider with a `rejected` reading whose reset is still ahead (a window-less paused-job reading counts) shows one line on top, "<Provider> out until <reset>", the latest reset wins; a `rejected` reading whose reset passed is not out.
+  - [ ] Times in the browser's zone; today shows only the time.
+  - [ ] 390 px: two lines per window, no word breaks, no horizontal scroll; desktop and phone, light and dark.
+  - [ ] Checks: unit tests for the panel's rules (left %, not read, out line, order), a server test for `/api/usage` and its event, a smoke test that the panel shows on the Agents page; before and after screenshots at 390 px and desktop on the ticket.
+  - [ ] Then the staff status page drops its Usage tile (STAF follow-up, after this merges).
 tags:
 - ui
 - agent
 - spare
-- triaged
+- review-returned
 history:
 - at: 2026-12-19T21:24:31.339542+00:00
   actor: claude
@@ -153,4 +305,193 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2026-12-20T00:22:22.254071+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-20T00:26:34.346200+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-20T00:26:34.773093+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare, triaged
+    new: ui, agent, spare
+- at: 2026-12-20T00:26:35.753439+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f454936ad225ec1c2390dff8f92648778cb7e9dfc7f4f1a08c8d77438b7699f
+- at: 2026-12-20T00:27:29.321215+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +12 -3 lines
+- at: 2026-12-20T00:45:17.207457+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.b28edd1d8fdbb2389ac0b7d877f936d8.png
+- at: 2026-12-20T00:45:17.324405+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.3dcd08c8b28bd246ed5b784e030104e5.png
+- at: 2026-12-20T00:45:17.435154+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.ce6c6426c57a0ee70304465fd68d3375.png
+- at: 2026-12-20T00:45:17.560970+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.e989400adba1ecf5576e67997ee9b984.png
+- at: 2026-12-20T00:45:17.678990+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.ae07cfa07347caecc8544f9ae36a945e.png
+- at: 2026-12-20T00:45:17.797940+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.3c95cb0e56b5f351bc783dba5eeb6f0c.png
+- at: 2026-12-20T00:45:17.931093+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.718ce31b02d7061dd7586f50b30af29e.png
+- at: 2026-12-20T00:45:18.044975+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.e198d1d50e1d900f53ec9861fd6be250.png
+- at: 2026-12-20T00:45:18.160910+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.98a519428d21060061c648341828cec5.png
+- at: 2026-12-20T00:45:18.297841+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.06035612055ad0f58690de5f2ed0ab20.png
+- at: 2026-12-20T00:45:18.420596+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.89a05b36911fa1d83a815ac202b3571b.png
+- at: 2026-12-20T00:45:18.552255+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.033970eee164e7b772ce786573b32167.png
+- at: 2026-12-20T00:46:15.070830+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T00:46:24.043040+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T00:46:32.461438+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade793fa28a819eb3e6368fd78a01c28625d654256110034205928cbfad0485bd
+- at: 2026-12-20T00:49:13.270774+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, review-blocked
+- at: 2026-12-20T00:49:21.126973+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: ui, agent, spare, review-blocked
+    new: ui, agent, spare, review-returned
+- at: 2026-12-20T00:49:30.058988+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-20T00:51:46.287055+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.145d966497a37432854bc0e7a4e2bd1a.png
+- at: 2026-12-20T00:51:46.408828+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-dark-1440.b28edd1d8fdbb2389ac0b7d877f936d8.png
+- at: 2026-12-20T00:51:46.578544+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.37fd127aa8bd42243323fd1dbdd71a8d.png
+- at: 2026-12-20T00:51:46.680107+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-dark-1920.3dcd08c8b28bd246ed5b784e030104e5.png
+- at: 2026-12-20T00:51:46.900034+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.bf8ca84efac58d44dd4621b89bc1e743.png
+- at: 2026-12-20T00:51:47.034385+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-dark-390.ce6c6426c57a0ee70304465fd68d3375.png
+- at: 2026-12-20T00:51:47.249498+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.19d19962a3a2610d69b6b0d0ad0f0444.png
+- at: 2026-12-20T00:51:47.381609+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-light-1440.e989400adba1ecf5576e67997ee9b984.png
+- at: 2026-12-20T00:51:47.561409+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.91c020afa31404ab95f7bc5a450afd97.png
+- at: 2026-12-20T00:51:47.657213+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-light-1920.ae07cfa07347caecc8544f9ae36a945e.png
+- at: 2026-12-20T00:51:47.866758+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.dcd83c04455e499485db19fcbc9cd0d6.png
+- at: 2026-12-20T00:51:47.991909+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-light-390.3c95cb0e56b5f351bc783dba5eeb6f0c.png
 fix_provider: claude

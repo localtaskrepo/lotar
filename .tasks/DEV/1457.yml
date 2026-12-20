@@ -1,11 +1,10 @@
 title: 'Budget planner in the queue worker: provider budgets, cost estimates, event-driven starts and a forecast'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-18T21:43:24.466174+00:00
-modified: 2026-12-19T21:40:55.868620+00:00
+modified: 2026-12-19T21:57:21.845988+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -18,6 +17,7 @@ relationships:
   - DEV-1461
   - DEV-1466
   - DEV-1479
+  - DEV-1410
 comments:
 - date: 2026-12-19T20:53:07.931398+00:00
   author: claude
@@ -192,6 +192,45 @@ comments:
     - STD-390 lines (Predicts / Must not change / Check on) are in comment #1. The follow-ups STD-1175 and DEV-1473 exist.
     - I filed no minor tickets.
   job: job-20261219T212921.417Z-109
+- date: 2026-12-19T21:53:45.662971+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1457` is in `main`.
+
+    - Rebased `agent/DEV-1457` onto `main` (`fcccfa16858b`): `c5c06eab63b1`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `c5c06eab63b1`: https://github.com/localtaskrepo/lotar/actions/runs/50543222878
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1457` onto `main` (`9d8dcf7dc970`): `ff15f9be90f5`
+    - The CI run passed on `c5c06eab63b1`, and the rebase onto `main` was clean: `ff15f9be90f5` landed without a new run
+    - Fast-forwarded `main` to `ff15f9be90f5`
+    - Amended the pending `.tasks` changes into the merged commit: `c638847dcdcd`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 9d8dcf7dc
+      what: 'DEV-1465 Insights Agents lens: cached input over 100% (Gemini input), cost empty outside lotar (prices per project, frozen at job end), coverage unclear'
+    - hash: c638847dc
+      what: 'DEV-1457 Budget planner in the queue worker: provider budgets, cost estimates, event-driven starts and a forecast'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50543222878, on `c5c06eab63b1` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50543222878, on `c5c06eab63b1` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50543222878, on `c5c06eab63b1` before a clean rebase'
+- date: 2026-12-19T21:57:09.772130+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: c638847dcdcd2e10283772e5212b4aca10ea9512
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfe3ba821ae8f56322b25206ddc42480142fe270bcc08baeec04a4127991f21e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36242a21dda672c0e2f2b3e7b52974cb13a7504be246548160af640ed5b08778
@@ -209,6 +248,8 @@ references:
 - attachment: automations-before-light-390.d43f38e7e41de79e933a375582710557.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac715c2c5a3549679425358b1bc2dd6dcaa65fe275bd4609b9e89fc05e6c3a686
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f70121de37ebde656312e944f3efa6ce5f658f54e5879d77ab2808fb6f035b8
+releases:
+- 21
 description: |-
   Owner 2026-12-18 (standards STD-1099): "Yeah I like that design. Let's switch to that and then iterate on it ... Consider if any other processes can make use of this functionality AMD if it makes sense to generalize the implementation"; the generic planner belongs in lotar (owner 2026-12-02: separate lotar functionality from what's specific to the swarm).
 
@@ -246,9 +287,7 @@ description: |-
   - [ ] A standards ticket retires planner.ts in favour of `agent.planner` (settings and order only kept there), and a Blocked live-check ticket for the check above.
 tags:
 - spare
-- review-returned
 - ui
-- review-returned-twice
 history:
 - at: 2026-12-18T21:43:25.265266+00:00
   actor: claude
@@ -477,4 +516,43 @@ history:
   - field: tags
     old: spare, review-returned, ui, review-returned-twice, review-passed
     new: spare, review-returned, ui, review-returned-twice
+- at: 2026-12-19T21:53:46.648202+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned, ui, review-returned-twice
+    new: spare, ui, live-pending
+- at: 2026-12-19T21:57:09.216543+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T21:57:09.916300+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T21:57:10.409701+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-pending
+    new: spare, ui, live-closing
+- at: 2026-12-19T21:57:11.299385+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-19T21:57:21.438120+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-19T21:57:21.845988+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-closing
+    new: spare, ui
 fix_provider: claude

@@ -30,6 +30,14 @@
     <template v-if="profiles.length || jobs.length || activeJobs.length || !profilesLoaded">
       <div v-if="error" class="error" role="alert">{{ error }}</div>
 
+      <AgentActivity24h
+        :feed="statusFeed"
+        :error="statusError"
+        :loading="statusLoading"
+        @retry="loadStatus()"
+        @open-job="openJobById"
+      />
+
       <UiCard class="agents-section" data-testid="agent-running" aria-label="Running now">
         <div class="agents-section__header">
           <h2 class="section-title">Running now</h2>
@@ -442,9 +450,11 @@ import type {
   AgentFolderQueue,
   AgentQueueMove,
   AgentQueueOverview,
+  StatusFeed,
   AgentQueueStats,
   AgentQueuedTicket,
 } from '../api/types'
+import AgentActivity24h from '../components/AgentActivity24h.vue'
 import AgentJobDetail from '../components/AgentJobDetail.vue'
 import AgentProfilesTable from '../components/AgentProfilesTable.vue'
 import AgentQueueState from '../components/AgentQueueState.vue'
@@ -576,11 +586,32 @@ const pageLimit = () => (traceTicket.value ? TRACE_LIMIT : PAGE_SIZE)
 
 // Job events come in bursts; read the running jobs and the queue once they settle.
 let queueTimer: ReturnType<typeof setTimeout> | null = null
+// The "Last 24 hours" card (DEV-1476): read with the page and again when jobs start, end or the queue changes.
+const statusFeed = ref<StatusFeed | null>(null)
+const statusError = ref('')
+const statusLoading = ref(false)
+let statusSeq = 0
+async function loadStatus(options: { silent?: boolean } = {}) {
+  const mine = ++statusSeq
+  statusLoading.value = true
+  try {
+    const feed = await api.status()
+    if (mine !== statusSeq) return
+    statusFeed.value = feed
+    statusError.value = ''
+  } catch (err) {
+    // A silent read that fails keeps the card on screen; the next one tries again.
+    if (mine === statusSeq && (!options.silent || !statusFeed.value)) statusError.value = errorText(err)
+  } finally {
+    if (mine === statusSeq) statusLoading.value = false
+  }
+}
 function scheduleQueueRefresh() {
   if (queueTimer) clearTimeout(queueTimer)
   queueTimer = setTimeout(() => {
     queueTimer = null
     void refreshActive()
+    void loadStatus({ silent: true })
   }, 500)
 }
 
@@ -911,7 +942,7 @@ async function refresh(options: { silent?: boolean } = {}) {
 }
 
 function refreshAll(options: { silent?: boolean } = {}) {
-  return Promise.all([refresh(options), refreshActive()])
+  return Promise.all([refresh(options), refreshActive(), loadStatus(options)])
 }
 
 // The next page under the same filters: older jobs, or in a trace newer ones.
@@ -1385,7 +1416,10 @@ onMounted(async () => {
 // past the first page or one no list shows yet.
 async function openLinkedJob() {
   const id = new URLSearchParams(window.location.search).get('job')
-  if (!id) return
+  if (id) await openJobById(id)
+}
+
+async function openJobById(id: string) {
   const listed = activeJobs.value.find((job) => job.id === id) ?? jobs.value.find((job) => job.id === id)
   if (listed) {
     selectJob(listed)
