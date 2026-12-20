@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-20T05:44:18.067382+00:00
-modified: 2026-12-20T11:48:15.826199+00:00
+modified: 2026-12-20T11:59:42.653761+00:00
 relationships:
   depends_on:
   - DEV-1210
@@ -14,6 +14,7 @@ relationships:
   - DEV-1174
   - DEV-1480
   - DEV-1410
+  - DEV-1510
   parent: DEV-1489
 comments:
 - date: 2026-12-20T11:23:53.082484+00:00
@@ -292,4 +293,9 @@ history:
   - field: tags
     old: backend, spare, live-closing
     new: backend, spare
+- at: 2026-12-20T11:59:42.653761+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1510"]}'
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: 'Refactor 8c: canonical config YAML and config inspect source labels driven by one field table'
-status: InProgress
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-20T09:01:05.681034+00:00
-modified: 2026-12-20T11:43:01.240563+00:00
+modified: 2026-12-20T11:59:59.441910+00:00
 relationships:
   depends_on:
   - DEV-1211
@@ -15,7 +15,43 @@ relationships:
   - DEV-1218
   related:
   - DEV-1211
+  - DEV-1496
   parent: DEV-1489
+comments:
+- date: 2026-12-20T11:59:42.509084+00:00
+  author: claude
+  text: |-
+    Canonical YAML and `config inspect` labels now come from `CONFIG_FIELDS`; written files are byte-identical.
+
+    - Golden test first: `config/canonical_golden_tests.rs` with `tests/fixtures/config_canonical_golden.txt`. It covers the YAML of every field, global and project, and every label from home, global, instance, served folder and env, plus project over global or defaults. It was recorded from the old code before the rewrite.
+    - YAML: `GLOBAL_LAYOUT` and `PROJECT_LAYOUT` in `normalization.rs` list the dotted paths in written order. Values are read from the serialized config through `fields::value_at`. The only special cases are `server.port`, the blank `project.name`, and tags/custom fields with their properties. The golden YAML is unchanged.
+    - Test `every_config_key_has_a_place_in_the_canonical_layout`: a struct field missing from the layout fails it.
+    - Labels: one `global_label` and one `project_label` per row (`source_labels.rs`). The 3 per-field matches are gone. The agent gates use a new row flag `.by_file()`. `server_port` and the project's `default_project` keep their own rule.
+    - Label changes, intended, visible in the golden diff:
+      - The 7 project auto keys (`codeowners_assign`, `tags_from_path`, `branch_infer_*`, `identity`, `identity_git`) now say `project` when the project sets them. Before, they showed the global label.
+      - Project `agent.worktree.*` labels go key by key. Before, the whole section said `project` when one key was set. Without a project override, they always said `default`, because they looked up the label key `agent_worktree`.
+    - The `merge_golden_tests.rs` fixture writes profile keys in name order. `json!` reorders them when a workspace dependency enables serde_json `preserve_order`, so before this fix the canonical golden failed under `--workspace`.
+    - The branch held a stale copy of DEV-1496, already on main as `d9a1dd892`. I reset it to main before starting.
+  report:
+    commits:
+    - hash: 17b8b9522
+      what: DEV-1510 table-driven canonical YAML and source labels, golden test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/config|inspect|canonical|yaml|source|label|sprint|worktree|serve|port|golden/)'
+      result: passed
+      reason: 1109 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the changed files
+    - command: npm test
+      result: not_run
+      reason: targeted checks only; merge runs the full suites
+    next: merge 17b8b9522 onto main; DEV-1506 and DEV-1218 can start
+  job: job-20261220T114236.804Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90662ec09cbb075051e3c6a42eef2f46ad0b8e1ab150e018319d0ea5ffe9d5f1
 description: |-
@@ -60,3 +96,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90662ec09cbb075051e3c6a42eef2f46ad0b8e1ab150e018319d0ea5ffe9d5f1
+- at: 2026-12-20T11:59:42.654136+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1496"]}'
+- at: 2026-12-20T11:59:59.441910+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

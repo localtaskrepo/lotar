@@ -654,19 +654,29 @@ pub(crate) fn load_now(tasks_dir: &Path) -> Option<LoadNow> {
 }
 
 /// This machine's load and memory gates against their limits, for the status
-/// feed (DEV-1477): reads memory and the load now, and the hold the last
-/// reading found; saves nothing.
+/// feed (DEV-1477): reads memory and the load now; saves nothing. A gate
+/// holds when the last reading's hold does, or when the reading now would
+/// hold the next job (DEV-1491): the queue reads only when it starts one.
 pub fn machine(tasks_dir: &Path) -> (StatusGate, StatusGate) {
     let config = gate_config(tasks_dir);
     if !config.is_enabled() {
         return (StatusGate::default(), StatusGate::default());
     }
     let status = status(tasks_dir);
-    machine_of(&config, read_memory(&config), status.hold.as_ref(), Timestamp::now())
+    machine_of(&config, read_memory(&config), status.hold.as_ref(), &load(&state_path()).cpu_samples, Timestamp::now())
 }
 
-fn machine_of(config: &AgentMemoryGateConfig, reading: Result<MemoryReading, String>, hold: Option<&MemoryHold>, now: Timestamp) -> (StatusGate, StatusGate) {
-    let holds = |gates: [Gate; 2]| hold.filter(|hold| gates.contains(&hold.gate));
+fn machine_of(
+    config: &AgentMemoryGateConfig,
+    reading: Result<MemoryReading, String>,
+    saved: Option<&MemoryHold>,
+    samples: &[CpuSample],
+    now: Timestamp,
+) -> (StatusGate, StatusGate) {
+    // What `check` would decide from this reading; the saved hold wins (it may be settling).
+    let current = reading.as_ref().ok().and_then(|reading| short_of_memory(reading, cpu_use(reading, samples, now, CPU_WINDOW_SECS), config));
+    let current = current.map(|(reason, gate)| MemoryHold { reason, since: now, gate });
+    let holds = |gates: [Gate; 2]| saved.filter(|hold| gates.contains(&hold.gate)).or(current.as_ref().filter(|hold| gates.contains(&hold.gate)));
     let cpu_hold = holds([Gate::Cpu, Gate::MemoryAndCpu]);
     let memory_hold = holds([Gate::Memory, Gate::MemoryAndCpu]);
     let mut memory = StatusGate {
@@ -706,7 +716,7 @@ fn machine_of(config: &AgentMemoryGateConfig, reading: Result<MemoryReading, Str
                 load.value = Some(read.one_minute);
                 load.limit = Some(f64::from(config.max_load_per_core) * read.cores as f64);
                 load.detail = Some(cpu_hold.map(|hold| hold.reason.clone()).unwrap_or_else(|| {
-                    let busy = cpu_use_since(&reading, now, CPU_SUPERVISOR_WINDOW_SECS).map(|cpu| format!(", {}", cpu.describe())).unwrap_or_default();
+                    let busy = cpu_use(&reading, samples, now, CPU_SUPERVISOR_WINDOW_SECS).map(|cpu| format!(", {}", cpu.describe())).unwrap_or_default();
                     format!("{:.1} over 5 minutes on {} cores{busy}", read.five_minutes, read.cores)
                 }));
             }
@@ -996,25 +1006,40 @@ mod tests {
     fn the_machine_reads_load_and_memory_against_their_limits() {
         let config = AgentMemoryGateConfig { max_load_per_core: 2, warn_min_free_percent: 30, ..config() };
         let hold = MemoryHold { reason: "load average 20.0 over 5 minutes".to_string(), since: at(0), gate: Gate::Cpu };
-        let (load, memory) = machine_of(&config, reading("free=62,swap=2/8,load=20/8,load1=24,cpu=93"), Some(&hold), at(0));
+        let (load, memory) = machine_of(&config, reading("free=62,swap=2/8,load=20/8,load1=24,cpu=93"), Some(&hold), &[], at(0));
         assert_eq!((load.value, load.limit, load.holds), (Some(24.0), Some(16.0), true));
         assert_eq!(load.detail.as_deref(), Some("load average 20.0 over 5 minutes"));
         assert_eq!((memory.value, memory.limit, memory.holds), (Some(62.0), Some(30.0), false));
         assert_eq!(memory.detail.as_deref(), Some("pressure normal, swap 2.0 of 8.0 GB"));
 
-        let (load, _) = machine_of(&config, reading("load=4/8,load1=6,cpu=40"), None, at(0));
+        let (load, _) = machine_of(&config, reading("load=4/8,load1=6,cpu=40"), None, &[], at(0));
         assert_eq!(load.detail.as_deref(), Some("4.0 over 5 minutes on 8 cores, CPU 40% busy over 1 min"));
         assert!(!load.holds);
     }
 
     #[test]
+    fn a_reading_past_its_limit_holds_without_a_saved_hold() {
+        // DEV-1491: on an idle server no check saved a hold; the card must not say "Runs jobs".
+        let config = AgentMemoryGateConfig { max_load_per_core: 4, warn_min_free_percent: 30, ..config() };
+        let (load, memory) = machine_of(&config, reading("free=12,swap=7/8,load=60/14,load1=70,cpu=95,pressure=warn"), None, &[], at(0));
+        assert_eq!((load.value, load.limit, load.holds), (Some(70.0), Some(56.0), true));
+        assert!(load.detail.as_deref().is_some_and(|detail| detail.contains("load average 60.0 over 5 minutes")), "{:?}", load.detail);
+        assert_eq!((memory.value, memory.limit, memory.holds), (Some(12.0), Some(30.0), true));
+        assert!(memory.detail.as_deref().is_some_and(|detail| detail.contains("memory pressure warn with 12%")), "{:?}", memory.detail);
+
+        // Load past the limit with an idle CPU holds nothing, as `check` decides.
+        let (load, memory) = machine_of(&config, reading("free=62,load=60/14,load1=70,cpu=20"), None, &[], at(0));
+        assert!(!load.holds && !memory.holds);
+    }
+
+    #[test]
     fn a_failed_or_switched_off_reading_shows_no_value() {
-        let (load, memory) = machine_of(&config(), Err("sysctl failed".to_string()), None, at(0));
+        let (load, memory) = machine_of(&config(), Err("sysctl failed".to_string()), None, &[], at(0));
         assert_eq!((load.error.as_deref(), load.value), (Some("sysctl failed"), None));
         assert_eq!((memory.error.as_deref(), memory.value, memory.enabled), (Some("sysctl failed"), None, true));
 
         let off = AgentMemoryGateConfig { max_load_per_core: 0, ..config() };
-        let (load, _) = machine_of(&off, reading("free=50,load=4/8"), None, at(0));
+        let (load, _) = machine_of(&off, reading("free=50,load=4/8"), None, &[], at(0));
         assert_eq!((load.enabled, load.value, load.error), (false, None, None));
     }
 

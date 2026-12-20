@@ -1,17 +1,17 @@
 title: 'Review verdict: a profile named fix-review or pre-merge-review no longer counts as a review on a custom stage'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T06:14:16.573031+00:00
-modified: 2026-12-20T11:49:22.142671+00:00
+modified: 2026-12-20T11:52:42.622793+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1208
   related:
   - DEV-1208
+  - DEV-1410
 comments:
 - date: 2026-12-20T11:24:11.799637+00:00
   author: claude
@@ -78,9 +78,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619455384, on `96aed64e320e` before a clean rebase'
+- date: 2026-12-20T11:52:33.000761+00:00
+  author: automation
+  text: DEV-1497 is on main (`@localtaskrepo/lotar` at `940b9547f`, `step lotar` at `59db072ef`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 940b9547f7a0af2914cb42fc272d1e78cce2fc8b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40437ba30313ed54b852ba819ef68dc9163d471849ac458bd9288049c2a3f3cc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f86134ee1aa226416af1b4e639dd88bdd91ada9f12521255b8a1c9f0d577c10
+releases:
+- 21
 description: |-
   Found in the review of DEV-1208 (`d368546e3`).
 
@@ -97,7 +109,6 @@ tags:
 - backend
 - agent
 - spare
-- live-pending
 history:
 - at: 2026-12-20T06:14:17.023725+00:00
   actor: claude
@@ -174,4 +185,37 @@ history:
   - field: tags
     old: backend, agent, spare
     new: backend, agent, spare, live-pending
+- at: 2026-12-20T11:52:31.787418+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T11:52:33.155166+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T11:52:34.082663+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-pending
+    new: backend, agent, spare, live-closing
+- at: 2026-12-20T11:52:35.945608+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T11:52:42.048479+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T11:52:42.622793+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-closing
+    new: backend, agent, spare
 fix_provider: claude

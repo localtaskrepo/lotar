@@ -1,11 +1,10 @@
 title: 'Launch gates: remove unused memory_gate::check_job, queue status reads the gate list, machine-only tests behind the feature'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T06:45:42.051293+00:00
-modified: 2026-12-20T11:30:45.941189+00:00
+modified: 2026-12-20T11:52:15.287187+00:00
 effort: 1.30pt
 relationships:
   depends_on:
@@ -19,6 +18,7 @@ relationships:
   - DEV-1491
   - DEV-1514
   - DEV-681
+  - DEV-1410
 comments:
 - date: 2026-12-20T11:25:56.348134+00:00
   author: claude
@@ -80,9 +80,54 @@ comments:
       result: not_run
       reason: no UI files changed
   job: job-20261220T112608.500Z-395
+- date: 2026-12-20T11:50:38.827494+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1499` is in `main`.
+
+    - Rebased `agent/DEV-1499` onto `main` (`11700d642c38`): `31ed8ca30cd5`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `31ed8ca30cd5`: https://github.com/localtaskrepo/lotar/actions/runs/50620013555
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1499` onto `main` (`940b9547f7a0`): `75ea8b882276`
+    - The CI run passed on `31ed8ca30cd5`, and the rebase onto `main` was clean: `75ea8b882276` landed without a new run
+    - Fast-forwarded `main` to `75ea8b882276`
+    - Amended the pending `.tasks` changes into the merged commit: `59db072ef286`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: ba1c41c3f
+      what: 'DEV-1509 Refactor 8b: config set, validate and clear driven by one field table instead of three hand-written matches'
+    - hash: d9a1dd892
+      what: 'DEV-1496 Refactor 13b: split crates/lotar-core/src/api_types.rs per domain after step 7'
+    - hash: 940b9547f
+      what: 'DEV-1497 Review verdict: a profile named fix-review or pre-merge-review no longer counts as a review on a custom stage'
+    - hash: 59db072ef
+      what: 'DEV-1499 Launch gates: remove unused memory_gate::check_job, queue status reads the gate list, machine-only tests behind the feature'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50620013555, on `31ed8ca30cd5` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50620013555, on `31ed8ca30cd5` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50620013555, on `31ed8ca30cd5` before a clean rebase'
+- date: 2026-12-20T11:52:06.386062+00:00
+  author: automation
+  text: DEV-1499 is on main (`@localtaskrepo/lotar` at `59db072ef`, `step lotar` at `59db072ef`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 59db072ef2863d10410b64a071532698d3d201a4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67e2ac0dab4d16dd222836b72107ca03f98bcb6772ea848a87ab5fcf2a1b28b9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad57a11753c7252056cc768a678448dfc611eb34f7bb74005b37f2bd447e876e4
+releases:
+- 21
 description: |-
   Found in the review of DEV-1212 (commit 98bbf15b1).
 
@@ -201,5 +246,44 @@ history:
     new: '@merge'
   - field: tags
     old: backend, agent, spare, review-passed
+    new: backend, agent, spare
+- at: 2026-12-20T11:50:39.697967+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, live-pending
+- at: 2026-12-20T11:52:05.718095+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T11:52:06.550553+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T11:52:07.240890+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-pending
+    new: backend, agent, spare, live-closing
+- at: 2026-12-20T11:52:08.412925+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T11:52:14.956209+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T11:52:15.287187+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-closing
     new: backend, agent, spare
 fix_provider: claude

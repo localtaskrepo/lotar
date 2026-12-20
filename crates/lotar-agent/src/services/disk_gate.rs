@@ -289,20 +289,26 @@ pub fn status(tasks_dir: &Path) -> Option<DiskHold> {
 }
 
 /// The gate against its floor, for the status feed (DEV-1477): reads free
-/// space now and the hold the last reading found; saves nothing.
+/// space now; saves nothing. It holds when the last reading's hold does, or
+/// when free space now is under the floor (DEV-1491): the queue reads only
+/// when it starts a job.
 pub fn machine(tasks_dir: &Path) -> crate::api_types::StatusGate {
     let Some(gate) = Gate::of(tasks_dir) else {
         return crate::api_types::StatusGate::default();
     };
-    let hold = status(tasks_dir);
+    machine_of(status(tasks_dir), gate.free(), Timestamp::now(), &gate.config)
+}
+
+fn machine_of(saved: Option<DiskHold>, free: Result<Free, String>, now: Timestamp, config: &AgentDiskGateConfig) -> crate::api_types::StatusGate {
+    let hold = saved.or_else(|| hold_of(&decide(&GateState::default(), free.as_ref().ok().cloned(), now, config)));
     let mut machine = crate::api_types::StatusGate {
         enabled: true,
-        limit: Some(gate.config.min_free_gb as f64),
+        limit: Some(config.min_free_gb as f64),
         holds: hold.is_some(),
         detail: hold.map(|hold| hold.reason),
         ..crate::api_types::StatusGate::default()
     };
-    match gate.free() {
+    match free {
         Ok(free) => {
             machine.value = Some(free.bytes as f64 / GIB);
             machine.detail = machine.detail.or_else(|| Some(format!("free on the {}", disk_of(&free))));
@@ -816,6 +822,19 @@ mod tests {
         let worktrees = Volume { role: "job worktrees", path: PathBuf::from("/Volumes/Builds/worktrees/lotar") };
         let free = Free::new((41.5 * GIB) as u64, "statvfs").on(&worktrees);
         assert_eq!(free_text(&free, &config), "41.5 GB free on the job worktrees' disk at /Volumes/Builds/worktrees/lotar (statvfs), under the floor of 60 GB");
+    }
+
+    #[test]
+    fn the_machine_holds_under_the_floor_without_a_saved_hold() {
+        // DEV-1491: no check saved a hold, yet the reading now would hold the next job.
+        let config = AgentDiskGateConfig::default();
+        let free = gb(41.5).ok_or_else(String::new);
+        let machine = machine_of(None, free, at(0), &config);
+        assert!(machine.holds);
+        assert_eq!(machine.detail.as_deref(), Some("41.5 GB free on the job worktrees' disk (statvfs), under the floor of 60 GB"));
+        let machine = machine_of(None, gb(60.0).ok_or_else(String::new), at(0), &config);
+        assert!(!machine.holds);
+        assert_eq!(machine.detail.as_deref(), Some("free on the job worktrees' disk"));
     }
 
     #[test]
