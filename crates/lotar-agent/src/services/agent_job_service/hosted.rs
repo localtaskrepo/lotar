@@ -1,10 +1,10 @@
 //! A job on an agent host (DEV-901). Before its thread starts, the ticket's
 //! branch is pushed over ssh to a clone at the main checkout's absolute path
-//! on the host, and a worktree added there at the Mac worktree's path, with
+//! on the host, and a worktree added there at this machine's worktree path, with
 //! the Claude settings and the lotar MCP server the thread reads. The MCP
 //! server runs on this machine: the host's `.mcp.json` starts a bridge to a
 //! socket that an ssh connection lotar holds for the job forwards here. The
-//! tickets stay on the Mac.
+//! tickets stay on this machine.
 //!
 //! A `claude` or `codex` job (DEV-911) runs its agent over ssh, in the same
 //! worktree: [`Hosted::agent_table`] makes ssh the agent's program, with
@@ -12,8 +12,8 @@
 //! with the ACP session instead of a `.mcp.json`.
 //!
 //! When the thread ends, what it left uncommitted is committed there, the
-//! branch fetched, fast-forwarded into the Mac worktree and its new commits
-//! signed again here. A branch the host rewrote (a rebase) replaces the Mac
+//! branch fetched, fast-forwarded into this machine's worktree and its new commits
+//! signed again here. A branch the host rewrote (a rebase) replaces this machine's
 //! worktree's when that holds no commits the host lacks (DEV-1082). Then the host's worktree goes. A thread that waits for
 //! an answer brings its commits so far back the same way and keeps its
 //! worktree and MCP connection there for the answer; a headless agent's turn
@@ -163,7 +163,7 @@ pub(super) struct McpServer {
     pub on_lost: Box<dyn Fn(&str) + Send>,
 }
 
-/// The job's checkout on the Mac, as the host gets it.
+/// The job's checkout on this machine, as the host gets it.
 pub(super) struct Checkout<'a> {
     pub repo_root: &'a Path,
     pub worktree: &'a Path,
@@ -173,8 +173,8 @@ pub(super) struct Checkout<'a> {
 impl Hosted {
     /// Ready the host for the job: it answers `check` (this machine's T3 Code,
     /// or a `claude`/`codex` agent's programs), its clone has the branch,
-    /// its worktree a thread's settings. Any failure leaves the job to the
-    /// Mac, with why. `cancelled` is asked between the steps, each bounded
+    /// its worktree a thread's settings. Any failure leaves the job to
+    /// this machine, with why. `cancelled` is asked between the steps, each bounded
     /// by the ssh limit: a cancelled job stops there (DEV-1197).
     #[expect(clippy::too_many_arguments, reason = "the job's independent inputs from its single caller")]
     pub fn set_up(
@@ -261,7 +261,7 @@ impl Hosted {
     /// adapter through npx.
     pub fn agent_table(&self, mut table: harnessmux::AgentTable, agent: &str, env: &BTreeMap<String, String>) -> Result<harnessmux::AgentTable, String> {
         let mut spec = table.get(agent).map_err(|err| err.to_string())?.clone();
-        // The agent's env from the table and the profile go there; the Mac's
+        // The agent's env from the table and the profile go there; this machine's
         // own (PATH, LOTAR_*) stays with the local ssh.
         let mut remote_env = std::mem::take(&mut spec.env);
         remote_env.extend(env.iter().map(|(key, value)| (key.clone(), value.clone())));
@@ -297,7 +297,7 @@ impl Hosted {
     }
 
     /// An earlier job's worktree at the path: it goes when it holds no work
-    /// the Mac lacks, else the job stays here.
+    /// this machine lacks, else the job stays here.
     fn clear_earlier_worktree(&self) -> Result<Option<String>, String> {
         let (repo, tree) = (self.remote(&self.repo_root), self.remote(&self.worktree));
         let found = self.ssh.run(&format!("if test -e {tree}; then git -C {tree} status --porcelain; echo '--lotar--'; git -C {tree} rev-parse HEAD; fi"))?;
@@ -311,14 +311,18 @@ impl Hosted {
         if !head.is_empty() && !self.mac_has(head) {
             self.fetch()?;
             if !self.mac_has(head) {
-                return Err(format!("the worktree {} on {} has commits the Mac lacks ({head}); bring them back first", self.worktree.display(), self.name));
+                return Err(format!(
+                    "the worktree {} on {} has commits this machine lacks ({head}); bring them back first",
+                    self.worktree.display(),
+                    self.name
+                ));
             }
         }
         self.ssh.run(&format!("git -C {repo} worktree remove --force {tree}"))?;
-        Ok(Some(format!("Removed the worktree of an earlier job on {}: its commits are on the Mac.", self.name)))
+        Ok(Some(format!("Removed the worktree of an earlier job on {}: its commits are on this machine.", self.name)))
     }
 
-    /// The commit is in the Mac branch's history.
+    /// The commit is in this machine's branch history.
     fn mac_has(&self, commit: &str) -> bool {
         git(&self.worktree, &["merge-base", "--is-ancestor", commit, "HEAD"]).is_ok()
     }
@@ -440,7 +444,7 @@ impl Hosted {
     }
 
     /// Bring the thread's commits back: commit its leftovers there (only
-    /// after a run that ended well), fetch, fast-forward the Mac worktree
+    /// after a run that ended well), fetch, fast-forward this machine's worktree
     /// and sign the new commits here. The host's worktree goes once all is
     /// back; else it stays and the error says why.
     pub fn bring_back(&mut self, ticket_id: &str, commit_leftovers: bool) -> Result<Vec<String>, String> {
@@ -479,7 +483,7 @@ impl Hosted {
     }
 
     /// Commit the leftovers (when asked), fetch the host's branch,
-    /// fast-forward the Mac worktree to it and sign its new commits here.
+    /// fast-forward this machine's worktree to it and sign its new commits here.
     fn collect(&mut self, ticket_id: &str, commit_leftovers: bool) -> Result<Vec<String>, String> {
         let mut notes = Vec::new();
         let tree = self.remote(&self.worktree);
@@ -516,14 +520,14 @@ impl Hosted {
     }
 
     /// The host rewrote the branch (a rebase, an amend; DEV-1082): when the
-    /// Mac worktree holds no commits the host lacks (its HEAD is in the
+    /// worktree here holds no commits the host lacks (its HEAD is in the
     /// history the job started from), it resets to the host's branch,
     /// keeping its uncommitted changes (`reset --keep`) and its old tip in
     /// `refs/lotar-replaced/<branch>` and the reflog. Returns the commit the
-    /// host's own commits start from, to sign them here. Mac-only commits
+    /// host's own commits start from, to sign them here. Commits only here
     /// are a real divergence: it stops with why.
     fn take_rewritten(&self, fetched: &str, ff_err: &str, notes: &mut Vec<String>) -> Result<String, String> {
-        let cant = format!("the Mac worktree {} can't fast-forward to {}'s {}", self.worktree.display(), self.name, self.branch);
+        let cant = format!("the worktree {} on this machine can't fast-forward to {}'s {}", self.worktree.display(), self.name, self.branch);
         if git(&self.worktree, &["merge-base", "--is-ancestor", "HEAD", &self.head_before]).is_err() {
             return Err(format!("{cant}: it holds commits {} lacks ({}..HEAD); bring them together by hand: {ff_err}", self.name, short(&self.head_before)));
         }
@@ -545,7 +549,7 @@ impl Hosted {
         git(&self.worktree, &["reset", "--keep", "--quiet", fetched])
             .map_err(|err| format!("{cant}: resetting to {}'s rewritten branch failed: {err}", self.name))?;
         notes.push(format!(
-            "{} rewrote {} (a rebase or an amend); the Mac worktree held nothing else, so it took the rewritten branch. The old tip `{}` stays in `{backup}`.",
+            "{} rewrote {} (a rebase or an amend); the worktree here held nothing else, so it took the rewritten branch. The old tip `{}` stays in `{backup}`.",
             self.name,
             self.branch,
             short(&old)
@@ -795,18 +799,18 @@ fn serve(stream: std::os::unix::net::UnixStream, (program, env): &(PathBuf, BTre
 mod tests;
 
 /// What a thread on an agent host reads (DEV-901): the tickets stay on the
-/// Mac, so it changes them through lotar's MCP tools; the host has no
+/// main machine, so it changes them through lotar's MCP tools; the host has no
 /// secrets.
 pub(super) fn host_note(host: &str, lotar_mcp: bool) -> String {
     let tickets = if lotar_mcp {
-        "Read and change tickets only through the lotar MCP tools: the tickets live on the Mac, and the lotar CLI there sees none."
+        "Read and change tickets only through the lotar MCP tools: the tickets live on the main machine, and the lotar CLI there sees none."
     } else {
-        "The tickets live on the Mac, and the lotar CLI there sees none: report what you would change on the ticket in your last message."
+        "The tickets live on the main machine, and the lotar CLI there sees none: report what you would change on the ticket in your last message."
     };
     format!(
-        "\nAgent host:\nThis thread runs on {host}, a second machine, in a worktree at the same path as on the Mac; lotar brings your commits back. {tickets} \
+        "\nAgent host:\nThis thread runs on {host}, a second machine, in a worktree at the same path as on the main machine; lotar brings your commits back. {tickets} \
 {host} holds no secrets, credentials or opgate: when the work needs one, stop and say so in your last message. \
-Checks you run there take {host}'s own check lock, not the Mac's: through the repository's scripts that take it, or `lotar agent check-lock -- <check>` \
+Checks you run there take {host}'s own check lock, not the main machine's: through the repository's scripts that take it, or `lotar agent check-lock -- <check>` \
 with the lotar on {host}'s PATH.\n"
     )
 }

@@ -18,11 +18,14 @@ pub mod automation_validation;
 pub mod budget_planner;
 pub mod check_gate;
 pub mod claude_settings;
+#[cfg(feature = "machine")]
 pub mod disk_gate;
 pub mod instance;
 pub mod launch_gate;
+#[cfg(feature = "machine")]
 pub mod load_supervisor;
 pub(crate) mod locked_file;
+#[cfg(feature = "machine")]
 pub mod memory_gate;
 mod process_runner;
 pub mod profile_kind;

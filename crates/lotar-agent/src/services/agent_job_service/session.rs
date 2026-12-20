@@ -63,7 +63,7 @@ pub(super) fn run_session(
         Err(err) => return RunEnd::Failed(err.to_string()),
     };
     // A headless agent on a host runs over ssh there (DEV-911), with the
-    // profile's env but not the Mac's PATH and lotar paths.
+    // profile's env but not this machine's PATH and lotar paths.
     if let Some(hosted) = launch.hosted.filter(|hosted| !hosted.thread) {
         table = match host_agent_table(hosted, table, launch.agent, profile) {
             Ok(table) => table,

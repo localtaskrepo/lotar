@@ -1,11 +1,10 @@
 title: 'Refactor 8c: canonical config YAML and config inspect source labels driven by one field table'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T09:01:05.681034+00:00
-modified: 2026-12-20T13:06:26.126989+00:00
+modified: 2026-12-20T13:22:18.116549+00:00
 relationships:
   depends_on:
   - DEV-1211
@@ -16,6 +15,7 @@ relationships:
   related:
   - DEV-1211
   - DEV-1496
+  - DEV-1410
   parent: DEV-1489
 comments:
 - date: 2026-12-20T11:59:42.509084+00:00
@@ -87,10 +87,53 @@ comments:
     - Reran: `cargo nextest run -p lotar-core` (243 passed), `cargo nextest run --workspace -E 'test(/config|inspect|canonical|yaml|source|label|golden/)'` (487 passed), `npm run lint` (passed). `node ~/Development/standards/scripts/worktree.ts create` ran clean.
     - No stray files, no minor findings filed.
   job: job-20261220T130314.398Z-6
+- date: 2026-12-20T13:19:00.985942+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1510` is in `main`.
+
+    - Rebased `agent/DEV-1510` onto `main` (`3e7ed57e088a`): `180cb88dd6aa`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `180cb88dd6aa`: https://github.com/localtaskrepo/lotar/actions/runs/50629041430
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1510` onto `main` (`5357c49dd296`): `ebfeab0894bd`
+    - The CI run passed on `180cb88dd6aa`, and the rebase onto `main` was clean: `ebfeab0894bd` landed without a new run
+    - Fast-forwarded `main` to `ebfeab0894bd`
+    - Amended the pending `.tasks` changes into the merged commit: `8c278e5eed32`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: e5916cc3c
+      what: 'DEV-1504 Test helpers: renamed copies of the git and MCP helpers and run/run_ok wrappers left after DEV-1219'
+    - hash: 5357c49dd
+      what: DEV-1508 /api/jobs on a hub sums the global max_parallel_jobs once per served folder in queue_stats
+    - hash: 8c278e5ee
+      what: 'DEV-1510 Refactor 8c: canonical config YAML and config inspect source labels driven by one field table'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50629041430, on `180cb88dd6aa` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50629041430, on `180cb88dd6aa` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50629041430, on `180cb88dd6aa` before a clean rebase'
+- date: 2026-12-20T13:22:10.557750+00:00
+  author: automation
+  text: DEV-1510 is on main (`@localtaskrepo/lotar` at `8c278e5ee`, `step lotar` at `8c278e5ee`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 8c278e5eed32c5f7dcca7e9a39f8d61f5dfb0957
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90662ec09cbb075051e3c6a42eef2f46ad0b8e1ab150e018319d0ea5ffe9d5f1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac426c89e06cfde8a2b23e8a705073cc57f5531463e50c2c2a4e31c4a465073a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A687d7dabdcf1e54b33e68896a5a7952180fb045d6af1b20e62fb015905d4c01d
+releases:
+- 21
 description: |-
   The rest of step 8 (DEV-1211) of the refactor plan in `docs/research/architecture-review.md`. DEV-1211 put the layer merges on one rule table; writing config back and labelling its sources still list each field by hand.
 
@@ -191,5 +234,44 @@ history:
     new: '@merge'
   - field: tags
     old: backend, spare, review-passed
+    new: backend, spare
+- at: 2026-12-20T13:19:02.275141+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
+- at: 2026-12-20T13:22:09.624168+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T13:22:10.711339+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T13:22:11.428675+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-20T13:22:12.883857+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T13:22:17.828147+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T13:22:18.116549+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
     new: backend, spare
 fix_provider: claude

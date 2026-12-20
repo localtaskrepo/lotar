@@ -708,7 +708,7 @@ mod tests {
         assert_eq!(effective_logs_dir(tasks, Some("None")), None);
     }
 
-    /// DEV-901: a job whose host setup fails runs on the Mac, so its header drops the host and keeps the events.
+    /// DEV-901: a job whose host setup fails runs on this machine, so its header drops the host and keeps the events.
     #[test]
     fn update_header_changes_the_header_and_keeps_the_events() {
         let dir = tempdir().unwrap();

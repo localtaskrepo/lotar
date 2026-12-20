@@ -1,4 +1,4 @@
-//! Placing jobs on agent hosts and Mac slots, and waiting on hosts.
+//! Placing jobs on agent hosts and this machine's slots, and waiting on hosts.
 
 use super::*;
 use crate::services::launch_gate::JobKind;
@@ -132,7 +132,7 @@ pub(super) fn wait_for_host_hours(job_id: &str, tasks_dir: &std::path::Path, nam
 }
 
 /// The job's agent table with `agent` run over ssh on its host (DEV-911),
-/// with the profile's env but not the Mac's PATH and lotar paths.
+/// with the profile's env but not this machine's PATH and lotar paths.
 pub(super) fn host_agent_table(
     hosted: &hosted::Hosted,
     table: harnessmux::AgentTable,
@@ -204,7 +204,7 @@ pub(super) fn host_thread(session: &str, ssh: &crate::services::agent_hosts::Ssh
 }
 
 /// The end of a job on a host (DEV-901): a stopped job's thread stops there,
-/// and the commits come back to the Mac. A thread that waits for an answer
+/// and the commits come back to this machine. A thread that waits for an answer
 /// keeps its worktree there; a headless agent's (DEV-931) comes back whole.
 /// Commits that can't come back hand the ticket back with why.
 pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::Hosted, end: RunEnd, session: &str) -> RunEnd {
@@ -233,7 +233,7 @@ pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::
                 }
                 format!("It ran on {}; its commits, with what it left uncommitted there, are on this machine.", hosted.name)
             }
-            Err(err) => format!("It ran on {}; its commits didn't come back to the Mac: {err}. Its worktree stays there.", hosted.name),
+            Err(err) => format!("It ran on {}; its commits didn't come back to this machine: {err}. Its worktree stays there.", hosted.name),
         };
         return RunEnd::WaitingForAnswer(format!("{message}\n\n{note}"));
     }
@@ -246,7 +246,7 @@ pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::
                 }
                 format!("Its commits so far are on this machine; its worktree and lotar's MCP connection stay on {name} for the answer.")
             }
-            Err(err) => format!("Its commits didn't come back to the Mac: {err}. Its worktree stays on {name}."),
+            Err(err) => format!("Its commits didn't come back to this machine: {err}. Its worktree stays on {name}."),
         };
         wait_on_host(ticket_id, job_id, thread, hosted);
         return RunEnd::WaitingForAnswer(format!("{message}\n\nThe thread runs on {name}. {note}"));
@@ -288,7 +288,7 @@ pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::
             end
         }
         Err(err) => {
-            let message = format!("The commits of {ticket_id} on {} didn't come back to the Mac: {err}. Its worktree stays there.", hosted.name);
+            let message = format!("The commits of {ticket_id} on {} didn't come back to this machine: {err}. Its worktree stays there.", hosted.name);
             if good {
                 RunEnd::HandedBack(message)
             } else {
@@ -571,7 +571,7 @@ pub(super) fn claim_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_i
     // once it claims a slot here (DEV-1101); until then it counts nowhere.
     // The ledger is taken after the registry's lock is let go.
     let mut slots = crate::services::provider_gate::ProviderSlots::admit(tasks_dir, &providers);
-    let why = slots.wait_reason(&provider).or_else(|| AgentQueueService::mac_slot_wait_reason(tasks_dir, ticket_id, job_id, own, light).ok().flatten());
+    let why = slots.wait_reason(&provider).or_else(|| AgentQueueService::mac_slot_wait_reason(tasks_dir, ticket_id, job_id, &own, light).ok().flatten());
     if let Some(why) = why {
         return Some(format!("waits for a slot on this machine: {why}"));
     }
@@ -612,10 +612,10 @@ pub(super) fn wait_for_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticke
 /// the queue worker's rule, with the jobs that hold this process's slots.
 /// A `light` job passes the load supervisor (DEV-1266).
 pub(super) fn slot_wait_reason(registry: &JobRegistry, tasks_dir: &std::path::Path, ticket_id: &str, light: bool) -> LoTaRResult<Option<String>> {
-    crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(tasks_dir, ticket_id, slot_jobs(registry), light)
+    crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(tasks_dir, ticket_id, &slot_jobs(registry), light)
 }
 
-/// [`slot_wait_reason`], but a job the Mac has no slot for runs on its
+/// [`slot_wait_reason`], but a job this machine has no slot for runs on its
 /// profile's agent host when that has room (DEV-901): `None`, and the job
 /// holds a slot there. Else why it waits, with why not on the host.
 pub(super) fn host_or_wait(
@@ -632,7 +632,7 @@ pub(super) fn host_or_wait(
     Ok(host_or(tasks_dir, ticket_id, agent, job_id, reason))
 }
 
-/// The Mac can't take the job for `reason`: it runs on its profile's agent
+/// This machine can't take the job for `reason`: it runs on its profile's agent
 /// host when that has room, `None`, and holds a slot there; else `reason`,
 /// with why not on the host.
 pub(super) fn host_or(tasks_dir: &std::path::Path, ticket_id: &str, agent: Option<&str>, job_id: &str, reason: String) -> Option<String> {
@@ -665,7 +665,7 @@ pub(super) fn host_takes_held(tasks_dir: &std::path::Path, is_merge_job: bool, l
     !holds.is_empty() && holds.iter().all(|hold| hold.host_takes)
 }
 
-/// While the Mac is held (DEV-978) or the job's provider is full on it
+/// While this machine is held (DEV-978) or the job's provider is full on it
 /// (DEV-1101), the job runs on its profile's agent host when that has room:
 /// `true`, and the job holds a slot there.
 pub(super) fn host_while_held(tasks_dir: &std::path::Path, ticket_id: &str, agent: Option<&str>, job_id: &str) -> bool {
@@ -678,7 +678,7 @@ pub(super) fn host_while_held(tasks_dir: &std::path::Path, ticket_id: &str, agen
     }
 }
 
-/// Where a job of `agent` on the ticket may run now the Mac is full or
+/// Where a job of `agent` on the ticket may run now this machine is full or
 /// held (see [`crate::services::agent_hosts::place`]); `taken` holds the
 /// placements a queue pass made so far.
 pub(crate) fn place_on_host(

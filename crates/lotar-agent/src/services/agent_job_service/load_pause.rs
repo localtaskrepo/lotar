@@ -5,7 +5,6 @@
 //! job doesn't stall.
 
 use super::{JOB_REGISTRY, record_and_emit, should_stop_job, update_job};
-use crate::services::load_supervisor::Paused;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
@@ -32,6 +31,18 @@ pub fn paused_time(job_id: &str) -> Duration {
         .ok()
         .and_then(|times| times.get(job_id).map(|(total, since)| *total + since.map_or(Duration::ZERO, |since| since.elapsed())))
         .unwrap_or_default()
+}
+
+/// Why the load supervisor lists the job as paused; `None`: it runs. A build
+/// without feature `machine` has no supervisor and pauses no job.
+#[cfg(feature = "machine")]
+fn paused_why(job_id: &str) -> Option<String> {
+    crate::services::load_supervisor::paused().into_iter().find(|paused| paused.job_id == job_id).map(|paused| paused.why)
+}
+
+#[cfg(not(feature = "machine"))]
+fn paused_why(_job_id: &str) -> Option<String> {
+    None
 }
 
 /// Forget the paused time of a job that left the registry.
@@ -107,21 +118,20 @@ impl LoadPause {
             self.next_supervise = now + SUPERVISE_EVERY;
             crate::services::agent_queue_service::AgentQueueService::supervise_load(&self.tasks_dir);
         }
-        let wanted = crate::services::load_supervisor::paused().into_iter().find(|paused| paused.job_id == self.job_id);
-        match wanted {
-            Some(paused) => self.pause(&paused),
+        match paused_why(&self.job_id) {
+            Some(why) => self.pause(&why),
             None if self.stopped.is_some() => self.resume("as the load fell"),
             None => self.deferred = false,
         }
     }
 
     /// Stop the job's processes, also those started since the last look.
-    fn pause(&mut self, paused: &Paused) {
+    fn pause(&mut self, why: &str) {
         let Some(found) = job_processes(&self.job_id, &mut self.thread_since) else { return };
         if self.stopped.is_none() && found.check_lock {
             if !self.deferred {
                 self.deferred = true;
-                self.log(&format!("The load supervisor pauses the job once its check under the machine's check lock ends: {}", paused.why));
+                self.log(&format!("The load supervisor pauses the job once its check under the machine's check lock ends: {why}"));
             }
             return;
         }
@@ -133,7 +143,7 @@ impl LoadPause {
             None => {
                 self.stopped = Some((found.pids, Instant::now()));
                 note_paused(&self.job_id, true);
-                self.log(&format!("Paused by the load supervisor: {}", paused.why));
+                self.log(&format!("Paused by the load supervisor: {why}"));
             }
         }
     }
@@ -359,6 +369,7 @@ fn processes_of(mut roots: Vec<u32>, worktree: Option<JobWorktree<'_>>) -> Optio
 mod tests {
     use super::*;
 
+    #[cfg(feature = "machine")]
     fn state(pid: u32) -> String {
         let out = std::process::Command::new("ps").args(["-o", "stat=", "-p", &pid.to_string()]).output().expect("ps runs");
         String::from_utf8_lossy(&out.stdout).trim().to_string()
@@ -368,6 +379,7 @@ mod tests {
     /// working in its worktree, and they continue and finish once it no
     /// longer does.
     #[test]
+    #[cfg(feature = "machine")]
     fn a_paused_job_stops_and_resumes_its_processes() {
         let dir = tempfile::tempdir().unwrap();
         let queue = dir.path().join("queue");
@@ -433,6 +445,7 @@ mod tests {
     /// started with or after the job: the owner's shell from before it runs
     /// on, also what it starts while the job runs.
     #[test]
+    #[cfg(feature = "machine")]
     fn a_pause_leaves_the_owners_processes_in_the_worktree_running() {
         let dir = tempfile::tempdir().unwrap();
         let queue = dir.path().join("queue");
@@ -494,6 +507,7 @@ mod tests {
     /// `started_at`, and leaves the owner's shell from before the thread's
     /// first job running.
     #[test]
+    #[cfg(feature = "machine")]
     fn a_pause_of_a_taken_over_thread_stops_its_agent() {
         let dir = tempfile::tempdir().unwrap();
         // SAFETY: nextest runs each test in its own process; the state stays in the temp dir.

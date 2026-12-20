@@ -174,6 +174,8 @@ fn agent_job_states(tasks_dir: &Path) -> Vec<(String, AgentJobState)> {
         }
         running.insert(job.id, job.ticket_id);
     }
+    // Only the load supervisor of feature `machine` pauses running jobs.
+    #[cfg(feature = "machine")]
     for paused in crate::services::load_supervisor::paused() {
         if let Some(ticket) = running.get(&paused.job_id) {
             states.push((ticket.clone(), AgentJobState::Paused));

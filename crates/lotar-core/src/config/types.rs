@@ -452,7 +452,7 @@ pub struct AgentProfileDetail {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub instructions: Option<AgentInstructionsConfig>,
     /// A host of `agent.hosts` (DEV-901) the profile's jobs may run on when
-    /// the Mac has no free slot. Only T3 profiles; never command or merge.
+    /// this machine has no free slot. Only T3 profiles; never command or merge.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub host: Option<String>,
     /// The keys the config file writes (DEV-1369).
@@ -1169,7 +1169,7 @@ const fn default_provider_health_hold() -> u64 {
 
 /// A second machine agent jobs run on over ssh (DEV-901): `agent.hosts.<name>`
 /// in the user's home config. A profile with `host: <name>` runs its jobs
-/// there when the Mac has no free slot.
+/// there when this machine has no free slot.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AgentHostConfig {
     /// The ssh destination, such as `dyson` or `user@host`.
@@ -1182,7 +1182,7 @@ pub struct AgentHostConfig {
     /// When jobs may run there, `HH:MM-HH:MM` in `timezone`. Unset: always.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub hours: Option<String>,
-    /// An IANA time zone such as `America/Los_Angeles`. Unset: the Mac's.
+    /// An IANA time zone such as `America/Los_Angeles`. Unset: this machine's.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub timezone: Option<String>,
     /// A shell command that wakes the host, run at most once per 10 minutes
@@ -1287,7 +1287,7 @@ pub fn validate_agent_hosts(hosts: &BTreeMap<String, AgentHostConfig>, profiles:
             return Err(field(format!("'{host}' is not in agent.hosts")));
         }
         if profile.eq_ignore_ascii_case("merge") {
-            return Err(field("a merge job runs on the Mac".into()));
+            return Err(field("a merge job runs on this machine".into()));
         }
         if !matches!(detail.runner.parse(), Ok(AgentRunnerKind::T3 | AgentRunnerKind::Claude | AgentRunnerKind::Codex)) {
             return Err(field(format!("only t3, claude and codex profiles run on a host, this one runs {}", detail.runner.trim())));

@@ -6,9 +6,7 @@ use crate::config::manager::ConfigManager;
 use crate::config::types::AgentUsageFallback;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_job_service::{AgentJobService, QueueRoute};
-use crate::services::disk_gate::DiskHold;
 use crate::services::launch_gate::{Hold, JobKind};
-use crate::services::memory_gate::MemoryHold;
 use crate::services::provider_gate::ProviderSlots;
 use crate::utils::time::{self, Rfc3339};
 use fs2::FileExt;
@@ -1016,7 +1014,7 @@ impl AgentQueueService {
         if let Some(at) = pending.iter().map(AgentQueueEntry::waiting_until).collect::<Option<Vec<_>>>().and_then(|times| times.into_iter().min()) {
             return (WorkerState::Active, Some(format!("waiting for a provider's usage limit to reset; the next job runs at {at}")));
         }
-        let reason = job_slots(tasks_dir, pending, AgentJobService::folder_active_jobs(tasks_dir))
+        let reason = job_slots(tasks_dir, pending, &AgentJobService::folder_active_jobs(tasks_dir))
             .ok()
             .and_then(|slots| pending.iter().find_map(|entry| slots.wait_reason(entry_project(entry).as_deref(), false)))
             .unwrap_or_else(|| "waiting for the running jobs of their tickets to end".to_string());
@@ -1053,7 +1051,9 @@ impl AgentQueueService {
     pub fn overview(tasks_dir: &Path) -> LoTaRResult<QueueOverview> {
         let mut overview = Self::overview_with(tasks_dir, AgentJobService::queue_stats(), true)?;
         overview.machine = Some(MachineState {
+            #[cfg(feature = "machine")]
             load_allowance: crate::services::load_supervisor::current(),
+            #[cfg(feature = "machine")]
             load_paused: crate::services::load_supervisor::paused(),
             check_lock: AgentJobService::check_lock_holder(),
         });
@@ -1075,10 +1075,17 @@ impl AgentQueueService {
         let pending = Self::list_pending(tasks_dir)?;
         let parked = Self::list_parked(tasks_dir)?;
         let taken = read_state(tasks_dir).map(|state| state.taken).unwrap_or_default();
-        // Only the gates this build starts jobs by show holds (DEV-1499).
-        let memory = if cfg!(feature = "machine") { crate::services::memory_gate::status(tasks_dir) } else { Default::default() };
-        let disk = if cfg!(feature = "machine") { crate::services::disk_gate::status(tasks_dir) } else { None };
+        // One reading of the memory and disk gates gives the holds and the
+        // overview's fields, so they agree (DEV-681, DEV-1514); only the
+        // gates of this build show holds (DEV-1499).
+        #[cfg(feature = "machine")]
+        let memory = crate::services::memory_gate::status(tasks_dir);
+        #[cfg(feature = "machine")]
+        let disk = crate::services::disk_gate::status(tasks_dir);
+        #[cfg(feature = "machine")]
         let holds = gate_holds(&memory, disk.as_ref());
+        #[cfg(not(feature = "machine"))]
+        let holds: Vec<Hold> = Vec::new();
         let pauses = Self::pauses(tasks_dir);
         let (state, reason) = Self::worker_state(tasks_dir, &pending, &holds);
         let waits_for = entries_waits(tasks_dir, state, &pending, &taken, &pauses, &holds, check_hosts);
@@ -1100,7 +1107,9 @@ impl AgentQueueService {
                 })
                 .collect(),
             parked,
+            #[cfg(feature = "machine")]
             memory,
+            #[cfg(feature = "machine")]
             disk,
             pauses: one_hold_per_provider(pauses),
             machine: None,
@@ -1113,7 +1122,7 @@ impl AgentQueueService {
     /// start. `own_jobs` are this process's jobs (ticket, job id); the
     /// records of the other processes are added (DEV-630). A `light` job's
     /// passes the load supervisor (DEV-1266).
-    pub fn slot_wait_reason(tasks_dir: &Path, ticket_id: &str, own_jobs: Vec<(String, String)>, light: bool) -> LoTaRResult<Option<String>> {
+    pub fn slot_wait_reason(tasks_dir: &Path, ticket_id: &str, own_jobs: &[(String, String)], light: bool) -> LoTaRResult<Option<String>> {
         let project = ticket_project(ticket_id);
         let slots = job_slots_for(tasks_dir, project.iter().cloned(), own_jobs, None)?;
         Ok(slots.wait_reason(project.as_deref(), light))
@@ -1123,12 +1132,12 @@ impl AgentQueueService {
     /// (DEV-1241): a running job's loop calls it, so jobs pause and resume
     /// while nothing waits in the queue.
     pub fn supervise_load(tasks_dir: &Path) {
-        let _ = job_slots_for(tasks_dir, std::iter::empty(), Vec::new(), None);
+        let _ = job_slots_for(tasks_dir, std::iter::empty(), &[], None);
     }
 
     /// Why a job that already holds its record waits for a slot on the Mac:
     /// a job its agent host couldn't take (DEV-901), itself not counted.
-    pub fn mac_slot_wait_reason(tasks_dir: &Path, ticket_id: &str, job_id: &str, own_jobs: Vec<(String, String)>, light: bool) -> LoTaRResult<Option<String>> {
+    pub fn mac_slot_wait_reason(tasks_dir: &Path, ticket_id: &str, job_id: &str, own_jobs: &[(String, String)], light: bool) -> LoTaRResult<Option<String>> {
         let project = ticket_project(ticket_id);
         let slots = job_slots_for(tasks_dir, project.iter().cloned(), own_jobs, Some(job_id))?;
         Ok(slots.wait_reason(project.as_deref(), light))
@@ -1365,7 +1374,10 @@ impl AgentQueueService {
         let (pending, taken, parked, saved) = read_queue(tasks_dir)?.map(|state| (state.pending, state.taken, state.parked, state.pauses)).unwrap_or_default();
         let holds: Vec<(bool, QueuePause)> =
             saved.into_iter().chain(crate::services::provider_gate::usage_holds(tasks_dir)).map(|pause| (pause.expired(), pause)).collect();
+        #[cfg(feature = "machine")]
         let memory = crate::services::memory_gate::observe(tasks_dir);
+        #[cfg(not(feature = "machine"))]
+        let memory = ();
         serde_json::to_vec(&(pending, taken, parked, holds, memory)).map_err(|err| LoTaRError::SerializationError(err.to_string()))
     }
 
@@ -1702,9 +1714,11 @@ pub struct QueueOverview {
     /// The waiting entries in start order (DEV-786), each with what it waits for.
     pub pending: Vec<QueuedEntry>,
     pub parked: Vec<ParkedEntry>,
+    #[cfg(feature = "machine")]
     pub memory: crate::services::memory_gate::GateStatus,
     /// Why new jobs in job worktrees wait for disk space (DEV-837).
-    pub disk: Option<DiskHold>,
+    #[cfg(feature = "machine")]
+    pub disk: Option<crate::services::disk_gate::DiskHold>,
     pub pauses: Vec<QueuePause>,
     /// What holds this machine's jobs back besides the folder's queue (DEV-1326):
     /// read only for the server's own folder.
@@ -1713,7 +1727,9 @@ pub struct QueueOverview {
 
 /// The load supervisor and the check lock, which every folder on this machine shares (DEV-1326).
 pub struct MachineState {
+    #[cfg(feature = "machine")]
     pub load_allowance: Option<crate::services::load_supervisor::Allowance>,
+    #[cfg(feature = "machine")]
     pub load_paused: Vec<crate::services::load_supervisor::Paused>,
     pub check_lock: Option<crate::api_types::AgentCheckLock>,
 }
@@ -1759,17 +1775,17 @@ fn planned_runs(tasks_dir: &Path, pending: &[AgentQueueEntry]) -> Vec<Option<(St
 
 impl QueueOverview {
     pub fn to_api(&self) -> AgentQueueOverview {
-        AgentQueueOverview {
+        let api = AgentQueueOverview {
             worker_state: self.state.as_str().to_string(),
             reason: self.reason.clone(),
             pending: self.pending.iter().map(QueuedEntry::to_api).collect(),
             provider_holds: self.pauses.iter().filter_map(QueuePause::provider_hold).collect(),
-            memory_hold: self.memory.hold.as_ref().map(MemoryHold::to_api),
-            memory_error: self.memory.error.clone(),
-            disk_hold: self.disk.as_ref().map(DiskHold::to_api),
+            memory_hold: None,
+            memory_error: None,
+            disk_hold: None,
             pauses: self.pauses.iter().map(QueuePause::to_api).collect(),
-            load_paused: self.machine.iter().flat_map(|machine| machine.load_paused.iter().map(crate::services::load_supervisor::Paused::to_api)).collect(),
-            load_allowance: self.machine.as_ref().and_then(|machine| machine.load_allowance.as_ref().map(crate::services::load_supervisor::Allowance::to_api)),
+            load_paused: Vec::new(),
+            load_allowance: None,
             check_lock: self.machine.as_ref().and_then(|machine| machine.check_lock.clone()),
             waiting_for_prerequisites: self
                 .parked
@@ -1782,7 +1798,23 @@ impl QueueOverview {
                     status: parked.status.clone(),
                 })
                 .collect(),
+        };
+        #[cfg(feature = "machine")]
+        let api = self.with_machine(api);
+        api
+    }
+
+    /// The memory and disk gates and the load supervisor, which come with feature `machine`.
+    #[cfg(feature = "machine")]
+    fn with_machine(&self, mut api: AgentQueueOverview) -> AgentQueueOverview {
+        api.memory_hold = self.memory.hold.as_ref().map(crate::services::memory_gate::MemoryHold::to_api);
+        api.memory_error = self.memory.error.clone();
+        api.disk_hold = self.disk.as_ref().map(crate::services::disk_gate::DiskHold::to_api);
+        if let Some(machine) = &self.machine {
+            api.load_paused = machine.load_paused.iter().map(crate::services::load_supervisor::Paused::to_api).collect();
+            api.load_allowance = machine.load_allowance.as_ref().map(crate::services::load_supervisor::Allowance::to_api);
         }
+        api
     }
 }
 
@@ -1813,7 +1845,7 @@ fn entries_waits(
     let mut running: HashMap<String, String> = own.iter().cloned().collect();
     running.extend(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| (job.ticket_id, job.job_id)));
     let mut provider_slots = crate::services::provider_gate::ProviderSlots::read(tasks_dir, &AgentJobService::active_job_providers());
-    let mut slots = job_slots(tasks_dir, pending, own).ok();
+    let mut slots = job_slots(tasks_dir, pending, &own).ok();
     // What a merge entry waits for at the machine's check lock (DEV-1076),
     // read once; a merge that starts before it takes the lock first.
     let mut merge_waits: Option<Option<String>> = None;
@@ -2336,7 +2368,9 @@ fn same_entry(a: &AgentQueueEntry, b: &AgentQueueEntry) -> bool {
 
 /// The launch gates' holds, in gate order, from the one reading of the
 /// memory and disk gates the overview shows beside them (DEV-681, DEV-1514).
-fn gate_holds(memory: &crate::services::memory_gate::GateStatus, disk: Option<&DiskHold>) -> Vec<Hold> {
+#[cfg(feature = "machine")]
+fn gate_holds(memory: &crate::services::memory_gate::GateStatus, disk: Option<&crate::services::disk_gate::DiskHold>) -> Vec<Hold> {
+    use crate::services::{disk_gate::DiskHold, memory_gate::MemoryHold};
     memory.hold.iter().map(MemoryHold::launch_hold).chain(disk.map(DiskHold::launch_hold)).collect()
 }
 
@@ -2609,7 +2643,7 @@ fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQ
     // entries that still wait for their provider's slot (DEV-1243).
     provider_slots.drop_claims(tasks_dir);
     with_locked_queue(tasks_dir, |state| {
-        let mut slots = match job_slots(tasks_dir, &state.pending, own_jobs.clone()) {
+        let mut slots = match job_slots(tasks_dir, &state.pending, &own_jobs) {
             Ok(slots) => slots,
             Err(err) => {
                 entries = Err(err);
@@ -2846,9 +2880,11 @@ struct JobSlots {
     /// The entries a listing placed on each agent host.
     hosts: HashMap<String, usize>,
     /// How many jobs the load supervisor lets this machine run now (DEV-1233).
+    #[cfg(feature = "machine")]
     supervised: Option<crate::services::load_supervisor::Allowance>,
     /// The jobs every tasks folder runs on this machine, which the allowance
     /// counts (DEV-1242): all but `light` ones (DEV-1269).
+    #[cfg(feature = "machine")]
     mac_running: usize,
 }
 
@@ -2863,7 +2899,10 @@ impl JobSlots {
         }
         self.total.running += 1;
         // The allowance doesn't count a `light` job (DEV-1269).
-        self.mac_running += usize::from(!light);
+        #[cfg(feature = "machine")]
+        {
+            self.mac_running += usize::from(!light);
+        }
         if let Some(slot) = project.and_then(|project| self.projects.get_mut(&project)) {
             slot.running += 1;
         }
@@ -2891,19 +2930,8 @@ impl JobSlots {
         {
             return Some(format!("waiting for a free slot ({running} of the global agent.worktree.max_parallel_jobs {max} running)"));
         }
-        let supervised = self.supervised.as_ref().filter(|_| !light);
-        if let Some(allowance) = supervised.filter(|allowance| !allowance.paused.is_empty()) {
-            return Some(format!(
-                "waiting for a free slot ({} running, {} paused by the load supervisor resume first)",
-                self.mac_running,
-                allowance.paused.len()
-            ));
-        }
-        if let Some(allowance) = supervised.filter(|allowance| self.mac_running >= allowance.jobs) {
-            return Some(format!(
-                "waiting for a free slot ({} running, the load supervisor allows {} now: {})",
-                self.mac_running, allowance.jobs, allowance.why
-            ));
+        if let Some(reason) = self.supervised_wait(light) {
+            return Some(reason);
         }
         let project = project?;
         match self.projects.get(project) {
@@ -2913,9 +2941,31 @@ impl JobSlots {
             _ => None,
         }
     }
+
+    /// Why the load supervisor holds a job back (DEV-1233).
+    #[cfg(feature = "machine")]
+    fn supervised_wait(&self, light: bool) -> Option<String> {
+        let supervised = self.supervised.as_ref().filter(|_| !light);
+        if let Some(allowance) = supervised.filter(|allowance| !allowance.paused.is_empty()) {
+            return Some(format!(
+                "waiting for a free slot ({} running, {} paused by the load supervisor resume first)",
+                self.mac_running,
+                allowance.paused.len()
+            ));
+        }
+        supervised.filter(|allowance| self.mac_running >= allowance.jobs).map(|allowance| {
+            format!("waiting for a free slot ({} running, the load supervisor allows {} now: {})", self.mac_running, allowance.jobs, allowance.why)
+        })
+    }
+
+    /// A build without feature `machine` has no load supervisor.
+    #[cfg(not(feature = "machine"))]
+    fn supervised_wait(&self, _light: bool) -> Option<String> {
+        None
+    }
 }
 
-fn job_slots(tasks_dir: &Path, entries: &[AgentQueueEntry], own_jobs: Vec<(String, String)>) -> LoTaRResult<JobSlots> {
+fn job_slots(tasks_dir: &Path, entries: &[AgentQueueEntry], own_jobs: &[(String, String)]) -> LoTaRResult<JobSlots> {
     job_slots_for(tasks_dir, entries.iter().filter_map(entry_project), own_jobs, None)
 }
 
@@ -2923,7 +2973,7 @@ fn job_slots(tasks_dir: &Path, entries: &[AgentQueueEntry], own_jobs: Vec<(Strin
 /// process's own, also before they record themselves, and the records of
 /// `lotar serve`, `agent run --wait` and taken-over jobs. A job back from
 /// its agent host holds none until it claims one (DEV-978).
-fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_jobs: Vec<(String, String)>, except: Option<&str>) -> LoTaRResult<JobSlots> {
+fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_jobs: &[(String, String)], except: Option<&str>) -> LoTaRResult<JobSlots> {
     let mut jobs: HashSet<(String, String)> = own_jobs.iter().cloned().collect();
     // A `lotar serve` instance's folders share its folder's global limit (DEV-1145).
     let folders = crate::services::instance::worker_folders(tasks_dir);
@@ -2934,10 +2984,36 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
     jobs.retain(|(_, job)| !crate::services::agent_hosts::on_host(job, &others) && !waiting.contains(job) && Some(job.as_str()) != except);
     let global = ConfigManager::new_manager_with_tasks_dir_readonly(&folders[0]).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
     let total = Slot { running: jobs.len(), limit: global.get_resolved_config().agent_worktree.max_parallel_jobs };
-    // The load is the whole Mac's: the allowance counts every folder's jobs (DEV-1242).
+    #[cfg(feature = "machine")]
+    let (supervised, mac_running) = supervised_slots(tasks_dir, own_jobs, except);
+    let mut slots = HashMap::new();
+    for project in projects {
+        if slots.contains_key(&project) {
+            continue;
+        }
+        let config = crate::config::resolution::config_for_project(tasks_dir, Some(&project)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
+        let running = jobs.iter().filter(|(ticket, _)| ticket_project(ticket).as_deref() == Some(project.as_str())).count();
+        slots.insert(project, Slot { running, limit: config.agent_worktree.max_parallel_jobs });
+    }
+    Ok(JobSlots {
+        total,
+        projects: slots,
+        hosts: HashMap::new(),
+        #[cfg(feature = "machine")]
+        supervised,
+        #[cfg(feature = "machine")]
+        mac_running,
+    })
+}
+
+/// The load supervisor's allowance and the jobs it counts as running. The
+/// load is the whole machine's: the allowance counts every folder's jobs
+/// (DEV-1242), but not those on agent hosts or `except`.
+#[cfg(feature = "machine")]
+fn supervised_slots(tasks_dir: &Path, own_jobs: &[(String, String)], except: Option<&str>) -> (Option<crate::services::load_supervisor::Allowance>, usize) {
     let (mac_dirs, mac_others): (Vec<_>, Vec<_>) = crate::services::agent_active_jobs::list_all().into_iter().unzip();
     let mac_waiting = crate::services::agent_active_jobs::mac_waiting_all();
-    let mut mac_jobs: HashSet<String> = own_jobs.into_iter().map(|(_, job)| job).chain(mac_others.iter().map(|job| job.job_id.clone())).collect();
+    let mut mac_jobs: HashSet<String> = own_jobs.iter().map(|(_, job)| job.clone()).chain(mac_others.iter().map(|job| job.job_id.clone())).collect();
     mac_jobs.retain(|job| !crate::services::agent_hosts::on_host(job, &mac_others) && !mac_waiting.contains(job) && Some(job.as_str()) != except);
     let records: Vec<_> = mac_others
         .iter()
@@ -2959,17 +3035,7 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
         })
         .collect();
     let supervised = crate::services::load_supervisor::allowance(tasks_dir, mac_jobs.len(), &records);
-    let mac_running = crate::services::load_supervisor::counted(mac_jobs.len(), &records);
-    let mut slots = HashMap::new();
-    for project in projects {
-        if slots.contains_key(&project) {
-            continue;
-        }
-        let config = crate::config::resolution::config_for_project(tasks_dir, Some(&project)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
-        let running = jobs.iter().filter(|(ticket, _)| ticket_project(ticket).as_deref() == Some(project.as_str())).count();
-        slots.insert(project, Slot { running, limit: config.agent_worktree.max_parallel_jobs });
-    }
-    Ok(JobSlots { total, projects: slots, hosts: HashMap::new(), supervised, mac_running })
+    (supervised, crate::services::load_supervisor::counted(mac_jobs.len(), &records))
 }
 
 /// `open` and the gate's usage holds. A saved usage hold on the same
@@ -3592,7 +3658,11 @@ pub(crate) fn queue_hash(tasks_dir: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::services::memory_gate::Gate;
+    #[cfg(feature = "machine")]
+    use crate::services::{
+        disk_gate::DiskHold,
+        memory_gate::{Gate, MemoryHold},
+    };
     use std::env;
     use tempfile::tempdir;
 
@@ -3738,12 +3808,6 @@ mod tests {
                 LineFolder(std::path::PathBuf::from(format!("/tmp/lotar-check-lock-{port}"))),
             ),
         )
-    }
-
-    /// Without feature `machine` merges take no check lock: no port, nothing to hold.
-    #[cfg(not(feature = "machine"))]
-    fn own_check_lock() -> (u16, ()) {
-        (0, ())
     }
 
     /// A test check lock's line folder, removed when the test ends.
@@ -3968,6 +4032,7 @@ mod tests {
     /// DEV-837: while the disk gate holds, only merge entries start: a
     /// merge frees its ticket's worktree.
     #[test]
+    #[cfg(feature = "machine")]
     fn under_the_disk_floor_only_merge_entries_start() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -3995,6 +4060,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "machine")]
     fn while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -4016,6 +4082,7 @@ mod tests {
     /// this machine and keeps the others queued, each saying it waits for CPU;
     /// a memory hold keeps them all.
     #[test]
+    #[cfg(feature = "machine")]
     fn a_cpu_hold_starts_light_entries_and_holds_the_others() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -4042,6 +4109,7 @@ mod tests {
     /// entry stays queued, and the listing says what each waits for. While
     /// the disk is held, every non-merge entry stays queued.
     #[test]
+    #[cfg(feature = "machine")]
     fn while_the_mac_is_held_entries_with_a_host_go_there_and_others_wait() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -4099,6 +4167,7 @@ mod tests {
     /// DEV-978 review: a placement counts once on its host, so a host with
     /// two free slots takes two held entries in the same round.
     #[test]
+    #[cfg(feature = "machine")]
     fn a_held_round_fills_every_free_host_slot() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -4130,11 +4199,13 @@ mod tests {
     }
 
     /// A memory hold, as the queue worker reads it.
+    #[cfg(feature = "machine")]
     fn memory_hold() -> MemoryHold {
         MemoryHold { reason: "swap 9.5 of 10.0 GB used".into(), since: "2026-12-01T19:35:00Z".parse().unwrap(), gate: Gate::Memory }
     }
 
     /// A disk hold, as the launch gates give it (DEV-1212).
+    #[cfg(feature = "machine")]
     fn disk_hold() -> Hold {
         DiskHold { reason: "41.5 GB free, under the floor of 60 GB".into(), since: "2026-12-01T19:35:00Z".parse().unwrap() }.launch_hold()
     }
@@ -4142,6 +4213,7 @@ mod tests {
     /// The overview's reason and its `memory`/`disk` holds come from one
     /// reading: the gate holds are built from it, memory first (DEV-1514).
     #[test]
+    #[cfg(feature = "machine")]
     fn the_gate_holds_come_from_the_reading_the_overview_shows() {
         let disk = DiskHold { reason: "41.5 GB free, under the floor of 60 GB".into(), since: "2026-12-01T19:35:00Z".parse().unwrap() };
         let memory = crate::services::memory_gate::GateStatus { hold: Some(memory_hold()), error: None };
@@ -6041,17 +6113,18 @@ agents:
         assert_eq!(pending_count(&tasks_dir).unwrap(), 2);
 
         let running: Vec<_> = drained.iter().enumerate().map(|(idx, ticket)| (ticket.clone(), format!("job-{idx}"))).collect();
-        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLC-1", running.clone(), false).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLC-1", &running, false).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (3 of the global agent.worktree.max_parallel_jobs 3 running)"));
-        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLA-2", running[..1].to_vec(), false).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLA-2", &running[..1], false).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 of GLA's agent.worktree.max_parallel_jobs 1 running)"));
-        assert_eq!(AgentQueueService::slot_wait_reason(&tasks_dir, "GLB-3", running[..1].to_vec(), false).unwrap(), None);
+        assert_eq!(AgentQueueService::slot_wait_reason(&tasks_dir, "GLB-3", &running[..1], false).unwrap(), None);
     }
 
     /// DEV-1233: after the restart of 2026-12-08 the worker started 9 queued
     /// jobs within 30 s on a 5-minute load that still read low. The load
     /// supervisor lets one start, then one more each minute.
     #[test]
+    #[cfg(feature = "machine")]
     fn a_burst_after_a_restart_starts_one_job_not_the_queue() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -6074,7 +6147,7 @@ agents:
         assert_eq!(drained.len(), 1, "one job starts, not nine");
         assert_eq!(pending_count(&tasks_dir).unwrap(), 8);
         let running = vec![(drained[0].ticket_id.clone(), "job-1".to_string())];
-        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "BST-2", running, false).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "BST-2", &running, false).unwrap();
         assert_eq!(
             reason.as_deref(),
             Some(
@@ -6087,6 +6160,7 @@ agents:
     /// its own, so 7 workers added 7 jobs a minute. Two folders' queues share
     /// one allowance, and it counts both folders' jobs.
     #[test]
+    #[cfg(feature = "machine")]
     fn two_folders_queues_share_one_allowance() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -6131,7 +6205,7 @@ agents:
 
         assert!(dequeue_startable(&second, &[]).unwrap().is_empty(), "the second folder's queue waits for the same allowance");
         assert_eq!(pending_count(&second).unwrap(), 1);
-        let reason = AgentQueueService::slot_wait_reason(&second, "SHA-2", Vec::new(), false).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&second, "SHA-2", &[], false).unwrap();
         assert_eq!(
             reason.as_deref(),
             Some(
@@ -6152,6 +6226,7 @@ agents:
     /// record, and both started one. The lock is the Mac's: the second
     /// folder's check waits for the first job's record and takes none.
     #[test]
+    #[cfg(feature = "machine")]
     fn two_folders_racing_start_only_the_allowed_job() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -6217,6 +6292,7 @@ agents:
     /// folder's profiles. A job of another folder whose profile is light
     /// only there counts as light: the allowance doesn't count it.
     #[test]
+    #[cfg(feature = "machine")]
     fn another_folders_job_is_light_by_its_folders_profiles() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -6253,7 +6329,7 @@ agents:
         };
         crate::services::agent_active_jobs::register(&light, &job);
 
-        let slots = job_slots_for(&own, std::iter::empty(), Vec::new(), None).unwrap();
+        let slots = job_slots_for(&own, std::iter::empty(), &[], None).unwrap();
         assert_eq!(slots.mac_running, 0, "the other folder's light job doesn't count");
     }
 
@@ -6374,6 +6450,7 @@ agents:
     /// DEV-1241: while the load supervisor keeps a job paused, no queued job
     /// starts: the paused ones resume first.
     #[test]
+    #[cfg(feature = "machine")]
     fn no_job_starts_while_the_load_supervisor_keeps_one_paused() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -6389,7 +6466,7 @@ agents:
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, state.to_string()).unwrap();
         let running = vec![("PSD-1".to_string(), "job-1".to_string())];
-        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "PSD-2", running, false).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "PSD-2", &running, false).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 running, 1 paused by the load supervisor resume first)"));
     }
 
@@ -6407,12 +6484,12 @@ agents:
         std::fs::write(first.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 1\n").unwrap();
         std::fs::write(second.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 5\n").unwrap();
         let running = vec![("ONE-1".to_string(), "job-one".to_string())];
-        assert_eq!(AgentQueueService::slot_wait_reason(&second, "TWO-1", running.clone(), false).unwrap(), None, "unserved, each folder has its own limit");
+        assert_eq!(AgentQueueService::slot_wait_reason(&second, "TWO-1", &running, false).unwrap(), None, "unserved, each folder has its own limit");
 
         crate::services::instance::record_instance(&[first.clone(), second.clone()], None).unwrap();
         let folders = crate::services::instance::worker_folders(&second);
         assert_eq!(folders, [canonical_tasks_dir(&first), canonical_tasks_dir(&second)]);
-        let reason = AgentQueueService::slot_wait_reason(&second, "TWO-1", running, false).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&second, "TWO-1", &running, false).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 of the global agent.worktree.max_parallel_jobs 1 running)"));
 
         // The instance's worker holds its folder's lock: no worker starts for the other folder.
@@ -6469,6 +6546,7 @@ agents:
 
     #[cfg(unix)]
     #[test]
+    #[cfg(feature = "machine")]
     fn only_dispatch_wakes_an_unreachable_agent_host() {
         use crate::config::types::AgentHostConfig;
         use crate::services::agent_hosts::{Probe, fake_host, fake_probe};
@@ -6525,6 +6603,7 @@ agents:
     /// DEV-771: each waiting entry says what it waits for, in the order the
     /// worker's round checks it.
     #[test]
+    #[cfg(feature = "machine")]
     fn each_waiting_entry_says_what_it_waits_for() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());

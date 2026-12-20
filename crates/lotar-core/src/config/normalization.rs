@@ -725,7 +725,7 @@ mod agent_hosts_tests {
         );
         assert_eq!(
             check(&format!("{HOSTS}agents:\n  merge:\n    runner: t3\n    host: dyson\n")),
-            Err("agents.merge.host: a merge job runs on the Mac".to_string())
+            Err("agents.merge.host: a merge job runs on this machine".to_string())
         );
     }
 
