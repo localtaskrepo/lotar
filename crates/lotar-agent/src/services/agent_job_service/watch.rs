@@ -6,7 +6,7 @@
 //! `max_runtime_minutes`, not counting paused time or a waiting question, fails too (DEV-1207).
 
 use super::{JOB_REGISTRY, record_and_emit, ticket_state, update_job};
-use crate::services::sprint_metrics::determine_done_statuses_from_config;
+use crate::services::completion::effective_done_statuses;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -65,7 +65,7 @@ impl JobWatch {
         let done_statuses = if is_merge_job {
             HashSet::new()
         } else {
-            crate::config::resolution::config_for_project(tasks_dir, prefix).map(|config| determine_done_statuses_from_config(&config)).unwrap_or_default()
+            crate::config::resolution::config_for_project(tasks_dir, prefix).map(|config| effective_done_statuses(&config)).unwrap_or_default()
         };
         let status_at_start = ticket_state(tasks_dir, ticket_id).map(|(status, _)| status.to_ascii_lowercase());
         let grace = crate::services::agent_env::millis(TEST_GRACE_VAR, MOVED_ON_GRACE);
@@ -203,7 +203,7 @@ impl JobWatch {
 
 /// Not an agent profile (`@fix`) and not an agent's name (`claude`).
 fn is_person(assignee: &str) -> bool {
-    !assignee.starts_with('@') && !crate::config::operations::AGENT_RUNNERS.iter().any(|runner| runner.eq_ignore_ascii_case(assignee))
+    !assignee.starts_with('@') && !crate::config::types::AgentRunnerKind::NAMES.iter().any(|runner| runner.eq_ignore_ascii_case(assignee))
 }
 
 #[cfg(test)]

@@ -42,10 +42,10 @@ pub fn load_global_config(tasks_dir: Option<&Path>) -> Result<GlobalConfig, Conf
 /// presence for the home layer.
 pub fn home_config_honored() -> bool {
     let ignore = std::env::var("LOTAR_IGNORE_HOME_CONFIG").unwrap_or_default();
-    if ignore == "1" || std::env::var("LOTAR_TEST_MODE").is_ok_and(|v| v == "1") {
+    if ignore == "1" || crate::env::is_one(crate::env::TEST_MODE) {
         return false;
     }
-    ignore == "0" || !(std::env::var_os("NEXTEST").is_some() || std::env::var_os("RUST_TEST_THREADS").is_some())
+    ignore == "0" || !(std::env::var_os("NEXTEST").is_some() || crate::env::test_mode())
 }
 
 /// Load home configuration from ~/.lotar
@@ -53,8 +53,7 @@ pub fn load_home_config() -> Result<GlobalConfig, ConfigError> {
     if !home_config_honored() {
         return Err(ConfigError::FileNotFound("Home config ignored in test mode".to_string()));
     }
-    let home_dir = dirs::home_dir().ok_or(ConfigError::IoError("Home directory not found".to_string()))?;
-    let path = home_dir.join(".lotar");
+    let path = crate::utils::paths::home_config_path().ok_or(ConfigError::IoError("Home directory not found".to_string()))?;
     warn_insecure_home_config_permissions(&path);
     let mut loaded = load_config_file(&path);
     match &loaded {
@@ -74,7 +73,7 @@ pub fn load_home_config() -> Result<GlobalConfig, ConfigError> {
 /// is skipped as a whole, its agent profiles too: say so once per run.
 fn warn_ignored_home_config(path: &Path, detail: &str) {
     static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    if WARNED.set(()).is_err() || std::env::var("LOTAR_TEST_SILENT").unwrap_or_default() == "1" {
+    if WARNED.set(()).is_err() || crate::env::test_silent() {
         return;
     }
     let renderer = crate::output::OutputRenderer::new(crate::output::OutputFormat::Text, crate::output::LogLevel::Warn);
@@ -88,10 +87,7 @@ pub fn load_home_config_with_override(home_config_path: Option<&Path>) -> Result
     }
     let path = match home_config_path {
         Some(override_path) => override_path.to_path_buf(),
-        None => {
-            let home_dir = dirs::home_dir().ok_or(ConfigError::IoError("Home directory not found".to_string()))?;
-            home_dir.join(".lotar")
-        }
+        None => crate::utils::paths::home_config_path().ok_or(ConfigError::IoError("Home directory not found".to_string()))?,
     };
     warn_insecure_home_config_permissions(&path);
     let mut loaded = load_config_file(&path);
@@ -158,10 +154,10 @@ pub fn home_config_server_port() -> Result<Option<u16>, String> {
     if !home_config_honored() {
         return Ok(None);
     }
-    let Some(home_dir) = dirs::home_dir() else {
+    let Some(path) = crate::utils::paths::home_config_path() else {
         return Ok(None);
     };
-    config_file_server_port(&home_dir.join(".lotar"), "home config")
+    config_file_server_port(&path, "home config")
 }
 
 /// Load project configuration from specified directory
@@ -236,7 +232,7 @@ fn create_default_global_config(tasks_dir: Option<&Path>) -> Result<(), ConfigEr
     }
 
     // Be quiet by default during tests; only log when explicitly verbose
-    let quiet = std::env::var("LOTAR_TEST_SILENT").unwrap_or_default() == "1";
+    let quiet = crate::env::test_silent();
     let verbose = std::env::var("LOTAR_VERBOSE").unwrap_or_default() == "1";
     if !quiet && verbose {
         // Use standard renderer path to ensure logs go to stderr
@@ -278,7 +274,7 @@ fn warn_insecure_home_config_permissions(path: &Path) {
         if WARNED.get().is_some() {
             return;
         }
-        let quiet = std::env::var("LOTAR_TEST_SILENT").unwrap_or_default() == "1";
+        let quiet = crate::env::test_silent();
         if quiet || !path.exists() {
             return;
         }

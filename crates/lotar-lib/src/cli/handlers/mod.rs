@@ -674,7 +674,7 @@ impl AddHandler {
 
     // Internal helper: create a warn logger that auto-silences during tests or when LOTAR_TEST_SILENT=1
     fn warn_logger() -> OutputRenderer {
-        let test_silent = cfg!(test) || std::env::var("LOTAR_TEST_SILENT").unwrap_or_default() == "1" || std::env::var("RUST_TEST_THREADS").is_ok();
+        let test_silent = cfg!(test) || crate::env::test_silent() || std::env::var("RUST_TEST_THREADS").is_ok();
         let level = if test_silent { LogLevel::Off } else { LogLevel::Warn };
         OutputRenderer::new(OutputFormat::Text, level)
     }

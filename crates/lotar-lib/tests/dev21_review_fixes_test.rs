@@ -295,7 +295,7 @@ fn f2_unanimous_status_rows_stay_done() {
 
 #[test]
 fn f3_fall_back_hour_offsets_parse_deterministically() {
-    use lotar::services::task_query::parse_stored_due;
+    use lotar::utils::time::parse_stored_due;
 
     // 2026-11-01 US fall-back: the ambiguous local 01:30 exists twice with
     // different offsets. Pinned RFC3339 values with explicit offsets are
@@ -303,7 +303,7 @@ fn f3_fall_back_hour_offsets_parse_deterministically() {
     let first_pass = parse_stored_due("2026-11-01T01:30:00-04:00").expect("first pass of the repeated hour must parse");
     let second_pass = parse_stored_due("2026-11-01T01:30:00-05:00").expect("second pass must parse");
     match (first_pass, second_pass) {
-        (lotar::services::task_query::StoredDue::Instant(a), lotar::services::task_query::StoredDue::Instant(b)) => {
+        (lotar::utils::time::StoredDue::Instant(a), lotar::utils::time::StoredDue::Instant(b)) => {
             assert_eq!(a.to_rfc3339(), "2026-11-01T05:30:00+00:00");
             assert_eq!(b.to_rfc3339(), "2026-11-01T06:30:00+00:00");
             assert_ne!(a, b);
@@ -311,7 +311,7 @@ fn f3_fall_back_hour_offsets_parse_deterministically() {
         other => panic!("expected instants, got {other:?}"),
     }
     // Date-only values keep their calendar identity on the boundary day.
-    assert_eq!(parse_stored_due("2026-11-01"), Some(lotar::services::task_query::StoredDue::Date(jiff::civil::date(2026, 11, 1))));
+    assert_eq!(parse_stored_due("2026-11-01"), Some(lotar::utils::time::StoredDue::Date(jiff::civil::date(2026, 11, 1))));
     // Offset-carrying values never consult local midnight for parsing;
     // classification lands on the SERVER's local date of the instant
     // (environment-dependent by contract, asserted self-consistently).

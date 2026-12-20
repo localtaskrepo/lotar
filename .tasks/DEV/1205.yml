@@ -1,11 +1,11 @@
 title: 'Refactor 3: shared helpers in core and tasks (is_agent, runner list, test mode, due parsing) and the sprint services moved into lotar-tasks'
-status: Blocked
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:25:37.296772+00:00
-modified: 2026-12-20T02:15:33.313932+00:00
+modified: 2026-12-20T04:21:46.714067+00:00
 relationships:
   depends_on:
   - DEV-1193
@@ -27,6 +27,7 @@ relationships:
   - DEV-1430
   - DEV-1489
   - DEV-1214
+  - DEV-1255
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:24.572274+00:00
@@ -82,8 +83,80 @@ comments:
 - date: 2026-12-20T02:15:33.030707+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1193, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
+- date: 2026-12-20T04:18:52.372466+00:00
+  author: claude
+  text: |-
+    Refactor 3 done: shared helpers in core/tasks, sprint services moved into lotar-tasks, no clap below lotar-lib.
+
+    - `ResolvedConfig::is_agent(name)` replaces the 22 `agent_profiles.contains_key` closures (tasks, agent, lib). The case-insensitive `@agent` checks in automation stay as they are: they behave differently.
+    - Runner list: `AgentRunnerKind::NAMES` comes from `ALL`. `AGENT_RUNNERS` is removed. The MCP `agent_run` schema and `lotar agent run --runner` help use it, and a unit test keeps the `lotar init` scaffold's list complete.
+    - New `lotar_core::env`: `test_mode()`, `test_silent()`, `is_one()`. Used in `workspace.rs`, `config/persistence.rs`, `output/mod.rs` and lib `cli/handlers/mod.rs`; lotar-agent's `agent_env::test_silent` re-exports it. `lotar add`'s `RUST_TEST_THREADS`-only automation skip is unchanged on purpose: `LOTAR_TEST_MODE` would also turn off automation in smoke.
+    - `utils::paths::home_config_path()` replaces 7 copies of the home-config join. The trust and automation legacy-folder lookups keep their own (they also need the home folder).
+    - fs2 locks: `relationships.rs` now uses `safety::is_lock_contention`. `scan.rs` `lock_source` stays separate: it re-checks the inode without following symlinks, which `is_current_lock_file` doesn't do.
+    - Dates: `StoredDue`, `parse_stored_due`, `parse_stored_datetime_to_utc` and a new `parse_optional_datetime` are in `lotar-core utils/time.rs`; callers moved.
+    - `sprint_{reports,timing,velocity,analytics}.rs` moved (`git mv`) from lotar-lib to lotar-tasks. The aliases `determine_done_statuses_from_config` and `find_done_timestamp` are gone; callers use `completion::effective_done_statuses` and `current_completion_started_at`.
+    - clap: removed from lotar-core and lotar-tasks. `AgentSession`, `LogLevel` and `SprintBurndownMetric` get `NAMES` + `FromStr`, `OutputFormat` keeps its parser, and lib `args::common::choice()` gives clap the same values and errors as before (checked by hand: `--log-level bogus`, `--metric nope`, `--session bad`).
+    - Overlap: `git log HEAD..main` is empty, so nothing new landed on main.
+    - Note: running `nextest -p lotar-lib` alone fails the CLI tests with a stale `lotar` binary (DEV-1255 guard). Run `cargo build` or `--workspace` first.
+  report:
+    commits:
+    - hash: '1638763e3'
+      what: shared helpers in core/tasks, sprint services moved into lotar-tasks, clap out of core and tasks
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-tasks
+      result: passed
+      reason: 437 tests
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 746 tests
+    - command: cargo nextest run --workspace (lotar-lib sprint, dev21, insights, stats, init, preprocess, output format, agent run, scaffold filter)
+      result: passed
+      reason: 487 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 89 tests
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261220T040733.133Z-1
+- date: 2026-12-20T04:21:37.573652+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `1638763e3` (only commit in `main..HEAD`; `agent/DEV-1205` has nothing newer). Each duplicate the ticket lists is handled or kept with a stated reason.
+    - `is_agent`: no `agent_profiles.contains_key` left outside `ResolvedConfig::is_agent` and tests.
+    - Runner list: `AGENT_RUNNERS` gone. `AgentRunnerKind::NAMES` is built from `ALL` in a const. The MCP schema, the `--runner` help and `routes/insights.rs` use it. A scaffold test keeps the `lotar init` agents template in step.
+    - Test mode: `lotar_core::env`. `home_config_honored` and `workspace.rs` behave as before, because `LOTAR_TEST_MODE` was already checked first. lotar-agent's copy was already gone after step 2.
+    - Dates: `StoredDue`, `parse_stored_due` and `parse_stored_datetime_to_utc` moved to `utils/time.rs` unchanged, tests included.
+    - Sprint services: the four sprint modules moved with `git mv` (100% similarity except `sprint_timing.rs`). Both aliases are removed and no callers are left.
+    - clap: removed from lotar-core and lotar-tasks (`Cargo.toml`, `Cargo.lock`). With `target/debug/lotar` I checked that `--log-level bogus`, `--metric nope` and `--session bad` still give clap's error with the possible values.
+    - The kept exceptions are reasonable: `scan.rs` lock inode check, trust and automation legacy home lookups, `lotar add`'s skip on `RUST_TEST_THREADS` only.
+    - No stray files. `worktree.ts create` ran cleanly. No new tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-tasks
+      result: passed
+      reason: 437 tests
+    - command: cargo nextest run --workspace -E sprint|dev21|insights|stats|scaffold|preprocess|log_level|output_format|agent_run|session
+      result: passed
+      reason: 387 tests
+    - command: npm run test:changed
+      result: not_run
+      reason: no UI files in the diff; fix agent ran it
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them
+  job: job-20261220T041918.587Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12c6122506b209d670f102febb0358cd4ad645d59c5589cd37c2a77861695c81
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8fede11da99cd29c33fe07682e90db91bf10324d0aaf2badf2ccc4e57c889a0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33670755a893b9e8af9bb14d82c14134d0bc30f93e6b8fa027c3f794083ef91c
 description: |-
   Step 3 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 2 (DEV-1193). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -100,7 +173,6 @@ description: |-
 tags:
 - backend
 - spare
-- waits
 history:
 - at: 2026-12-08T16:28:24.984395+00:00
   actor: claude
@@ -252,3 +324,58 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1214"]}'
+- at: 2026-12-20T04:07:42.330144+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T04:07:43.359911+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8fede11da99cd29c33fe07682e90db91bf10324d0aaf2badf2ccc4e57c889a0
+- at: 2026-12-20T04:18:52.221992+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare, waits
+    new: backend, spare
+- at: 2026-12-20T04:18:52.687218+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1255"]}'
+- at: 2026-12-20T04:19:17.883792+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T04:19:22.186745+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33670755a893b9e8af9bb14d82c14134d0bc30f93e6b8fa027c3f794083ef91c
+- at: 2026-12-20T04:21:46.504152+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-20T04:21:46.714067+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+fix_provider: claude

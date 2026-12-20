@@ -296,7 +296,7 @@ impl TaskService {
             task.priority = priority;
         }
 
-        let is_agent = |name: &str| config.agent_profiles.contains_key(name);
+        let is_agent = |name: &str| config.is_agent(name);
         let person = |raw: &str| {
             let trimmed = raw.trim();
             (!trimmed.is_empty()).then(|| {

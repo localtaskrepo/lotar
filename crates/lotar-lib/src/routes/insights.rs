@@ -29,7 +29,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         // Each matched project's first configured status, from the folder that owns it in a hub.
         let hub = super::hub::unscoped();
         // Agent runners and every matched project's agent profiles tell agents from people (DEV-1466).
-        let mut agents: HashSet<String> = crate::config::operations::AGENT_RUNNERS.iter().map(|runner| runner.to_string()).collect();
+        let mut agents: HashSet<String> = crate::config::types::AgentRunnerKind::NAMES.iter().map(|runner| runner.to_string()).collect();
         let mut configured_initial: HashMap<String, String> = HashMap::new();
         for prefix in projects_of(&tasks) {
             let root = hub.as_ref().and_then(|hub| hub.project_owner(&prefix)).unwrap_or(&resolver.path);

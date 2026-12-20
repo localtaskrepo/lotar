@@ -930,7 +930,7 @@ fn is_agent_identity(name: &str, config: &ResolvedConfig) -> bool {
     let bare = name.trim_start_matches('@');
     name.starts_with('@')
         || bare.eq_ignore_ascii_case("automation")
-        || crate::config::operations::AGENT_RUNNERS.iter().any(|runner| runner.eq_ignore_ascii_case(bare))
+        || crate::config::types::AgentRunnerKind::NAMES.iter().any(|runner| runner.eq_ignore_ascii_case(bare))
         || config.agent_profiles.keys().any(|profile| profile.eq_ignore_ascii_case(bare))
 }
 

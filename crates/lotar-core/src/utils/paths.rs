@@ -20,6 +20,12 @@ pub fn global_config_path(tasks_root: &Path) -> PathBuf {
     tasks_root.join("config.yml")
 }
 
+/// The home config file in the user's home folder (`%USERPROFILE%` on
+/// Windows), the same file on every platform (DEV-265).
+pub fn home_config_path() -> Option<PathBuf> {
+    dirs::home_dir().map(|home| home.join(".lotar"))
+}
+
 /// Return the path to the global automation.yml under a tasks root
 pub fn global_automation_path(tasks_root: &Path) -> PathBuf {
     tasks_root.join("automation.yml")

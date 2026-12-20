@@ -115,14 +115,14 @@ fn parse_agent_profiles(value: &str) -> Result<indexmap::IndexMap<String, crate:
             continue;
         }
         if runner.parse::<crate::config::types::AgentRunnerKind>().is_err() {
-            return Err(ConfigError::ParseError(format!("Agent '{name}' has unsupported runner '{runner}'. Expected {}", AGENT_RUNNERS.join(", "))));
+            return Err(ConfigError::ParseError(format!(
+                "Agent '{name}' has unsupported runner '{runner}'. Expected {}",
+                crate::config::types::AgentRunnerKind::NAMES.join(", ")
+            )));
         }
     }
     Ok(profiles)
 }
-
-/// Runner kinds an agent profile can use.
-pub const AGENT_RUNNERS: &[&str] = &["claude", "codex", "copilot", "gemini", "cursor", "amp", "droid", "opencode", "kilo", "antigravity", "t3", "command"];
 
 fn parse_bool_flag(value: &str, field: &str) -> Result<bool, ConfigError> {
     let normalized = value.trim().to_lowercase();

@@ -184,7 +184,7 @@ impl<'a> CliValidator<'a> {
                 return Err(format!("'@{username}' is an abstract agent profile: assign a profile that extends it"));
             }
             // Normalize: strip @ for non-directive / non-agent values.
-            let result = normalize_member_value(trimmed, |name| self.config.agent_profiles.contains_key(name));
+            let result = normalize_member_value(trimmed, |name| self.config.is_agent(name));
             if !allow_unknown {
                 self.enforce_member_for_value(field_label, &result)?;
             }

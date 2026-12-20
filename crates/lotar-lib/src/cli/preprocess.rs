@@ -180,8 +180,7 @@ fn try_hoist_global_flag(args: &[String], idx: usize) -> Result<Option<(usize, V
 }
 
 fn is_log_level(value: &str) -> bool {
-    use clap::ValueEnum;
-    crate::output::LogLevel::from_str(value, true).is_ok()
+    value.to_ascii_lowercase().parse::<crate::output::LogLevel>().is_ok()
 }
 
 /// Options of `serve` (and globals given after it) that take the next token as their value.

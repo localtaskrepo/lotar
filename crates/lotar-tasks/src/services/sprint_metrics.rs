@@ -1,4 +1,3 @@
-use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -6,14 +5,31 @@ use crate::config::types::ResolvedConfig;
 use crate::storage::task::Task as StoredTask;
 use crate::utils::effort::{self, EffortKind};
 
-#[derive(Copy, Clone, Debug, Eq, PartialEq, ValueEnum, Default, Serialize, Deserialize)]
-#[clap(rename_all = "kebab-case")]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SprintBurndownMetric {
     #[default]
     Tasks,
     Points,
     Hours,
+}
+
+impl SprintBurndownMetric {
+    /// The names `--metric` accepts.
+    pub const NAMES: [&'static str; 3] = ["tasks", "points", "hours"];
+}
+
+impl std::str::FromStr for SprintBurndownMetric {
+    type Err = String;
+
+    fn from_str(raw: &str) -> Result<Self, Self::Err> {
+        match raw {
+            "tasks" => Ok(Self::Tasks),
+            "points" => Ok(Self::Points),
+            "hours" => Ok(Self::Hours),
+            other => Err(format!("unknown metric '{other}' (expected {})", Self::NAMES.join(", "))),
+        }
+    }
 }
 
 pub fn metric_label(metric: SprintBurndownMetric) -> &'static str {
@@ -30,14 +46,6 @@ pub fn ratio(done: f64, total: f64) -> Option<f64> {
 
 pub fn ratio_usize(done: usize, total: usize) -> Option<f64> {
     if total == 0 { None } else { Some(done as f64 / total as f64) }
-}
-
-/// Effective terminal statuses for a resolved configuration. Delegates to
-/// the shared completion policy (DEV-21): an explicit `issue.done_states`
-/// is authoritative; otherwise the legacy inference runs after project
-/// resolution (see [`crate::services::completion`]).
-pub fn determine_done_statuses_from_config(config: &ResolvedConfig) -> HashSet<String> {
-    crate::services::completion::effective_done_statuses(config)
 }
 
 pub fn determine_blocked_statuses_from_config(config: &ResolvedConfig) -> HashSet<String> {

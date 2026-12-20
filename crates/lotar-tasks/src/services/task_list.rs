@@ -360,7 +360,7 @@ impl TaskQueryInput {
                 } else {
                     raw.to_string()
                 };
-                filter.assignee.push(crate::utils::member::normalize_member_value(&name, |n| config.agent_profiles.contains_key(n)));
+                filter.assignee.push(crate::utils::member::normalize_member_value(&name, |n| config.is_agent(n)));
             }
         }
 

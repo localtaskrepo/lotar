@@ -102,7 +102,7 @@ fn handle_set_assignee(
     // lock. An unresolvable `@me` (no identity configured) resolves to
     // None and deliberately falls through to the regular flow instead of
     // guessing.
-    let is_agent_profile = |name: &str| ctx.config.agent_profiles.contains_key(name);
+    let is_agent_profile = |name: &str| ctx.config.is_agent(name);
     let assignment_key = |value: &str| crate::utils::member::member_for_assignment_comparison(value, is_agent_profile);
     let resolved_candidate =
         crate::utils::identity::resolve_me_alias_for_project(validated.as_str(), Some(&ctx.storage.root_path), ctx.resolved_project_name());

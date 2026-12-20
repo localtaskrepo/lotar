@@ -1,11 +1,10 @@
 title: 'Refactor 2: one helper each in lotar-agent for git, process kill, command running, file locks, durations, names, env and state dir'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:18.627800+00:00
-modified: 2026-12-20T03:48:46.403078+00:00
+modified: 2026-12-20T04:07:25.809510+00:00
 relationships:
   blocks:
   - DEV-1205
@@ -24,6 +23,7 @@ relationships:
   - DEV-1430
   - DEV-1489
   - DEV-1493
+  - DEV-1410
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:18.198379+00:00
@@ -141,10 +141,46 @@ comments:
       result: passed
       reason: 138 tests
   job: job-20261220T034503.760Z-232
+- date: 2026-12-20T04:02:57.252712+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1193` is in `main`.
+
+    - Rebase onto `main` changed nothing (`ba392e8b2764`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `ba392e8b2764`: https://github.com/localtaskrepo/lotar/actions/runs/50577527279
+    - Fast-forwarded `main` to `ba392e8b2764`
+    - Amended the pending `.tasks` changes into the merged commit: `baf732b435d7`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: baf732b43
+      what: 'DEV-1193 Refactor 2: one helper each in lotar-agent for git, process kill, command running, file locks, durations, names, env and state dir'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50577527279'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50577527279'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50577527279'
+- date: 2026-12-20T04:07:19.227848+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: baf732b435d750cdef93b008419ad8d1f5287713
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8943bbaffa72db3a5f2463e7f6a2fb78044ecdb4ce8f815c2c0c0ce52d739183
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7939bb8960a40ea7800d90b5e651f38357b5ba81a3c4d6e977f84abc2184d0cc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6bb8e0a6862661726ae62f226edf2c7b07f29c569a239698700f2bb61729bc99
+releases:
+- 21
 description: |-
   Step 2 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 1 (DEV-1191, Done). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -372,5 +408,44 @@ history:
     new: '@merge'
   - field: tags
     old: backend, agent, urgent, review-passed
+    new: backend, agent, urgent
+- at: 2026-12-20T04:02:58.329403+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, urgent
+    new: backend, agent, urgent, live-pending
+- at: 2026-12-20T04:07:18.078835+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T04:07:19.373408+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T04:07:20.445557+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, urgent, live-pending
+    new: backend, agent, urgent, live-closing
+- at: 2026-12-20T04:07:22.016320+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T04:07:25.439129+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T04:07:25.809510+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, urgent, live-closing
     new: backend, agent, urgent
 fix_provider: claude

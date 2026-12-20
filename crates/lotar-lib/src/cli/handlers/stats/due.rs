@@ -83,7 +83,7 @@ pub(crate) fn run(
             // In overdue-only mode, count only tasks overdue by the threshold.
             if overdue {
                 let days_overdue =
-                    crate::services::task_query::parse_stored_due(due_raw).map(|due| time::whole_days(today.duration_since(due.local_date()))).unwrap_or(0);
+                    crate::utils::time::parse_stored_due(due_raw).map(|due| time::whole_days(today.duration_since(due.local_date()))).unwrap_or(0);
                 if days_overdue < overdue_cutoff_days {
                     continue;
                 }

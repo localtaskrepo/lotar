@@ -29,8 +29,6 @@ pub const SSH: &str = "LOTAR_SSH";
 /// `1`: this process runs under the machine's check lock.
 pub const CHECK_LOCK_HELD: &str = "LOTAR_CHECK_LOCK_HELD";
 
-/// `1`: tests keep expected warnings off stderr.
-pub const TEST_SILENT: &str = "LOTAR_TEST_SILENT";
 /// Milliseconds a resumed t3 session waits for its thread lookup.
 pub const TEST_T3_THREAD_LOOKUP_MS: &str = "LOTAR_TEST_T3_THREAD_LOOKUP_MS";
 /// Milliseconds a session stays open without a turn.
@@ -72,10 +70,7 @@ pub fn is_one(name: &str) -> bool {
     std::env::var(name).is_ok_and(|value| value == "1")
 }
 
-/// Whether tests asked to keep expected warnings off stderr.
-pub fn test_silent() -> bool {
-    is_one(TEST_SILENT)
-}
+pub use lotar_core::env::test_silent;
 
 #[cfg(test)]
 mod tests {

@@ -1543,7 +1543,6 @@ version = "0.17.0"
 dependencies = [
  "base64",
  "blake3",
- "clap",
  "ctor",
  "dirs",
  "dtor",
@@ -1600,7 +1599,6 @@ name = "lotar-tasks"
 version = "0.17.0"
 dependencies = [
  "blake3",
- "clap",
  "ctor",
  "dtor",
  "fs2",

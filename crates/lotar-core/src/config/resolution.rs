@@ -35,9 +35,9 @@ fn config_fingerprint(tasks_dir: Option<&Path>, project: Option<&str>) -> String
         parts.push(file_fingerprint(&crate::utils::paths::global_config_path(&instance)));
     }
     if crate::config::persistence::home_config_honored()
-        && let Some(home_dir) = dirs::home_dir()
+        && let Some(path) = crate::utils::paths::home_config_path()
     {
-        parts.push(file_fingerprint(&home_dir.join(".lotar")));
+        parts.push(file_fingerprint(&path));
     } else {
         parts.push("home:ignored".to_string());
     }
@@ -608,7 +608,7 @@ pub(crate) fn home_layer_keys() -> LayerKeys {
     if !crate::config::persistence::home_config_honored() {
         return LayerKeys::default();
     }
-    dirs::home_dir().map(|home| LayerKeys::from_file(&home.join(".lotar"))).unwrap_or_default()
+    crate::utils::paths::home_config_path().map(|path| LayerKeys::from_file(&path)).unwrap_or_default()
 }
 
 fn env_layer_keys(snapshot: &crate::config::env_overrides::EnvOverrideSnapshot) -> LayerKeys {

@@ -15,7 +15,7 @@ compile_error!(
 
 // The core modules are a crate of their own (DEV-499); re-exported so
 // `crate::config` here and `lotar::config` in tests and binaries keep working.
-pub use lotar_core::{VERSION, api_events, api_types, config, errors, output, project, scanner, storage, types, utils, version_line, workspace};
+pub use lotar_core::{VERSION, api_events, api_types, config, env, errors, output, project, scanner, storage, types, utils, version_line, workspace};
 // Automation and agent jobs are crates/lotar-agent, the task services below
 // them crates/lotar-tasks (DEV-634). The task services reach automation
 // through hooks, which every entry point installs with `install_hooks()`.

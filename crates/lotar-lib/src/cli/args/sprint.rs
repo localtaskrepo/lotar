@@ -283,7 +283,7 @@ pub struct SprintBurndownArgs {
     /// Numeric sprint identifier (e.g. 1). When omitted, the CLI selects the most relevant sprint.
     pub sprint_id: Option<u32>,
     /// Focus the CLI table on tasks, points, or hours
-    #[arg(long, value_enum, default_value_t)]
+    #[arg(long, value_parser = super::common::choice::<SprintBurndownMetric>(&SprintBurndownMetric::NAMES), default_value = "tasks")]
     pub metric: SprintBurndownMetric,
 }
 
@@ -306,7 +306,7 @@ pub struct SprintVelocityArgs {
     #[arg(long = "include-active")]
     pub include_active: bool,
     /// Measure velocity using tasks, points, or hours (defaults to points)
-    #[arg(long, value_enum, default_value_t = SprintBurndownMetric::Points)]
+    #[arg(long, value_parser = super::common::choice::<SprintBurndownMetric>(&SprintBurndownMetric::NAMES), default_value = "points")]
     pub metric: SprintBurndownMetric,
 }
 

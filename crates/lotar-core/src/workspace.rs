@@ -48,8 +48,7 @@ impl TasksDirectoryResolver {
 
         // 2. Environment variable LOTAR_TASKS_DIR takes precedence unless env-based
         // resolution is explicitly disabled for the current process.
-        let test_env =
-            env::var("LOTAR_TEST_MODE").map(|v| v == "1").unwrap_or(false) || env::var("LOTAR_IGNORE_ENV_TASKS_DIR").map(|v| v == "1").unwrap_or(false);
+        let test_env = crate::env::is_one(crate::env::TEST_MODE) || crate::env::is_one("LOTAR_IGNORE_ENV_TASKS_DIR");
         if !test_env
             && let Ok(env_path) = env::var("LOTAR_TASKS_DIR")
             && !env_path.trim().is_empty()
@@ -189,8 +188,7 @@ impl TasksDirectoryResolver {
     /// (`%USERPROFILE%\\.lotar` on Windows), the same file every other
     /// setting is read from (DEV-265).
     pub fn get_default_home_config_path() -> Result<PathBuf, String> {
-        let home_dir = dirs::home_dir().ok_or("Unable to determine home directory")?;
-        Ok(home_dir.join(".lotar"))
+        crate::utils::paths::home_config_path().ok_or_else(|| "Unable to determine home directory".to_string())
     }
 
     pub fn absolute_path(&self) -> Result<PathBuf, String> {
@@ -207,7 +205,7 @@ impl TasksDirectoryResolver {
         let mut current_dir = env::current_dir().map_err(|e| format!("Failed to get current directory: {}", e))?;
 
         // In test environments, constrain search to the system temp directory boundary
-        let test_env = env::var("RUST_TEST_THREADS").is_ok() || env::var("LOTAR_TEST_MODE").map(|v| v == "1").unwrap_or(false);
+        let test_env = crate::env::test_mode();
         // Determine a tighter boundary for Cargo tests within the test sandbox.
         let temp_boundary = if test_env {
             let mut probe = current_dir.clone();

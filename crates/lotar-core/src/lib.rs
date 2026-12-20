@@ -9,6 +9,7 @@
 pub mod api_events;
 pub mod api_types;
 pub mod config;
+pub mod env;
 pub mod errors;
 pub mod output;
 pub mod project;

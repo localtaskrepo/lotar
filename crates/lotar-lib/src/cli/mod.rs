@@ -41,7 +41,7 @@ pub struct Cli {
     pub format: OutputFormat,
 
     /// Log level (controls diagnostic verbosity)
-    #[arg(long, short = 'l', global = true, value_enum, default_value_t = LogLevel::Warn)]
+    #[arg(long, short = 'l', global = true, value_parser = args::common::choice::<LogLevel>(&LogLevel::NAMES), default_value = "warn")]
     pub log_level: LogLevel,
 
     /// Backward-compat verbose flag (maps to Info level)

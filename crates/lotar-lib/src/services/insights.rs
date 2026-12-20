@@ -7,7 +7,7 @@ use crate::api_types::{
     InsightsRange, InsightsResponse, InsightsSeries, InsightsStatusTime, TaskDTO, TaskDueBucketDTO,
 };
 use crate::services::epic::is_wont_do;
-use crate::services::task_query::{StoredDue, parse_stored_due};
+use crate::utils::time::{StoredDue, parse_stored_due};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};

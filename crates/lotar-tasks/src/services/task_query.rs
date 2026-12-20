@@ -24,7 +24,7 @@
 use crate::api_types::TaskDTO;
 use crate::utils::text_search::{SearchQuery, Searchable};
 use crate::utils::time;
-use jiff::SignedDuration;
+use crate::utils::time::{parse_stored_datetime_to_utc, parse_stored_due};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use std::cmp::Ordering;
@@ -617,73 +617,6 @@ impl<T: std::ops::Deref<Target = crate::storage::task::Task>, E> TaskQueryView f
     }
 }
 
-/// A stored due value in its natural granularity: a bare calendar date or a
-/// full instant. Date-only values keep their date identity so bucketing and
-/// sorting never depend on local-midnight resolution (which does not exist
-/// for every date in every timezone).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StoredDue {
-    Date(Date),
-    Instant(Timestamp),
-}
-
-impl StoredDue {
-    /// The local calendar date this due falls on.
-    pub fn local_date(self) -> Date {
-        match self {
-            StoredDue::Date(date) => date,
-            StoredDue::Instant(instant) => time::local_date(instant),
-        }
-    }
-}
-
-/// Parse a stored due value: RFC3339 (any offset), naive local datetime, or
-/// date-only. Returns `None` for anything the storage layer would not have
-/// written.
-pub fn parse_stored_due(raw: &str) -> Option<StoredDue> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    if let Ok(dt) = time::parse_rfc3339(trimmed) {
-        return Some(StoredDue::Instant(dt));
-    }
-    if let Some(dt) = crate::utils::time::parse_naive_local_datetime_to_utc(trimmed) {
-        return Some(StoredDue::Instant(dt));
-    }
-    if let Ok(date) = Date::strptime("%Y-%m-%d", trimmed) {
-        return Some(StoredDue::Date(date));
-    }
-    None
-}
-
-/// Parse a stored value into a sortable instant: RFC3339 (any offset), naive
-/// local datetime, or date-only mapped to the earliest valid local instant
-/// of that calendar date (DST-gap safe: if local midnight does not exist,
-/// the first resolvable minute of the date is used).
-pub fn parse_stored_datetime_to_utc(raw: &str) -> Option<Timestamp> {
-    match parse_stored_due(raw) {
-        Some(StoredDue::Instant(instant)) => Some(instant),
-        Some(StoredDue::Date(date)) => earliest_local_instant(date),
-        None => None,
-    }
-}
-
-/// Earliest valid local instant of a calendar date. Probes midnight first,
-/// then successive minutes (up to 4h) so dates whose midnight falls in a DST
-/// gap still resolve; falls back to naive-UTC midnight only if the whole
-/// window is unresolvable.
-fn earliest_local_instant(date: Date) -> Option<Timestamp> {
-    let midnight = date.to_datetime(jiff::civil::Time::midnight());
-    let tz = time::local_tz();
-    for minute in 0..=240 {
-        if let Ok(dt) = tz.to_ambiguous_timestamp(midnight + SignedDuration::from_mins(minute)).unambiguous() {
-            return Some(dt);
-        }
-    }
-    jiff::tz::Offset::UTC.to_timestamp(midnight).ok()
-}
-
 /// The local calendar date an instant falls on.
 fn local_date_of(instant: Timestamp) -> Date {
     time::local_date(instant)
@@ -1074,27 +1007,6 @@ mod tests {
     }
 
     #[test]
-    fn stored_datetime_parses_rfc3339_naive_and_date_only() {
-        assert!(parse_stored_datetime_to_utc("2026-06-15T10:00:00Z").is_some());
-        assert!(parse_stored_datetime_to_utc("2026-06-15T10:00:00+02:00").is_some());
-        assert!(parse_stored_datetime_to_utc("2026-06-15").is_some());
-        assert!(parse_stored_datetime_to_utc("2026-06-15 10:00").is_some());
-        assert!(parse_stored_datetime_to_utc("today").is_none());
-        assert!(parse_stored_datetime_to_utc("").is_none());
-        assert!(parse_stored_datetime_to_utc("not a date").is_none());
-    }
-
-    #[test]
-    fn date_only_due_keeps_identity_and_sort_instant_resolves() {
-        let date = jiff::civil::date(2026, 11, 1); // US DST fall-back day
-        assert_eq!(parse_stored_due("2026-11-01"), Some(StoredDue::Date(date)));
-        // The sortable instant resolves even where midnight is ambiguous and
-        // maps back onto the same local date.
-        let instant = parse_stored_datetime_to_utc("2026-11-01").expect("date-only must resolve to a sortable instant");
-        assert_eq!(local_date_of(instant), date);
-    }
-
-    #[test]
     fn due_bucket_predicates_cover_window_and_overdue() {
         let today = jiff::civil::date(2026, 6, 10);
         let due = |d: i64| Some((today + time::days(d)).strftime("%Y-%m-%d").to_string());
@@ -1287,7 +1199,7 @@ mod tests {
         let now = time::parse_rfc3339("2026-06-15T12:00:00Z").unwrap();
         let cutoff = recent_cutoff(now, RecentFilter { days: 7 });
         let t_exact = dto("A-1", cutoff.to_rfc3339().as_str());
-        let t_older = dto("B-1", (cutoff - SignedDuration::from_secs(1)).to_rfc3339().as_str());
+        let t_older = dto("B-1", (cutoff - jiff::SignedDuration::from_secs(1)).to_rfc3339().as_str());
         let mut needs_both = dto("C-1", now.to_rfc3339().as_str());
         needs_both.effort = None;
         needs_both.due_date = None;

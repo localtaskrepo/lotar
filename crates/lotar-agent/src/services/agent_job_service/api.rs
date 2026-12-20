@@ -49,7 +49,11 @@ impl AgentJobService {
         ensure_profile_trusted(tasks_dir, req)?;
         avoid_ticket_author(tasks_dir, &parsed_ticket.canonical(), &mut profile, req.agent.as_deref(), non_blank(req.provider.as_deref()).is_some())?;
         profile.runner.parse::<AgentRunnerKind>().map_err(|_| {
-            LoTaRError::ValidationError(format!("Unsupported runner '{}'. Expected {}", profile.runner, crate::config::operations::AGENT_RUNNERS.join(", ")))
+            LoTaRError::ValidationError(format!(
+                "Unsupported runner '{}'. Expected {}",
+                profile.runner,
+                crate::config::types::AgentRunnerKind::NAMES.join(", ")
+            ))
         })?;
         let storage = Storage::new(tasks_dir);
         let task = TaskService::get(&storage, &parsed_ticket.canonical(), None)?;
@@ -207,7 +211,11 @@ impl AgentJobService {
         let run_provider = queued.as_ref().map_or(req.provider.as_deref(), |entry| entry.provider.as_deref());
         let author_note = route_profile(tasks_dir, &ticket_id, &mut profile, t3_default.as_ref(), req.agent.as_deref(), non_blank(run_provider).is_some())?;
         let runner_kind = profile.runner.parse::<AgentRunnerKind>().map_err(|_| {
-            LoTaRError::ValidationError(format!("Unsupported runner '{}'. Expected {}", profile.runner, crate::config::operations::AGENT_RUNNERS.join(", ")))
+            LoTaRError::ValidationError(format!(
+                "Unsupported runner '{}'. Expected {}",
+                profile.runner,
+                crate::config::types::AgentRunnerKind::NAMES.join(", ")
+            ))
         })?;
 
         let storage = Storage::new(tasks_dir);

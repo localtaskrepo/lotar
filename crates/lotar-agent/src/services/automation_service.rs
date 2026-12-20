@@ -1474,7 +1474,7 @@ fn describe_action(
                 "current user".to_string()
             } else if value == "@reporter" {
                 current.reporter.clone().unwrap_or_else(|| "reporter".to_string())
-            } else if value.starts_with('@') && config.agent_profiles.contains_key(&value[1..]) {
+            } else if value.starts_with('@') && config.is_agent(&value[1..]) {
                 format!("agent '{}'", &value[1..])
             } else {
                 value.clone()
@@ -1598,7 +1598,7 @@ fn describe_action(
     if let Some(set) = action.set.as_ref()
         && let Some(assignee) = set.assignee.as_ref()
         && assignee.starts_with('@')
-        && config.agent_profiles.contains_key(&assignee[1..])
+        && config.is_agent(&assignee[1..])
     {
         if event != AutomationEvent::Manual && current.assignee.as_deref() == Some(assignee.as_str()) {
             actions.push(SimulatedAction {
@@ -2133,7 +2133,7 @@ pub(crate) fn build_lotar_env(
         && assignee.starts_with('@')
     {
         let trimmed = assignee.trim_start_matches('@');
-        if config.agent_profiles.contains_key(trimmed) {
+        if config.is_agent(trimmed) {
             env.insert("LOTAR_AGENT_PROFILE".to_string(), trimmed.to_string());
         }
     }
@@ -3386,7 +3386,7 @@ fn apply_action_steps(
 fn without_agent_reporter_hand_back(outcome: crate::api_types::JobOutcome, task: &TaskDTO, rule_assigns: bool) -> Option<crate::api_types::JobOutcome> {
     let to_agent_reporter = outcome.assignee.as_deref().is_some_and(|assignee| {
         task.reporter.as_deref().is_some_and(|reporter| reporter.eq_ignore_ascii_case(assignee))
-            && crate::config::operations::AGENT_RUNNERS.iter().any(|runner| runner.eq_ignore_ascii_case(assignee))
+            && crate::config::types::AgentRunnerKind::NAMES.iter().any(|runner| runner.eq_ignore_ascii_case(assignee))
     });
     if rule_assigns && to_agent_reporter { None } else { Some(outcome) }
 }
@@ -3837,7 +3837,7 @@ fn maybe_queue_agent_on_assignment(
     let agent_name = match new_assignee {
         Some(assignee) if assignee.starts_with('@') => {
             let name = assignee.trim_start_matches('@');
-            if config.agent_profiles.contains_key(name) {
+            if config.is_agent(name) {
                 name.to_string()
             } else {
                 return None;
@@ -4074,7 +4074,7 @@ fn tell_agent(
     let Some(agent) = ticket_agent(&task, config, fallback) else {
         return Err(LoTaRError::ValidationError(format!("{} has no agent to tell: set tell_agent.agent", task.id)));
     };
-    if !config.agent_profiles.contains_key(&agent) {
+    if !config.is_agent(&agent) {
         return Err(LoTaRError::ValidationError(format!("Unknown agent profile '{agent}' for {}", task.id)));
     }
     let assignee = format!("@{agent}");
@@ -4094,8 +4094,7 @@ fn tell_agent(
 /// comes first, so a ticket a merge agent handed back doesn't go to @merge
 /// (DEV-396).
 fn ticket_agent(task: &TaskDTO, config: &ResolvedConfig, rule_agent: Option<&str>) -> Option<String> {
-    let profile =
-        |value: Option<&str>| value.and_then(|value| value.strip_prefix('@')).filter(|name| config.agent_profiles.contains_key(*name)).map(str::to_string);
+    let profile = |value: Option<&str>| value.and_then(|value| value.strip_prefix('@')).filter(|name| config.is_agent(name)).map(str::to_string);
     let rule_agent = rule_agent.map(|name| name.trim().trim_start_matches('@').to_string());
     profile(task.assignee.as_deref()).or(rule_agent).or_else(|| {
         task.history
@@ -4286,7 +4285,7 @@ pub(crate) fn queued_stage_refusal(tasks_dir: &Path, req: &AgentJobCreateRequest
     let agent = agent?;
     let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
     let config = resolve_config_for_project(tasks_dir, Some(&project)).ok()?;
-    let now = task.assignee.as_deref().and_then(|assignee| assignee.strip_prefix('@')).filter(|name| config.agent_profiles.contains_key(*name))?;
+    let now = task.assignee.as_deref().and_then(|assignee| assignee.strip_prefix('@')).filter(|name| config.is_agent(name))?;
     if now.eq_ignore_ascii_case(agent) {
         return None;
     }

@@ -329,7 +329,7 @@ pub(crate) fn handle_task_update(req: JsonRpcRequest) -> JsonRpcResponse {
     if crate::mcp::server::tools_restricted()
         && let Some(assignee) = patch.assignee.as_deref()
         && let Some(profile) = assignee.trim().strip_prefix('@')
-        && project_cfg.agent_profiles.contains_key(profile)
+        && project_cfg.is_agent(profile)
     {
         return err(req.id, -32602, &format!("Assigning tickets to agent profile '@{profile}' is not available in this session"), None);
     }

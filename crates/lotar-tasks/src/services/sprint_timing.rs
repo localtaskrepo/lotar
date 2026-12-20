@@ -86,9 +86,9 @@ pub fn resolve_calendar_start(record: &SprintRecord, lifecycle: &SprintLifecycle
     lifecycle
         .actual_start
         .or(lifecycle.planned_start)
-        .or_else(|| record.sprint.actual.as_ref().and_then(|actual| actual.started_at.as_deref()).and_then(parse_optional_datetime))
-        .or_else(|| record.sprint.plan.as_ref().and_then(|plan| plan.starts_at.as_deref()).and_then(parse_optional_datetime))
-        .or_else(|| record.sprint.created.as_deref().and_then(parse_optional_datetime))
+        .or_else(|| record.sprint.actual.as_ref().and_then(|actual| actual.started_at.as_deref()).and_then(time::parse_optional_datetime))
+        .or_else(|| record.sprint.plan.as_ref().and_then(|plan| plan.starts_at.as_deref()).and_then(time::parse_optional_datetime))
+        .or_else(|| record.sprint.created.as_deref().and_then(time::parse_optional_datetime))
 }
 
 pub fn resolve_calendar_end(record: &SprintRecord, lifecycle: &SprintLifecycleStatus) -> Option<Timestamp> {
@@ -96,9 +96,9 @@ pub fn resolve_calendar_end(record: &SprintRecord, lifecycle: &SprintLifecycleSt
         .actual_end
         .or(lifecycle.computed_end)
         .or(lifecycle.planned_end)
-        .or_else(|| record.sprint.actual.as_ref().and_then(|actual| actual.closed_at.as_deref()).and_then(parse_optional_datetime))
-        .or_else(|| record.sprint.plan.as_ref().and_then(|plan| plan.ends_at.as_deref()).and_then(parse_optional_datetime))
-        .or_else(|| record.sprint.modified.as_deref().and_then(parse_optional_datetime))
+        .or_else(|| record.sprint.actual.as_ref().and_then(|actual| actual.closed_at.as_deref()).and_then(time::parse_optional_datetime))
+        .or_else(|| record.sprint.plan.as_ref().and_then(|plan| plan.ends_at.as_deref()).and_then(time::parse_optional_datetime))
+        .or_else(|| record.sprint.modified.as_deref().and_then(time::parse_optional_datetime))
 }
 
 pub fn format_calendar_relative(lifecycle: &SprintLifecycleStatus, start: Option<Timestamp>, end: Option<Timestamp>, now: Timestamp) -> String {
@@ -154,32 +154,13 @@ fn format_calendar_date(value: Timestamp) -> String {
     value.strftime("%Y-%m-%d").to_string()
 }
 
-pub fn parse_optional_datetime(raw: &str) -> Option<Timestamp> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    time::parse_human_datetime_to_utc(trimmed).ok()
-}
-
-/// Start of the task's current unbroken terminal interval (DEV-21): the
-/// latest non-terminal -> terminal transition that still holds. Reopening
-/// clears the completion, a later re-completion starts a new interval, and
-/// terminal -> terminal moves do not restart it. Tasks without usable
-/// status history fall back to the conscious modified/created estimate.
-/// Returns `None` when the task is not currently terminal (a reopened task
-/// has no current completion even though it was done earlier).
-pub fn find_done_timestamp(task: &StoredTask, done_statuses: &std::collections::HashSet<String>) -> Option<Timestamp> {
-    crate::services::completion::current_completion_started_at(task, done_statuses)
-}
-
 pub fn resolve_burndown_window(
     record: &SprintRecord,
     lifecycle: &SprintLifecycleStatus,
     tasks: &[(String, StoredTask)],
     done_sets: &crate::services::completion::TaskDoneSets,
 ) -> Result<(Timestamp, Timestamp), String> {
-    let task_created_min = tasks.iter().filter_map(|(_, task)| parse_optional_datetime(&task.created)).min();
+    let task_created_min = tasks.iter().filter_map(|(_, task)| time::parse_optional_datetime(&task.created)).min();
 
     let start = lifecycle
         .actual_start
@@ -187,9 +168,12 @@ pub fn resolve_burndown_window(
         .or(task_created_min)
         .ok_or_else(|| format!("Sprint #{} lacks plan/actual start timestamps and no tasks provide created times.", record.id))?;
 
-    let task_created_max = tasks.iter().filter_map(|(_, task)| parse_optional_datetime(&task.created)).max();
-    let task_modified_max = tasks.iter().filter_map(|(_, task)| parse_optional_datetime(&task.modified)).max();
-    let done_latest = tasks.iter().filter_map(|(task_id, task)| done_sets.done_set(task_id).and_then(|done| find_done_timestamp(task, done))).max();
+    let task_created_max = tasks.iter().filter_map(|(_, task)| time::parse_optional_datetime(&task.created)).max();
+    let task_modified_max = tasks.iter().filter_map(|(_, task)| time::parse_optional_datetime(&task.modified)).max();
+    let done_latest = tasks
+        .iter()
+        .filter_map(|(task_id, task)| done_sets.done_set(task_id).and_then(|done| crate::services::completion::current_completion_started_at(task, done)))
+        .max();
 
     let mut end_candidates = Vec::new();
     if let Some(dt) = lifecycle.actual_end {

@@ -109,8 +109,7 @@ pub struct AgentRunArgs {
     pub ticket: String,
     /// Prompt for the agent
     pub prompt: String,
-    /// Runner to use (claude, codex, copilot, gemini, cursor, amp, droid, opencode, kilo, antigravity, t3, command)
-    #[arg(long)]
+    #[arg(long, help = format!("Runner to use ({})", crate::config::types::AgentRunnerKind::NAMES.join(", ")))]
     pub runner: Option<String>,
     /// Named agent profile to use
     #[arg(long)]
@@ -128,7 +127,7 @@ pub struct AgentRunArgs {
     /// `continue` runs the job as the next turn of the ticket's session of
     /// its profile, `new` and `fresh` in a new session, overriding the
     /// profile's
-    #[arg(long, value_enum)]
+    #[arg(long, value_parser = super::common::choice::<crate::config::types::AgentSession>(&crate::config::types::AgentSession::NAMES))]
     pub session: Option<crate::config::types::AgentSession>,
     /// Wait for the job to finish
     #[arg(long)]

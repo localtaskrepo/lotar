@@ -78,7 +78,7 @@ impl TaskDefaults {
             None
         };
         // Normalize legacy @-prefixed member values for display consistency.
-        let is_agent = |name: &str| config.agent_profiles.contains_key(name);
+        let is_agent = |name: &str| config.is_agent(name);
         let assignee = task.assignee.as_deref().and_then(|a| {
             let normalized = crate::utils::member::normalize_member_value(a, is_agent);
             (normalized != a).then_some(normalized)
@@ -690,7 +690,7 @@ impl TaskService {
         t.due_date = due_date.filter(|v| !v.trim().is_empty());
 
         // Normalize member values: strip @ from non-directive usernames.
-        let is_agent = |name: &str| config.agent_profiles.contains_key(name);
+        let is_agent = |name: &str| config.is_agent(name);
         t.reporter = t.reporter.map(|v| crate::utils::member::normalize_member_value(&v, is_agent));
         t.assignee = t.assignee.map(|v| crate::utils::member::normalize_member_value(&v, is_agent));
 
@@ -1597,7 +1597,7 @@ impl TaskService {
                 // ("copilot") are DIFFERENT assignees.
                 // Setting the current assignee back drops a recorded one
                 // (DEV-340); clearing always records a cleared assignee.
-                let is_agent = |name: &str| config.agent_profiles.contains_key(name);
+                let is_agent = |name: &str| config.is_agent(name);
                 let same = match (&existing.assignee, &next_value) {
                     (Some(a), Some(b)) => {
                         crate::utils::member::member_for_assignment_comparison(a, is_agent)
@@ -1698,7 +1698,7 @@ impl TaskService {
                 None
             } else {
                 resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(&derived))
-                    .map(|resolved| crate::utils::member::normalize_member_value(&resolved, |name| config.agent_profiles.contains_key(name)))
+                    .map(|resolved| crate::utils::member::normalize_member_value(&resolved, |name| config.is_agent(name)))
             };
             let previous = t.reporter.clone();
             if previous != new_value {
@@ -1712,7 +1712,7 @@ impl TaskService {
                 None
             } else {
                 resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(&derived))
-                    .map(|resolved| crate::utils::member::normalize_member_value(&resolved, |name| config.agent_profiles.contains_key(name)))
+                    .map(|resolved| crate::utils::member::normalize_member_value(&resolved, |name| config.is_agent(name)))
             };
             let previous = t.assignee.clone();
             if previous != new_value {
@@ -2004,7 +2004,7 @@ impl TaskService {
     /// agent/human reassignment is never suppressed as a no-op.
     /// Whitespace-only values count as absent.
     fn member_opt_effectively_equal(a: &Option<String>, b: &Option<String>, config: &ResolvedConfig) -> bool {
-        let is_agent = |name: &str| config.agent_profiles.contains_key(name);
+        let is_agent = |name: &str| config.is_agent(name);
         let norm = |value: &Option<String>| {
             value.as_deref().map(str::trim).filter(|v| !v.is_empty()).map(|v| crate::utils::member::member_for_assignment_comparison(v, is_agent))
         };
@@ -2097,7 +2097,7 @@ impl TaskService {
         // registered agent directive ("@copilot") and the bare human
         // spelling ("copilot") is a real assignee change and must be
         // authorized by the reporter or a configured project reviewer.
-        let is_agent = |name: &str| config.agent_profiles.contains_key(name);
+        let is_agent = |name: &str| config.is_agent(name);
         let assignee_changed = patch_assignee.is_some_and(|next| {
             let trimmed = next.trim();
             let next_value = if trimmed.is_empty() { None } else { resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(project)) };

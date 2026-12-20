@@ -1,16 +1,15 @@
-use clap::ValueEnum;
 use serde::Serialize;
 use std::fmt;
 use std::io::{self, IsTerminal, Write};
 
-#[derive(Debug, Clone, ValueEnum, Default)]
+#[derive(Debug, Clone, Default)]
 pub enum OutputFormat {
     #[default]
     Text,
     Json,
 }
 
-// Custom parser for clap to provide clearer error messages for invalid format values
+/// Parse `--format`, with the older names as aliases and a clear error for the rest.
 pub fn parse_output_format(s: &str) -> Result<OutputFormat, String> {
     match s.to_ascii_lowercase().as_str() {
         "text" => Ok(OutputFormat::Text),
@@ -22,7 +21,7 @@ pub fn parse_output_format(s: &str) -> Result<OutputFormat, String> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LogLevel {
     Off,
     Error,
@@ -33,6 +32,9 @@ pub enum LogLevel {
 }
 
 impl LogLevel {
+    /// The names `--log-level` accepts.
+    pub const NAMES: [&'static str; 6] = ["off", "error", "warn", "info", "debug", "trace"];
+
     fn allows(self, level: LogLevel) -> bool {
         use LogLevel::*;
         fn rank(l: LogLevel) -> u8 {
@@ -46,6 +48,22 @@ impl LogLevel {
             }
         }
         rank(self) >= rank(level) && !matches!(self, Off)
+    }
+}
+
+impl std::str::FromStr for LogLevel {
+    type Err = String;
+
+    fn from_str(raw: &str) -> Result<Self, Self::Err> {
+        match raw {
+            "off" => Ok(Self::Off),
+            "error" => Ok(Self::Error),
+            "warn" => Ok(Self::Warn),
+            "info" => Ok(Self::Info),
+            "debug" => Ok(Self::Debug),
+            "trace" => Ok(Self::Trace),
+            other => Err(format!("unknown log level '{other}' (expected {})", Self::NAMES.join(", "))),
+        }
     }
 }
 
@@ -197,7 +215,7 @@ impl OutputRenderer {
 
     pub fn log_warn(&self, message: impl fmt::Display) {
         // Auto-silence warnings only when explicitly requested by LOTAR_TEST_SILENT=1
-        let test_silent = std::env::var("LOTAR_TEST_SILENT").unwrap_or_default() == "1";
+        let test_silent = crate::env::test_silent();
         if test_silent {
             return;
         }

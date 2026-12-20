@@ -295,3 +295,17 @@ const GITHUB_COMMENT_BLOCK: &str = r#"#   github:
 #           InProgress: open
 #           Done: closed
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::AGENTS_EXAMPLE_BLOCK;
+    use crate::config::types::AgentRunnerKind;
+
+    #[test]
+    fn agents_scaffold_names_every_runner() {
+        let line = AGENTS_EXAMPLE_BLOCK.lines().find(|line| line.contains("runner:")).unwrap_or_default();
+        for name in AgentRunnerKind::NAMES {
+            assert!(line.contains(name), "the scaffold's runner list misses {name}");
+        }
+    }
+}

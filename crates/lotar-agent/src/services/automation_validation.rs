@@ -251,7 +251,7 @@ fn validate_action(action: Option<&AutomationAction>, (rule, event): (&str, &str
             result.add_error(ValidationError::error(Some("automation".to_string()), "tell_agent needs a message.".to_string()));
         }
         if let Some(agent) = tell.agent.as_deref().map(|agent| agent.trim().trim_start_matches('@'))
-            && !config.agent_profiles.contains_key(agent)
+            && !config.is_agent(agent)
         {
             result.add_error(ValidationError::warning(Some("automation".to_string()), format!("tell_agent names unknown agent profile '{agent}'.")));
         }

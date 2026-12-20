@@ -132,7 +132,7 @@ pub fn compute_task_state(status: &TaskStatus, due_raw: Option<&str>, config: &R
     let done = effective_done_statuses(config);
     let is_done = done.contains(&status.as_str().to_ascii_lowercase());
     let today = crate::services::task_query::today_local(now);
-    let due_bucket = due_raw.and_then(crate::services::task_query::parse_stored_due).and_then(|due| {
+    let due_bucket = due_raw.and_then(crate::utils::time::parse_stored_due).and_then(|due| {
         let due = due.local_date();
         if due < today {
             if is_done { None } else { Some(TaskDueBucketDTO::Overdue) }

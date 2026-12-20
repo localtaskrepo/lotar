@@ -21,7 +21,6 @@ workspace = true
 lotar-core.workspace = true
 blake3.workspace = true
 jiff.workspace = true
-clap.workspace = true
 fs2.workspace = true
 ignore.workspace = true
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp", "ico", "tiff"] }

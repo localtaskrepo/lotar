@@ -484,7 +484,7 @@ fn read_lock_with(path: &Path, busy: &mut bool, acquire: impl FnOnce(&File) -> s
         return Err(invalid("Relationship snapshot refuses nonregular lock"));
     }
     acquire(&file).map_err(|e| {
-        *busy = e.kind() == std::io::ErrorKind::WouldBlock || e.raw_os_error().is_some_and(|code| Some(code) == fs2::lock_contended_error().raw_os_error());
+        *busy = crate::storage::safety::is_lock_contention(&e, fs2::lock_contended_error().raw_os_error());
         invalid(format!("Relationship snapshot unavailable: lock {} is busy or unsupported: {e}", path.display()))
     })?;
     Ok(file)

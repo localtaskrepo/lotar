@@ -149,7 +149,7 @@ pub enum AgentPermissions {
 }
 
 /// Which agent session a job runs in (DEV-368, DEV-503).
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum AgentSession {
     /// A new session. The default.
@@ -163,6 +163,24 @@ pub enum AgentSession {
     /// A new session, like `new`. For a reviewer that must not check its own
     /// work.
     Fresh,
+}
+
+impl AgentSession {
+    /// The names the CLI and config accept.
+    pub const NAMES: [&'static str; 3] = ["new", "continue", "fresh"];
+}
+
+impl std::str::FromStr for AgentSession {
+    type Err = String;
+
+    fn from_str(raw: &str) -> Result<Self, Self::Err> {
+        match raw {
+            "new" => Ok(Self::New),
+            "continue" => Ok(Self::Continue),
+            "fresh" => Ok(Self::Fresh),
+            other => Err(format!("unknown session '{other}' (expected {})", Self::NAMES.join(", "))),
+        }
+    }
 }
 
 /// What a job does when its agent asks for permission (DEV-503).
@@ -199,7 +217,7 @@ pub enum AgentRunnerKind {
 }
 
 impl AgentRunnerKind {
-    pub fn as_str(&self) -> &'static str {
+    pub const fn as_str(&self) -> &'static str {
         match self {
             Self::Codex => "codex",
             Self::Claude => "claude",
@@ -231,6 +249,17 @@ impl AgentRunnerKind {
         Self::T3,
         Self::Command,
     ];
+
+    /// The names of [`Self::ALL`], in the same order.
+    pub const NAMES: [&'static str; Self::ALL.len()] = {
+        let mut names = [""; Self::ALL.len()];
+        let mut index = 0;
+        while index < names.len() {
+            names[index] = Self::ALL[index].as_str();
+            index += 1;
+        }
+        names
+    };
 }
 
 impl std::str::FromStr for AgentRunnerKind {
@@ -2179,6 +2208,11 @@ pub struct UiSettings {
 }
 
 impl ResolvedConfig {
+    /// Whether `name` (without the leading `@`) is a configured agent profile.
+    pub fn is_agent(&self, name: &str) -> bool {
+        self.agent_profiles.contains_key(name)
+    }
+
     /// The type of a custom field, by name ignoring case (DEV-373); fields
     /// without one hold text.
     pub fn custom_field_type(&self, name: &str) -> CustomFieldType {
