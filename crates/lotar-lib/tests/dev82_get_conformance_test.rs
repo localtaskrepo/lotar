@@ -10,12 +10,12 @@
 
 use crate::common;
 use common::env_mutex::EnvVarGuard;
+use common::git::git;
 use common::openapi_semantics::SpecValidator;
 use lotar::api_server::{ApiServer, HttpRequest, HttpResponse};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::Path;
-use std::process::Command;
 
 /// GETs served by the web server's connection loop, not `ApiServer`: their
 /// declared 200 schema is still required, the live call is covered elsewhere.
@@ -37,12 +37,6 @@ struct Fixture {
 
 const JOB_ID: &str = "job-dev1289";
 const REPORT: &str = "dev1289-report.yml";
-
-fn git(root: &Path, args: &[&str]) -> String {
-    let out = Command::new("git").current_dir(root).args(args).output().expect("run git");
-    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
-}
 
 fn request(method: &str, path: &str, query: &[(&str, &str)], body: &Value) -> HttpRequest {
     HttpRequest {

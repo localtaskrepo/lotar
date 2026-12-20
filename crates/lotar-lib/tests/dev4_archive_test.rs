@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::common;
+use common::cli::{Run, silent_in};
 use common::env_mutex::EnvVarGuard;
 
 struct Workspace {
@@ -34,17 +35,16 @@ fn write_task(path: &Path, num: u64, status: &str) {
     .unwrap();
 }
 
-fn run(ws: &Workspace, args: &[&str]) -> std::process::Output {
-    let mut cmd = common::cargo_bin_silent();
+fn lotar(ws: &Workspace) -> assert_cmd::Command {
+    let mut cmd = silent_in(ws.tasks.parent().unwrap());
     cmd.env("LOTAR_TASKS_DIR", &ws.tasks);
-    cmd.current_dir(ws.tasks.parent().unwrap());
-    cmd.args(args).output().unwrap()
+    cmd
 }
 
 fn json_ok(ws: &Workspace, args: &[&str]) -> Value {
     let mut all = vec!["--format", "json"];
     all.extend_from_slice(args);
-    let out = run(ws, &all);
+    let out = lotar(ws).output_of(&all);
     assert!(out.status.success(), "{args:?}: {}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     serde_json::from_slice(&out.stdout).unwrap()
 }
@@ -129,7 +129,7 @@ fn a_number_stored_twice_is_listed_once_and_refused() {
     assert_eq!(ids.iter().filter(|id| *id == "RS-3").count(), 1, "{ids:?}");
     assert!(String::from_utf8_lossy(&out.stderr).contains("RS-3 is stored in more than one file"), "{}", String::from_utf8_lossy(&out.stderr));
 
-    let out = run(&ws, &["status", "RS-3", "Done"]);
+    let out = lotar(&ws).output_of(&["status", "RS-3", "Done"]);
     assert!(!out.status.success());
     let message = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     assert!(message.contains("copy"), "{message}");
@@ -163,10 +163,10 @@ fn archive_and_unarchive_from_the_cli() {
     assert!(!flags["RS-2"]);
 
     // Read-only until forced.
-    let out = run(&ws, &["status", "RS-1", "Todo"]);
+    let out = lotar(&ws).output_of(&["status", "RS-1", "Todo"]);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("archived and read-only"));
-    let out = run(&ws, &["task", "delete", "RS-1", "-y"]);
+    let out = lotar(&ws).output_of(&["task", "delete", "RS-1", "-y"]);
     assert!(!out.status.success());
     json_ok(&ws, &["--force-archived", "comment", "RS-1", "-m", "forced note"]);
     let stored = std::fs::read_to_string(rs.join("@archive/1.yml")).unwrap();
@@ -186,7 +186,7 @@ fn archive_and_unarchive_from_the_cli() {
     assert!(untouched.contains("modified: 2026-01-01"), "archive must not change modified: {untouched}");
     json_ok(&ws, &["status", "RS-1", "Todo"]);
 
-    let out = run(&ws, &["task", "archive"]);
+    let out = lotar(&ws).output_of(&["task", "archive"]);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("--select"));
 }
@@ -198,7 +198,7 @@ fn unarchive_checks_the_current_config() {
     // Retiring "Done" is not blocked by the archived task...
     std::fs::write(ws.tasks.join("config.yml"), "default:\n  project: RS\nissue:\n  states: [Todo, InProgress, Closed]\n").unwrap();
     // ...but bringing it back with a retired status is refused.
-    let out = run(&ws, &["task", "unarchive", "RS-1"]);
+    let out = lotar(&ws).output_of(&["task", "unarchive", "RS-1"]);
     assert!(!out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
     let stderr = String::from_utf8_lossy(&out.stderr);
@@ -312,7 +312,7 @@ fn rest_and_mcp_archive_with_force() {
 
 /// DEV-1405: RS-1 archived, its bytes before any link to it.
 fn archived_target(ws: &Workspace) -> Vec<u8> {
-    assert!(run(ws, &["task", "archive", "RS-1"]).status.success());
+    assert!(lotar(ws).output_of(&["task", "archive", "RS-1"]).status.success());
     std::fs::read(ws.tasks.join("RS/@archive/1.yml")).unwrap()
 }
 
@@ -351,7 +351,7 @@ fn links_to_an_archived_task_are_written_on_the_active_side_only() {
     assert_eq!(applied["changed_tasks"], json!([]));
 
     // The archived task's own side is still read-only.
-    let out = run(&ws, &["task", "relationships", "add", "RS-1", "RS-3", "--kind", "related"]);
+    let out = lotar(&ws).output_of(&["task", "relationships", "add", "RS-1", "RS-3", "--kind", "related"]);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("archived and read-only"));
     assert_eq!(std::fs::read(ws.tasks.join("RS/@archive/1.yml")).unwrap(), archived);
@@ -363,8 +363,8 @@ fn a_finding_whose_ticket_is_archived_files_again_only_when_done() {
     std::fs::write(ws.tasks.join("config.yml"), "default:\n  project: RS\nissue:\n  states: [Todo, InProgress, Done, WontDo]\n").unwrap();
     for (key, status) in [("w:done", "Done"), ("w:wontdo", "WontDo")] {
         let id = json_ok(&ws, &["add", "Leftover", "--finding", key])["task"]["id"].as_str().unwrap().to_string();
-        assert!(run(&ws, &["status", &id, status]).status.success());
-        assert!(run(&ws, &["task", "archive", &id]).status.success());
+        assert!(lotar(&ws).output_of(&["status", &id, status]).status.success());
+        assert!(lotar(&ws).output_of(&["task", "archive", &id]).status.success());
     }
     let done = std::fs::read(ws.tasks.join("RS/@archive/4.yml")).unwrap();
 
@@ -374,7 +374,7 @@ fn a_finding_whose_ticket_is_archived_files_again_only_when_done() {
     assert_eq!(relationships(&ws, id)["related"], json!(["RS-4"]));
     assert_eq!(std::fs::read(ws.tasks.join("RS/@archive/4.yml")).unwrap(), done);
 
-    let out = run(&ws, &["add", "Leftover", "--finding", "w:wontdo"]);
+    let out = lotar(&ws).output_of(&["add", "Leftover", "--finding", "w:wontdo"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert!(!ws.tasks.join("RS/7.yml").exists());
 }

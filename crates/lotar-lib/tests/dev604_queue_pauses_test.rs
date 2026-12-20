@@ -6,6 +6,8 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::queue_lotar;
+use common::git::git_with;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -43,11 +45,10 @@ fn script(path: &Path, body: &str) {
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-fn git(root: &Path, args: &[&str]) -> String {
-    let out =
-        Command::new("git").args(args).current_dir(root).env("GIT_CONFIG_GLOBAL", root.join("gitconfig")).env("GIT_CONFIG_NOSYSTEM", "1").output().unwrap();
-    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
+/// Git in the workspace repository, with its own global config.
+fn repo_git(root: &Path, args: &[&str]) -> String {
+    let config = root.join("gitconfig");
+    git_with(root, args, &[("GIT_CONFIG_GLOBAL", config.to_str().unwrap()), ("GIT_CONFIG_NOSYSTEM", "1")])
 }
 
 /// Two tickets and agent `writer`, whose `runner.sh` body is `runner`.
@@ -83,31 +84,25 @@ fn workspace(runner: &str, worktree: bool) -> Workspace {
                 ws.broken.display()
             ),
         );
-        git(&root, &["init", "-q", "-b", "main"]);
-        git(&root, &["config", "user.name", "Pause Tests"]);
-        git(&root, &["config", "user.email", "pause@example.invalid"]);
+        repo_git(&root, &["init", "-q", "-b", "main"]);
+        repo_git(&root, &["config", "user.name", "Pause Tests"]);
+        repo_git(&root, &["config", "user.email", "pause@example.invalid"]);
         std::fs::write(root.join(".gitignore"), "runs\nbroken\nworktrees/\ngitconfig\n").unwrap();
-        git(&root, &["add", "."]);
-        git(&root, &["-c", "commit.gpgsign=false", "commit", "-q", "-m", "Test fixture"]);
-        git(&root, &["config", "commit.gpgsign", "true"]);
-        git(&root, &["config", "gpg.format", "openpgp"]);
-        git(&root, &["config", "gpg.program", root.join("signer.sh").to_str().unwrap()]);
+        repo_git(&root, &["add", "."]);
+        repo_git(&root, &["-c", "commit.gpgsign=false", "commit", "-q", "-m", "Test fixture"]);
+        repo_git(&root, &["config", "commit.gpgsign", "true"]);
+        repo_git(&root, &["config", "gpg.format", "openpgp"]);
+        repo_git(&root, &["config", "gpg.program", root.join("signer.sh").to_str().unwrap()]);
     }
     ws
 }
 
 fn lotar(ws: &Workspace) -> Command {
-    let mut cmd = Command::new(crate::common::lotar_bin());
-    cmd.current_dir(&ws.root)
-        .env_remove("RUST_TEST_THREADS")
-        .env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_AGENT_QUEUE_DIR", ws.root.join("queue"))
+    let mut cmd = queue_lotar(&ws.root, ws.root.join("queue"));
+    cmd.env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER")
         .env("LOTAR_AGENT_PAUSE_RETRY_SECONDS", ws.retry_seconds)
         .env("GIT_CONFIG_GLOBAL", ws.root.join("gitconfig"))
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_TEST_SILENT", "1");
+        .env("GIT_CONFIG_NOSYSTEM", "1");
     cmd
 }
 
@@ -117,7 +112,8 @@ fn json(ws: &Workspace, args: &[&str]) -> serde_json::Value {
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
-fn run(ws: &Workspace, ticket: &str) {
+/// Starts a `writer` job on `ticket`.
+fn start_job(ws: &Workspace, ticket: &str) {
     let out = lotar(ws).args(["agent", "run", ticket, "go", "--agent", "writer"]).output().unwrap();
     assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
 }
@@ -170,7 +166,7 @@ fn a_signing_failure_pauses_the_queue_and_its_retry_makes_only_the_commit() {
     ws.retry_seconds = "0";
     std::fs::write(&ws.broken, "").unwrap();
 
-    run(&ws, "TEST-1");
+    start_job(&ws, "TEST-1");
     let queue = wait_for(&ws, "no signing pause", |queue| queue["pauses"][0]["reason"] == "signing");
     assert!(queue["pauses"][0]["message"].as_str().is_some_and(|line| line.contains("Couldn't find key in agent")), "{queue}");
     assert_eq!(queue["pauses"][0]["ticket_id"], "TEST-1", "{queue}");
@@ -183,7 +179,7 @@ fn a_signing_failure_pauses_the_queue_and_its_retry_makes_only_the_commit() {
 
     // A job that commits waits while the signer fails; the retry keeps
     // trying the commit, without running the agent again.
-    run(&ws, "TEST-2");
+    start_job(&ws, "TEST-2");
     std::thread::sleep(Duration::from_secs(5));
     assert_eq!(runs(&ws), ["TEST-1"], "the held job didn't run, the paused one didn't run again");
     let queue = json(&ws, &["agent", "queue"]);
@@ -199,9 +195,9 @@ fn a_signing_failure_pauses_the_queue_and_its_retry_makes_only_the_commit() {
     });
     wait_for(&ws, "TEST-2 didn't end", |_| !jobs(&ws, "TEST-2", "completed").is_empty());
     assert_eq!(runs(&ws), ["TEST-1", "TEST-2"], "TEST-1's agent ran once");
-    let log = git(&ws.root, &["log", "--format=%s", "agent/TEST-1"]);
+    let log = repo_git(&ws.root, &["log", "--format=%s", "agent/TEST-1"]);
     assert!(log.lines().next().is_some_and(|subject| subject.starts_with("TEST-1")), "the retry committed TEST-1's work: {log}");
-    assert_eq!(git(&ws.root, &["show", "agent/TEST-1:work.txt"]), "work");
+    assert_eq!(repo_git(&ws.root, &["show", "agent/TEST-1:work.txt"]), "work");
     assert!(!jobs(&ws, "TEST-1", "completed").is_empty(), "the retry completed");
     let show = json(&ws, &["show", "TEST-1"]);
     assert_eq!((&show["status"], &show["assignee"]), (&"InProgress".into(), &"mallox".into()), "the retry applied the agent's change: {show}");
@@ -234,11 +230,11 @@ fn a_full_disk_pauses_every_job_until_one_completes() {
     .unwrap();
     std::fs::write(&ws.broken, "").unwrap();
 
-    run(&ws, "TEST-1");
+    start_job(&ws, "TEST-1");
     let queue = wait_for(&ws, "no disk pause", |queue| queue["pauses"][0]["reason"] == "disk");
     assert!(queue["pauses"][0]["message"].as_str().is_some_and(|line| line.contains("No space left on device")), "{queue}");
     // Jobs without a worktree commit nothing, yet a full disk holds them.
-    run(&ws, "TEST-2");
+    start_job(&ws, "TEST-2");
     std::thread::sleep(Duration::from_secs(1));
     assert!(!runs(&ws).contains(&"TEST-2".to_string()), "the held job didn't run: {:?}", runs(&ws));
     assert!(jobs(&ws, "TEST-1", "failed").is_empty(), "no job failed");

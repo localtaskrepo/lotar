@@ -3,19 +3,14 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use crate::common::git::init_repo;
+
 fn write_task(dir: &Path, proj: &str, id: &str, title: &str) {
     let tasks = dir.join(".tasks").join(proj);
     fs::create_dir_all(&tasks).unwrap();
     let path = tasks.join(format!("{id}.yml"));
     let content = format!("title: {title}\nstatus: Todo\npriority: Medium\ntype: Feature\ncreated: 2024-01-01T00:00:00Z\nmodified: 2024-01-01T00:00:00Z\n");
     fs::write(path, content).unwrap();
-}
-
-fn init_repo(root: &Path) {
-    Command::new("git").current_dir(root).args(["init"]).assert().success();
-    Command::new("git").current_dir(root).args(["config", "user.email", "dev@example.com"]).assert().success();
-    Command::new("git").current_dir(root).args(["config", "user.name", "Dev"]).assert().success();
-    Command::new("git").current_dir(root).args(["config", "commit.gpgsign", "false"]).assert().success();
 }
 
 /// The outside-git contract needs no repository at all: the changelog

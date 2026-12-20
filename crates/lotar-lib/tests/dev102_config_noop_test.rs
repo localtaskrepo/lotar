@@ -10,7 +10,7 @@
 //! equal to an inherited default — and an explicit server-port pin the raw
 //! file does not carry yet — are genuine changes, never no-ops.
 
-use crate::common::cargo_bin_silent;
+use crate::common::cli::{Run, silent_in};
 use crate::common::env_mutex::EnvVarGuard;
 use lotar::api_events;
 use lotar::config::candidate::{self, ConfigScope, ConfigSetRequest};
@@ -34,15 +34,6 @@ fn ensure_tasks_dir(root: &Path) -> std::path::PathBuf {
 
 fn map(entries: &[(&str, &str)]) -> BTreeMap<String, String> {
     entries.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
-}
-
-fn run_cli(cwd: &Path, args: &[&str]) -> (bool, String) {
-    let mut cmd = cargo_bin_silent();
-    let assert = cmd.current_dir(cwd).args(args).assert();
-    let output = assert.get_output();
-    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
-    (output.status.success(), format!("{}{}", stdout, stderr))
 }
 
 /// Bytes and mtime of a stored file, for no-op preservation proofs.
@@ -376,13 +367,13 @@ fn dev102_mcp_same_value_preserves_bytes_and_mtime() {
 fn dev134_cli_same_value_reports_no_change() {
     let tmp = tempfile::TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
-    let (ok, first) = run_cli(tmp.path(), &["config", "set", "server.port", "9123"]);
+    let (ok, first) = silent_in(tmp.path()).text(&["config", "set", "server.port", "9123"]);
     assert!(ok, "{first}");
     assert!(first.contains("Successfully updated server_port"), "{first}");
     let path = tasks_dir.join("config.yml");
     let before = file_state(&path);
 
-    let (ok, second) = run_cli(tmp.path(), &["config", "set", "server_port", "9123"]);
+    let (ok, second) = silent_in(tmp.path()).text(&["config", "set", "server_port", "9123"]);
     assert!(ok, "{second}");
     assert!(second.contains("server_port is already set to 9123; nothing changed"), "{second}");
     assert!(!second.contains("Successfully updated"), "{second}");

@@ -5,6 +5,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, queue_lotar};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
@@ -39,20 +40,9 @@ impl Drop for Workspace {
 }
 
 fn lotar(root: &Path) -> Command {
-    let mut cmd = Command::new(crate::common::lotar_bin());
-    cmd.current_dir(root)
-        .env_remove("RUST_TEST_THREADS")
-        .env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_AGENT_QUEUE_DIR", root.join("queue"))
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_TEST_SILENT", "1");
+    let mut cmd = queue_lotar(root, root.join("queue"));
+    cmd.env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER");
     cmd
-}
-
-fn run_ok(root: &Path, args: &[&str]) {
-    let out = lotar(root).args(args).output().unwrap();
-    assert!(out.status.success(), "{args:?}: {}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
 }
 
 fn queue_json(root: &Path) -> serde_json::Value {
@@ -95,7 +85,7 @@ fn setup(global: &str, tickets: &[(&str, &str)]) -> Workspace {
     .unwrap();
     let ws = Workspace { _fixtures: fixtures, root: root.clone(), started: started_dir, release, waiting_run: None };
     for (title, project) in tickets {
-        run_ok(&root, &["add", title, "-p", project]);
+        lotar(&root).succeeds(&["add", title, "-p", project]);
     }
     ws
 }
@@ -109,7 +99,7 @@ fn run_elsewhere_then_queue(ws: &mut Workspace, first: &str, queued: &[&str]) {
         let out = lotar(&ws.root).env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1").args(["agent", "run", ticket, "go", "--agent", "slow"]).output().unwrap();
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     }
-    run_ok(&ws.root, &["agent", "queue", "resume"]);
+    lotar(&ws.root).succeeds(&["agent", "queue", "resume"]);
 }
 
 fn pending(json: &serde_json::Value) -> Vec<String> {
@@ -120,7 +110,7 @@ fn pending(json: &serde_json::Value) -> Vec<String> {
 fn worker_keeps_a_project_at_its_limit_counting_jobs_of_other_processes() {
     // No global limit: only LIM sets one.
     let mut ws = setup("", &[("one", "LIM"), ("two", "LIM"), ("three", "FREE"), ("four", "FREE")]);
-    run_ok(&ws.root, &["config", "set", "agent_worktree_max_parallel_jobs", "1", "-p", "LIM"]);
+    lotar(&ws.root).succeeds(&["config", "set", "agent_worktree_max_parallel_jobs", "1", "-p", "LIM"]);
 
     // LIM's one slot goes to a job another process runs.
     run_elsewhere_then_queue(&mut ws, "LIM-1", &["LIM-2", "FREE-1", "FREE-2"]);

@@ -5,7 +5,7 @@
 //! cases run against the real `lotar` binary at the public CLI boundary.
 
 use crate::common;
-use common::lotar_cmd;
+use common::cli::{Run, silent_in};
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
@@ -33,11 +33,6 @@ fn seed_project(tasks_dir: &Path, prefix: &str, task_no: &str) -> PathBuf {
     .unwrap();
     std::fs::write(project_dir.join("config.yml"), format!("project_name: {prefix}\nmembers:\n  - alice\n")).unwrap();
     project_dir
-}
-
-fn run(dir: &Path, args: &[&str]) -> Output {
-    let mut cmd = lotar_cmd().expect("binary 'lotar' not found");
-    cmd.env("LOTAR_TEST_SILENT", "1").args(args).current_dir(dir).output().expect("failed to run lotar")
 }
 
 fn stdout(output: &Output) -> String {
@@ -114,7 +109,7 @@ fn cli_edit_failed_title_validation_rolls_back_auto_populated_members() {
     let config_before = std::fs::read(&config_path).unwrap();
     let task_before = std::fs::read(&task_path).unwrap();
 
-    let output = run(tmp.path(), &["--project", "TEST", "task", "edit", "TEST-1", "--title", "", "--reporter", "bob"]);
+    let output = silent_in(tmp.path()).output_of(&["--project", "TEST", "task", "edit", "TEST-1", "--title", "", "--reporter", "bob"]);
     assert!(!output.status.success(), "empty title must fail: {}{}", stdout(&output), stderr(&output));
     assert!(stderr(&output).contains("Title cannot be empty"), "unexpected error: {}{}", stdout(&output), stderr(&output));
 
@@ -143,7 +138,7 @@ fn cli_edit_symlinked_task_target_rejects_stage_without_config_side_effect() {
     std::fs::rename(&task_path, &real).unwrap();
     std::os::unix::fs::symlink(&real, &task_path).unwrap();
 
-    let output = run(tmp.path(), &["--project", "TEST", "task", "edit", "TEST-1", "--title", "Renamed", "--reporter", "bob"]);
+    let output = silent_in(tmp.path()).output_of(&["--project", "TEST", "task", "edit", "TEST-1", "--title", "Renamed", "--reporter", "bob"]);
     assert!(!output.status.success(), "symlinked task target must be refused: {}{}", stdout(&output), stderr(&output));
     assert!(stderr(&output).to_lowercase().contains("symlink"), "unexpected error: {}{}", stdout(&output), stderr(&output));
 
@@ -168,7 +163,7 @@ fn cli_edit_corrupt_pending_journal_refused_without_config_side_effect() {
 
     std::fs::write(tasks_dir.join(".txn-pending.json"), "not a journal").unwrap();
 
-    let output = run(tmp.path(), &["--project", "TEST", "task", "edit", "TEST-1", "--title", "Renamed", "--reporter", "bob"]);
+    let output = silent_in(tmp.path()).output_of(&["--project", "TEST", "task", "edit", "TEST-1", "--title", "Renamed", "--reporter", "bob"]);
     assert!(!output.status.success(), "pending journal must fail the edit closed: {}{}", stdout(&output), stderr(&output));
     assert!(stderr(&output).to_lowercase().contains("pending transaction"), "unexpected error: {}{}", stdout(&output), stderr(&output));
 
@@ -186,14 +181,27 @@ fn cli_edit_dry_run_unknown_members_writes_no_files() {
     seed_project(&tasks_dir, "TEST", "1");
     let before = snapshot(&tasks_dir);
 
-    let output = run(tmp.path(), &["--project", "TEST", "task", "edit", "TEST-1", "-n", "--title", "Preview", "--reporter", "newbie", "--assignee", "newtwo"]);
+    let output = silent_in(tmp.path()).output_of(&[
+        "--project",
+        "TEST",
+        "task",
+        "edit",
+        "TEST-1",
+        "-n",
+        "--title",
+        "Preview",
+        "--reporter",
+        "newbie",
+        "--assignee",
+        "newtwo",
+    ]);
     assert!(output.status.success(), "dry run must succeed: {}{}", stdout(&output), stderr(&output));
     assert!(stdout(&output).contains("DRY RUN"), "{}", stdout(&output));
 
     assert_eq!(snapshot(&tasks_dir), before, "dry run must write nothing");
     assert!(!tasks_dir.join("@sprints").exists());
 
-    let output = run(tmp.path(), &["--format", "json", "task", "edit", "TEST-1", "-n", "--reporter", "newbie", "--assignee", "newtwo"]);
+    let output = silent_in(tmp.path()).output_of(&["--format", "json", "task", "edit", "TEST-1", "-n", "--reporter", "newbie", "--assignee", "newtwo"]);
     assert!(output.status.success(), "{}", stderr(&output));
     let preview: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(preview["status"], "preview");
@@ -211,7 +219,8 @@ fn cli_edit_commits_task_members_and_history_together() {
     write_global_config(&tasks_dir, "members: [alice]\nauto.populate_members: true\nstrict_members: true\n");
     let project_dir = seed_project(&tasks_dir, "TEST", "1");
 
-    let output = run(tmp.path(), &["--project", "TEST", "task", "edit", "TEST-1", "--title", "Renamed", "--reporter", "bob", "--assignee", "carol"]);
+    let output =
+        silent_in(tmp.path()).output_of(&["--project", "TEST", "task", "edit", "TEST-1", "--title", "Renamed", "--reporter", "bob", "--assignee", "carol"]);
     assert!(output.status.success(), "{}{}", stdout(&output), stderr(&output));
 
     let task = parse_yaml(&project_dir.join("1.yml"));
@@ -243,7 +252,7 @@ fn cli_edit_auto_populate_disabled_keeps_project_config_untouched() {
     let config_before = std::fs::read(&config_path).unwrap();
     let task_before = std::fs::read(&task_path).unwrap();
 
-    let output = run(tmp.path(), &["--project", "TEST", "task", "edit", "TEST-1", "--title", "Nope", "--reporter", "bob"]);
+    let output = silent_in(tmp.path()).output_of(&["--project", "TEST", "task", "edit", "TEST-1", "--title", "Nope", "--reporter", "bob"]);
     assert!(!output.status.success(), "unknown member must be rejected: {}{}", stdout(&output), stderr(&output));
     assert!(stderr(&output).contains("'bob' is not in configured members"), "unexpected error: {}{}", stdout(&output), stderr(&output));
     assert_eq!(std::fs::read(&config_path).unwrap(), config_before);
@@ -258,7 +267,7 @@ fn cli_edit_auto_populate_disabled_keeps_project_config_untouched() {
     let config_path = project_dir.join("config.yml");
     let config_before = std::fs::read(&config_path).unwrap();
 
-    let output = run(tmp.path(), &["--project", "TEST", "task", "edit", "TEST-1", "--title", "Renamed", "--reporter", "bob"]);
+    let output = silent_in(tmp.path()).output_of(&["--project", "TEST", "task", "edit", "TEST-1", "--title", "Renamed", "--reporter", "bob"]);
     assert!(output.status.success(), "{}{}", stdout(&output), stderr(&output));
     assert_eq!(std::fs::read(&config_path).unwrap(), config_before, "auto-population disabled must leave the config bytes untouched");
     let task = parse_yaml(&project_dir.join("1.yml"));
@@ -277,7 +286,7 @@ fn cli_edit_scopes_member_population_to_edited_task_project() {
     let other_dir = seed_project(&tasks_dir, "OTHER", "2");
     let test_config_before = std::fs::read(test_dir.join("config.yml")).unwrap();
 
-    let output = run(tmp.path(), &["--project", "OTHER", "task", "edit", "2", "--title", "Renamed", "--reporter", "bob"]);
+    let output = silent_in(tmp.path()).output_of(&["--project", "OTHER", "task", "edit", "2", "--title", "Renamed", "--reporter", "bob"]);
     assert!(output.status.success(), "{}{}", stdout(&output), stderr(&output));
 
     let task = parse_yaml(&other_dir.join("2.yml"));
@@ -299,7 +308,7 @@ fn cli_edit_existing_member_case_variant_writes_no_config() {
     std::fs::write(&config_path, "project_name: TEST\nmembers:\n  - alice\n  - bob\n").unwrap();
     let config_before = std::fs::read(&config_path).unwrap();
 
-    let output = run(tmp.path(), &["--project", "TEST", "task", "edit", "TEST-1", "--reporter", "BOB", "--assignee", "Bob"]);
+    let output = silent_in(tmp.path()).output_of(&["--project", "TEST", "task", "edit", "TEST-1", "--reporter", "BOB", "--assignee", "Bob"]);
     assert!(output.status.success(), "{}{}", stdout(&output), stderr(&output));
 
     assert_eq!(std::fs::read(&config_path).unwrap(), config_before, "case-insensitive member match must not rewrite the config");

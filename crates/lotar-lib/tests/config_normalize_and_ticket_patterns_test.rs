@@ -1,12 +1,8 @@
 use predicates::prelude::*;
 use std::fs;
+
+use crate::common::cli::lotar_in;
 // Helper to run lotar with args in a given cwd
-fn run_lotar(cwd: &std::path::Path, args: &[&str]) -> assert_cmd::assert::Assert {
-    let mut cmd = crate::common::lotar_cmd().unwrap();
-    cmd.current_dir(cwd);
-    cmd.args(args);
-    cmd.assert()
-}
 
 #[test]
 fn normalize_outputs_canonical_yaml_in_dry_run() {
@@ -30,7 +26,9 @@ auto.identity_git: false
     fs::write(&cfg_path, yaml).unwrap();
 
     // Dry run normalize should print canonical nested YAML and not modify the file
-    run_lotar(tmp.path(), &["config", "normalize"]) // no --write
+    lotar_in(tmp.path())
+        .args(["config", "normalize"])
+        .assert() // no --write
         .success()
         .stdout(
             predicate::str::contains("server:\n")
@@ -54,7 +52,9 @@ fn normalize_writes_when_write_flag_is_set() {
     let cfg_path = tasks.join("config.yml");
     fs::write(&cfg_path, "default.project: DEMO\n").unwrap();
 
-    run_lotar(tmp.path(), &["config", "normalize", "--write"]) // global
+    lotar_in(tmp.path())
+        .args(["config", "normalize", "--write"])
+        .assert() // global
         .success();
 
     let new_contents = fs::read_to_string(&cfg_path).unwrap();
@@ -83,7 +83,9 @@ issue_priorities: [Low, Medium]
     fs::write(&cfg_path, yaml).unwrap();
 
     // Run validate --global and expect failure due to invalid regex, with a warning for overlap
-    run_lotar(tmp.path(), &["config", "validate", "--global"]) // errors cause non-zero in our handler
+    lotar_in(tmp.path())
+        .args(["config", "validate", "--global"])
+        .assert() // errors cause non-zero in our handler
         .failure()
         .stdout(predicate::str::contains("Invalid regex").and(predicate::str::contains("overlap").or(predicate::str::contains("Multiple patterns match"))));
 }
@@ -111,7 +113,9 @@ scan:
     fs::write(&proj_cfg, yaml).unwrap();
 
     // Validate project and expect failure due to invalid regex
-    run_lotar(tmp.path(), &["config", "validate", "--project", "DEMO"]) // project scope
+    lotar_in(tmp.path())
+        .args(["config", "validate", "--project", "DEMO"])
+        .assert() // project scope
         .failure()
         .stdout(predicate::str::contains("Invalid regex"));
 }

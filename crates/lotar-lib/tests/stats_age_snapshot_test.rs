@@ -1,22 +1,15 @@
-use assert_cmd::Command;
+use crate::common::cli::silent_in;
 use serde_json::Value;
 use tempfile::TempDir;
-
-fn run(cmd: &mut Command, temp_dir: &TempDir, args: &[&str]) -> assert_cmd::assert::Assert {
-    cmd.current_dir(temp_dir.path()).env("LOTAR_TEST_SILENT", "1").args(args).assert()
-}
 
 #[test]
 fn stats_age_day_distribution_snapshot() {
     let temp = TempDir::new().unwrap();
 
     // Create a few tasks; their created timestamps will be "now"
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "A"]).success();
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "B"]).success();
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "C"]).success();
+    silent_in(&temp).args(["task", "add", "A"]).assert().success();
+    silent_in(&temp).args(["task", "add", "B"]).assert().success();
+    silent_in(&temp).args(["task", "add", "C"]).assert().success();
 
     // Query age distribution by day in JSON to assert exact shape
     let out = crate::common::lotar_cmd()

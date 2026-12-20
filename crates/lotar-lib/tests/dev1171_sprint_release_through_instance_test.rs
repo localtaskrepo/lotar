@@ -6,6 +6,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, queue_lotar};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -33,18 +34,12 @@ fn workspace() -> Workspace {
 }
 
 fn lotar(ws: &Workspace) -> Command {
-    let mut cmd = Command::new(common::lotar_bin());
-    cmd.current_dir(&ws.root)
-        .env_remove("RUST_TEST_THREADS")
-        .env_remove("LOTAR_TASKS_DIR")
+    let mut cmd = queue_lotar(&ws.root, ws.root.join("queue"));
+    cmd.env_remove("LOTAR_TASKS_DIR")
         .env_remove("LOTAR_WORKSPACE_ROOT")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_AGENT_QUEUE_DIR", ws.root.join("queue"))
         .env_remove("LOTAR_AGENT_JOB_ID")
         .env_remove("LOTAR_TICKET_ID")
-        .env_remove("LOTAR_AUTOMATION_EVENT")
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_TEST_SILENT", "1");
+        .env_remove("LOTAR_AUTOMATION_EVENT");
     cmd
 }
 
@@ -77,12 +72,10 @@ fn serve(ws: &Workspace) -> Server {
 }
 
 /// `lotar --verbose --format json <args>`: its JSON and stderr.
-fn run(ws: &Workspace, args: &[&str]) -> (serde_json::Value, String) {
-    let out = lotar(ws).args(["--verbose", "--format", "json"]).args(args).output().unwrap();
-    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
-    assert!(out.status.success(), "{args:?}: {stderr}");
+fn verbose_json(ws: &Workspace, args: &[&str]) -> (serde_json::Value, String) {
+    let out = lotar(ws).args(["--verbose", "--format", "json"]).succeeds(args);
     let json = serde_json::from_slice(&out.stdout).unwrap_or_else(|err| panic!("{args:?}: {err}: {}", String::from_utf8_lossy(&out.stdout)));
-    (json, stderr)
+    (json, String::from_utf8_lossy(&out.stderr).to_string())
 }
 
 /// The releases ticket TEST-`id` is in, from its file.
@@ -121,7 +114,7 @@ fn writes(ws: &Workspace) -> (Vec<serde_json::Value>, String) {
         &["release", "remove", "1.0", "TEST-2"],
         &["release", "update", "1.0", "--notes", "The first one"],
     ] {
-        let (json, err) = run(ws, args);
+        let (json, err) = verbose_json(ws, args);
         outputs.push(json);
         stderr.push_str(&err);
     }

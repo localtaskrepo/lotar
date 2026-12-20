@@ -4,6 +4,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, queue_lotar};
 use std::path::Path;
 use std::process::Command;
 
@@ -11,21 +12,9 @@ const PLANNER: &str =
     "default:\n  project: TEST\nagent:\n  planner:\n    claude:\n      eligible: \"tag:ready\"\n      start:\n        tag: go\n      first: [\"tag:urgent\"]\n";
 
 fn lotar(root: &Path) -> Command {
-    let mut cmd = Command::new(common::lotar_bin());
-    cmd.current_dir(root)
-        .env_remove("RUST_TEST_THREADS")
-        .env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_AGENT_QUEUE_DIR", root.join("queue"))
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_TEST_SILENT", "1");
+    let mut cmd = queue_lotar(root, root.join("queue"));
+    cmd.env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
     cmd
-}
-
-fn ok(cmd: &mut Command) -> String {
-    let out = cmd.output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
 fn plan(root: &Path, start: bool) -> serde_json::Value {
@@ -34,11 +23,11 @@ fn plan(root: &Path, start: bool) -> serde_json::Value {
     if start {
         cmd.arg("--start");
     }
-    serde_json::from_str(&ok(&mut cmd)).unwrap()
+    serde_json::from_str(&cmd.stdout_ok(&[])).unwrap()
 }
 
 fn tags(root: &Path, id: &str) -> Vec<String> {
-    let task: serde_json::Value = serde_json::from_str(&ok(lotar(root).args(["--format", "json", "task", "show", id]))).unwrap();
+    let task: serde_json::Value = serde_json::from_str(&lotar(root).stdout_ok(&["--format", "json", "task", "show", id])).unwrap();
     let task = task.get("task").unwrap_or(&task);
     task["tags"].as_array().map(|tags| tags.iter().filter_map(|tag| tag.as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
@@ -48,7 +37,7 @@ fn without_a_planner_agent_plan_says_how_to_set_one_up() {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path();
     std::fs::write(fixtures.tasks_root.join("config.yml"), "default:\n  project: TEST\n").unwrap();
-    let text = ok(lotar(root).args(["agent", "plan"]));
+    let text = lotar(root).stdout_ok(&["agent", "plan"]);
     assert!(text.contains("No budget planner is set up"), "{text}");
     assert_eq!(plan(root, false)["configured"], false);
 }
@@ -67,9 +56,9 @@ fn agent_plan_shows_the_waiting_tickets_and_start_tags_the_first() {
         format!(r#"{{"readings":[{{"provider":"claude","account":null,"window":"seven_day","status":"allowed","used_percent":40.0,"resets_at":"{reset}","read_at":"{now}","job_id":null}}]}}"#),
     )
     .unwrap();
-    ok(lotar(root).args(["add", "Ready later", "--tag", "ready"]));
-    ok(lotar(root).args(["add", "Not eligible"]));
-    ok(lotar(root).args(["add", "Ready first", "--tag", "ready", "--tag", "urgent"]));
+    lotar(root).stdout_ok(&["add", "Ready later", "--tag", "ready"]);
+    lotar(root).stdout_ok(&["add", "Not eligible"]);
+    lotar(root).stdout_ok(&["add", "Ready first", "--tag", "ready", "--tag", "urgent"]);
 
     let before = plan(root, false);
     let claude = &before["providers"][0];
@@ -130,9 +119,10 @@ fn a_reading_found_by_a_read_only_plan_starts_nothing() {
         ),
     )
     .unwrap();
-    ok(lotar(root).args(["add", "Ready", "--tag", "ready"]));
+    lotar(root).stdout_ok(&["add", "Ready", "--tag", "ready"]);
 
-    let out = ok(lotar(root).env("CODEX_HOME", root.join("codex")).env("LOTAR_INSTANCE_DIR", &fixtures.tasks_root).args(["--format", "json", "agent", "plan"]));
+    let out =
+        lotar(root).env("CODEX_HOME", root.join("codex")).env("LOTAR_INSTANCE_DIR", &fixtures.tasks_root).stdout_ok(&["--format", "json", "agent", "plan"]);
     let plan: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(plan["providers"][0]["used"], 20.0, "the plan read the new reading: {plan}");
     assert_eq!(plan["providers"][0]["next"], serde_json::json!(["TEST-1"]), "{plan}");

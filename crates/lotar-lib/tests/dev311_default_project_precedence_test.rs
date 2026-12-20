@@ -4,6 +4,7 @@
 //! names where the project came from.
 
 use crate::common;
+use common::cli::{Run, lotar_in};
 use common::env_mutex::EnvVarGuard;
 use lotar::api_types::TaskCreate;
 use lotar::services::task_service::TaskService;
@@ -23,16 +24,10 @@ fn workspace() -> tempfile::TempDir {
     tmp
 }
 
-fn lotar(dir: &Path, args: &[&str]) -> std::process::Output {
-    common::lotar_cmd()
-        .unwrap()
-        .current_dir(dir)
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env_remove("LOTAR_PROJECT")
-        .env_remove("LOTAR_DEFAULT_PROJECT")
-        .args(args)
-        .output()
-        .unwrap()
+fn lotar(dir: &Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "tester").env_remove("LOTAR_PROJECT").env_remove("LOTAR_DEFAULT_PROJECT");
+    cmd
 }
 
 fn projects(tasks: &Path) -> Vec<String> {
@@ -54,13 +49,13 @@ fn configured_default_beats_the_nearest_package_json() {
 
     // Distinct titles, so the second add has no similar open ticket (DEV-562).
     for (dir, title) in [(root.to_path_buf(), "Plain title"), (root.join("site"), "Another ticket")] {
-        let out = lotar(&dir, &["add", "Plain title", "--dry-run", "--explain"]);
+        let out = lotar(&dir).output_of(&["add", "Plain title", "--dry-run", "--explain"]);
         let stdout = String::from_utf8_lossy(&out.stdout);
         assert!(out.status.success(), "{stdout}");
         assert!(stdout.contains("in project G "), "{stdout}");
         assert!(stdout.contains("project G from default.project"), "{stdout}");
 
-        let out = lotar(&dir, &["add", title]);
+        let out = lotar(&dir).output_of(&["add", title]);
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
         assert!(out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
     }
@@ -68,13 +63,13 @@ fn configured_default_beats_the_nearest_package_json() {
     assert!(root.join(".tasks/G/2.yml").exists());
 
     // JSON explain carries the source as its own field.
-    let out = lotar(root, &["add", "x", "--dry-run", "--explain", "--format", "json"]);
+    let out = lotar(root).output_of(&["add", "x", "--dry-run", "--explain", "--format", "json"]);
     let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(value["project"], "G");
     assert_eq!(value["project_source"], "default.project in the configuration");
 
     // The environment and the flag still win over the configured default.
-    let out = lotar(root, &["add", "x", "--dry-run", "--explain", "-p", "OPS"]);
+    let out = lotar(root).output_of(&["add", "x", "--dry-run", "--explain", "-p", "OPS"]);
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(stdout.contains("project OPS from --project"), "{stdout}");
     let out = common::lotar_cmd().unwrap().current_dir(root).env("LOTAR_PROJECT", "ENVP").args(["add", "x", "--dry-run", "--explain"]).output().unwrap();
@@ -92,19 +87,19 @@ fn a_project_from_detection_is_announced() {
 
     // A dry run warns too, and writes nothing (it used to save the
     // detected prefix as default.project).
-    let out = lotar(&web, &["add", "first", "--dry-run"]);
+    let out = lotar(&web).output_of(&["add", "first", "--dry-run"]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{stderr}");
     assert!(stderr.contains("would create a new project WEB") && stderr.contains("package.json") && stderr.contains("--project"), "{stderr}");
     assert!(!web.join(".tasks").exists());
 
-    let out = lotar(&web, &["add", "first"]);
+    let out = lotar(&web).output_of(&["add", "first"]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("creates a new project WEB"), "{stderr}");
     assert_eq!(projects(&web.join(".tasks")), ["WEB"]);
 
     // Once the project exists, adding to it says nothing.
-    let out = lotar(&web, &["add", "second"]);
+    let out = lotar(&web).output_of(&["add", "second"]);
     assert!(out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
     assert_eq!(projects(&web.join(".tasks")), ["WEB"]);
 }

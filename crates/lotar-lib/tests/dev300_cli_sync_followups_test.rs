@@ -5,18 +5,13 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
 use std::io::{BufRead, BufReader, Read, Write};
 
-fn run(dir: &std::path::Path, args: &[&str], home: &std::path::Path) -> std::process::Output {
-    common::lotar_cmd()
-        .unwrap()
-        .current_dir(dir)
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("HOME", home)
-        .env("LOTAR_IGNORE_HOME_CONFIG", "0")
-        .args(args)
-        .output()
-        .unwrap()
+fn lotar(dir: &std::path::Path, home: &std::path::Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "tester").env("HOME", home).env("LOTAR_IGNORE_HOME_CONFIG", "0");
+    cmd
 }
 
 /// Answers every HTTP request with 500 until the test ends.
@@ -66,7 +61,7 @@ fn sync_workspace(token_env: &str, api_url: &str) -> TestFixtures {
     )
     .unwrap();
     std::fs::set_permissions(root.join(".lotar"), std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
-    let out = run(root, &["add", "push me", "-p", "GH"], root);
+    let out = lotar(root, root).output_of(&["add", "push me", "-p", "GH"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     fixtures
 }
@@ -75,14 +70,14 @@ fn sync_workspace(token_env: &str, api_url: &str) -> TestFixtures {
 fn config_show_prints_reviewers_and_sync_settings() {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path();
-    run(root, &["add", "a", "-p", "REV"], root);
-    let set = run(root, &["config", "set", "review.reviewers", "alice,bob", "--project", "REV"], root);
+    lotar(root, root).output_of(&["add", "a", "-p", "REV"]);
+    let set = lotar(root, root).output_of(&["config", "set", "review.reviewers", "alice,bob", "--project", "REV"]);
     assert!(set.status.success(), "{}", String::from_utf8_lossy(&set.stderr));
-    let shown = run(root, &["config", "show", "--project", "REV"], root);
+    let shown = lotar(root, root).output_of(&["config", "show", "--project", "REV"]);
     let text = String::from_utf8_lossy(&shown.stdout);
     assert!(text.contains("review:\n  reviewers:\n    - alice\n    - bob"), "{text}");
 
-    let full = run(root, &["config", "show", "--full"], root);
+    let full = lotar(root, root).output_of(&["config", "show", "--full"]);
     let text = String::from_utf8_lossy(&full.stdout);
     assert!(text.contains("sync:\n  reports_dir: '@reports'"), "{text}");
     assert!(text.contains("agent:\n  context_enabled: true"), "{text}");
@@ -92,7 +87,7 @@ fn config_show_prints_reviewers_and_sync_settings() {
 fn an_unset_variable_name_is_not_sent_as_the_token() {
     let fixtures = sync_workspace("LOTAR_DEV300_UNSET_TOKEN", "http://127.0.0.1:9");
     let root = fixtures.get_temp_path();
-    let out = run(root, &["push", "origin"], root);
+    let out = lotar(root, root).output_of(&["push", "origin"]);
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("Environment variable 'LOTAR_DEV300_UNSET_TOKEN' is not set"), "{stderr}");
@@ -104,7 +99,7 @@ fn a_sync_with_failed_items_exits_non_zero() {
     let fixtures = sync_workspace("dev300-fake-token", &url);
     let root = fixtures.get_temp_path();
 
-    let out = run(root, &["push", "origin", "--format", "json"], root);
+    let out = lotar(root, root).output_of(&["push", "origin", "--format", "json"]);
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(!out.status.success(), "{stdout}");
     let json_line = stdout.lines().find(|line| line.contains("\"summary\"")).unwrap_or_else(|| panic!("{stdout}"));
@@ -116,7 +111,7 @@ fn a_sync_with_failed_items_exits_non_zero() {
     // pending-creation journal that blocks retries on purpose.
     let fixtures = sync_workspace("dev300-fake-token", &url);
     let root = fixtures.get_temp_path();
-    let text = run(root, &["push", "origin"], root);
+    let text = lotar(root, root).output_of(&["push", "origin"]);
     assert_eq!(text.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&text.stderr).contains("1 failed item"), "{}", String::from_utf8_lossy(&text.stderr));
 }

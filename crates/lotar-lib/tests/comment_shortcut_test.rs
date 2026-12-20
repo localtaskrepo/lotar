@@ -1,18 +1,10 @@
-use assert_cmd::Command;
-use tempfile::TempDir;
-
-fn run(cmd: &mut Command, temp_dir: &TempDir, args: &[&str]) -> assert_cmd::assert::Assert {
-    cmd.current_dir(temp_dir.path())
-        .args(["--format", "json"]) // stable json output
-        .args(args)
-        .assert()
-}
+use crate::common::cli::lotar_in;
 
 #[test]
 fn comment_shortcut_adds_comment() {
     let temp = crate::common::temp_dir();
     // Create a task
-    run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "A"]).success();
+    lotar_in(&temp).args(["--format", "json"]).args(["task", "add", "A"]).assert().success();
 
     // Resolve created ID by listing
     let out = crate::common::lotar_cmd()

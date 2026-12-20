@@ -5,27 +5,14 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, queue_lotar};
 use std::path::Path;
 use std::process::Command;
 
 fn lotar(cwd: &Path, queue: &Path) -> Command {
-    let mut cmd = Command::new(crate::common::lotar_bin());
-    cmd.current_dir(cwd)
-        .env_remove("LOTAR_TASKS_DIR")
-        .env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1")
-        .env("LOTAR_TRUST_ALL", "1")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_AGENT_QUEUE_DIR", queue)
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_TEST_SILENT", "1");
+    let mut cmd = queue_lotar(cwd, queue);
+    cmd.env_remove("LOTAR_TASKS_DIR").env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1").env("LOTAR_TRUST_ALL", "1");
     cmd
-}
-
-fn run_ok(cmd: &mut Command) -> String {
-    let out = cmd.output().unwrap();
-    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
-    assert!(out.status.success(), "{}{stderr}", String::from_utf8_lossy(&out.stdout));
-    stderr
 }
 
 #[test]
@@ -40,8 +27,8 @@ fn an_answer_with_a_relative_tasks_dir_queues_the_job_where_the_worker_reads_it(
     let relative = tasks.file_name().unwrap().to_str().unwrap().to_string();
     let workspace = tasks.parent().unwrap();
 
-    run_ok(lotar(workspace, &queue).args(["--tasks-dir", &relative, "add", "Retry me", "--assignee", "mallox"]));
-    run_ok(lotar(workspace, &queue).args([
+    lotar(workspace, &queue).text_ok(&["--tasks-dir", &relative, "add", "Retry me", "--assignee", "mallox"]);
+    lotar(workspace, &queue).text_ok(&[
         "--tasks-dir",
         &relative,
         "comment",
@@ -54,9 +41,9 @@ fn an_answer_with_a_relative_tasks_dir_queues_the_job_where_the_worker_reads_it(
         "stop: Stop",
         "--set",
         "fix:assignee=@fix",
-    ]));
-    let stderr = run_ok(lotar(workspace, &queue).args(["--tasks-dir", &relative, "comment", "TEST-1", "--answer", "fix"]));
-    assert!(!stderr.contains("failed on TEST-1"), "a run rule failed: {stderr}");
+    ]);
+    let text = lotar(workspace, &queue).text_ok(&["--tasks-dir", &relative, "comment", "TEST-1", "--answer", "fix"]);
+    assert!(!text.contains("failed on TEST-1"), "a run rule failed: {text}");
 
     // The worker reads the queue of the absolute tasks folder; the child's
     // working folder is the canonical one (/private/var on macOS).

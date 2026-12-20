@@ -7,7 +7,7 @@
 //! dry runs run the full pipeline minus the write, force escapes only task
 //! conflicts, and field-precise project clears preserve sibling settings.
 
-use crate::common::cargo_bin_silent;
+use crate::common::cli::{Run, silent_in};
 use crate::common::env_mutex::EnvVarGuard;
 use lotar::services::config_service::ConfigService;
 use lotar::workspace::{TasksDirectoryResolver, TasksDirectorySource};
@@ -24,16 +24,6 @@ fn ensure_tasks_dir(root: &Path) -> std::path::PathBuf {
     let tasks_dir = root.join(".tasks");
     fs::create_dir_all(&tasks_dir).unwrap();
     tasks_dir
-}
-
-/// Run the real lotar CLI in `cwd`; returns (success, combined output).
-fn run_cli(cwd: &Path, args: &[&str]) -> (bool, String) {
-    let mut cmd = cargo_bin_silent();
-    let assert = cmd.current_dir(cwd).args(args).assert();
-    let output = assert.get_output();
-    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
-    (output.status.success(), format!("{}{}", stdout, stderr))
 }
 
 fn seed_task(tasks_dir: &Path, project: &str, numeric: u64, status: &str) {
@@ -57,7 +47,7 @@ fn map(entries: &[(&str, &str)]) -> BTreeMap<String, String> {
 #[test]
 fn dev71_cli_invalid_dryrun_fails_and_creates_nothing() {
     let tmp = TempDir::new().unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["config", "set", "not_a_field", "x", "--dry-run"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["config", "set", "not_a_field", "x", "--dry-run"]);
     assert!(!ok, "invalid dry-run must exit nonzero: {output}");
     assert!(!tmp.path().join(".tasks").exists(), "invalid dry-run must not create the tasks directory");
 }
@@ -65,7 +55,7 @@ fn dev71_cli_invalid_dryrun_fails_and_creates_nothing() {
 #[test]
 fn dev71_cli_invalid_real_run_creates_nothing() {
     let tmp = TempDir::new().unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["config", "set", "not_a_field", "x"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["config", "set", "not_a_field", "x"]);
     assert!(!ok, "invalid set must exit nonzero: {output}");
     assert!(!tmp.path().join(".tasks").exists(), "rejected set must not create the tasks directory");
 }
@@ -73,7 +63,7 @@ fn dev71_cli_invalid_real_run_creates_nothing() {
 #[test]
 fn dev71_cli_invalid_schema_dryrun_fails() {
     let tmp = TempDir::new().unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["config", "set", "server_port", "not-a-port", "--global", "--dry-run"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["config", "set", "server_port", "not-a-port", "--global", "--dry-run"]);
     assert!(!ok, "schema-invalid dry-run must exit nonzero: {output}");
     assert!(!tmp.path().join(".tasks").exists());
 }
@@ -82,7 +72,7 @@ fn dev71_cli_invalid_schema_dryrun_fails() {
 fn dev71_cli_explicit_tasks_dir_rejection_leaves_no_config() {
     let tmp = TempDir::new().unwrap();
     let ws = tmp.path().join("ws");
-    let (ok, output) = run_cli(tmp.path(), &["--tasks-dir", ws.to_str().unwrap(), "config", "set", "bogus", "x"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--tasks-dir", ws.to_str().unwrap(), "config", "set", "bogus", "x"]);
     assert!(!ok, "rejected set must fail: {output}");
     // The resolver creates the tasks directory itself (pre-existing,
     // documented --tasks-dir behavior) but nothing else may appear.
@@ -99,7 +89,7 @@ fn dev71_cli_explicit_tasks_dir_rejection_leaves_no_config() {
 #[test]
 fn dev71_cli_dotted_server_port_auto_promotes_to_global() {
     let tmp = TempDir::new().unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["config", "set", "server.port", "9000"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["config", "set", "server.port", "9000"]);
     assert!(ok, "dotted server.port should apply: {output}");
     assert!(output.contains("Automatically treating 'server.port'"), "auto-promotion should be reported: {output}");
     let config = fs::read_to_string(tmp.path().join(".tasks/config.yml")).unwrap();
@@ -119,9 +109,9 @@ fn dev71_cli_dotted_default_strict_members_project() {
     let tmp = TempDir::new().unwrap();
     // `config set` never creates a project (DEV-1049).
     fs::create_dir_all(tmp.path().join(".tasks/ENG")).unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "members", "alice,bob"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--project=ENG", "config", "set", "members", "alice,bob"]);
     assert!(ok, "members should apply: {output}");
-    let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "default.strict_members", "true"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--project=ENG", "config", "set", "default.strict_members", "true"]);
     assert!(ok, "dotted default.strict_members should apply: {output}");
     let config = fs::read_to_string(tmp.path().join(".tasks/ENG/config.yml")).unwrap();
     assert!(config.contains("strict_members: true"), "canonical strict_members: {config}");
@@ -131,7 +121,7 @@ fn dev71_cli_dotted_default_strict_members_project() {
 #[test]
 fn dev71_cli_dotted_issue_tags_global() {
     let tmp = TempDir::new().unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["config", "set", "issue.tags", "frontend,backend", "--global"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["config", "set", "issue.tags", "frontend,backend", "--global"]);
     assert!(ok, "dotted issue.tags should apply: {output}");
     let config = fs::read_to_string(tmp.path().join(".tasks/config.yml")).unwrap();
     assert!(config.contains("tags:"), "canonical issue tags: {config}");
@@ -141,10 +131,10 @@ fn dev71_cli_dotted_issue_tags_global() {
 #[test]
 fn dev71_cli_dryrun_leaves_bytes_identical() {
     let tmp = TempDir::new().unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["config", "set", "server.port", "9000"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["config", "set", "server.port", "9000"]);
     assert!(ok, "{output}");
     let before = fs::read(tmp.path().join(".tasks/config.yml")).unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["config", "set", "server.port", "9001", "--dry-run"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["config", "set", "server.port", "9001", "--dry-run"]);
     assert!(ok, "valid dry-run must succeed: {output}");
     let after = fs::read(tmp.path().join(".tasks/config.yml")).unwrap();
     assert_eq!(before, after, "dry-run must not modify config bytes");
@@ -164,7 +154,7 @@ fn dev71_cli_task_conflict_blocked_with_real_task_id() {
     let tmp = TempDir::new().unwrap();
     eng_project_with_inprogress_task(&tmp);
     let config_path = tmp.path().join(".tasks/ENG/config.yml");
-    let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "issue_states", "Todo,Done"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--project=ENG", "config", "set", "issue_states", "Todo,Done"]);
     assert!(!ok, "conflicting set must fail: {output}");
     assert!(output.contains("ENG-1"), "conflict must reference the real task ID: {output}");
     assert!(output.contains("--force"), "conflict must hint the force escape: {output}");
@@ -177,7 +167,7 @@ fn dev71_cli_task_conflict_blocked_with_real_task_id() {
 fn dev71_cli_task_conflict_force_applies() {
     let tmp = TempDir::new().unwrap();
     eng_project_with_inprogress_task(&tmp);
-    let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "issue_states", "Todo,Done", "--force"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--project=ENG", "config", "set", "issue_states", "Todo,Done", "--force"]);
     assert!(ok, "force must apply despite task conflict: {output}");
     let config = fs::read_to_string(tmp.path().join(".tasks/ENG/config.yml")).unwrap();
     assert!(config.contains("Done"), "new states stored: {config}");
@@ -189,7 +179,7 @@ fn dev71_cli_task_conflict_force_applies() {
 fn dev71_cli_dryrun_conflict_nonzero_without_force() {
     let tmp = TempDir::new().unwrap();
     eng_project_with_inprogress_task(&tmp);
-    let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "issue_states", "Todo,Done", "--dry-run"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--project=ENG", "config", "set", "issue_states", "Todo,Done", "--dry-run"]);
     assert!(!ok, "dry-run conflict without force must exit nonzero (D2): {output}");
     assert!(!tmp.path().join(".tasks/ENG/config.yml").exists(), "dry-run must not write");
 }
@@ -198,7 +188,7 @@ fn dev71_cli_dryrun_conflict_nonzero_without_force() {
 fn dev71_cli_dryrun_force_conflict_succeeds_without_write() {
     let tmp = TempDir::new().unwrap();
     eng_project_with_inprogress_task(&tmp);
-    let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "issue_states", "Todo,Done", "--dry-run", "--force"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--project=ENG", "config", "set", "issue_states", "Todo,Done", "--dry-run", "--force"]);
     assert!(ok, "dry-run with force should report would-apply: {output}");
     assert!(!tmp.path().join(".tasks/ENG/config.yml").exists(), "dry-run with force must not write");
 }
@@ -206,7 +196,7 @@ fn dev71_cli_dryrun_force_conflict_succeeds_without_write() {
 #[test]
 fn dev71_cli_force_does_not_escape_schema_errors() {
     let tmp = TempDir::new().unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["config", "set", "server.port", "not-a-port", "--force", "--dry-run"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["config", "set", "server.port", "not-a-port", "--force", "--dry-run"]);
     assert!(!ok, "schema errors must block even with force: {output}");
     assert!(!tmp.path().join(".tasks").exists());
 }
@@ -217,7 +207,7 @@ fn dev71_cli_malformed_existing_config_bytes_preserved() {
     let tasks_dir = ensure_tasks_dir(tmp.path());
     let broken = "not: [a valid\n  yaml: {{{\n# precious comment\n";
     fs::write(tasks_dir.join("config.yml"), broken).unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["config", "set", "default_assignee", "alice", "--global"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["config", "set", "default_assignee", "alice", "--global"]);
     assert!(!ok, "malformed config must block the change: {output}");
     let after = fs::read_to_string(tasks_dir.join("config.yml")).unwrap();
     assert_eq!(after, broken, "rejected change must preserve bytes exactly");
@@ -229,7 +219,7 @@ fn dev71_cli_malformed_task_file_fails_closed() {
     let tasks_dir = ensure_tasks_dir(tmp.path());
     seed_task(&tasks_dir, "ENG", 1, "InProgress");
     fs::write(tasks_dir.join("ENG/2.yml"), "{{{ not yaml").unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "issue_states", "Todo,Done"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--project=ENG", "config", "set", "issue_states", "Todo,Done"]);
     assert!(!ok, "malformed task file must block validation: {output}");
     assert!(output.contains("2.yml"), "error must name the unreadable file: {output}");
     assert!(!tasks_dir.join("ENG/config.yml").exists(), "blocked change must not write");
@@ -242,10 +232,10 @@ fn dev71_cli_preexisting_invalid_task_does_not_block_unrelated_change() {
     // A pre-existing task whose status is already outside the resolved list.
     seed_task(&tasks_dir, "ENG", 1, "Weird");
     // Unrelated field change: cannot newly invalidate anything.
-    let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "default_assignee", "alice"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--project=ENG", "config", "set", "default_assignee", "alice"]);
     assert!(ok, "unrelated change must not be blocked: {output}");
     // Re-asserting the same effective enum list is not a new violation either.
-    let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "issue_states", "Todo,InProgress,Verify,Blocked,Done"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--project=ENG", "config", "set", "issue_states", "Todo,InProgress,Verify,Blocked,Done"]);
     assert!(ok, "same-list change must not trip on pre-existing invalid tasks: {output}");
 }
 
@@ -256,7 +246,7 @@ fn dev71_cli_preexisting_invalid_task_does_not_block_unrelated_change() {
 #[test]
 fn dev71_cli_config_override_accepts_dotted_alias() {
     let tmp = TempDir::new().unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["--config", "default.strict_members=false", "config", "show"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--config", "default.strict_members=false", "config", "show"]);
     assert!(ok, "-C must accept canonical dotted field names: {output}");
 }
 
@@ -484,7 +474,7 @@ fn dev71_cli_rejects_malformed_csv_same_contract() {
     let tasks_dir = ensure_tasks_dir(tmp.path());
     seed_global_states(&tasks_dir);
 
-    let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "issue_states", "Todo,,Done"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--project=ENG", "config", "set", "issue_states", "Todo,,Done"]);
     assert!(!ok, "CLI must reject the malformed CSV: {output}");
     assert!(!tasks_dir.join("ENG/config.yml").exists(), "rejected CLI set must not create or clear any override");
 }
@@ -566,7 +556,7 @@ fn dev71_cli_force_cannot_bypass_resolved_invariant() {
     let resolver = resolver_for(&tasks_dir);
     ConfigService::set(&resolver, &map(&[("branch_status_aliases", "{wip: InProgress}")]), true, None).expect("seed global alias");
 
-    let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "issue_states", "Todo,Done", "--force"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["--project=ENG", "config", "set", "issue_states", "Todo,Done", "--force"]);
     assert!(!ok, "force must not bypass resolved-configuration invariants: {output}");
     assert!(!tasks_dir.join("ENG/config.yml").exists(), "blocked force run must not write");
 }
@@ -579,7 +569,7 @@ fn dev71_cli_global_change_malformed_project_config_bytes_preserved() {
     fs::create_dir_all(tasks_dir.join("MALF")).unwrap();
     fs::write(tasks_dir.join("MALF/config.yml"), broken).unwrap();
 
-    let (ok, output) = run_cli(tmp.path(), &["config", "set", "issue_states", "Todo,Done", "--global"]);
+    let (ok, output) = silent_in(tmp.path()).text(&["config", "set", "issue_states", "Todo,Done", "--global"]);
     assert!(!ok, "malformed affected project config must fail closed: {output}");
     assert!(output.contains("MALF"), "error should identify the project: {output}");
     let after = fs::read_to_string(tasks_dir.join("MALF/config.yml")).unwrap();
@@ -597,9 +587,9 @@ fn dev71_cli_env_masked_field_skips_task_conflicts() {
     let tasks_dir = ensure_tasks_dir(tmp.path());
     seed_task(&tasks_dir, "ENG", 1, "InProgress");
 
-    let mut cmd = cargo_bin_silent();
+    let mut cmd = silent_in(tmp.path());
     cmd.env("LOTAR_ISSUE_STATES", "Todo,InProgress,Done");
-    let assert = cmd.current_dir(tmp.path()).args(["config", "set", "issue_states", "Todo,Done", "--global"]).assert();
+    let assert = cmd.args(["config", "set", "issue_states", "Todo,Done", "--global"]).assert();
     let output = assert.get_output();
     assert!(
         output.status.success(),

@@ -8,20 +8,18 @@ use std::path::Path;
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
 use common::env_mutex::EnvVarGuard;
+use common::mcp::tool_call;
 
-fn lotar(dir: &Path, reporter: &str, args: &[&str]) -> std::process::Output {
-    common::lotar_cmd().unwrap().current_dir(dir).env("LOTAR_DEFAULT_REPORTER", reporter).args(args).output().unwrap()
-}
-
-fn run(dir: &Path, reporter: &str, args: &[&str]) -> String {
-    let out = lotar(dir, reporter, args);
-    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).into_owned()
+fn lotar(dir: &Path, reporter: &str) -> assert_cmd::Command {
+    let mut cmd = lotar_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", reporter);
+    cmd
 }
 
 fn fails(dir: &Path, args: &[&str]) -> String {
-    let out = lotar(dir, "claude", args);
+    let out = lotar(dir, "claude").output_of(args);
     assert!(!out.status.success(), "{args:?} should fail: {}", String::from_utf8_lossy(&out.stdout));
     String::from_utf8_lossy(&out.stderr).into_owned()
 }
@@ -36,7 +34,7 @@ fn task_file(dir: &Path, id: &str) -> String {
 }
 
 fn add_task(dir: &Path) -> String {
-    let created = json_of(&run(dir, "claude", &["--format", "json", "add", "Comment cleanup"]));
+    let created = json_of(&lotar(dir, "claude").stdout_ok(&["--format", "json", "add", "Comment cleanup"]));
     created["task"]["id"].as_str().unwrap().to_string()
 }
 
@@ -45,14 +43,14 @@ fn cli_deletes_restores_and_edits_by_number_or_date() {
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
     let id = add_task(dir);
-    run(dir, "claude", &["comment", &id, "first note"]);
-    run(dir, "claude", &["comment", &id, "second note"]);
-    run(dir, "claude", &["comment", &id, "third note"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "first note"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "second note"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "third note"]);
 
-    let listed = run(dir, "claude", &["comment", &id]);
+    let listed = lotar(dir, "claude").stdout_ok(&["comment", &id]);
     assert!(listed.contains("#2  ") && listed.contains("claude: second note"), "{listed}");
 
-    let deleted = json_of(&run(dir, "claude", &["--format", "json", "comment", &id, "--delete", "2"]));
+    let deleted = json_of(&lotar(dir, "claude").stdout_ok(&["--format", "json", "comment", &id, "--delete", "2"]));
     assert_eq!(deleted["action"], "task.comment.delete", "{deleted}");
     assert_eq!(deleted["status"], "success", "{deleted}");
     assert_eq!(deleted["index"], 2);
@@ -61,30 +59,30 @@ fn cli_deletes_restores_and_edits_by_number_or_date() {
     assert!(yaml.contains("second note") && yaml.contains("deleted_at"), "kept in the file: {yaml}");
     assert!(yaml.contains("comment#2.deleted_at"), "history records the delete: {yaml}");
 
-    let again = json_of(&run(dir, "claude", &["--format", "json", "comment", &id, "--delete", "2"]));
+    let again = json_of(&lotar(dir, "claude").stdout_ok(&["--format", "json", "comment", &id, "--delete", "2"]));
     assert_eq!(again["status"], "unchanged", "deleting twice changes nothing: {again}");
 
-    let listed = run(dir, "claude", &["comment", &id]);
+    let listed = lotar(dir, "claude").stdout_ok(&["comment", &id]);
     assert!(!listed.contains("second note"), "{listed}");
     assert!(listed.contains("#3  ") && listed.contains("third note"), "numbers stay put: {listed}");
-    let shown = run(dir, "claude", &["show", &id]);
+    let shown = lotar(dir, "claude").stdout_ok(&["show", &id]);
     assert!(!shown.contains("second note") && shown.contains("#3  "), "{shown}");
-    let shown = json_of(&run(dir, "claude", &["--format", "json", "show", &id]));
+    let shown = json_of(&lotar(dir, "claude").stdout_ok(&["--format", "json", "show", &id]));
     let texts: Vec<&str> = shown["comments"].as_array().unwrap().iter().map(|c| c["text"].as_str().unwrap()).collect();
     assert_eq!(texts, ["first note", "third note"], "{shown}");
-    let with_deleted = run(dir, "claude", &["comment", &id, "--deleted"]);
+    let with_deleted = lotar(dir, "claude").stdout_ok(&["comment", &id, "--deleted"]);
     assert!(with_deleted.contains("[deleted] claude: second note"), "{with_deleted}");
 
     let refused = fails(dir, &["comment", &id, "--edit", "2", "changed"]);
     assert!(refused.contains("deleted"), "{refused}");
 
     let date = yaml.split("date: ").nth(2).unwrap().lines().next().unwrap().trim().trim_matches(|c| c == '\'' || c == '"').to_string();
-    let restored = json_of(&run(dir, "claude", &["--format", "json", "comment", &id, "--restore", &date]));
+    let restored = json_of(&lotar(dir, "claude").stdout_ok(&["--format", "json", "comment", &id, "--restore", &date]));
     assert_eq!(restored["action"], "task.comment.restore", "{restored}");
     assert!(restored["comment"].get("deleted_at").is_none(), "{restored}");
-    assert!(run(dir, "claude", &["comment", &id]).contains("second note"));
+    assert!(lotar(dir, "claude").stdout_ok(&["comment", &id]).contains("second note"));
 
-    let edited = json_of(&run(dir, "claude", &["--format", "json", "comment", &id, "--edit", "1", "first note, fixed"]));
+    let edited = json_of(&lotar(dir, "claude").stdout_ok(&["--format", "json", "comment", &id, "--edit", "1", "first note, fixed"]));
     assert_eq!(edited["comment"]["text"], "first note, fixed", "{edited}");
 
     assert!(fails(dir, &["comment", &id, "--delete", "9"]).contains("9"));
@@ -99,19 +97,19 @@ fn json_lists_number_comments_as_stored() {
     let dir = tf.get_temp_path();
     let id = add_task(dir);
     for text in ["first note", "second note", "third note"] {
-        run(dir, "claude", &["comment", &id, text]);
+        lotar(dir, "claude").stdout_ok(&["comment", &id, text]);
     }
-    run(dir, "claude", &["comment", &id, "--delete", "2"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--delete", "2"]);
 
     let numbers = |items: &Value| -> Vec<(u64, String)> {
         items.as_array().unwrap().iter().map(|c| (c["number"].as_u64().unwrap(), c["text"].as_str().unwrap().to_string())).collect()
     };
     let expected = vec![(1, "first note".to_string()), (3, "third note".to_string())];
-    let listed = json_of(&run(dir, "claude", &["--format", "json", "comment", &id]));
+    let listed = json_of(&lotar(dir, "claude").stdout_ok(&["--format", "json", "comment", &id]));
     assert_eq!(numbers(&listed["items"]), expected, "{listed}");
-    let shown = json_of(&run(dir, "claude", &["--format", "json", "show", &id]));
+    let shown = json_of(&lotar(dir, "claude").stdout_ok(&["--format", "json", "show", &id]));
     assert_eq!(numbers(&shown["comments"]), expected, "{shown}");
-    let all = json_of(&run(dir, "claude", &["--format", "json", "comment", &id, "--deleted"]));
+    let all = json_of(&lotar(dir, "claude").stdout_ok(&["--format", "json", "comment", &id, "--deleted"]));
     assert_eq!(numbers(&all["items"]).iter().map(|(n, _)| *n).collect::<Vec<_>>(), [1, 2, 3], "{all}");
 }
 
@@ -120,20 +118,20 @@ fn withdrawn_question_is_closed_and_deleted_answer_reopens_it() {
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
     let id = add_task(dir);
-    run(dir, "claude", &["comment", &id, "--question", "Ship it?", "--option", "y: Yes", "--option", "n: No"]);
-    assert!(run(dir, "claude", &["list", "--has", "question"]).contains(&id));
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--question", "Ship it?", "--option", "y: Yes", "--option", "n: No"]);
+    assert!(lotar(dir, "claude").stdout_ok(&["list", "--has", "question"]).contains(&id));
 
-    run(dir, "claude", &["comment", &id, "--delete", "1"]);
-    assert!(!run(dir, "claude", &["list", "--has", "question"]).contains(&id), "a withdrawn question is not open");
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--delete", "1"]);
+    assert!(!lotar(dir, "claude").stdout_ok(&["list", "--has", "question"]).contains(&id), "a withdrawn question is not open");
     let refused = fails(dir, &["comment", &id, "--answer", "y"]);
     assert!(refused.contains("withdrawn") || refused.contains("open question"), "{refused}");
 
-    run(dir, "claude", &["comment", &id, "--restore", "1"]);
-    run(dir, "mallox", &["comment", &id, "--answer", "y"]);
-    assert!(!run(dir, "claude", &["list", "--has", "question"]).contains(&id), "answered");
-    run(dir, "claude", &["comment", &id, "--delete", "2"]);
-    assert!(run(dir, "claude", &["list", "--has", "question"]).contains(&id), "a deleted answer reopens the question");
-    assert!(run(dir, "claude", &["show", &id]).contains("[open question]"));
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--restore", "1"]);
+    lotar(dir, "mallox").stdout_ok(&["comment", &id, "--answer", "y"]);
+    assert!(!lotar(dir, "claude").stdout_ok(&["list", "--has", "question"]).contains(&id), "answered");
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--delete", "2"]);
+    assert!(lotar(dir, "claude").stdout_ok(&["list", "--has", "question"]).contains(&id), "a deleted answer reopens the question");
+    assert!(lotar(dir, "claude").stdout_ok(&["show", &id]).contains("[open question]"));
 }
 
 struct ServerFixture {
@@ -204,17 +202,6 @@ fn rest_deletes_and_restores_keeping_the_index() {
     assert!(restored["data"]["comments"][1].get("deleted_at").is_none(), "{restored}");
 }
 
-fn mcp_call(id: u64, name: &str, arguments: &Value) -> Value {
-    let line = serde_json::to_string(&json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "method": "tools/call",
-        "params": {"name": name, "arguments": arguments},
-    }))
-    .unwrap();
-    serde_json::from_str(&lotar::mcp::server::handle_json_line(&line)).unwrap()
-}
-
 fn mcp_result(resp: &Value) -> Value {
     let text = resp["result"]["content"][0]["text"].as_str().unwrap_or_else(|| panic!("{resp}"));
     serde_json::from_str(text).unwrap()
@@ -223,21 +210,21 @@ fn mcp_result(resp: &Value) -> Value {
 #[test]
 fn mcp_deletes_and_restores() {
     let _fixture = ServerFixture::new();
-    let created = mcp_result(&mcp_call(1, "task_create", &json!({"project": "QA", "title": "MCP delete"})));
+    let created = mcp_result(&tool_call(1, "task_create", &json!({"project": "QA", "title": "MCP delete"})));
     let id = created["task"]["id"].as_str().unwrap().to_string();
-    mcp_result(&mcp_call(2, "task_comment_add", &json!({"id": id, "text": "Ask?", "question": {"options": [{"key": "a", "label": "A"}]}})));
+    mcp_result(&tool_call(2, "task_comment_add", &json!({"id": id, "text": "Ask?", "question": {"options": [{"key": "a", "label": "A"}]}})));
 
-    let deleted = mcp_result(&mcp_call(3, "task_comment_delete", &json!({"id": id, "index": 0})));
+    let deleted = mcp_result(&tool_call(3, "task_comment_delete", &json!({"id": id, "index": 0})));
     assert_eq!(deleted["action"], "comment_delete", "{deleted}");
     assert_eq!(deleted["changed"], true);
     assert!(deleted["task"]["comments"][0]["deleted_at"].is_string(), "{deleted}");
-    let again = mcp_result(&mcp_call(4, "task_comment_delete", &json!({"id": id, "index": 0})));
+    let again = mcp_result(&tool_call(4, "task_comment_delete", &json!({"id": id, "index": 0})));
     assert_eq!(again["changed"], false, "{again}");
 
-    let answer = mcp_call(5, "task_comment_add", &json!({"id": id, "answer": {"choice": "a"}}));
+    let answer = tool_call(5, "task_comment_add", &json!({"id": id, "answer": {"choice": "a"}}));
     assert!(answer.get("error").is_some() || answer["result"]["isError"] == true, "a withdrawn question can't be answered: {answer}");
 
-    let restored = mcp_result(&mcp_call(6, "task_comment_restore", &json!({"id": id, "index": 0})));
+    let restored = mcp_result(&tool_call(6, "task_comment_restore", &json!({"id": id, "index": 0})));
     assert_eq!(restored["changed"], true, "{restored}");
     assert!(restored["task"]["comments"][0].get("deleted_at").is_none());
 }

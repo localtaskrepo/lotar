@@ -8,22 +8,13 @@ use lotar::utils::time;
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
+use common::git::{git, init_repo};
 
-fn git(root: &std::path::Path, args: &[&str]) {
-    let out = std::process::Command::new("git").current_dir(root).env_remove("GIT_DIR").args(args).output().unwrap();
-    assert!(out.status.success(), "{:?}", out);
-}
-
-fn lotar(root: &std::path::Path, args: &[&str]) {
-    let out = common::lotar_cmd().unwrap().current_dir(root).env("LOTAR_DEFAULT_REPORTER", "tester").args(args).output().unwrap();
-    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-}
-
-fn init_repo(root: &std::path::Path) {
-    git(root, &["init", "-q"]);
-    git(root, &["config", "user.name", "Dev"]);
-    git(root, &["config", "user.email", "dev@example.com"]);
-    git(root, &["config", "commit.gpgsign", "false"]);
+fn lotar(root: &std::path::Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(root);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "tester");
+    cmd
 }
 
 fn comment_items(root: &std::path::Path) -> Vec<lotar::services::audit_service::ActivityFeedItem> {
@@ -38,10 +29,10 @@ fn comment_only_commit_appears_in_tracked_feed() {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path();
     init_repo(root);
-    lotar(root, &["add", "task", "-p", "DEMO"]);
+    lotar(root).succeeds(&["add", "task", "-p", "DEMO"]);
     git(root, &["add", "-A"]);
     git(root, &["commit", "-qm", "create"]);
-    lotar(root, &["comment", "DEMO-1", "a note"]);
+    lotar(root).succeeds(&["comment", "DEMO-1", "a note"]);
     let file = std::fs::read_to_string(root.join(".tasks/DEMO/1.yml")).unwrap();
     assert!(!file.contains("comment_added"), "{file}");
     git(root, &["add", "-A"]);
@@ -60,8 +51,8 @@ fn comment_appears_in_untracked_feed() {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path();
     init_repo(root);
-    lotar(root, &["add", "task", "-p", "DEMO"]);
-    lotar(root, &["comment", "DEMO-1", "a note"]);
+    lotar(root).succeeds(&["add", "task", "-p", "DEMO"]);
+    lotar(root).succeeds(&["comment", "DEMO-1", "a note"]);
 
     let items = comment_items(root);
     assert_eq!(items.len(), 1, "{items:#?}");

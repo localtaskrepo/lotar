@@ -4,6 +4,7 @@
 //! second project named after the repository or `package.json`.
 
 use crate::common;
+use common::cli::{Run, lotar_in};
 use common::env_mutex::EnvVarGuard;
 use lotar::api_types::TaskCreate;
 use lotar::services::task_service::TaskService;
@@ -34,17 +35,10 @@ fn foundera(config: Option<&str>, project_config: bool) -> tempfile::TempDir {
     tmp
 }
 
-fn lotar(dir: &Path, args: &[&str]) -> std::process::Output {
-    common::lotar_cmd()
-        .unwrap()
-        .current_dir(dir)
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env_remove("LOTAR_PROJECT")
-        .env_remove("LOTAR_DEFAULT_PROJECT")
-        .args(args)
-        .output()
-        .unwrap()
+fn lotar(dir: &Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "tester").env_remove("LOTAR_PROJECT").env_remove("LOTAR_DEFAULT_PROJECT");
+    cmd
 }
 
 fn projects(tasks: &Path) -> Vec<String> {
@@ -62,19 +56,19 @@ fn projects(tasks: &Path) -> Vec<String> {
 /// From the root and from `infra/`, `add` previews and writes FND, quietly.
 /// The first preview names `source` (a real add may save FND as the default).
 fn assert_adds_go_to_fnd(root: &Path, source: &str) {
-    let out = lotar(root, &["add", "x", "--dry-run", "--explain"]);
+    let out = lotar(root).output_of(&["add", "x", "--dry-run", "--explain"]);
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(stdout.contains(&format!("project FND from {source}")), "{stdout}");
     // Distinct titles, so the second add has no similar open ticket (DEV-562).
     for (dir, title) in [(root.to_path_buf(), "Plain title"), (root.join("infra"), "Another ticket")] {
-        let out = lotar(&dir, &["add", "Plain title", "--dry-run"]);
+        let out = lotar(&dir).output_of(&["add", "Plain title", "--dry-run"]);
         let stdout = String::from_utf8_lossy(&out.stdout);
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(out.status.success(), "{stderr}");
         assert!(stdout.contains("in project FND "), "{stdout}");
         assert!(stderr.is_empty(), "{stderr}");
 
-        let out = lotar(&dir, &["add", title]);
+        let out = lotar(&dir).output_of(&["add", title]);
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(out.status.success(), "{stderr}");
         assert!(stderr.is_empty(), "{stderr}");

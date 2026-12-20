@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use crate::common;
+use common::cli::{Run, silent_in};
 use common::env_mutex::EnvVarGuard;
 
 struct Workspace {
@@ -61,13 +62,10 @@ const RULES: &str = r#"automation:
           add: { tags: [recent] }
 "#;
 
-fn run(ws: &Workspace, args: &[&str]) -> (bool, String) {
-    let mut cmd = common::cargo_bin_silent();
+fn lotar(ws: &Workspace) -> assert_cmd::Command {
+    let mut cmd = silent_in(ws.tasks.parent().unwrap());
     cmd.env("LOTAR_TASKS_DIR", &ws.tasks);
-    cmd.env("LOTAR_IGNORE_HOME_CONFIG", "1");
-    cmd.current_dir(ws.tasks.parent().unwrap());
-    let out = cmd.args(args).output().unwrap();
-    (out.status.success(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+    cmd
 }
 
 fn file(ws: &Workspace, rel: &str) -> String {
@@ -77,20 +75,20 @@ fn file(ws: &Workspace, rel: &str) -> String {
 #[test]
 fn manual_rules_run_from_the_command_line_on_matching_tasks() {
     let ws = workspace(RULES);
-    let (ok, out) = run(&ws, &["automation", "run", "Archive finished work", "--dry-run"]);
+    let (ok, out) = lotar(&ws).text(&["automation", "run", "Archive finished work", "--dry-run"]);
     assert!(ok, "{out}");
     assert!(out.contains("Would run 'Archive finished work' on AM-1"), "{out}");
     assert!(!out.contains("AM-2") && !out.contains("AM-3"), "{out}");
     assert!(ws.tasks.join("AM/1.yml").exists(), "a dry run changes nothing");
 
-    let (ok, out) = run(&ws, &["automation", "run", "Archive finished work"]);
+    let (ok, out) = lotar(&ws).text(&["automation", "run", "Archive finished work"]);
     assert!(ok, "{out}");
     let archived = file(&ws, "AM/@archive/1.yml");
     assert!(archived.contains("Done for a month; archiving."), "{archived}");
 
     // Without names every enabled rule with a manual action runs; the
     // switched-off rule does not, and --select narrows the tasks.
-    let (ok, out) = run(&ws, &["automation", "run", "--select", "status:todo"]);
+    let (ok, out) = lotar(&ws).text(&["automation", "run", "--select", "status:todo"]);
     assert!(ok, "{out}");
     assert!(out.contains("'Flag recent work' on AM-3"), "{out}");
     assert!(!out.contains("AM-2"), "{out}");
@@ -98,7 +96,7 @@ fn manual_rules_run_from_the_command_line_on_matching_tasks() {
     assert!(!file(&ws, "AM/3.yml").contains("never"));
     assert!(!file(&ws, "AM/2.yml").contains("recent"));
 
-    let (ok, out) = run(&ws, &["automation", "run", "No such rule"]);
+    let (ok, out) = lotar(&ws).text(&["automation", "run", "No such rule"]);
     assert!(!ok);
     assert!(out.contains("No rule named 'no such rule'"), "{out}");
 }
@@ -120,7 +118,7 @@ fn a_run_matches_tasks_an_earlier_action_changed_as_they_are_now() {
     )
     .unwrap();
 
-    let (ok, out) = run(&ws, &["automation", "run"]);
+    let (ok, out) = lotar(&ws).text(&["automation", "run"]);
     assert!(ok, "{out}");
     assert!(out.contains("Ran 'Ship' on AM-3"), "{out}");
     assert!(out.contains("Ran 'Ship' on AM-4"), "{out}");
@@ -130,7 +128,7 @@ fn a_run_matches_tasks_an_earlier_action_changed_as_they_are_now() {
 #[test]
 fn switched_off_rules_skip_events_too() {
     let ws = workspace(RULES);
-    let (ok, out) = run(&ws, &["add", "Fresh", "-p", "AM"]);
+    let (ok, out) = lotar(&ws).text(&["add", "Fresh", "-p", "AM"]);
     assert!(ok, "{out}");
     assert!(!file(&ws, "AM/4.yml").contains("never"));
 }
@@ -225,9 +223,9 @@ fn a_project_only_status_in_the_selection_needs_no_project() {
     // without a project spans every project, so it takes AM's status.
     let ws = workspace(RULES);
     std::fs::write(ws.tasks.join("AM/config.yml"), "issue:\n  states: [Todo, InProgress, Blocked, Done]\n").unwrap();
-    let (ok, out) = run(&ws, &["automation", "run", "--select", "status:blocked", "--dry-run"]);
+    let (ok, out) = lotar(&ws).text(&["automation", "run", "--select", "status:blocked", "--dry-run"]);
     assert!(ok, "{out}");
 
-    let (ok, out) = run(&ws, &["automation", "run", "--select", "project:AM status:blocked", "--dry-run"]);
+    let (ok, out) = lotar(&ws).text(&["automation", "run", "--select", "project:AM status:blocked", "--dry-run"]);
     assert!(ok, "{out}");
 }

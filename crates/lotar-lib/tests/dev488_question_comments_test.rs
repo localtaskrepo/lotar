@@ -8,16 +8,14 @@ use std::path::Path;
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
 use common::env_mutex::EnvVarGuard;
+use common::mcp::tool_call;
 
-fn lotar(dir: &Path, reporter: &str, args: &[&str]) -> std::process::Output {
-    common::lotar_cmd().unwrap().current_dir(dir).env("LOTAR_DEFAULT_REPORTER", reporter).args(args).output().unwrap()
-}
-
-fn run(dir: &Path, reporter: &str, args: &[&str]) -> String {
-    let out = lotar(dir, reporter, args);
-    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).into_owned()
+fn lotar(dir: &Path, reporter: &str) -> assert_cmd::Command {
+    let mut cmd = lotar_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", reporter);
+    cmd
 }
 
 fn task_file(dir: &Path, id: &str) -> std::path::PathBuf {
@@ -29,56 +27,52 @@ fn task_file(dir: &Path, id: &str) -> std::path::PathBuf {
 fn cli_asks_answers_and_applies_the_option_set() {
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
-    let created: Value = serde_json::from_str(&run(dir, "claude", &["--format", "json", "add", "Pick one"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir, "claude").stdout_ok(&["--format", "json", "add", "Pick one"])).unwrap();
     let id = created["task"]["id"].as_str().unwrap().to_string();
 
-    let asked: Value = serde_json::from_str(&run(
-        dir,
-        "claude",
-        &[
-            "--format",
-            "json",
-            "comment",
-            &id,
-            "--question",
-            "Which approach?",
-            "--option",
-            "a: Keep it",
-            "--option",
-            "b: Hand it to bob",
-            "--set",
-            "b:assignee=bob",
-            "--set",
-            "b:status=InProgress",
-            "--set",
-            "b:tags=handed,over",
-            "--recommend",
-            "b",
-        ],
-    ))
+    let asked: Value = serde_json::from_str(&lotar(dir, "claude").stdout_ok(&[
+        "--format",
+        "json",
+        "comment",
+        &id,
+        "--question",
+        "Which approach?",
+        "--option",
+        "a: Keep it",
+        "--option",
+        "b: Hand it to bob",
+        "--set",
+        "b:assignee=bob",
+        "--set",
+        "b:status=InProgress",
+        "--set",
+        "b:tags=handed,over",
+        "--recommend",
+        "b",
+    ]))
     .unwrap();
     let question = &asked["added_comment"];
     assert_eq!(question["question"]["recommended"], "b", "{asked}");
     assert_eq!(question["question"]["options"][1]["set"]["assignee"], "bob");
     assert!(question["text"].as_str().unwrap().contains("- b: Hand it to bob (recommended)"), "text keeps the options in prose: {question}");
 
-    let shown = run(dir, "claude", &["show", &id]);
+    let shown = lotar(dir, "claude").stdout_ok(&["show", &id]);
     assert!(shown.contains("[open question] claude: Which approach?"), "{shown}");
-    assert!(run(dir, "claude", &["list", "--has", "question"]).contains(&id));
-    assert!(run(dir, "claude", &["list", "has:question"]).contains(&id), "the query syntax filters too");
+    assert!(lotar(dir, "claude").stdout_ok(&["list", "--has", "question"]).contains(&id));
+    assert!(lotar(dir, "claude").stdout_ok(&["list", "has:question"]).contains(&id), "the query syntax filters too");
 
-    let wrong = lotar(dir, "mallox", &["comment", &id, "--answer", "c"]);
+    let wrong = lotar(dir, "mallox").output_of(&["comment", &id, "--answer", "c"]);
     assert!(!wrong.status.success());
     assert!(String::from_utf8_lossy(&wrong.stderr).contains("not an option"), "{}", String::from_utf8_lossy(&wrong.stderr));
 
-    let answered: Value = serde_json::from_str(&run(dir, "mallox", &["--format", "json", "comment", &id, "--answer", "B", "go ahead"])).unwrap();
+    let answered: Value = serde_json::from_str(&lotar(dir, "mallox").stdout_ok(&["--format", "json", "comment", &id, "--answer", "B", "go ahead"])).unwrap();
     let answer = &answered["added_comment"];
     assert_eq!(answer["author"], "mallox", "{answered}");
     assert_eq!(answer["answer"]["choice"], json!(["b"]));
     assert_eq!(answer["answer"]["to"], question["date"]);
     assert_eq!(answer["text"], "Answer: b (Hand it to bob)\n\ngo ahead");
 
-    let task: Value = serde_json::from_str(&run(dir, "claude", &["--format", "json", "show", &id])).unwrap();
+    let task: Value = serde_json::from_str(&lotar(dir, "claude").stdout_ok(&["--format", "json", "show", &id])).unwrap();
     let task = task.get("task").unwrap_or(&task);
     assert_eq!(task["assignee"], "bob", "{task}");
     assert_eq!(task["status"], "InProgress");
@@ -86,8 +80,8 @@ fn cli_asks_answers_and_applies_the_option_set() {
     let last = task["history"].as_array().unwrap().last().unwrap();
     assert_eq!(last["actor"], "mallox", "the answerer changed the fields: {last}");
 
-    assert!(!run(dir, "claude", &["list", "--has", "question"]).contains(&id), "an answered question is not open");
-    let again = lotar(dir, "mallox", &["comment", &id, "--answer", "a"]);
+    assert!(!lotar(dir, "claude").stdout_ok(&["list", "--has", "question"]).contains(&id), "an answered question is not open");
+    let again = lotar(dir, "mallox").output_of(&["comment", &id, "--answer", "a"]);
     assert!(!again.status.success(), "no open question is left to answer");
 }
 
@@ -95,10 +89,10 @@ fn cli_asks_answers_and_applies_the_option_set() {
 fn cli_refuses_option_sets_it_cannot_apply() {
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
-    let created: Value = serde_json::from_str(&run(dir, "claude", &["--format", "json", "add", "Refuse"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir, "claude").stdout_ok(&["--format", "json", "add", "Refuse"])).unwrap();
     let id = created["task"]["id"].as_str().unwrap().to_string();
     for set in ["a:run=rm -rf /", "a:status=Nope", "z:status=Done"] {
-        let out = lotar(dir, "claude", &["comment", &id, "--question", "Q?", "--option", "a: A", "--set", set]);
+        let out = lotar(dir, "claude").output_of(&["comment", &id, "--question", "Q?", "--option", "a: A", "--set", set]);
         assert!(!out.status.success(), "{set} must be refused");
     }
     let stored = std::fs::read_to_string(task_file(dir, &id)).unwrap();
@@ -109,15 +103,15 @@ fn cli_refuses_option_sets_it_cannot_apply() {
 fn cli_free_text_answer_and_old_yaml_round_trip() {
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
-    let created: Value = serde_json::from_str(&run(dir, "claude", &["--format", "json", "add", "Old yaml"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir, "claude").stdout_ok(&["--format", "json", "add", "Old yaml"])).unwrap();
     let id = created["task"]["id"].as_str().unwrap().to_string();
     let file = task_file(dir, &id);
     let mut yaml = std::fs::read_to_string(&file).unwrap();
     yaml.push_str("comments:\n- date: 2026-01-01T00:00:00Z\n  text: old note\n  mood: newer-tool key\n");
     std::fs::write(&file, &yaml).unwrap();
 
-    run(dir, "claude", &["comment", &id, "--question", "When?", "--option", "week: In a week", "--option", "ask: When you ask"]);
-    run(dir, "mallox", &["comment", &id, "--answer", "--", "Next month"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--question", "When?", "--option", "week: In a week", "--option", "ask: When you ask"]);
+    lotar(dir, "mallox").stdout_ok(&["comment", &id, "--answer", "--", "Next month"]);
     let stored = std::fs::read_to_string(&file).unwrap();
     assert!(stored.contains("- date: 2026-01-01T00:00:00Z\n  text: old note\n  mood: newer-tool key\n"), "the old comment is unchanged:\n{stored}");
     assert!(stored.contains("note: Next month"), "{stored}");
@@ -210,17 +204,6 @@ fn rest_asks_and_answers_and_automation_sees_the_choice() {
     assert_eq!(comments.last().unwrap()["text"], "Chose close", "the commented rule saw the answer: {task}");
 }
 
-fn mcp_call(id: u64, name: &str, arguments: &Value) -> Value {
-    let line = serde_json::to_string(&json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "method": "tools/call",
-        "params": {"name": name, "arguments": arguments},
-    }))
-    .unwrap();
-    serde_json::from_str(&lotar::mcp::server::handle_json_line(&line)).unwrap()
-}
-
 fn mcp_result(resp: &Value) -> Value {
     let text = resp["result"]["content"][0]["text"].as_str().unwrap_or_else(|| panic!("{resp}"));
     serde_json::from_str(text).unwrap()
@@ -229,16 +212,16 @@ fn mcp_result(resp: &Value) -> Value {
 #[test]
 fn mcp_asks_and_answers() {
     let _fixture = ServerFixture::new();
-    let created = mcp_result(&mcp_call(1, "task_create", &json!({"project": "QA", "title": "MCP question"})));
+    let created = mcp_result(&tool_call(1, "task_create", &json!({"project": "QA", "title": "MCP question"})));
     let id = created["task"]["id"].as_str().unwrap().to_string();
 
-    let asked = mcp_result(&mcp_call(2, "task_comment_add", &question_body(&id)));
+    let asked = mcp_result(&tool_call(2, "task_comment_add", &question_body(&id)));
     let date = asked["task"]["comments"][0]["date"].as_str().unwrap().to_string();
 
-    let two = mcp_call(3, "task_comment_add", &json!({"id": id, "answer": {"choice": ["rework", "close"]}}));
+    let two = tool_call(3, "task_comment_add", &json!({"id": id, "answer": {"choice": ["rework", "close"]}}));
     assert_eq!(two["error"]["code"], -32602, "one option only: {two}");
 
-    let answered = mcp_result(&mcp_call(4, "task_comment_add", &json!({"id": id, "answer": {"to": date, "choice": "rework"}})));
+    let answered = mcp_result(&tool_call(4, "task_comment_add", &json!({"id": id, "answer": {"to": date, "choice": "rework"}})));
     assert_eq!(answered["task"]["status"], "InProgress", "{answered}");
     assert_eq!(answered["task"]["comments"][1]["answer"]["to"], date);
 }
@@ -247,16 +230,16 @@ fn mcp_asks_and_answers() {
 fn rejected_answer_keeps_question_open_and_task_unchanged() {
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
-    let created: Value = serde_json::from_str(&run(dir, "claude", &["--format", "json", "add", "Retry routing"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir, "claude").stdout_ok(&["--format", "json", "add", "Retry routing"])).unwrap();
     let id = created["task"]["id"].as_str().unwrap();
-    run(dir, "claude", &["comment", id, "--question", "Who?", "--option", "a: Assign outsider", "--set", "a:assignee=outsider"]);
+    lotar(dir, "claude").stdout_ok(&["comment", id, "--question", "Who?", "--option", "a: Assign outsider", "--set", "a:assignee=outsider"]);
     let project = id.split_once('-').unwrap().0;
     let config = dir.join(".tasks").join(project).join("config.yml");
     std::fs::write(&config, "members: [claude, mallox]\nstrict_members: true\nauto.populate_members: false\n").unwrap();
     let path = task_file(dir, id);
     let before = std::fs::read(&path).unwrap();
-    let out = lotar(dir, "mallox", &["comment", id, "--answer", "a"]);
+    let out = lotar(dir, "mallox").output_of(&["comment", id, "--answer", "a"]);
     assert!(!out.status.success(), "{}", String::from_utf8_lossy(&out.stdout));
     assert_eq!(std::fs::read(&path).unwrap(), before, "failed routing must not close the question");
-    run(dir, "mallox", &["comment", id, "--answer", "--", "Let me decide later"]);
+    lotar(dir, "mallox").stdout_ok(&["comment", id, "--answer", "--", "Let me decide later"]);
 }

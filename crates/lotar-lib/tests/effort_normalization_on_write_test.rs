@@ -1,17 +1,12 @@
-use assert_cmd::Command;
+use crate::common::cli::silent_in;
 use serde_json::Value;
-use tempfile::TempDir;
-
-fn run(cmd: &mut Command, temp_dir: &TempDir, args: &[&str]) -> assert_cmd::assert::Assert {
-    cmd.current_dir(temp_dir.path()).env("LOTAR_TEST_SILENT", "1").args(args).assert()
-}
 
 #[test]
 fn effort_is_normalized_on_add_and_edit() {
     let temp = crate::common::temp_dir();
 
     // Create a task with a variety of effort spellings that should normalize to hours
-    run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "A", "--effort", "1 hr 30 min"]).success();
+    silent_in(&temp).args(["task", "add", "A", "--effort", "1 hr 30 min"]).assert().success();
 
     // List as JSON and verify the stored effort is canonical (1.50h)
     let out =
@@ -25,7 +20,7 @@ fn effort_is_normalized_on_add_and_edit() {
 
     // Now edit with a different shape and confirm it re-normalizes
     let id = tasks[0]["id"].as_str().unwrap();
-    run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "edit", id, "--effort", "2 days"]).success();
+    silent_in(&temp).args(["task", "edit", id, "--effort", "2 days"]).assert().success();
 
     let out2 =
         crate::common::lotar_cmd().unwrap().current_dir(temp.path()).env("LOTAR_TEST_SILENT", "1").args(["task", "list", "--format", "json"]).output().unwrap();

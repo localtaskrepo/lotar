@@ -3,17 +3,6 @@ use common::env_mutex::EnvVarGuard;
 use lotar::api_types::{TaskCreate, TaskUpdate};
 use lotar::services::task_service::TaskService;
 use lotar::storage::manager::Storage;
-use lotar::utils::paths;
-
-fn write_minimal_config(tasks_dir: &std::path::Path) {
-    let content = r#"default.project: TEST
-issue.states: [Todo, InProgress, Done]
-issue.types: [Feature, Bug, Chore]
-issue.priorities: [Low, Medium, High]
-issue.tags: ["*"]
-"#;
-    std::fs::write(paths::global_config_path(tasks_dir), content).unwrap();
-}
 
 #[test]
 fn service_filters_blank_tags_on_create_and_update() {
@@ -22,7 +11,7 @@ fn service_filters_blank_tags_on_create_and_update() {
     let tasks_dir = repo_root.join(".tasks");
     std::fs::create_dir_all(&tasks_dir).unwrap();
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
-    write_minimal_config(&tasks_dir);
+    common::write_minimal_config(&tasks_dir, "TEST", "issue.tags: [\"*\"]");
 
     let mut storage = Storage::new(&tasks_dir);
     let req = TaskCreate {

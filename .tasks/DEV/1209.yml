@@ -1,11 +1,10 @@
 title: 'Refactor 6: generic hooks in lotar-tasks: a work lease and ticket-moved hook instead of agent-named methods and env reads'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:57.798657+00:00
-modified: 2026-12-20T08:02:32.299741+00:00
+modified: 2026-12-20T08:17:10.744472+00:00
 relationships:
   depends_on:
   - DEV-1205
@@ -29,6 +28,7 @@ relationships:
   - DEV-1214
   - DEV-1503
   - DEV-340
+  - DEV-1410
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:39.529990+00:00
@@ -163,11 +163,52 @@ comments:
     - Not run: `npm test` and `npm run smoke` (the merge runs them).
     - Minor, filed: DEV-1503. lotar-tasks still uses `JobOutcome` in `hold_changes` and keeps the `agent:` filter's `AgentJobState`. Neither DEV-1210 nor DEV-1214 names these. DEV-1503 depends on this ticket.
   job: job-20261220T075246.605Z-4
+- date: 2026-12-20T08:16:11.211002+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1209` is in `main`.
+
+    - Rebased `agent/DEV-1209` onto `main` (`1f771810f8a5`): `63a00bd95c34`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `63a00bd95c34`: https://github.com/localtaskrepo/lotar/actions/runs/50599557642
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1209` onto `main` (`bb5630eaf5e7`): `cb7ed283514e`
+    - The CI run passed on `63a00bd95c34`, and the rebase onto `main` was clean: `cb7ed283514e` landed without a new run
+    - Fast-forwarded `main` to `cb7ed283514e`
+    - Amended the pending `.tasks` changes into the merged commit: `a46de511dead`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: bb5630eaf
+      what: DEV-1500 Sync pull gives a new task the alphabetically first status that maps to the issue's state
+    - hash: a46de511d
+      what: 'DEV-1209 Refactor 6: generic hooks in lotar-tasks: a work lease and ticket-moved hook instead of agent-named methods and env reads'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50599557642, on `63a00bd95c34` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50599557642, on `63a00bd95c34` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50599557642, on `63a00bd95c34` before a clean rebase'
+- date: 2026-12-20T08:17:05.996208+00:00
+  author: automation
+  text: DEV-1209 is on main (`@localtaskrepo/lotar` at `a46de511d`, `step lotar` at `a46de511d`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: a46de511dead3afbe0089c17c215c31e69d004f8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdc2d3b1932d6cbf19cd2fdfd1af292ab55cea6a77f780eeb73944eff1f5da7e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19ed2e70770af6f62e9f36c3826911af62835cce02281999ab6098d91c97098f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64c64dcba2e75ca0c4f3a55ea47a2d947181ada54ff9a1e535fb0da2fa6e2579
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ecea22e5838db67efde3b4da0c3e9caf69f927713ca92d4062752dca410d59a
+releases:
+- 21
 description: |-
   Step 6 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 3 and 5 (DEV-1205, DEV-1208). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -396,5 +437,44 @@ history:
     new: '@merge'
   - field: tags
     old: backend, spare, review-passed
+    new: backend, spare
+- at: 2026-12-20T08:16:12.285299+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
+- at: 2026-12-20T08:17:05.249044+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T08:17:06.169888+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T08:17:06.997228+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-20T08:17:08.240544+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T08:17:10.441358+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T08:17:10.744472+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
     new: backend, spare
 fix_provider: claude

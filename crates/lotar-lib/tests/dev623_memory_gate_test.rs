@@ -6,20 +6,14 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::queue_lotar;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
 fn lotar(root: &Path, reading: &str) -> Command {
-    let mut cmd = Command::new(crate::common::lotar_bin());
-    cmd.current_dir(root)
-        .env_remove("RUST_TEST_THREADS")
-        .env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_AGENT_QUEUE_DIR", root.join("queue"))
-        .env("LOTAR_MEMORY_READING", reading)
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_TEST_SILENT", "1");
+    let mut cmd = queue_lotar(root, root.join("queue"));
+    cmd.env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER").env("LOTAR_MEMORY_READING", reading);
     cmd
 }
 

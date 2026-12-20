@@ -5,6 +5,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::Run;
 use lotar::api_types::AgentJobCreateRequest;
 use lotar::services::agent_job_service::AgentJobService;
 use std::path::{Path, PathBuf};
@@ -47,11 +48,6 @@ fn lotar(root: &Path) -> Command {
     cmd
 }
 
-fn run_ok(root: &Path, args: &[&str]) {
-    let out = lotar(root).args(args).output().unwrap();
-    assert!(out.status.success(), "{args:?}: {}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-}
-
 /// Jobs that have started: each `slow` job leaves a file in `started`.
 fn started(ws: &Workspace) -> usize {
     std::fs::read_dir(&ws.started).map(|dir| dir.count()).unwrap_or(0)
@@ -86,7 +82,7 @@ fn setup(global: &str, tickets: &[(&str, &str)], first: &str) -> Workspace {
     )
     .unwrap();
     for (title, project) in tickets {
-        run_ok(&root, &["add", title, "-p", project]);
+        lotar(&root).succeeds(&["add", title, "-p", project]);
     }
     let mut ws = Workspace { fixtures, root, started: started_dir, release, elsewhere: None };
     ws.elsewhere = Some(lotar(&ws.root).args(["agent", "run", first, "go", "--agent", "slow", "--wait"]).spawn().unwrap());
@@ -111,7 +107,7 @@ fn assert_waits(ws: &Workspace, job: &str, reason: &str, running: usize) {
 #[test]
 fn serve_keeps_a_project_at_its_limit_counting_jobs_of_other_processes() {
     let ws = setup("", &[("one", "LIM"), ("two", "LIM"), ("three", "FREE")], "LIM-1");
-    run_ok(&ws.root, &["config", "set", "agent_worktree_max_parallel_jobs", "1", "-p", "LIM"]);
+    lotar(&ws.root).succeeds(&["config", "set", "agent_worktree_max_parallel_jobs", "1", "-p", "LIM"]);
 
     // LIM's one slot is the other process's; FREE sets no limit.
     let waiting = start(&ws, "LIM-2");

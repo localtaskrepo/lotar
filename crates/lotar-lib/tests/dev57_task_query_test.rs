@@ -21,6 +21,7 @@ use std::collections::HashMap;
 
 use crate::common;
 use crate::common::env_mutex::EnvVarGuard;
+use crate::common::mcp::request;
 
 fn mk_req(method: &str, path: &str, query: &[(&str, &str)]) -> HttpRequest {
     let mut q = HashMap::new();
@@ -112,16 +113,9 @@ fn rest_list_all(api: &ApiServer, query: &[(&str, &str)], limit: usize) -> (u16,
     (200, all)
 }
 
-fn mcp_call(method: &str, params: Value) -> Result<Value, Value> {
-    let req = json!({
-        "jsonrpc": "2.0",
-        "id": 57,
-        "method": method,
-        "params": params
-    });
-    let line = serde_json::to_string(&req).unwrap();
-    let resp_line = lotar::mcp::server::handle_json_line(&line);
-    let resp: Value = serde_json::from_str(&resp_line).unwrap();
+/// The JSON an MCP `method` returns in its text content, or its error.
+fn mcp_result(method: &str, params: Value) -> Result<Value, Value> {
+    let resp = request(57, method, params);
     if let Some(error) = resp.get("error") {
         return Err(error.clone());
     }
@@ -140,7 +134,7 @@ fn mcp_list_all(params: Value, limit: usize) -> Vec<String> {
         let mut page_params = params.clone();
         page_params["limit"] = json!(limit);
         page_params["cursor"] = json!(cursor);
-        let payload = mcp_call("task/list", page_params).expect("task/list page");
+        let payload = mcp_result("task/list", page_params).expect("task/list page");
         let ids = mcp_ids(&payload);
         if ids.is_empty() {
             break;
@@ -358,15 +352,15 @@ fn mcp_task_list_strict_params_and_new_filters() {
     fx.write(2, &fx.task_yaml(2, "newer no effort", "2026-02-01T00:00:00Z", &[]));
 
     // Default order is deterministic: modified desc.
-    let payload = mcp_call("task/list", json!({"project": "QF"})).unwrap();
+    let payload = mcp_result("task/list", json!({"project": "QF"})).unwrap();
     assert_ids(&mcp_ids(&payload), &ids_prefixed("QF", &[2, 1]));
 
     // needs accepts arrays and filters tasks missing effort.
-    let payload = mcp_call("task/list", json!({"project": "QF", "needs": ["effort"], "sort_by": "modified", "order": "asc"})).unwrap();
+    let payload = mcp_result("task/list", json!({"project": "QF", "needs": ["effort"], "sort_by": "modified", "order": "asc"})).unwrap();
     assert_ids(&mcp_ids(&payload), &ids_prefixed("QF", &[2]));
 
     // due/recent smart filters work over MCP too.
-    let payload = mcp_call("task/list", json!({"project": "QF", "due": "overdue"})).unwrap();
+    let payload = mcp_result("task/list", json!({"project": "QF", "due": "overdue"})).unwrap();
     assert!(mcp_ids(&payload).is_empty());
 
     // Invalid explicit values are errors, never silently dropped filters.
@@ -384,16 +378,16 @@ fn mcp_task_list_strict_params_and_new_filters() {
         ("sprints".into(), json!(0)),
     ];
     for (key, value) in cases {
-        let err = mcp_call("task/list", json!({"project": "QF", &key: value})).unwrap_err();
+        let err = mcp_result("task/list", json!({"project": "QF", &key: value})).unwrap_err();
         assert_eq!(err["code"].as_i64(), Some(-32602), "task_list {key}={value} must fail closed: {err}");
     }
 
     // Type-confused params are also rejected.
-    let err = mcp_call("task/list", json!({"project": "QF", "order": {"dir": "asc"}})).unwrap_err();
+    let err = mcp_result("task/list", json!({"project": "QF", "order": {"dir": "asc"}})).unwrap_err();
     assert_eq!(err["code"].as_i64(), Some(-32602));
 
     // Invalid status errors carry enum hints like the mutation tools.
-    let err = mcp_call("task/list", json!({"project": "QF", "status": "Bogus"})).unwrap_err();
+    let err = mcp_result("task/list", json!({"project": "QF", "status": "Bogus"})).unwrap_err();
     let message = err["message"].as_str().unwrap();
     assert!(message.to_lowercase().contains("status"), "error should name the field: {message}");
 }
@@ -575,10 +569,10 @@ fn project_scoped_enum_validation_rest_and_mcp() {
     assert_eq!(status, 400, "a status no project defines is still rejected in an exclusion");
 
     // MCP parity: same project-scoped validation.
-    let payload = mcp_call("task/list", json!({"project": "PA", "status": "Special"})).expect("project-scoped status must validate over MCP");
+    let payload = mcp_result("task/list", json!({"project": "PA", "status": "Special"})).expect("project-scoped status must validate over MCP");
     assert_ids(&mcp_ids(&payload), &ids_prefixed("PA", &[1]));
 
-    let err = mcp_call("task/list", json!({"project": "PA", "status": "Done"})).unwrap_err();
+    let err = mcp_result("task/list", json!({"project": "PA", "status": "Done"})).unwrap_err();
     assert_eq!(err["code"].as_i64(), Some(-32602));
 }
 
@@ -643,7 +637,7 @@ fn strict_blank_smart_filters_are_errors() {
         let (status, _) = rest_export(&api, &[("project", "PL"), (key, "")]);
         assert_eq!(status, 400, "export {key}= (blank) must 400");
 
-        let err = mcp_call("task/list", json!({"project": "PL", key: ""})).unwrap_err();
+        let err = mcp_result("task/list", json!({"project": "PL", key: ""})).unwrap_err();
         assert_eq!(err["code"].as_i64(), Some(-32602), "mcp blank {key} must fail closed: {err}");
     }
 }

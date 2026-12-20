@@ -1,6 +1,7 @@
 //! DEV-800: `lotar add --finding <key> --bundle <name>` adds a finding to the
 //! project's open bundle ticket of the day instead of a ticket of its own.
 //! DEV-864: a bundle whose fix job runs takes a finding the job is told of.
+use crate::common::cli::{Run, silent_in};
 use crate::common::env_mutex::EnvVarGuard;
 use crate::common::{TestFixtures, cargo_bin_in};
 use lotar::services::agent_active_jobs::{self, ActiveJob};
@@ -9,7 +10,7 @@ use serde_json::{Value, json};
 const CONFIG: &str = "default:\n  project: REPO\nissue:\n  states: [Todo, InProgress, Reviewing, Merging, Done, WontDo]\n  done_states: [Done, WontDo]\ncustom:\n  fields: [product]\n";
 
 fn lotar(fixtures: &TestFixtures, args: &[&str]) -> std::process::Output {
-    cargo_bin_in(fixtures).env("LOTAR_DEFAULT_REPORTER", "scanner").args(["--tasks-dir", fixtures.tasks_root.to_str().unwrap()]).args(args).output().unwrap()
+    silent_in(fixtures.get_temp_path()).env("LOTAR_DEFAULT_REPORTER", "scanner").args(["--tasks-dir", fixtures.tasks_root.to_str().unwrap()]).output_of(args)
 }
 
 fn report(fixtures: &TestFixtures, title: &str, key: &str, description: &str) -> Value {

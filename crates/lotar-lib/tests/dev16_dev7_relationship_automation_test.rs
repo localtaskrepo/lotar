@@ -9,18 +9,11 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use crate::common;
+use common::cli::{Run, silent_in};
 use common::env_mutex::EnvVarGuard;
 
-fn run(dir: &Path, args: &[&str]) -> (bool, String) {
-    let mut cmd = common::cargo_bin_silent();
-    cmd.env("LOTAR_IGNORE_HOME_CONFIG", "1");
-    cmd.current_dir(dir);
-    let out = cmd.args(args).output().unwrap();
-    (out.status.success(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
-}
-
 fn rels(dir: &Path, id: &str) -> Value {
-    let (ok, out) = run(dir, &["--format", "json", "show", id]);
+    let (ok, out) = silent_in(dir).text(&["--format", "json", "show", id]);
     assert!(ok, "{out}");
     serde_json::from_str::<Value>(out.trim()).unwrap()["relationships"].clone()
 }
@@ -32,7 +25,7 @@ fn ids(value: &Value) -> Vec<String> {
 fn workspace(tasks: usize) -> tempfile::TempDir {
     let tmp = tempfile::tempdir().unwrap();
     for n in 1..=tasks {
-        let (ok, out) = run(tmp.path(), &["add", &format!("Task {n}"), "-p", "RL"]);
+        let (ok, out) = silent_in(tmp.path()).text(&["add", &format!("Task {n}"), "-p", "RL"]);
         assert!(ok, "{out}");
     }
     tmp
@@ -42,29 +35,29 @@ fn workspace(tasks: usize) -> tempfile::TempDir {
 fn reciprocal_links_can_be_switched_off() {
     let tmp = workspace(3);
     let dir = tmp.path();
-    let (ok, out) = run(dir, &["task", "relationships", "add", "RL-1", "RL-2", "--kind", "depends-on"]);
+    let (ok, out) = silent_in(dir).text(&["task", "relationships", "add", "RL-1", "RL-2", "--kind", "depends-on"]);
     assert!(ok, "{out}");
     assert_eq!(ids(&rels(dir, "RL-2")["blocks"]), ["RL-1"]);
 
-    assert!(run(dir, &["config", "set", "auto.reciprocal_relationships", "false", "--global"]).0);
-    let (ok, out) = run(dir, &["task", "relationships", "add", "RL-1", "RL-3", "--kind", "depends-on"]);
+    assert!(silent_in(dir).text(&["config", "set", "auto.reciprocal_relationships", "false", "--global"]).0);
+    let (ok, out) = silent_in(dir).text(&["task", "relationships", "add", "RL-1", "RL-3", "--kind", "depends-on"]);
     assert!(ok, "{out}");
     assert_eq!(ids(&rels(dir, "RL-1")["depends_on"]), ["RL-2", "RL-3"]);
     assert!(rels(dir, "RL-3").get("blocks").is_none(), "only the edited task changes");
 
     // One-sided links are expected now, so check stays clean.
-    let (ok, out) = run(dir, &["task", "relationships", "check"]);
+    let (ok, out) = silent_in(dir).text(&["task", "relationships", "check"]);
     assert!(ok && out.contains("issues: 0"), "{out}");
 
     // Removing still clears both sides of a link that has both.
-    let (ok, out) = run(dir, &["task", "relationships", "remove", "RL-1", "RL-2", "--kind", "depends-on"]);
+    let (ok, out) = silent_in(dir).text(&["task", "relationships", "remove", "RL-1", "RL-2", "--kind", "depends-on"]);
     assert!(ok, "{out}");
     assert!(rels(dir, "RL-2").get("blocks").is_none());
     assert_eq!(ids(&rels(dir, "RL-1")["depends_on"]), ["RL-3"]);
 
     // Turned back on, check reports the missing side again.
-    assert!(run(dir, &["config", "set", "auto.reciprocal_relationships", "true", "--global"]).0);
-    let (_, out) = run(dir, &["task", "relationships", "check"]);
+    assert!(silent_in(dir).text(&["config", "set", "auto.reciprocal_relationships", "true", "--global"]).0);
+    let (_, out) = silent_in(dir).text(&["task", "relationships", "check"]);
     assert!(out.contains("missing_mirror"), "{out}");
 }
 
@@ -72,28 +65,28 @@ fn reciprocal_links_can_be_switched_off() {
 fn mentions_in_descriptions_and_comments_add_related_links() {
     let tmp = workspace(4);
     let dir = tmp.path();
-    let (ok, out) = run(dir, &["task", "relationships", "add", "RL-1", "RL-2", "--kind", "depends-on"]);
+    let (ok, out) = silent_in(dir).text(&["task", "relationships", "add", "RL-1", "RL-2", "--kind", "depends-on"]);
     assert!(ok, "{out}");
 
-    let (ok, out) = run(dir, &["add", "Mentions", "-p", "RL", "--description", "See RL-3 and RL-2, not `RL-4` or RL-99, and UTF-8 is not a task."]);
+    let (ok, out) = silent_in(dir).text(&["add", "Mentions", "-p", "RL", "--description", "See RL-3 and RL-2, not `RL-4` or RL-99, and UTF-8 is not a task."]);
     assert!(ok, "{out}");
     assert_eq!(ids(&rels(dir, "RL-5")["related"]), ["RL-2", "RL-3"]);
     assert_eq!(ids(&rels(dir, "RL-3")["related"]), ["RL-5"], "two-way");
 
     // Already linked another way: no extra related link.
-    assert!(run(dir, &["comment", "RL-1", "-m", "Blocked on RL-2, maybe RL-4 too"]).0);
+    assert!(silent_in(dir).text(&["comment", "RL-1", "-m", "Blocked on RL-2, maybe RL-4 too"]).0);
     let rl1 = rels(dir, "RL-1");
     assert_eq!(ids(&rl1["depends_on"]), ["RL-2"]);
     assert_eq!(ids(&rl1["related"]), ["RL-4"]);
 
     // A link removed by hand stays removed on later edits of the same text.
-    assert!(run(dir, &["task", "relationships", "remove", "RL-5", "RL-3", "--kind", "related"]).0);
-    assert!(run(dir, &["edit", "RL-5", "--description", "See RL-3 and RL-2, now longer."]).0);
+    assert!(silent_in(dir).text(&["task", "relationships", "remove", "RL-5", "RL-3", "--kind", "related"]).0);
+    assert!(silent_in(dir).text(&["edit", "RL-5", "--description", "See RL-3 and RL-2, now longer."]).0);
     assert_eq!(ids(&rels(dir, "RL-5")["related"]), ["RL-2"]);
 
     // Switched off per project.
-    assert!(run(dir, &["config", "set", "auto_link_mentions", "false", "-p", "RL"]).0);
-    assert!(run(dir, &["edit", "RL-3", "--description", "About RL-4"]).0);
+    assert!(silent_in(dir).text(&["config", "set", "auto_link_mentions", "false", "-p", "RL"]).0);
+    assert!(silent_in(dir).text(&["edit", "RL-3", "--description", "About RL-4"]).0);
     assert!(rels(dir, "RL-3").get("related").is_none());
 }
 
@@ -104,10 +97,7 @@ fn mentions_in_descriptions_and_comments_add_related_links() {
 mod git_required {
     use super::*;
 
-    fn git(dir: &Path, args: &[&str]) {
-        let out = std::process::Command::new("git").args(args).current_dir(dir).output().unwrap();
-        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    }
+    use crate::common::git::git;
 
     #[test]
     fn mentions_skip_untracked_projects() {
@@ -118,16 +108,16 @@ mod git_required {
         git(dir, &["add", ".tasks"]);
         std::fs::write(dir.join(".gitignore"), ".tasks/LOC/\n").unwrap();
         for (title, project) in [("Local 1", "LOC"), ("Local 2", "LOC"), ("New 1", "NEW")] {
-            let (ok, out) = run(dir, &["add", title, "-p", project]);
+            let (ok, out) = silent_in(dir).text(&["add", title, "-p", project]);
             assert!(ok, "{out}");
         }
 
-        assert!(run(dir, &["comment", "RL-1", "-m", "Like LOC-1 and NEW-1"]).0);
+        assert!(silent_in(dir).text(&["comment", "RL-1", "-m", "Like LOC-1 and NEW-1"]).0);
         assert!(rels(dir, "RL-1").get("related").is_none(), "tracked task links no ignored or never-added one");
         assert!(rels(dir, "LOC-1").get("related").is_none());
         assert!(rels(dir, "NEW-1").get("related").is_none());
 
-        assert!(run(dir, &["comment", "LOC-2", "-m", "Like LOC-1, NEW-1 and RL-1"]).0);
+        assert!(silent_in(dir).text(&["comment", "LOC-2", "-m", "Like LOC-1, NEW-1 and RL-1"]).0);
         assert_eq!(ids(&rels(dir, "LOC-2")["related"]), ["LOC-1", "NEW-1"]);
         assert!(rels(dir, "RL-1").get("related").is_none());
     }
@@ -141,7 +131,7 @@ fn linking_a_mention_only_locks_projects_it_can_write() {
     std::fs::create_dir(&unrelated).unwrap();
     let _lock = lotar::storage::safety::acquire_storage_lock(&unrelated, "task").unwrap();
 
-    let (ok, out) = run(dir, &["add", "Follow-up", "-p", "INBO", "--description", "See RL-1, unknown QIS-230 and missing STD-9999."]);
+    let (ok, out) = silent_in(dir).text(&["add", "Follow-up", "-p", "INBO", "--description", "See RL-1, unknown QIS-230 and missing STD-9999."]);
     assert!(ok, "{out}");
     assert_eq!(ids(&rels(dir, "INBO-1")["related"]), ["RL-1"]);
     assert_eq!(ids(&rels(dir, "RL-1")["related"]), ["INBO-1"]);
@@ -151,15 +141,15 @@ fn linking_a_mention_only_locks_projects_it_can_write() {
 fn linking_a_moved_task_locks_the_project_it_moved_to() {
     let tmp = workspace(1);
     let dir = tmp.path();
-    let (ok, out) = run(dir, &["add", "Inbox item", "-p", "INBO"]);
+    let (ok, out) = silent_in(dir).text(&["add", "Inbox item", "-p", "INBO"]);
     assert!(ok, "{out}");
-    let (ok, out) = run(dir, &["task", "move", "RL-1", "--to", "INBO"]);
+    let (ok, out) = silent_in(dir).text(&["task", "move", "RL-1", "--to", "INBO"]);
     assert!(ok && out.contains("Moved RL-1 to INBO-2"), "{out}");
     let unrelated = dir.join(".tasks/STD");
     std::fs::create_dir(&unrelated).unwrap();
     let _lock = lotar::storage::safety::acquire_storage_lock(&unrelated, "task").unwrap();
 
-    let (ok, out) = run(dir, &["add", "Follow-up", "-p", "INBO", "--description", "See RL-1."]);
+    let (ok, out) = silent_in(dir).text(&["add", "Follow-up", "-p", "INBO", "--description", "See RL-1."]);
     assert!(ok, "{out}");
     assert_eq!(ids(&rels(dir, "INBO-3")["related"]), ["INBO-2"]);
     assert_eq!(ids(&rels(dir, "INBO-2")["related"]), ["INBO-3"]);

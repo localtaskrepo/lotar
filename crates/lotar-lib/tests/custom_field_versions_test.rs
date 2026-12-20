@@ -1,6 +1,7 @@
 //! Version custom fields (DEV-373): writes are checked and stored as
 //! strings, queries understand version ranges, sorting follows version order.
 
+use crate::common::cli::{Run, silent_in};
 use crate::common::env_mutex::EnvVarGuard;
 use lotar::api_server::{ApiServer, HttpRequest};
 use lotar::routes;
@@ -18,17 +19,13 @@ fn workspace() -> TempDir {
     temp
 }
 
-fn lotar(temp: &TempDir, args: &[&str]) -> std::process::Output {
-    crate::common::lotar_cmd().unwrap().current_dir(temp.path()).env("LOTAR_TEST_SILENT", "1").args(args).output().unwrap()
-}
-
 fn add(temp: &TempDir, title: &str, fields: &[&str]) -> String {
     let mut args = vec!["add", title, "--format", "json"];
     for field in fields {
         args.push("--field");
         args.push(field);
     }
-    let out = lotar(temp, &args);
+    let out = silent_in(temp).output_of(&args);
     assert!(out.status.success(), "add {title}: {}", String::from_utf8_lossy(&out.stderr));
     let value: Value = serde_json::from_slice(&out.stdout).unwrap();
     value["task"]["id"].as_str().unwrap().to_string()
@@ -37,7 +34,7 @@ fn add(temp: &TempDir, title: &str, fields: &[&str]) -> String {
 fn titles(temp: &TempDir, args: &[&str]) -> Vec<String> {
     let mut all = vec!["list", "--format", "json"];
     all.extend_from_slice(args);
-    let out = lotar(temp, &all);
+    let out = silent_in(temp).output_of(&all);
     assert!(out.status.success(), "list {args:?}: {}", String::from_utf8_lossy(&out.stderr));
     let value: Value = serde_json::from_slice(&out.stdout).unwrap();
     value["tasks"].as_array().unwrap().iter().map(|task| task["title"].as_str().unwrap().to_string()).collect()
@@ -70,16 +67,16 @@ fn cli_writes_check_and_normalise_versions() {
     assert!(file.contains("- 0.13.1") && file.contains("- 0.13.2"), "a list: {file}");
     assert_eq!(several, "DEMO-2");
 
-    let out = lotar(&temp, &["add", "bad", "--field", "affects=soon"]);
+    let out = silent_in(&temp).output_of(&["add", "bad", "--field", "affects=soon"]);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("'soon' is not a version"), "{}", String::from_utf8_lossy(&out.stderr));
 
-    let out = lotar(&temp, &["task", "edit", &id, "--field", "fixed_in=next"]);
+    let out = silent_in(&temp).output_of(&["task", "edit", &id, "--field", "fixed_in=next"]);
     assert!(!out.status.success(), "edit rejects an unreadable version");
-    let out = lotar(&temp, &["task", "edit", &id, "--field", "fixed_in=0.14", "--field", "product=web"]);
+    let out = silent_in(&temp).output_of(&["task", "edit", &id, "--field", "fixed_in=0.14", "--field", "product=web"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     // Text fields take anything.
-    let out = lotar(&temp, &["task", "edit", &id, "--field", "product=soon"]);
+    let out = silent_in(&temp).output_of(&["task", "edit", &id, "--field", "product=soon"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
 }
 
@@ -90,7 +87,7 @@ fn hand_written_values_that_are_not_versions_do_not_block_other_edits() {
     let path = temp.path().join(".tasks/DEMO/1.yml");
     let file = std::fs::read_to_string(&path).unwrap();
     std::fs::write(&path, file.replace("product: web", "product: web\n  affects: someday")).unwrap();
-    let out = lotar(&temp, &["task", "edit", &id, "--field", "product=api"]);
+    let out = silent_in(&temp).output_of(&["task", "edit", &id, "--field", "product=api"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
 }
 
@@ -111,10 +108,10 @@ fn cli_queries_understand_version_ranges() {
     // An assignment can hold a range too.
     assert_eq!(sorted(titles(&temp, &["affects=>=1"])), ["new"]);
 
-    let out = lotar(&temp, &["list", "affects>=soon"]);
+    let out = silent_in(&temp).output_of(&["list", "affects>=soon"]);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("'soon' is not a version"), "{}", String::from_utf8_lossy(&out.stderr));
-    let out = lotar(&temp, &["list", "product>=1"]);
+    let out = silent_in(&temp).output_of(&["list", "product>=1"]);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("not a version field"), "{}", String::from_utf8_lossy(&out.stderr));
 }
@@ -134,7 +131,7 @@ fn sorting_by_a_version_field_follows_version_order() {
 fn stats_json(temp: &TempDir, args: &[&str]) -> Vec<(String, u64)> {
     let mut all = vec!["--format", "json", "stats"];
     all.extend_from_slice(args);
-    let out = lotar(temp, &all);
+    let out = silent_in(temp).output_of(&all);
     assert!(out.status.success(), "stats {args:?}: {}", String::from_utf8_lossy(&out.stderr));
     let value: Value = serde_json::from_slice(&out.stdout).unwrap();
     let key = |item: &Value| item.get("value").or_else(|| item.get("key")).and_then(Value::as_str).unwrap().to_string();
@@ -156,13 +153,13 @@ fn stats_count_each_item_of_a_list_value() {
 
     let affects = stats_json(&temp, &["custom-field", "--field", "affects", "--global"]);
     assert_eq!(affects, [("0.14.0".to_string(), 2), ("0.13.1".to_string(), 1), ("0.9.0".to_string(), 1)]);
-    let text = lotar(&temp, &["stats", "custom-field", "--field", "affects", "--global"]);
+    let text = silent_in(&temp).output_of(&["stats", "custom-field", "--field", "affects", "--global"]);
     assert_eq!(String::from_utf8_lossy(&text.stdout), "   2  0.14.0\n   1  0.13.1\n   1  0.9.0\n");
 
     let product = stats_json(&temp, &["custom-field", "--field", "product", "--global"]);
     assert_eq!(product, [("api".to_string(), 1), ("web".to_string(), 1)]);
 
-    let out = lotar(&temp, &["--format", "json", "stats", "effort", "--by", "field:affects", "--global"]);
+    let out = silent_in(&temp).output_of(&["--format", "json", "stats", "effort", "--by", "field:affects", "--global"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let body = String::from_utf8_lossy(&out.stdout);
     assert!(!body.contains("[array]"), "{body}");

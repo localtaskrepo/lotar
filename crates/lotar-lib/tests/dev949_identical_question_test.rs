@@ -9,17 +9,18 @@ use std::path::Path;
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
 use common::env_mutex::EnvVarGuard;
+use common::mcp::tool_result;
 
-fn run(dir: &Path, args: &[&str]) -> String {
-    let out =
-        common::lotar_cmd().unwrap().current_dir(dir).env("LOTAR_DEFAULT_REPORTER", "claude").env("LOTAR_IGNORE_HOME_CONFIG", "1").args(args).output().unwrap();
-    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).into_owned()
+fn lotar(dir: &Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "claude").env("LOTAR_IGNORE_HOME_CONFIG", "1");
+    cmd
 }
 
 fn comments(dir: &Path, id: &str) -> Vec<Value> {
-    let shown: Value = serde_json::from_str(&run(dir, &["--format", "json", "show", id])).unwrap();
+    let shown: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "show", id])).unwrap();
     let task = shown.get("task").unwrap_or(&shown);
     task["comments"].as_array().cloned().unwrap_or_default()
 }
@@ -36,30 +37,30 @@ fn ask<'a>(id: &'a str, text: &'a str, options: &[&'a str]) -> Vec<&'a str> {
 fn cli_skips_only_an_identical_open_question() {
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
-    let created: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Ask twice"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Ask twice"])).unwrap();
     let id = created["task"]["id"].as_str().unwrap().to_string();
 
-    let first: Value = serde_json::from_str(&run(dir, &ask(&id, "Retry or WontDo?", &["fix: Retry", "wontdo: WontDo"]))).unwrap();
+    let first: Value = serde_json::from_str(&lotar(dir).stdout_ok(&ask(&id, "Retry or WontDo?", &["fix: Retry", "wontdo: WontDo"]))).unwrap();
     let date = first["added_comment"]["date"].as_str().unwrap().to_string();
 
-    let again: Value = serde_json::from_str(&run(dir, &ask(&id, "Retry or WontDo?", &["wontdo: Close it", "fix: Retry with @fix"]))).unwrap();
+    let again: Value = serde_json::from_str(&lotar(dir).stdout_ok(&ask(&id, "Retry or WontDo?", &["wontdo: Close it", "fix: Retry with @fix"]))).unwrap();
     assert_eq!(again["status"], "skipped", "{again}");
     assert_eq!(again["open_question"], date.as_str());
     assert!(again.get("added_comment").is_none(), "{again}");
-    let text = run(dir, &["comment", &id, "--question", "Retry or WontDo?", "--option", "fix: Retry", "--option", "wontdo: WontDo"]);
+    let text = lotar(dir).stdout_ok(&["comment", &id, "--question", "Retry or WontDo?", "--option", "fix: Retry", "--option", "wontdo: WontDo"]);
     assert!(text.contains(&format!("has this question open since {date}")), "{text}");
     assert_eq!(comments(dir, &id).len(), 1, "nothing was written");
 
-    run(dir, &ask(&id, "Retry or close?", &["fix: Retry", "wontdo: WontDo"]));
-    run(dir, &ask(&id, "Retry or WontDo?", &["fix: Retry", "wontdo: WontDo", "wait: Wait"]));
+    lotar(dir).stdout_ok(&ask(&id, "Retry or close?", &["fix: Retry", "wontdo: WontDo"]));
+    lotar(dir).stdout_ok(&ask(&id, "Retry or WontDo?", &["fix: Retry", "wontdo: WontDo", "wait: Wait"]));
     assert_eq!(comments(dir, &id).len(), 3, "different text or keys are posted, open side by side");
 
-    run(dir, &["comment", &id, "--answer", "fix", "--to", &date]);
-    let reopened: Value = serde_json::from_str(&run(dir, &ask(&id, "Retry or WontDo?", &["fix: Retry", "wontdo: WontDo"]))).unwrap();
+    lotar(dir).stdout_ok(&["comment", &id, "--answer", "fix", "--to", &date]);
+    let reopened: Value = serde_json::from_str(&lotar(dir).stdout_ok(&ask(&id, "Retry or WontDo?", &["fix: Retry", "wontdo: WontDo"]))).unwrap();
     assert_eq!(comments(dir, &id).len(), 5, "an answered question may be asked again");
     let reopened_date = reopened["added_comment"]["date"].as_str().unwrap();
-    run(dir, &["comment", &id, "--delete", reopened_date]);
-    let after_withdrawal: Value = serde_json::from_str(&run(dir, &ask(&id, "Retry or WontDo?", &["fix: Retry", "wontdo: WontDo"]))).unwrap();
+    lotar(dir).stdout_ok(&["comment", &id, "--delete", reopened_date]);
+    let after_withdrawal: Value = serde_json::from_str(&lotar(dir).stdout_ok(&ask(&id, "Retry or WontDo?", &["fix: Retry", "wontdo: WontDo"]))).unwrap();
     assert!(after_withdrawal["added_comment"].is_object(), "{after_withdrawal}");
 }
 
@@ -84,18 +85,18 @@ fn a_rule_asks_its_question_once_while_it_is_open() {
     )
     .unwrap();
     let dir = tf.get_temp_path();
-    let created: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Rule asks"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Rule asks"])).unwrap();
     let id = created["task"]["id"].as_str().unwrap().to_string();
     let select = format!("id:{id}");
-    run(dir, &["automation", "run", "Ask what next", "--select", &select]);
+    lotar(dir).stdout_ok(&["automation", "run", "Ask what next", "--select", &select]);
     let original = comments(dir, &id);
     let date = original[0]["date"].as_str().unwrap();
-    let repeated = run(dir, &["automation", "run", "Ask what next", "--select", &select]);
+    let repeated = lotar(dir).stdout_ok(&["automation", "run", "Ask what next", "--select", &select]);
     assert!(repeated.contains(&format!("Not posted: {id} has this question open since {date}")), "{repeated}");
     assert_eq!(comments(dir, &id), original, "the second run found the question open");
 
-    run(dir, &["comment", &id, "--answer", "keep"]);
-    run(dir, &["automation", "run", "Ask what next", "--select", &select]);
+    lotar(dir).stdout_ok(&["comment", &id, "--answer", "keep"]);
+    lotar(dir).stdout_ok(&["automation", "run", "Ask what next", "--select", &select]);
     assert_eq!(comments(dir, &id).len(), 3, "answered, so the rule asks again");
 }
 
@@ -130,23 +131,16 @@ fn question_body(id: &str) -> Value {
     json!({"id": id, "text": "Rework or close?", "question": {"options": [{"key": "rework", "label": "Rework it"}, {"key": "close", "label": "Close it"}]}})
 }
 
-fn mcp_call(id: u64, name: &str, arguments: &Value) -> Value {
-    let line = serde_json::to_string(&json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {"name": name, "arguments": arguments}})).unwrap();
-    let response: Value = serde_json::from_str(&lotar::mcp::server::handle_json_line(&line)).unwrap();
-    let text = response["result"]["content"][0]["text"].as_str().unwrap_or_else(|| panic!("{response}"));
-    serde_json::from_str(text).unwrap()
-}
-
 #[test]
 fn mcp_and_rest_skip_an_identical_open_question() {
     let _fixture = ServerFixture::new();
-    let created = mcp_call(1, "task_create", &json!({"project": "QA", "title": "MCP twice"}));
+    let created = tool_result(1, "task_create", &json!({"project": "QA", "title": "MCP twice"}));
     let id = created["task"]["id"].as_str().unwrap().to_string();
 
-    let asked = mcp_call(2, "task_comment_add", &question_body(&id));
+    let asked = tool_result(2, "task_comment_add", &question_body(&id));
     assert_eq!(asked["status"], "ok", "{asked}");
     let date = asked["task"]["comments"][0]["date"].clone();
-    let again = mcp_call(3, "task_comment_add", &question_body(&id));
+    let again = tool_result(3, "task_comment_add", &question_body(&id));
     assert_eq!(again["status"], "skipped", "{again}");
     assert_eq!(again["open_question"], date);
     assert_eq!(again["task"]["comments"].as_array().unwrap().len(), 1);

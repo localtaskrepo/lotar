@@ -8,15 +8,13 @@ use lotar::utils::time;
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
+use common::git::{git, init_repo};
 
-fn git(root: &std::path::Path, args: &[&str]) {
-    let out = std::process::Command::new("git").current_dir(root).env_remove("GIT_DIR").args(args).output().unwrap();
-    assert!(out.status.success(), "{:?}", out);
-}
-
-fn lotar(root: &std::path::Path, args: &[&str]) {
-    let out = common::lotar_cmd().unwrap().current_dir(root).env("LOTAR_DEFAULT_REPORTER", "tester").args(args).output().unwrap();
-    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+fn lotar(root: &std::path::Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(root);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "tester");
+    cmd
 }
 
 fn feed(root: &std::path::Path, limit: usize) -> Vec<ActivityFeedItem> {
@@ -33,18 +31,15 @@ fn key(item: &ActivityFeedItem) -> (String, String) {
 fn limit_counts_items_newest_first() {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path();
-    git(root, &["init", "-q"]);
-    git(root, &["config", "user.name", "Dev"]);
-    git(root, &["config", "user.email", "dev@example.com"]);
-    git(root, &["config", "commit.gpgsign", "false"]);
+    init_repo(root);
     for i in 0..6 {
-        lotar(root, &["add", &format!("task {i}"), "-p", "DEMO"]);
+        lotar(root).succeeds(&["add", &format!("task {i}"), "-p", "DEMO"]);
     }
     git(root, &["add", "-A"]);
     git(root, &["commit", "-qm", "create"]);
     for status in ["InProgress", "Done"] {
         for i in 1..=6 {
-            lotar(root, &["status", &format!("DEMO-{i}"), status]);
+            lotar(root).succeeds(&["status", &format!("DEMO-{i}"), status]);
         }
         git(root, &["add", "-A"]);
         git(root, &["commit", "-qm", &format!("bulk {status}")]);
@@ -63,15 +58,12 @@ fn limit_counts_items_newest_first() {
 fn long_change_values_are_cut() {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path();
-    git(root, &["init", "-q"]);
-    git(root, &["config", "user.name", "Dev"]);
-    git(root, &["config", "user.email", "dev@example.com"]);
-    git(root, &["config", "commit.gpgsign", "false"]);
-    lotar(root, &["add", "task", "-p", "DEMO"]);
+    init_repo(root);
+    lotar(root).succeeds(&["add", "task", "-p", "DEMO"]);
     git(root, &["add", "-A"]);
     git(root, &["commit", "-qm", "create"]);
     let long = "é".repeat(300);
-    lotar(root, &["task", "edit", "DEMO-1", "--title", &long]);
+    lotar(root).succeeds(&["task", "edit", "DEMO-1", "--title", &long]);
     git(root, &["add", "-A"]);
     git(root, &["commit", "-qm", "retitle"]);
 

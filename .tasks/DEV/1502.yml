@@ -1,19 +1,23 @@
 title: Make the task write echo regression test observe publication deterministically
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: codex
+assignee: '@fix'
 created: 2026-12-20T07:32:59.665254+00:00
-modified: 2026-12-20T07:33:00.706036+00:00
+modified: 2026-12-20T08:16:33.130441+00:00
 effort: 3.96pt
 relationships:
   depends_on:
   - DEV-1492
   related:
   - DEV-1492
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad826f2f7d0b7f2e3d49de781a726920c66a188821dcdc60a6a9abf64b7b8af77
 description: In `crates/lotar-lib/tests/task_noop_update_test.rs:1008-1016` the watcher returns true if the update finishes before the thread reads the renamed task. That bypasses the assertion on a busy runner. Use a deterministic observation point at publication before DTO emission. Done when `cargo nextest run --workspace -E "test(an_announced_write)"` reliably fails with the early registration removed and passes with it in place, without a sleep or scheduler dependency.
 tags:
 - health
+- spare
 custom_fields:
   finding: test:own-task-write-observation
 history:
@@ -22,3 +26,25 @@ history:
   changes:
   - field: effort
     new: 3.96pt
+- at: 2026-12-20T08:16:24.710638+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-20T08:16:24.840450+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T08:16:31.678469+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T08:16:33.130441+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad826f2f7d0b7f2e3d49de781a726920c66a188821dcdc60a6a9abf64b7b8af77

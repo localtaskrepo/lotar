@@ -1,27 +1,5 @@
+use crate::common::git::{git, init_repo};
 use serde_json::Value;
-use std::process::Command as ProcCommand;
-use tempfile::TempDir;
-
-fn run_git(repo: &std::path::Path, args: &[&str], envs: &[(&str, &str)]) {
-    let mut cmd = ProcCommand::new("git");
-    cmd.current_dir(repo).args(args);
-    for (k, v) in envs {
-        cmd.env(k, v);
-    }
-    let out = cmd.output().expect("failed to run git");
-    if !out.status.success() {
-        panic!("git {:?} failed: {}", args, String::from_utf8_lossy(&out.stderr));
-    }
-}
-
-fn init_repo(temp: &TempDir) {
-    let root = temp.path();
-    run_git(root, &["init"], &[]);
-    run_git(root, &["config", "user.name", "Test User"], &[]);
-    run_git(root, &["config", "user.email", "test@example.com"], &[]);
-    // Ensure commits don't require signing in CI/dev machines with enforced signing
-    run_git(root, &["config", "commit.gpgsign", "false"], &[]);
-}
 
 /// Tests that need a real Git repository (see `common::require_git`).
 /// The `git_required` module path is what the gitless nextest profile
@@ -38,12 +16,12 @@ mod git_required {
 
         std::fs::create_dir_all(root.join(".tasks/ABC")).unwrap();
         std::fs::write(root.join(".tasks/ABC/1.yml"), "title: A\n").unwrap();
-        run_git(root, &["add", ".tasks/ABC/1.yml"], &[]);
-        run_git(root, &["commit", "-m", "add 1"], &[]);
+        git(root, &["add", ".tasks/ABC/1.yml"]);
+        git(root, &["commit", "-m", "add 1"]);
 
         std::fs::write(root.join(".tasks/ABC/2.yml"), "title: B\n").unwrap();
-        run_git(root, &["add", ".tasks/ABC/2.yml"], &[]);
-        run_git(root, &["commit", "-m", "add 2"], &[]);
+        git(root, &["add", ".tasks/ABC/2.yml"]);
+        git(root, &["commit", "-m", "add 2"]);
 
         // `stats changed` lists the last change per task from git history
         // (`stats stale` uses each task's modified time since DEV-3).

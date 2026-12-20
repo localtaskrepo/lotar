@@ -4,6 +4,7 @@
 #![cfg(unix)]
 
 use crate::common::TestFixtures;
+use crate::common::cli::queue_lotar;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::os::unix::process::ExitStatusExt;
@@ -31,14 +32,8 @@ impl Drop for Workspace {
 }
 
 fn lotar(root: &Path) -> Command {
-    let mut cmd = Command::new(crate::common::lotar_bin());
-    cmd.current_dir(root)
-        .env_remove("RUST_TEST_THREADS")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1")
-        .env("LOTAR_AGENT_QUEUE_DIR", root.join("queue"))
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_TEST_SILENT", "1");
+    let mut cmd = queue_lotar(root, root.join("queue"));
+    cmd.env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
     cmd
 }
 

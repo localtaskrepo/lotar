@@ -3,28 +3,12 @@ use tempfile::TempDir;
 
 use crate::common::env_mutex::EnvVarGuard;
 
+use crate::common::write_minimal_config;
 use lotar::api_types::TaskCreate;
 use lotar::services::task_service::TaskService;
 use lotar::storage::manager::Storage;
 use lotar::utils::paths;
 use serde_yaml_ng::Value;
-
-fn write_minimal_config(tasks_dir: &std::path::Path, extra: &str) {
-    // Provide minimal, valid lists so CLI validation passes where needed
-    let base = r#"default.project: TEST
-issue.states: [Todo, InProgress, Done]
-issue.types: [Feature, Bug, Chore]
-issue.priorities: [Low, Medium, High]
-"#;
-    let mut content = String::from(base);
-    if !extra.is_empty() {
-        content.push_str(extra);
-        if !extra.ends_with('\n') {
-            content.push('\n');
-        }
-    }
-    std::fs::write(paths::global_config_path(tasks_dir), content).unwrap();
-}
 
 #[test]
 fn identity_refreshes_after_external_config_edits_and_removals() {
@@ -35,7 +19,7 @@ fn identity_refreshes_after_external_config_edits_and_removals() {
     let _user = EnvVarGuard::set("USER", "fallback-user");
     let tasks = temp.path().join("workspace/.tasks");
     std::fs::create_dir_all(tasks.join("TEST")).unwrap();
-    write_minimal_config(&tasks, "default.reporter: alice\n");
+    write_minimal_config(&tasks, "TEST", "default.reporter: alice\n");
     assert_eq!(resolve_current_user(Some(&tasks)).as_deref(), Some("alice"));
 
     let global = paths::global_config_path(&tasks);
@@ -91,11 +75,11 @@ fn identity_refreshes_cached_misses_and_detector_toggle_changes() {
     let _username = EnvVarGuard::clear("USERNAME");
     std::fs::create_dir_all(tasks.join("TEST")).unwrap();
     std::fs::write(root.join("package.json"), r#"{"author":"manifest-user"}"#).unwrap();
-    write_minimal_config(&tasks, "auto.identity: false\n");
+    write_minimal_config(&tasks, "TEST", "auto.identity: false\n");
     assert!(resolve_current_user(Some(&tasks)).is_none());
-    write_minimal_config(&tasks, "auto.identity: true\nauto.identity_git: false\n");
+    write_minimal_config(&tasks, "TEST", "auto.identity: true\nauto.identity_git: false\n");
     assert_eq!(resolve_current_user(Some(&tasks)).as_deref(), Some("manifest-user"));
-    write_minimal_config(&tasks, "auto.identity: true\nauto.identity_git: true\n");
+    write_minimal_config(&tasks, "TEST", "auto.identity: true\nauto.identity_git: true\n");
     assert_eq!(resolve_current_user(Some(&tasks)).as_deref(), Some("manifest-user"));
     std::fs::write(tasks.join("TEST/config.yml"), "auto.identity: false\n").unwrap();
     assert!(resolve_current_user(Some(&tasks)).is_none());
@@ -115,7 +99,7 @@ fn identity_refreshes_after_environment_detector_toggle_changes() {
     let root = temp.path().join("workspace");
     let tasks = root.join(".tasks");
     std::fs::create_dir_all(&tasks).unwrap();
-    write_minimal_config(&tasks, "auto.identity_git: false\n");
+    write_minimal_config(&tasks, "TEST", "auto.identity_git: false\n");
     std::fs::write(root.join("package.json"), r#"{"author":"manifest-user"}"#).unwrap();
     assert!(resolve_current_user(Some(&tasks)).is_none());
     // EnvVarGuard holds the variable's mutex and restores its original value.
@@ -140,7 +124,7 @@ fn identity_refreshes_after_cli_override_changes_without_manual_invalidation() {
     let _reporter = EnvVarGuard::clear("LOTAR_DEFAULT_REPORTER");
     let tasks = temp.path().join("workspace/.tasks");
     std::fs::create_dir_all(&tasks).unwrap();
-    write_minimal_config(&tasks, "default.reporter: alice\n");
+    write_minimal_config(&tasks, "TEST", "default.reporter: alice\n");
     assert_eq!(resolve_current_user(Some(&tasks)).as_deref(), Some("alice"));
     lotar::config::resolution::configure_cli_overrides(&[("default.reporter".into(), "bruce".into())]).unwrap();
     assert_eq!(resolve_current_user(Some(&tasks)).as_deref(), Some("bruce"));
@@ -162,7 +146,7 @@ fn identity_refreshes_after_home_config_edits() {
     assert_eq!(dirs::home_dir().unwrap(), temp.path());
     let tasks = temp.path().join("workspace/.tasks");
     std::fs::create_dir_all(&tasks).unwrap();
-    write_minimal_config(&tasks, "default.reporter: alice\n");
+    write_minimal_config(&tasks, "TEST", "default.reporter: alice\n");
     assert_eq!(resolve_current_user(Some(&tasks)).as_deref(), Some("alice"));
     std::fs::write(temp.path().join(".lotar"), "default.reporter: bruce\n").unwrap();
     std::fs::set_permissions(temp.path().join(".lotar"), std::fs::Permissions::from_mode(0o600)).unwrap();
@@ -189,7 +173,7 @@ fn whoami_honors_default_and_explicit_project_identity() {
     for project in ["TEST", "OTHER"] {
         std::fs::create_dir_all(tasks.join(project)).unwrap();
     }
-    write_minimal_config(&tasks, "");
+    write_minimal_config(&tasks, "TEST", "");
     std::fs::write(tasks.join("TEST/config.yml"), "project.name: Test Project\ndefault.reporter: alice\nauto.identity: false\n").unwrap();
     std::fs::write(tasks.join("OTHER/config.yml"), "default.reporter: bob\nauto.identity_git: false\n").unwrap();
     for (project, expected, identity, git) in [(None, "alice", false, true), (Some("Test Project"), "alice", false, true), (Some("OTHER"), "bob", true, false)]
@@ -232,7 +216,7 @@ fn project_identity_cache_is_scoped_and_precedence_is_preserved() {
         )
         .unwrap();
     }
-    write_minimal_config(&tasks, "default.reporter: workspace-user\n");
+    write_minimal_config(&tasks, "TEST", "default.reporter: workspace-user\n");
     assert_eq!(resolve_current_user(Some(&tasks)).as_deref(), Some("alice"));
     for (project, expected) in [("OTHER", "bob"), ("TEST", "alice"), ("INHERIT", "workspace-user"), ("SELF", "fallback-user"), ("OTHER", "bob")] {
         assert_eq!(resolve_current_user_for_project(Some(&tasks), Some(project)).as_deref(), Some(expected));
@@ -280,7 +264,7 @@ fn whoami_uses_config_default_reporter() {
     std::fs::create_dir_all(&tasks_dir).unwrap();
 
     // Configure a deterministic reporter identity
-    write_minimal_config(&tasks_dir, "default.reporter: alice@example.com\n");
+    write_minimal_config(&tasks_dir, "TEST", "default.reporter: alice@example.com\n");
 
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
 
@@ -303,7 +287,7 @@ fn whoami_explain_text_includes_source_and_confidence() {
     std::fs::create_dir_all(&tasks_dir).unwrap();
 
     // Deterministic reporter identity
-    write_minimal_config(&tasks_dir, "default.reporter: carol\n");
+    write_minimal_config(&tasks_dir, "TEST", "default.reporter: carol\n");
 
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
 
@@ -327,7 +311,7 @@ fn whoami_json_compact_and_explain_fields() {
     let tasks_dir = temp.path().join(".tasks");
     std::fs::create_dir_all(&tasks_dir).unwrap();
 
-    write_minimal_config(&tasks_dir, "default.reporter: dave\n");
+    write_minimal_config(&tasks_dir, "TEST", "default.reporter: dave\n");
 
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
 
@@ -361,7 +345,7 @@ fn status_dry_run_explain_previews_and_does_not_write() {
     std::fs::create_dir_all(&tasks_dir).unwrap();
 
     // Default reporter used for auto-assign preview
-    write_minimal_config(&tasks_dir, "default.reporter: bob\n");
+    write_minimal_config(&tasks_dir, "TEST", "default.reporter: bob\n");
 
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
 
@@ -405,7 +389,7 @@ fn add_dry_run_explain_creates_no_task_files() {
     let tasks_dir = temp.path().join(".tasks");
     std::fs::create_dir_all(&tasks_dir).unwrap();
 
-    write_minimal_config(&tasks_dir, "");
+    write_minimal_config(&tasks_dir, "TEST", "");
 
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
 
@@ -435,7 +419,7 @@ fn add_sets_reporter_via_me_alias_default() {
     std::fs::create_dir_all(&tasks_dir).unwrap();
 
     // Ensure default reporter is @me so identity resolution is required
-    write_minimal_config(&tasks_dir, "default.reporter: \"@me\"\n");
+    write_minimal_config(&tasks_dir, "TEST", "default.reporter: \"@me\"\n");
 
     let _guard_tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
     let _guard_user = EnvVarGuard::set("USER", "alias-user");

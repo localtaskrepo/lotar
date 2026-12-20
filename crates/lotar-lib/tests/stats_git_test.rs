@@ -1,31 +1,9 @@
+use crate::common::git::{git_with, init_repo};
 use jiff::Timestamp;
 use lotar::utils::time;
 use serde_json::Value;
-use std::process::Command as ProcCommand;
-use tempfile::TempDir;
 
 // --- Shared helper functions for stats git-related tests ---
-fn run_git(repo: &std::path::Path, args: &[&str], envs: &[(&str, &str)]) {
-    let mut cmd = ProcCommand::new("git");
-    cmd.current_dir(repo).args(args);
-    for (k, v) in envs {
-        cmd.env(k, v);
-    }
-    let out = cmd.output().expect("failed to run git");
-    if !out.status.success() {
-        panic!("git {:?} failed: {}", args, String::from_utf8_lossy(&out.stderr));
-    }
-}
-
-fn init_repo(temp: &TempDir) {
-    let root = temp.path();
-    run_git(root, &["init"], &[]);
-    // Basic identity
-    run_git(root, &["config", "user.name", "Test User"], &[]);
-    run_git(root, &["config", "user.email", "test@example.com"], &[]);
-    run_git(root, &["config", "commit.gpgsign", "false"], &[]);
-}
-
 fn write_file(root: &std::path::Path, rel: &str, content: &str) {
     let path = root.join(rel);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -37,7 +15,7 @@ fn normalize_status_key(value: &str) -> String {
 }
 
 fn add_and_commit(repo: &std::path::Path, rel: &str, author: (&str, &str), date_rfc3339: &str, message: &str) {
-    run_git(repo, &["add", rel], &[]);
+    git_with(repo, &["add", rel], &[]);
     let envs = [
         ("GIT_AUTHOR_NAME", author.0),
         ("GIT_AUTHOR_EMAIL", author.1),
@@ -46,7 +24,7 @@ fn add_and_commit(repo: &std::path::Path, rel: &str, author: (&str, &str), date_
         ("GIT_AUTHOR_DATE", date_rfc3339),
         ("GIT_COMMITTER_DATE", date_rfc3339),
     ];
-    run_git(repo, &["commit", "-m", message], &envs);
+    git_with(repo, &["commit", "-m", message], &envs);
 }
 
 // --- Merged from stats_time_in_status_git_test.rs ---

@@ -4,6 +4,7 @@
 #![cfg(unix)]
 
 use crate::common::TestFixtures;
+use crate::common::git::git;
 use lotar::api_types::{AgentJobCreateRequest, TaskCreate, TaskUpdate};
 use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
 use lotar::services::task_service::TaskService;
@@ -66,8 +67,8 @@ impl Repo {
         .expect("create task");
         assert_eq!(task.id, TICKET);
         let repo = Repo { fixtures, outside, main };
-        git(&repo.root(), &["branch", BRANCH]);
-        git(&repo.root(), &["worktree", "add", "-q", &repo.fix_worktree().to_string_lossy(), BRANCH]);
+        git(repo.root(), &["branch", BRANCH]);
+        git(repo.root(), &["worktree", "add", "-q", &repo.fix_worktree().to_string_lossy(), BRANCH]);
         repo
     }
 
@@ -86,15 +87,15 @@ impl Repo {
     /// The fix's commit on the ticket's branch.
     fn commit_fix(&self, file: &str, content: &str) {
         fs::write(self.fix_worktree().join(file), content).expect("write fix");
-        git(&self.fix_worktree(), &["add", file]);
-        git(&self.fix_worktree(), &["commit", "-qm", "MRG-1 Merge me"]);
+        git(self.fix_worktree(), &["add", file]);
+        git(self.fix_worktree(), &["commit", "-qm", "MRG-1 Merge me"]);
     }
 
     /// Main moves on while the ticket waits for its merge.
     fn commit_main(&self, file: &str, content: &str) {
         fs::write(self.root().join(file), content).expect("write main");
-        git(&self.root(), &["add", file]);
-        git(&self.root(), &["commit", "-qm", &format!("other work on {file}")]);
+        git(self.root(), &["add", file]);
+        git(self.root(), &["commit", "-qm", &format!("other work on {file}")]);
     }
 
     /// Run the ticket's merge job to its end; its status and the merge
@@ -156,14 +157,8 @@ impl Repo {
     }
 
     fn remote_head(&self) -> String {
-        git(&self.remote(), &["rev-parse", &self.main])
+        git(self.remote(), &["rev-parse", &self.main])
     }
-}
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let output = Command::new("git").args(args).current_dir(dir).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").output().expect("git");
-    assert!(output.status.success(), "git {args:?} in {}: {}", dir.display(), String::from_utf8_lossy(&output.stderr));
-    String::from_utf8_lossy(&output.stdout).trim().to_string()
 }
 
 const CHECKS: &str = "  merge:\n    checks: ['test -f feature.txt']\n    push: true\n";
@@ -173,15 +168,15 @@ fn a_clean_branch_lands_and_pushes_without_an_agent() {
     let repo = Repo::new(CHECKS);
     repo.commit_fix("feature.txt", "feature\n");
     repo.commit_main("other.txt", "other\n");
-    git(&repo.root(), &["push", "-q"]);
+    git(repo.root(), &["push", "-q"]);
 
     let (status, prompt) = repo.merge();
 
     assert_eq!(status, "completed");
     assert_eq!(prompt, None, "no agent started");
     assert!(repo.on_main("feature.txt") && repo.on_main("other.txt"), "the fix is rebased onto main and landed");
-    assert_eq!(repo.remote_head(), git(&repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
-    assert_eq!(git(&repo.root(), &["status", "--porcelain", "--", "README.md", "feature.txt"]), "");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    assert_eq!(git(repo.root(), &["status", "--porcelain", "--", "README.md", "feature.txt"]), "");
     let comments = repo.comments();
     let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
     let report = merged.report.as_ref().expect("a report");
@@ -208,7 +203,7 @@ fn the_checks_tell_their_scripts_that_the_check_lock_is_held() {
 fn a_check_that_passed_on_the_unchanged_commit_is_skipped() {
     let repo = Repo::new("  merge:\n    checks: ['exit 1']\n");
     repo.commit_fix("feature.txt", "feature\n");
-    let head = git(&repo.fix_worktree(), &["rev-parse", "HEAD"]);
+    let head = git(repo.fix_worktree(), &["rev-parse", "HEAD"]);
     let mut storage = repo.fixtures.create_storage();
     let report = lotar::types::CommentReport {
         commits: vec![lotar::types::ReportCommit { hash: head[..8].to_string(), ..Default::default() }],
@@ -232,7 +227,7 @@ fn a_check_that_passed_on_the_unchanged_commit_is_skipped() {
 fn a_branch_landed_already_has_nothing_to_merge() {
     let repo = Repo::new(CHECKS);
     repo.commit_fix("feature.txt", "feature\n");
-    git(&repo.root(), &["merge", "-q", "--ff-only", BRANCH]);
+    git(repo.root(), &["merge", "-q", "--ff-only", BRANCH]);
 
     let (status, prompt) = repo.merge();
 
@@ -451,14 +446,14 @@ fn a_conflict_hands_off_to_the_merge_agent() {
     let repo = Repo::new(CHECKS);
     repo.commit_fix("README.md", "the fix's readme\n");
     repo.commit_main("README.md", "main's readme\n");
-    let branch_before = git(&repo.root(), &["rev-parse", BRANCH]);
+    let branch_before = git(repo.root(), &["rev-parse", BRANCH]);
 
     let (_, prompt) = repo.merge();
 
     let prompt = prompt.expect("the merge agent ran");
     assert!(prompt.contains("conflicts in `README.md`"), "{prompt}");
     assert!(prompt.contains("Merge the ticket"), "the rule's prompt follows the hand-off: {prompt}");
-    assert_eq!(git(&repo.root(), &["rev-parse", BRANCH]), branch_before, "the aborted rebase leaves the branch as it was");
+    assert_eq!(git(repo.root(), &["rev-parse", BRANCH]), branch_before, "the aborted rebase leaves the branch as it was");
     assert!(repo.comments().iter().any(|comment| comment.text.starts_with("lotar's merge needs the merge agent")));
 }
 
@@ -537,7 +532,7 @@ fn an_untracked_file_in_the_main_checkout_doesnt_stop_the_push() {
 
     assert_eq!(status, "completed");
     assert_eq!(prompt, None, "no agent started");
-    assert_eq!(repo.remote_head(), git(&repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
     assert_eq!(fs::read_to_string(repo.root().join("b1.png")).expect("still there"), "screenshot\n");
 }
 
@@ -571,7 +566,7 @@ fn a_fast_forward_left_to_lotar_is_pushed() {
     assert_eq!(status, "completed");
     assert!(prompt.expect("the merge agent ran").contains("uncommitted changes, which lotar leaves alone"));
     assert!(repo.on_main("feature.txt"), "lotar fast-forwarded");
-    assert_eq!(repo.remote_head(), git(&repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
     let comments = repo.comments();
     let after = comments.iter().find(|comment| comment.text.starts_with("The merge agent left the fast-forward to lotar")).expect("the outcome comment");
     assert!(after.text.contains("Pushed"), "{}", after.text);
@@ -585,7 +580,7 @@ fn a_fast_forward_left_to_lotar_is_pushed() {
 fn a_fast_forward_left_to_lotar_says_why_main_stays_unpushed() {
     let repo = Repo::new("  merge:\n    push: true\n");
     repo.commit_main("other.txt", "someone else's unfinished work\n");
-    git(&repo.fix_worktree(), &["merge", "-q", "--ff-only", &repo.main]);
+    git(repo.fix_worktree(), &["merge", "-q", "--ff-only", &repo.main]);
     repo.commit_fix("feature.txt", "feature\n");
     fs::write(repo.fix_worktree().join("draft.txt"), "draft\n").expect("write draft");
     let pushed = repo.remote_head();
@@ -1036,7 +1031,7 @@ fn checks_on_ci_land_the_commit_they_passed_on_and_local_ones_still_run() {
     assert!(repo.on_main("feature.txt"));
     let pushed = fs::read_to_string(state.path().join("sha")).expect("gh run list was asked about the pushed commit");
     // Main's tip is that commit with the pending ticket changes amended in.
-    assert_eq!(pushed.trim(), git(&repo.root(), &["rev-parse", BRANCH]), "the branch landed is the commit CI passed");
+    assert_eq!(pushed.trim(), git(repo.root(), &["rev-parse", BRANCH]), "the branch landed is the commit CI passed");
     assert!(!remote_has(&repo, "merge/MRG-1"), "the temporary branch is deleted");
     let comments = repo.comments();
     let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
@@ -1083,7 +1078,7 @@ fn a_run_passed_before_another_merge_landed_lands_after_a_clean_rebase() {
     assert_eq!(status, "completed");
     assert_eq!(prompt, None, "no agent started");
     assert!(repo.on_main("feature.txt"));
-    assert_eq!(git(&repo.root(), &["log", "-1", "--format=%s", "HEAD~1"]), "another merge landed during CI", "the branch landed on the other merge");
+    assert_eq!(git(repo.root(), &["log", "-1", "--format=%s", "HEAD~1"]), "another merge landed during CI", "the branch landed on the other merge");
     let log = fs::read_to_string(state.path().join("gh.log")).expect("log");
     assert_eq!(log.matches("run list").count(), 1, "one CI run: {log}");
     let comments = repo.comments();
@@ -1188,9 +1183,9 @@ fn pending_tasks_after_push_are_not_amended_into_pushed_commit() {
     let check = script_dir.path().join("push-then-edit-tasks.sh");
     let repo = Repo::new(&format!("  merge:\n    checks: ['sh \"{}\"']\n    push: true\n", check.display()));
     // Commit `.tasks` so the post-push edit is a tracked modification (like DEV-1387).
-    git(&repo.root(), &["add", ".tasks"]);
-    git(&repo.root(), &["commit", "-qm", "Track tasks"]);
-    git(&repo.root(), &["push", "-q"]);
+    git(repo.root(), &["add", ".tasks"]);
+    git(repo.root(), &["commit", "-qm", "Track tasks"]);
+    git(repo.root(), &["push", "-q"]);
     repo.commit_fix("feature.txt", "feature\n");
 
     // While the check runs, simulate another merge landing and pushing this
@@ -1208,9 +1203,9 @@ fn pending_tasks_after_push_are_not_amended_into_pushed_commit() {
 
     assert_eq!(status, "completed");
     assert_eq!(prompt, None, "no agent started");
-    let head = git(&repo.root(), &["rev-parse", "HEAD"]);
+    let head = git(repo.root(), &["rev-parse", "HEAD"]);
     assert_eq!(head, repo.remote_head(), "local main did not amend the pushed commit or diverge from origin");
-    let tasks_status = git(&repo.root(), &["status", "--porcelain", "--", ".tasks"]);
+    let tasks_status = git(repo.root(), &["status", "--porcelain", "--", ".tasks"]);
     assert!(tasks_status.contains(".tasks/MRG/1.yml"), "post-push .tasks change waits in the working tree: {tasks_status}");
     let comments = repo.comments();
     let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");

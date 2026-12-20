@@ -3,11 +3,7 @@
 
 use crate::common;
 use common::TestFixtures;
-
-fn lotar(fixtures: &TestFixtures, args: &[&str]) {
-    let output = common::lotar_cmd().unwrap().current_dir(fixtures.get_temp_path()).args(args).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-}
+use common::cli::{Run, lotar_in};
 
 fn keys_under(yaml: &str, section: &str) -> Vec<String> {
     let value: serde_yaml_ng::Value = serde_yaml_ng::from_str(yaml).unwrap();
@@ -28,13 +24,13 @@ fn custom_fields_keep_a_sorted_order_across_edits() {
         args.push("--field");
         args.push(field);
     }
-    lotar(&fixtures, &args);
+    lotar_in(fixtures.get_temp_path()).succeeds(&args);
     let file = fixtures.tasks_root.join("CF").join("1.yml");
     let first = std::fs::read_to_string(&file).unwrap();
     let expected = ["alpha", "beta", "delta", "epsilon", "gamma", "zeta"];
     assert_eq!(keys_under(&first, "custom_fields"), expected);
     for i in 0..4 {
-        lotar(&fixtures, &["edit", "CF-1", "--title", &format!("CF {i}")]);
+        lotar_in(fixtures.get_temp_path()).succeeds(&["edit", "CF-1", "--title", &format!("CF {i}")]);
         let now = std::fs::read_to_string(&file).unwrap();
         assert_eq!(keys_under(&now, "custom_fields"), expected, "{now}");
     }
@@ -50,7 +46,7 @@ fn config_alias_maps_keep_a_sorted_order_across_writes() {
     .unwrap();
     let mut seen = Vec::new();
     for priority in ["High", "Low", "Medium", "High"] {
-        lotar(&fixtures, &["config", "set", "default_priority", priority, "--global"]);
+        lotar_in(fixtures.get_temp_path()).succeeds(&["config", "set", "default_priority", priority, "--global"]);
         let text = std::fs::read_to_string(fixtures.tasks_root.join("config.yml")).unwrap();
         seen.push(keys_under(&text, "branch.type_aliases"));
     }

@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::common;
+use crate::common::cli::{Run, silent_in};
 const GLOBAL: &str = "default:\n  project: AB\nagent:\n  automation:\n    on_start:\n      set_status: InProgress\n    on_success:\n      set_status: NeedsReview\n      reassign_to: assignee_or_reporter\n";
 const PROJECT: &str = "project:\n  name: AB\nagent:\n  automation:\n    on_failure:\n      set_status: Blocked\n";
 
@@ -18,13 +18,10 @@ fn workspace() -> (tempfile::TempDir, PathBuf) {
     (tmp, tasks)
 }
 
-fn run(tasks: &Path, args: &[&str]) -> (bool, String) {
-    let mut cmd = common::cargo_bin_silent();
-    cmd.env("LOTAR_IGNORE_HOME_CONFIG", "1");
-    cmd.current_dir(tasks.parent().unwrap());
+fn lotar(tasks: &Path) -> assert_cmd::Command {
+    let mut cmd = silent_in(tasks.parent().unwrap());
     cmd.arg("--tasks-dir").arg(tasks);
-    let out = cmd.args(args).output().unwrap();
-    (out.status.success(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+    cmd
 }
 
 fn assert_refused(out: &str) {
@@ -37,10 +34,10 @@ fn assert_refused(out: &str) {
 fn a_global_config_with_the_block_is_refused() {
     let (_tmp, tasks) = workspace();
     std::fs::remove_file(tasks.join("AB/config.yml")).unwrap();
-    let (ok, out) = run(&tasks, &["config", "validate"]);
+    let (ok, out) = lotar(&tasks).text(&["config", "validate"]);
     assert!(!ok, "{out}");
     assert_refused(&out);
-    let (ok, out) = run(&tasks, &["add", "Refused"]);
+    let (ok, out) = lotar(&tasks).text(&["add", "Refused"]);
     assert!(!ok, "{out}");
     assert_refused(&out);
 }
@@ -49,7 +46,7 @@ fn a_global_config_with_the_block_is_refused() {
 fn a_project_config_with_the_block_is_refused() {
     let (_tmp, tasks) = workspace();
     std::fs::write(tasks.join("config.yml"), "default:\n  project: AB\n").unwrap();
-    let (ok, out) = run(&tasks, &["config", "validate", "--project", "AB"]);
+    let (ok, out) = lotar(&tasks).text(&["config", "validate", "--project", "AB"]);
     assert!(!ok, "{out}");
     assert_refused(&out);
 }
@@ -65,7 +62,7 @@ fn the_flat_key_is_refused_too() {
 fn the_old_config_set_keys_are_removed_with_a_hint() {
     let (_tmp, tasks) = workspace();
     for key in ["agent_on_start_status", "agent_on_success_reassign_to", "agent.automation.on_cancel.set_status"] {
-        let (ok, out) = run(&tasks, &["config", "set", key, "Todo", "--global"]);
+        let (ok, out) = lotar(&tasks).text(&["config", "set", key, "Todo", "--global"]);
         assert!(!ok, "{key}: {out}");
         assert!(out.contains(&format!("'{key}' was removed")), "{out}");
         assert!(out.contains("job_started"), "{out}");

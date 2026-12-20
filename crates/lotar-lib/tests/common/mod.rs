@@ -23,6 +23,36 @@ pub mod openapi_semantics;
 // A fake T3 Code server that starts threads with a test's fake `t3` script (DEV-1096).
 pub mod fake_t3_code;
 
+// Shared instead of copied per test file (DEV-1219): starting `lotar`,
+// running `git`, calling the MCP server in process.
+pub mod cli;
+pub mod git;
+pub mod mcp;
+
+/// Write a global config with project `project`, three statuses, types and
+/// priorities, followed by `extra` lines; creates `tasks_dir` if needed.
+pub fn write_minimal_config(tasks_dir: &std::path::Path, project: &str, extra: &str) {
+    let mut content = format!(
+        "default.project: {project}\nissue.states: [Todo, InProgress, Done]\nissue.types: [Feature, Bug, Chore]\nissue.priorities: [Low, Medium, High]\n"
+    );
+    if !extra.is_empty() {
+        content.push_str(extra);
+        if !extra.ends_with('\n') {
+            content.push('\n');
+        }
+    }
+    fs::create_dir_all(tasks_dir).expect("create tasks dir");
+    fs::write(lotar::utils::paths::global_config_path(tasks_dir), content).expect("write config");
+}
+
+/// Whether process `pid` still runs (exists and is no zombie).
+pub fn process_runs(pid: u32) -> bool {
+    std::process::Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .is_ok_and(|out| out.status.success() && !String::from_utf8_lossy(&out.stdout).trim_start().starts_with('Z'))
+}
+
 /// Test fixtures to create isolated work directories per test.
 pub struct TestFixtures {
     pub temp_dir: TempDir,

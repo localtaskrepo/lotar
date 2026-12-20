@@ -1,18 +1,13 @@
 //! DEV-267: read-only commands do not create workspaces, and workspace
 //! discovery stays inside the git repository and below a home `.tasks`.
 
-use crate::common;
+use crate::common::cli::{Run, lotar_in};
+
+/// `lotar` in `dir` with `home` as the home folder: what it printed.
 fn lotar(dir: &std::path::Path, home: &std::path::Path, args: &[&str]) -> String {
-    let output = common::lotar_cmd()
-        .unwrap()
-        .current_dir(dir)
-        .env("HOME", home)
-        .env_remove("LOTAR_TASKS_DIR")
-        .env("LOTAR_IGNORE_ENV_TASKS_DIR", "1")
-        .args(args)
-        .output()
-        .unwrap();
-    format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr))
+    let mut cmd = lotar_in(dir);
+    cmd.env("HOME", home).env_remove("LOTAR_TASKS_DIR").env("LOTAR_IGNORE_ENV_TASKS_DIR", "1");
+    cmd.text(args).1
 }
 
 fn git_init(dir: &std::path::Path) {

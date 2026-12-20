@@ -9,6 +9,8 @@
 //! losing concurrent membership updates.
 
 use crate::common;
+use crate::common::mcp::tool_call;
+use crate::common::write_minimal_config;
 use common::env_mutex::EnvVarGuard;
 use lotar::api_types::TaskCreate;
 use lotar::services::sprint_assignment;
@@ -16,21 +18,9 @@ use lotar::services::sprint_service::{SprintMetadataPatch, SprintService};
 use lotar::services::task_service::TaskService;
 use lotar::storage::manager::Storage;
 use lotar::storage::sprint::{Sprint, SprintPlan};
-use lotar::utils::paths;
 use predicates::prelude::*;
 use std::path::{Path, PathBuf};
 use std::sync::Barrier;
-
-fn write_minimal_config(tasks_dir: &Path) {
-    let content = r#"default.project: DEV
-issue.states: [Todo, InProgress, Done]
-issue.types: [Feature, Bug, Chore]
-issue.priorities: [Low, Medium, High]
-issue.tags: ["*"]
-"#;
-    std::fs::create_dir_all(tasks_dir).unwrap();
-    std::fs::write(paths::global_config_path(tasks_dir), content).unwrap();
-}
 
 struct Workspace {
     _tmp: tempfile::TempDir,
@@ -40,7 +30,7 @@ struct Workspace {
 fn workspace() -> Workspace {
     let tmp = tempfile::tempdir().unwrap();
     let tasks_dir = tmp.path().join(".tasks");
-    write_minimal_config(&tasks_dir);
+    write_minimal_config(&tasks_dir, "DEV", "issue.tags: [\"*\"]\n");
     Workspace { _tmp: tmp, tasks_dir }
 }
 
@@ -365,7 +355,7 @@ fn rest_workspace() -> RestFixture {
     let tmp = tempfile::tempdir_in(Path::new(env!("CARGO_TARGET_TMPDIR"))).unwrap();
     let tasks_dir = tmp.path().join("ws").join(".tasks");
     std::fs::create_dir_all(&tasks_dir).unwrap();
-    write_minimal_config(&tasks_dir);
+    write_minimal_config(&tasks_dir, "DEV", "issue.tags: [\"*\"]\n");
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
     RestFixture { _tmp: tmp, tasks_dir, _guard }
 }
@@ -443,17 +433,6 @@ fn rest_noop_update_preserves_file_and_members_and_clears_still_write() {
 
 // MCP surface
 
-fn mcp_call(params: serde_json::Value) -> serde_json::Value {
-    let line = serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {"name": "sprint_update", "arguments": params}
-    });
-    let resp = lotar::mcp::server::handle_json_line(&line.to_string());
-    serde_json::from_str(&resp).unwrap()
-}
-
 fn mcp_payload(resp: &serde_json::Value) -> serde_json::Value {
     let text = resp["result"]["content"][0]["text"].as_str().unwrap();
     serde_json::from_str(text).unwrap()
@@ -468,19 +447,19 @@ fn mcp_noop_update_preserves_file_real_update_writes_unknown_is_tool_error() {
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.tasks_dir.to_string_lossy());
 
     let before = file_state(&path);
-    let resp = mcp_call(serde_json::json!({"sprint_id": id, "label": "Alpha"}));
+    let resp = tool_call(1, "sprint_update", &serde_json::json!({"sprint_id": id, "label": "Alpha"}));
     assert!(resp.get("error").is_none(), "sprint_update failed: {resp}");
     assert_eq!(mcp_payload(&resp)["status"].as_str(), Some("ok"));
     assert_eq!(file_state(&path), before);
 
-    let resp = mcp_call(serde_json::json!({"sprint_id": id, "goal": "New horizon"}));
+    let resp = tool_call(1, "sprint_update", &serde_json::json!({"sprint_id": id, "goal": "New horizon"}));
     assert!(resp.get("error").is_none(), "sprint_update failed: {resp}");
     assert_eq!(mcp_payload(&resp)["sprint"]["goal"].as_str(), Some("New horizon"));
     assert_ne!(file_state(&path).0, before.0);
     let storage = Storage::new(&ws.tasks_dir);
     assert_eq!(member_ids(&storage, id).len(), 1);
 
-    let resp = mcp_call(serde_json::json!({"sprint_id": 999, "label": "X"}));
+    let resp = tool_call(1, "sprint_update", &serde_json::json!({"sprint_id": 999, "label": "X"}));
     assert!(resp.get("error").is_none(), "domain failure is a tool result: {resp}");
     assert_eq!(resp["result"]["isError"].as_bool(), Some(true), "unknown sprint must surface as isError: {resp}");
     let text = resp["result"]["content"][0]["text"].as_str().unwrap();

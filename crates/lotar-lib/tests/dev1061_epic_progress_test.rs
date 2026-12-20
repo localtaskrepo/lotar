@@ -5,18 +5,16 @@
 use serde_json::Value;
 use std::path::Path;
 
-use crate::common;
+use crate::common::cli::{Run, silent_in};
 
-fn run(dir: &Path, args: &[&str]) -> (bool, String) {
-    let mut cmd = common::cargo_bin_silent();
-    cmd.env("LOTAR_IGNORE_HOME_CONFIG", "1").env("LOTAR_DEFAULT_REPORTER", "tester").env_remove("LOTAR_TASKS_DIR").env_remove("LOTAR_WORKSPACE_ROOT");
-    cmd.current_dir(dir);
-    let out = cmd.args(args).output().unwrap();
-    (out.status.success(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+fn lotar(dir: &Path) -> assert_cmd::Command {
+    let mut cmd = silent_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "tester").env_remove("LOTAR_TASKS_DIR").env_remove("LOTAR_WORKSPACE_ROOT");
+    cmd
 }
 
 fn ok(dir: &Path, args: &[&str]) -> String {
-    let (ok, out) = run(dir, args);
+    let (ok, out) = lotar(dir).text(args);
     assert!(ok, "lotar {args:?}: {out}");
     out
 }
@@ -219,7 +217,7 @@ fn a_child_stored_twice_in_its_project_counts_as_the_listing_shows_it() {
     std::fs::create_dir_all(&copy).unwrap();
     std::fs::write(copy.join("3.yml"), "title: Stale copy\nstatus: Done\npriority: Medium\ntype: Feature\ncreated: 2026-11-01T00:00:00Z\n").unwrap();
 
-    let (found, out) = run(dir, &["show", "EP-3"]);
+    let (found, out) = lotar(dir).text(&["show", "EP-3"]);
     assert!(!found, "a duplicated ID is refused: {out}");
     let out = ok(dir, &["--format", "json", "list"]);
     let value: Value = serde_json::from_str(out.trim()).unwrap();

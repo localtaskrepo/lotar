@@ -2,11 +2,7 @@
 
 use crate::common;
 use common::TestFixtures;
-
-fn lotar(fixtures: &TestFixtures, args: &[&str]) {
-    let output = common::lotar_cmd().unwrap().current_dir(fixtures.get_temp_path()).args(args).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-}
+use common::cli::{Run, lotar_in};
 
 #[test]
 fn nested_task_extensions_survive_an_edit() {
@@ -26,7 +22,7 @@ fn nested_task_extensions_survive_an_edit() {
     )
     .unwrap();
 
-    lotar(&fixtures, &["edit", "NX-1", "--title", "Nested extras 2"]);
+    lotar_in(fixtures.get_temp_path()).succeeds(&["edit", "NX-1", "--title", "Nested extras 2"]);
 
     let yaml: serde_yaml_ng::Value = serde_yaml_ng::from_str(&std::fs::read_to_string(dir.join("1.yml")).unwrap()).unwrap();
     assert_eq!(yaml["title"], "Nested extras 2");
@@ -45,7 +41,7 @@ fn sprint_extensions_survive_an_update() {
     std::fs::write(fixtures.tasks_root.join("config.yml"), "default:\n  project: HD\n").unwrap();
     std::fs::write(sprints.join("1.yml"), "plan:\n  label: One\n  color: red\ntasks:\n  - id: HD-1\n    note: first\n").unwrap();
 
-    lotar(&fixtures, &["sprint", "update", "1", "--goal", "Ship it"]);
+    lotar_in(fixtures.get_temp_path()).succeeds(&["sprint", "update", "1", "--goal", "Ship it"]);
 
     let yaml: serde_yaml_ng::Value = serde_yaml_ng::from_str(&std::fs::read_to_string(sprints.join("1.yml")).unwrap()).unwrap();
     assert_eq!(yaml["plan"]["goal"], "Ship it");

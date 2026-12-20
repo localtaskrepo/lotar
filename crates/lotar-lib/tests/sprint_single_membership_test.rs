@@ -4,24 +4,12 @@ use lotar::services::sprint_service::SprintService;
 use lotar::services::task_service::TaskService;
 use lotar::storage::manager::Storage;
 use lotar::storage::sprint::{Sprint, SprintPlan};
-use lotar::utils::paths;
-
-fn write_minimal_config(tasks_dir: &std::path::Path) {
-    let content = r#"default.project: TEST
-issue.states: [Todo, InProgress, Done]
-issue.types: [Feature, Bug, Chore]
-issue.priorities: [Low, Medium, High]
-issue.tags: ["*"]
-"#;
-    std::fs::create_dir_all(tasks_dir).unwrap();
-    std::fs::write(paths::global_config_path(tasks_dir), content).unwrap();
-}
 
 #[test]
 fn sprint_assignment_requires_force_to_replace_membership() {
     let temp_dir = tempfile::tempdir().unwrap();
     let tasks_dir = temp_dir.path().join(".tasks");
-    write_minimal_config(&tasks_dir);
+    crate::common::write_minimal_config(&tasks_dir, "TEST", "issue.tags: [\"*\"]");
 
     let mut storage = Storage::new(&tasks_dir);
 

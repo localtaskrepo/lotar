@@ -4,7 +4,7 @@
 use serde_json::Value;
 use std::path::PathBuf;
 
-use crate::common;
+use crate::common::cli::{Run, silent_in};
 
 struct Workspace {
     _tmp: tempfile::TempDir,
@@ -32,11 +32,10 @@ fn workspace() -> Workspace {
     Workspace { _tmp: tmp, tasks }
 }
 
-fn run(ws: &Workspace, args: &[&str]) -> std::process::Output {
-    let mut cmd = common::cargo_bin_silent();
+fn lotar(ws: &Workspace) -> assert_cmd::Command {
+    let mut cmd = silent_in(ws.tasks.parent().unwrap());
     cmd.env("LOTAR_TASKS_DIR", &ws.tasks);
-    cmd.current_dir(ws.tasks.parent().unwrap());
-    cmd.args(args).output().unwrap()
+    cmd
 }
 
 fn fields(ws: &Workspace, num: u32) -> serde_yaml_ng::Value {
@@ -52,7 +51,7 @@ fn yaml(text: &str) -> serde_yaml_ng::Value {
 #[test]
 fn select_sets_a_field_on_the_matching_tasks_only() {
     let ws = workspace();
-    let out = run(&ws, &["--format", "json", "edit", "--select", "tag:web", "-F", "fixed_in=v0.15.0"]);
+    let out = lotar(&ws).output_of(&["--format", "json", "edit", "--select", "tag:web", "-F", "fixed_in=v0.15.0"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(report["updated"], serde_json::json!(["RS-1", "RS-2"]));
@@ -64,8 +63,8 @@ fn select_sets_a_field_on_the_matching_tasks_only() {
 #[test]
 fn an_empty_value_drops_the_field_and_keeps_the_others() {
     let ws = workspace();
-    assert!(run(&ws, &["edit", "RS-1", "-F", "fixed_in=0.15"]).status.success());
-    let out = run(&ws, &["edit", "RS-1", "-F", "PRODUCT="]);
+    assert!(lotar(&ws).output_of(&["edit", "RS-1", "-F", "fixed_in=0.15"]).status.success());
+    let out = lotar(&ws).output_of(&["edit", "RS-1", "-F", "PRODUCT="]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert_eq!(fields(&ws, 1), yaml("{fixed_in: '0.15'}"));
 }
@@ -73,7 +72,7 @@ fn an_empty_value_drops_the_field_and_keeps_the_others() {
 #[test]
 fn select_reports_tasks_it_could_not_edit() {
     let ws = workspace();
-    let out = run(&ws, &["edit", "--select", "tag:web", "-F", "fixed_in=soon"]);
+    let out = lotar(&ws).output_of(&["edit", "--select", "tag:web", "-F", "fixed_in=soon"]);
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("RS-1") && stderr.contains("2 task(s) could not be edited"), "{stderr}");
@@ -83,9 +82,9 @@ fn select_reports_tasks_it_could_not_edit() {
 #[test]
 fn an_empty_select_and_no_id_are_refused() {
     let ws = workspace();
-    let out = run(&ws, &["edit", "--select", " ", "-F", "product=x"]);
+    let out = lotar(&ws).output_of(&["edit", "--select", " ", "-F", "product=x"]);
     assert!(String::from_utf8_lossy(&out.stderr).contains("--select is empty"));
-    let out = run(&ws, &["edit", "-F", "product=x"]);
+    let out = lotar(&ws).output_of(&["edit", "-F", "product=x"]);
     assert!(!out.status.success());
     for num in 1..=3 {
         assert_ne!(fields(&ws, num).get("product").and_then(|v| v.as_str()), Some("x"));

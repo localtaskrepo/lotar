@@ -7,7 +7,6 @@
 //! - Output formatting and error handling
 //! - Performance characteristics
 
-use assert_cmd::Command;
 use predicates::prelude::*;
 use std::fs;
 use tempfile::TempDir;
@@ -457,22 +456,19 @@ mod list_alias {
 // =============================================================================
 
 mod list_effort {
-    use super::*;
     use serde_json::Value;
     use tempfile::TempDir;
 
-    fn run(cmd: &mut Command, temp: &TempDir, args: &[&str]) -> assert_cmd::assert::Assert {
-        cmd.current_dir(temp.path()).env("LOTAR_TEST_SILENT", "1").args(args).assert()
-    }
+    use crate::common::cli::silent_in;
 
     #[test]
     fn list_sort_by_effort_time_only_asc_and_desc() {
         let temp = TempDir::new().unwrap();
 
         // Create three tasks with time efforts: 30m (0.50h), 2h (2.00h), 1d (8.00h)
-        run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "A", "--effort", "30m"]).success();
-        run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "B", "--effort", "2h"]).success();
-        run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "C", "--effort", "1d"]).success();
+        silent_in(&temp).args(["task", "add", "A", "--effort", "30m"]).assert().success();
+        silent_in(&temp).args(["task", "add", "B", "--effort", "2h"]).assert().success();
+        silent_in(&temp).args(["task", "add", "C", "--effort", "1d"]).assert().success();
 
         // Ascending
         let out = crate::common::lotar_cmd()
@@ -508,9 +504,9 @@ mod list_effort {
         let temp = TempDir::new().unwrap();
 
         // Time efforts: 0.50h, 2.00h, 8.00h
-        run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "A", "--effort", "30m"]).success();
-        run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "B", "--effort", "2h"]).success();
-        run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "C", "--effort", "1d"]).success();
+        silent_in(&temp).args(["task", "add", "A", "--effort", "30m"]).assert().success();
+        silent_in(&temp).args(["task", "add", "B", "--effort", "2h"]).assert().success();
+        silent_in(&temp).args(["task", "add", "C", "--effort", "1d"]).assert().success();
 
         // Filter [1h, 1d] inclusive; expect 2.00h and 8.00h
         let out = crate::common::lotar_cmd()
@@ -532,9 +528,9 @@ mod list_effort {
         let temp = TempDir::new().unwrap();
 
         // Mixed: time and points
-        run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "T1", "--effort", "2h"]).success();
-        run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "P3", "--effort", "3pt"]).success();
-        run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "P5", "--effort", "5"]).success(); // bare number => points
+        silent_in(&temp).args(["task", "add", "T1", "--effort", "2h"]).assert().success();
+        silent_in(&temp).args(["task", "add", "P3", "--effort", "3pt"]).assert().success();
+        silent_in(&temp).args(["task", "add", "P5", "--effort", "5"]).assert().success(); // bare number => points
 
         // Points filter: --effort-min 4 (points). Should include only P5; time tasks excluded by kind.
         let out = crate::common::lotar_cmd()
@@ -848,24 +844,6 @@ mod whoami_and_dryrun_explain {
     use lotar::api_types::TaskCreate;
     use lotar::services::task_service::TaskService;
     use lotar::storage::manager::Storage;
-    use lotar::utils::paths;
-
-    fn write_minimal_config(tasks_dir: &std::path::Path, extra: &str) {
-        // Provide minimal, valid lists so CLI validation passes where needed
-        let base = r#"default.project: TEST
-issue.states: [Todo, InProgress, Done]
-issue.types: [Feature, Bug, Chore]
-issue.priorities: [Low, Medium, High]
-"#;
-        let mut content = String::from(base);
-        if !extra.is_empty() {
-            content.push_str(extra);
-            if !extra.ends_with('\n') {
-                content.push('\n');
-            }
-        }
-        std::fs::write(paths::global_config_path(tasks_dir), content).unwrap();
-    }
 
     #[test]
     fn whoami_uses_config_default_reporter() {
@@ -874,7 +852,7 @@ issue.priorities: [Low, Medium, High]
         std::fs::create_dir_all(&tasks_dir).unwrap();
 
         // Configure a deterministic reporter identity
-        write_minimal_config(&tasks_dir, "default.reporter: alice@example.com\n");
+        crate::common::write_minimal_config(&tasks_dir, "TEST", "default.reporter: alice@example.com\n");
 
         let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
         let _reporter_guard = EnvVarGuard::clear("LOTAR_DEFAULT_REPORTER");
@@ -894,7 +872,7 @@ issue.priorities: [Low, Medium, High]
         std::fs::create_dir_all(&tasks_dir).unwrap();
 
         // Deterministic reporter identity
-        write_minimal_config(&tasks_dir, "default.reporter: carol\n");
+        crate::common::write_minimal_config(&tasks_dir, "TEST", "default.reporter: carol\n");
 
         let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
         let _reporter_guard = EnvVarGuard::clear("LOTAR_DEFAULT_REPORTER");
@@ -915,7 +893,7 @@ issue.priorities: [Low, Medium, High]
         let tasks_dir = temp.path().join(".tasks");
         std::fs::create_dir_all(&tasks_dir).unwrap();
 
-        write_minimal_config(&tasks_dir, "default.reporter: dave\n");
+        crate::common::write_minimal_config(&tasks_dir, "TEST", "default.reporter: dave\n");
 
         let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
         let _reporter_guard = EnvVarGuard::clear("LOTAR_DEFAULT_REPORTER");
@@ -946,7 +924,7 @@ issue.priorities: [Low, Medium, High]
         std::fs::create_dir_all(&tasks_dir).unwrap();
 
         // Default reporter used for auto-assign preview
-        write_minimal_config(&tasks_dir, "default.reporter: bob\n");
+        crate::common::write_minimal_config(&tasks_dir, "TEST", "default.reporter: bob\n");
 
         let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
         let _reporter_guard = EnvVarGuard::clear("LOTAR_DEFAULT_REPORTER");
@@ -985,7 +963,7 @@ issue.priorities: [Low, Medium, High]
         let tasks_dir = temp.path().join(".tasks");
         std::fs::create_dir_all(&tasks_dir).unwrap();
 
-        write_minimal_config(&tasks_dir, "");
+        crate::common::write_minimal_config(&tasks_dir, "TEST", "");
 
         let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
 

@@ -7,6 +7,7 @@ use lotar::utils::time;
 
 use crate::common::TestFixtures;
 use crate::common::env_mutex::EnvVarGuard;
+use crate::common::git::git;
 use lotar::api_types::{AgentJobCreateRequest, TaskCreate};
 use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
 use lotar::services::agent_log_service::is_job_log;
@@ -1073,11 +1074,6 @@ fn profile_options_set_the_agents_own_config_options() {
     drop(ultra);
     let refused = harness("    options:\n      reasoning_effort: bogus\n", &[]);
     refused.run(&[]).failure().stdout(predicate::str::contains("bogus is not a value"));
-}
-
-fn git(dir: &Path, args: &[&str]) {
-    let status = std::process::Command::new("git").args(args).current_dir(dir).status().unwrap();
-    assert!(status.success(), "git {args:?}");
 }
 
 /// The owner, 2026-11-14: an agent that continues a ticket another CLI worked on needs that work's context, as a T3

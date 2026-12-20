@@ -6,6 +6,7 @@
 //! the real-binary help/banner behavior. Every spawned `lotar serve` child
 //! is owned by the test that started it and is reaped before assertions end.
 
+use crate::common::cli::{Run, silent_in};
 use clap::Parser;
 use lotar::cli::{Cli, Commands};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -74,35 +75,30 @@ fn serve_refuses_long_project_with_a_hint() {
     assert!(message.contains("'--project' was removed from `serve`"), "{message}");
 }
 
-fn run_binary(cwd: &std::path::Path, args: &[&str]) -> (bool, String, String) {
-    let output = Command::new(crate::common::lotar_bin())
-        .current_dir(cwd)
-        .env_remove("LOTAR_TASKS_DIR")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_TEST_SILENT", "1")
-        .args(args)
-        .output()
-        .expect("run lotar binary");
-    (output.status.success(), String::from_utf8_lossy(&output.stdout).into_owned(), String::from_utf8_lossy(&output.stderr).into_owned())
+/// `lotar` in `cwd` without an inherited tasks dir.
+fn lotar(cwd: &std::path::Path) -> assert_cmd::Command {
+    let mut cmd = silent_in(cwd);
+    cmd.env_remove("LOTAR_TASKS_DIR");
+    cmd
 }
 
 #[test]
 fn serve_binary_refuses_project_after_serve_but_not_the_global_before_it() {
     let tmp = tempfile::tempdir().unwrap();
     for args in [&["serve", "--project", "X"][..], &["serve", "-p", "9090", "--project=X"]] {
-        let (ok, _stdout, stderr) = run_binary(tmp.path(), args);
-        assert!(!ok, "{args:?} must fail");
+        let out = lotar(tmp.path()).output_of(args);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success(), "{args:?} must fail");
         assert!(stderr.contains("'--project' was removed from `serve`"), "{args:?}: {stderr}");
     }
-    let (ok, stdout, stderr) = run_binary(tmp.path(), &["--project", "X", "serve", "--help"]);
-    assert!(ok && stdout.contains("lotar serve"), "{stdout}{stderr}");
+    let (ok, text) = lotar(tmp.path()).text(&["--project", "X", "serve", "--help"]);
+    assert!(ok && text.contains("lotar serve"), "{text}");
 }
 
 #[test]
 fn serve_help_advertises_port_short_and_not_project_short() {
     let tmp = tempfile::tempdir().unwrap();
-    let (ok, stdout, _stderr) = run_binary(tmp.path(), &["serve", "--help"]);
-    assert!(ok, "serve --help must succeed");
+    let stdout = lotar(tmp.path()).stdout_ok(&["serve", "--help"]);
     assert!(stdout.contains("-p <PORT>") && stdout.contains("--port <PORT>"), "serve --help must advertise -p as the port short: {stdout}");
     assert!(!stdout.contains("-p, --project") && !stdout.contains("-p <PROJECT>"), "serve --help must not advertise -p as the project short: {stdout}");
 }
@@ -110,16 +106,16 @@ fn serve_help_advertises_port_short_and_not_project_short() {
 #[test]
 fn root_help_still_advertises_project_short() {
     let tmp = tempfile::tempdir().unwrap();
-    let (ok, stdout, _stderr) = run_binary(tmp.path(), &["--help"]);
-    assert!(ok, "lotar --help must succeed");
+    let stdout = lotar(tmp.path()).stdout_ok(&["--help"]);
     assert!(stdout.contains("--project, -p <PREFIX>"), "root help must keep advertising -p as the global project short: {stdout}");
 }
 
 #[test]
 fn serve_malformed_short_port_fails_as_a_port_error() {
     let tmp = tempfile::tempdir().unwrap();
-    let (ok, _stdout, stderr) = run_binary(tmp.path(), &["serve", "-p", "not-a-port"]);
-    assert!(!ok, "malformed port must fail");
+    let out = lotar(tmp.path()).output_of(&["serve", "-p", "not-a-port"]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "malformed port must fail");
     // clap is built without the error-context feature, so value errors do
     // not name the argument; the contract to pin is that the failure is a
     // value error for the port flag and is never attributed to a project

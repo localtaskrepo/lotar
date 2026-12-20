@@ -8,31 +8,33 @@ use std::path::Path;
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
 use common::env_mutex::EnvVarGuard;
+use common::mcp::tool_result;
 
-fn run(dir: &Path, args: &[&str]) -> String {
-    let out = common::lotar_cmd().unwrap().current_dir(dir).env("LOTAR_DEFAULT_REPORTER", "claude").args(args).output().unwrap();
-    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).into_owned()
+fn lotar(dir: &Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "claude");
+    cmd
 }
 
 #[test]
 fn cli_comment_stores_author_and_show_prints_it() {
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
-    let created: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Comment author"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Comment author"])).unwrap();
     let id = created["task"]["id"].as_str().expect("created id").to_string();
 
-    let added: Value = serde_json::from_str(&run(dir, &["--format", "json", "comment", &id, "-m", "hi"])).unwrap();
+    let added: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "comment", &id, "-m", "hi"])).unwrap();
     assert_eq!(added["added_comment"]["author"], "claude", "{added}");
 
-    let listed: Value = serde_json::from_str(&run(dir, &["--format", "json", "comment", &id])).unwrap();
+    let listed: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "comment", &id])).unwrap();
     assert_eq!(listed["items"][0]["author"], "claude", "{listed}");
 
-    let shown = run(dir, &["show", &id]);
+    let shown = lotar(dir).stdout_ok(&["show", &id]);
     assert!(shown.contains("claude: hi"), "show prints the author next to the comment:\n{shown}");
 
-    let shown_json: Value = serde_json::from_str(&run(dir, &["--format", "json", "show", &id])).unwrap();
+    let shown_json: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "show", &id])).unwrap();
     let comments = shown_json["task"]["comments"].as_array().or_else(|| shown_json["comments"].as_array()).expect("comments in show JSON");
     assert_eq!(comments[0]["author"], "claude", "{shown_json}");
     assert_eq!(comments[0]["text"], "hi");
@@ -44,12 +46,12 @@ fn cli_comment_stores_author_and_show_prints_it() {
 fn cli_comment_author_prefers_env_over_project_default_reporter() {
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
-    let created: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Env author"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Env author"])).unwrap();
     let id = created["task"]["id"].as_str().expect("created id").to_string();
     let (prefix, _) = id.split_once('-').unwrap();
     std::fs::write(dir.join(".tasks").join(prefix).join("config.yml"), "default:\n  reporter: owner1\n").unwrap();
 
-    let added: Value = serde_json::from_str(&run(dir, &["--format", "json", "comment", &id, "-m", "hello"])).unwrap();
+    let added: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "comment", &id, "-m", "hello"])).unwrap();
     assert_eq!(added["added_comment"]["author"], "claude", "{added}");
 }
 
@@ -57,7 +59,7 @@ fn cli_comment_author_prefers_env_over_project_default_reporter() {
 fn cli_reads_comments_stored_without_author() {
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
-    let created: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Legacy comment"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Legacy comment"])).unwrap();
     let id = created["task"]["id"].as_str().expect("created id").to_string();
     let (prefix, number) = id.split_once('-').unwrap();
     let file = dir.join(".tasks").join(prefix).join(format!("{number}.yml"));
@@ -65,13 +67,13 @@ fn cli_reads_comments_stored_without_author() {
     yaml.push_str("comments:\n- date: 2026-01-01T00:00:00Z\n  text: old note\n");
     std::fs::write(&file, yaml).unwrap();
 
-    let shown = run(dir, &["show", &id]);
+    let shown = lotar(dir).stdout_ok(&["show", &id]);
     assert!(shown.contains("2026-01-01T00:00:00Z  old note"), "{shown}");
-    let listed: Value = serde_json::from_str(&run(dir, &["--format", "json", "comment", &id])).unwrap();
+    let listed: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "comment", &id])).unwrap();
     assert_eq!(listed["items"][0]["text"], "old note");
     assert!(listed["items"][0].get("author").is_none(), "{listed}");
 
-    run(dir, &["comment", &id, "-m", "new note"]);
+    lotar(dir).stdout_ok(&["comment", &id, "-m", "new note"]);
     let stored = std::fs::read_to_string(&file).unwrap();
     assert!(stored.contains("author: claude"), "{stored}");
     assert_eq!(stored.matches("author:").count(), 1, "the old comment keeps no author:\n{stored}");
@@ -83,18 +85,18 @@ fn env_reporter_outranks_project_default_reporter() {
     // override the agent identity from LOTAR_DEFAULT_REPORTER.
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
-    let created: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "First", "--project", "PR"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "First", "--project", "PR"])).unwrap();
     let id = created["task"]["id"].as_str().expect("created id").to_string();
     let (prefix, number) = id.split_once('-').unwrap();
     let project = dir.join(".tasks").join(prefix);
     std::fs::write(project.join("config.yml"), "default:\n  reporter: mallox\n").unwrap();
 
-    run(dir, &["comment", &id, "-m", "agent note"]);
+    lotar(dir).stdout_ok(&["comment", &id, "-m", "agent note"]);
     let stored = std::fs::read_to_string(project.join(format!("{number}.yml"))).unwrap();
     assert!(stored.contains("author: claude"), "{stored}");
     assert!(!stored.contains("mallox"), "neither the comment nor the history names the project reporter:\n{stored}");
 
-    let second: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Second", "--project", prefix])).unwrap();
+    let second: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Second", "--project", prefix])).unwrap();
     assert_eq!(second["task"]["reporter"], "claude", "the env outranks the project's default.reporter for a new ticket too (DEV-404): {second}");
 
     let out = common::lotar_cmd().unwrap().current_dir(dir).env_remove("LOTAR_DEFAULT_REPORTER").args(["whoami", "--project", prefix]).output().unwrap();
@@ -151,26 +153,12 @@ fn rest_comment_returns_author() {
     assert_eq!(updated["comments"][0]["author"], "claude", "{updated}");
 }
 
-fn mcp_call(id: u64, name: &str, arguments: &Value) -> Value {
-    let line = serde_json::to_string(&json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "method": "tools/call",
-        "params": {"name": name, "arguments": arguments},
-    }))
-    .unwrap();
-    let resp: Value = serde_json::from_str(&lotar::mcp::server::handle_json_line(&line)).unwrap();
-    assert!(resp.get("error").is_none(), "{name}: {resp}");
-    let text = resp["result"]["content"][0]["text"].as_str().unwrap_or_else(|| panic!("{name}: {resp}"));
-    serde_json::from_str(text).unwrap()
-}
-
 #[test]
 fn mcp_comment_returns_author() {
     let _fixture = ServerFixture::new();
-    let created = mcp_call(1, "task_create", &json!({"project": "CA", "title": "MCP comment author"}));
+    let created = tool_result(1, "task_create", &json!({"project": "CA", "title": "MCP comment author"}));
     let id = created["task"]["id"].as_str().unwrap_or_else(|| panic!("{created}")).to_string();
-    let commented = mcp_call(2, "task_comment_add", &json!({"id": id, "text": "via MCP"}));
+    let commented = tool_result(2, "task_comment_add", &json!({"id": id, "text": "via MCP"}));
     assert_eq!(commented["task"]["comments"][0]["author"], "claude", "{commented}");
 }
 
@@ -185,16 +173,16 @@ fn env_reporter_outranks_project_default_for_comment_author_and_history() {
     std::fs::write(dir.join(".tasks/config.yml"), "default:\n  project: X\n  reporter: alice\n").unwrap();
     std::fs::write(dir.join(".tasks/X/config.yml"), "project:\n  name: X\ndefault:\n  reporter: alice\n").unwrap();
 
-    let created: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Scratch", "--project", "X"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Scratch", "--project", "X"])).unwrap();
     let id = created["task"]["id"].as_str().expect("created id").to_string();
     assert_eq!(created["task"]["reporter"], "claude", "the env outranks the project default for a new ticket's reporter: {created}");
 
-    let added: Value = serde_json::from_str(&run(dir, &["--format", "json", "comment", &id, "hi"])).unwrap();
+    let added: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "comment", &id, "hi"])).unwrap();
     assert_eq!(added["added_comment"]["author"], "claude", "{added}");
     let stored = std::fs::read_to_string(dir.join(".tasks/X/1.yml")).unwrap();
     assert!(stored.contains("author: claude"), "{stored}");
     assert!(!stored.contains("actor: alice"), "history records the writing process, not the project default:\n{stored}");
-    assert!(run(dir, &["whoami"]).contains("claude"));
+    assert!(lotar(dir).stdout_ok(&["whoami"]).contains("claude"));
 
     let out = common::lotar_cmd().unwrap().current_dir(dir).env_remove("LOTAR_DEFAULT_REPORTER").args(["whoami"]).output().unwrap();
     assert!(String::from_utf8_lossy(&out.stdout).contains("alice"), "without the variable, the project default names the user");

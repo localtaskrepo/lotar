@@ -8,7 +8,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::common;
+use common::cli::{Run, silent_in};
 use common::env_mutex::EnvVarGuard;
+use common::git::{git, init_repo};
 
 struct Workspace {
     _tmp: tempfile::TempDir,
@@ -46,25 +48,19 @@ fn write_task(path: &Path, title: &str, status: &str) {
     .unwrap();
 }
 
-fn run(ws: &Workspace, args: &[&str]) -> std::process::Output {
-    let mut cmd = common::cargo_bin_silent();
+fn lotar(ws: &Workspace) -> assert_cmd::Command {
+    let mut cmd = silent_in(ws.tasks.parent().unwrap());
     cmd.env("LOTAR_TASKS_DIR", &ws.tasks);
-    cmd.env("LOTAR_IGNORE_HOME_CONFIG", "1");
-    cmd.current_dir(ws.tasks.parent().unwrap());
-    cmd.args(args).output().unwrap()
+    cmd
 }
 
 fn ok(ws: &Workspace, args: &[&str]) -> String {
-    let out = run(ws, args);
-    let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-    assert!(out.status.success(), "{args:?}: {text}");
-    text
+    lotar(ws).text_ok(args)
 }
 
 fn fails(ws: &Workspace, args: &[&str]) -> String {
-    let out = run(ws, args);
-    let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-    assert!(!out.status.success(), "{args:?} should fail: {text}");
+    let (ok, text) = lotar(ws).text(args);
+    assert!(!ok, "{args:?} should fail: {text}");
     text
 }
 
@@ -269,17 +265,6 @@ fn rest_and_mcp_move_and_redirect() {
     assert!(resp.to_string().contains("OPS-1"), "{resp}");
 }
 
-fn git(ws: &Workspace, args: &[&str]) {
-    let out = std::process::Command::new("git")
-        .current_dir(ws.tasks.parent().unwrap())
-        .args(["-c", "user.name=Tester", "-c", "user.email=t@example.com"])
-        .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-}
-
 #[test]
 fn sprints_relationships_and_search_follow_moved_tasks() {
     let ws = workspace();
@@ -323,14 +308,16 @@ fn sprints_relationships_and_search_follow_moved_tasks() {
 #[test]
 fn history_spans_the_move_and_hand_moves_can_be_recorded() {
     let ws = workspace();
-    git(&ws, &["init", "-q"]);
-    git(&ws, &["add", "-A"]);
-    git(&ws, &["commit", "-q", "-m", "DEV-1 initial"]);
+    let root = ws.tasks.parent().unwrap();
+    init_repo(root);
+    git(root, &["config", "core.hooksPath", "/dev/null"]);
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-q", "-m", "DEV-1 initial"]);
     ok(&ws, &["status", "DEV-1", "Done"]);
-    git(&ws, &["commit", "-q", "-am", "DEV-1 done"]);
+    git(root, &["commit", "-q", "-am", "DEV-1 done"]);
     ok(&ws, &["task", "move", "DEV-1", "--to", "WEB"]);
-    git(&ws, &["add", "-A"]);
-    git(&ws, &["commit", "-q", "-m", "Move DEV-1 to WEB"]);
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-q", "-m", "Move DEV-1 to WEB"]);
 
     let history = json_ok(&ws, &["task", "history", "WEB-2"]);
     let text = history.to_string();

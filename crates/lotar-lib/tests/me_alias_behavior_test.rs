@@ -3,24 +3,6 @@ use tempfile::TempDir;
 
 use crate::common;
 use common::env_mutex::EnvVarGuard;
-use lotar::utils::paths;
-
-fn write_minimal_config(tasks_dir: &std::path::Path, extra: &str) {
-    // Provide minimal, valid lists so CLI validation passes where needed
-    let base = r#"default.project: TEST
-issue.states: [Todo, InProgress, Done]
-issue.types: [Feature, Bug, Chore]
-issue.priorities: [Low, Medium, High]
-"#;
-    let mut content = String::from(base);
-    if !extra.is_empty() {
-        content.push_str(extra);
-        if !extra.ends_with('\n') {
-            content.push('\n');
-        }
-    }
-    std::fs::write(paths::global_config_path(tasks_dir), content).unwrap();
-}
 
 #[test]
 fn explicit_project_creation_and_me_filter_share_identity() {
@@ -30,7 +12,7 @@ fn explicit_project_creation_and_me_filter_share_identity() {
         std::fs::create_dir_all(tasks.join(project)).unwrap();
         std::fs::write(tasks.join(project).join("config.yml"), format!("default.reporter: {reporter}\n")).unwrap();
     }
-    write_minimal_config(&tasks, "");
+    common::write_minimal_config(&tasks, "TEST", "");
     let mut create = common::lotar_cmd().unwrap();
     create.current_dir(temp.path()).env("HOME", temp.path()).env_remove("LOTAR_DEFAULT_REPORTER").args([
         "--tasks-dir",
@@ -75,7 +57,7 @@ fn add_with_assignee_me_resolves_identity() {
     std::fs::create_dir_all(&tasks_dir).unwrap();
 
     // Configure a deterministic reporter identity
-    write_minimal_config(&tasks_dir, "default.reporter: alice@example.com\n");
+    common::write_minimal_config(&tasks_dir, "TEST", "default.reporter: alice@example.com\n");
 
     let _silent = EnvVarGuard::set("LOTAR_TEST_SILENT", "1");
     let _tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());

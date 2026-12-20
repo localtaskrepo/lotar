@@ -7,17 +7,14 @@ use lotar::utils::time;
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
+use common::git::{git, init_repo};
 use lotar::services::audit_service::AuditService;
 
-fn git(root: &std::path::Path, args: &[&str]) {
-    let out = std::process::Command::new("git").current_dir(root).env_remove("GIT_DIR").args(args).output().unwrap();
-    assert!(out.status.success(), "{:?}", out);
-}
-
-fn lotar(root: &std::path::Path, args: &[&str]) -> String {
-    let out = common::lotar_cmd().unwrap().current_dir(root).env("LOTAR_DEFAULT_REPORTER", "tester").args(args).output().unwrap();
-    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).into_owned()
+fn lotar(dir: &std::path::Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "tester");
+    cmd
 }
 
 fn ids(json: &str) -> Vec<String> {
@@ -31,18 +28,15 @@ fn ids(json: &str) -> Vec<String> {
 fn feed_reports_every_task_of_a_bulk_commit() {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path();
-    git(root, &["init", "-q"]);
-    git(root, &["config", "user.name", "Dev"]);
-    git(root, &["config", "user.email", "dev@example.com"]);
-    git(root, &["config", "commit.gpgsign", "false"]);
+    init_repo(root);
     for i in 0..12 {
-        lotar(root, &["add", &format!("task {i}"), "-p", "DEMO"]);
+        lotar(root).stdout_ok(&["add", &format!("task {i}"), "-p", "DEMO"]);
     }
-    lotar(root, &["priority", "DEMO-1", "high"]);
+    lotar(root).stdout_ok(&["priority", "DEMO-1", "high"]);
     git(root, &["add", "-A"]);
     git(root, &["commit", "-qm", "create"]);
     for i in 1..=12 {
-        lotar(root, &["status", &format!("DEMO-{i}"), "InProgress"]);
+        lotar(root).stdout_ok(&["status", &format!("DEMO-{i}"), "InProgress"]);
     }
     git(root, &["add", "-A"]);
     git(root, &["commit", "-qm", "bulk status"]);
@@ -68,9 +62,9 @@ fn feed_reports_every_task_of_a_bulk_commit() {
 fn least_busy_spreads_a_manual_run() {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path();
-    lotar(root, &["add", "busy", "-p", "LB", "--assignee", "alice"]);
+    lotar(root).stdout_ok(&["add", "busy", "-p", "LB", "--assignee", "alice"]);
     for i in 0..6 {
-        lotar(root, &["add", &format!("open {i}"), "-p", "LB"]);
+        lotar(root).stdout_ok(&["add", &format!("open {i}"), "-p", "LB"]);
     }
     std::fs::write(root.join(".tasks/config.yml"), "default:\n  project: LB\n  members: [alice, bob, carol]\n").unwrap();
     std::fs::write(
@@ -87,9 +81,9 @@ fn least_busy_spreads_a_manual_run() {
 "#,
     )
     .unwrap();
-    lotar(root, &["automation", "run", "Balance"]);
+    lotar(root).stdout_ok(&["automation", "run", "Balance"]);
 
-    let json = lotar(root, &["list", "--format", "json"]);
+    let json = lotar(root).stdout_ok(&["list", "--format", "json"]);
     let value: serde_json::Value = serde_json::from_str(&json).unwrap();
     let mut counts = std::collections::BTreeMap::new();
     for task in value["tasks"].as_array().unwrap() {
@@ -108,17 +102,17 @@ fn least_busy_spreads_a_manual_run() {
 fn exclusions_filter_the_main_results() {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path();
-    lotar(root, &["add", "a", "-p", "DEMO", "--tag", "ui", "-P", "low"]);
-    lotar(root, &["add", "b", "-p", "DEMO", "--tag", "api", "-P", "high"]);
-    lotar(root, &["add", "c", "-p", "DEMO", "--tag", "ui", "-P", "high"]);
-    lotar(root, &["add", "d", "-p", "DEMO", "-P", "low", "--type", "bug"]);
-    lotar(root, &["add", "e", "-p", "DEMO", "-P", "high", "--assignee", "bob"]);
-    lotar(root, &["status", "DEMO-5", "Done"]);
+    lotar(root).stdout_ok(&["add", "a", "-p", "DEMO", "--tag", "ui", "-P", "low"]);
+    lotar(root).stdout_ok(&["add", "b", "-p", "DEMO", "--tag", "api", "-P", "high"]);
+    lotar(root).stdout_ok(&["add", "c", "-p", "DEMO", "--tag", "ui", "-P", "high"]);
+    lotar(root).stdout_ok(&["add", "d", "-p", "DEMO", "-P", "low", "--type", "bug"]);
+    lotar(root).stdout_ok(&["add", "e", "-p", "DEMO", "-P", "high", "--assignee", "bob"]);
+    lotar(root).stdout_ok(&["status", "DEMO-5", "Done"]);
 
     let list = |args: &[&str]| {
         let mut all = vec!["list", "--format", "json"];
         all.extend_from_slice(args);
-        ids(&lotar(root, &all))
+        ids(&lotar(root).stdout_ok(&all))
     };
     assert_eq!(list(&["-tag:ui"]), ["DEMO-2", "DEMO-4", "DEMO-5"]);
     assert_eq!(list(&["-tag:ui", "-priority:low"]), ["DEMO-2", "DEMO-5"]);

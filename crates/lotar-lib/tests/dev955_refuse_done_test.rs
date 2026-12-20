@@ -9,6 +9,8 @@ use std::process::Command;
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
+use common::git::git;
 
 const RULES: &str = r#"automation:
   rules:
@@ -36,20 +38,10 @@ const RULES: &str = r#"automation:
           set: { status: Done }
 "#;
 
-fn lotar(dir: &Path, args: &[&str]) -> std::process::Output {
-    common::lotar_cmd().unwrap().current_dir(dir).env("LOTAR_DEFAULT_REPORTER", "mallox").args(args).output().unwrap()
-}
-
-fn run(dir: &Path, args: &[&str]) -> String {
-    let out = lotar(dir, args);
-    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).into_owned()
-}
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let output = Command::new("git").args(args).current_dir(dir).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").output().expect("git");
-    assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
-    String::from_utf8_lossy(&output.stdout).trim().to_string()
+fn lotar(dir: &Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "mallox");
+    cmd
 }
 
 /// A repository whose main checkout holds `.tasks`, with the rules above.
@@ -70,19 +62,19 @@ fn repo() -> TestFixtures {
 }
 
 fn add(dir: &Path, title: &str) -> String {
-    let created: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", title])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", title])).unwrap();
     created["task"]["id"].as_str().unwrap().to_string()
 }
 
 fn status(dir: &Path, id: &str) -> String {
-    let task: Value = serde_json::from_str(&run(dir, &["--format", "json", "show", id])).unwrap();
+    let task: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "show", id])).unwrap();
     let task = task.get("task").unwrap_or(&task);
     task["status"].as_str().unwrap().to_string()
 }
 
 /// The texts of the comments automation wrote on `id`.
 fn automation_comments(dir: &Path, id: &str) -> Vec<String> {
-    let task: Value = serde_json::from_str(&run(dir, &["--format", "json", "show", id])).unwrap();
+    let task: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "show", id])).unwrap();
     let task = task.get("task").unwrap_or(&task);
     task["comments"]
         .as_array()
@@ -96,7 +88,7 @@ fn automation_comments(dir: &Path, id: &str) -> Vec<String> {
 /// `lotar status <id> Done` fails with `reason` and leaves the status.
 fn refused(dir: &Path, id: &str, reason: &str) {
     let before = status(dir, id);
-    let out = lotar(dir, &["status", id, "Done"]);
+    let out = lotar(dir).output_of(&["status", id, "Done"]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success(), "Done should be refused: {}", String::from_utf8_lossy(&out.stdout));
     assert!(stderr.contains(reason), "{stderr}");
@@ -119,7 +111,7 @@ fn a_ticket_without_work_closes() {
     let tf = repo();
     let dir = tf.get_temp_path();
     let id = add(dir, "Answer a question");
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -137,7 +129,7 @@ fn done_waits_for_the_agent_branch_and_a_rebased_merge_counts() {
     git(dir, &["commit", "-qm", "Other work"]);
     git(dir, &["cherry-pick", &commit]);
     assert_ne!(git(dir, &["rev-parse", "HEAD"]), commit);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -148,12 +140,12 @@ fn done_waits_for_the_commits_of_the_newest_hand_off() {
     let id = add(dir, "Fix");
     let commit = commit_on(dir, "elsewhere", "fix.txt");
     // A hash this repository doesn't have doesn't count.
-    run(dir, &["comment", &id, "--commit", "0123abc: in another repository", "Earlier hand-off"]);
-    run(dir, &["comment", &id, "--commit", &format!("{commit}: Add fix.txt"), "Hand-off"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--commit", "0123abc: in another repository", "Earlier hand-off"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--commit", &format!("{commit}: Add fix.txt"), "Hand-off"]);
     refused(dir, &id, "isn't on main yet");
 
     git(dir, &["merge", "-q", "--ff-only", "elsewhere"]);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -167,12 +159,12 @@ fn a_dropped_commit_does_not_hold_done_back_but_the_others_do() {
     let id = add(dir, "Fix");
     let blocked = commit_on(dir, "blocked", "blocked.txt");
     let kept = commit_on(dir, "kept", "kept.txt");
-    run(dir, &["comment", &id, "--commit", &format!("{blocked}: Add blocked.txt"), "--commit", &kept, "Hand-off"]);
-    run(dir, &["comment", &id, "--dropped", &format!("{}: the review blocked it", &blocked[..7]), "Dropped the blocked commit"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--commit", &format!("{blocked}: Add blocked.txt"), "--commit", &kept, "Hand-off"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--dropped", &format!("{}: the review blocked it", &blocked[..7]), "Dropped the blocked commit"]);
     refused(dir, &id, "isn't on main yet");
 
     git(dir, &["merge", "-q", "--ff-only", "kept"]);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -186,11 +178,11 @@ fn the_agent_branch_lands_without_its_dropped_commit() {
     let id = add(dir, "Feature");
     let branch = format!("agent/{id}");
     let dropped = commit_on(dir, &branch, "dropped.txt");
-    run(dir, &["comment", &id, "--dropped", &dropped, "Dropped it"]);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--dropped", &dropped, "Dropped it"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 
-    run(dir, &["status", &id, "InProgress"]);
+    lotar(dir).stdout_ok(&["status", &id, "InProgress"]);
     git(dir, &["checkout", "-q", &branch]);
     std::fs::write(dir.join("kept.txt"), "kept\n").unwrap();
     git(dir, &["add", "kept.txt"]);
@@ -203,7 +195,7 @@ fn the_agent_branch_lands_without_its_dropped_commit() {
     std::fs::write(dir.join("other.txt"), "other\n").unwrap();
     git(dir, &["add", "kept.txt", "other.txt"]);
     git(dir, &["commit", "-qm", "Squashed work"]);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -212,15 +204,15 @@ fn done_waits_for_the_live_step_also_from_a_rule() {
     let tf = repo();
     let dir = tf.get_temp_path();
     let id = add(dir, "Deployed change");
-    run(dir, &["task", "edit", &id, "--tag", "live-pending"]);
+    lotar(dir).stdout_ok(&["task", "edit", &id, "--tag", "live-pending"]);
     refused(dir, &id, &format!("{id} waits for its live step"));
     // A person's refusal goes back to them, not onto the ticket (DEV-1070).
     assert!(automation_comments(dir, &id).is_empty());
 
     // A rule's own update is refused the same way, and says so on the
     // ticket once (DEV-1070).
-    run(dir, &["comment", &id, "--question", "Close it?", "--option", "close: Close", "--option", "keep: Keep"]);
-    let _ = lotar(dir, &["comment", &id, "--answer", "close"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--question", "Close it?", "--option", "close: Close", "--option", "keep: Keep"]);
+    let _ = lotar(dir).output_of(&["comment", &id, "--answer", "close"]);
     assert_eq!(status(dir, &id), "Todo");
     // The update also auto-assigns the ticket, so the change names both.
     let notes = automation_comments(dir, &id);
@@ -229,9 +221,9 @@ fn done_waits_for_the_live_step_also_from_a_rule() {
     assert!(notes[0].ends_with(&format!(": {id} waits for its live step (automation rule 'Live step first')")), "{notes:?}");
 
     // Other changes go through, and Done once the live step ran.
-    run(dir, &["status", &id, "InProgress"]);
-    run(dir, &["task", "edit", &id, "--untag", "live-pending"]);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "InProgress"]);
+    lotar(dir).stdout_ok(&["task", "edit", &id, "--untag", "live-pending"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -239,7 +231,7 @@ fn done_waits_for_the_live_step_also_from_a_rule() {
 fn config_validate_keeps_refuse_on_updating() {
     let tf = repo();
     let dir = tf.get_temp_path();
-    let out = lotar(dir, &["config", "validate"]);
+    let out = lotar(dir).output_of(&["config", "validate"]);
     assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
 
     std::fs::write(
@@ -247,7 +239,7 @@ fn config_validate_keeps_refuse_on_updating() {
         "automation:\n  rules:\n    - name: Wrong hook\n      on:\n        updated:\n          refuse: x\n    - name: Wrong action\n      on:\n        updating:\n          refuse: x\n          comment: x\n",
     )
     .unwrap();
-    let out = lotar(dir, &["config", "validate"]);
+    let out = lotar(dir).output_of(&["config", "validate"]);
     let report = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     assert!(!out.status.success(), "{report}");
     assert!(report.contains("Rule 'Wrong hook': refuse works only on updating"), "{report}");
@@ -309,11 +301,11 @@ fn done_waits_for_the_agent_branch_in_another_repository() {
     }
     git(other, &["commit", "-q", "--allow-empty", "-m", "Initial commit"]);
     commit_on(other, &format!("agent/{id}"), "fix.txt");
-    run(dir, &["comment", &id, &format!("The fix is in `{}`.", other.display())]);
+    lotar(dir).stdout_ok(&["comment", &id, &format!("The fix is in `{}`.", other.display())]);
     refused(dir, &id, "isn't on main yet");
 
     git(other, &["merge", "-q", "--ff-only", &format!("agent/{id}")]);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -336,13 +328,13 @@ fn kept_commits_that_edit_one_line_count_squashed() {
         }
     }
     git(dir, &["checkout", "-q", "-"]);
-    run(dir, &["comment", &id, "--dropped", &format!("{dropped}: the review blocked it"), "Dropped it"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--dropped", &format!("{dropped}: the review blocked it"), "Dropped it"]);
     refused(dir, &id, "isn't on main yet");
 
     std::fs::write(dir.join("kept.txt"), "final\n").unwrap();
     git(dir, &["add", "kept.txt"]);
     git(dir, &["commit", "-qm", "Squashed work"]);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -362,13 +354,13 @@ fn a_dropped_commit_in_another_repository_does_not_hold_done_back() {
     git(other, &["commit", "-q", "--allow-empty", "-m", "Initial commit"]);
     let branch = format!("agent/{id}");
     let dropped = commit_on(other, &branch, "dropped.txt");
-    run(dir, &["comment", &id, &format!("The fix is in `{}`.", other.display())]);
+    lotar(dir).stdout_ok(&["comment", &id, &format!("The fix is in `{}`.", other.display())]);
     refused(dir, &id, "isn't on main yet");
-    run(dir, &["comment", &id, "--dropped", &dropped, "Dropped it"]);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--dropped", &dropped, "Dropped it"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 
-    run(dir, &["status", &id, "InProgress"]);
+    lotar(dir).stdout_ok(&["status", &id, "InProgress"]);
     git(other, &["checkout", "-q", &branch]);
     std::fs::write(other.join("kept.txt"), "kept\n").unwrap();
     git(other, &["add", "kept.txt"]);
@@ -379,7 +371,7 @@ fn a_dropped_commit_in_another_repository_does_not_hold_done_back() {
     std::fs::write(other.join("kept.txt"), "kept\n").unwrap();
     git(other, &["add", "kept.txt"]);
     git(other, &["commit", "-qm", "Squashed work"]);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -402,8 +394,8 @@ fn kept_hand_off_commits_count_squashed_with_the_branch() {
         commits.push(git(dir, &["rev-parse", "HEAD"]));
     }
     git(dir, &["checkout", "-q", "-"]);
-    run(dir, &["comment", &id, "--commit", &commits[0], "--commit", &commits[2], "--commit", &extra, "Hand-off"]);
-    run(dir, &["comment", &id, "--dropped", &format!("{}: the review blocked it", commits[1]), "Dropped it"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--commit", &commits[0], "--commit", &commits[2], "--commit", &extra, "Hand-off"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--dropped", &format!("{}: the review blocked it", commits[1]), "Dropped it"]);
 
     std::fs::write(dir.join("kept.txt"), "final\n").unwrap();
     git(dir, &["add", "kept.txt"]);
@@ -411,7 +403,7 @@ fn kept_hand_off_commits_count_squashed_with_the_branch() {
     refused(dir, &id, "isn't on main yet");
 
     git(dir, &["cherry-pick", &extra]);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -433,12 +425,12 @@ fn a_dropped_change_next_to_a_kept_one_does_not_hold_done_back() {
     std::fs::write(dir.join("settings.txt"), "color=red\nsize=large\n").unwrap();
     git(dir, &["commit", "-qam", "Large"]);
     git(dir, &["checkout", "-q", "-"]);
-    run(dir, &["comment", &id, "--dropped", &dropped, "Dropped it"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--dropped", &dropped, "Dropped it"]);
     refused(dir, &id, "isn't on main yet");
 
     std::fs::write(dir.join("settings.txt"), "color=blue\nsize=large\n").unwrap();
     git(dir, &["commit", "-qam", "Large on main"]);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -467,13 +459,13 @@ fn a_dropped_edit_a_kept_change_surrounds_holds_done_back() {
     let dropped = write_commit(dir, &[("settings.txt", "status=drop\nstatus=old\n")], "Drop");
     write_commit(dir, &[("settings.txt", "status=keep\nstatus=drop\n")], "Keep");
     git(dir, &["checkout", "-q", "-"]);
-    run(dir, &["comment", &id, "--dropped", &dropped, "Dropped it"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--dropped", &dropped, "Dropped it"]);
 
     write_commit(dir, &[("settings.txt", "status=keep\nstatus=old\n")], "Line 1 on main");
     refused(dir, &id, "isn't on main yet");
 
     write_commit(dir, &[("settings.txt", "status=keep\nstatus=drop\n")], "Line 2 on main");
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -491,11 +483,11 @@ fn a_dropped_commit_partly_overwritten_by_a_kept_one_does_not_hold_done_back() {
     let dropped = write_commit(dir, &[("settings.txt", "status=drop\n"), ("discard.txt", "discard\n")], "Drop");
     write_commit(dir, &[("settings.txt", "status=keep\n")], "Keep");
     git(dir, &["checkout", "-q", "-"]);
-    run(dir, &["comment", &id, "--dropped", &dropped, "Dropped it"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--dropped", &dropped, "Dropped it"]);
     refused(dir, &id, "isn't on main yet");
 
     write_commit(dir, &[("settings.txt", "status=keep\n")], "Keep on main");
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -512,7 +504,7 @@ fn without_a_drop_each_hand_off_commit_counts_on_its_own() {
     let first = write_commit(dir, &[("kept.txt", "first\n")], "First");
     write_commit(dir, &[("kept.txt", "final\n")], "Final");
     git(dir, &["checkout", "-q", "-"]);
-    run(dir, &["comment", &id, "--commit", &format!("{first}: first edit"), "Hand-off"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--commit", &format!("{first}: first edit"), "Hand-off"]);
 
     write_commit(dir, &[("kept.txt", "final\n")], "Squashed work");
     refused(dir, &id, "isn't on main yet");
@@ -532,11 +524,11 @@ fn a_dropped_deletion_next_to_a_kept_edit_does_not_hold_done_back() {
     let dropped = write_commit(dir, &[("settings.txt", "a\nc\n")], "Drop b");
     write_commit(dir, &[("settings.txt", "a\nC\n")], "Keep C");
     git(dir, &["checkout", "-q", "-"]);
-    run(dir, &["comment", &id, "--dropped", &dropped, "Dropped it"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--dropped", &dropped, "Dropped it"]);
     refused(dir, &id, "isn't on main yet");
 
     write_commit(dir, &[("settings.txt", "a\nb\nC\n")], "Keep C on main");
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -553,7 +545,7 @@ fn creating_a_ticket_runs_the_refusal_rules() {
     // A leftover branch of that name isn't the new ticket's work.
     commit_on(dir, &format!("agent/{next}"), "stale.txt");
 
-    let out = lotar(dir, &["add", "Live change", "--status", "Done", "--tag", "live-pending"]);
+    let out = lotar(dir).output_of(&["add", "Live change", "--status", "Done", "--tag", "live-pending"]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success(), "the create should be refused: {}", String::from_utf8_lossy(&out.stdout));
     assert!(stderr.contains(&format!("{next} waits for its live step (automation rule 'Live step first')")), "{stderr}");
@@ -569,8 +561,8 @@ fn creating_a_ticket_runs_the_refusal_rules() {
     assert!(!tf.tasks_root.join("QA").join("2.yml").exists());
 
     // Not Done, or Done without the tag: created.
-    let pending: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Pending", "--tag", "live-pending"])).unwrap();
+    let pending: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Pending", "--tag", "live-pending"])).unwrap();
     assert_eq!(pending["task"]["id"], next.as_str());
-    let done: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Closed", "--status", "Done"])).unwrap();
+    let done: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Closed", "--status", "Done"])).unwrap();
     assert_eq!(status(dir, done["task"]["id"].as_str().unwrap()), "Done");
 }

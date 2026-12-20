@@ -223,11 +223,7 @@ mod unreadable {
 mod git_required {
     use super::*;
 
-    fn git(root: &Path, args: &[&str]) -> String {
-        let out = Command::new("git").current_dir(root).args(args).output().unwrap();
-        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-        String::from_utf8_lossy(&out.stdout).to_string()
-    }
+    use crate::common::git::git;
 
     fn repo(root: &Path) {
         crate::common::require_git();

@@ -12,6 +12,7 @@
 
 use crate::common::TestFixtures;
 use crate::common::env_mutex::EnvVarGuard;
+use crate::common::git::git;
 use lotar::api_types::{AgentJobCreateRequest, TaskCreate};
 use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode, JobStartMode};
 use lotar::services::task_service::TaskService;
@@ -19,16 +20,9 @@ use std::fs;
 use std::io::Write;
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::Path;
-use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let output = Command::new("git").args(args).current_dir(dir).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").output().expect("git");
-    assert!(output.status.success(), "git {args:?} in {}: {}", dir.display(), String::from_utf8_lossy(&output.stderr));
-    String::from_utf8_lossy(&output.stdout).trim().to_string()
-}
 
 /// A repository whose ticket `<project>-1` has a fix on its branch. With
 /// `checks`, lotar's merge runs them; the merge agent runs `agent`.

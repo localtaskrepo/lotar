@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use crate::common;
+use crate::common::cli::{Run, silent_in};
 struct Workspace {
     _tmp: tempfile::TempDir,
     tasks_dir: std::path::PathBuf,
@@ -32,13 +32,12 @@ fn workspace() -> Workspace {
     Workspace { _tmp: tmp, tasks_dir }
 }
 
-fn run(ws: &Workspace, args: &[&str]) -> Result<Vec<String>, String> {
-    let mut cmd = common::cargo_bin_silent();
+/// The IDs `lotar list args` prints, or what it printed when it failed.
+fn list_ids(ws: &Workspace, args: &[&str]) -> Result<Vec<String>, String> {
+    let mut cmd = silent_in(ws.tasks_dir.parent().unwrap());
     cmd.env("LOTAR_TASKS_DIR", &ws.tasks_dir);
-    cmd.current_dir(ws.tasks_dir.parent().unwrap());
     cmd.args(["--format", "json", "list"]);
-    cmd.args(args);
-    let out = cmd.output().map_err(|e| e.to_string())?;
+    let out = cmd.output_of(args);
     if !out.status.success() {
         return Err(format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)));
     }
@@ -54,41 +53,41 @@ fn ids(nums: &[u32]) -> Vec<String> {
 fn configured_values_work_in_the_query_and_the_flags() {
     let ws = workspace();
     // Priorities are whatever the project configures.
-    assert_eq!(run(&ws, &["priority:p1"]).unwrap(), ids(&[2]));
-    assert_eq!(run(&ws, &["prio:P0,P2"]).unwrap(), ids(&[3, 1]));
-    assert_eq!(run(&ws, &["--priority", "p1"]).unwrap(), ids(&[2]));
+    assert_eq!(list_ids(&ws, &["priority:p1"]).unwrap(), ids(&[2]));
+    assert_eq!(list_ids(&ws, &["prio:P0,P2"]).unwrap(), ids(&[3, 1]));
+    assert_eq!(list_ids(&ws, &["--priority", "p1"]).unwrap(), ids(&[2]));
     // Statuses with spaces are quoted, as in the web UI.
-    assert_eq!(run(&ws, &["status:\"In Progress\""]).unwrap(), ids(&[1]));
+    assert_eq!(list_ids(&ws, &["status:\"In Progress\""]).unwrap(), ids(&[1]));
     // A value the project does not have is an error, not an empty list.
-    let err = run(&ws, &["priority:high"]).unwrap_err();
+    let err = list_ids(&ws, &["priority:high"]).unwrap_err();
     assert!(err.contains("Priority validation failed"), "{err}");
 }
 
 #[test]
 fn query_mixes_filters_custom_fields_and_search_text() {
     let ws = workspace();
-    assert_eq!(run(&ws, &["area=billing", "status:todo"]).unwrap(), ids(&[2]));
-    assert_eq!(run(&ws, &["field:area=billing", "login"]).unwrap(), ids(&[1]));
+    assert_eq!(list_ids(&ws, &["area=billing", "status:todo"]).unwrap(), ids(&[2]));
+    assert_eq!(list_ids(&ws, &["field:area=billing", "login"]).unwrap(), ids(&[1]));
     // Repeated list filters add up; flags add to the query.
-    assert_eq!(run(&ws, &["status:todo status:done"]).unwrap(), ids(&[3, 2]));
-    assert_eq!(run(&ws, &["tag:auth", "--tag", "docs"]).unwrap(), ids(&[3, 1]));
+    assert_eq!(list_ids(&ws, &["status:todo status:done"]).unwrap(), ids(&[3, 2]));
+    assert_eq!(list_ids(&ws, &["tag:auth", "--tag", "docs"]).unwrap(), ids(&[3, 1]));
     // Unknown keys stay search text (here a title scope).
-    assert_eq!(run(&ws, &["title:docs"]).unwrap(), ids(&[3]));
+    assert_eq!(list_ids(&ws, &["title:docs"]).unwrap(), ids(&[3]));
     // Sorting in the query.
-    assert_eq!(run(&ws, &["sort_by=title", "order=asc"]).unwrap(), ids(&[2, 3, 1]));
+    assert_eq!(list_ids(&ws, &["sort_by=title", "order=asc"]).unwrap(), ids(&[2, 3, 1]));
 }
 
 #[test]
 fn malformed_terms_and_removed_shortcuts_are_errors() {
     let ws = workspace();
-    let err = run(&ws, &["--stauts", "todo"]).unwrap_err();
+    let err = list_ids(&ws, &["--stauts", "todo"]).unwrap_err();
     assert!(err.contains("a similar argument exists: '--status'"), "{err}");
-    let err = run(&ws, &["owner="]).unwrap_err();
+    let err = list_ids(&ws, &["owner="]).unwrap_err();
     assert!(err.contains("Add a value for"), "{err}");
-    let err = run(&ws, &["status:\"unclosed"]).unwrap_err();
+    let err = list_ids(&ws, &["status:\"unclosed"]).unwrap_err();
     assert!(err.contains("Unmatched quote"), "{err}");
     for removed in ["--high", "--critical", "--mine", "--overdue", "--due-soon", "--unassigned"] {
-        let err = run(&ws, &[removed]).unwrap_err();
+        let err = list_ids(&ws, &[removed]).unwrap_err();
         // The error names the flag (DEV-237) and says what to write instead.
         assert!(err.contains(&format!("unexpected argument '{removed}'")), "{removed}: {err}");
         assert!(err.contains("was removed; write"), "{removed}: {err}");
@@ -128,7 +127,7 @@ fn one_query_string_works_on_every_interface() {
         ("field:area=billing login", ids(&[1])),
         ("tag:docs", ids(&[3])),
     ] {
-        assert_eq!(run(&ws, &[text]).unwrap(), expected, "cli {text}");
+        assert_eq!(list_ids(&ws, &[text]).unwrap(), expected, "cli {text}");
 
         let (status, body) = rest("/api/tasks/list", &[("query", text)]);
         assert_eq!(status, 200, "{body}");
@@ -162,13 +161,13 @@ fn excluded_filters_work_everywhere() {
 
     let ws = workspace();
     // Bare exclusions work as CLI arguments, before or after flags.
-    assert_eq!(run(&ws, &["-status:done"]).unwrap(), ids(&[2, 1]));
-    assert_eq!(run(&ws, &["--page-size", "5", "-prio:P0", "-field:area=billing"]).unwrap(), ids(&[3]));
-    assert_eq!(run(&ws, &["-status:done", "-status:todo"]).unwrap(), ids(&[1]));
+    assert_eq!(list_ids(&ws, &["-status:done"]).unwrap(), ids(&[2, 1]));
+    assert_eq!(list_ids(&ws, &["--page-size", "5", "-prio:P0", "-field:area=billing"]).unwrap(), ids(&[3]));
+    assert_eq!(list_ids(&ws, &["-status:done", "-status:todo"]).unwrap(), ids(&[1]));
     // Short flags keep working; -word stays a search-text exclusion.
-    assert_eq!(run(&ws, &["-s", "Todo"]).unwrap(), ids(&[2]));
-    assert_eq!(run(&ws, &["billing -login"]).unwrap(), ids(&[2]));
-    let err = run(&ws, &["login -q=x"]).unwrap_err();
+    assert_eq!(list_ids(&ws, &["-s", "Todo"]).unwrap(), ids(&[2]));
+    assert_eq!(list_ids(&ws, &["billing -login"]).unwrap(), ids(&[2]));
+    let err = list_ids(&ws, &["login -q=x"]).unwrap_err();
     assert!(err.contains("cannot be excluded"), "{err}");
 
     // The same text through REST and MCP `query`.
@@ -196,8 +195,8 @@ fn excluded_filters_work_everywhere() {
 #[test]
 fn search_flag_takes_the_query() {
     let ws = workspace();
-    assert_eq!(run(&ws, &["--search", "login"]).unwrap(), ids(&[1]));
-    assert_eq!(run(&ws, &["-q", "billing -status:done"]).unwrap(), ids(&[2]));
-    assert_eq!(run(&ws, &["login", "--search", "-status:done"]).unwrap(), ids(&[1]));
-    assert_eq!(run(&ws, &["--search=-status:done", "--search", "tag:auth"]).unwrap(), ids(&[1]));
+    assert_eq!(list_ids(&ws, &["--search", "login"]).unwrap(), ids(&[1]));
+    assert_eq!(list_ids(&ws, &["-q", "billing -status:done"]).unwrap(), ids(&[2]));
+    assert_eq!(list_ids(&ws, &["login", "--search", "-status:done"]).unwrap(), ids(&[1]));
+    assert_eq!(list_ids(&ws, &["--search=-status:done", "--search", "tag:auth"]).unwrap(), ids(&[1]));
 }

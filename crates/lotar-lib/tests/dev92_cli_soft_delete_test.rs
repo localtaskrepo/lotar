@@ -5,16 +5,9 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, silent_in};
 
 use predicates::prelude::*;
-use serde_json::Value;
-
-fn run_json(fixtures: &TestFixtures, args: &[&str]) -> Value {
-    let mut cmd = crate::common::lotar_cmd().unwrap();
-    let output = cmd.current_dir(fixtures.temp_dir.path()).env("LOTAR_TEST_SILENT", "1").args(args).assert().success().get_output().stdout.clone();
-    serde_json::from_slice(&output)
-        .unwrap_or_else(|e| panic!("valid JSON expected from `lotar {}`: {e}; raw: {}", args.join(" "), String::from_utf8_lossy(&output)))
-}
 
 fn add_task(fixtures: &TestFixtures, title: &str) {
     let mut cmd = crate::common::lotar_cmd().unwrap();
@@ -29,7 +22,7 @@ fn add_task(fixtures: &TestFixtures, title: &str) {
 fn listed_ids(fixtures: &TestFixtures, extra: &[&str]) -> Vec<String> {
     let mut args = vec!["task", "list", "--project=test-project", "--format=json"];
     args.extend_from_slice(extra);
-    let json = run_json(fixtures, &args);
+    let json = silent_in(fixtures.temp_dir.path()).json_ok(&args);
     json["tasks"].as_array().map(|tasks| tasks.iter().map(|t| t["id"].as_str().unwrap_or("").to_string()).collect()).unwrap_or_default()
 }
 
@@ -52,12 +45,12 @@ fn normal_cli_reads_and_edits_reject_tombstones_without_numeric_redirect_or_side
         .args(["add", "Visible foreign task", "--project=other-project"])
         .assert()
         .success();
-    let foreign = run_json(&fixtures, &["list", "--project=other-project", "--format=json"]);
+    let foreign = silent_in(fixtures.temp_dir.path()).json_ok(&["list", "--project=other-project", "--format=json"]);
     let foreign_id = foreign["tasks"][0]["id"].as_str().unwrap();
     let (primary_prefix, primary_number) = split_id(&primary_id);
     let (foreign_prefix, foreign_number) = split_id(foreign_id);
     assert_eq!(primary_number, foreign_number);
-    run_json(&fixtures, &["task", "delete", &primary_id, "--yes", "--format=json"]);
+    silent_in(fixtures.temp_dir.path()).json_ok(&["task", "delete", &primary_id, "--yes", "--format=json"]);
     let paths = [
         fixtures.tasks_root.join("config.yml"),
         fixtures.tasks_root.join(&primary_prefix).join("config.yml"),
@@ -97,7 +90,7 @@ fn task_delete_defaults_to_soft_delete_and_hides_from_list() {
 
     // Default delete is soft: JSON reports hard=false, no warnings, and the
     // file remains on disk as a tombstone.
-    let json = run_json(&fixtures, &["task", "delete", "1", "--project=test-project", "--yes", "--format=json"]);
+    let json = silent_in(fixtures.temp_dir.path()).json_ok(&["task", "delete", "1", "--project=test-project", "--yes", "--format=json"]);
     assert_eq!(json["status"], "success");
     assert_eq!(json["hard"], false);
     assert_eq!(json["warnings"].as_array().map(Vec::len), Some(0));
@@ -126,18 +119,18 @@ fn task_restore_roundtrip_including_dry_run() {
     add_task(&fixtures, "DEV92 survivor");
 
     let full_id = listed_ids(&fixtures, &[]).into_iter().find(|id| id.ends_with("-1")).expect("first created task");
-    run_json(&fixtures, &["task", "delete", &full_id, "--project=test-project", "--yes", "--format=json"]);
+    silent_in(fixtures.temp_dir.path()).json_ok(&["task", "delete", &full_id, "--project=test-project", "--yes", "--format=json"]);
     assert_eq!(listed_ids(&fixtures, &["--deleted"]).len(), 1);
 
     // Dry-run previews the restore without mutating.
-    let preview = run_json(&fixtures, &["task", "restore", &full_id, "--project=test-project", "--dry-run", "--format=json"]);
+    let preview = silent_in(fixtures.temp_dir.path()).json_ok(&["task", "restore", &full_id, "--project=test-project", "--dry-run", "--format=json"]);
     assert_eq!(preview["status"], "preview");
     assert_eq!(preview["action"], "restore");
     assert!(preview["deleted_at"].as_str().is_some(), "preview should expose the tombstone timestamp: {preview}");
     assert_eq!(listed_ids(&fixtures, &["--deleted"]).len(), 1, "dry-run must not restore");
 
     // Real restore returns the task to the active view.
-    let restored = run_json(&fixtures, &["task", "restore", &full_id, "--project=test-project", "--format=json"]);
+    let restored = silent_in(fixtures.temp_dir.path()).json_ok(&["task", "restore", &full_id, "--project=test-project", "--format=json"]);
     assert_eq!(restored["status"], "success");
     assert_eq!(restored["task_id"], full_id);
     assert!(restored["deleted_at"].is_null(), "restored task must have no deleted_at: {restored}");
@@ -168,7 +161,7 @@ fn task_delete_hard_removes_file_and_reports_incoming_relationships() {
 
     // Hard delete warns about the incoming relationship in the stable JSON
     // warnings array (not mixed into human output).
-    let json = run_json(&fixtures, &["task", "delete", &target, "--project=test-project", "--yes", "--hard", "--format=json"]);
+    let json = silent_in(fixtures.temp_dir.path()).json_ok(&["task", "delete", &target, "--project=test-project", "--yes", "--hard", "--format=json"]);
     assert_eq!(json["status"], "success");
     assert_eq!(json["hard"], true);
     let warnings = json["warnings"].as_array().expect("warnings array");
@@ -198,20 +191,20 @@ fn task_delete_repeat_soft_delete_is_successful_noop() {
     let (prefix, number) = split_id(&full_id);
     let task_file = fixtures.tasks_root.join(&prefix).join(format!("{number}.yml"));
 
-    run_json(&fixtures, &["task", "delete", &full_id, "--project=test-project", "--yes", "--format=json"]);
+    silent_in(fixtures.temp_dir.path()).json_ok(&["task", "delete", &full_id, "--project=test-project", "--yes", "--format=json"]);
     assert!(task_file.exists(), "first delete is soft");
     let bytes_after_delete = std::fs::read(&task_file).unwrap();
 
     // Repeated soft deletion is a successful no-op: exit 0, tombstone bytes
     // (timestamp + history) untouched, and no escalation to a hard delete.
-    let repeat = run_json(&fixtures, &["task", "delete", &full_id, "--project=test-project", "--yes", "--format=json"]);
+    let repeat = silent_in(fixtures.temp_dir.path()).json_ok(&["task", "delete", &full_id, "--project=test-project", "--yes", "--format=json"]);
     assert_eq!(repeat["status"], "success");
     assert_eq!(repeat["hard"], false, "repeat must never escalate to hard");
     assert!(task_file.exists(), "repeat delete must not physically remove the file");
     assert_eq!(std::fs::read(&task_file).unwrap(), bytes_after_delete, "no-op repeat must not rewrite the tombstone");
 
     // The tombstone is still restorable afterwards.
-    let restored = run_json(&fixtures, &["task", "restore", &full_id, "--project=test-project", "--format=json"]);
+    let restored = silent_in(fixtures.temp_dir.path()).json_ok(&["task", "restore", &full_id, "--project=test-project", "--format=json"]);
     assert_eq!(restored["status"], "success");
 }
 
@@ -222,11 +215,11 @@ fn list_views_mark_deleted_rows_in_json_and_text() {
     add_task(&fixtures, "marker deleted task");
     let ids = listed_ids(&fixtures, &[]);
     let deleted_id = ids.iter().find(|id| id.ends_with("-2")).expect("second task").clone();
-    run_json(&fixtures, &["task", "delete", &deleted_id, "--project=test-project", "--yes", "--format=json"]);
+    silent_in(fixtures.temp_dir.path()).json_ok(&["task", "delete", &deleted_id, "--project=test-project", "--yes", "--format=json"]);
 
     // Mixed JSON view: tombstone carries deleted_at, active row omits the
     // field entirely, and both keep their stored titles.
-    let mixed = run_json(&fixtures, &["task", "list", "--project=test-project", "--include-deleted", "--format=json"]);
+    let mixed = silent_in(fixtures.temp_dir.path()).json_ok(&["task", "list", "--project=test-project", "--include-deleted", "--format=json"]);
     let tasks = mixed["tasks"].as_array().expect("tasks array");
     let deleted_row = tasks.iter().find(|t| t["id"].as_str() == Some(deleted_id.as_str())).expect("tombstone listed");
     assert!(deleted_row["deleted_at"].as_str().is_some(), "tombstone row must expose deleted_at: {deleted_row}");
@@ -235,7 +228,7 @@ fn list_views_mark_deleted_rows_in_json_and_text() {
     assert!(active_row.get("deleted_at").is_none(), "active row must omit deleted_at: {active_row}");
 
     // Active-only JSON never carries the field.
-    let active_json = run_json(&fixtures, &["task", "list", "--project=test-project", "--format=json"]);
+    let active_json = silent_in(fixtures.temp_dir.path()).json_ok(&["task", "list", "--project=test-project", "--format=json"]);
     for row in active_json["tasks"].as_array().expect("active tasks") {
         assert!(row.get("deleted_at").is_none());
     }
@@ -266,7 +259,7 @@ fn restore_dry_run_fails_closed_when_config_rejects_stored_values() {
     let (prefix, number) = split_id(&full_id);
     let task_file = fixtures.tasks_root.join(&prefix).join(format!("{number}.yml"));
 
-    run_json(&fixtures, &["task", "delete", &full_id, "--project=test-project", "--yes", "--format=json"]);
+    silent_in(fixtures.temp_dir.path()).json_ok(&["task", "delete", &full_id, "--project=test-project", "--yes", "--format=json"]);
 
     // Restrict the project's issue states AFTER the tombstone exists: the
     // stored "Todo" is now invalid under the current config, so the real
@@ -308,14 +301,14 @@ fn task_delete_dry_run_previews_without_mutating() {
     let (prefix, number) = split_id(&full_id);
     let task_file = fixtures.tasks_root.join(&prefix).join(format!("{number}.yml"));
 
-    let soft = run_json(&fixtures, &["task", "delete", &full_id, "--project=test-project", "--dry-run", "--format=json"]);
+    let soft = silent_in(fixtures.temp_dir.path()).json_ok(&["task", "delete", &full_id, "--project=test-project", "--dry-run", "--format=json"]);
     assert_eq!(soft["status"], "preview");
     assert_eq!(soft["mode"], "soft");
     assert!(soft["warnings"].as_array().is_some(), "preview JSON must carry a warnings array: {soft}");
     assert!(task_file.exists(), "dry-run must not delete");
     assert_eq!(listed_ids(&fixtures, &[]).len(), 1, "still active");
 
-    let hard = run_json(&fixtures, &["task", "delete", &full_id, "--project=test-project", "--dry-run", "--hard", "--format=json"]);
+    let hard = silent_in(fixtures.temp_dir.path()).json_ok(&["task", "delete", &full_id, "--project=test-project", "--dry-run", "--hard", "--format=json"]);
     assert_eq!(hard["status"], "preview");
     assert_eq!(hard["mode"], "hard");
     assert!(hard["warnings"].as_array().is_some(), "hard preview must carry a warnings array: {hard}");

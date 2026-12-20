@@ -4,18 +4,10 @@
 use serde_json::Value;
 use std::path::Path;
 
-use crate::common;
-
-fn run(dir: &Path, args: &[&str]) -> (bool, String) {
-    let mut cmd = common::cargo_bin_silent();
-    cmd.env("LOTAR_IGNORE_HOME_CONFIG", "1");
-    cmd.current_dir(dir);
-    let out = cmd.args(args).output().unwrap();
-    (out.status.success(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
-}
+use crate::common::cli::{Run, silent_in};
 
 fn show(dir: &Path, id: &str) -> Value {
-    let (ok, out) = run(dir, &["--format", "json", "show", id]);
+    let (ok, out) = silent_in(dir).text(&["--format", "json", "show", id]);
     assert!(ok, "{out}");
     serde_json::from_str(out.trim()).unwrap()
 }
@@ -50,7 +42,7 @@ fn workspace() -> tempfile::TempDir {
 fn add_stores_links_and_reciprocals_in_the_creating_write() {
     let tmp = workspace();
     let dir = tmp.path();
-    let (ok, out) = run(dir, &["add", "Waits", "--status", "Blocked", "--depends-on", "RL-1", "--related", "2", "--depends-on", "RL-1"]);
+    let (ok, out) = silent_in(dir).text(&["add", "Waits", "--status", "Blocked", "--depends-on", "RL-1", "--related", "2", "--depends-on", "RL-1"]);
     assert!(ok, "{out}");
 
     let task = show(dir, "RL-3");
@@ -64,7 +56,7 @@ fn add_stores_links_and_reciprocals_in_the_creating_write() {
 
     // The `created` rule's condition saw the link: it ran on RL-3 only.
     assert_eq!(comments(&task), ["Waits for RL-1"]);
-    let (ok, out) = run(dir, &["add", "Waits for nothing", "--status", "Blocked", "--related", "RL-1"]);
+    let (ok, out) = silent_in(dir).text(&["add", "Waits for nothing", "--status", "Blocked", "--related", "RL-1"]);
     assert!(ok, "{out}");
     assert!(comments(&show(dir, "RL-4")).is_empty());
 }
@@ -77,14 +69,27 @@ fn comments(task: &Value) -> Vec<&str> {
 fn add_takes_every_kind_and_previews_it() {
     let tmp = workspace();
     let dir = tmp.path();
-    let (ok, out) =
-        run(dir, &["--format", "json", "add", "All kinds", "--blocks", "RL-1", "--parent", "RL-2", "--fixes", "RL-1", "--duplicate-of", "RL-2", "--dry-run"]);
+    let (ok, out) = silent_in(dir).text(&[
+        "--format",
+        "json",
+        "add",
+        "All kinds",
+        "--blocks",
+        "RL-1",
+        "--parent",
+        "RL-2",
+        "--fixes",
+        "RL-1",
+        "--duplicate-of",
+        "RL-2",
+        "--dry-run",
+    ]);
     assert!(ok, "{out}");
     let preview: Value = serde_json::from_str(out.trim()).unwrap();
     assert_eq!(preview["relationships"], serde_json::json!({"blocks": ["RL-1"], "parent": "RL-2", "fixes": ["RL-1"], "duplicate_of": "RL-2"}));
     assert!(!dir.join(".tasks/RL/3.yml").exists());
 
-    let (ok, out) = run(dir, &["add", "All kinds", "--blocks", "RL-1", "--parent", "RL-2", "--fixes", "RL-1", "--duplicate-of", "RL-2"]);
+    let (ok, out) = silent_in(dir).text(&["add", "All kinds", "--blocks", "RL-1", "--parent", "RL-2", "--fixes", "RL-1", "--duplicate-of", "RL-2"]);
     assert!(ok, "{out}");
     let rels = &show(dir, "RL-3")["relationships"];
     assert_eq!((ids(&rels["blocks"]), rels["parent"].as_str(), ids(&rels["fixes"])), (vec!["RL-1"], Some("RL-2"), vec!["RL-1"]));
@@ -102,10 +107,10 @@ fn missing_or_malformed_ids_fail_without_creating_the_task() {
         if dry_run {
             args.push("--dry-run");
         }
-        let (ok, out) = run(dir, &args);
+        let (ok, out) = silent_in(dir).text(&args);
         assert!(!ok && out.contains("Relationship task 'RL-9' is missing"), "{out}");
     }
-    let (ok, out) = run(dir, &["add", "Waits", "--blocks", "not an id"]);
+    let (ok, out) = silent_in(dir).text(&["add", "Waits", "--blocks", "not an id"]);
     assert!(!ok && out.contains("Invalid task ID format"), "{out}");
     assert!(!dir.join(".tasks/RL/3.yml").exists());
     assert!(show(dir, "RL-1")["relationships"].get("blocks").is_none());

@@ -1,6 +1,7 @@
 //! DEV-332: with `server.public_url` set, tasks carry their web link
 //! `<public_url>/task/<ID>` in `show`, `add`, JSON, REST and MCP.
 use crate::common;
+use crate::common::cli::{Run, silent_in};
 use crate::common::env_mutex::EnvVarGuard;
 use lotar::api_server::{ApiServer, HttpRequest};
 use serde_json::Value;
@@ -9,20 +10,10 @@ use std::path::Path;
 
 const CONFIG: &str = "default:\n  project: DEV\nserver:\n  public_url: https://lotar.example.com/\n";
 
-fn run(dir: &Path, args: &[&str]) -> String {
-    let mut cmd = common::cargo_bin_silent();
-    cmd.env("LOTAR_IGNORE_HOME_CONFIG", "1");
-    cmd.current_dir(dir);
-    let out = cmd.args(args).output().unwrap();
-    let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-    assert!(out.status.success(), "{args:?} failed:\n{text}");
-    text
-}
-
 fn json(dir: &Path, args: &[&str]) -> Value {
     let mut full = vec!["--format", "json"];
     full.extend_from_slice(args);
-    serde_json::from_str(&run(dir, &full)).unwrap()
+    serde_json::from_str(&silent_in(dir).text_ok(&full)).unwrap()
 }
 
 fn workspace(config: Option<&str>) -> tempfile::TempDir {
@@ -41,17 +32,17 @@ fn cli_prints_and_returns_the_task_link() {
     let dir = tmp.path();
     let url = "https://lotar.example.com/task/DEV-1";
 
-    let added = run(dir, &["add", "First", "-p", "DEV"]);
+    let added = silent_in(dir).text_ok(&["add", "First", "-p", "DEV"]);
     assert!(added.contains(&format!("Created task: DEV-1\n  Link: {url}\n")), "{added}");
     assert_eq!(json(dir, &["add", "Second", "-p", "DEV"])["task"]["url"], "https://lotar.example.com/task/DEV-2");
 
-    let shown = run(dir, &["show", "DEV-1"]);
+    let shown = silent_in(dir).text_ok(&["show", "DEV-1"]);
     assert!(shown.starts_with(&format!("DEV-1  First\n{url}\nStatus:")), "{shown}");
     assert_eq!(json(dir, &["show", "DEV-1"])["url"], url);
     assert_eq!(json(dir, &["list", "DEV-1"])["tasks"][0]["url"], url);
 
     // One link per row would make every list longer: text lists leave it out.
-    let listed = run(dir, &["list"]);
+    let listed = silent_in(dir).text_ok(&["list"]);
     assert!(!listed.contains("https://"), "{listed}");
 }
 
@@ -59,9 +50,9 @@ fn cli_prints_and_returns_the_task_link() {
 fn without_public_url_nothing_changes() {
     let tmp = workspace(None);
     let dir = tmp.path();
-    let added = run(dir, &["add", "First", "-p", "DEV"]);
+    let added = silent_in(dir).text_ok(&["add", "First", "-p", "DEV"]);
     assert!(!added.contains("Link:"), "{added}");
-    let shown = run(dir, &["show", "DEV-1"]);
+    let shown = silent_in(dir).text_ok(&["show", "DEV-1"]);
     assert!(shown.starts_with("DEV-1  First\nStatus:"), "{shown}");
     assert!(json(dir, &["show", "DEV-1"]).get("url").is_none());
     assert!(json(dir, &["list"])["tasks"][0].get("url").is_none());
@@ -71,14 +62,14 @@ fn without_public_url_nothing_changes() {
 fn config_set_checks_and_saves_public_url() {
     let tmp = workspace(None);
     let dir = tmp.path();
-    run(dir, &["add", "First", "-p", "DEV"]);
+    silent_in(dir).text_ok(&["add", "First", "-p", "DEV"]);
 
     let mut cmd = common::cargo_bin_silent();
     cmd.env("LOTAR_IGNORE_HOME_CONFIG", "1").current_dir(dir);
     let out = cmd.args(["config", "set", "server.public_url", "lotar.example.com", "--global"]).output().unwrap();
     assert!(!out.status.success(), "a bare host has no scheme: {}", String::from_utf8_lossy(&out.stdout));
 
-    run(dir, &["config", "set", "server.public_url", "https://lotar.example.com/", "--global"]);
+    silent_in(dir).text_ok(&["config", "set", "server.public_url", "https://lotar.example.com/", "--global"]);
     let config = std::fs::read_to_string(dir.join(".tasks/config.yml")).unwrap();
     assert!(config.contains("server:\n  public_url: https://lotar.example.com\n"), "{config}");
     assert_eq!(json(dir, &["show", "DEV-1"])["url"], "https://lotar.example.com/task/DEV-1");

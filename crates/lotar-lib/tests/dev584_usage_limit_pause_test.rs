@@ -8,6 +8,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, queue_lotar};
 use common::fake_t3_code::FakeT3Code;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -135,19 +136,13 @@ fn workspace_on(fake: &str, agent: &str, runner: &str) -> Workspace {
 }
 
 fn lotar(ws: &Workspace) -> Command {
-    let mut cmd = Command::new(common::lotar_bin());
-    cmd.current_dir(&ws.root)
-        .env_remove("RUST_TEST_THREADS")
-        .env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER")
+    let mut cmd = queue_lotar(&ws.root, ws.root.join("queue"));
+    cmd.env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER")
         .env_remove("LOTAR_AGENT_JOB_ID")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_AGENT_QUEUE_DIR", ws.root.join("queue"))
         .env("LOTAR_AGENT_USAGE_LIMIT_WAIT_SECONDS", "2")
         .env("LOTAR_AGENT_PAUSE_RETRY_SECONDS", "1")
         .env("HARNESSMUX_HOME", ws.root.join("harnessmux"))
-        .env("T3CODE_HOME", ws.root.join("t3home"))
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_TEST_SILENT", "1");
+        .env("T3CODE_HOME", ws.root.join("t3home"));
     cmd
 }
 
@@ -157,9 +152,9 @@ fn json(ws: &Workspace, args: &[&str]) -> serde_json::Value {
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
-fn run(ws: &Workspace) {
-    let out = lotar(ws).args(["agent", "run", "TEST-1", "Fix it", "--agent", "fixer"]).output().unwrap();
-    assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+/// Start fixer's job on TEST-1.
+fn start_job(ws: &Workspace) {
+    lotar(ws).succeeds(&["agent", "run", "TEST-1", "Fix it", "--agent", "fixer"]);
 }
 
 fn wait_for(what: &str, done: impl Fn() -> bool) {
@@ -197,7 +192,7 @@ fn codex_limit_in_3_days() -> (Timestamp, String) {
 fn codexs_usage_limit_pauses_the_job_until_the_reset_it_names() {
     let (reset, message) = codex_limit_in_3_days();
     let ws = workspace(&message, 1);
-    run(&ws);
+    start_job(&ws);
     wait_for("the job to pause", || !jobs(&ws, "paused").is_empty());
     let paused = jobs(&ws, "paused").remove(0);
     let resumes_at = paused["resumes_at"].as_str().unwrap_or_default().to_string();
@@ -491,7 +486,7 @@ done
 #[test]
 fn a_reset_more_than_7_days_away_waits_the_default_and_says_so() {
     let ws = workspace(CODEX_LIMIT_2099, 1);
-    run(&ws);
+    start_job(&ws);
     wait_for("the job to pause", || !jobs(&ws, "paused").is_empty());
     let paused = jobs(&ws, "paused").remove(0);
     let resumes_at = paused["resumes_at"].as_str().unwrap_or_default().parse::<Timestamp>().unwrap();
@@ -507,7 +502,7 @@ fn a_reset_more_than_7_days_away_waits_the_default_and_says_so() {
 #[test]
 fn claudes_rate_limit_waits_the_default_and_pauses_again_until_a_retry_completes() {
     let ws = workspace(CLAUDE_LIMIT, 2);
-    run(&ws);
+    start_job(&ws);
     wait_for("the job to complete", || !jobs(&ws, "completed").is_empty());
     assert_eq!(jobs(&ws, "paused").len(), 2, "both limited runs paused");
     assert!(jobs(&ws, "failed").is_empty(), "no job failed");
@@ -534,7 +529,7 @@ fn an_agent_that_only_talks_about_a_rate_limit_fails() {
     )
     .unwrap();
     std::fs::write(ws.t3.join("fail"), "error: the tests fail\n").unwrap();
-    run(&ws);
+    start_job(&ws);
     wait_for("the job to fail", || !jobs(&ws, "failed").is_empty());
     assert!(jobs(&ws, "paused").is_empty(), "nothing paused");
     wait_for("the job_failed rule", || json(&ws, &["show", "TEST-1"])["status"] == "HelpNeeded");
@@ -550,7 +545,7 @@ fn a_typed_rate_limit_pauses_the_job_until_its_resets_at() {
     let ws = workspace_on(FAKE_ACP, "[agents.claude]\n", "    runner: claude\n");
     let reset = Timestamp::from_second(Timestamp::now().as_second() + 3 * 24 * 3600).unwrap();
     std::fs::write(ws.t3.join("resets_at"), reset.as_second().to_string()).unwrap();
-    run(&ws);
+    start_job(&ws);
     wait_for("the job to pause", || !jobs(&ws, "paused").is_empty());
     let paused = jobs(&ws, "paused").remove(0);
     let resumes_at = paused["resumes_at"].as_str().unwrap_or_default().to_string();
@@ -623,7 +618,7 @@ fn a_t3_jobs_retry_after_a_usage_limit_continues_the_paused_thread() {
     );
     std::fs::write(ws.t3.join("message"), format!("{CLAUDE_LIMIT}\n")).unwrap();
     std::fs::write(ws.t3.join("limited"), "1").unwrap();
-    run(&ws);
+    start_job(&ws);
     wait_for("the retry to end", || {
         let list = json(&ws, &["agent", "list-jobs"]);
         list["jobs"].as_array().unwrap().iter().any(|job| job["status"] == "completed" || job["status"] == "failed")
@@ -657,7 +652,7 @@ fn an_expired_login_pauses_the_job_with_one_notice_until_a_retry_completes() {
         "automation:\n  rules:\n    - name: Paused\n      on:\n        job_paused:\n          comment: \"paused: ${{agent.runner}}\"\n    - name: Sign in\n      when:\n        job: { pause: auth }\n      on:\n        job_paused:\n          comment: \"sign in to ${{agent.provider}}\"\n    - name: Failed\n      on:\n        job_failed:\n          set:\n            status: HelpNeeded\n            assignee: owner\n          comment: \"failed\"\n    - name: Completed\n      on:\n        job_completed:\n          set:\n            status: Done\n",
     )
     .unwrap();
-    run(&ws);
+    start_job(&ws);
     wait_for("the job to pause", || !jobs(&ws, "paused").is_empty());
     let paused = jobs(&ws, "paused").remove(0);
     let summary = paused["summary"].as_str().unwrap_or_default();

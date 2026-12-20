@@ -7,6 +7,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, queue_lotar};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -39,19 +40,13 @@ fn workspace() -> Workspace {
 
 /// A `lotar` command; `who` names the process in the rule's log line.
 fn lotar(ws: &Workspace, who: &str) -> Command {
-    let mut cmd = Command::new(common::lotar_bin());
-    cmd.current_dir(&ws.root)
-        .env_remove("RUST_TEST_THREADS")
-        .env_remove("LOTAR_TASKS_DIR")
+    let mut cmd = queue_lotar(&ws.root, ws.root.join("queue"));
+    cmd.env_remove("LOTAR_TASKS_DIR")
         .env_remove("LOTAR_WORKSPACE_ROOT")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
         .env("LOTAR_TRUST_ALL", "1")
-        .env("LOTAR_AGENT_QUEUE_DIR", ws.root.join("queue"))
         .env_remove("LOTAR_AGENT_JOB_ID")
         .env_remove("LOTAR_TICKET_ID")
         .env_remove("LOTAR_AUTOMATION_EVENT")
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_TEST_SILENT", "1")
         .env("WHO", who);
     cmd
 }
@@ -92,12 +87,10 @@ fn serve(ws: &Workspace) -> Server {
 }
 
 /// Run `lotar --verbose --format json <args>`: its JSON, and whether it said it wrote through the instance.
-fn run(ws: &Workspace, args: &[&str]) -> (serde_json::Value, bool) {
-    let out = lotar(ws, "cli").args(["--verbose", "--format", "json"]).args(args).output().unwrap();
-    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
-    assert!(out.status.success(), "{args:?}: {stderr}");
+fn verbose_json(ws: &Workspace, args: &[&str]) -> (serde_json::Value, bool) {
+    let out = lotar(ws, "cli").args(["--verbose", "--format", "json"]).succeeds(args);
     let json = serde_json::from_slice(&out.stdout).unwrap_or_else(|err| panic!("{args:?}: {err}: {}", String::from_utf8_lossy(&out.stdout)));
-    (json, stderr.contains(NOTE))
+    (json, String::from_utf8_lossy(&out.stderr).contains(NOTE))
 }
 
 fn task(ws: &Workspace, path: &str) -> serde_yaml_ng::Value {
@@ -111,15 +104,15 @@ fn last_actor(task: &serde_yaml_ng::Value) -> String {
 /// Every write of the ticket's life; the JSON of each but `add`, whose task carries timestamps.
 fn writes(ws: &Workspace, through: bool) -> Vec<serde_json::Value> {
     let mut outputs = Vec::new();
-    let (added, said) = run(ws, &["add", "second"]);
+    let (added, said) = verbose_json(ws, &["add", "second"]);
     assert_eq!(said, through, "add");
     assert_eq!(added["task_id"], "TEST-2");
     assert_eq!(task(ws, "TEST/2.yml")["reporter"], "tester", "the sender's reporter, not the instance's");
 
-    let (_, said) = run(ws, &["comment", "TEST-2", "first words"]);
+    let (_, said) = verbose_json(ws, &["comment", "TEST-2", "first words"]);
     assert_eq!(said, through, "comment");
     for args in [&["comment", "TEST-2", "--edit", "1", "better words"][..], &["comment", "TEST-2", "--delete", "1"], &["comment", "TEST-2", "--restore", "1"]] {
-        let (mut json, said) = run(ws, args);
+        let (mut json, said) = verbose_json(ws, args);
         assert_eq!(said, through, "{args:?}");
         // When the comment was written differs from run to run.
         if let Some(comment) = json["comment"].as_object_mut() {
@@ -139,7 +132,7 @@ fn writes(ws: &Workspace, through: bool) -> Vec<serde_json::Value> {
         &["task", "restore", "TEST-2"],
         &["task", "move", "TEST-2", "--to", "OTHE"],
     ] {
-        let (json, said) = run(ws, args);
+        let (json, said) = verbose_json(ws, args);
         assert_eq!(said, through, "{args:?}");
         outputs.push(json);
     }

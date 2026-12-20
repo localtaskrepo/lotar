@@ -6,7 +6,7 @@
 //! supervisor stopped for the job (DEV-1249).
 #![cfg(unix)]
 
-use crate::common::{self, TestFixtures};
+use crate::common::{self, TestFixtures, process_runs};
 use lotar::api_types::TaskCreate;
 use lotar::services::agent_active_jobs::{self, ActiveJob};
 use lotar::services::agent_job_service::AgentJobService;
@@ -50,14 +50,6 @@ fn pid_in(file: &Path) -> Option<u32> {
     std::fs::read_to_string(file).ok()?.trim().parse().ok()
 }
 
-/// Whether `pid` runs, not counting a zombie that waits for its parent.
-fn runs(pid: u32) -> bool {
-    Command::new("ps")
-        .args(["-o", "stat=", "-p", &pid.to_string()])
-        .output()
-        .is_ok_and(|out| out.status.success() && !String::from_utf8_lossy(&out.stdout).trim_start().starts_with('Z'))
-}
-
 fn lotar(fixture: &TestFixtures) -> Command {
     let mut cmd = Command::new(common::lotar_bin());
     cmd.env_remove("RUST_TEST_THREADS").env("LOTAR_IGNORE_HOME_CONFIG", "1").current_dir(fixture.get_temp_path());
@@ -79,7 +71,7 @@ fn a_wait_that_times_out_cancels_its_job_and_stops_its_runner() {
     assert!(stderr.contains("Timed out waiting for job") && stderr.contains("cancelled it"), "{stderr}");
     let runner = pid_in(&pid_file).expect("the runner started");
     let _ = std::fs::remove_file(&pid_file);
-    assert!(!runs(runner), "the runner stopped with its cancelled job");
+    assert!(!process_runs(runner), "the runner stopped with its cancelled job");
 }
 
 #[test]
@@ -93,7 +85,7 @@ fn the_wrapper_ends_the_command_when_lotar_dies() {
     let _ = std::fs::remove_file(&pid_file);
     cli.kill().unwrap();
     cli.wait().unwrap();
-    wait_until("the wrapper to end the runner", || !runs(runner));
+    wait_until("the wrapper to end the runner", || !process_runs(runner));
 }
 
 fn record(job_id: &str, ticket: &str, owner_pid: u32, child_pid: u32, child_started: Option<u64>) -> ActiveJob {
@@ -241,7 +233,7 @@ fn check_lock_ends_its_check_and_frees_the_lock_on_sigterm() {
     let stderr = std::fs::read_to_string(&log).unwrap();
     assert_eq!(status.code(), Some(128 + libc::SIGTERM), "{stderr}");
     assert!(stderr.contains("Ended the check"), "{stderr}");
-    wait_until("the check's sleep to end", || !runs(check));
+    wait_until("the check's sleep to end", || !process_runs(check));
     assert!(TcpListener::bind((Ipv4Addr::LOCALHOST, port + 1)).is_ok(), "the lock is free");
 }
 
@@ -258,10 +250,10 @@ fn a_command_runner_that_exits_leaves_no_background_process() {
     let _ = std::fs::remove_file(&pid_file);
     // SIGTERM reaches the sleep as the job ends; give it a moment to go.
     let deadline = Instant::now() + Duration::from_secs(5);
-    while runs(sleep) && Instant::now() < deadline {
+    while process_runs(sleep) && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(50));
     }
-    let left = runs(sleep);
+    let left = process_runs(sleep);
     if left && let Ok(pid) = i32::try_from(sleep) {
         // SAFETY: ends the test's own leftover so a failure leaks nothing.
         unsafe { libc::kill(pid, libc::SIGKILL) };

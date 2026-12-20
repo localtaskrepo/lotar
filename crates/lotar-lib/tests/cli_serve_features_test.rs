@@ -9,6 +9,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::git::{git, init_repo};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
@@ -1017,21 +1018,6 @@ fn hub_fires_unblocked_for_a_prerequisite_in_another_served_folder() {
     assert!(serve.stop().success());
 }
 
-fn git(dir: &std::path::Path, args: &[&str]) -> String {
-    let output = Command::new("git").current_dir(dir).args(args).output().unwrap();
-    assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
-    String::from_utf8_lossy(&output.stdout).trim().to_string()
-}
-
-fn init_repo(root: &std::path::Path) {
-    git(root, &["init", "-q"]);
-    for (key, value) in [("user.name", "Agent Tests"), ("user.email", "agent-tests@example.com"), ("commit.gpgsign", "false")] {
-        git(root, &["config", key, value]);
-    }
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "-qm", "Initial commit"]);
-}
-
 /// The served repository's worktree settings and a `fix` agent that writes
 /// where it ran into `seen`; both repositories are git repositories.
 fn hub_job_workspace() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
@@ -1049,8 +1035,11 @@ fn hub_job_workspace() -> (tempfile::TempDir, std::path::PathBuf, std::path::Pat
         ),
     )
     .unwrap();
-    init_repo(&primary);
-    init_repo(&second);
+    for repo in [&primary, &second] {
+        init_repo(repo);
+        git(repo, &["add", "-A"]);
+        git(repo, &["commit", "-qm", "Initial commit"]);
+    }
     (temp, primary, second, worktrees)
 }
 

@@ -3,7 +3,7 @@
 //! serve` leaves beside the queue, while the hub runs and after it stopped.
 #![cfg(unix)]
 
-use crate::common;
+use crate::common::cli::{Run, queue_lotar};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -35,20 +35,14 @@ fn workspace() -> (tempfile::TempDir, PathBuf, PathBuf) {
 }
 
 fn lotar(dir: &Path, queue: &Path) -> Command {
-    let mut cmd = Command::new(common::lotar_bin());
-    cmd.current_dir(dir)
-        .env_remove("RUST_TEST_THREADS")
-        .env_remove("LOTAR_TASKS_DIR")
+    let mut cmd = queue_lotar(dir, queue);
+    cmd.env_remove("LOTAR_TASKS_DIR")
         .env_remove("LOTAR_WORKSPACE_ROOT")
         .env_remove("LOTAR_INSTANCE_DIR")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_AGENT_QUEUE_DIR", queue)
         .env("LOTAR_AUTOMATION_STATE_DIR", queue.join("state"))
         .env_remove("LOTAR_AGENT_JOB_ID")
         .env_remove("LOTAR_TICKET_ID")
-        .env_remove("LOTAR_AUTOMATION_EVENT")
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_TEST_SILENT", "1");
+        .env_remove("LOTAR_AUTOMATION_EVENT");
     cmd
 }
 
@@ -91,9 +85,8 @@ fn simulates(app: &Path, queue: &Path) -> bool {
 }
 
 /// Run the shared rule on APP-`number` from `app`: whether it commented.
-fn run(app: &Path, queue: &Path, number: u32) -> bool {
-    let out = lotar(app, queue).args(["automation", "run", RULE, "--select", &format!("id:APP-{number}")]).output().unwrap();
-    assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+fn run_rule(app: &Path, queue: &Path, number: u32) -> bool {
+    lotar(app, queue).succeeds(&["automation", "run", RULE, "--select", &format!("id:APP-{number}")]);
     std::fs::read_to_string(app.join(format!(".tasks/APP/{number}.yml"))).unwrap().contains(FIRED)
 }
 
@@ -105,11 +98,11 @@ fn a_shell_in_a_served_folder_runs_the_shared_rules_with_the_hub_running_and_sto
 
     let server = serve(&hub, &queue);
     assert!(simulates(&app, &queue), "the running hub's shared rule");
-    assert!(run(&app, &queue, 1), "run with the hub running");
+    assert!(run_rule(&app, &queue, 1), "run with the hub running");
 
     drop(server);
     assert!(simulates(&app, &queue), "the stopped hub's shared rule, from its record");
-    assert!(run(&app, &queue, 2), "run with the hub stopped");
+    assert!(run_rule(&app, &queue, 2), "run with the hub stopped");
 
     // The record only names the hub: its `server.serve` decides.
     std::fs::write(hub.join(".tasks/config.yml"), "default:\n  project: HUB\n").unwrap();
@@ -134,11 +127,11 @@ fn a_hub_started_with_an_explicit_instance_shares_its_rules_with_a_shell() {
     start.env("LOTAR_INSTANCE_DIR", outer.join(".tasks"));
     let server = serve_with(start);
     assert!(simulates(&app, &queue), "the running inner hub's rule");
-    assert!(run(&app, &queue, 1), "run with the inner hub running");
+    assert!(run_rule(&app, &queue, 1), "run with the inner hub running");
 
     drop(server);
     assert!(simulates(&app, &queue), "the stopped inner hub's rule, from its record");
-    assert!(run(&app, &queue, 2), "run with the inner hub stopped");
+    assert!(run_rule(&app, &queue, 2), "run with the inner hub stopped");
 }
 
 /// Whether `lotar config show --explain` in `app` labels the assignee the
@@ -171,11 +164,11 @@ fn a_shell_keeps_the_inner_hubs_rules_after_the_outer_hub_starts() {
     let outer_server = serve(&outer, &queue);
     assert!(simulates(&app, &queue), "the inner hub's rule with the outer hub running");
     assert!(instance_assignee(&app, &queue), "the inner hub's config with the outer hub running");
-    assert!(run(&app, &queue, 1), "run with both hubs running");
+    assert!(run_rule(&app, &queue, 1), "run with both hubs running");
 
     drop(inner_server);
     drop(outer_server);
     assert!(simulates(&app, &queue), "the inner hub's rule with both hubs stopped");
     assert!(instance_assignee(&app, &queue), "the inner hub's config with both hubs stopped");
-    assert!(run(&app, &queue, 2), "run with both hubs stopped");
+    assert!(run_rule(&app, &queue, 2), "run with both hubs stopped");
 }

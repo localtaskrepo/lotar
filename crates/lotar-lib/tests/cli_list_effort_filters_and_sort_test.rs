@@ -1,19 +1,14 @@
-use assert_cmd::Command;
+use crate::common::cli::silent_in;
 use serde_json::Value;
-use tempfile::TempDir;
-
-fn run(cmd: &mut Command, temp: &TempDir, args: &[&str]) -> assert_cmd::assert::Assert {
-    cmd.current_dir(temp.path()).env("LOTAR_TEST_SILENT", "1").args(args).assert()
-}
 
 #[test]
 fn list_sort_by_effort_time_only_asc_and_desc() {
     let temp = crate::common::temp_dir();
 
     // Create three tasks with time efforts: 30m (0.50h), 2h (2.00h), 1d (8.00h)
-    run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "A", "--effort", "30m"]).success();
-    run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "B", "--effort", "2h"]).success();
-    run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "C", "--effort", "1d"]).success();
+    silent_in(&temp).args(["task", "add", "A", "--effort", "30m"]).assert().success();
+    silent_in(&temp).args(["task", "add", "B", "--effort", "2h"]).assert().success();
+    silent_in(&temp).args(["task", "add", "C", "--effort", "1d"]).assert().success();
 
     // Ascending
     let out = crate::common::lotar_cmd()
@@ -49,9 +44,9 @@ fn list_effort_min_max_time_window() {
     let temp = crate::common::temp_dir();
 
     // Time efforts: 0.50h, 2.00h, 8.00h
-    run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "A", "--effort", "30m"]).success();
-    run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "B", "--effort", "2h"]).success();
-    run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "C", "--effort", "1d"]).success();
+    silent_in(&temp).args(["task", "add", "A", "--effort", "30m"]).assert().success();
+    silent_in(&temp).args(["task", "add", "B", "--effort", "2h"]).assert().success();
+    silent_in(&temp).args(["task", "add", "C", "--effort", "1d"]).assert().success();
 
     // Filter [1h, 1d] inclusive; expect 2.00h and 8.00h
     let out = crate::common::lotar_cmd()
@@ -73,9 +68,9 @@ fn list_effort_min_points_excludes_time() {
     let temp = crate::common::temp_dir();
 
     // Mixed: time and points
-    run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "T1", "--effort", "2h"]).success();
-    run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "P3", "--effort", "3pt"]).success();
-    run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "P5", "--effort", "5"]).success(); // bare number => points
+    silent_in(&temp).args(["task", "add", "T1", "--effort", "2h"]).assert().success();
+    silent_in(&temp).args(["task", "add", "P3", "--effort", "3pt"]).assert().success();
+    silent_in(&temp).args(["task", "add", "P5", "--effort", "5"]).assert().success(); // bare number => points
 
     // Points filter: --effort-min 4 (points). Should include only P5; time tasks excluded by kind.
     let out = crate::common::lotar_cmd()

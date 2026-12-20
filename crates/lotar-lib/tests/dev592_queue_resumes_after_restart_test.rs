@@ -5,6 +5,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::queue_lotar;
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -79,14 +80,8 @@ fn queued_workspace() -> Workspace {
 }
 
 fn lotar(ws: &Workspace) -> Command {
-    let mut cmd = Command::new(crate::common::lotar_bin());
-    cmd.current_dir(&ws.root)
-        .env_remove("RUST_TEST_THREADS")
-        .env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_AGENT_QUEUE_DIR", ws.root.join("queue"))
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_TEST_SILENT", "1");
+    let mut cmd = queue_lotar(&ws.root, ws.root.join("queue"));
+    cmd.env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER");
     cmd
 }
 

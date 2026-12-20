@@ -1,56 +1,56 @@
-use assert_cmd::Command;
+use crate::common::cli::silent_in;
 use jiff::civil::Date;
 use lotar::utils::time;
 use predicates::prelude::*;
-use tempfile::TempDir;
-
-fn run(cmd: &mut Command, temp_dir: &TempDir, args: &[&str]) -> assert_cmd::assert::Assert {
-    cmd.current_dir(temp_dir.path()).env("LOTAR_TEST_SILENT", "1").args(args).assert()
-}
 
 #[test]
 fn stats_tags_and_custom_field_snapshot() {
     let temp = crate::common::temp_dir();
 
     // Create tasks with tags and custom fields
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "T1", "--tag=infra", "--tag=build", "--field=product=bug"]) // ID 1
+    silent_in(&temp)
+        .args(["task", "add", "T1", "--tag=infra", "--tag=build", "--field=product=bug"])
+        .assert() // ID 1
         .success();
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "T2", "--tag=infra", "--field=product=feature"]).success();
+    silent_in(&temp).args(["task", "add", "T2", "--tag=infra", "--field=product=feature"]).assert().success();
 
     // Tags: infra=2, build=1
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["stats", "tags", "--global"]) // project scope not required here
+    silent_in(&temp)
+        .args(["stats", "tags", "--global"])
+        .assert() // project scope not required here
         .success()
         .stdout(predicate::str::contains("infra"))
         .stdout(predicate::str::contains("build"));
 
     // Also verify JSON output shape for tags
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["--format", "json", "stats", "tags", "--global"])
+    silent_in(&temp)
+        .args(["--format", "json", "stats", "tags", "--global"])
+        .assert()
         .success()
         .stdout(predicate::str::contains("\"action\":\"stats.tags\""))
         .stdout(predicate::str::contains("infra"));
 
     // Custom field values: bug=1, feature=1
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["stats", "custom-field", "--field", "product", "--global"]) // project scope not required here
+    silent_in(&temp)
+        .args(["stats", "custom-field", "--field", "product", "--global"])
+        .assert() // project scope not required here
         .success()
         .stdout(predicate::str::contains("bug"))
         .stdout(predicate::str::contains("feature"));
 
     // And JSON for custom field distribution
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["--format", "json", "stats", "custom-field", "--field", "product", "--global"])
+    silent_in(&temp)
+        .args(["--format", "json", "stats", "custom-field", "--field", "product", "--global"])
+        .assert()
         .success()
         .stdout(predicate::str::contains("\"action\":\"stats.custom.field\""))
         .stdout(predicate::str::contains("\"field\":\"product\""))
         .stdout(predicate::str::contains("bug"));
 
     // Custom keys should include product
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["--format", "json", "stats", "custom-keys", "--global"])
+    silent_in(&temp)
+        .args(["--format", "json", "stats", "custom-keys", "--global"])
+        .assert()
         .success()
         .stdout(predicate::str::contains("\"action\":\"stats.custom.keys\""))
         .stdout(predicate::str::contains("product"));
@@ -61,22 +61,22 @@ fn stats_distribution_snapshot() {
     let temp = crate::common::temp_dir();
 
     // Add some tasks with tags and custom fields to populate fields
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "D1", "--tag=ui", "--field=product=feature"]).success();
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "D2", "--tag=api", "--field=product=bug"]).success();
+    silent_in(&temp).args(["task", "add", "D1", "--tag=ui", "--field=product=feature"]).assert().success();
+    silent_in(&temp).args(["task", "add", "D2", "--tag=api", "--field=product=bug"]).assert().success();
 
     // By status (all default to TODO)
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["--format", "json", "stats", "distribution", "--field", "status"])
+    silent_in(&temp)
+        .args(["--format", "json", "stats", "distribution", "--field", "status"])
+        .assert()
         .success()
         .stdout(predicate::str::contains("\"action\":\"stats.distribution\""))
         .stdout(predicate::str::contains("\"field\":\"status\""))
         .stdout(predicate::str::contains("\"Todo\""));
 
     // By tag should include our tags
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["stats", "distribution", "--field", "tag", "--global"])
+    silent_in(&temp)
+        .args(["stats", "distribution", "--field", "tag", "--global"])
+        .assert()
         .success()
         .stdout(predicate::str::contains("ui"))
         .stdout(predicate::str::contains("api"));
@@ -97,35 +97,27 @@ fn stats_due_buckets_snapshot() {
     let later = fmt(today + time::days(40));
 
     // Create tasks with different due dates
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "Overdue", "--due", &overdue]).success();
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "Today", "--due", &today_s]).success();
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "Week", "--due", &week]).success();
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "Month", "--due", &month]).success();
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "Later", "--due", &later]).success();
+    silent_in(&temp).args(["task", "add", "Overdue", "--due", &overdue]).assert().success();
+    silent_in(&temp).args(["task", "add", "Today", "--due", &today_s]).assert().success();
+    silent_in(&temp).args(["task", "add", "Week", "--due", &week]).assert().success();
+    silent_in(&temp).args(["task", "add", "Month", "--due", &month]).assert().success();
+    silent_in(&temp).args(["task", "add", "Later", "--due", &later]).assert().success();
 
     // The shared buckets (DEV-238): soon is the next 7 days, later the rest.
-    let mut c = crate::common::lotar_cmd().unwrap();
-    let out = run(&mut c, &temp, &["--format", "json", "stats", "due", "--global"]).success();
+    let out = silent_in(&temp).args(["--format", "json", "stats", "due", "--global"]).assert().success();
     let v: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
     let counts: std::collections::BTreeMap<String, u64> =
         v["items"].as_array().unwrap().iter().map(|i| (i["bucket"].as_str().unwrap().to_string(), i["count"].as_u64().unwrap())).collect();
     assert_eq!(counts, [("later", 2), ("overdue", 1), ("soon", 1), ("today", 1)].into_iter().map(|(k, n)| (k.to_string(), n)).collect());
 
     // --filter narrows the counted tasks with the web search syntax.
-    let mut c = crate::common::lotar_cmd().unwrap();
-    let out = run(&mut c, &temp, &["--format", "json", "stats", "due", "--global", "--filter", "Later"]).success();
+    let out = silent_in(&temp).args(["--format", "json", "stats", "due", "--global", "--filter", "Later"]).assert().success();
     let v: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
     let total: u64 = v["items"].as_array().unwrap().iter().map(|i| i["count"].as_u64().unwrap()).sum();
     assert_eq!(total, 1);
 
     // The old week/month buckets are gone.
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["stats", "due", "--buckets", "week"]).failure().stderr(predicate::str::contains("Invalid bucket 'week'"));
+    silent_in(&temp).args(["stats", "due", "--buckets", "week"]).assert().failure().stderr(predicate::str::contains("Invalid bucket 'week'"));
 }
 
 #[test]
@@ -141,24 +133,23 @@ fn stats_due_overdue_threshold_snapshot() {
     let future_1 = fmt(today + time::days(1));
 
     // Create tasks with due dates: 1d overdue, 10d overdue, 1d future
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "A", "--due", &overdue_1]).success();
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "B", "--due", &overdue_10]).success();
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["task", "add", "C", "--due", &future_1]).success();
+    silent_in(&temp).args(["task", "add", "A", "--due", &overdue_1]).assert().success();
+    silent_in(&temp).args(["task", "add", "B", "--due", &overdue_10]).assert().success();
+    silent_in(&temp).args(["task", "add", "C", "--due", &future_1]).assert().success();
 
     // Overdue only with 0d threshold should count both overdue tasks
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["--format", "json", "stats", "due", "--overdue", "--threshold", "0d", "--global"])
+    silent_in(&temp)
+        .args(["--format", "json", "stats", "due", "--overdue", "--threshold", "0d", "--global"])
+        .assert()
         .success()
         .stdout(predicate::str::contains("\"overdue_only\":true"))
         .stdout(predicate::str::contains("\"buckets\":\"overdue\""))
         .stdout(predicate::str::contains("overdue"));
 
     // Overdue only with 7d threshold should count only the 10d overdue
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["--format", "json", "stats", "due", "--overdue", "--threshold", "7d", "--global"])
+    silent_in(&temp)
+        .args(["--format", "json", "stats", "due", "--overdue", "--threshold", "7d", "--global"])
+        .assert()
         .success()
         .stdout(predicate::str::contains("\"overdue_only\":true"));
 }
@@ -321,23 +312,17 @@ mod effort_points_auto_filters {
 }
 
 mod effort_comments_custom {
-    use assert_cmd::Command;
+    use crate::common::cli::silent_in;
     use serde_json::Value;
-    use tempfile::TempDir;
-
-    fn run(cmd: &mut Command, temp_dir: &TempDir, args: &[&str]) -> assert_cmd::assert::Assert {
-        cmd.current_dir(temp_dir.path()).env("LOTAR_TEST_SILENT", "1").args(args).assert()
-    }
 
     #[test]
     fn stats_effort_and_comments_and_custom_snapshot() {
         let temp = crate::common::temp_dir();
 
         // Create a few tasks with effort and custom fields
-        run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "A", "--effort", "2d", "--field", "team=eng"]).success();
-        run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "B", "--effort", "5h", "--assign", "@bob", "--field", "team=eng"]).success();
-        run(&mut crate::common::lotar_cmd().unwrap(), &temp, &["task", "add", "C", "--effort", "1w", "--assign", "@alice", "--field", "priority_hint=low"])
-            .success();
+        silent_in(&temp).args(["task", "add", "A", "--effort", "2d", "--field", "team=eng"]).assert().success();
+        silent_in(&temp).args(["task", "add", "B", "--effort", "5h", "--assign", "@bob", "--field", "team=eng"]).assert().success();
+        silent_in(&temp).args(["task", "add", "C", "--effort", "1w", "--assign", "@alice", "--field", "priority_hint=low"]).assert().success();
 
         // Effort by assignee
         let out = crate::common::lotar_cmd()
@@ -428,8 +413,9 @@ fn stats_comments_by_author_groups_by_comment_author() {
         ])
     );
 
-    let mut c = crate::common::lotar_cmd().unwrap();
-    run(&mut c, &temp, &["stats", "comments-by-author", "--global"])
+    silent_in(&temp)
+        .args(["stats", "comments-by-author", "--global"])
+        .assert()
         .success()
         .stdout(predicate::str::contains("   2  alice"))
         .stdout(predicate::str::contains("   1  bob"))

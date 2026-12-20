@@ -10,6 +10,7 @@ use std::path::Path;
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
 
 const RULES: &str = r#"automation:
   rules:
@@ -56,23 +57,19 @@ fn workspace() -> TestFixtures {
     tf
 }
 
-fn lotar(dir: &Path, args: &[&str]) -> std::process::Output {
-    common::lotar_cmd().unwrap().current_dir(dir).env("LOTAR_DEFAULT_REPORTER", "mallox").args(args).output().unwrap()
-}
-
-fn run(dir: &Path, args: &[&str]) -> String {
-    let out = lotar(dir, args);
-    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).into_owned()
+fn lotar(dir: &Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "mallox");
+    cmd
 }
 
 fn add(dir: &Path, title: &str, task_type: &str) -> String {
-    let created: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", title, "--type", task_type])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", title, "--type", task_type])).unwrap();
     created["task"]["id"].as_str().unwrap().to_string()
 }
 
 fn show(dir: &Path, id: &str) -> Value {
-    let task: Value = serde_json::from_str(&run(dir, &["--format", "json", "show", id])).unwrap();
+    let task: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "show", id])).unwrap();
     task.get("task").cloned().unwrap_or(task)
 }
 
@@ -83,7 +80,7 @@ fn status(dir: &Path, id: &str) -> String {
 /// `lotar status <id> Done` fails with `reason` and leaves the status.
 fn refused(dir: &Path, id: &str, reason: &str) {
     let before = status(dir, id);
-    let out = lotar(dir, &["status", id, "Done"]);
+    let out = lotar(dir).output_of(&["status", id, "Done"]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success(), "Done should be refused: {}", String::from_utf8_lossy(&out.stdout));
     assert!(stderr.contains(reason), "{stderr}");
@@ -98,17 +95,17 @@ fn a_change_closes_only_with_rollback_and_validation() {
     refused(dir, &id, &format!("Fill rollback before closing {id} (automation rule 'Change needs rollback')"));
 
     // Other edits of the ticket go through.
-    run(dir, &["task", "edit", &id, "--title", "Move DNS to the new router"]);
-    run(dir, &["status", &id, "InProgress"]);
+    lotar(dir).stdout_ok(&["task", "edit", &id, "--title", "Move DNS to the new router"]);
+    lotar(dir).stdout_ok(&["status", &id, "InProgress"]);
 
-    run(dir, &["task", "edit", &id, "--field", "rollback=git revert"]);
+    lotar(dir).stdout_ok(&["task", "edit", &id, "--field", "rollback=git revert"]);
     refused(dir, &id, &format!("Fill validation before closing {id} (automation rule 'Change needs validation')"));
     // An empty value is no value.
-    run(dir, &["task", "edit", &id, "--field", "validation="]);
+    lotar(dir).stdout_ok(&["task", "edit", &id, "--field", "validation="]);
     refused(dir, &id, "Fill validation before closing");
 
-    run(dir, &["task", "edit", &id, "--field", "validation=ping ok"]);
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["task", "edit", &id, "--field", "validation=ping ok"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -117,7 +114,7 @@ fn other_types_close_without_the_fields() {
     let tf = workspace();
     let dir = tf.get_temp_path();
     let id = add(dir, "Dark mode", "Feature");
-    run(dir, &["status", &id, "Done"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
 
@@ -126,8 +123,8 @@ fn a_rule_is_refused_too_and_one_that_fills_the_fields_closes() {
     let tf = workspace();
     let dir = tf.get_temp_path();
     let id = add(dir, "Move DNS", "Change");
-    run(dir, &["comment", &id, "--question", "Close it?", "--option", "close: Close", "--option", "record: Record and close"]);
-    let _ = lotar(dir, &["comment", &id, "--answer", "close"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--question", "Close it?", "--option", "close: Close", "--option", "record: Record and close"]);
+    let _ = lotar(dir).output_of(&["comment", &id, "--answer", "close"]);
     assert_eq!(status(dir, &id), "Todo");
     let task = show(dir, &id);
     let notes: Vec<&str> = task["comments"]
@@ -143,8 +140,8 @@ fn a_rule_is_refused_too_and_one_that_fills_the_fields_closes() {
 
     // The rules see the ticket after the change: filling the fields in the
     // same update as Done closes it.
-    run(dir, &["comment", &id, "--question", "Close it now?", "--option", "close: Close", "--option", "record: Record and close"]);
-    run(dir, &["comment", &id, "--answer", "record"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--question", "Close it now?", "--option", "close: Close", "--option", "record: Record and close"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--answer", "record"]);
     let task = show(dir, &id);
     assert_eq!(task["status"], "Done");
     assert_eq!(task["custom_fields"]["rollback"], "git revert");
@@ -182,16 +179,26 @@ fn one_update_of_status_and_fields_is_checked_as_a_whole() {
 fn a_change_created_done_needs_the_fields_too() {
     let tf = workspace();
     let dir = tf.get_temp_path();
-    let out = lotar(dir, &["add", "Move DNS", "--type", "Change", "--status", "Done", "--field", "rollback=git revert"]);
+    let out = lotar(dir).output_of(&["add", "Move DNS", "--type", "Change", "--status", "Done", "--field", "rollback=git revert"]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success(), "the create should be refused: {}", String::from_utf8_lossy(&out.stdout));
     assert!(stderr.contains("Fill validation before closing QA-1 (automation rule 'Change needs validation')"), "{stderr}");
     assert!(!tf.tasks_root.join("QA").join("1.yml").exists(), "a refused create writes nothing");
 
-    let created: Value = serde_json::from_str(&run(
-        dir,
-        &["--format", "json", "add", "Move DNS", "--type", "Change", "--status", "Done", "--field", "rollback=git revert", "--field", "validation=ping ok"],
-    ))
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&[
+        "--format",
+        "json",
+        "add",
+        "Move DNS",
+        "--type",
+        "Change",
+        "--status",
+        "Done",
+        "--field",
+        "rollback=git revert",
+        "--field",
+        "validation=ping ok",
+    ]))
     .unwrap();
     assert_eq!(created["task"]["id"], "QA-1");
     assert_eq!(status(dir, "QA-1"), "Done");

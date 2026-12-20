@@ -9,7 +9,7 @@
 //! Values already saved in a config file stay readable: `config validate`
 //! reports them as warnings and status reads never panic on them.
 
-use crate::common::cargo_bin_silent;
+use crate::common::cli::{Run, silent_in};
 use crate::common::env_mutex::EnvVarGuard;
 use lotar::services::config_service::ConfigService;
 use lotar::workspace::{TasksDirectoryResolver, TasksDirectorySource};
@@ -32,13 +32,6 @@ fn resolver_for(path: &Path) -> TasksDirectoryResolver {
     TasksDirectoryResolver { path: path.to_path_buf(), source: TasksDirectorySource::CurrentDirectory }
 }
 
-fn run_cli(cwd: &Path, args: &[&str]) -> (bool, String) {
-    let mut cmd = cargo_bin_silent();
-    let assert = cmd.current_dir(cwd).env("LOTAR_IGNORE_HOME_CONFIG", "1").args(args).assert();
-    let output = assert.get_output();
-    (output.status.success(), format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr)))
-}
-
 fn config_bytes(tasks_dir: &Path) -> String {
     fs::read_to_string(tasks_dir.join("config.yml")).unwrap()
 }
@@ -56,14 +49,14 @@ fn dev111_cli_accepts_the_sprint_grammar_and_clears_with_empty() {
         ("sprints_defaults_overdue_after", "12h"),
         ("sprints_defaults_overdue_after", "0d"),
     ] {
-        let (ok, out) = run_cli(tmp.path(), &["config", "set", field, value, "--global"]);
+        let (ok, out) = silent_in(tmp.path()).text(&["config", "set", field, value, "--global"]);
         assert!(ok, "{field}={value} should be accepted: {out}");
     }
     let saved = config_bytes(&tasks_dir);
     assert!(saved.contains("length: 3 weeks"), "{saved}");
     assert!(saved.contains("overdue_after: 0d"), "{saved}");
 
-    let (ok, out) = run_cli(tmp.path(), &["config", "set", "sprints_defaults_overdue_after", "", "--global"]);
+    let (ok, out) = silent_in(tmp.path()).text(&["config", "set", "sprints_defaults_overdue_after", "", "--global"]);
     assert!(ok, "empty clears: {out}");
     assert!(!config_bytes(&tasks_dir).contains("overdue_after"));
 }
@@ -84,7 +77,7 @@ fn dev111_cli_rejects_invalid_values_without_writing_even_with_force_or_dry_run(
         for extra in [None, Some("--dry-run"), Some("--force")] {
             let mut args = vec!["config", "set", field, value, "--global"];
             args.extend(extra);
-            let (ok, out) = run_cli(tmp.path(), &args);
+            let (ok, out) = silent_in(tmp.path()).text(&args);
             assert!(!ok, "{field}={value} {extra:?} must be rejected: {out}");
             assert!(out.contains(expected), "{field}={value}: {out}");
             assert_eq!(config_bytes(&tasks_dir), SEED, "rejected change wrote config");
@@ -149,13 +142,13 @@ fn dev111_saved_malformed_values_stay_readable_and_warn() {
     fs::write(tasks_dir.join("config.yml"), legacy).unwrap();
 
     // Unrelated reads and writes keep working.
-    let (ok, out) = run_cli(tmp.path(), &["add", "Legacy config task"]);
+    let (ok, out) = silent_in(tmp.path()).text(&["add", "Legacy config task"]);
     assert!(ok, "task creation must not be blocked: {out}");
-    let (ok, out) = run_cli(tmp.path(), &["config", "set", "default_priority", "High", "--global"]);
+    let (ok, out) = silent_in(tmp.path()).text(&["config", "set", "default_priority", "High", "--global"]);
     assert!(ok, "unrelated config change must not be blocked: {out}");
     assert!(config_bytes(&tasks_dir).contains("length: not-a-duration"));
 
-    let (_, out) = run_cli(tmp.path(), &["config", "validate", "--global"]);
+    let (_, out) = silent_in(tmp.path()).text(&["config", "validate", "--global"]);
     assert!(out.contains("sprints.defaults.length"), "{out}");
     assert!(out.contains("sprints.defaults.overdue_after"), "{out}");
 }
@@ -165,7 +158,7 @@ fn dev111_out_of_range_sprint_length_does_not_panic_status_reads() {
     let (tmp, tasks_dir) = workspace();
     fs::create_dir_all(tasks_dir.join("@sprints")).unwrap();
     fs::write(tasks_dir.join("@sprints/1.yml"), "plan:\n  label: Huge\n  starts_at: 2026-10-01T00:00:00Z\n  length: 99999999999w\n").unwrap();
-    let (ok, out) = run_cli(tmp.path(), &["sprint", "list"]);
+    let (ok, out) = silent_in(tmp.path()).text(&["sprint", "list"]);
     assert!(ok, "sprint list must not panic: {out}");
     assert!(out.contains("Huge"), "{out}");
 }

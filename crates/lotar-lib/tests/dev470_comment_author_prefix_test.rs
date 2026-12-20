@@ -6,18 +6,19 @@ use std::path::Path;
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
 
-fn run(dir: &Path, args: &[&str]) -> String {
-    let out = common::lotar_cmd().unwrap().current_dir(dir).env("LOTAR_DEFAULT_REPORTER", "claude").args(args).output().unwrap();
-    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).into_owned()
+fn lotar(dir: &Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "claude");
+    cmd
 }
 
 #[test]
 fn comment_starting_with_author_name_is_stored_without_it() {
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
-    let created: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Prefixed comments"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Prefixed comments"])).unwrap();
     let id = created["task"]["id"].as_str().expect("created id").to_string();
 
     for (text, stored) in [
@@ -28,12 +29,12 @@ fn comment_starting_with_author_name_is_stored_without_it() {
         ("claudette: not the author", "claudette: not the author"),
         ("codex: someone else", "codex: someone else"),
     ] {
-        let added: Value = serde_json::from_str(&run(dir, &["--format", "json", "comment", &id, text])).unwrap();
+        let added: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "comment", &id, text])).unwrap();
         assert_eq!(added["added_comment"]["text"], stored, "{text}: {added}");
         assert_eq!(added["added_comment"]["author"], "claude", "{added}");
     }
 
-    let preview: Value = serde_json::from_str(&run(dir, &["--format", "json", "comment", &id, "claude: preview", "--dry-run"])).unwrap();
+    let preview: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "comment", &id, "claude: preview", "--dry-run"])).unwrap();
     assert_eq!(preview["added_comment"]["text"], "preview", "the dry run shows what would be stored: {preview}");
 
     for args in [vec!["comment", &id, "claude:"], vec!["comment", &id, "Claude (agent):"], vec!["comment", &id, "claude:", "--dry-run"]] {
@@ -41,9 +42,9 @@ fn comment_starting_with_author_name_is_stored_without_it() {
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(!out.status.success() && stderr.contains("records the author (claude) already"), "{args:?}: {stderr}");
     }
-    let listed: Value = serde_json::from_str(&run(dir, &["--format", "json", "comment", &id])).unwrap();
+    let listed: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "comment", &id])).unwrap();
     assert_eq!(listed["comments"], 6, "refused comments are not stored: {listed}");
 
-    let shown = run(dir, &["show", &id]);
+    let shown = lotar(dir).stdout_ok(&["show", &id]);
     assert!(shown.contains("claude: test") && !shown.contains("claude: claude: test"), "{shown}");
 }

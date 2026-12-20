@@ -3,7 +3,7 @@
 //! its parent, as a `command` runner does (DEV-1188).
 #![cfg(unix)]
 
-use crate::common::{self, TestFixtures};
+use crate::common::{self, TestFixtures, process_runs};
 use lotar::api_types::TaskCreate;
 use lotar::services::task_service::TaskService;
 use std::path::Path;
@@ -20,14 +20,6 @@ fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
 
 fn pid_in(file: &Path) -> Option<u32> {
     std::fs::read_to_string(file).ok()?.trim().parse().ok()
-}
-
-/// Whether `pid` runs, not counting a zombie that waits for its parent.
-fn runs(pid: u32) -> bool {
-    Command::new("ps")
-        .args(["-o", "stat=", "-p", &pid.to_string()])
-        .output()
-        .is_ok_and(|out| out.status.success() && !String::from_utf8_lossy(&out.stdout).trim_start().starts_with('Z'))
 }
 
 #[test]
@@ -61,10 +53,10 @@ fn a_session_agent_ends_when_its_lotar_process_is_killed() {
         .unwrap();
     wait_until("the agent to start", || pid_in(&pid_file).is_some());
     let agent = pid_in(&pid_file).unwrap();
-    assert!(runs(agent));
+    assert!(process_runs(agent));
     cli.kill().unwrap();
     cli.wait().unwrap();
-    wait_until("the wrapper to end the agent", || !runs(agent));
+    wait_until("the wrapper to end the agent", || !process_runs(agent));
 }
 
 /// DEV-1268: a session agent's failure names the agent's program, not the

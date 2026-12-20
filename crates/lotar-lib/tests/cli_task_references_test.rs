@@ -4,19 +4,10 @@ use tempfile::TempDir;
 use crate::common;
 use common::env_mutex::EnvVarGuard;
 
+use crate::common::write_minimal_config;
 use lotar::api_types::TaskCreate;
 use lotar::services::task_service::TaskService;
 use lotar::storage::manager::Storage;
-use lotar::utils::paths;
-
-fn write_minimal_config(tasks_dir: &std::path::Path) {
-    let content = r#"default.project: TEST
-issue.states: [Todo, InProgress, Done]
-issue.types: [Feature, Bug, Chore]
-issue.priorities: [Low, Medium, High]
-"#;
-    std::fs::write(paths::global_config_path(tasks_dir), content).unwrap();
-}
 
 /// Tests that need a real Git repository (see `common::require_git`).
 /// The `git_required` module path is what the gitless nextest profile
@@ -36,7 +27,7 @@ mod git_required {
 
         let tasks_dir = temp.path().join(".tasks");
         std::fs::create_dir_all(&tasks_dir).unwrap();
-        write_minimal_config(&tasks_dir);
+        write_minimal_config(&tasks_dir, "TEST", "");
 
         let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
 
@@ -100,7 +91,7 @@ fn task_reference_add_and_remove_attachment_kind() {
 
     let tasks_dir = temp.path().join(".tasks");
     std::fs::create_dir_all(&tasks_dir).unwrap();
-    write_minimal_config(&tasks_dir);
+    write_minimal_config(&tasks_dir, "TEST", "");
 
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
 
@@ -161,7 +152,7 @@ fn task_reference_upload_stores_and_attaches_a_local_file() {
     let temp = TempDir::new().unwrap();
     let tasks_dir = temp.path().join(".tasks");
     std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
-    write_minimal_config(&tasks_dir);
+    write_minimal_config(&tasks_dir, "TEST", "");
     // The project keeps its attachments inside its own folder.
     std::fs::write(tasks_dir.join("TEST").join("config.yml"), "attachments:\n  dir: TEST/@attachments\n").unwrap();
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
@@ -214,7 +205,7 @@ fn task_reference_upload_of_identical_content_keeps_each_name() {
     let temp = TempDir::new().unwrap();
     let tasks_dir = temp.path().join(".tasks");
     std::fs::create_dir_all(&tasks_dir).unwrap();
-    write_minimal_config(&tasks_dir);
+    write_minimal_config(&tasks_dir, "TEST", "");
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
 
     let mut storage = Storage::new(&tasks_dir.clone());
@@ -286,7 +277,7 @@ fn task_reference_upload_replace_takes_the_old_attachment_slot() {
     let temp = TempDir::new().unwrap();
     let tasks_dir = temp.path().join(".tasks");
     std::fs::create_dir_all(&tasks_dir).unwrap();
-    write_minimal_config(&tasks_dir);
+    write_minimal_config(&tasks_dir, "TEST", "");
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
 
     let mut storage = Storage::new(&tasks_dir.clone());

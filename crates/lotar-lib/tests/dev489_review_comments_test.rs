@@ -8,16 +8,14 @@ use std::path::Path;
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
 use common::env_mutex::EnvVarGuard;
+use common::mcp::tool_call;
 
-fn lotar(dir: &Path, args: &[&str]) -> std::process::Output {
-    common::lotar_cmd().unwrap().current_dir(dir).env("LOTAR_DEFAULT_REPORTER", "codex").args(args).output().unwrap()
-}
-
-fn run(dir: &Path, args: &[&str]) -> String {
-    let out = lotar(dir, args);
-    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).into_owned()
+fn lotar(dir: &Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(dir);
+    cmd.env("LOTAR_DEFAULT_REPORTER", "codex");
+    cmd
 }
 
 fn task_file(dir: &Path, id: &str) -> std::path::PathBuf {
@@ -29,34 +27,31 @@ fn task_file(dir: &Path, id: &str) -> std::path::PathBuf {
 fn cli_writes_a_review_and_keeps_old_yaml() {
     let tf = TestFixtures::new();
     let dir = tf.get_temp_path();
-    let created: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Review me"])).unwrap();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Review me"])).unwrap();
     let id = created["task"]["id"].as_str().unwrap().to_string();
     let file = task_file(dir, &id);
     let mut yaml = std::fs::read_to_string(&file).unwrap();
     yaml.push_str("comments:\n- date: 2026-01-01T00:00:00Z\n  text: old note\n  mood: newer-tool key\n");
     std::fs::write(&file, &yaml).unwrap();
 
-    let refused = lotar(dir, &["comment", &id, "--review", "pass", "--blocker", "a blocking finding"]);
+    let refused = lotar(dir).output_of(&["comment", &id, "--review", "pass", "--blocker", "a blocking finding"]);
     assert!(!refused.status.success(), "a passing review has no blocking finding");
 
-    let added: Value = serde_json::from_str(&run(
-        dir,
-        &[
-            "--format",
-            "json",
-            "comment",
-            &id,
-            "--review",
-            "block",
-            "--commit",
-            "abc1234def",
-            "--finding",
-            "a nit",
-            "--blocker",
-            "src/a.rs:7: data loss",
-            "One problem.",
-        ],
-    ))
+    let added: Value = serde_json::from_str(&lotar(dir).stdout_ok(&[
+        "--format",
+        "json",
+        "comment",
+        &id,
+        "--review",
+        "block",
+        "--commit",
+        "abc1234def",
+        "--finding",
+        "a nit",
+        "--blocker",
+        "src/a.rs:7: data loss",
+        "One problem.",
+    ]))
     .unwrap();
     let review = &added["added_comment"]["review"];
     assert_eq!(review["verdict"], "block", "{added}");
@@ -68,13 +63,13 @@ fn cli_writes_a_review_and_keeps_old_yaml() {
         "the text keeps the review in prose"
     );
 
-    let shown = run(dir, &["show", &id]);
+    let shown = lotar(dir).stdout_ok(&["show", &id]);
     assert!(shown.contains("[review: block] codex: Review blocked at abc1234def."), "{shown}");
     let stored = std::fs::read_to_string(&file).unwrap();
     assert!(stored.contains("- date: 2026-01-01T00:00:00Z\n  text: old note\n  mood: newer-tool key\n"), "the old comment is unchanged:\n{stored}");
 
-    run(dir, &["comment", &id, "--review", "pass"]);
-    let shown = run(dir, &["comment", &id]);
+    lotar(dir).stdout_ok(&["comment", &id, "--review", "pass"]);
+    let shown = lotar(dir).stdout_ok(&["comment", &id]);
     assert!(shown.contains("[review: pass] codex: Review passed."), "{shown}");
 }
 
@@ -150,14 +145,7 @@ fn rest_review_and_a_rule_on_the_verdict() {
 }
 
 fn mcp_result(id: u64, arguments: &Value) -> Value {
-    let line = serde_json::to_string(&json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "method": "tools/call",
-        "params": {"name": "task_comment_add", "arguments": arguments},
-    }))
-    .unwrap();
-    serde_json::from_str(&lotar::mcp::server::handle_json_line(&line)).unwrap()
+    tool_call(id, "task_comment_add", arguments)
 }
 
 #[test]

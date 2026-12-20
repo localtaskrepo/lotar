@@ -2,8 +2,7 @@
 //! formatting of every other key in the project and global config stay.
 
 use crate::common;
-use common::lotar_cmd;
-use std::path::Path;
+use common::cli::{Run, silent_in};
 
 const PROJECT_CONFIG: &str = "project:
   name: Local Task Repo
@@ -19,12 +18,6 @@ agent:
     waiting_run: [cargo, clean, --workspace]
 ";
 
-fn run(dir: &Path, args: &[&str]) {
-    let output =
-        lotar_cmd().expect("binary 'lotar' not found").env("LOTAR_TEST_SILENT", "1").args(args).current_dir(dir).output().expect("failed to run lotar");
-    assert!(output.status.success(), "lotar {args:?} failed: {}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
-}
-
 #[test]
 fn project_config_set_changes_only_that_key() {
     let tmp = tempfile::tempdir().unwrap();
@@ -34,10 +27,10 @@ fn project_config_set_changes_only_that_key() {
     let config_path = tasks_dir.join("DEV").join("config.yml");
     std::fs::write(&config_path, PROJECT_CONFIG).unwrap();
 
-    run(tmp.path(), &["--project", "DEV", "config", "set", "issue.types", "Feature,Bug,Chore"]);
+    silent_in(tmp.path()).succeeds(&["--project", "DEV", "config", "set", "issue.types", "Feature,Bug,Chore"]);
     assert_eq!(std::fs::read_to_string(&config_path).unwrap(), PROJECT_CONFIG.replace("  - Bug\n", "  - Bug\n  - Chore\n"));
 
-    run(tmp.path(), &["--project", "DEV", "config", "set", "default.assignee", "mallox"]);
+    silent_in(tmp.path()).succeeds(&["--project", "DEV", "config", "set", "default.assignee", "mallox"]);
     assert_eq!(
         std::fs::read_to_string(&config_path).unwrap(),
         format!("{}default:\n  assignee: mallox\n", PROJECT_CONFIG.replace("  - Bug\n", "  - Bug\n  - Chore\n")),
@@ -54,7 +47,7 @@ fn global_config_set_changes_only_that_key() {
     let global = "# Shared defaults\ndefault:\n  project: DEV # the backlog\n  priority: Low\nissue.states: [Todo, InProgress, Done]\n";
     std::fs::write(&config_path, global).unwrap();
 
-    run(tmp.path(), &["config", "set", "default.priority", "High", "--global"]);
+    silent_in(tmp.path()).succeeds(&["config", "set", "default.priority", "High", "--global"]);
     assert_eq!(std::fs::read_to_string(&config_path).unwrap(), global.replace("priority: Low", "priority: High"));
 }
 
@@ -68,11 +61,11 @@ fn comments_between_list_items_and_at_column_zero_stay() {
     let config = "# top\nissue:\n  types:\n  - Bug\n  # chore next\n  - Chore\nagent:\n  worktree:\n# owner: 3\n    max_parallel_jobs: 3 # owner\n";
     std::fs::write(&config_path, config).unwrap();
 
-    run(tmp.path(), &["--project", "DEV", "config", "set", "issue.types", "Bug,Chore,Feature"]);
+    silent_in(tmp.path()).succeeds(&["--project", "DEV", "config", "set", "issue.types", "Bug,Chore,Feature"]);
     let config = config.replace("  - Chore\n", "  - Chore\n  - Feature\n");
     assert_eq!(std::fs::read_to_string(&config_path).unwrap(), config);
 
-    run(tmp.path(), &["--project", "DEV", "config", "set", "agent_worktree_max_parallel_jobs", "4"]);
+    silent_in(tmp.path()).succeeds(&["--project", "DEV", "config", "set", "agent_worktree_max_parallel_jobs", "4"]);
     assert_eq!(std::fs::read_to_string(&config_path).unwrap(), config.replace("max_parallel_jobs: 3", "max_parallel_jobs: 4"));
 }
 
@@ -84,7 +77,7 @@ fn config_init_force_overwrites_the_project_config() {
     let config_path = tasks_dir.join("PRJ").join("config.yml");
     std::fs::write(&config_path, "# old comment: max 3 (owner)\nproject:\n  name: PRJ\nfoo_unknown: 1\n").unwrap();
 
-    run(tmp.path(), &["config", "init", "--project=PRJ", "--force"]);
+    silent_in(tmp.path()).succeeds(&["config", "init", "--project=PRJ", "--force"]);
     let written = std::fs::read_to_string(&config_path).unwrap();
     assert!(!written.contains("old comment") && !written.contains("foo_unknown"), "--force writes a fresh config:\n{written}");
 }
@@ -97,7 +90,7 @@ fn config_init_force_overwrites_the_global_config() {
     let config_path = tasks_dir.join("config.yml");
     std::fs::write(&config_path, "# old comment: port 9000 (owner)\ndefault:\n  priority: Low\nfoo_unknown: 1\n").unwrap();
 
-    run(tmp.path(), &["config", "init", "--global", "--force"]);
+    silent_in(tmp.path()).succeeds(&["config", "init", "--global", "--force"]);
     let written = std::fs::read_to_string(&config_path).unwrap();
     assert!(!written.contains("old comment") && !written.contains("foo_unknown"), "--force writes a fresh config:\n{written}");
 }

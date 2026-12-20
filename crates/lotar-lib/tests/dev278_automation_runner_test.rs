@@ -5,6 +5,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::{Run, lotar_in};
 
 fn with_rules(rules: &str) -> TestFixtures {
     with_rules_in(TestFixtures::new(), rules)
@@ -16,15 +17,11 @@ fn with_rules_in(fixtures: TestFixtures, rules: &str) -> TestFixtures {
     fixtures
 }
 
-fn lotar(fixtures: &TestFixtures, args: &[&str], stdin: &str) -> std::process::Output {
-    common::lotar_cmd().unwrap().current_dir(fixtures.get_temp_path()).write_stdin(stdin).args(args).output().unwrap()
-}
-
 #[test]
 fn run_commands_keep_off_stdout_and_stdin() {
     let fixtures = with_rules("    - name: chatty\n      on:\n        updated:\n          run: \"echo automation-says-hi; cat > STOLEN\"\n");
-    lotar(&fixtures, &["add", "one"], "");
-    let out = lotar(&fixtures, &["--format", "json", "priority", "AR-1", "High"], "secret input\n");
+    lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&["add", "one"]);
+    let out = lotar_in(fixtures.get_temp_path()).write_stdin("secret input\n").output_of(&["--format", "json", "priority", "AR-1", "High"]);
     assert!(out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
     serde_json::from_str::<serde_json::Value>(stdout.trim()).unwrap_or_else(|e| panic!("stdout must stay JSON ({e}): {stdout}"));
@@ -38,9 +35,9 @@ fn run_commands_time_out() {
     let fixtures = with_rules(
         "    - name: slow\n      on:\n        updated:\n          run:\n            command: sleep\n            args: ['20']\n            timeout: 1s\n",
     );
-    lotar(&fixtures, &["add", "one"], "");
+    lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&["add", "one"]);
     let started = std::time::Instant::now();
-    let out = lotar(&fixtures, &["priority", "AR-1", "High"], "");
+    let out = lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&["priority", "AR-1", "High"]);
     assert!(started.elapsed() < std::time::Duration::from_secs(10));
     assert!(String::from_utf8_lossy(&out.stderr).contains("did not finish within 1s"), "{}", String::from_utf8_lossy(&out.stderr));
     // The owner sees it on the ticket, not only in a server log (DEV-808).
@@ -62,8 +59,8 @@ fn run_timeout_stops_nested_process_groups() {
             "    - name: nested\n      on:\n        updated:\n          run:\n            command: sh\n            args: ['-c', {script:?}]\n            timeout: 1s\n"
         ),
     );
-    lotar(&fixtures, &["add", "one"], "");
-    let out = lotar(&fixtures, &["priority", "AR-1", "High"], "");
+    lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&["add", "one"]);
+    let out = lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&["priority", "AR-1", "High"]);
     assert!(String::from_utf8_lossy(&out.stderr).contains("did not finish within 1s"), "{}", String::from_utf8_lossy(&out.stderr));
     let pid = std::fs::read_to_string(&pid_file).unwrap();
     assert!(stops_running(pid.trim()), "{} in the nested process group is still running", pid.trim());
@@ -90,8 +87,8 @@ fn a_failing_rule_does_not_stop_later_rules() {
     let fixtures = with_rules(
         "    - name: broken\n      on:\n        updated:\n          run: \"exit 3\"\n    - name: second\n      on:\n        updated:\n          comment: second rule ran\n",
     );
-    lotar(&fixtures, &["add", "one"], "");
-    let out = lotar(&fixtures, &["priority", "AR-1", "High"], "");
+    lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&["add", "one"]);
+    let out = lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&["priority", "AR-1", "High"]);
     assert!(String::from_utf8_lossy(&out.stderr).contains("Automation rule 'broken' failed"));
     let task = std::fs::read_to_string(fixtures.tasks_root.join("AR").join("1.yml")).unwrap();
     assert!(task.contains("second rule ran"), "{task}");
@@ -100,9 +97,9 @@ fn a_failing_rule_does_not_stop_later_rules() {
 #[test]
 fn cooldowns_hold_across_processes() {
     let fixtures = with_rules("    - name: Nag\n      cooldown: 1d\n      on:\n        manual:\n          comment: Daily nag\n");
-    lotar(&fixtures, &["add", "one"], "");
+    lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&["add", "one"]);
     for _ in 0..2 {
-        let out = lotar(&fixtures, &["automation", "run", "Nag"], "");
+        let out = lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&["automation", "run", "Nag"]);
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     }
     let task = std::fs::read_to_string(fixtures.tasks_root.join("AR").join("1.yml")).unwrap();
@@ -123,7 +120,7 @@ fn lotar_quick_locks(fixtures: &TestFixtures, args: &[&str]) -> std::process::Ou
 #[test]
 fn a_run_that_meets_a_busy_lock_runs_again_and_succeeds() {
     let fixtures = with_rules(&BUSY_ONCE.replace("{fails}", "1"));
-    lotar(&fixtures, &["add", "one"], "");
+    lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&["add", "one"]);
     std::fs::remove_file(fixtures.get_temp_path().join("tries")).ok();
     let out = lotar_quick_locks(&fixtures, &["priority", "AR-1", "High"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
@@ -138,7 +135,7 @@ fn a_run_that_meets_a_busy_lock_runs_again_and_succeeds() {
 #[test]
 fn a_run_the_busy_lock_keeps_failing_says_so_on_the_ticket() {
     let fixtures = with_rules(&BUSY_ONCE.replace("{fails}", "99"));
-    lotar(&fixtures, &["add", "one"], "");
+    lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&["add", "one"]);
     std::fs::remove_file(fixtures.get_temp_path().join("tries")).ok();
     lotar_quick_locks(&fixtures, &["priority", "AR-1", "High"]);
     let tries = std::fs::read_to_string(fixtures.get_temp_path().join("tries")).unwrap();
@@ -154,7 +151,7 @@ fn a_run_commands_writes_wait_longer_for_a_busy_lock() {
     let fixtures = with_rules(
         "    - name: wait\n      on:\n        updated:\n          run:\n            command: sh\n            args: ['-c', 'echo \"$LOTAR_STORAGE_LOCK_WAIT_MS\" > wait']\n",
     );
-    lotar(&fixtures, &["add", "one"], "");
+    lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&["add", "one"]);
     let out = common::lotar_cmd()
         .unwrap()
         .current_dir(fixtures.get_temp_path())

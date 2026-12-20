@@ -3,9 +3,12 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
-use crate::common;
-fn run(root: &Path, args: &[&str]) -> Output {
-    common::lotar_cmd().unwrap().current_dir(root).env("LOTAR_TEST_MODE", "1").env_remove("LOTAR_TASKS_DIR").args(args).output().unwrap()
+use crate::common::cli::{Run, lotar_in};
+
+fn lotar(root: &Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(root);
+    cmd.env("LOTAR_TEST_MODE", "1").env_remove("LOTAR_TASKS_DIR");
+    cmd
 }
 
 fn snapshot(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
@@ -31,7 +34,7 @@ fn json(output: &Output) -> Value {
 }
 
 fn create(root: &Path, title: &str) -> String {
-    let output = run(root, &["--project", "CLI", "task", "add", title]);
+    let output = lotar(root).output_of(&["--project", "CLI", "task", "add", title]);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     String::from_utf8_lossy(&output.stdout)
         .lines()
@@ -44,22 +47,40 @@ fn dev151_cli_graph_projection_flags_are_optional_and_strict() {
     let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let workspace = tempfile::tempdir_in(sandbox.path()).unwrap();
     let id = create(workspace.path(), "Isolated");
-    let graph =
-        run(workspace.path(), &["--format", "json", "task", "relationships", "graph", "--relationship-kind", "dependency", "--include-isolated", "false"]);
+    let graph = lotar(workspace.path()).output_of(&[
+        "--format",
+        "json",
+        "task",
+        "relationships",
+        "graph",
+        "--relationship-kind",
+        "dependency",
+        "--include-isolated",
+        "false",
+    ]);
     assert!(graph.status.success(), "{}", String::from_utf8_lossy(&graph.stderr));
     assert!(json(&graph)["nodes"].as_array().unwrap().is_empty());
-    let focused = run(
-        workspace.path(),
-        &["--format", "json", "task", "relationships", "graph", "--relationship-kind", "dependency", "--include-isolated", "false", "--root", &id],
-    );
+    let focused = lotar(workspace.path()).output_of(&[
+        "--format",
+        "json",
+        "task",
+        "relationships",
+        "graph",
+        "--relationship-kind",
+        "dependency",
+        "--include-isolated",
+        "false",
+        "--root",
+        &id,
+    ]);
     assert!(focused.status.success());
     assert_eq!(json(&focused)["nodes"].as_array().unwrap().len(), 1);
-    let legacy = run(workspace.path(), &["--format", "json", "task", "relationships", "graph"]);
+    let legacy = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", "graph"]);
     assert!(legacy.status.success());
     assert_eq!(json(&legacy)["nodes"].as_array().unwrap().len(), 1);
-    let bad = run(workspace.path(), &["task", "relationships", "graph", "--relationship-kind", "blocks"]);
+    let bad = lotar(workspace.path()).output_of(&["task", "relationships", "graph", "--relationship-kind", "blocks"]);
     assert!(!bad.status.success());
-    let bad_id = run(workspace.path(), &["task", "relationships", "repair", "--issue-id", "unknown"]);
+    let bad_id = lotar(workspace.path()).output_of(&["task", "relationships", "repair", "--issue-id", "unknown"]);
     assert!(!bad_id.status.success());
     assert!(String::from_utf8_lossy(&bad_id.stderr).contains("Unknown"));
 }
@@ -69,7 +90,7 @@ fn explicit_missing_tasks_directory_is_not_created_by_check() {
     let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let workspace = tempfile::tempdir_in(sandbox.path()).unwrap();
     let missing = workspace.path().join("absent");
-    let output = run(workspace.path(), &["--tasks-dir", missing.to_str().unwrap(), "task", "relationships", "check"]);
+    let output = lotar(workspace.path()).output_of(&["--tasks-dir", missing.to_str().unwrap(), "task", "relationships", "check"]);
     assert!(!output.status.success());
     assert!(!missing.exists());
 }
@@ -78,16 +99,16 @@ fn explicit_missing_tasks_directory_is_not_created_by_check() {
 fn check_is_read_only_and_fails_closed_for_missing_and_corrupt_data() {
     let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let workspace = tempfile::tempdir_in(sandbox.path()).unwrap();
-    let missing = run(workspace.path(), &["task", "relationships", "check"]);
+    let missing = lotar(workspace.path()).output_of(&["task", "relationships", "check"]);
     assert!(!missing.status.success());
     assert!(snapshot(workspace.path()).is_empty());
     let id = create(workspace.path(), "Check fixture");
     let before = snapshot(workspace.path());
-    let clean = run(workspace.path(), &["--format", "json", "task", "relationships", "check"]);
+    let clean = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", "check"]);
     assert!(clean.status.success(), "{}", String::from_utf8_lossy(&clean.stderr));
     assert_eq!(json(&clean)["complete"], true);
     assert_eq!(snapshot(workspace.path()), before);
-    let missing_root = run(workspace.path(), &["--format", "json", "task", "relationships", "graph", "--root", "CLI-999999"]);
+    let missing_root = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", "graph", "--root", "CLI-999999"]);
     assert!(!missing_root.status.success());
     assert_eq!(snapshot(workspace.path()), before);
 
@@ -97,7 +118,7 @@ fn check_is_read_only_and_fails_closed_for_missing_and_corrupt_data() {
     storage.edit(&id, &task).unwrap();
     drop(storage);
     let before = snapshot(workspace.path());
-    let blocking = run(workspace.path(), &["--format", "json", "task", "relationships", "check"]);
+    let blocking = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", "check"]);
     assert!(!blocking.status.success());
     let report = json(&blocking);
     assert_eq!(report["complete"], true);
@@ -107,7 +128,7 @@ fn check_is_read_only_and_fails_closed_for_missing_and_corrupt_data() {
     let path = workspace.path().join(".tasks/CLI").join(format!("{}.yml", id.rsplit('-').next().unwrap()));
     std::fs::write(path, "title: [broken").unwrap();
     let before = snapshot(workspace.path());
-    let failing = run(workspace.path(), &["--format", "json", "task", "relationships", "check"]);
+    let failing = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", "check"]);
     assert!(!failing.status.success());
     let report = json(&failing);
     assert_eq!(report["complete"], false);
@@ -123,24 +144,24 @@ fn links_of_soft_deleted_tasks_are_warnings_and_survive_restore() {
     let workspace = tempfile::tempdir_in(sandbox.path()).unwrap();
     let kept = create(workspace.path(), "Kept");
     let gone = create(workspace.path(), "Deleted");
-    let added = run(workspace.path(), &["task", "relationships", "add", &kept, &gone, "--kind", "related"]);
+    let added = lotar(workspace.path()).output_of(&["task", "relationships", "add", &kept, &gone, "--kind", "related"]);
     assert!(added.status.success(), "{}", String::from_utf8_lossy(&added.stderr));
-    let deleted = run(workspace.path(), &["task", "delete", &gone, "--yes"]);
+    let deleted = lotar(workspace.path()).output_of(&["task", "delete", &gone, "--yes"]);
     assert!(deleted.status.success(), "{}", String::from_utf8_lossy(&deleted.stderr));
 
-    let check = run(workspace.path(), &["--format", "json", "task", "relationships", "check"]);
+    let check = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", "check"]);
     let report = json(&check);
     assert!(check.status.success(), "{report}");
     let issues = report["issues"].as_array().unwrap();
     assert!(issues.iter().any(|issue| issue["code"] == "deleted"), "{report}");
     assert!(issues.iter().all(|issue| issue["severity"] == "warning"), "{report}");
 
-    let restored = run(workspace.path(), &["task", "restore", &gone]);
+    let restored = lotar(workspace.path()).output_of(&["task", "restore", &gone]);
     assert!(restored.status.success(), "{}", String::from_utf8_lossy(&restored.stderr));
-    let check = run(workspace.path(), &["--format", "json", "task", "relationships", "check"]);
+    let check = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", "check"]);
     assert!(check.status.success());
     assert!(json(&check)["issues"].as_array().unwrap().is_empty());
-    let listed = json(&run(workspace.path(), &["--format", "json", "task", "relationships", &gone]));
+    let listed = json(&lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", &gone]));
     assert_eq!(listed["relationships"]["related"], serde_json::json!([kept]));
 }
 
@@ -158,7 +179,7 @@ fn repair_preview_revision_guard_and_relationship_field_conversion() {
     drop(storage);
 
     let before = snapshot(workspace.path());
-    let preview = run(workspace.path(), &["--format", "json", "task", "relationships", "repair"]);
+    let preview = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", "repair"]);
     assert!(preview.status.success(), "{}", String::from_utf8_lossy(&preview.stderr));
     let report = json(&preview);
     assert_eq!(report["applied"], false);
@@ -166,35 +187,35 @@ fn repair_preview_revision_guard_and_relationship_field_conversion() {
     assert_eq!(snapshot(workspace.path()), before);
     create(workspace.path(), "Invalidate preview");
     let before = snapshot(workspace.path());
-    let stale = run(workspace.path(), &["task", "relationships", "repair", "--apply", "--expected-revision", revision]);
+    let stale = lotar(workspace.path()).output_of(&["task", "relationships", "repair", "--apply", "--expected-revision", revision]);
     assert!(!stale.status.success());
     assert_eq!(snapshot(workspace.path()), before);
-    let preview = run(workspace.path(), &["--format", "json", "task", "relationships", "repair", "--dry-run"]);
+    let preview = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", "repair", "--dry-run"]);
     assert!(preview.status.success());
     let fresh = json(&preview);
     let revision = fresh["revision"].as_str().unwrap();
     assert_ne!(revision, report["revision"].as_str().unwrap());
     assert_eq!(snapshot(workspace.path()), before);
-    let applied = run(workspace.path(), &["--format", "json", "task", "relationships", "repair", "--apply", "--expected-revision", revision]);
+    let applied = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", "repair", "--apply", "--expected-revision", revision]);
     assert!(applied.status.success(), "{}", String::from_utf8_lossy(&applied.stderr));
     assert_eq!(json(&applied)["applied"], true);
 
-    let legacy = run(workspace.path(), &["--format", "json", "task", "relationships", &target, "--kind", "depends-on"]);
+    let legacy = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", &target, "--kind", "depends-on"]);
     assert!(legacy.status.success());
     let listed = json(&legacy);
     assert_eq!(listed["status"], "success");
     assert_eq!(listed["relationships"]["depends_on"], serde_json::json!([source]));
     assert_eq!(listed["filters"]["kinds"], serde_json::json!(["depends-on"]));
 
-    let moved = run(workspace.path(), &["task", "relationships", "move", &source, &target, "--from", "blocks", "--to", "related"]);
+    let moved = lotar(workspace.path()).output_of(&["task", "relationships", "move", &source, &target, "--from", "blocks", "--to", "related"]);
     assert!(moved.status.success(), "{}", String::from_utf8_lossy(&moved.stderr));
     let before = snapshot(workspace.path());
-    let graph = run(workspace.path(), &["--format", "json", "task", "relationships", "graph", "--root", &source]);
+    let graph = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", "graph", "--root", &source]);
     assert!(graph.status.success(), "{}", String::from_utf8_lossy(&graph.stderr));
     let graph = json(&graph);
     assert_eq!(graph["edges"].as_array().unwrap().len(), 1);
     assert_eq!(graph["edges"][0]["kind"], "related");
-    let bounded = run(workspace.path(), &["--format", "json", "task", "relationships", "graph", "--root", &source, "--max-nodes", "1"]);
+    let bounded = lotar(workspace.path()).output_of(&["--format", "json", "task", "relationships", "graph", "--root", &source, "--max-nodes", "1"]);
     assert!(!bounded.status.success());
     assert_eq!(json(&bounded)["truncated"], true);
     assert_eq!(snapshot(workspace.path()), before);
@@ -209,7 +230,7 @@ fn readonly_relationship_commands_refuse_pending_recovery_without_writes() {
     std::fs::write(journal, "invalid journal must remain untouched").unwrap();
     let before = snapshot(workspace.path());
     for command in ["check", "graph", "repair"] {
-        let output = run(workspace.path(), &["task", "relationships", command]);
+        let output = lotar(workspace.path()).output_of(&["task", "relationships", command]);
         assert!(!output.status.success(), "{command}");
         assert_eq!(snapshot(workspace.path()), before, "{command} wrote files");
     }
@@ -224,20 +245,20 @@ fn numeric_mutations_preserve_reciprocals_and_guard_occupied_parent() {
     let second = create(workspace.path(), "Second parent");
     let first_number = first.rsplit('-').next().unwrap();
     let child_number = child.rsplit('-').next().unwrap();
-    let added = run(workspace.path(), &["--project", "CLI", "task", "relationships", "add", child_number, first_number, "--kind", "parent"]);
+    let added = lotar(workspace.path()).output_of(&["--project", "CLI", "task", "relationships", "add", child_number, first_number, "--kind", "parent"]);
     assert!(added.status.success(), "{}", String::from_utf8_lossy(&added.stderr));
     let before = snapshot(workspace.path());
-    let unguarded = run(workspace.path(), &["task", "relationships", "add", &child, &second, "--kind", "parent"]);
+    let unguarded = lotar(workspace.path()).output_of(&["task", "relationships", "add", &child, &second, "--kind", "parent"]);
     assert!(!unguarded.status.success());
     assert_eq!(snapshot(workspace.path()), before);
-    let guarded = run(workspace.path(), &["task", "relationships", "add", &child, &second, "--kind", "parent", "--expected-current", &first]);
+    let guarded = lotar(workspace.path()).output_of(&["task", "relationships", "add", &child, &second, "--kind", "parent", "--expected-current", &first]);
     assert!(guarded.status.success(), "{}", String::from_utf8_lossy(&guarded.stderr));
     let storage = lotar::Storage::try_open(&workspace.path().join(".tasks")).unwrap();
     assert!(storage.get(&first, "CLI").unwrap().relationships.children.is_empty());
     assert_eq!(storage.get(&second, "CLI").unwrap().relationships.children, vec![child.clone()]);
     assert_eq!(storage.get(&child, "CLI").unwrap().relationships.parent, Some(second.clone()));
     drop(storage);
-    let removed = run(workspace.path(), &["task", "relationships", "remove", &child, &second, "--kind", "parent"]);
+    let removed = lotar(workspace.path()).output_of(&["task", "relationships", "remove", &child, &second, "--kind", "parent"]);
     assert!(removed.status.success(), "{}", String::from_utf8_lossy(&removed.stderr));
     let storage = lotar::Storage::try_open(&workspace.path().join(".tasks")).unwrap();
     assert!(storage.get(&second, "CLI").unwrap().relationships.children.is_empty());
@@ -250,13 +271,13 @@ fn move_depends_on_to_blocks_reverses_both_assertions() {
     let workspace = tempfile::tempdir_in(sandbox.path()).unwrap();
     let source = create(workspace.path(), "Focused source");
     let target = create(workspace.path(), "Linked target");
-    let added = run(workspace.path(), &["task", "relationships", "add", &source, &target, "--kind", "depends-on"]);
+    let added = lotar(workspace.path()).output_of(&["task", "relationships", "add", &source, &target, "--kind", "depends-on"]);
     assert!(added.status.success(), "{}", String::from_utf8_lossy(&added.stderr));
     let storage = lotar::Storage::try_open(&workspace.path().join(".tasks")).unwrap();
     assert_eq!(storage.get(&source, "CLI").unwrap().relationships.depends_on, vec![target.clone()]);
     assert_eq!(storage.get(&target, "CLI").unwrap().relationships.blocks, vec![source.clone()]);
     drop(storage);
-    let moved = run(workspace.path(), &["task", "relationships", "move", &source, &target, "--from", "depends-on", "--to", "blocks"]);
+    let moved = lotar(workspace.path()).output_of(&["task", "relationships", "move", &source, &target, "--from", "depends-on", "--to", "blocks"]);
     assert!(moved.status.success(), "{}", String::from_utf8_lossy(&moved.stderr));
     let storage = lotar::Storage::try_open(&workspace.path().join(".tasks")).unwrap();
     let source_task = storage.get(&source, "CLI").unwrap();
@@ -285,7 +306,7 @@ fn nested_relationship_parser_enforces_safe_command_shapes() {
         vec!["task", "relationships", "move", "DEV-1", "DEV-2", "--to", "related"],
         vec!["task", "relationships", "graph", "--max-nodes", "0"],
     ] {
-        let output = run(workspace.path(), &args);
+        let output = lotar(workspace.path()).output_of(&args);
         assert!(!output.status.success(), "args={args:?}");
     }
     for command in ["check", "repair", "graph", "add", "remove", "move"] {

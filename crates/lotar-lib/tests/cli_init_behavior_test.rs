@@ -1,25 +1,9 @@
 use std::path::Path;
-use std::process::Output;
 
 use tempfile::TempDir;
 
 use crate::common;
-fn run(args: &[&str], dir: &Path) -> Output {
-    let mut cmd = common::lotar_cmd().expect("lotar cmd");
-    cmd.current_dir(dir).env("LOTAR_TEST_SILENT", "1").args(args).output().expect("run lotar")
-}
-
-fn run_ok(args: &[&str], dir: &Path) -> String {
-    let out = run(args, dir);
-    assert!(
-        out.status.success(),
-        "lotar {:?} failed.\nstdout: {}\nstderr: {}",
-        args,
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8_lossy(&out.stdout).to_string()
-}
+use crate::common::cli::{Run, silent_in};
 
 fn yaml(p: &Path) -> serde_yaml_ng::Value {
     serde_yaml_ng::from_str(&read(p)).unwrap_or_else(|e| panic!("parse {}: {}", p.display(), e))
@@ -45,7 +29,7 @@ fn init_rejects_unsafe_prefixes_even_with_force_and_absent_root() {
                 if force {
                     args.push("--force");
                 }
-                assert!(!run(&args, tmp.path()).status.success());
+                assert!(!silent_in(tmp.path()).output_of(&args).status.success());
                 assert_eq!(read(&outside.join("config.yml")), "untouched");
                 assert!(!tmp.path().join(".tasks/config.yml").exists());
             }
@@ -70,7 +54,7 @@ fn init_rejects_symlink_destinations_without_changing_outside_files() {
             if force {
                 args.push("--force");
             }
-            assert!(!run(&args, tmp.path()).status.success());
+            assert!(!silent_in(tmp.path()).output_of(&args).status.success());
             assert_eq!(read(&outside_config), "untouched");
         }
     }
@@ -87,7 +71,7 @@ fn init_does_not_replace_malformed_global_config() {
         if global {
             args.push("--global");
         }
-        assert!(!run(&args, tmp.path()).status.success());
+        assert!(!silent_in(tmp.path()).output_of(&args).status.success());
         assert_eq!(read(&path), "default: [broken");
     }
 }
@@ -118,7 +102,7 @@ fn init_rejects_structurally_invalid_global_before_any_project_write() {
                 if force {
                     args.push("--force");
                 }
-                assert!(!run(&args, tmp.path()).status.success(), "accepted invalid config: {yaml}");
+                assert!(!silent_in(tmp.path()).output_of(&args).status.success(), "accepted invalid config: {yaml}");
                 assert_eq!(read(&path), yaml);
                 assert!(!root.join("EX").exists(), "created project before validating global config");
             }
@@ -133,10 +117,10 @@ fn validate_after_init_succeeds() {
     // collided with itself. It should now succeed.
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=App"], tmp.path());
-    let stdout = run_ok(&["config", "validate", "--project=APP"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=App"]);
+    let stdout = silent_in(tmp.path()).stdout_ok(&["config", "validate", "--project=APP"]);
     assert!(stdout.contains("All configurations are valid"), "validate output should say valid:\n{}", stdout);
-    let stdout = run_ok(&["config", "validate", "--global"], tmp.path());
+    let stdout = silent_in(tmp.path()).stdout_ok(&["config", "validate", "--global"]);
     assert!(stdout.contains("All configurations are valid"), "global validate should pass:\n{}", stdout);
 }
 
@@ -146,10 +130,10 @@ fn rerun_with_force_overwrites_project() {
     // can be reinitialized in place (e.g. to switch workflow presets).
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=App"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=App"]);
     let before = read(&tmp.path().join(".tasks/APP/config.yml"));
     assert!(!before.contains("Verify"), "default workflow should not contain Verify state");
-    run_ok(&["init", "--yes", "--project=App", "--workflow=agile", "--force"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=App", "--workflow=agile", "--force"]);
     let after = read(&tmp.path().join(".tasks/APP/config.yml"));
     assert!(after.contains("Verify"), "agile workflow should overwrite states:\n{}", after);
 }
@@ -158,7 +142,7 @@ fn rerun_with_force_overwrites_project() {
 fn bare_init_writes_global_and_minimal_project() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=MyApp"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=MyApp"]);
 
     let global = tmp.path().join(".tasks/config.yml");
     let proj = tmp.path().join(".tasks/MYAP/config.yml");
@@ -180,7 +164,7 @@ fn init_never_writes_placeholder_literal() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
     // No --project: uses detected folder name.
-    run_ok(&["init", "--yes"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes"]);
     for entry in walkdir(&tmp.path().join(".tasks")) {
         if entry.extension().and_then(|s| s.to_str()) == Some("yml") {
             let text = read(&entry);
@@ -193,7 +177,7 @@ fn init_never_writes_placeholder_literal() {
 fn workflow_agile_writes_expected_states() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=App", "--workflow=agile"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=App", "--workflow=agile"]);
     let cfg = read(&tmp.path().join(".tasks/APP/config.yml"));
     for s in ["Todo", "InProgress", "Verify", "Done"] {
         assert!(cfg.contains(s), "agile states should include {}:\n{}", s, cfg);
@@ -204,7 +188,7 @@ fn workflow_agile_writes_expected_states() {
 fn with_automation_scaffold_writes_file() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=App", "--with=automation"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=App", "--with=automation"]);
     let path = tmp.path().join(".tasks/APP/automation.yml");
     assert!(path.exists(), "automation.yml should be written");
     let text = read(&path);
@@ -215,7 +199,7 @@ fn with_automation_scaffold_writes_file() {
 fn with_agents_pipeline_scaffold_merges_profiles_into_config() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=App", "--with=agents:pipeline"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=App", "--with=agents:pipeline"]);
     assert!(!tmp.path().join(".tasks/APP/agents.yml").exists(), "agent profiles belong in config.yml; nothing reads agents.yml");
     let config = yaml(&tmp.path().join(".tasks/APP/config.yml"));
     for agent in ["implement", "test", "merge"] {
@@ -227,7 +211,7 @@ fn with_agents_pipeline_scaffold_merges_profiles_into_config() {
 fn with_agents_example_appends_a_commented_profile() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=App", "--with=agents"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=App", "--with=agents"]);
     let text = read(&tmp.path().join(".tasks/APP/config.yml"));
     assert!(text.contains("# agents:"), "{text}");
     let config = yaml(&tmp.path().join(".tasks/APP/config.yml"));
@@ -241,7 +225,7 @@ fn agent_templates_produce_a_project_their_automation_can_drive() {
         let tmp = TempDir::new().unwrap();
         let project = format!("--project={prefix}");
         let template_arg = format!("--workflow={template}");
-        run_ok(&["init", "--yes", &project, &template_arg], tmp.path());
+        silent_in(tmp.path()).stdout_ok(&["init", "--yes", &project, &template_arg]);
 
         let project_dir = tmp.path().join(".tasks").join(prefix);
         assert!(!project_dir.join("agents.yml").exists());
@@ -256,7 +240,8 @@ fn agent_templates_produce_a_project_their_automation_can_drive() {
             assert!(states.iter().any(|s| s == state), "{template}: {states:?}");
         }
         // HelpNeeded is listed last, so without an explicit list it would be inferred as done.
-        let shown: serde_json::Value = serde_json::from_str(&run_ok(&["--format", "json", "config", "show", &project], tmp.path())).expect("config show json");
+        let shown: serde_json::Value =
+            serde_json::from_str(&silent_in(tmp.path()).stdout_ok(&["--format", "json", "config", "show", &project])).expect("config show json");
         assert_eq!(shown["config"]["issue_done_states"], serde_json::json!(["Done"]), "{template}: only Done may count as done");
         assert_eq!(config["agent"]["worktree"]["enabled"].as_bool(), Some(true), "{template}: worktrees must be on for the merge phase:\n{config:?}");
         let agents: Vec<String> = config["agents"]
@@ -302,13 +287,13 @@ fn agent_templates_produce_a_project_their_automation_can_drive() {
 fn agent_team_template_validates_and_names_only_its_own_statuses_and_agents() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=TEAM", "--workflow=agent-team"], tmp.path());
-    let validated = run_ok(&["config", "validate", "--project=TEAM"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=TEAM", "--workflow=agent-team"]);
+    let validated = silent_in(tmp.path()).stdout_ok(&["config", "validate", "--project=TEAM"]);
     assert!(validated.contains("Automation (TEAM) rules are valid"), "{validated}");
 
     let project_dir = tmp.path().join(".tasks/TEAM");
     let shown: serde_json::Value =
-        serde_json::from_str(&run_ok(&["--format", "json", "config", "show", "--project=TEAM"], tmp.path())).expect("config show json");
+        serde_json::from_str(&silent_in(tmp.path()).stdout_ok(&["--format", "json", "config", "show", "--project=TEAM"])).expect("config show json");
     assert_eq!(shown["config"]["issue_done_states"], serde_json::json!(["Done", "WontDo"]));
     let config = yaml(&project_dir.join("config.yml"));
     assert_eq!(config["agent"]["worktree"]["enabled"].as_bool(), Some(true));
@@ -347,8 +332,8 @@ fn agent_team_template_validates_and_names_only_its_own_statuses_and_agents() {
 fn rerun_without_force_errors() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=App"], tmp.path());
-    let out = run(&["init", "--yes", "--project=App"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=App"]);
+    let out = silent_in(tmp.path()).output_of(&["init", "--yes", "--project=App"]);
     assert!(
         !out.status.success(),
         "re-running init without --force should fail.\nstdout: {}\nstderr: {}",
@@ -361,7 +346,7 @@ fn rerun_without_force_errors() {
 fn dry_run_writes_no_files() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=App", "--dry-run"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=App", "--dry-run"]);
     let tasks = tmp.path().join(".tasks");
     if tasks.exists() {
         let has_files = walkdir(&tasks).into_iter().any(|p| p.is_file());
@@ -373,7 +358,7 @@ fn dry_run_writes_no_files() {
 fn override_default_priority_lands_in_config() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=App", "--default-priority=High", "--default-assignee=@me"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=App", "--default-priority=High", "--default-assignee=@me"]);
     let cfg = read(&tmp.path().join(".tasks/APP/config.yml"));
     assert!(cfg.contains("priority: High") || cfg.contains("priority: HIGH"), "expected default.priority set:\n{}", cfg);
     assert!(cfg.contains("'@me'") || cfg.contains("\"@me\"") || cfg.contains("@me"), "expected default.assignee set:\n{}", cfg);
@@ -383,8 +368,8 @@ fn override_default_priority_lands_in_config() {
 fn copy_from_merges_but_replaces_project_name() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=Source", "--default-priority=High"], tmp.path());
-    run_ok(&["init", "--yes", "--project=Target", "--copy-from=SOUR"], tmp.path());
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=Source", "--default-priority=High"]);
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=Target", "--copy-from=SOUR"]);
     let cfg = read(&tmp.path().join(".tasks/TARG/config.yml"));
     assert!(cfg.contains("name: Target"), "target keeps its own name:\n{}", cfg);
     assert!(cfg.contains("High") || cfg.contains("HIGH"), "copied default priority should be present:\n{}", cfg);
@@ -416,7 +401,7 @@ fn init_template_flag_is_removed_with_a_hint() {
     // DEV-1181: `--template` was an alias of `--workflow`.
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    let out = run(&["config", "init", "--template", "agile"], tmp.path());
+    let out = silent_in(tmp.path()).output_of(&["config", "init", "--template", "agile"]);
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("'--template' was removed; write `--workflow`"), "{stderr}");

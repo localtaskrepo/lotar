@@ -1,11 +1,11 @@
 title: 'Refactor 7: the agent config schema, agent REST types and workspace trust move out of lotar-core into lotar-agent'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:26:12.365798+00:00
-modified: 2026-12-20T08:02:09.766364+00:00
+modified: 2026-12-20T08:17:15.678190+00:00
 relationships:
   depends_on:
   - DEV-1205
@@ -89,6 +89,7 @@ comments:
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1205, DEV-1208, DEV-1209, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9647ac0fdd3ad311d528ef50b86eb5dea124dc11b220ac52bb706ba932a68ae7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb58c42161da70b9e7c88788469286721e48e85f1193aa97fe1691d999c6162a
 description: |-
   Step 7 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 3, 5 and 6 (DEV-1205, DEV-1208, DEV-1209); DEV-1183 is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -266,3 +267,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1503"]}'
+- at: 2026-12-20T08:17:14.692628+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T08:17:15.678190+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb58c42161da70b9e7c88788469286721e48e85f1193aa97fe1691d999c6162a

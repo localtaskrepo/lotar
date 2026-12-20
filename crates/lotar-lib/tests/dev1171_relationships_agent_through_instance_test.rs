@@ -5,6 +5,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::queue_lotar;
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -31,18 +32,12 @@ fn workspace() -> Workspace {
 }
 
 fn lotar(ws: &Workspace) -> Command {
-    let mut cmd = Command::new(common::lotar_bin());
-    cmd.current_dir(&ws.root)
-        .env_remove("RUST_TEST_THREADS")
-        .env_remove("LOTAR_TASKS_DIR")
+    let mut cmd = queue_lotar(&ws.root, ws.root.join("queue"));
+    cmd.env_remove("LOTAR_TASKS_DIR")
         .env_remove("LOTAR_WORKSPACE_ROOT")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_AGENT_QUEUE_DIR", ws.root.join("queue"))
         .env_remove("LOTAR_AGENT_JOB_ID")
         .env_remove("LOTAR_TICKET_ID")
-        .env_remove("LOTAR_AUTOMATION_EVENT")
-        .env("LOTAR_DEFAULT_REPORTER", "tester")
-        .env("LOTAR_TEST_SILENT", "1");
+        .env_remove("LOTAR_AUTOMATION_EVENT");
     cmd
 }
 

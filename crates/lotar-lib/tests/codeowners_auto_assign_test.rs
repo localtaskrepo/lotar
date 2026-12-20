@@ -3,26 +3,10 @@ use tempfile::TempDir;
 use crate::common;
 use common::env_mutex::EnvVarGuard;
 
+use crate::common::write_minimal_config;
 use lotar::api_types::TaskCreate;
 use lotar::services::task_service::TaskService;
 use lotar::storage::manager::Storage;
-use lotar::utils::paths;
-
-fn write_minimal_config(tasks_dir: &std::path::Path, extra: &str) {
-    let base = r#"default.project: TEST
-issue.states: [Todo, InProgress, Done]
-issue.types: [Feature, Bug, Chore]
-issue.priorities: [Low, Medium, High]
-"#;
-    let mut content = String::from(base);
-    if !extra.is_empty() {
-        content.push_str(extra);
-        if !extra.ends_with('\n') {
-            content.push('\n');
-        }
-    }
-    std::fs::write(paths::global_config_path(tasks_dir), content).unwrap();
-}
 
 fn init_fake_repo_with_codeowners(repo_root: &std::path::Path, codeowners: &str) {
     // minimal .git dir so find_repo_root detects
@@ -48,7 +32,7 @@ mod git_required {
         init_fake_repo_with_codeowners(repo_root, "* @global\n/src/** @alice\n");
 
         // Enable codeowners-based assignment
-        write_minimal_config(&tasks_dir, "auto.codeowners_assign: true\n");
+        write_minimal_config(&tasks_dir, "TEST", "auto.codeowners_assign: true\n");
 
         let _guard_tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", tasks_dir.to_string_lossy().as_ref());
 
@@ -97,7 +81,7 @@ mod git_required {
         init_fake_repo_with_codeowners(repo_root, "/src/** @alice\n");
 
         // Disable codeowners and set default.reporter so identity fallback is deterministic
-        write_minimal_config(&tasks_dir, "auto.codeowners_assign: false\ndefault.reporter: bob\n");
+        write_minimal_config(&tasks_dir, "TEST", "auto.codeowners_assign: false\ndefault.reporter: bob\n");
 
         let _guard_tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", tasks_dir.to_string_lossy().as_ref());
 
@@ -143,7 +127,7 @@ mod git_required {
         // Provide a catch-all with multiple owners; first should be chosen
         init_fake_repo_with_codeowners(repo_root, "* @alice @bob @carol\n");
 
-        write_minimal_config(&tasks_dir, "auto.codeowners_assign: true\n");
+        write_minimal_config(&tasks_dir, "TEST", "auto.codeowners_assign: true\n");
 
         let _guard_tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", tasks_dir.to_string_lossy().as_ref());
 
@@ -190,7 +174,7 @@ mod git_required {
         init_fake_repo_with_codeowners(repo_root, "/docs/** @docs\n");
 
         // Keep codeowners assign enabled; set default.reporter for deterministic fallback
-        write_minimal_config(&tasks_dir, "auto.codeowners_assign: true\ndefault.reporter: bob\n");
+        write_minimal_config(&tasks_dir, "TEST", "auto.codeowners_assign: true\ndefault.reporter: bob\n");
 
         let _guard_tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", tasks_dir.to_string_lossy().as_ref());
 

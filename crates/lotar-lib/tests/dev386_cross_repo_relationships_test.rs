@@ -1,23 +1,17 @@
 //! DEV-386: a ticket depends on a ticket in another repo's LoTaR, named
 //! `repo:ID` through the `repos` setting.
 use crate::common;
+use common::cli::{Run, lotar_in};
 use lotar::services::relationships;
 use lotar::storage::manager::Storage;
 use serde_json::Value;
 use std::path::Path;
 use std::process::Output;
 
-fn run(tasks: &Path, args: &[&str]) -> Output {
-    common::lotar_cmd()
-        .unwrap()
-        .current_dir(tasks.parent().unwrap())
-        .env("LOTAR_TEST_MODE", "1")
-        .env_remove("LOTAR_TASKS_DIR")
-        .arg("--tasks-dir")
-        .arg(tasks)
-        .args(args)
-        .output()
-        .unwrap()
+fn lotar_at(tasks: &Path) -> assert_cmd::Command {
+    let mut cmd = lotar_in(tasks.parent().unwrap());
+    cmd.env("LOTAR_TEST_MODE", "1").env_remove("LOTAR_TASKS_DIR").arg("--tasks-dir").arg(tasks);
+    cmd
 }
 
 fn ok(output: Output) -> String {
@@ -39,8 +33,8 @@ fn repos(sandbox: &Path) -> (std::path::PathBuf, std::path::PathBuf) {
     std::fs::create_dir_all(&standards).unwrap();
     std::fs::write(lotar.join("config.yml"), "default:\n  project: DEV\nserver:\n  public_url: https://lotar.example\n").unwrap();
     std::fs::write(standards.join("config.yml"), "default:\n  project: STD\nrepos:\n  lotar: ../lotar\n  gone: ../missing\n").unwrap();
-    ok(run(&lotar, &["add", "Release v1.0.0"]));
-    ok(run(&standards, &["add", "Use the release"]));
+    ok(lotar_at(&lotar).output_of(&["add", "Release v1.0.0"]));
+    ok(lotar_at(&standards).output_of(&["add", "Use the release"]));
     (lotar, standards)
 }
 
@@ -54,25 +48,25 @@ fn a_ticket_depends_on_a_ticket_in_another_repo_and_is_unblocked_when_it_closes(
     let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let (lotar, standards) = repos(sandbox.path());
 
-    ok(run(&standards, &["task", "relationships", "add", "STD-1", "lotar:DEV-01", "--kind", "depends-on"]));
+    ok(lotar_at(&standards).output_of(&["task", "relationships", "add", "STD-1", "lotar:DEV-01", "--kind", "depends-on"]));
     let stored = std::fs::read_to_string(standards.join("STD/1.yml")).unwrap();
     assert!(stored.contains("- lotar:DEV-1"), "{stored}");
     // The other repo is never written.
     assert!(!std::fs::read_to_string(lotar.join("DEV/1.yml")).unwrap().contains("blocks"));
 
-    let shown = ok(run(&standards, &["task", "relationships", "STD-1"]));
+    let shown = ok(lotar_at(&standards).output_of(&["task", "relationships", "STD-1"]));
     assert!(shown.contains("lotar:DEV-1 [Todo] Release v1.0.0 https://lotar.example/task/DEV-1"), "{shown}");
-    assert!(ok(run(&standards, &["show", "STD-1"])).contains("Depends on: lotar:DEV-1 [Todo] Release v1.0.0 https://lotar.example/task/DEV-1"));
-    let json: Value = serde_json::from_str(&ok(run(&standards, &["--format", "json", "task", "relationships", "STD-1"]))).unwrap();
+    assert!(ok(lotar_at(&standards).output_of(&["show", "STD-1"])).contains("Depends on: lotar:DEV-1 [Todo] Release v1.0.0 https://lotar.example/task/DEV-1"));
+    let json: Value = serde_json::from_str(&ok(lotar_at(&standards).output_of(&["--format", "json", "task", "relationships", "STD-1"]))).unwrap();
     assert_eq!(json["cross_repo"]["lotar:DEV-1"]["url"], "https://lotar.example/task/DEV-1");
     assert_eq!(json["cross_repo"]["lotar:DEV-1"]["done"], false);
 
     assert_eq!(blocked(&standards), ["lotar:DEV-1"]);
-    ok(run(&lotar, &["status", "DEV-1", "Done"]));
+    ok(lotar_at(&lotar).output_of(&["status", "DEV-1", "Done"]));
     assert!(blocked(&standards).is_empty());
-    assert!(ok(run(&standards, &["show", "STD-1"])).contains("lotar:DEV-1 [Done]"));
+    assert!(ok(lotar_at(&standards).output_of(&["show", "STD-1"])).contains("lotar:DEV-1 [Done]"));
 
-    ok(run(&standards, &["task", "relationships", "remove", "STD-1", "lotar:DEV-1", "--kind", "depends-on"]));
+    ok(lotar_at(&standards).output_of(&["task", "relationships", "remove", "STD-1", "lotar:DEV-1", "--kind", "depends-on"]));
     assert!(!std::fs::read_to_string(standards.join("STD/1.yml")).unwrap().contains("- lotar:DEV-1"));
 }
 
@@ -83,18 +77,18 @@ fn a_bare_id_of_a_project_in_one_registered_repo_names_the_ticket_there() {
     let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let (lotar, standards) = repos(sandbox.path());
 
-    ok(run(&standards, &["task", "relationships", "add", "--kind", "depends-on", "STD-1", "DEV-1"]));
+    ok(lotar_at(&standards).output_of(&["task", "relationships", "add", "--kind", "depends-on", "STD-1", "DEV-1"]));
     let stored = std::fs::read_to_string(standards.join("STD/1.yml")).unwrap();
     assert!(stored.contains("- lotar:DEV-1"), "{stored}");
     assert_eq!(blocked(&standards), ["lotar:DEV-1"]);
-    ok(run(&lotar, &["status", "DEV-1", "Done"]));
+    ok(lotar_at(&lotar).output_of(&["status", "DEV-1", "Done"]));
     assert!(blocked(&standards).is_empty());
 
-    ok(run(&standards, &["task", "relationships", "remove", "STD-1", "DEV-1", "--kind", "depends-on"]));
+    ok(lotar_at(&standards).output_of(&["task", "relationships", "remove", "STD-1", "DEV-1", "--kind", "depends-on"]));
     assert!(!std::fs::read_to_string(standards.join("STD/1.yml")).unwrap().contains("- lotar:DEV-1"));
 
     // A project in no registered repo stays missing, with the way to name one.
-    let missing = failure(run(&standards, &["task", "relationships", "add", "--kind", "depends-on", "STD-1", "HARN-2"]));
+    let missing = failure(lotar_at(&standards).output_of(&["task", "relationships", "add", "--kind", "depends-on", "STD-1", "HARN-2"]));
     assert!(missing.contains("Relationship task 'HARN-2' is missing") && missing.contains("<repo>:<ID>"), "{missing}");
 }
 
@@ -111,24 +105,24 @@ fn automation_run_fires_unblocked_once_a_prerequisite_in_another_repo_is_done() 
         "automation:\n  rules:\n    - name: Prerequisites done\n      when:\n        status: Blocked\n      on:\n        unblocked:\n          set:\n            status: InProgress\n          comment: \"Waited for ${{unblocked.by}}\"\n",
     )
     .unwrap();
-    ok(run(&standards, &["task", "relationships", "add", "STD-1", "lotar:DEV-1", "--kind", "depends-on"]));
-    ok(run(&standards, &["status", "STD-1", "Blocked"]));
+    ok(lotar_at(&standards).output_of(&["task", "relationships", "add", "STD-1", "lotar:DEV-1", "--kind", "depends-on"]));
+    ok(lotar_at(&standards).output_of(&["status", "STD-1", "Blocked"]));
 
-    let pending = ok(run(&standards, &["automation", "run"]));
+    let pending = ok(lotar_at(&standards).output_of(&["automation", "run"]));
     assert!(pending.contains("against Prerequisites done: none match"), "{pending}");
-    assert!(ok(run(&standards, &["automation", "run", "Prerequisites done"])).contains("none match"));
+    assert!(ok(lotar_at(&standards).output_of(&["automation", "run", "Prerequisites done"])).contains("none match"));
 
-    ok(run(&lotar, &["status", "DEV-1", "Done"]));
-    let dry = ok(run(&standards, &["automation", "run", "--dry-run"]));
+    ok(lotar_at(&lotar).output_of(&["status", "DEV-1", "Done"]));
+    let dry = ok(lotar_at(&standards).output_of(&["automation", "run", "--dry-run"]));
     assert!(dry.contains("Would run 'Prerequisites done' on STD-1"), "{dry}");
-    let ran = ok(run(&standards, &["automation", "run"]));
+    let ran = ok(lotar_at(&standards).output_of(&["automation", "run"]));
     assert!(ran.contains("Ran 'Prerequisites done' on STD-1"), "{ran}");
     let stored = std::fs::read_to_string(standards.join("STD/1.yml")).unwrap();
     assert!(stored.contains("status: InProgress"), "{stored}");
     assert!(stored.contains("Waited for lotar:DEV-1 (Release v1.0.0)"), "{stored}");
 
     // Out of Blocked, the rule's own condition keeps it from firing again.
-    let again = ok(run(&standards, &["automation", "run"]));
+    let again = ok(lotar_at(&standards).output_of(&["automation", "run"]));
     assert!(again.contains("none match"), "{again}");
     assert_eq!(std::fs::read_to_string(standards.join("STD/1.yml")).unwrap().matches("Waited for").count(), 1);
 }
@@ -145,18 +139,18 @@ fn automation_run_fires_unblocked_for_a_done_prerequisite_in_the_same_repo() {
         "automation:\n  rules:\n    - name: Prerequisites done\n      when:\n        status: Blocked\n      on:\n        unblocked:\n          set:\n            status: InProgress\n          comment: \"Waited for ${{unblocked.by}}\"\n",
     )
     .unwrap();
-    ok(run(&standards, &["add", "Prerequisite"]));
+    ok(lotar_at(&standards).output_of(&["add", "Prerequisite"]));
     // STD-2 is done before STD-1 depends on it, so no close fires the event.
-    ok(run(&standards, &["status", "STD-2", "Done"]));
-    ok(run(&standards, &["task", "relationships", "add", "STD-1", "STD-2", "--kind", "depends-on"]));
-    ok(run(&standards, &["status", "STD-1", "Blocked"]));
-    ok(run(&standards, &["add", "No prerequisites"]));
-    ok(run(&standards, &["status", "STD-3", "Blocked"]));
+    ok(lotar_at(&standards).output_of(&["status", "STD-2", "Done"]));
+    ok(lotar_at(&standards).output_of(&["task", "relationships", "add", "STD-1", "STD-2", "--kind", "depends-on"]));
+    ok(lotar_at(&standards).output_of(&["status", "STD-1", "Blocked"]));
+    ok(lotar_at(&standards).output_of(&["add", "No prerequisites"]));
+    ok(lotar_at(&standards).output_of(&["status", "STD-3", "Blocked"]));
     assert!(std::fs::read_to_string(standards.join("STD/1.yml")).unwrap().contains("status: Blocked"));
 
-    let dry = ok(run(&standards, &["automation", "run", "Prerequisites done", "--select", "id:STD-1", "--dry-run"]));
+    let dry = ok(lotar_at(&standards).output_of(&["automation", "run", "Prerequisites done", "--select", "id:STD-1", "--dry-run"]));
     assert!(dry.contains("Would run 'Prerequisites done' on STD-1"), "{dry}");
-    let ran = ok(run(&standards, &["automation", "run"]));
+    let ran = ok(lotar_at(&standards).output_of(&["automation", "run"]));
     assert!(ran.contains("Ran 'Prerequisites done' on STD-1"), "{ran}");
     assert!(!ran.contains("STD-3"), "{ran}");
     let stored = std::fs::read_to_string(standards.join("STD/1.yml")).unwrap();
@@ -170,14 +164,20 @@ fn unresolved_cross_repo_tasks_are_refused_on_write_and_stay_open() {
     let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let (_lotar, standards) = repos(sandbox.path());
 
-    assert!(failure(run(&standards, &["task", "relationships", "add", "STD-1", "nope:DEV-1", "--kind", "depends-on"])).contains("not registered"));
-    assert!(failure(run(&standards, &["task", "relationships", "add", "STD-1", "gone:DEV-1", "--kind", "depends-on"])).contains("no tasks folder"));
-    assert!(failure(run(&standards, &["task", "relationships", "add", "STD-1", "lotar:DEV-9", "--kind", "depends-on"])).contains("does not exist"));
     assert!(
-        failure(run(&standards, &["task", "relationships", "add", "STD-1", "lotar:DEV-1", "--kind", "blocks"]))
+        failure(lotar_at(&standards).output_of(&["task", "relationships", "add", "STD-1", "nope:DEV-1", "--kind", "depends-on"])).contains("not registered")
+    );
+    assert!(
+        failure(lotar_at(&standards).output_of(&["task", "relationships", "add", "STD-1", "gone:DEV-1", "--kind", "depends-on"])).contains("no tasks folder")
+    );
+    assert!(
+        failure(lotar_at(&standards).output_of(&["task", "relationships", "add", "STD-1", "lotar:DEV-9", "--kind", "depends-on"])).contains("does not exist")
+    );
+    assert!(
+        failure(lotar_at(&standards).output_of(&["task", "relationships", "add", "STD-1", "lotar:DEV-1", "--kind", "blocks"]))
             .contains("depends_on, related, parent or children")
     );
-    ok(run(&standards, &["task", "relationships", "add", "STD-1", "lotar:DEV-1", "--kind", "related"]));
+    ok(lotar_at(&standards).output_of(&["task", "relationships", "add", "STD-1", "lotar:DEV-1", "--kind", "related"]));
 
     // Written by hand, or the other repo went away later: unresolved, so
     // the prerequisite stays open and check warns without failing.
@@ -185,13 +185,13 @@ fn unresolved_cross_repo_tasks_are_refused_on_write_and_stay_open() {
     let task = std::fs::read_to_string(&path).unwrap();
     std::fs::write(&path, task.replace("relationships:\n", "relationships:\n  depends_on:\n  - gone:DEV-1\n")).unwrap();
     assert_eq!(blocked(&standards), ["gone:DEV-1"]);
-    let check: Value = serde_json::from_str(&ok(run(&standards, &["--format", "json", "task", "relationships", "check"]))).unwrap();
+    let check: Value = serde_json::from_str(&ok(lotar_at(&standards).output_of(&["--format", "json", "task", "relationships", "check"]))).unwrap();
     let issues = check["issues"].as_array().unwrap();
     assert!(issues.iter().any(|issue| issue["code"] == "external_unresolved" && issue["severity"] == "warning"), "{check}");
     assert_eq!(check["complete"], true);
-    assert!(ok(run(&standards, &["show", "STD-1"])).contains("gone:DEV-1 (unresolved: repo 'gone' has no tasks folder"));
+    assert!(ok(lotar_at(&standards).output_of(&["show", "STD-1"])).contains("gone:DEV-1 (unresolved: repo 'gone' has no tasks folder"));
     // Unrelated edits still work.
-    ok(run(&standards, &["task", "edit", "STD-1", "--tag", "x"]));
+    ok(lotar_at(&standards).output_of(&["task", "edit", "STD-1", "--tag", "x"]));
 }
 
 #[test]

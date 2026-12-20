@@ -8,20 +8,13 @@
 
 use crate::common;
 use common::TestFixtures;
-use std::process::Command;
+use common::cli::{Run, silent_in};
 
-fn run_cli(cwd: &std::path::Path, args: &[&str]) -> (bool, String, String) {
-    let output = Command::new(crate::common::lotar_bin())
-        .current_dir(cwd)
-        .env_remove("LOTAR_TASKS_DIR")
-        .env_remove("LOTAR_PORT")
-        .env_remove("LOTAR_SERVER_PORT")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("LOTAR_TEST_SILENT", "1")
-        .args(args)
-        .output()
-        .expect("run lotar");
-    (output.status.success(), String::from_utf8_lossy(&output.stdout).into_owned(), String::from_utf8_lossy(&output.stderr).into_owned())
+/// `lotar` in `cwd` without an inherited tasks dir or port.
+fn lotar(cwd: &std::path::Path) -> assert_cmd::Command {
+    let mut cmd = silent_in(cwd);
+    cmd.env_remove("LOTAR_TASKS_DIR").env_remove("LOTAR_PORT").env_remove("LOTAR_SERVER_PORT");
+    cmd
 }
 
 fn global_config(fixtures: &TestFixtures) -> String {
@@ -33,7 +26,7 @@ fn explicit_default_port_pin_survives_unrelated_config_set() {
     let fixtures = TestFixtures::new();
     std::fs::write(fixtures.tasks_root.join("config.yml"), "server:\n  port: 8080\ndefault:\n  tags: [alpha]\n").unwrap();
 
-    let (ok, _, stderr) = run_cli(fixtures.temp_dir.path(), &["config", "set", "--global", "default.tags", "beta"]);
+    let (ok, stderr) = lotar(fixtures.temp_dir.path()).text(&["config", "set", "--global", "default.tags", "beta"]);
     assert!(ok, "unrelated set must succeed: {stderr}");
 
     let after = global_config(&fixtures);
@@ -46,7 +39,7 @@ fn explicit_config_set_of_the_default_port_writes_the_key() {
     let fixtures = TestFixtures::new();
     std::fs::write(fixtures.tasks_root.join("config.yml"), "default:\n  tags: [alpha]\n").unwrap();
 
-    let (ok, _, stderr) = run_cli(fixtures.temp_dir.path(), &["config", "set", "server.port", "8080"]);
+    let (ok, stderr) = lotar(fixtures.temp_dir.path()).text(&["config", "set", "server.port", "8080"]);
     assert!(ok, "explicit default-port set must succeed: {stderr}");
 
     let after = global_config(&fixtures);
@@ -58,7 +51,7 @@ fn unrelated_set_on_implicit_config_never_introduces_the_port_key() {
     let fixtures = TestFixtures::new();
     std::fs::write(fixtures.tasks_root.join("config.yml"), "default:\n  tags: [alpha]\n").unwrap();
 
-    let (ok, _, stderr) = run_cli(fixtures.temp_dir.path(), &["config", "set", "--global", "default.tags", "beta"]);
+    let (ok, stderr) = lotar(fixtures.temp_dir.path()).text(&["config", "set", "--global", "default.tags", "beta"]);
     assert!(ok, "unrelated set must succeed: {stderr}");
 
     let after = global_config(&fixtures);
@@ -70,7 +63,7 @@ fn config_override_does_not_persist_the_port() {
     let fixtures = TestFixtures::new();
     std::fs::write(fixtures.tasks_root.join("config.yml"), "default:\n  tags: [alpha]\n").unwrap();
 
-    let (ok, _, stderr) = run_cli(fixtures.temp_dir.path(), &["--config", "server.port=8080", "config", "set", "--global", "default.tags", "beta"]);
+    let (ok, stderr) = lotar(fixtures.temp_dir.path()).text(&["--config", "server.port=8080", "config", "set", "--global", "default.tags", "beta"]);
     assert!(ok, "set with a --config override must succeed: {stderr}");
 
     let after = global_config(&fixtures);
@@ -83,7 +76,7 @@ fn dry_run_leaves_config_bytes_untouched() {
     std::fs::write(fixtures.tasks_root.join("config.yml"), "server:\n  port: 8080\ndefault:\n  tags: [alpha]\n").unwrap();
     let before = global_config(&fixtures);
 
-    let (ok, _, stderr) = run_cli(fixtures.temp_dir.path(), &["config", "set", "--global", "default.tags", "beta", "--dry-run"]);
+    let (ok, stderr) = lotar(fixtures.temp_dir.path()).text(&["config", "set", "--global", "default.tags", "beta", "--dry-run"]);
     assert!(ok, "dry run must succeed: {stderr}");
 
     assert_eq!(global_config(&fixtures), before, "dry-run must preserve the file byte-for-byte, pin included");
@@ -96,16 +89,14 @@ fn config_show_labels_explicit_default_port_as_global_not_default() {
     // Explicit pin: credited to the file tier (truthful — the port is
     // configured and serve will treat it strictly).
     std::fs::write(fixtures.tasks_root.join("config.yml"), "server:\n  port: 8080\n").unwrap();
-    let (ok, stdout, stderr) = run_cli(fixtures.temp_dir.path(), &["config", "show", "--format", "json"]);
-    assert!(ok, "config show must succeed: {stderr}");
+    let stdout = lotar(fixtures.temp_dir.path()).stdout_ok(&["config", "show", "--format", "json"]);
     let payload: serde_json::Value = serde_json::from_str(&stdout).expect("JSON");
     assert_eq!(payload["config"]["server_port"], 8080);
     assert_eq!(payload["sources"]["server.port"], "global", "explicit file pin must be credited to global: {payload}");
 
     // Absent: no source credited (default is filtered), value is default.
     std::fs::write(fixtures.tasks_root.join("config.yml"), "default:\n  tags: [a]\n").unwrap();
-    let (ok, stdout, stderr) = run_cli(fixtures.temp_dir.path(), &["config", "show", "--format", "json"]);
-    assert!(ok, "config show must succeed: {stderr}");
+    let stdout = lotar(fixtures.temp_dir.path()).stdout_ok(&["config", "show", "--format", "json"]);
     let payload: serde_json::Value = serde_json::from_str(&stdout).expect("JSON");
     assert_eq!(payload["config"]["server_port"], 8080);
     assert!(payload["sources"].get("server.port").is_none(), "absent port must not claim a source: {payload}");

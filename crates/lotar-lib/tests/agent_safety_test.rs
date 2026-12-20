@@ -2,6 +2,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::git::git;
 use lotar::api_types::{AgentJobCreateRequest, TaskCreate, TaskUpdate};
 use lotar::services::agent_job_service::AgentJobService;
 use lotar::services::task_service::{TaskService, TaskUpdateContext};
@@ -11,11 +12,6 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
-
-fn git(root: &Path, args: &[&str]) {
-    let output = Command::new("git").args(args).current_dir(root).output().unwrap();
-    assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
-}
 
 /// `git` with the commits it makes dated `date`.
 fn git_at(root: &Path, date: &str, args: &[&str]) {
