@@ -61,6 +61,13 @@ and report without edits, task mutations, or implementation gates.
   that changes runtime behavior also need the relevant behavior checks.
 - REST shape changes require `crates/lotar-core/src/api_types.rs`, `view/api/types.ts`,
   `docs/openapi.json`, and relevant help docs to agree.
+- lotar is a general tool: code and defaults never assume this repo's own setup.
+  Status, type and priority names, members, agent names and project prefixes
+  come from config. A feature that needs a status role (waiting for someone,
+  done, in review) reads the statuses from a config key, as `issue.done_states`
+  does, never from a name such as `HelpNeeded` or `Blocked`, and never by
+  guessing from status names (owner 2026-12-19, DEV-1480). Tests may set such
+  names as sample config.
 - Keep user-owned task YAML backwards-compatible. Only the DEV project under
   `.tasks/` is the tracked development backlog; other projects and `@sprints/`
   are local scenario data. Automated tests use isolated temporary workspaces;
