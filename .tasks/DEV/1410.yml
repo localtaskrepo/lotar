@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-15T18:03:29.610618+00:00
-modified: 2026-12-20T07:02:01.531638+00:00
+modified: 2026-12-20T07:36:48.747340+00:00
 due_date: 2026-12-20
 relationships:
   depends_on:
@@ -80,6 +80,7 @@ relationships:
   - DEV-1206
   - DEV-1208
   - DEV-1212
+  - DEV-182
 comments:
 - date: 2026-12-15T18:04:03.131009+00:00
   author: claude
@@ -583,4 +584,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1212"]}'
+- at: 2026-12-20T07:36:48.747340+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-182"]}'
 fix_provider: claude

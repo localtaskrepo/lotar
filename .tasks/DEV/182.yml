@@ -1,11 +1,10 @@
 title: Sync tickets with GitHub
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: mallox
-assignee: '@merge'
 created: 2026-10-25T02:35:38.565868+00:00
-modified: 2026-12-20T07:21:34.716086+00:00
+modified: 2026-12-20T07:36:55.855868+00:00
 relationships:
   blocks:
   - DEV-1501
@@ -14,6 +13,7 @@ relationships:
   - DEV-1143
   - DEV-1500
   - DEV-1501
+  - DEV-1410
 comments:
 - date: 2026-10-25T18:40:49.423860+00:00
   text: |-
@@ -256,6 +256,40 @@ comments:
       reason: full suite at merge
     next: Merge through automation. Configure push_tags before any live DEV push.
   job: job-20261220T071846.429Z-277
+- date: 2026-12-20T07:35:53.238560+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-182` is in `main`.
+
+    - Rebase onto `main` changed nothing (`e6c77ccced8c`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `e6c77ccced8c`: https://github.com/localtaskrepo/lotar/actions/runs/50596105844
+    - Fast-forwarded `main` to `e6c77ccced8c`
+    - Amended the pending `.tasks` changes into the merged commit: `d766d1152521`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d766d1152
+      what: DEV-182 Sync tickets with GitHub
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50596105844'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50596105844'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50596105844'
+- date: 2026-12-20T07:36:48.604514+00:00
+  author: automation
+  text: DEV-182 is on main (`@localtaskrepo/lotar` at `d766d1152`, `step lotar` at `d766d1152`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: d766d1152521ba5c4f0198c5b0c156e8e5bb16af
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d3518fbd12a0a0a4667f05df918e2fcfd8973c8df8061d013bfe0ea37afb640
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbc664911b7f4f0df402a95abbebf54b7b05243e8c390c05479bccb30334ba0d
@@ -275,10 +309,10 @@ references:
 - attachment: sync-remote-dialog-before-light-1920.66393081a828a7e74ddb6606863eb603.webp
 - attachment: sync-remote-dialog-before-light-390.8e3f24e2a3377644e01a8c7b722eba33.webp
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9f521c9e6d25d6b09c068766a6aac6f5a7d96ebce34792ea87afe363f3d00cc
+releases:
+- 21
 description: We should sync back and forth between github and dev tickets
 tags:
-- review-returned
-- review-returned-twice
 - ui
 history:
 - at: 2026-10-25T23:15:06.065529+00:00
@@ -594,4 +628,43 @@ history:
   - field: tags
     old: review-returned, review-returned-twice, ui, review-passed
     new: review-returned, review-returned-twice, ui
+- at: 2026-12-20T07:35:54.352451+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, ui
+    new: ui, live-pending
+- at: 2026-12-20T07:36:48.249947+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T07:36:48.747911+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T07:36:49.369156+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui, live-closing
+- at: 2026-12-20T07:36:50.148091+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T07:36:55.409848+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T07:36:55.855868+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-closing
+    new: ui
 fix_provider: claude
