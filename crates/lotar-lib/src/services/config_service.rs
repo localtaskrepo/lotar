@@ -1,4 +1,5 @@
 use crate::api_types::ProjectDTO;
+use crate::config::AgentConfigExt;
 use crate::config::manager::ConfigManager;
 use crate::config::source_labels::{
     Layers, build_global_source_labels_with_port, build_project_source_labels_with_port, collapse_label_to_scope, config_source_entries,
@@ -302,14 +303,18 @@ impl ConfigService {
             return Err(LoTaRError::ValidationError("No project given and no default project set".to_string()));
         }
         let resolved = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
-        if resolved.agent_profiles_written.contains_key(name) {
+        if resolved.agent().agent_profiles_written.contains_key(name) {
             return Err(LoTaRError::ValidationError(format!("An agent named '{name}' already exists")));
         }
         let mut agents = match project.as_deref() {
-            None => crate::config::persistence::load_global_config(Some(tasks_dir)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?.agents,
+            None => {
+                crate::config::persistence::load_global_config(Some(tasks_dir)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?.agent().agents.clone()
+            }
             Some(prefix) => crate::config::persistence::load_project_config_from_dir(prefix, tasks_dir)
                 .map_err(|e| LoTaRError::ValidationError(e.to_string()))?
+                .agent()
                 .agents
+                .clone()
                 .unwrap_or_default(),
         };
         let simple = profile.model.is_none() && profile.effort.is_none() && profile.permissions.is_none();
@@ -497,7 +502,7 @@ fn insert_computed_completion_fields(value: &mut serde_json::Value, resolved: &c
     map.insert("task_calendar_day".to_string(), serde_json::json!(completion::local_calendar_day(Timestamp::now())));
     // `agent.models` as jobs resolve it, env overrides applied (DEV-1368).
     if map.contains_key("agent_models") {
-        map.insert("agent_models".to_string(), serde_json::json!(resolved.effective_agent_models()));
+        map.insert("agent_models".to_string(), serde_json::json!(resolved.agent().effective_agent_models()));
     }
 }
 

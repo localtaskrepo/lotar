@@ -1,5 +1,6 @@
 use crate::api_types::TaskDTO;
 use crate::automation::types::{AutomationCommentCondition, AutomationConditionGroup, AutomationFieldCondition, AutomationJobCondition, AutomationRule};
+use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::utils::tags::normalize_tags;
 use crate::utils::time;
@@ -715,9 +716,9 @@ fn matches_assignee_placeholder_str(condition: &AutomationFieldCondition, assign
         _ => return false,
     };
     match raw.to_ascii_lowercase().as_str() {
-        "@agent" => config.agent_profiles.keys().any(|name| assignee.eq_ignore_ascii_case(&format!("@{}", name))),
+        "@agent" => config.agent().agent_profiles.keys().any(|name| assignee.eq_ignore_ascii_case(&format!("@{}", name))),
         "@any" => !assignee.trim().is_empty(),
-        "@user" => !config.agent_profiles.keys().any(|name| assignee.eq_ignore_ascii_case(&format!("@{}", name))),
+        "@user" => !config.agent().agent_profiles.keys().any(|name| assignee.eq_ignore_ascii_case(&format!("@{}", name))),
         _ => assignee.eq_ignore_ascii_case(raw),
     }
 }

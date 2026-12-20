@@ -5,6 +5,7 @@
 //! canonicalizer in [`crate::config::normalization`] then prunes anything that
 //! matches built-in defaults, keeping the written YAML small.
 
+use crate::config::AgentConfigExt;
 use crate::config::types::{ConfigurableField, GlobalConfig, ProjectConfig, StringConfigField};
 use crate::types::{Priority, TaskStatus, TaskType};
 
@@ -90,6 +91,13 @@ pub fn build_global_config(base: Option<GlobalConfig>, workflow: WorkflowPreset,
 /// worktree settings into a project config. Explicit `--states`/`--types`/
 /// `--priorities`/`--tags` flags still win.
 pub fn apply_agent_template_project(cfg: &mut ProjectConfig, template: ProjectConfig, o: &InitOverrides) {
+    let agent = template.agent();
+    if agent.agents.is_some() {
+        cfg.agent_mut().agents.clone_from(&agent.agents);
+    }
+    if agent.agent_worktree.is_some() {
+        cfg.agent_mut().agent_worktree.clone_from(&agent.agent_worktree);
+    }
     if o.states.is_none() && template.issue_states.is_some() {
         cfg.issue_states = template.issue_states;
         cfg.issue_done_states = template.issue_done_states;
@@ -103,16 +111,12 @@ pub fn apply_agent_template_project(cfg: &mut ProjectConfig, template: ProjectCo
     if o.tags.is_none() && template.tags.is_some() {
         cfg.tags = template.tags;
     }
-    if template.agents.is_some() {
-        cfg.agents = template.agents;
-    }
-    if template.agent_worktree.is_some() {
-        cfg.agent_worktree = template.agent_worktree;
-    }
 }
 
 /// Global-config counterpart of [`apply_agent_template_project`].
 pub fn apply_agent_template_global(cfg: &mut GlobalConfig, template: GlobalConfig, o: &InitOverrides) {
+    cfg.agent_mut().agents.clone_from(&template.agent().agents);
+    cfg.agent_mut().agent_worktree.clone_from(&template.agent().agent_worktree);
     if o.states.is_none() {
         cfg.issue_states = template.issue_states;
         cfg.issue_done_states = template.issue_done_states;
@@ -126,8 +130,6 @@ pub fn apply_agent_template_global(cfg: &mut GlobalConfig, template: GlobalConfi
     if o.tags.is_none() {
         cfg.tags = template.tags;
     }
-    cfg.agents = template.agents;
-    cfg.agent_worktree = template.agent_worktree;
 }
 
 fn apply_overrides_project(cfg: &mut ProjectConfig, o: &InitOverrides) {

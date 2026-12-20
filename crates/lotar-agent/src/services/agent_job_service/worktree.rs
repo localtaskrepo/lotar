@@ -1,6 +1,7 @@
 //! Ticket worktrees: preparation, cleanup, removal, waiting commands.
 
 use super::*;
+use crate::config::AgentConfigExt;
 
 /// The running `lotar` executable, when this process is one (not a test
 /// harness or another host embedding the library).
@@ -43,15 +44,15 @@ pub(super) fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, con
 
     let mut context = WorktreeContext { working_dir: repo_root.clone(), worktree_path: None, worktree_branch: None, note: None };
 
-    if !config.agent_worktree.enabled {
+    if !config.agent().agent_worktree.enabled {
         return Ok(context);
     }
     let repo_common = verified_common_dir(&repo_root).map_err(LoTaRError::IoError)?;
 
-    let worktree_root = resolve_worktree_root(&repo_root, config.agent_worktree.dir.as_deref())?;
-    let build_root = resolve_build_root(&repo_root, config.agent_worktree.build_root.as_deref())?;
+    let worktree_root = resolve_worktree_root(&repo_root, config.agent().agent_worktree.dir.as_deref())?;
+    let build_root = resolve_build_root(&repo_root, config.agent().agent_worktree.build_root.as_deref())?;
     let ticket_token = sanitize_worktree_token(ticket_id);
-    let branch = build_worktree_branch(&config.agent_worktree.branch_prefix, &ticket_token);
+    let branch = build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &ticket_token);
     // Worktree is per-ticket, not per-job. All phases for a ticket share the same worktree.
     let worktree_path = worktree_root.join(&ticket_token);
 
@@ -103,7 +104,7 @@ pub(super) fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, con
         return Err(LoTaRError::ValidationError("Worktree belongs to a different repository".into()));
     }
     let build_dir = build_root.map(|root| root.join(repo_root.file_name().unwrap_or_default()).join(&ticket_token));
-    let cloned = clone_build_output(&repo_root, &config.agent_worktree.branch_prefix, &branch, &worktree_path, build_dir.as_deref());
+    let cloned = clone_build_output(&repo_root, &config.agent().agent_worktree.branch_prefix, &branch, &worktree_path, build_dir.as_deref());
     let cloned = join_notes(Some(cloned), clone_dependencies(&repo_root, &worktree_path));
     context.note = join_notes(cleared, cloned);
 
@@ -124,11 +125,11 @@ fn branch_worktree(repo_root: &std::path::Path, branch: &str) -> LoTaRResult<Opt
 /// DEV-1263), else the place a new one goes.
 pub(super) fn ticket_worktree_path(repo_root: &std::path::Path, config: &ResolvedConfig, ticket_id: &str) -> Option<std::path::PathBuf> {
     let ticket_token = sanitize_worktree_token(ticket_id);
-    let configured = resolve_worktree_root(repo_root, config.agent_worktree.dir.as_deref()).ok()?.join(&ticket_token);
+    let configured = resolve_worktree_root(repo_root, config.agent().agent_worktree.dir.as_deref()).ok()?.join(&ticket_token);
     if configured.join(".git").exists() {
         return Some(configured);
     }
-    let branch = build_worktree_branch(&config.agent_worktree.branch_prefix, &ticket_token);
+    let branch = build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &ticket_token);
     Some(branch_worktree(repo_root, &branch).ok().flatten().unwrap_or(configured))
 }
 
@@ -427,7 +428,7 @@ pub(super) fn remove_worktree(repo_root: &std::path::Path, path: &std::path::Pat
     }
     if delete_branch
         && let Some(branch) = branch
-        && let Err(err) = delete_landed_branch(repo_root, &config.agent_worktree.branch_prefix, branch)
+        && let Err(err) = delete_landed_branch(repo_root, &config.agent().agent_worktree.branch_prefix, branch)
     {
         eprintln!("[lotar][warn] Could not delete the branch {branch}: {err}");
     }
@@ -738,13 +739,13 @@ pub(crate) fn cleanup_done_ticket_worktree(tasks_dir: &std::path::Path, ticket_i
     let Ok(config) = crate::config::resolution::config_for_project(tasks_dir, Some(prefix)) else {
         return;
     };
-    if !config.agent_worktree.cleanup_on_done {
+    if !config.agent().agent_worktree.cleanup_on_done {
         return;
     }
     let Some(repo_root) = resolve_repo_root(tasks_dir) else {
         return;
     };
-    let branch_prefix = &config.agent_worktree.branch_prefix;
+    let branch_prefix = &config.agent().agent_worktree.branch_prefix;
     let branch = build_worktree_branch(branch_prefix, &sanitize_worktree_token(ticket_id));
     let Ok(worktrees) = agent_worktrees(&repo_root, branch_prefix) else {
         return;
@@ -759,13 +760,13 @@ pub(crate) fn cleanup_done_ticket_worktree(tasks_dir: &std::path::Path, ticket_i
     if busy {
         return;
     }
-    let delete_branches = config.agent_worktree.cleanup_delete_branches;
+    let delete_branches = config.agent().agent_worktree.cleanup_delete_branches;
     for worktree in worktrees.iter().filter(|worktree| worktree.ticket_branch == branch) {
         // Its branch then goes with the idle branches below.
         if prune_missing_worktree(&repo_root, &worktree.path, &config).unwrap_or(false) {
             continue;
         }
-        let Ok(removal) = check_done_worktree_cleanup(&repo_root, worktree, ticket_id, config.agent_worktree.cleanup_ignored_files) else {
+        let Ok(removal) = check_done_worktree_cleanup(&repo_root, worktree, ticket_id, config.agent().agent_worktree.cleanup_ignored_files) else {
             continue;
         };
         // A superseded branch kept without its worktree still holds its commit.
@@ -791,7 +792,7 @@ pub(super) fn cleanup_done_worktrees(tasks_dir: &std::path::Path, config: &Resol
     let Some(repo_root) = resolve_repo_root(tasks_dir) else {
         return;
     };
-    let prefix = &config.agent_worktree.branch_prefix;
+    let prefix = &config.agent().agent_worktree.branch_prefix;
     let Ok(worktrees) = agent_worktrees(&repo_root, prefix) else {
         return;
     };
@@ -813,9 +814,9 @@ pub(super) enum JobOutcome {
 #[expect(clippy::needless_pass_by_value, reason = "the caller hands this value over and does not use it afterwards")]
 pub(super) fn maybe_cleanup_worktree(job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig, outcome: JobOutcome) {
     let should_cleanup = match outcome {
-        JobOutcome::Success => config.agent_worktree.cleanup_on_done,
-        JobOutcome::Failure => config.agent_worktree.cleanup_on_failure,
-        JobOutcome::Cancelled => config.agent_worktree.cleanup_on_cancel,
+        JobOutcome::Success => config.agent().agent_worktree.cleanup_on_done,
+        JobOutcome::Failure => config.agent().agent_worktree.cleanup_on_failure,
+        JobOutcome::Cancelled => config.agent().agent_worktree.cleanup_on_cancel,
     };
     if !should_cleanup || ticket_done_state(tasks_dir, ticket_id) != Some(true) {
         return;
@@ -838,7 +839,7 @@ pub(super) fn maybe_cleanup_worktree(job_id: &str, ticket_id: &str, tasks_dir: &
     if taken_over {
         return;
     }
-    if let Err(err) = check_worktree_cleanup(&repo_root, &target.path, target.branch.as_deref(), config.agent_worktree.cleanup_ignored_files) {
+    if let Err(err) = check_worktree_cleanup(&repo_root, &target.path, target.branch.as_deref(), config.agent().agent_worktree.cleanup_ignored_files) {
         let reason = match err {
             LoTaRError::ValidationError(reason) => reason,
             other => other.to_string(),
@@ -850,7 +851,7 @@ pub(super) fn maybe_cleanup_worktree(job_id: &str, ticket_id: &str, tasks_dir: &
             record_and_emit(state, "agent_job_progress", Some(note));
         }
     } else {
-        remove_worktree(&repo_root, &target.path, target.branch.as_deref(), config.agent_worktree.cleanup_delete_branches, config);
+        remove_worktree(&repo_root, &target.path, target.branch.as_deref(), config.agent().agent_worktree.cleanup_delete_branches, config);
     }
     drop(claim);
     flush_event_log();
@@ -864,7 +865,7 @@ pub(super) fn maybe_cleanup_worktree(job_id: &str, ticket_id: &str, tasks_dir: &
 /// another job runs for the ticket, as it shares the worktree. Only paths
 /// git ignores and tracks nothing under are deleted.
 pub(super) fn remove_build_output(job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig) {
-    let paths = &config.agent_worktree.cleanup_paths;
+    let paths = &config.agent().agent_worktree.cleanup_paths;
     if paths.is_empty() {
         return;
     }
@@ -964,7 +965,7 @@ pub(crate) struct WaitingRunNote {
 /// that waits for an answer is idle. A repository's command runs only in a
 /// trusted workspace. Nothing else changes when the command fails.
 pub(crate) fn run_waiting_command(ticket_id: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig, job_id: Option<&str>) -> Vec<WaitingRunNote> {
-    let Some((program, args)) = config.agent_worktree.waiting_run.split_first() else {
+    let Some((program, args)) = config.agent().agent_worktree.waiting_run.split_first() else {
         return Vec::new();
     };
     let Ok(task) = TaskService::get(&Storage::new(tasks_dir), ticket_id, None) else {
@@ -975,16 +976,16 @@ pub(crate) fn run_waiting_command(ticket_id: &str, tasks_dir: &std::path::Path, 
     let Some(waiting) = waiting else {
         return Vec::new();
     };
-    let command_line = config.agent_worktree.waiting_run.join(" ");
+    let command_line = config.agent().agent_worktree.waiting_run.join(" ");
     let note = |failed: bool, message: String| vec![WaitingRunNote { failed, message }];
     // Only a command from the repository needs trust: one the user's own
     // layers (home, env, CLI) set always runs (DEV-715). A project's command
     // wins over the home one, so it needs trust again.
-    let own = crate::config::resolution::own_layers_config().agent_worktree.waiting_run == config.agent_worktree.waiting_run;
+    let own = crate::config::resolution::own_layers_config().agent().agent_worktree.waiting_run == config.agent().agent_worktree.waiting_run;
     if !own && !crate::trust::TrustService::allows_commands(tasks_dir) {
         return note(true, crate::trust::TrustService::untrusted_message(tasks_dir, &format!("agent.worktree.waiting_run (`{command_line}`)")));
     }
-    let prefix = &config.agent_worktree.branch_prefix;
+    let prefix = &config.agent().agent_worktree.branch_prefix;
     let worktrees: Vec<_> = resolve_repo_root(tasks_dir)
         .and_then(|root| agent_worktrees(&root, prefix).ok())
         .unwrap_or_default()

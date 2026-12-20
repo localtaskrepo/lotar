@@ -12,7 +12,7 @@
 
 use crate::config::field_kinds::ValueCheck::{Parse, With};
 use crate::config::field_kinds::*;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
 
 #[derive(Clone, Copy)]
 pub struct ConfigFieldMeta {
@@ -41,7 +41,7 @@ pub struct ConfigFieldMeta {
     pub check: ValueCheck,
 }
 
-const fn field(flat: &'static str) -> ConfigFieldMeta {
+pub const fn field(flat: &'static str) -> ConfigFieldMeta {
     ConfigFieldMeta {
         flat,
         global: false,
@@ -57,57 +57,57 @@ const fn field(flat: &'static str) -> ConfigFieldMeta {
 }
 
 impl ConfigFieldMeta {
-    const fn both(mut self) -> Self {
+    pub const fn both(mut self) -> Self {
         self.global = true;
         self.project = true;
         self
     }
-    const fn global(mut self) -> Self {
+    pub const fn global(mut self) -> Self {
         self.global = true;
         self
     }
-    const fn project(mut self) -> Self {
+    pub const fn project(mut self) -> Self {
         self.project = true;
         self
     }
-    const fn aliases(mut self, aliases: &'static [&'static str]) -> Self {
+    pub const fn aliases(mut self, aliases: &'static [&'static str]) -> Self {
         self.aliases = aliases;
         self
     }
     /// Source label whose label key is the flat name.
-    const fn source(mut self, path: &'static str) -> Self {
+    pub const fn source(mut self, path: &'static str) -> Self {
         self.source = Some((path, self.flat));
         self
     }
-    const fn source_as(mut self, path: &'static str, label_key: &'static str) -> Self {
+    pub const fn source_as(mut self, path: &'static str, label_key: &'static str) -> Self {
         self.source = Some((path, label_key));
         self
     }
-    const fn by_file(mut self) -> Self {
+    pub const fn by_file(mut self) -> Self {
         self.by_file = true;
         self
     }
-    const fn resolved(mut self) -> Self {
+    pub const fn resolved(mut self) -> Self {
         self.resolved_relevant = true;
         self
     }
-    const fn task_conflict(mut self) -> Self {
+    pub const fn task_conflict(mut self) -> Self {
         self.task_conflict = true;
         self
     }
-    const fn set(mut self, setter: &'static dyn FieldSetter) -> Self {
+    pub const fn set(mut self, setter: &'static dyn FieldSetter) -> Self {
         self.setter = Some(setter);
         self
     }
-    const fn check(mut self, check: ValueCheck) -> Self {
+    pub const fn check(mut self, check: ValueCheck) -> Self {
         self.check = check;
         self
     }
 }
 
-/// The catalog. Order is the order of the global settable-field listing.
+/// Core's catalog. Order is the order of the global settable-field listing.
 /// Fields with neither scope are load-only (aliases) or inspect-only.
-pub const CONFIG_FIELDS: &[ConfigFieldMeta] = &[
+const CORE_FIELDS: &[ConfigFieldMeta] = &[
     field("project_name")
         .project()
         .aliases(&["config.project_name", "project.id", "project.name"])
@@ -401,130 +401,10 @@ pub const CONFIG_FIELDS: &[ConfigFieldMeta] = &[
         .source("sync.write_reports")
         .set(&flag(|g| &mut g.sync_write_reports, |p| &mut p.sync_write_reports))
         .check(With(check_bool)),
-    field("agent_context_enabled")
-        .both()
-        .aliases(&["agent.context_enabled"])
-        .source("agent.context-enabled")
-        .set(&flag(|g| &mut g.agent_context_enabled, |p| &mut p.agent_context_enabled))
-        .check(With(check_bool)),
-    field("agent_context_extension")
-        .both()
-        .aliases(&["agent.context_extension"])
-        .source("agent.context-extension")
-        .set(&Setter::new(required_text).global(|g| &mut g.agent_context_extension).project(
-            Unset::BlankOrInherit,
-            Some,
-            Slot::Top(|p| &mut p.agent_context_extension),
-        ))
-        .check(With(check_not_blank)),
-    field("agent_logs_dir").both().aliases(&["agent.logs_dir"]).set(&Setter::new(trimmed_optional_text).global(|g| &mut g.agent_logs_dir).project(
-        Unset::BlankOrInherit,
-        same,
-        Slot::Top(|p| &mut p.agent_logs_dir),
-    )),
-    field("agent_instructions").both().aliases(&["agent.instructions"]).source("agent.instructions").set(
-        &Setter::new(inline_instructions).global(|g| &mut g.agent_instructions).project(Unset::BlankOrInherit, same, Slot::Top(|p| &mut p.agent_instructions)),
-    ),
-    field("agent_instructions_file").both().set(&Setter::new(instructions_file).global(|g| &mut g.agent_instructions).project(
-        Unset::BlankOrInherit,
-        same,
-        Slot::Top(|p| &mut p.agent_instructions),
-    )),
-    field("agent_worktree_enabled")
-        .both()
-        .source("agent.worktree.enabled")
-        .set(&worktree_flag(|g| &mut g.agent_worktree.enabled, |w| &mut w.enabled))
-        .check(With(check_optional_bool)),
-    field("agent_worktree_dir").both().source("agent.worktree.dir").set(&Setter::new(trimmed_optional_text).global(|g| &mut g.agent_worktree.dir).project(
-        Unset::BlankOrInherit,
-        same,
-        Slot::Worktree(|w| &mut w.dir),
-    )),
-    field("agent_worktree_build_root").both().source("agent.worktree.build_root").set(
-        &Setter::new(trimmed_optional_text).global(|g| &mut g.agent_worktree.build_root).project(
-            Unset::BlankOrInherit,
-            same,
-            Slot::Worktree(|w| &mut w.build_root),
-        ),
-    ),
-    field("agent_worktree_branch_prefix").both().source("agent.worktree.branch_prefix").set(
-        &Setter::new(required_text).global(|g| &mut g.agent_worktree.branch_prefix).project(
-            Unset::BlankOrInherit,
-            Some,
-            Slot::Worktree(|w| &mut w.branch_prefix),
-        ),
-    ),
-    field("agent_worktree_max_parallel_jobs")
-        .both()
-        .source("agent.worktree.max_parallel_jobs")
-        .set(&Setter::new(max_parallel_jobs).global(|g| &mut g.agent_worktree.max_parallel_jobs).project(
-            Unset::Never,
-            same,
-            Slot::Worktree(|w| &mut w.max_parallel_jobs),
-        ))
-        .check(Parse),
-    field("agent_worktree_cleanup_on_done")
-        .both()
-        .source("agent.worktree.cleanup_on_done")
-        .set(&worktree_flag(|g| &mut g.agent_worktree.cleanup_on_done, |w| &mut w.cleanup_on_done))
-        .check(With(check_optional_bool)),
-    field("agent_worktree_cleanup_on_failure")
-        .both()
-        .source("agent.worktree.cleanup_on_failure")
-        .set(&worktree_flag(|g| &mut g.agent_worktree.cleanup_on_failure, |w| &mut w.cleanup_on_failure))
-        .check(With(check_optional_bool)),
-    field("agent_worktree_cleanup_on_cancel")
-        .both()
-        .source("agent.worktree.cleanup_on_cancel")
-        .set(&worktree_flag(|g| &mut g.agent_worktree.cleanup_on_cancel, |w| &mut w.cleanup_on_cancel))
-        .check(With(check_optional_bool)),
-    field("agent_worktree_cleanup_delete_branches")
-        .both()
-        .source("agent.worktree.cleanup_delete_branches")
-        .set(&worktree_flag(|g| &mut g.agent_worktree.cleanup_delete_branches, |w| &mut w.cleanup_delete_branches))
-        .check(With(check_optional_bool)),
-    field("agent_worktree_cleanup_ignored_files")
-        .both()
-        .source("agent.worktree.cleanup_ignored_files")
-        .set(&worktree_flag(|g| &mut g.agent_worktree.cleanup_ignored_files, |w| &mut w.cleanup_ignored_files))
-        .check(With(check_optional_bool)),
-    field("agent_worktree_cleanup_paths")
-        .both()
-        .source("agent.worktree.cleanup_paths")
-        .set(&Setter::new(cleanup_paths).global(|g| &mut g.agent_worktree.cleanup_paths).project(
-            Unset::Never,
-            non_empty,
-            Slot::Worktree(|w| &mut w.cleanup_paths),
-        ))
-        .check(Parse),
-    field("agent_worktree_waiting_run")
-        .both()
-        .source("agent.worktree.waiting_run")
-        .set(&Setter::new(csv).global(|g| &mut g.agent_worktree.waiting_run).project(Unset::Never, non_empty, Slot::Worktree(|w| &mut w.waiting_run))),
-    field("agent_worktree").aliases(&["agent.worktree"]),
-    field("agent_merge").aliases(&["agent.merge"]),
-    field("agent_memory_gate").aliases(&["agent.memory_gate"]).source("agent.memory_gate").by_file(),
-    field("agent_disk_gate").aliases(&["agent.disk_gate"]).source("agent.disk_gate").by_file(),
-    field("agent_stall").aliases(&["agent.stall"]).source("agent.stall").by_file(),
-    field("agent_provider_gate").aliases(&["agent.provider_gate"]).source("agent.provider_gate").by_file(),
-    field("agent_provider_health").aliases(&["agent.provider_health"]).source("agent.provider_health").by_file(),
-    field("agent_anomaly").aliases(&["agent.anomaly"]).source("agent.anomaly").by_file(),
-    field("agent_planner").aliases(&["agent.planner"]).source("agent.planner").by_file(),
-    field("agent_job_history").aliases(&["agent.job_history"]).source("agent.job_history").by_file(),
-    field("agent_model_prices").aliases(&["agent.model_prices"]),
-    field("agent_providers").aliases(&["agent.providers"]),
-    field("agent_models").aliases(&["agent.models"]),
-    field("agent_hosts").aliases(&["agent.hosts"]),
     field("remotes")
         .both()
         .aliases(&["sync.remotes"])
         .set(&Setter::new(remotes).global(|g| &mut g.remotes).project(Unset::Never, Some, Slot::Plain(|p| &mut p.remotes)).not_clearable())
-        .check(Parse),
-    // A project profile may extend a global one (DEV-1369).
-    field("agents")
-        .both()
-        .resolved()
-        .set(&Setter::new(agents).global(|g| &mut g.agents).project(Unset::Never, non_empty, Slot::Top(|p| &mut p.agents)).not_clearable())
         .check(Parse),
     field("auth_profiles").aliases(&["sync.auth_profiles"]),
     field("sprints_defaults_capacity_points")
@@ -563,18 +443,46 @@ pub const CONFIG_FIELDS: &[ConfigFieldMeta] = &[
     field("ui_theme_file").global().aliases(&["ui.theme_file"]).set(&Setter::global_only(theme_file, |g| &mut g.ui_theme_file)).check(Parse),
 ];
 
-static GLOBAL_SETTABLE: LazyLock<Vec<&'static str>> = LazyLock::new(|| CONFIG_FIELDS.iter().filter(|meta| meta.global).map(|meta| meta.flat).collect());
+/// The catalog: core's fields with the registered section's (DEV-1506), each
+/// group of these after the core field it names.
+pub fn config_fields() -> &'static [ConfigFieldMeta] {
+    static ALL: OnceLock<Vec<ConfigFieldMeta>> = OnceLock::new();
+    let Some(section) = crate::config::section::section() else {
+        return CORE_FIELDS;
+    };
+    ALL.get_or_init(|| {
+        let groups = section.fields();
+        let mut all = Vec::new();
+        for meta in CORE_FIELDS {
+            all.push(*meta);
+            for (_, rows) in groups.iter().filter(|(after, _)| *after == meta.flat) {
+                all.extend_from_slice(rows);
+            }
+        }
+        all
+    })
+}
 
-static PROJECT_SETTABLE: LazyLock<Vec<&'static str>> = LazyLock::new(|| CONFIG_FIELDS.iter().filter(|meta| meta.project).map(|meta| meta.flat).collect());
+/// The settable flat names of a catalog in one scope.
+fn settable(fields: &[ConfigFieldMeta], is_global: bool) -> Vec<&'static str> {
+    fields.iter().filter(|meta| if is_global { meta.global } else { meta.project }).map(|meta| meta.flat).collect()
+}
 
 /// Canonical flat names settable through `config set` in the given scope.
 pub fn settable_fields(is_global: bool) -> &'static [&'static str] {
-    if is_global { &GLOBAL_SETTABLE } else { &PROJECT_SETTABLE }
+    static CORE: LazyLock<[Vec<&'static str>; 2]> = LazyLock::new(|| [settable(CORE_FIELDS, false), settable(CORE_FIELDS, true)]);
+    static ALL: OnceLock<[Vec<&'static str>; 2]> = OnceLock::new();
+    let lists = if crate::config::section::section().is_some() {
+        ALL.get_or_init(|| [settable(config_fields(), false), settable(config_fields(), true)])
+    } else {
+        &CORE
+    };
+    &lists[usize::from(is_global)]
 }
 
 /// Every (dotted alias, flat field) pair, in config-file application order.
 pub fn alias_paths() -> impl Iterator<Item = (&'static str, &'static str)> {
-    CONFIG_FIELDS.iter().flat_map(|meta| meta.aliases.iter().map(move |alias| (*alias, meta.flat)))
+    config_fields().iter().flat_map(|meta| meta.aliases.iter().map(move |alias| (*alias, meta.flat)))
 }
 
 /// Flat field a dotted alias maps to, if any.
@@ -583,7 +491,7 @@ pub fn flat_for_alias(alias: &str) -> Option<&'static str> {
 }
 
 pub(crate) fn lookup(flat: &str) -> Option<&'static ConfigFieldMeta> {
-    CONFIG_FIELDS.iter().find(|meta| meta.flat == flat)
+    config_fields().iter().find(|meta| meta.flat == flat)
 }
 
 /// The value at a dotted YAML `path` in a serialized config (DEV-1510): the
@@ -672,25 +580,7 @@ mod tests {
         "attachments_max_upload_mb",
         "sync_reports_dir",
         "sync_write_reports",
-        "agent_context_enabled",
-        "agent_context_extension",
-        "agent_logs_dir",
-        "agent_instructions",
-        "agent_instructions_file",
-        "agent_worktree_enabled",
-        "agent_worktree_dir",
-        "agent_worktree_build_root",
-        "agent_worktree_branch_prefix",
-        "agent_worktree_max_parallel_jobs",
-        "agent_worktree_cleanup_on_done",
-        "agent_worktree_cleanup_on_failure",
-        "agent_worktree_cleanup_on_cancel",
-        "agent_worktree_cleanup_delete_branches",
-        "agent_worktree_cleanup_ignored_files",
-        "agent_worktree_cleanup_paths",
-        "agent_worktree_waiting_run",
         "remotes",
-        "agents",
         "sprints_defaults_capacity_points",
         "sprints_defaults_capacity_hours",
         "sprints_defaults_length",
@@ -750,25 +640,7 @@ mod tests {
         "attachments_max_upload_mb",
         "sync_reports_dir",
         "sync_write_reports",
-        "agent_context_enabled",
-        "agent_context_extension",
-        "agent_logs_dir",
-        "agent_instructions",
-        "agent_instructions_file",
-        "agent_worktree_enabled",
-        "agent_worktree_dir",
-        "agent_worktree_build_root",
-        "agent_worktree_branch_prefix",
-        "agent_worktree_max_parallel_jobs",
-        "agent_worktree_cleanup_on_done",
-        "agent_worktree_cleanup_on_failure",
-        "agent_worktree_cleanup_on_cancel",
-        "agent_worktree_cleanup_delete_branches",
-        "agent_worktree_cleanup_ignored_files",
-        "agent_worktree_cleanup_paths",
-        "agent_worktree_waiting_run",
         "remotes",
-        "agents",
     ];
 
     const LEGACY_CONFIG_PATHS: &[(&str, &str)] = &[
@@ -822,24 +694,6 @@ mod tests {
         ("attachments.max_upload_mb", "attachments_max_upload_mb"),
         ("sync.reports_dir", "sync_reports_dir"),
         ("sync.write_reports", "sync_write_reports"),
-        ("agent.context_enabled", "agent_context_enabled"),
-        ("agent.context_extension", "agent_context_extension"),
-        ("agent.logs_dir", "agent_logs_dir"),
-        ("agent.instructions", "agent_instructions"),
-        ("agent.worktree", "agent_worktree"),
-        ("agent.merge", "agent_merge"),
-        ("agent.memory_gate", "agent_memory_gate"),
-        ("agent.disk_gate", "agent_disk_gate"),
-        ("agent.stall", "agent_stall"),
-        ("agent.provider_gate", "agent_provider_gate"),
-        ("agent.provider_health", "agent_provider_health"),
-        ("agent.anomaly", "agent_anomaly"),
-        ("agent.planner", "agent_planner"),
-        ("agent.job_history", "agent_job_history"),
-        ("agent.model_prices", "agent_model_prices"),
-        ("agent.providers", "agent_providers"),
-        ("agent.models", "agent_models"),
-        ("agent.hosts", "agent_hosts"),
         ("sync.remotes", "remotes"),
         ("sync.auth_profiles", "auth_profiles"),
         ("ui.theme", "ui_theme"),
@@ -897,29 +751,6 @@ mod tests {
         ("sprints.defaults.length", "sprints_defaults_length", "sprints_defaults_length"),
         ("sprints.defaults.overdue_after", "sprints_defaults_overdue_after", "sprints_defaults_overdue_after"),
         ("sprints.notifications.enabled", "sprints_notifications_enabled", "sprints_notifications_enabled"),
-        ("agent.context-enabled", "agent_context_enabled", "agent_context_enabled"),
-        ("agent.context-extension", "agent_context_extension", "agent_context_extension"),
-        ("agent.instructions", "agent_instructions", "agent_instructions"),
-        ("agent.worktree.enabled", "agent_worktree_enabled", "agent_worktree_enabled"),
-        ("agent.worktree.dir", "agent_worktree_dir", "agent_worktree_dir"),
-        ("agent.worktree.build_root", "agent_worktree_build_root", "agent_worktree_build_root"),
-        ("agent.worktree.branch_prefix", "agent_worktree_branch_prefix", "agent_worktree_branch_prefix"),
-        ("agent.worktree.max_parallel_jobs", "agent_worktree_max_parallel_jobs", "agent_worktree_max_parallel_jobs"),
-        ("agent.worktree.cleanup_on_done", "agent_worktree_cleanup_on_done", "agent_worktree_cleanup_on_done"),
-        ("agent.worktree.cleanup_on_failure", "agent_worktree_cleanup_on_failure", "agent_worktree_cleanup_on_failure"),
-        ("agent.worktree.cleanup_on_cancel", "agent_worktree_cleanup_on_cancel", "agent_worktree_cleanup_on_cancel"),
-        ("agent.worktree.cleanup_delete_branches", "agent_worktree_cleanup_delete_branches", "agent_worktree_cleanup_delete_branches"),
-        ("agent.worktree.cleanup_ignored_files", "agent_worktree_cleanup_ignored_files", "agent_worktree_cleanup_ignored_files"),
-        ("agent.worktree.cleanup_paths", "agent_worktree_cleanup_paths", "agent_worktree_cleanup_paths"),
-        ("agent.worktree.waiting_run", "agent_worktree_waiting_run", "agent_worktree_waiting_run"),
-        ("agent.memory_gate", "agent_memory_gate", "agent_memory_gate"),
-        ("agent.disk_gate", "agent_disk_gate", "agent_disk_gate"),
-        ("agent.stall", "agent_stall", "agent_stall"),
-        ("agent.provider_gate", "agent_provider_gate", "agent_provider_gate"),
-        ("agent.provider_health", "agent_provider_health", "agent_provider_health"),
-        ("agent.anomaly", "agent_anomaly", "agent_anomaly"),
-        ("agent.planner", "agent_planner", "agent_planner"),
-        ("agent.job_history", "agent_job_history", "agent_job_history"),
         ("branch.type-aliases", "branch_type_aliases", "branch_type_aliases"),
         ("branch.status-aliases", "branch_status_aliases", "branch_status_aliases"),
         ("branch.priority-aliases", "branch_priority_aliases", "branch_priority_aliases"),
@@ -963,14 +794,15 @@ mod tests {
 
     #[test]
     fn source_entries_match_legacy_table() {
-        let derived: BTreeSet<(&str, &str, &str)> = CONFIG_FIELDS.iter().filter_map(|meta| meta.source.map(|(path, label)| (path, label, meta.flat))).collect();
+        let derived: BTreeSet<(&str, &str, &str)> =
+            config_fields().iter().filter_map(|meta| meta.source.map(|(path, label)| (path, label, meta.flat))).collect();
         let expected: BTreeSet<_> = LEGACY_SOURCE_ENTRIES.iter().copied().collect();
         assert_eq!(derived, expected);
     }
 
     #[test]
     fn validation_flags_match_legacy_sets() {
-        let resolved: BTreeSet<_> = CONFIG_FIELDS.iter().filter(|meta| meta.resolved_relevant).map(|meta| meta.flat).collect();
+        let resolved: BTreeSet<_> = config_fields().iter().filter(|meta| meta.resolved_relevant).map(|meta| meta.flat).collect();
         assert_eq!(
             resolved,
             set([
@@ -987,17 +819,16 @@ mod tests {
                 "branch_type_aliases",
                 "branch_status_aliases",
                 "branch_priority_aliases",
-                "agents",
             ])
         );
-        let conflicts: BTreeSet<_> = CONFIG_FIELDS.iter().filter(|meta| meta.task_conflict).map(|meta| meta.flat).collect();
+        let conflicts: BTreeSet<_> = config_fields().iter().filter(|meta| meta.task_conflict).map(|meta| meta.flat).collect();
         assert_eq!(conflicts, set(["issue_states", "issue_types", "issue_priorities"]));
     }
 
     #[test]
     fn config_set_accepts_catalog_names_only_in_their_scopes() {
         use crate::config::operations::{canonicalize_field_name, is_global_only_field_name};
-        for meta in CONFIG_FIELDS {
+        for meta in config_fields() {
             for (is_global, allowed) in [(true, meta.global), (false, meta.project)] {
                 for name in std::iter::once(meta.flat).chain(meta.aliases.iter().copied()) {
                     let result = canonicalize_field_name(name, is_global);
@@ -1027,7 +858,7 @@ mod tests {
         let mut flats = BTreeSet::new();
         let mut aliases = BTreeSet::new();
         let mut paths = BTreeSet::new();
-        for meta in CONFIG_FIELDS {
+        for meta in config_fields() {
             assert!(flats.insert(meta.flat), "duplicate field {}", meta.flat);
             for alias in meta.aliases {
                 assert!(aliases.insert(*alias), "alias {alias} maps to two fields");
@@ -1046,7 +877,7 @@ mod tests {
     #[test]
     fn setters_match_the_settable_scopes() {
         use crate::config::types::{GlobalConfig, ProjectConfig};
-        for meta in CONFIG_FIELDS {
+        for meta in config_fields() {
             let Some(setter) = meta.setter else {
                 assert!(!meta.global && !meta.project, "{} is settable but has no setter", meta.flat);
                 continue;

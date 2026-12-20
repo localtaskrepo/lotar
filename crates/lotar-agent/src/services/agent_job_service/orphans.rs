@@ -1,6 +1,7 @@
 //! Jobs left running by an earlier lotar: adoption, branch moves, resuming sessions.
 
 use super::*;
+use crate::config::AgentConfigExt;
 use crate::services::agent_runner::Open;
 
 /// The branch of a ticket, other than `except`, whose work missing from the
@@ -70,13 +71,13 @@ pub(super) fn holds_logged_work(repo_root: &std::path::Path, branch: &str, ticke
 /// (`superseded_under`, DEV-1437). `Ok(Some(note))` when it moved or for the
 /// job log; `Err` when git refused to move it to a holder.
 pub(super) fn follow_ticket_work(tasks_dir: &std::path::Path, ticket_id: &str, config: &ResolvedConfig) -> Result<Option<String>, String> {
-    if !config.agent_worktree.enabled {
+    if !config.agent().agent_worktree.enabled {
         return Ok(None);
     }
     let Some(repo_root) = resolve_repo_root(tasks_dir) else {
         return Ok(None);
     };
-    let prefix = &config.agent_worktree.branch_prefix;
+    let prefix = &config.agent().agent_worktree.branch_prefix;
     let ticket_branch = build_worktree_branch(prefix, &sanitize_worktree_token(ticket_id));
     let Some(holder) = unlanded_ticket_branch(tasks_dir, ticket_id, prefix, None) else {
         return Ok(leave_superseded_tip(tasks_dir, &repo_root, ticket_id, &ticket_branch));
@@ -362,7 +363,7 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
         return;
     };
     let workspace_root = tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.to_path_buf());
-    let agent_logs_dir = crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent_logs_dir.as_deref());
+    let agent_logs_dir = crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent().agent_logs_dir.as_deref());
     let mut header = agent_logs_dir.as_deref().and_then(|dir| AgentLogService::load_header(&workspace_root, dir, &job.job_id).ok().flatten());
     let mut ended_processes = continue_orphaned_processes(&job, tasks_dir, header.as_ref().and_then(|header| header.worktree_path.as_deref()));
     ended_processes.extend(end_orphaned_processes(&job));
@@ -378,7 +379,7 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
     let profile = job
         .agent
         .as_deref()
-        .and_then(|name| config.agent_profiles.get(name).cloned())
+        .and_then(|name| config.agent().agent_profiles.get(name).cloned())
         .unwrap_or_else(|| AgentProfileDetail { runner: job.runner.clone(), ..Default::default() });
     // Killed during its worktree setup, it has no log yet; the takeover
     // writes one with what the record knows (DEV-598).
@@ -614,7 +615,7 @@ pub(super) fn resume_session_to_end(
     let after_cut_off = crate::services::agent_hosts::was_cut_off(job_id);
     // A host with hours (one that cut the job off, DEV-998) is waited for:
     // until its hours, then until it answers, waking it.
-    if let Some((host_name, host_config)) = host.and_then(|host_name| Some((host_name, config.agent_hosts.get(host_name)?)))
+    if let Some((host_name, host_config)) = host.and_then(|host_name| Some((host_name, config.agent().agent_hosts.get(host_name)?)))
         && crate::services::agent_hosts::scheduled(host_config)
         && !wait_for_host_hours(job_id, tasks_dir, host_name, host_config)
     {

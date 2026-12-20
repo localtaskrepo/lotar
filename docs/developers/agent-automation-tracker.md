@@ -218,7 +218,7 @@ The following test scenarios are NOT yet covered. Most require complex setup (sp
 | File-backed queue | `crates/lotar-agent/src/services/agent_queue_service.rs` |
 | Automation engine | `crates/lotar-agent/src/services/automation_service.rs`, `crates/lotar-agent/src/services/automation_matching.rs` |
 | Automation types | `crates/lotar-agent/src/automation/types.rs`, `crates/lotar-agent/src/automation/persistence.rs`, `crates/lotar-agent/src/automation/template.rs` |
-| Config types | `crates/lotar-core/src/config/types.rs` (agent profiles, automation config, worktree config) |
+| Config types | `crates/lotar-agent/src/agent_config/` (agent profiles, worktree config; registered as core's opaque `agent:` section) and `crates/lotar-core/src/config/types.rs` (automation config) |
 | Config normalization | `crates/lotar-core/src/config/normalization.rs` (parses dotted aliases such as `issue.states/types/priorities` listed in `crates/lotar-core/src/config/fields.rs`) |
 | CLI args/handlers | `crates/lotar-lib/src/cli/args/agent.rs`, `crates/lotar-lib/src/cli/handlers/agent/`, `crates/lotar-lib/src/cli/handlers/mod.rs` |
 | REST routes | `crates/lotar-lib/src/routes/jobs.rs` (job endpoints), `crates/lotar-lib/src/routes/automation.rs` (automation endpoints) |

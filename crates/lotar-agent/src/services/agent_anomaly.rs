@@ -4,6 +4,7 @@
 //! true fires the `agent_anomaly` rules on its ticket, once per window.
 
 use crate::api_types::{StatusJobActivity, StatusOdd};
+use crate::config::AgentConfigExt;
 use crate::config::types::AgentAnomalyConfig;
 use crate::services::automation_service::{AutomationEvent, AutomationService, report_automation_failure};
 use crate::storage::manager::Storage;
@@ -20,7 +21,7 @@ const USUAL_HOURS: f64 = 23.0;
 /// The anomaly config of the tasks folder; the defaults when it can't be read.
 pub fn config(tasks_dir: &Path) -> AgentAnomalyConfig {
     crate::config::manager::ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir)
-        .map(|config| config.get_resolved_config().agent_anomaly.clone())
+        .map(|config| config.get_resolved_config().agent().agent_anomaly.clone())
         .unwrap_or_default()
 }
 

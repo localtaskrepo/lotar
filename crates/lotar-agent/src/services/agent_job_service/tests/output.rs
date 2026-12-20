@@ -1,4 +1,5 @@
 use super::*;
+use crate::config::AgentConfigExt;
 
 #[test]
 fn push_event_writes_the_log_only_when_flushed_after_the_lock() {
@@ -310,6 +311,7 @@ fn a_taken_over_job_saves_no_list_price() {
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
     let rate = Some(1.0);
     config
+        .agent_mut()
         .agent_model_prices
         .insert("opus".to_string(), crate::config::types::AgentModelPrice { input: rate, cache_read: rate, cache_write: rate, output: rate });
     let mut fresh = AgentJobRecord { incomplete_token_usage: false, ..record.clone() };
@@ -609,7 +611,7 @@ fn job_start_refuses_cross_root_ticket_before_registration() {
 #[test]
 fn resolve_profile_uses_agent_map() {
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
-    config.agent_profiles.insert("codex-default".to_string(), AgentProfileConfig::Runner("codex".to_string()).to_detail());
+    config.agent_mut().agent_profiles.insert("codex-default".to_string(), AgentProfileConfig::Runner("codex".to_string()).to_detail());
     let req = AgentJobCreateRequest {
         ticket_id: "TEST-1".to_string(),
         prompt: "hello".to_string(),
@@ -631,8 +633,8 @@ fn a_t3_jobs_claude_provider_is_t3s_claude_agent() {
     let mut t3 = AgentProfileConfig::Runner("t3".to_string()).to_detail();
     t3.provider = Some("codex".to_string());
     t3.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "Claude".to_string(), model: "claude-opus-5-5".to_string() }));
-    config.agent_profiles.insert("fix".to_string(), t3);
-    config.agent_profiles.insert("headless".to_string(), AgentProfileConfig::Runner("claude".to_string()).to_detail());
+    config.agent_mut().agent_profiles.insert("fix".to_string(), t3);
+    config.agent_mut().agent_profiles.insert("headless".to_string(), AgentProfileConfig::Runner("claude".to_string()).to_detail());
     let req = |agent: &str, provider: Option<&str>| AgentJobCreateRequest {
         ticket_id: "TEST-1".to_string(),
         prompt: "hello".to_string(),
@@ -669,7 +671,7 @@ fn a_headless_usage_fallback_switches_the_runner() {
     detail.args = vec!["--sandbox".to_string()];
     detail.options.insert("reasoning_effort".to_string(), "ultra".to_string());
     detail.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "claudeAgent".to_string(), model: "opus".to_string() }));
-    config.agent_profiles.insert("review-after-claude".to_string(), detail.clone());
+    config.agent_mut().agent_profiles.insert("review-after-claude".to_string(), detail.clone());
     let mut req = AgentJobCreateRequest {
         ticket_id: "TEST-1".to_string(),
         prompt: "hello".to_string(),
@@ -696,7 +698,7 @@ fn a_headless_usage_fallback_switches_the_runner() {
         AgentUsageFallback { provider: "antigravity".to_string(), model: "gemini-4-neon".to_string() },
         AgentUsageFallback { provider: "claude".to_string(), model: "opus".to_string() },
     ]));
-    config.agent_profiles.insert("review-after-claude".to_string(), listed.clone());
+    config.agent_mut().agent_profiles.insert("review-after-claude".to_string(), listed.clone());
     let mut req = AgentJobCreateRequest {
         ticket_id: "TEST-1".to_string(),
         prompt: "hello".to_string(),
@@ -713,22 +715,22 @@ fn a_headless_usage_fallback_switches_the_runner() {
     );
     let mut agy = AgentProfileConfig::Runner("antigravity".to_string()).to_detail();
     agy.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "codex".to_string(), model: "gpt-6.2-sol".to_string() }));
-    config.agent_profiles.insert("review-gemini".to_string(), agy);
+    config.agent_mut().agent_profiles.insert("review-gemini".to_string(), agy);
     req.agent = Some("review-gemini".to_string());
     assert!(resolve_profile(&config, &req).is_ok(), "an antigravity profile takes a usage fallback");
     req.agent = Some("review-after-claude".to_string());
 
     let mut wrong = detail.clone();
     wrong.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "anthropic".to_string(), model: "pro".to_string() }));
-    config.agent_profiles.insert("review-after-claude".to_string(), wrong);
+    config.agent_mut().agent_profiles.insert("review-after-claude".to_string(), wrong);
     assert!(resolve_profile(&config, &req).is_err(), "a headless entry names a runner");
     let mut empty = detail.clone();
     empty.usage_fallback = Some(AgentUsageFallbacks::List(Vec::new()));
-    config.agent_profiles.insert("review-after-claude".to_string(), empty);
+    config.agent_mut().agent_profiles.insert("review-after-claude".to_string(), empty);
     assert!(resolve_profile(&config, &req).is_err(), "an empty list");
     let mut command = AgentProfileConfig::Runner("command".to_string()).to_detail();
     command.usage_fallback = detail.usage_fallback;
-    config.agent_profiles.insert("review-after-claude".to_string(), command);
+    config.agent_mut().agent_profiles.insert("review-after-claude".to_string(), command);
     assert!(resolve_profile(&config, &req).is_err());
 }
 
@@ -739,7 +741,7 @@ fn agent_profiles_with_a_command_are_accepted() {
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
     let mut detail = AgentProfileConfig::Runner("claude".to_string()).to_detail();
     detail.args = vec!["--verbose".to_string()];
-    config.agent_profiles.insert("pinned".to_string(), detail);
+    config.agent_mut().agent_profiles.insert("pinned".to_string(), detail);
     let req = AgentJobCreateRequest { ticket_id: "TEST-1".to_string(), prompt: "hello".to_string(), agent: Some("pinned".to_string()), ..Default::default() };
     let profile = resolve_profile(&config, &req).unwrap();
     assert_eq!(profile.args, ["--verbose"]);
@@ -751,7 +753,7 @@ fn a_runs_thread_name_wins_over_the_profiles() {
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
     let mut detail = AgentProfileConfig::Runner("t3".to_string()).to_detail();
     detail.thread_name = Some("${{ticket.id}} fix".to_string());
-    config.agent_profiles.insert("fix".to_string(), detail);
+    config.agent_mut().agent_profiles.insert("fix".to_string(), detail);
     let req = |thread_name: &str| AgentJobCreateRequest {
         ticket_id: "TEST-1".to_string(),
         prompt: "hello".to_string(),

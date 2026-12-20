@@ -2,6 +2,7 @@ use crate::api_types::{
     AgentJobCreateRequest, AgentParkedTicket, AgentProviderHold, AgentQueueMove as QueueMove, AgentQueueMoveResponse, AgentQueueOverview, AgentQueueStats,
     AgentQueuedTicket,
 };
+use crate::config::AgentConfigExt;
 use crate::config::manager::ConfigManager;
 use crate::config::types::AgentUsageFallback;
 use crate::errors::{LoTaRError, LoTaRResult};
@@ -1039,7 +1040,7 @@ impl AgentQueueService {
         if stats.max_parallel.is_none() {
             stats.max_parallel = ConfigManager::new_manager_with_tasks_dir_readonly(&crate::services::instance::worker_folder(tasks_dir))
                 .ok()
-                .and_then(|config| config.get_resolved_config().agent_worktree.max_parallel_jobs);
+                .and_then(|config| config.get_resolved_config().agent().agent_worktree.max_parallel_jobs);
         }
         // Jobs queued in another process's memory left the queue file (DEV-871).
         stats.queued += crate::services::agent_active_jobs::queued_elsewhere(tasks_dir).len();
@@ -2983,7 +2984,7 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
     // A job on an agent host holds a slot there, not here (DEV-901).
     jobs.retain(|(_, job)| !crate::services::agent_hosts::on_host(job, &others) && !waiting.contains(job) && Some(job.as_str()) != except);
     let global = ConfigManager::new_manager_with_tasks_dir_readonly(&folders[0]).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
-    let total = Slot { running: jobs.len(), limit: global.get_resolved_config().agent_worktree.max_parallel_jobs };
+    let total = Slot { running: jobs.len(), limit: global.get_resolved_config().agent().agent_worktree.max_parallel_jobs };
     #[cfg(feature = "machine")]
     let (supervised, mac_running) = supervised_slots(tasks_dir, own_jobs, except);
     let mut slots = HashMap::new();
@@ -2993,7 +2994,7 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
         }
         let config = crate::config::resolution::config_for_project(tasks_dir, Some(&project)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
         let running = jobs.iter().filter(|(ticket, _)| ticket_project(ticket).as_deref() == Some(project.as_str())).count();
-        slots.insert(project, Slot { running, limit: config.agent_worktree.max_parallel_jobs });
+        slots.insert(project, Slot { running, limit: config.agent().agent_worktree.max_parallel_jobs });
     }
     Ok(JobSlots {
         total,

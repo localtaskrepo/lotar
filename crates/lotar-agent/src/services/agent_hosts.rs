@@ -13,6 +13,7 @@
 //! What a host answered is kept for a minute and asked again in the
 //! background, so placing a job never waits for ssh.
 
+use crate::config::AgentConfigExt;
 use crate::config::types::{AgentHostConfig, AgentProfileDetail, HostHours};
 use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 use std::collections::HashMap;
@@ -757,13 +758,13 @@ pub(crate) fn profile_host(tasks_dir: &Path, ticket_id: &str, agent: Option<&str
     }
     let project = crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project);
     let config = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?;
-    let detail = config.agent_profiles.get(&profile)?.clone();
+    let detail = config.agent().agent_profiles.get(&profile)?.clone();
     #[cfg(test)]
     if let Some((name, host)) = TEST_HOSTS.lock().ok().and_then(|hosts| hosts.get(&profile).cloned()) {
         return Some((profile, detail, name, host));
     }
     let host = detail.host.clone()?.trim().to_string();
-    let host_config = config.agent_hosts.get(&host)?.clone();
+    let host_config = config.agent().agent_hosts.get(&host)?.clone();
     Some((profile, detail, host, host_config))
 }
 

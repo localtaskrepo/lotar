@@ -15,6 +15,7 @@
 //! [`prune_job_logs`]: crate::services::agent_log_service::prune_job_logs
 
 use crate::api_types::{AgentUsageReport, AgentUsageRow, AgentUsageTotals};
+use crate::config::AgentConfigExt;
 use crate::services::agent_log_service::{JobLogLine, is_job_log};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -263,7 +264,7 @@ pub fn model_prices(tasks_dir: &Path, records: &[UsageRecord]) -> ModelPrices {
     for record in records {
         if !prices.contains_key(&record.project) {
             let config = crate::config::resolution::config_for_project(tasks_dir, record.project.as_deref());
-            prices.insert(record.project.clone(), config.map(|config| config.agent_model_prices).unwrap_or_default());
+            prices.insert(record.project.clone(), config.map(|config| config.agent().agent_model_prices.clone()).unwrap_or_default());
         }
     }
     prices

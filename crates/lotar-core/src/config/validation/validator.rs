@@ -317,11 +317,8 @@ impl ConfigValidator {
             );
         }
 
-        if let Err(message) = crate::config::types::validate_agent_profile_inheritance(&config.agent_profiles_written) {
-            result.add_error(
-                ValidationError::error(Some("agents".to_string()), message)
-                    .with_fix("Name an existing profile in extends, break the cycle, or give the profile a runner".to_string()),
-            );
+        for error in crate::config::section::validation_errors(&config.agent_section) {
+            result.add_error(error);
         }
 
         self.validate_default_tags_subset("default_tags", &config.default_tags, &config.tags, "issue.tags", &mut result);

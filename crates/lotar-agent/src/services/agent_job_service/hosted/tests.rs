@@ -1,4 +1,5 @@
 use super::*;
+use crate::config::AgentConfigExt;
 use crate::services::agent_hosts::ThreadHost;
 use std::io::{Read as _, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
@@ -754,7 +755,7 @@ fn waiting_with_a_lost_bridge(fixture: &Fixture, job_id: &str) -> (PathBuf, Path
 
 fn dyson_config() -> crate::config::types::ResolvedConfig {
     let mut config = crate::config::types::ResolvedConfig::from_global(crate::config::types::GlobalConfig::default());
-    config.agent_hosts.insert("dyson".to_string(), dyson());
+    config.agent_mut().agent_hosts.insert("dyson".to_string(), dyson());
     config
 }
 
@@ -884,7 +885,7 @@ fn a_headless_job_taken_over_after_a_restart_runs_on_the_host_and_brings_its_com
     state.record.worktree_branch = Some("agent/DEV-1".to_string());
     JOB_REGISTRY.lock().expect("registry").jobs.insert(job_id.to_string(), state);
     let mut config = crate::config::types::ResolvedConfig::from_global(crate::config::types::GlobalConfig::default());
-    config.agent_hosts.insert("dyson".to_string(), dyson());
+    config.agent_mut().agent_hosts.insert("dyson".to_string(), dyson());
     let hosted = resumed_on_host(job_id, "DEV-1", Some("dyson"), &repo.join(".tasks"), &config, false, "session").expect("on dyson");
     assert!(!hosted.thread);
 
@@ -1026,7 +1027,7 @@ fn job_in_registry(fixture: &Fixture, job_id: &str, runner: &str) -> PathBuf {
 
 fn config_with_dyson() -> crate::config::types::ResolvedConfig {
     let mut config = crate::config::types::ResolvedConfig::from_global(crate::config::types::GlobalConfig::default());
-    config.agent_hosts.insert("dyson".to_string(), dyson());
+    config.agent_mut().agent_hosts.insert("dyson".to_string(), dyson());
     config
 }
 
@@ -1130,7 +1131,7 @@ fn a_job_cut_off_at_the_end_of_its_hosts_hours_resumes_there_the_next_day() {
     let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC);
     let clock = |ago: i64| now.checked_sub(jiff::SignedDuration::from_mins(ago)).expect("time").strftime("%H:%M").to_string();
     let mut config = config_with_dyson();
-    let dyson = config.agent_hosts.get_mut("dyson").expect("dyson");
+    let dyson = config.agent_mut().agent_hosts.get_mut("dyson").expect("dyson");
     dyson.hours = Some(format!("{}-{}", clock(120), clock(10)));
     dyson.timezone = Some("UTC".to_string());
     dyson.wake = Some(format!("rm -f '{}'", fixture.root.join("host-off").display()));
@@ -1238,7 +1239,7 @@ fn a_job_taken_over_after_a_cut_off_waits_for_the_hours_also_when_its_host_is_ba
     let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC);
     let clock = |ago: i64| now.checked_sub(jiff::SignedDuration::from_mins(ago)).expect("time").strftime("%H:%M").to_string();
     let mut config = config_with_dyson();
-    let dyson = config.agent_hosts.get_mut("dyson").expect("dyson");
+    let dyson = config.agent_mut().agent_hosts.get_mut("dyson").expect("dyson");
     dyson.hours = Some(format!("{}-{}", clock(120), clock(10)));
     dyson.timezone = Some("UTC".to_string());
     let opens = agent_hosts::hours_just_ended(dyson, agent_hosts::now()).expect("its hours just ended");
@@ -1391,7 +1392,7 @@ fn t3_job_cut_off_until_the_next_day(fixture: &Fixture, job_id: &'static str, ni
     let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC);
     let clock = |ago: i64| now.checked_sub(jiff::SignedDuration::from_mins(ago)).expect("time").strftime("%H:%M").to_string();
     let mut config = config_with_dyson();
-    let dyson = config.agent_hosts.get_mut("dyson").expect("dyson");
+    let dyson = config.agent_mut().agent_hosts.get_mut("dyson").expect("dyson");
     dyson.hours = Some(format!("{}-{}", clock(120), clock(10)));
     dyson.timezone = Some("UTC".to_string());
     dyson.wake = Some(format!("rm -f '{}'", fixture.root.join("host-off").display()));

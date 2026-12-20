@@ -1,6 +1,7 @@
 //! Placing jobs on agent hosts and this machine's slots, and waiting on hosts.
 
 use super::*;
+use crate::config::AgentConfigExt;
 use crate::services::launch_gate::JobKind;
 
 /// The end of a session run on a host: cut off by its hours (DEV-998), the
@@ -504,7 +505,7 @@ pub(super) fn resumed_on_host(
     });
     let hosted = waited.or_else(|| {
         let name = host?;
-        let host = config.agent_hosts.get(name)?;
+        let host = config.agent().agent_hosts.get(name)?;
         let (worktree, branch) =
             JOB_REGISTRY.lock().ok()?.jobs.get(job_id).and_then(|state| Some((state.record.worktree_path.clone()?, state.record.worktree_branch.clone()?)))?;
         let root = resolve_repo_root(tasks_dir)?;
@@ -519,7 +520,7 @@ pub(super) fn resumed_on_host(
     })?;
     crate::services::agent_hosts::assign_resumed(job_id, &hosted.name);
     let workspace_root = tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.to_path_buf());
-    let logs_dir = crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent_logs_dir.as_deref());
+    let logs_dir = crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent().agent_logs_dir.as_deref());
     let _ = AgentLogService::update_header(&workspace_root, logs_dir.as_deref(), job_id, |header| header.host = Some(hosted.name.clone()));
     Some(hosted)
 }
@@ -539,9 +540,9 @@ pub(super) fn placed_host(
     let host = admitted
         .or_else(|| {
             let project = crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project);
-            crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?.agent_hosts.get(&name).cloned()
+            crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?.agent().agent_hosts.get(&name).cloned()
         })
-        .or_else(|| config.agent_hosts.get(&name).cloned());
+        .or_else(|| config.agent().agent_hosts.get(&name).cloned());
     Some((name, host))
 }
 

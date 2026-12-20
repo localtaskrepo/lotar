@@ -347,8 +347,6 @@ fn project_overrides_field(cfg: &ProjectConfig, field: &str) -> bool {
         "tag_properties" => cfg.tag_properties.is_some(),
         "custom_field_properties" => cfg.custom_field_properties.is_some(),
         "branch_priority_aliases" => cfg.branch_priority_aliases.is_some(),
-        // Profiles merge by name: a project's own may still extend a global one (DEV-1369).
-        "agents" => false,
         _ => false,
     }
 }
@@ -489,9 +487,9 @@ mod tests {
     #[test]
     fn entries_are_sorted_deterministically() {
         let entries =
-            vec![("members".to_string(), "x".to_string()), ("default.assignee".to_string(), "y".to_string()), ("agent_logs_dir".to_string(), "z".to_string())];
+            vec![("members".to_string(), "x".to_string()), ("default.assignee".to_string(), "y".to_string()), ("attachments_dir".to_string(), "z".to_string())];
         let canon = canonicalize_entries(&entries, true).unwrap();
         let fields: Vec<&str> = canon.iter().map(|(f, _)| f.as_str()).collect();
-        assert_eq!(fields, vec!["agent_logs_dir", "default_assignee", "members"]);
+        assert_eq!(fields, vec!["attachments_dir", "default_assignee", "members"]);
     }
 }

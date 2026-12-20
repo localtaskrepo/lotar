@@ -18,6 +18,7 @@
 //!   of it one job tries it as the probe, whose success ends the hold and
 //!   whose failure doubles it (DEV-1177, DEV-1382).
 
+use crate::config::AgentConfigExt;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -39,7 +40,9 @@ const STALE_AFTER: SignedDuration = SignedDuration::from_hours(6);
 /// The tasks folder's `agent.provider_gate`; the defaults when its config
 /// can't be read.
 pub fn config(tasks_dir: &Path) -> AgentProviderGateConfig {
-    ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir).map(|config| config.get_resolved_config().agent_provider_gate.clone()).unwrap_or_default()
+    ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir)
+        .map(|config| config.get_resolved_config().agent().agent_provider_gate.clone())
+        .unwrap_or_default()
 }
 
 /// A reading with room this much newer than a saved usage hold and than
@@ -219,7 +222,9 @@ const MAX_HEALTH_HOLD: SignedDuration = SignedDuration::from_hours(6);
 /// The tasks folder's `agent.provider_health`; the defaults when its config
 /// can't be read.
 pub fn health_config(tasks_dir: &Path) -> AgentProviderHealthConfig {
-    ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir).map(|config| config.get_resolved_config().agent_provider_health.clone()).unwrap_or_default()
+    ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir)
+        .map(|config| config.get_resolved_config().agent().agent_provider_health.clone())
+        .unwrap_or_default()
 }
 
 /// A provider's recent failures on this machine and its hold (DEV-1382).

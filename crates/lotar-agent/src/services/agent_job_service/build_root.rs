@@ -1,6 +1,7 @@
 //! Build output outside the worktree: clones, links and sweeps of the build root.
 
 use super::*;
+use crate::config::AgentConfigExt;
 
 /// More tracked files than this missing from a worktree is a mass deletion
 /// no agent job makes uncommitted: a `git worktree remove` cut off half way
@@ -339,7 +340,7 @@ pub fn sweep_build_roots(repo_root: &std::path::Path, configs: &[ResolvedConfig]
     };
     let mut dirs: Vec<std::path::PathBuf> = Vec::new();
     for config in configs {
-        if let Ok(Some(root)) = resolve_build_root(repo_root, config.agent_worktree.build_root.as_deref()) {
+        if let Ok(Some(root)) = resolve_build_root(repo_root, config.agent().agent_worktree.build_root.as_deref()) {
             dirs.push(root.join(repo_name));
         }
     }
@@ -355,7 +356,8 @@ pub fn sweep_build_roots(repo_root: &std::path::Path, configs: &[ResolvedConfig]
     };
     let names: std::collections::HashSet<_> = worktrees.iter().filter_map(|path| path.file_name()).collect();
     let builds: std::collections::HashSet<_> = worktrees.iter().filter_map(|path| fs::canonicalize(path.join("target")).ok()).collect();
-    let worktree_roots: Vec<_> = configs.iter().filter_map(|config| resolve_worktree_root(repo_root, config.agent_worktree.dir.as_deref()).ok()).collect();
+    let worktree_roots: Vec<_> =
+        configs.iter().filter_map(|config| resolve_worktree_root(repo_root, config.agent().agent_worktree.dir.as_deref()).ok()).collect();
     let places: std::collections::HashSet<_> =
         worktrees.iter().filter_map(|path| path.parent()).chain(worktree_roots.iter().map(std::path::PathBuf::as_path)).collect();
     for dir in dirs {

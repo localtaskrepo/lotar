@@ -1,6 +1,7 @@
 //! Ends a job: cancelled jobs, leftover work, merges, job end rules.
 
 use super::*;
+use crate::config::AgentConfigExt;
 
 pub(super) fn finalize_cancelled_job(job_id: &str) {
     let record = {
@@ -300,7 +301,7 @@ pub(super) fn merged_despite_failure(job_id: &str, tasks_dir: &std::path::Path, 
 pub(super) fn ended_on_ticket_branch(tasks_dir: &std::path::Path, ticket_id: &str, config: &ResolvedConfig, branch: Option<&str>) -> Option<String> {
     let repo_root = resolve_repo_root(tasks_dir)?;
     let tip = rev_parse(&repo_root, &format!("refs/heads/{}", branch?))?;
-    let ticket_branch = build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id));
+    let ticket_branch = build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id));
     (rev_parse(&repo_root, &format!("refs/heads/{ticket_branch}")).as_deref() == Some(tip.as_str())).then_some(tip)
 }
 
@@ -348,13 +349,13 @@ pub(super) fn finalize_job(
     let failure_note = if success {
         // lotar's own merge ran when the repository has `agent.merge` and
         // is trusted; its hand-off names these checks.
-        let lotar_merge = config.agent_merge.as_ref().filter(|_| crate::trust::TrustService::allows_commands(tasks_dir));
+        let lotar_merge = config.agent().agent_merge.as_ref().filter(|_| crate::trust::TrustService::allows_commands(tasks_dir));
         let required_checks = lotar_merge.map(|settings| settings.checks.as_slice()).unwrap_or_default();
         match ensure_branch_merged(
             job_id,
             ticket_id,
             tasks_dir,
-            &config.agent_worktree.branch_prefix,
+            &config.agent().agent_worktree.branch_prefix,
             required_checks,
             lotar_merge.map(|settings| (config, settings)),
         ) {

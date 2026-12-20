@@ -11,6 +11,7 @@
 //! fired stall; looks more than `FRESH_MS` apart start the count over (DEV-1484).
 
 use crate::api_types::{QueueStall, QueueStallHold, QueueStallWait};
+use crate::config::AgentConfigExt;
 use crate::config::types::AgentStallConfig;
 use crate::services::agent_queue_service::{AgentQueueService, QueueOverview, canonical_tasks_dir, queue_dir, queue_hash};
 use crate::services::automation_service::{AutomationEvent, AutomationService};
@@ -263,7 +264,7 @@ fn write_state(primary: &Path, state: &State) -> std::io::Result<()> {
 }
 
 fn stall_config(primary: &Path) -> AgentStallConfig {
-    crate::config::resolution::load_and_merge_configs(Some(primary)).map(|config| config.agent_stall).unwrap_or_default()
+    crate::config::resolution::load_and_merge_configs(Some(primary)).map(|config| config.agent().agent_stall.clone()).unwrap_or_default()
 }
 
 /// The stall to show for the folders served with `primary` first.

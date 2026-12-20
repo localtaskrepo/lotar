@@ -118,7 +118,7 @@ fn scrub_repository_routing_env() {
 /// (DEV-336): they beat the fixtures' own config. Same baseline as
 /// `reset_lotar_test_environment` in `tests/common`.
 fn scrub_config_override_env() {
-    for var in crate::config::env_overrides::ENV_OVERRIDE_DEFINITIONS.iter().flat_map(|definition| definition.env_vars) {
+    for var in crate::config::env_overrides::env_override_definitions().flat_map(|definition| definition.env_vars) {
         // Manipulating process-wide env vars requires `unsafe`. Keep
         // scope tiny; the ctor runs before any test thread exists.
         unsafe {

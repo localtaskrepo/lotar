@@ -1,6 +1,7 @@
 //! Builds the job prompt: instructions, ticket history, comments, epic context, handoff text.
 
 use super::*;
+use crate::config::AgentConfigExt;
 
 /// The request with its `${{ticket.*}}` filled in from the ticket: a rule's
 /// prompt keeps them until the job starts, so they show the ticket as it is
@@ -53,7 +54,7 @@ pub(super) fn non_blank(value: Option<&str>) -> Option<String> {
 /// The instructions for a job: the base text (`agent.instructions`, or the
 /// built-in default when unset) followed by the profile's own instructions.
 pub(super) fn resolve_agent_instructions(tasks_dir: &std::path::Path, config: &ResolvedConfig, profile: &AgentProfileDetail) -> LoTaRResult<Option<String>> {
-    let base = match config.agent_instructions.as_ref() {
+    let base = match config.agent().agent_instructions.as_ref() {
         Some(configured) => read_instructions(tasks_dir, configured)?,
         None => Some(DEFAULT_AGENT_INSTRUCTIONS.trim().to_string()),
     };
@@ -92,7 +93,8 @@ pub(super) fn instruction_template(
     agent: Option<&str>,
 ) -> crate::automation::template::TemplateContext {
     let repo_root = resolve_repo_root(tasks_dir);
-    let branch = config.agent_worktree.enabled.then(|| build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(&task.id)));
+    let branch =
+        config.agent().agent_worktree.enabled.then(|| build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(&task.id)));
     let worktree_path = branch.as_ref().and_then(|_| ticket_worktree_path(repo_root.as_ref()?, config, &task.id));
     let job = AutomationJobContext {
         job_id: job_id.to_string(),
@@ -136,8 +138,8 @@ final answer; LoTaR saves it as the job summary.\n"
     if let Some(bin) = current_lotar_binary() {
         notes.push_str(&format!("- Run the LoTaR CLI as `{}` (the build that started this job).\n", bin.display()));
     }
-    if config.agent_worktree.enabled {
-        let branch = build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id));
+    if config.agent().agent_worktree.enabled {
+        let branch = build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id));
         notes.push_str(&format!(
             "- You work in a git worktree on branch `{branch}`, separate from the main checkout. Commit your work to it \
 before you finish; if git refuses (a sandbox), leave the changes: LoTaR commits them when the job ends. Don't switch branches.\n"

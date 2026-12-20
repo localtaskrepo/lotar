@@ -1,6 +1,7 @@
 //! The `AgentJobService` facade: start, list, cancel, answer and recover jobs.
 
 use super::*;
+use crate::config::AgentConfigExt;
 
 impl AgentJobService {
     pub fn set_orchestrator_mode(mode: AgentOrchestratorMode) {
@@ -138,7 +139,7 @@ impl AgentJobService {
         };
         let providers = ProviderRegistry::of(config);
         let ticket_id = crate::storage::TaskId::parse(req.ticket_id.trim()).map_or_else(|_| req.ticket_id.trim().to_string(), |id| id.canonical());
-        let gate_limited = config.agent_provider_gate.max_parallel_jobs > 0 || avoids_ticket_author(tasks_dir, &ticket_id, &profile);
+        let gate_limited = config.agent().agent_provider_gate.max_parallel_jobs > 0 || avoids_ticket_author(tasks_dir, &ticket_id, &profile);
         let t3_default = if ensure_profile_trusted(tasks_dir, req).is_ok() {
             runner_backend_named(&profile.runner).default_model(tasks_dir, &profile, pauses, gate_limited)
         } else {
@@ -208,7 +209,8 @@ impl AgentJobService {
         let req = AgentJobCreateRequest { quota_function: job_function(Some(&req), &profile), ..req };
         let respect_limits = mode != JobStartMode::Immediate;
         let pauses = if respect_limits { AgentQueueService::pauses(tasks_dir) } else { Vec::new() };
-        let gate_limited = (respect_limits && config.agent_provider_gate.max_parallel_jobs > 0) || avoids_ticket_author(tasks_dir, &ticket_id, &profile);
+        let gate_limited =
+            (respect_limits && config.agent().agent_provider_gate.max_parallel_jobs > 0) || avoids_ticket_author(tasks_dir, &ticket_id, &profile);
         let t3_default = queued
             .as_ref()
             .and_then(|entry| entry.t3_default.clone())
@@ -256,7 +258,7 @@ impl AgentJobService {
             return Err(LoTaRError::ValidationError(message));
         }
 
-        if is_merge_job && !config.agent_worktree.enabled {
+        if is_merge_job && !config.agent().agent_worktree.enabled {
             return Err(LoTaRError::ValidationError("Merge agent jobs require agent.worktree.enabled=true so merges run on isolated branches.".to_string()));
         }
 
@@ -404,7 +406,7 @@ impl AgentJobService {
             drop(provider_slots);
             queued_at = queued_from.or_else(|| should_queue.then(|| created_at.clone()));
             registry.max_parallel_jobs =
-                crate::config::resolution::config_for_project(tasks_dir, None).ok().and_then(|global| global.agent_worktree.max_parallel_jobs);
+                crate::config::resolution::config_for_project(tasks_dir, None).ok().and_then(|global| global.agent().agent_worktree.max_parallel_jobs);
 
             // Compute workspace root (parent of tasks_dir)
             let workspace_root = tasks_dir_buf.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir_buf.clone());
@@ -419,7 +421,7 @@ impl AgentJobService {
                         ticket_id: ticket_id.clone(),
                         tasks_dir: tasks_dir_buf.clone(),
                         workspace_root,
-                        agent_logs_dir: crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent_logs_dir.as_deref()),
+                        agent_logs_dir: crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent().agent_logs_dir.as_deref()),
                         runner: runner_kind.as_str().to_string(),
                         agent_profile: req.agent.clone(),
                         status: AgentJobStatus::Queued,
@@ -1216,5 +1218,5 @@ pub(super) fn takeover_branch(
 ) -> Option<String> {
     header
         .and_then(|header| header.worktree_branch.clone())
-        .or_else(|| is_merge_job.then(|| build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id))))
+        .or_else(|| is_merge_job.then(|| build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id))))
 }

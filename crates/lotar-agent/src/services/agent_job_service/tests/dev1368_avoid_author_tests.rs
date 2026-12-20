@@ -2,6 +2,7 @@
 //! skips the provider that wrote the ticket's last fix (`avoid_author`).
 
 use super::*;
+use crate::config::AgentConfigExt;
 use crate::config::types::{AgentModelName, AgentSession, AgentUsageFallback, AgentUsageFallbacks, GlobalConfig};
 
 fn entry(provider: &str, model: &str) -> AgentUsageFallback {
@@ -85,8 +86,8 @@ fn a_profile_left_with_no_other_provider_refuses_the_job() {
 #[test]
 fn profile_and_fallback_model_names_resolve_for_the_runner_each_runs_on() {
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
-    config.agent_models.insert("dev1368-sol".to_string(), AgentModelName::Id("gpt-6.2-sol".to_string()));
-    config.agent_models.insert(
+    config.agent_mut().agent_models.insert("dev1368-sol".to_string(), AgentModelName::Id("gpt-6.2-sol".to_string()));
+    config.agent_mut().agent_models.insert(
         "dev1368-opus".to_string(),
         AgentModelName::PerRunner([("claude", "claude-opus-5-5"), ("t3", "claude-opus-5-5[1m]")].map(|(k, v)| (k.to_string(), v.to_string())).into()),
     );
@@ -142,7 +143,7 @@ fn a_job_whose_every_provider_wrote_the_fix_is_refused_before_it_queues_unless_t
 #[test]
 fn a_profiles_shown_model_is_the_one_for_the_runner_its_provider_switches_to() {
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
-    config.agent_models.insert(
+    config.agent_mut().agent_models.insert(
         "dev1368-top".to_string(),
         AgentModelName::PerRunner([("claude", "claude-opus-5-5"), ("codex", "gpt-6.2-sol")].map(|(k, v)| (k.to_string(), v.to_string())).into()),
     );
@@ -182,7 +183,7 @@ fn a_fix_that_fails_or_is_cancelled_early_records_its_provider_only_when_it_ends
 fn a_queued_fallbacks_model_id_is_not_resolved_again_when_its_job_starts() {
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
     for (name, id) in [("gem", "gemini-exact"), ("gemini-exact", "gemini-different")] {
-        config.agent_models.insert(name.to_string(), AgentModelName::Id(id.to_string()));
+        config.agent_mut().agent_models.insert(name.to_string(), AgentModelName::Id(id.to_string()));
     }
     let review = AgentProfileDetail {
         runner: "codex".to_string(),
@@ -190,7 +191,7 @@ fn a_queued_fallbacks_model_id_is_not_resolved_again_when_its_job_starts() {
         usage_fallback: Some(AgentUsageFallbacks::List(vec![entry("agy", "gem")])),
         ..Default::default()
     };
-    config.agent_profiles.insert("review".to_string(), review);
+    config.agent_mut().agent_profiles.insert("review".to_string(), review);
     let req = AgentJobCreateRequest { agent: Some("review".to_string()), runner: None, ..dev56_job_request("AJB-1") };
     let routed = resolve_profile(&config, &req).unwrap();
     let fallback = routed.usage_fallback.as_ref().unwrap().entries()[0].clone();

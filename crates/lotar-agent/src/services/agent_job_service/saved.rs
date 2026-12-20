@@ -1,6 +1,7 @@
 //! Saved and queued jobs read back from the job logs, and ticket cost totals.
 
 use super::*;
+use crate::config::AgentConfigExt;
 
 pub(super) fn queued_entry_job(tasks_dir: &std::path::Path, entry: AgentQueueEntry, waits_for: Option<String>) -> Option<AgentJob> {
     let req = entry.request();
@@ -50,7 +51,7 @@ impl AgentJobRecord {
         }
         if let Some(usage) = self.usage.as_mut() {
             usage.list_price_cost_usd = (|| {
-                let price = config.agent_model_prices.get(self.model.as_deref()?)?;
+                let price = config.agent().agent_model_prices.get(self.model.as_deref()?)?;
                 let read = usage.cached_input_tokens?;
                 let written = usage.cache_write_tokens?;
                 let input = usage.input_tokens?.checked_sub(read)?.checked_sub(written)?;
@@ -189,7 +190,8 @@ pub fn job_log_dirs(tasks_dir: &std::path::Path) -> Vec<String> {
     projects.extend(crate::utils::filesystem::list_visible_subdirs(tasks_dir).into_iter().map(|(prefix, _)| Some(prefix)));
     let mut dirs: Vec<String> = Vec::new();
     for project in projects {
-        let configured = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok().and_then(|config| config.agent_logs_dir);
+        let configured =
+            crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok().and_then(|config| config.agent().agent_logs_dir.clone());
         if let Some(dir) = crate::services::agent_log_service::effective_logs_dir(tasks_dir, configured.as_deref())
             && !dirs.contains(&dir)
         {

@@ -7,17 +7,23 @@
 //!
 //! Regenerate after an intended change:
 //! `LOTAR_UPDATE_GOLDEN=1 cargo nextest run -p lotar-core set_golden`.
+//! A registered section adds its values in [`GoldenExtras`] (DEV-1506).
 
 use super::*;
 use crate::config::fields::settable_fields;
+use crate::config::golden::GoldenExtras;
+#[cfg(test)]
+use crate::config::golden::NoExtras;
 use serde_json::{Map, Value};
 
+#[cfg(test)]
 const GOLDEN_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/config_set_golden.json");
 
-/// Values of every kind the fields take, and the near misses around them.
 const LONG: &str = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw";
 
-const VALUES: &[&str] = &[
+/// Values of every kind the fields take, and the near misses around them;
+/// a section's own come after `"{affects: {type: version}}"`.
+const VALUES_BEFORE: &[&str] = &[
     "",
     "  ",
     "inherit",
@@ -40,8 +46,9 @@ const VALUES: &[&str] = &[
     "{ui: {color: red}}",
     "ui=#zzz",
     "{affects: {type: version}}",
-    "{fix: claude}",
-    "{fix: nope}",
+];
+
+const VALUES_AFTER: &[&str] = &[
     "{gh: {provider: github, repo: o/r}}",
     "{lotar: ~/repo}",
     "all",
@@ -106,22 +113,24 @@ fn grouped(outcomes: impl Iterator<Item = (&'static str, String)>) -> Value {
     Value::Object(groups.into_iter().map(|(result, values)| (result, Value::Array(values))).collect())
 }
 
-fn scenarios() -> Value {
+fn scenarios(extras: &dyn GoldenExtras) -> Value {
+    let values: Vec<&'static str> = VALUES_BEFORE.iter().chain(extras.set_values()).chain(VALUES_AFTER).copied().collect();
+    let values = values.as_slice();
     let mut out = Map::new();
     let global_base = GlobalConfig::default();
     let project_base = ProjectConfig::new("PRJ".into());
-    let populated = crate::config::resolution::merge_golden_tests::project_layer(3);
+    let populated = crate::config::resolution::merge_golden_tests::project_layer(3, extras);
     let (global_json, project_json, populated_json) = (json_map(&global_base), json_map(&project_base), json_map(&populated));
     for field in settable_fields(true).iter().chain(settable_fields(false)) {
         let mut entry = Map::new();
-        let validate = VALUES.iter().map(|value| (*value, outcome(validate_field_value(field, value).map(|()| Value::String("ok".into())))));
+        let validate = values.iter().map(|value| (*value, outcome(validate_field_value(field, value).map(|()| Value::String("ok".into())))));
         entry.insert("validate".into(), grouped(validate));
-        let global = VALUES.iter().map(|value| {
+        let global = values.iter().map(|value| {
             let mut config = global_base.clone();
             (*value, outcome(apply_field_to_global_config(&mut config, field, value).map(|()| diff(&global_json, &json_map(&config)))))
         });
         entry.insert("global".into(), grouped(global));
-        let project = VALUES.iter().map(|value| {
+        let project = values.iter().map(|value| {
             let mut config = project_base.clone();
             (*value, outcome(apply_field_to_project_config(&mut config, field, value).map(|()| diff(&project_json, &json_map(&config)))))
         });
@@ -157,23 +166,15 @@ fn render(value: &Value, indent: usize, out: &mut String) {
     }
 }
 
+/// The `config set` scenarios' output, as the golden file holds it.
+pub(crate) fn output(extras: &dyn GoldenExtras) -> String {
+    let mut actual = String::new();
+    render(&scenarios(extras), 0, &mut actual);
+    actual.push('\n');
+    actual
+}
+
 #[test]
 fn set_validate_and_clear_match_the_golden_output() {
-    let mut actual = String::new();
-    render(&scenarios(), 0, &mut actual);
-    actual.push('\n');
-    if std::env::var_os("LOTAR_UPDATE_GOLDEN").is_some() {
-        std::fs::write(GOLDEN_PATH, &actual).expect("writes the golden file");
-        return;
-    }
-    let expected = std::fs::read_to_string(GOLDEN_PATH).expect("the golden file exists; regenerate with LOTAR_UPDATE_GOLDEN=1");
-    if actual != expected {
-        let first = actual.lines().zip(expected.lines()).position(|(a, e)| a != e).unwrap_or(0);
-        panic!(
-            "config set output differs from {GOLDEN_PATH} at line {}:\n  actual:   {}\n  expected: {}",
-            first + 1,
-            actual.lines().nth(first).unwrap_or(""),
-            expected.lines().nth(first).unwrap_or("")
-        );
-    }
+    crate::config::golden::compare(GOLDEN_PATH, &output(&NoExtras));
 }

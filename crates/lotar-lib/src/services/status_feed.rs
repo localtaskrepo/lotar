@@ -3,6 +3,7 @@
 //! after a config change, and every [`FULL_READ_EVERY`] to catch missed events.
 
 use crate::api_types::{StatusAgentHost, StatusFeed, StatusInstance, StatusMachine, StatusQueue, StatusQueueEntry, StatusRunningJob, StatusWaitingTicket};
+use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::services::agent_queue_service::{AgentQueueService, QueuedEntry};
 use crate::services::{agent_hosts, agent_job_service, disk_gate, load_supervisor, memory_gate};
@@ -62,7 +63,7 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
     let waiting = waiting.into_iter().map(|ticket| StatusWaitingTicket { ticket_url: ticket_url(&ticket.ticket_id), ..ticket }).collect();
 
     let jobs_24h = agent_job_service::job_activity(tasks_dir, &base, now);
-    let anomaly = config.as_ref().map(|config| config.agent_anomaly.clone()).unwrap_or_default();
+    let anomaly = config.as_ref().map(|config| config.agent().agent_anomaly.clone()).unwrap_or_default();
     let odd = crate::services::agent_anomaly::odd(&jobs_24h, &anomaly, &base);
 
     StatusFeed {
@@ -84,7 +85,7 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
 fn hosts(config: Option<&ResolvedConfig>, running: &[(StatusRunningJob, Option<String>)], now: Timestamp) -> Vec<StatusAgentHost> {
     config
         .into_iter()
-        .flat_map(|config| &config.agent_hosts)
+        .flat_map(|config| &config.agent().agent_hosts)
         .map(|(name, host)| StatusAgentHost {
             name: name.clone(),
             hours: host.hours.as_deref().map(str::trim).filter(|hours| !hours.is_empty()).map(str::to_string),

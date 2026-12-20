@@ -43,6 +43,7 @@ jiff.workspace = true
 dirs.workspace = true
 fs2.workspace = true
 harnessmux.workspace = true
+indexmap.workspace = true
 libc.workspace = true
 regex.workspace = true
 serde.workspace = true
@@ -59,6 +60,8 @@ mach2 = "0.8.1"
 
 [dev-dependencies]
 ctor.workspace = true
+# The config goldens with the agent section registered (DEV-1506).
+lotar-core = { workspace = true, features = ["test-support"] }
 dtor.workspace = true
 tempfile.workspace = true
 

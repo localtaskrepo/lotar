@@ -1,6 +1,7 @@
 //! Agent profiles and providers: resolution, trust, usage fallbacks, provider accounting.
 
 use super::*;
+use crate::config::AgentConfigExt;
 
 /// Agent profiles defined in repository config run programs the
 /// repository chose; they need a trusted workspace (DEV-259). Bare
@@ -18,7 +19,7 @@ pub(super) fn ensure_profile_trusted(tasks_dir: &std::path::Path, req: &AgentJob
 
 pub(super) fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateRequest) -> LoTaRResult<AgentProfileDetail> {
     let mut profile = if let Some(name) = req.agent.as_deref() {
-        config.agent_profiles.get(name).ok_or_else(|| LoTaRError::ValidationError(format!("Unknown agent profile '{}'.", name)))?.clone()
+        config.agent().agent_profiles.get(name).ok_or_else(|| LoTaRError::ValidationError(format!("Unknown agent profile '{}'.", name)))?.clone()
     } else if let Some(runner) = req.runner.as_deref() {
         AgentProfileDetail { runner: runner.to_string(), ..Default::default() }
     } else {
@@ -112,13 +113,13 @@ pub(super) fn resolve_queued_profile(
 pub(super) fn resolve_model_names(config: &ResolvedConfig, profile: &mut AgentProfileDetail) {
     let runner = profile.runner.clone();
     if let Some(model) = profile.model.as_deref() {
-        profile.model = Some(config.resolve_model(model, &runner).id);
+        profile.model = Some(config.agent().resolve_model(model, &runner).id);
     }
     let headless = headless_runner(&runner).is_some();
     let providers = ProviderRegistry::of(config);
     for fallback in profile.usage_fallback.iter_mut().flat_map(|fallbacks| fallbacks.entries_mut()) {
         let entry_runner = if headless { providers.canonical(&fallback.provider).to_string() } else { runner.clone() };
-        fallback.model = config.resolve_model(&fallback.model, &entry_runner).id;
+        fallback.model = config.agent().resolve_model(&fallback.model, &entry_runner).id;
     }
 }
 
@@ -128,7 +129,7 @@ pub(super) fn resolve_model_names(config: &ResolvedConfig, profile: &mut AgentPr
 pub fn profile_model(config: &ResolvedConfig, profile: &AgentProfileDetail) -> Option<crate::config::types::ResolvedModel> {
     let mut profile = profile.clone();
     switch_headless_runner(&ProviderRegistry::of(config), &mut profile);
-    profile.model.as_deref().map(|model| config.resolve_model(model, &profile.runner))
+    profile.model.as_deref().map(|model| config.agent().resolve_model(model, &profile.runner))
 }
 
 /// A provider as `avoid_author` and `fix_provider` compare it (DEV-1368):
@@ -287,7 +288,7 @@ pub(super) fn switch_headless_runner(providers: &ProviderRegistry, profile: &mut
 /// worktree, and its agent may write there.
 pub(super) fn job_commits_with(config: &ResolvedConfig, profile: &AgentProfileDetail) -> bool {
     let read_only = profile.permissions == Some(crate::config::types::AgentPermissions::ReadOnly);
-    config.agent_worktree.enabled && !read_only
+    config.agent().agent_worktree.enabled && !read_only
 }
 
 /// The provider a login pause names for a job: its profile's, else its
@@ -341,7 +342,7 @@ pub(crate) fn profile_light(tasks_dir: &std::path::Path, ticket_id: &str, agent:
     let project = crate::storage::TaskId::parse(ticket_id.trim()).ok().map(|id| id.project);
     crate::config::resolution::config_for_project(tasks_dir, project.as_deref())
         .ok()
-        .is_some_and(|config| config.agent_profiles.get(agent).is_some_and(|profile| profile.light))
+        .is_some_and(|config| config.agent().agent_profiles.get(agent).is_some_and(|profile| profile.light))
 }
 
 /// Whether `profile` is `queue: first` (DEV-1243).
@@ -468,9 +469,12 @@ pub(super) fn skipped_fallbacks(registry: &JobRegistry, job_id: &str, pauses: &[
         return Vec::new();
     };
     let mut profile = pending.profile.clone();
-    if let Some(selection) =
-        runner_backend_named(&profile.runner).default_model(&pending.tasks_dir, &profile, pauses, pending.config.agent_provider_gate.max_parallel_jobs > 0)
-    {
+    if let Some(selection) = runner_backend_named(&profile.runner).default_model(
+        &pending.tasks_dir,
+        &profile,
+        pauses,
+        pending.config.agent().agent_provider_gate.max_parallel_jobs > 0,
+    ) {
         selection.apply(&mut profile);
     }
     let providers = ProviderRegistry::of(&pending.config);

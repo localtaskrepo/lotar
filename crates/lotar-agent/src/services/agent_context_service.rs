@@ -1,3 +1,4 @@
+use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::utils::time;
@@ -25,16 +26,16 @@ pub struct AgentContextService;
 
 impl AgentContextService {
     pub fn load(tasks_dir: &Path, config: &ResolvedConfig, ticket_id: &str) -> LoTaRResult<Option<AgentContextFile>> {
-        if !config.agent_context_enabled {
+        if !config.agent().agent_context_enabled {
             return Ok(None);
         }
 
-        let mut path = resolve_context_path(tasks_dir, ticket_id, &config.agent_context_extension)?;
+        let mut path = resolve_context_path(tasks_dir, ticket_id, &config.agent().agent_context_extension)?;
         if !path.exists() {
             // Actual-root-aware read: a task stored in a sibling workspace
             // keeps its context next to its own task file.
             if let Some(actual) = actual_context_root(tasks_dir, ticket_id) {
-                path = resolve_context_path(&actual, ticket_id, &config.agent_context_extension)?;
+                path = resolve_context_path(&actual, ticket_id, &config.agent().agent_context_extension)?;
             }
         }
         if !path.exists() {
@@ -53,7 +54,7 @@ impl AgentContextService {
         mut messages: Vec<AgentContextMessage>,
         limit: Option<usize>,
     ) -> LoTaRResult<()> {
-        if !config.agent_context_enabled {
+        if !config.agent().agent_context_enabled {
             return Ok(());
         }
 
@@ -83,7 +84,7 @@ impl AgentContextService {
             )));
         }
 
-        let path = resolve_context_path(tasks_dir, ticket_id, &config.agent_context_extension)?;
+        let path = resolve_context_path(tasks_dir, ticket_id, &config.agent().agent_context_extension)?;
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
@@ -99,9 +100,10 @@ impl AgentContextService {
     /// named after the ID, so it is renamed and the agent's conversation
     /// stays with the ticket. A failure leaves the move done and warns.
     pub fn carry_on_move(tasks_dir: &Path, from: &str, to: &str, source: &ResolvedConfig, target: &ResolvedConfig) {
-        let (Ok(src), Ok(dst)) =
-            (resolve_context_path(tasks_dir, from, &source.agent_context_extension), resolve_context_path(tasks_dir, to, &target.agent_context_extension))
-        else {
+        let (Ok(src), Ok(dst)) = (
+            resolve_context_path(tasks_dir, from, &source.agent().agent_context_extension),
+            resolve_context_path(tasks_dir, to, &target.agent().agent_context_extension),
+        ) else {
             return;
         };
         if src.is_file()

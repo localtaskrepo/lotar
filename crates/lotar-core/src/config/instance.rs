@@ -261,7 +261,12 @@ fn named_tasks_dir(folder: &Path, raw: &str) -> Result<PathBuf, String> {
 /// Settings that describe the instance's own repository and server: its
 /// merge checks and push, its port, address and served folders. A folder
 /// that only names the instance doesn't take them (DEV-1348).
-const OWN_SETTINGS: &[&str] = &["agent_merge", "server_port", "server_public_url", "server_serve"];
+/// The core ones here; a registered section adds its own (DEV-1506).
+const OWN_SETTINGS: &[&str] = &["server_port", "server_public_url", "server_serve"];
+
+fn own_settings() -> impl Iterator<Item = &'static str> {
+    OWN_SETTINGS.iter().chain(crate::config::section::section_list(|section| section.own_settings())).copied()
+}
 
 /// The instance layer of `tasks_dir`'s config, `None` when it has none;
 /// without the [`OWN_SETTINGS`] when the folder only names the instance.
@@ -271,8 +276,10 @@ pub fn layer_config(tasks_dir: &Path) -> Option<Result<GlobalConfig, ConfigError
         Err(ConfigError::FileNotFound(_)) => None,
         Ok(config) if hub_layer_root(tasks_dir).is_none() => {
             let defaults = GlobalConfig::default();
+            let mut agent_section = config.agent_section.clone();
+            agent_section.reset_fields(crate::config::section::section_list(|section| section.own_settings()));
             Some(Ok(GlobalConfig {
-                agent_merge: defaults.agent_merge,
+                agent_section,
                 server_port: defaults.server_port,
                 server_public_url: defaults.server_public_url,
                 server_serve: defaults.server_serve,
@@ -286,7 +293,8 @@ pub fn layer_config(tasks_dir: &Path) -> Option<Result<GlobalConfig, ConfigError
 /// Whether the dotted [`INSTANCE_SETTINGS`] key is one of the [`OWN_SETTINGS`],
 /// which a folder that only names the instance doesn't take from it (DEV-1349).
 pub fn is_own_setting(key: &str) -> bool {
-    OWN_SETTINGS.contains(&key.replace('.', "_").as_str())
+    let flat = key.replace('.', "_");
+    own_settings().any(|setting| setting == flat)
 }
 
 /// The keys the instance layer of `tasks_dir`'s config sets, matching [`layer_config`].
@@ -295,7 +303,7 @@ pub fn layer_keys(tasks_dir: &Path) -> crate::config::resolution::LayerKeys {
         return crate::config::resolution::LayerKeys::default();
     };
     let keys = crate::config::resolution::LayerKeys::from_file(&crate::utils::paths::global_config_path(&root));
-    if hub_layer_root(tasks_dir).is_some() { keys } else { OWN_SETTINGS.iter().fold(keys, |keys, field| keys.without(field)) }
+    if hub_layer_root(tasks_dir).is_some() { keys } else { own_settings().fold(keys, |keys, field| keys.without(field)) }
 }
 
 /// The folders a hub on `primary` serves, by registered name (`.` for
@@ -350,31 +358,17 @@ fn folders_with(primary: &Path, layer: Option<&Path>) -> Result<Option<Vec<(Stri
 }
 
 /// Settings that belong in the instance's `config.yml`, not the home config:
-/// the hub, the server, agent profiles, merges, queue limits, gates and job
-/// history. `agent.hosts` stay in the home config (DEV-901).
-pub const INSTANCE_SETTINGS: &[&str] = &[
-    "server.serve",
-    "server.port",
-    "server.public_url",
-    "agents",
-    "agent.merge",
-    "agent.worktree.max_parallel_jobs",
-    "agent.provider_gate",
-    "agent.provider_health",
-    "agent.anomaly",
-    "agent.planner",
-    "agent.memory_gate",
-    "agent.disk_gate",
-    "agent.stall",
-    "agent.job_history",
-];
+/// the hub and the server. A registered section adds its own (agent
+/// profiles, merges, queue limits, gates; DEV-1506).
+pub const INSTANCE_SETTINGS: &[&str] = &["server.serve", "server.port", "server.public_url"];
 
-/// The [`INSTANCE_SETTINGS`] a config file's YAML sets, nested or dotted.
+/// The [`INSTANCE_SETTINGS`] and the section's a config file's YAML sets, nested or dotted.
 pub fn instance_settings_in(content: &str) -> Vec<&'static str> {
     let Ok(value) = serde_yaml_ng::from_str::<serde_yaml_ng::Value>(content) else {
         return Vec::new();
     };
-    INSTANCE_SETTINGS.iter().copied().filter(|setting| sets(&value, setting)).collect()
+    let section = crate::config::section::section_list(|section| section.instance_settings());
+    INSTANCE_SETTINGS.iter().chain(section).copied().filter(|setting| sets(&value, setting)).collect()
 }
 
 fn sets(value: &serde_yaml_ng::Value, path: &str) -> bool {
@@ -590,7 +584,6 @@ mod tests {
         assert_eq!(resolved.default_assignee.as_deref(), Some("app-person"));
         assert_eq!(resolved.default_tags, ["shared"], "a value the folder doesn't set comes from the instance");
         assert_eq!(resolved.default_priority.as_str(), "Medium", "an explicit default value still wins over the instance");
-        assert!(resolved.agent_hosts.is_empty(), "agent hosts stay the user's to set");
     }
 
     #[test]
@@ -615,7 +608,6 @@ mod tests {
         assert_eq!(resolved.default_assignee.as_deref(), Some("hub-person"), "the instance over home");
         assert_eq!(resolved.default_reporter.as_deref(), Some("app-person"), "the repository over home");
         assert_eq!(resolved.default_tags, ["mine"], "home fills what neither sets");
-        assert!(resolved.agent_hosts.contains_key("spare"), "hosts still come from home");
         let other = temp.path().join("other/.tasks");
         std::fs::create_dir_all(&other).unwrap();
         std::fs::write(other.join("config.yml"), "default:\n  reporter: other-person\n").unwrap();
@@ -652,7 +644,6 @@ mod tests {
         assert_eq!(resolved.default_assignee.as_deref(), Some("hub-person"), "the instance over home");
         assert_eq!(resolved.default_reporter.as_deref(), Some("other-person"), "the folder over home");
         assert_eq!(resolved.default_tags, ["shared"]);
-        assert!(resolved.agent_profiles.contains_key("hub-cmd"), "the instance's profiles");
         assert_eq!(layer_root(&app), None, "without LOTAR_INSTANCE_DIR the served folder has no hub");
     }
 
@@ -730,23 +721,21 @@ mod tests {
         std::fs::write(other.join("config.yml"), "instance: ../late\n").unwrap();
         assert_eq!(layer_root(&other), None, "no folder yet");
         let resolved = crate::config::resolution::load_and_merge_configs(Some(&other)).unwrap();
-        assert_ne!(resolved.agent_disk_gate.min_free_gb, 7);
+        assert_ne!(resolved.default_tags, ["late"]);
         let late = temp.path().join("late/.tasks");
         std::fs::create_dir_all(&late).unwrap();
-        std::fs::write(late.join("config.yml"), "agent:\n  disk_gate:\n    min_free_gb: 7\n").unwrap();
+        std::fs::write(late.join("config.yml"), "default:\n  tags: [late]\n").unwrap();
         assert_eq!(layer_root(&other), Some(late.canonicalize().unwrap()), "the same process sees the new folder");
         let resolved = crate::config::resolution::load_and_merge_configs(Some(&other)).unwrap();
-        assert_eq!(resolved.agent_disk_gate.min_free_gb, 7);
+        assert_eq!(resolved.default_tags, ["late"]);
         std::fs::remove_dir_all(temp.path().join("late")).unwrap();
         assert_eq!(layer_root(&other), None, "and its removal");
     }
 
     #[test]
     fn instance_settings_are_found_nested_or_dotted() {
-        let found = instance_settings_in(
-            "server:\n  serve: [app]\nagent.merge:\n  push: true\nagent:\n  worktree:\n    max_parallel_jobs: 2\n    enabled: true\n  hosts: {}\ndefault:\n  reporter: me\n",
-        );
-        assert_eq!(found, ["server.serve", "agent.merge", "agent.worktree.max_parallel_jobs"]);
+        let found = instance_settings_in("server:\n  serve: [app]\nserver.public_url: https://hub.example\ndefault:\n  reporter: me\n");
+        assert_eq!(found, ["server.serve", "server.public_url"]);
         assert!(instance_settings_in("not: [yaml").is_empty());
     }
 }

@@ -16,6 +16,7 @@
 //! hours the gate held can be counted (DEV-882).
 
 use crate::api_types::{AgentMemoryHold, StatusGate};
+use crate::config::AgentConfigExt;
 use crate::config::manager::ConfigManager;
 use crate::config::types::AgentMemoryGateConfig;
 use jiff::{SignedDuration, Timestamp};
@@ -585,7 +586,9 @@ fn stamp(at: Timestamp) -> String {
 }
 
 fn gate_config(tasks_dir: &Path) -> AgentMemoryGateConfig {
-    ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir).map(|manager| manager.get_resolved_config().agent_memory_gate.clone()).unwrap_or_default()
+    ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir)
+        .map(|manager| manager.get_resolved_config().agent().agent_memory_gate.clone())
+        .unwrap_or_default()
 }
 
 /// The queue directory, which every tasks folder's queue shares.

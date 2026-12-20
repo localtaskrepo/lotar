@@ -1,6 +1,7 @@
 //! Runs one job: the job thread, launch holds, merge settings, job end.
 
 use super::*;
+use crate::config::AgentConfigExt;
 
 /// Initializes the job's persistent log file (if logging is enabled).
 #[expect(clippy::too_many_arguments, reason = "the log header's independent fields from run_job")]
@@ -16,7 +17,7 @@ pub(super) fn init_job_log(
     worktree_branch: Option<String>,
 ) {
     let workspace_root = tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.to_path_buf());
-    let logs_dir = crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent_logs_dir.as_deref());
+    let logs_dir = crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent().agent_logs_dir.as_deref());
     let _ = AgentLogService::init_log(
         &workspace_root,
         logs_dir.as_deref(),
@@ -35,7 +36,7 @@ pub(super) fn init_job_log(
         },
     );
     if let Some(dir) = logs_dir.as_deref() {
-        prune_job_logs(tasks_dir, &workspace_root, dir, &config.agent_job_history, job_id);
+        prune_job_logs(tasks_dir, &workspace_root, dir, &config.agent().agent_job_history, job_id);
     }
 }
 
@@ -152,7 +153,7 @@ pub(super) fn run_job(
     // agent first (DEV-605); the agent starts only on a hand-off, in a new
     // session that reads why, without the check lock (DEV-1077).
     let mut merge_started_at = None;
-    if let Some(settings) = config.agent_merge.as_ref().filter(|_| commit_retry.is_none() && merge::is_merge_job(&job_id)) {
+    if let Some(settings) = config.agent().agent_merge.as_ref().filter(|_| commit_retry.is_none() && merge::is_merge_job(&job_id)) {
         if crate::trust::TrustService::allows_commands(&tasks_dir) {
             let started_at = time::now_rfc3339();
             if !start_job(&job_id, runner_kind, &profile, &tasks_dir, &ticket_id, &config, &started_at, None) {
@@ -166,7 +167,7 @@ pub(super) fn run_job(
             let summary = match merge::run(&job_id, &tasks_dir, &ticket_id, &config, settings) {
                 merge::Outcome::Cancelled => return,
                 merge::Outcome::Completed(summary) => {
-                    let branch = build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(&ticket_id));
+                    let branch = build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(&ticket_id));
                     update_job(&job_id, |state| state.record.worktree_branch = Some(branch.clone()));
                     comment_merge(&job_id, &tasks_dir, &ticket_id, &summary);
                     finalize_job(&job_id, &ticket_id, Some(0), &[], &tasks_dir, &config);
@@ -329,7 +330,7 @@ pub(super) fn run_job(
             context
         }
         Err(err) => {
-            if config.agent_worktree.enabled {
+            if config.agent().agent_worktree.enabled {
                 // The failure goes to the job's log, so `agent status` shows it.
                 init_job_log(&job_id, runner_kind, &profile, &tasks_dir, &ticket_id, &config, &time::now_rfc3339(), None, None);
                 update_job_failure(&job_id, &ticket_id, format!("Worktree setup failed: {err}"), &tasks_dir);
@@ -366,7 +367,7 @@ pub(super) fn run_job(
             record_and_emit(state, "agent_job_progress", Some(note.clone()));
         });
     }
-    let ticket_ref = format!("refs/heads/{}", build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(&ticket_id)));
+    let ticket_ref = format!("refs/heads/{}", build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(&ticket_id)));
 
     // Other processes see the job, and can ask to cancel it or send it a
     // message (DEV-279). The record names the session before the runner
@@ -441,7 +442,7 @@ pub(super) fn run_job(
                     crate::services::agent_hosts::forget_probe(&host_name, host);
                 }
                 let workspace_root = tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.clone());
-                let logs_dir = crate::services::agent_log_service::effective_logs_dir(&tasks_dir, config.agent_logs_dir.as_deref());
+                let logs_dir = crate::services::agent_log_service::effective_logs_dir(&tasks_dir, config.agent().agent_logs_dir.as_deref());
                 let _ = AgentLogService::update_header(&workspace_root, logs_dir.as_deref(), &job_id, |header| header.host = None);
                 let note = format!("Runs on this machine, not on {host_name}: {why}");
                 update_job(&job_id, |state| {
@@ -477,7 +478,7 @@ pub(super) fn run_job(
     // A job that only commits runs no agent.
     if is_merge_job && commit_retry.is_none() {
         let host = on_host.as_ref().map(|hosted| hosted.name.as_str());
-        if let Some(note) = crate::services::check_gate::gate().agent_note(config.agent_merge.as_ref().and_then(|merge| merge.check_cores), host) {
+        if let Some(note) = crate::services::check_gate::gate().agent_note(config.agent().agent_merge.as_ref().and_then(|merge| merge.check_cores), host) {
             prompt.append("Check lock", &note);
         }
     }
@@ -714,7 +715,7 @@ pub(super) fn launch_gate(job_id: &str, tasks_dir: &std::path::Path) -> Option<R
 /// The `agent.merge` settings of `ticket_id`'s project.
 pub(super) fn merge_settings(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<crate::config::types::AgentMergeConfig> {
     let project = crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project);
-    crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?.agent_merge
+    crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?.agent().agent_merge.clone()
 }
 
 /// The share of the machine's check lock the repository in `dir` gives its
@@ -726,7 +727,7 @@ pub(super) fn repository_check_cores(dir: &std::path::Path) -> Option<usize> {
     if !tasks_dir.join("config.yml").is_file() {
         return None;
     }
-    crate::config::persistence::load_global_config(Some(&tasks_dir)).ok()?.agent_merge?.check_cores
+    crate::config::persistence::load_global_config(Some(&tasks_dir)).ok()?.agent().agent_merge.clone()?.check_cores
 }
 
 /// Whether a merge job waits for the machine's check lock before it starts
@@ -891,7 +892,7 @@ fn is_agent_identity(name: &str, config: &ResolvedConfig) -> bool {
     name.starts_with('@')
         || bare.eq_ignore_ascii_case("automation")
         || crate::config::types::AgentRunnerKind::NAMES.iter().any(|runner| runner.eq_ignore_ascii_case(bare))
-        || config.agent_profiles.keys().any(|profile| profile.eq_ignore_ascii_case(bare))
+        || config.agent().agent_profiles.keys().any(|profile| profile.eq_ignore_ascii_case(bare))
 }
 
 /// Link the agent's session (a T3 Code thread) on the ticket, so the owner
@@ -936,7 +937,7 @@ pub(super) fn worktree_context_at(tasks_dir: &std::path::Path, dir: &std::path::
 /// to start when the branch has commits beyond main.
 pub(super) fn continued_worktree_context(tasks_dir: &std::path::Path, dir: &std::path::Path, config: &ResolvedConfig) -> LoTaRResult<WorktreeContext> {
     let mut context = worktree_context_at(tasks_dir, dir);
-    if config.agent_worktree.enabled
+    if config.agent().agent_worktree.enabled
         && let Some(path) = context.worktree_path.as_ref()
         && let Some(repo_root) = resolve_repo_root(tasks_dir)
     {

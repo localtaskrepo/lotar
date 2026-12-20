@@ -6,6 +6,7 @@
 use crate::common::TestFixtures;
 use crate::common::git::git;
 use lotar::api_types::{AgentJobCreateRequest, TaskCreate, TaskUpdate};
+use lotar::config::AgentConfigExt;
 use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
 use lotar::services::task_service::TaskService;
 use std::fs;
@@ -657,9 +658,10 @@ fn a_projects_agent_merge_replaces_the_repositorys() {
     fs::write(fixtures.tasks_root.join("OTH/config.yml"), "project:\n  name: Other\n").expect("write");
 
     let project = lotar::config::resolution::config_for_project(&fixtures.tasks_root, Some("MRG")).expect("config");
-    let merge = project.agent_merge.expect("agent.merge");
+    let merge = project.agent().agent_merge.clone().expect("agent.merge");
     assert_eq!((merge.checks, merge.install, merge.push), (vec!["cargo test".to_string()], None, false), "the project's section replaces it whole");
-    let other = lotar::config::resolution::config_for_project(&fixtures.tasks_root, Some("OTH")).expect("config").agent_merge.expect("agent.merge");
+    let other =
+        lotar::config::resolution::config_for_project(&fixtures.tasks_root, Some("OTH")).expect("config").agent().agent_merge.clone().expect("agent.merge");
     assert_eq!((other.checks, other.install.as_deref(), other.push), (vec!["npm test".to_string()], Some("npm ci"), true));
 
     let global = lotar::config::normalization::parse_global_from_yaml_str("agent:\n  merge:\n    checks: [npm test]\n").expect("parse");

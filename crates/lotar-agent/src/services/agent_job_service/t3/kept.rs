@@ -11,6 +11,7 @@
 //! Code's internal API, as harnessmux settles only completed ones (DEV-917).
 
 use super::{SETTLE_TIMEOUT, resumed, settle_session, ticket_done_state, workspace_root_of};
+use crate::config::AgentConfigExt;
 use crate::config::types::AgentRunnerKind;
 use crate::services::agent_log_service::{AgentLogService, JobLogEntry};
 use crate::utils::time;
@@ -114,7 +115,7 @@ pub(super) fn runs_t3(tasks_dir: &Path) -> bool {
     projects.extend(crate::utils::filesystem::list_visible_subdirs(tasks_dir).into_iter().map(|(prefix, _)| Some(prefix)));
     projects.into_iter().any(|project| {
         crate::config::resolution::config_for_project(tasks_dir, project.as_deref())
-            .is_ok_and(|config| config.agent_profiles.values().any(|profile| profile.runner == AgentRunnerKind::T3.as_str()))
+            .is_ok_and(|config| config.agent().agent_profiles.values().any(|profile| profile.runner == AgentRunnerKind::T3.as_str()))
     })
 }
 
@@ -241,7 +242,7 @@ fn unlogged(tasks_dir: &Path, logged: &BTreeMap<String, Vec<Thread>>, listed: &H
         if !*done.entry(ticket_id.clone()).or_insert_with(|| ticket_done_state(tasks_dir, &ticket_id) == Some(true)) {
             continue;
         }
-        let profiles = crate::config::resolution::config_for_project(tasks_dir, Some(&ticket.project)).ok().map(|config| config.agent_profiles);
+        let profiles = crate::config::resolution::config_for_project(tasks_dir, Some(&ticket.project)).ok().map(|config| config.agent().agent_profiles.clone());
         let agent = words.next().and_then(|word| word.strip_suffix(':')).filter(|name| profiles.as_ref().is_some_and(|profiles| profiles.contains_key(*name)));
         found.push(Thread { ticket_id, job: None, agent: agent.map(str::to_string), thread: id.clone(), ended_at: String::new(), host: None });
     }
@@ -309,7 +310,7 @@ fn record_for(
     let mut record = match record {
         Some(record) => record,
         None => {
-            let profile = match agent.and_then(|name| config.agent_profiles.get(name)) {
+            let profile = match agent.and_then(|name| config.agent().agent_profiles.get(name)) {
                 Some(profile) => crate::services::agent_runner::session_profile(profile, HashMap::new()).map_err(|err| err.to_string())?,
                 None => harnessmux::Profile::default(),
             };

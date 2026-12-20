@@ -14,7 +14,7 @@ pub struct ConfigSourceEntry {
 }
 
 static CONFIG_SOURCE_ENTRIES: LazyLock<Vec<ConfigSourceEntry>> = LazyLock::new(|| {
-    crate::config::fields::CONFIG_FIELDS
+    crate::config::fields::config_fields()
         .iter()
         .filter_map(|meta| meta.source.map(|(path, label_key)| ConfigSourceEntry { path, label_key, inspect_key: meta.flat }))
         .collect()
@@ -187,30 +187,17 @@ fn global_labels(context: &GlobalScopeContext<'_>) -> HashMap<String, String> {
     let values = LayerValues::new(context);
     let mut labels = HashMap::new();
     populate_source_labels(&mut labels, |entry| global_label(context, &values, entry).to_string());
-    // Profiles merge by name: each is credited to the file that defines it (DEV-1303).
-    for name in context.base_config.agent_profiles_written.keys() {
-        labels.insert(format!("agents.{name}"), agent_profile_label(name, context.layers).to_string());
-    }
-    insert_model_labels(&mut labels, context.base_config, context.layers);
+    section_labels(&mut labels, context.base_config, None, context.layers);
     labels
 }
 
-/// The global-scope file that defines the profile `name`.
-fn agent_profile_label(name: &str, layers: Layers<'_>) -> &'static str {
-    defining_layer(layers, |cfg| cfg.agents.contains_key(name))
-}
-
-/// `agent.models.<name>`: the file that defines the name, or `env
-/// LOTAR_MODEL_<NAME>` when that variable overrides it (DEV-1368). Global
-/// and project scope label them alike: the names are global only.
-fn insert_model_labels(labels: &mut HashMap<String, String>, resolved: &ResolvedConfig, layers: Layers<'_>) {
-    for name in resolved.agent_models.keys() {
-        let label = match crate::config::types::model_env_override(name) {
-            Some((var, _)) => format!("env {var}"),
-            None => defining_layer(layers, |cfg| cfg.agent_models.contains_key(name)).to_string(),
-        };
-        labels.insert(format!("agent.models.{name}"), label);
-    }
+/// A registered section's entries merged by name (`agents.<name>`), each
+/// credited to the file that defines it (DEV-1303, DEV-1506).
+fn section_labels(labels: &mut HashMap<String, String>, resolved: &ResolvedConfig, project: Option<&ProjectConfig>, layers: Layers<'_>) {
+    let (Some(section), Some(value)) = (crate::config::section::section(), resolved.agent_section.0.as_deref()) else { return };
+    let file_of =
+        |defines: &dyn Fn(&dyn crate::config::section::SectionValue) -> bool| defining_layer(layers, |cfg| cfg.agent_section.0.as_deref().is_some_and(defines));
+    section.by_name_labels(value, project.and_then(|cfg| cfg.agent_section.0.as_deref()), &file_of, labels);
 }
 
 /// The file that defines a by-name entry `defines` looks for.
@@ -267,13 +254,7 @@ fn project_labels(resolved_project: &ResolvedConfig, project_cfg: Option<&Projec
     let project = ProjectValues { resolved: resolved_value(resolved_project), file: project_cfg.map_or(Value::Null, to_value) };
     let mut labels = HashMap::new();
     populate_source_labels(&mut labels, |entry| project_label(context, &values, &project, entry));
-    // A project profile replaces a global one of the same name (DEV-1369).
-    for name in resolved_project.agent_profiles_written.keys() {
-        let in_project = project_cfg.and_then(|cfg| cfg.agents.as_ref()).is_some_and(|agents| agents.contains_key(name));
-        let label = if in_project { "project" } else { agent_profile_label(name, context.layers) };
-        labels.insert(format!("agents.{name}"), label.to_string());
-    }
-    insert_model_labels(&mut labels, resolved_project, context.layers);
+    section_labels(&mut labels, resolved_project, project_cfg, context.layers);
     labels
 }
 
@@ -447,6 +428,6 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[path = "canonical_golden_tests.rs"]
-mod canonical_golden_tests;
+pub(crate) mod canonical_golden_tests;

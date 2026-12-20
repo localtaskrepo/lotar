@@ -9,6 +9,7 @@ use crate::api_types::{
     AgentJobInstructionsOrigin, AgentJobInstructionsSource, AgentJobMcpServer, AgentJobPromptSection, AgentJobRunInputs, AgentJobRunRules, AgentJobRunSession,
     AgentJobRunSettings,
 };
+use crate::config::AgentConfigExt;
 use crate::config::types::{AgentInstructionsConfig, AgentProfileDetail, AgentRunnerKind, ResolvedConfig};
 use crate::services::agent_log_service::AgentLogService;
 use crate::utils::time;
@@ -85,6 +86,7 @@ pub(super) fn instructions_source(tasks_dir: &std::path::Path, config: &Resolved
     AgentJobInstructionsSource {
         base: Some(
             config
+                .agent()
                 .agent_instructions
                 .as_ref()
                 .map_or_else(|| AgentJobInstructionsOrigin { kind: "builtin".to_string(), path: Some("docs/help/agent-instructions.md".to_string()) }, origin),

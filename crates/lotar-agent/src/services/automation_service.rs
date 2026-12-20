@@ -4,6 +4,7 @@ use crate::automation::template::{Prerequisite, TemplateContext};
 use crate::automation::types::{
     AutomationAction, AutomationActionSet, AutomationComment, AutomationFile, AutomationRule, AutomationRunAction, AutomationTagAction, StringOrVec,
 };
+use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::ValidationResult;
 use crate::errors::{LoTaRError, LoTaRResult};
@@ -4331,7 +4332,7 @@ fn resolve_assignee_value(value: &str, task: &TaskDTO, config: &ResolvedConfig, 
         "@reporter" => task.reporter.clone(),
         "@assignee_or_reporter" => {
             if let Some(assignee) = task.assignee.clone()
-                && config.agent_profiles.keys().any(|name| assignee.eq_ignore_ascii_case(&format!("@{}", name)))
+                && config.agent().agent_profiles.keys().any(|name| assignee.eq_ignore_ascii_case(&format!("@{}", name)))
             {
                 return task.reporter.clone();
             }
@@ -4349,7 +4350,13 @@ static ROUND_ROBIN_COUNTER: std::sync::LazyLock<Mutex<usize>> = std::sync::LazyL
 
 /// Filter project members to exclude @-prefixed special tokens and agent profiles.
 fn real_members(config: &ResolvedConfig) -> Vec<String> {
-    config.members.iter().filter(|m| !m.starts_with('@')).filter(|m| !config.agent_profiles.keys().any(|name| m.eq_ignore_ascii_case(name))).cloned().collect()
+    config
+        .members
+        .iter()
+        .filter(|m| !m.starts_with('@'))
+        .filter(|m| !config.agent().agent_profiles.keys().any(|name| m.eq_ignore_ascii_case(name)))
+        .cloned()
+        .collect()
 }
 
 fn resolve_round_robin(config: &ResolvedConfig, _storage: &Storage) -> Option<String> {

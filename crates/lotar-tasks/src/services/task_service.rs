@@ -2969,7 +2969,7 @@ fn matches_review_state(status: &TaskStatus) -> bool {
 #[cfg(test)]
 mod task_view_defaults_tests {
     use super::{ListedTask, TaskService, TaskView};
-    use crate::config::types::{AgentProfileDetail, GlobalConfig, ResolvedConfig};
+    use crate::config::types::ResolvedConfig;
     use crate::services::task_query::{TaskQueryView, TaskSortFields};
     use crate::storage::task::Task;
     use crate::types::{Priority, TaskStatus, TaskType};
@@ -2980,11 +2980,12 @@ mod task_view_defaults_tests {
 
     #[test]
     fn defaults_and_member_normalization_agree_across_ensure_list_and_graph_views() {
-        let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+        // An agent profile without lotar-agent's section: core keeps its name (DEV-1506).
+        let global = crate::config::normalization::parse_global_from_yaml_str("agents:\n  bot: codex\n").expect("parses");
+        let mut config = ResolvedConfig::from_global(global);
         config.default_status = Some(TaskStatus::from("Todo"));
         config.default_priority = Priority::from("High");
         config.issue_types.values = vec![TaskType::from("bug")];
-        config.agent_profiles.insert("bot".to_string(), AgentProfileDetail::default());
 
         let mut raw = Task::new(PathBuf::from("DEV/1.yml"), "Example".to_string(), Priority::from(""));
         raw.status = TaskStatus::from("");

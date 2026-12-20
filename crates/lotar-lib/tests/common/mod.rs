@@ -317,7 +317,7 @@ pub fn reset_lotar_test_environment() {
     }
     // Config overrides from the caller (an agent's LOTAR_DEFAULT_REPORTER)
     // would beat the fixtures' own config (DEV-336).
-    for var in lotar::config::env_overrides::ENV_OVERRIDE_DEFINITIONS.iter().flat_map(|definition| definition.env_vars) {
+    for var in lotar::config::env_overrides::env_override_definitions().flat_map(|definition| definition.env_vars) {
         let _guard = env_mutex::lock_var(var);
         unsafe {
             std::env::remove_var(var);

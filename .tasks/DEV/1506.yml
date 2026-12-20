@@ -1,11 +1,11 @@
 title: 'Refactor 7b: the agent config schema moves out of lotar-core; core keeps an opaque agent: section'
-status: Blocked
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-20T08:29:35.126297+00:00
-modified: 2026-12-20T14:21:59.842683+00:00
+modified: 2026-12-20T16:25:28.002542+00:00
 relationships:
   depends_on:
   - DEV-1210
@@ -16,6 +16,8 @@ relationships:
   - DEV-1210
   - DEV-1173
   - DEV-1512
+  - DEV-1515
+  - DEV-1505
   parent: DEV-1489
 comments:
 - date: 2026-12-20T13:26:14.899910+00:00
@@ -54,8 +56,100 @@ comments:
       result: passed
     next: Merge the branch
   job: job-20261220T132217.977Z-8
+- date: 2026-12-20T15:57:32.751709+00:00
+  author: claude
+  text: 'Stalled since 2026-12-20T14:54Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-20T16:07:09.163460+00:00
+  author: claude
+  text: |-
+    Rebased onto main after DEV-1505 landed; the branch merges cleanly again.
+
+    - 4 conflicts (`agent_hosts.rs`, `orphans.rs`, `run.rs`, `hosted/tests.rs`): DEV-1505 moved that code into `t3/host.rs` and `t3/mod.rs`. Took main's side there.
+    - Changed the moved code to read through `config.agent()`, as the rest of the branch does.
+    - New commit `8473db280` (signed) replaces `460b7dade`.
+  report:
+    commits:
+    - hash: 8473db280
+      what: DEV-1506 agent config schema moves to lotar-agent, rebased onto DEV-1505
+    dropped:
+    - hash: 460b7dade
+      what: replaced by its rebase 8473db280
+    checks:
+    - command: cargo nextest run --workspace
+      result: passed
+      reason: 3536 tests
+    - command: npm run lint
+      result: passed
+    - command: cargo clippy (all features, default, lotar-agent no-default-features)
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: the rebase changed only Rust files; ran before on this branch
+    next: Merge the branch
+  job: job-20261220T155752.987Z-1
+- date: 2026-12-20T16:11:17.603743+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - At `8473db280`, `crates/lotar-core/src/config/section.rs:217-233` discards global and project data without a registered section. `config/types.rs:778-782` then returns false for every agent. The CLI installs hooks, but standalone core/tasks callers lose the opaque config and profile names required by DEV-1506 and DEV-1210.
+    - Reproduced with `cargo build -p lotar-core` and a standalone Rust caller. Parse `agents: {bot: codex}` plus `agent: {worktree: {enabled: true}}` with `parse_global_from_yaml_str`. `to_canonical_global_yaml` emits only the defaults comment. After `ResolvedConfig::from_global`, `is_agent("bot")` is false and `normalize_member_value` turns `@bot` into `bot`.
+    - Preserve the raw mappings per layer and assignable names without hooks. Test global/project round trips and restore the agent case replaced by `carol` in `crates/lotar-tasks/src/services/task_service.rs:2993-3006`.
+    - Reviewed main diff, history, related tickets and architecture plan. All three moved golden fixtures match main byte for byte. OpenAPI and TS contracts unchanged.
+    - Passed setup, `npm run lint`, `npm run test:changed` (89), `cargo nextest run --workspace -E 'test(config) | test(golden)'` (429), Clippy all features and agent no-default-features. Full suites left to merge.
+  job: job-20261220T160751.266Z-3
+- date: 2026-12-20T16:21:14.071239+00:00
+  author: claude
+  text: |-
+    Fixed the review finding: core keeps the agent config and `@name`s without lotar-agent.
+
+    - `crates/lotar-core/src/config/section.rs`: with no registered section, each layer keeps its top-level `agent*` keys as written (`RawSection`). Global and project layers merge them key by key; canonical YAML writes them back; `is_agent` reads the names under `agents`.
+    - With lotar-agent registered nothing changes (goldens and source labels as before).
+    - New tests `unregistered_section_*` reproduce the review: `agents: {bot: codex}` plus `agent.worktree` round-trip, `is_agent("bot")`, `@bot` stays `@bot`, layer and project merges.
+    - Restored the `@bot` case in `crates/lotar-tasks/src/services/task_service.rs` (`defaults_and_member_normalization_...`), now through a parsed config instead of `carol`.
+  report:
+    commits:
+    - hash: 38d68fff8
+      what: DEV-1506 agent config schema in lotar-agent; core keeps the raw agent keys without a registered section
+    dropped:
+    - hash: 8473db280
+      what: amended into 38d68fff8
+    checks:
+    - command: cargo nextest run --workspace
+      result: passed
+      reason: 3538 tests
+    - command: npm run lint
+      result: passed
+    - command: cargo clippy --workspace --all-targets (all features, default)
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: only Rust changed since the last run (89 passed in review)
+    next: Review again
+  job: job-20261220T161135.235Z-5
+- date: 2026-12-20T16:25:15.010195+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed HEAD `38d68fff8` (one commit on main `8481fc583`), the ticket, its comments and the review finding from round 1.
+    - The finding is fixed: without lotar-agent registered, `crates/lotar-core/src/config/section.rs` keeps the `agent*` keys as `RawSection`. Global and project layers merge them key by key, saving writes them back, and `is_agent` reads `agents`. The new `unregistered_section_*` tests cover it, and the `@bot` case is back in `task_service.rs`.
+    - Done when: lotar-core has no `Agent*` type and no harness names outside tests and doc comments. The three golden fixtures moved to `crates/lotar-agent/tests/fixtures/` match main byte for byte. `docs/openapi.json`, `view/` and both `api_types.rs` are unchanged.
+    - I built main and this branch and ran both on the real backlog config. `config show` (global and `--project DEV`, with and without `--explain`), JSON `config show --explain` and `config inspect` gave the same output.
+    - `install_hooks()` registers the section, and `src/main.rs` calls it first.
+    - Checks passed:
+      - setup (`worktree.ts create`)
+      - `cargo nextest run --workspace -E 'test(config) | test(golden) | ...'` (432 tests)
+      - `cargo clippy -p lotar-core -p lotar-tasks --all-targets -D warnings`
+      - `npm run lint`
+    - Not run: the full suites, which run at merge. I didn't rerun `npm run test:changed` because the fix changed only Rust; the previous review ran it (89 passed).
+    - No new findings, no tickets filed.
+  job: job-20261220T162150.166Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab72443cde72e7dd23c709a967ec68cfbb8384b4a98a0708cb3329382e4f7ed99
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A017091aebc62887f5a554fcb86327c913028373c512432f1fba8d768c2bd2d84
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34bf3496223de20bf804c4ecd66f77ca7c54730275fcb97a1dbea6f0e24e9e84
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0e8c0c9613567f9dc0fec83c790097fa9c99eeafe48cb0cacdb98ac02ac4272
 description: |-
   The rest of step 7 (DEV-1210) of the refactor plan in `docs/research/architecture-review.md`. DEV-1210 moved the agent REST types (`lotar_agent::api_types`), the agent events and workspace trust (`lotar_agent::trust`, through `lotar_core::config::write_hook`) out of lotar-core. The config schema stayed: it is the large, high-risk part and is easier once DEV-1211 drives config fields from one table.
 
@@ -75,7 +169,7 @@ tags:
 - backend
 - agent
 - spare
-- waits
+- review-returned
 history:
 - at: 2026-12-20T09:01:13.256180+00:00
   actor: claude
@@ -109,4 +203,98 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-20T14:54:03.415185+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1515"]}'
+- at: 2026-12-20T15:57:25.629657+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T15:57:26.803973+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, waits
+    new: backend, agent, spare
+- at: 2026-12-20T15:58:44.496828+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A017091aebc62887f5a554fcb86327c913028373c512432f1fba8d768c2bd2d84
+- at: 2026-12-20T16:07:09.481155+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1505"]}'
+- at: 2026-12-20T16:07:29.652331+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T16:08:09.864536+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34bf3496223de20bf804c4ecd66f77ca7c54730275fcb97a1dbea6f0e24e9e84
+- at: 2026-12-20T16:11:18.022883+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, review-blocked
+- at: 2026-12-20T16:11:30.545968+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, spare, review-blocked
+    new: backend, agent, spare, review-returned
+- at: 2026-12-20T16:12:03.083394+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-20T16:21:42.165571+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T16:22:11.335121+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0e8c0c9613567f9dc0fec83c790097fa9c99eeafe48cb0cacdb98ac02ac4272
+- at: 2026-12-20T16:25:26.798673+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, review-returned
+    new: backend, agent, spare, review-returned, review-passed
+- at: 2026-12-20T16:25:28.002542+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, review-returned, review-passed
+    new: backend, agent, spare, review-returned
 fix_provider: claude

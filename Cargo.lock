@@ -1522,6 +1522,7 @@ dependencies = [
  "dtor",
  "fs2",
  "harnessmux",
+ "indexmap 2.14.2",
  "jiff 1.1.1",
  "libc",
  "lotar-core",

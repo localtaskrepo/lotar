@@ -9,7 +9,22 @@
 // Re-exported so `crate::config`, `crate::services::task_service` and the
 // like resolve here as in lotar-lib.
 pub use lotar_tasks::{LoTaRError, LoTaRResult, Storage, Task, TaskFilter, TaskStatus, TasksDirectoryResolver};
-pub use lotar_tasks::{config, errors, hooks, output, project, scanner, storage, types, utils, workspace};
+pub use lotar_tasks::{errors, hooks, output, project, scanner, storage, types, utils, workspace};
+
+/// Core's config with the agent section's types beside core's (DEV-1506),
+/// so `crate::config::types::AgentProfileDetail` resolves as before.
+pub mod config {
+    pub use crate::agent_config::{AgentConfigExt, AgentGlobal, AgentProject, AgentResolved};
+    pub use lotar_tasks::config::*;
+
+    pub mod types {
+        pub use crate::agent_config::types::*;
+        pub use crate::agent_config::{AgentConfigExt, AgentGlobal, AgentProject, AgentResolved};
+        pub use lotar_tasks::config::types::*;
+    }
+}
+
+pub mod agent_config;
 
 pub mod api_events;
 pub mod api_types;

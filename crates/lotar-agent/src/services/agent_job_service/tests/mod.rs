@@ -1,4 +1,5 @@
 use super::*;
+use crate::config::AgentConfigExt;
 use crate::config::types::{AgentUsageFallback, AgentUsageFallbacks};
 
 /// DEV-1187: a stopped runner whose shell and children ignore SIGTERM
@@ -546,7 +547,7 @@ fn resolve_agent_instructions_reads_file() {
     fs::write(&file_path, "Use the tools").unwrap();
 
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
-    config.agent_instructions = Some(AgentInstructionsConfig::File { file: "agent-instructions.txt".to_string() });
+    config.agent_mut().agent_instructions = Some(AgentInstructionsConfig::File { file: "agent-instructions.txt".to_string() });
 
     let profile = AgentProfileConfig::Runner("claude".to_string()).to_detail();
     let resolved = resolve_agent_instructions(dir.path(), &config, &profile).unwrap();
@@ -565,14 +566,15 @@ fn profile_instructions_follow_the_base_instructions() {
     assert!(resolved.ends_with("You are in the TESTING phase."));
 
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
-    config.agent_instructions = Some(AgentInstructionsConfig::Inline("Follow AGENTS.md.".to_string()));
+    config.agent_mut().agent_instructions = Some(AgentInstructionsConfig::Inline("Follow AGENTS.md.".to_string()));
     let resolved = resolve_agent_instructions(dir.path(), &config, &profile).unwrap().unwrap();
     assert!(resolved.starts_with("Follow AGENTS.md."));
     assert!(!resolved.contains("## LoTaR CLI\n"));
     assert!(resolved.ends_with("You are in the TESTING phase."));
 
-    config.agent_instructions = crate::config::normalization::parse_global_from_yaml_str("agent:\n  instructions: \"\"\n").unwrap().agent_instructions;
-    assert!(config.agent_instructions.is_some(), "empty text is kept");
+    config.agent_mut().agent_instructions =
+        crate::config::normalization::parse_global_from_yaml_str("agent:\n  instructions: \"\"\n").unwrap().agent().agent_instructions.clone();
+    assert!(config.agent().agent_instructions.is_some(), "empty text is kept");
     let resolved = resolve_agent_instructions(dir.path(), &config, &profile).unwrap().unwrap();
     assert_eq!(resolved, "You are in the TESTING phase.");
 }
@@ -846,7 +848,7 @@ fn worktree_path_names_the_branchs_worktree_after_dir_changed() {
 
     let context = prepare_worktree(&tasks_dir, &task.id, &config).unwrap();
     let mut moved = config.clone();
-    moved.agent_worktree.dir = Some("new".to_string());
+    moved.agent_mut().agent_worktree.dir = Some("new".to_string());
     let canonical = |path: std::path::PathBuf| path.canonicalize().unwrap();
     assert_eq!(canonical(path(&moved)), canonical(context.worktree_path.unwrap()), "the worktree the resumed job runs in");
     let resumed = prepare_worktree(&tasks_dir, &task.id, &moved).unwrap();
@@ -879,7 +881,7 @@ fn job_notes_describe_the_branch_and_who_moves_the_ticket() {
     assert!(notes.contains("main checkout"), "{notes}");
     assert!(notes.contains("No automation rule"), "{notes}");
 
-    config.agent_worktree.enabled = true;
+    config.agent_mut().agent_worktree.enabled = true;
     fs::write(
         tasks_dir.join("automation.yml"),
         "automation:\n  rules:\n    - when:\n        assignee: \"@implement\"\n      on:\n        complete:\n          set:\n            status: Done\n",

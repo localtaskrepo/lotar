@@ -1,6 +1,6 @@
 //! How `config set` reads, checks and clears each kind of field (DEV-1509).
 //!
-//! A row of [`crate::config::fields::CONFIG_FIELDS`] names its kind with
+//! A row of [`crate::config::fields::config_fields()`] names its kind with
 //! `.set(...)` and its value check with `.check(...)`. The kind picks the
 //! parser; the row only says where the value lives in `GlobalConfig` and
 //! `ProjectConfig`. A project override parses like the global value: the kind
@@ -8,9 +8,9 @@
 //! becomes one.
 
 use crate::config::operations::{
-    parse_agent_profiles, parse_alias_map, parse_bool_flag, parse_cleanup_paths, parse_custom_field_properties, parse_custom_fields_from,
-    parse_done_states_value, parse_max_parallel_jobs, parse_optional_bool_flag, parse_optional_string, parse_repos, parse_review_reviewers,
-    parse_serve_folders, parse_simple_csv, parse_sync_remotes, parse_tag_properties, parse_token_list, validate_public_url,
+    parse_alias_map, parse_bool_flag, parse_custom_field_properties, parse_custom_fields_from, parse_done_states_value, parse_optional_bool_flag,
+    parse_optional_string, parse_repos, parse_review_reviewers, parse_serve_folders, parse_simple_csv, parse_sync_remotes, parse_tag_properties,
+    parse_token_list, validate_public_url,
 };
 use crate::config::types::*;
 use crate::types::{Priority, TaskStatus, TaskType};
@@ -68,8 +68,9 @@ impl Unset {
 pub enum Slot<P: 'static> {
     /// A top-level optional override.
     Top(fn(&mut ProjectConfig) -> &mut Option<P>),
-    /// A key under `agent.worktree`; the section goes once its last key does.
-    Worktree(fn(&mut AgentWorktreeConfigOverride) -> &mut Option<P>),
+    /// A setter of its own: `Some` stores the override, `None` removes it
+    /// (a key inside a registered section, DEV-1506).
+    With(fn(&mut ProjectConfig, Option<P>)),
     /// A value that is always there (`project_name`, `remotes`).
     Plain(fn(&mut ProjectConfig) -> &mut P),
 }
@@ -134,8 +135,7 @@ impl<G, P> FieldSetter for Setter<G, P> {
         };
         match (&side.slot, next) {
             (Slot::Top(slot), next) => *slot(config) = next,
-            (Slot::Worktree(slot), Some(next)) => *slot(config.agent_worktree.get_or_insert_with(Default::default)) = Some(next),
-            (Slot::Worktree(slot), None) => clear_worktree_key(config, *slot),
+            (Slot::With(set), next) => set(config, next),
             (Slot::Plain(slot), Some(next)) => *slot(config) = next,
             (Slot::Plain(_), None) => {}
         }
@@ -146,7 +146,7 @@ impl<G, P> FieldSetter for Setter<G, P> {
         let side = self.project.as_ref().filter(|_| self.clearable)?;
         match side.slot {
             Slot::Top(slot) => *slot(config) = None,
-            Slot::Worktree(slot) => clear_worktree_key(config, slot),
+            Slot::With(set) => set(config, None),
             // Always there: nothing to remove.
             Slot::Plain(_) => {}
         }
@@ -155,16 +155,6 @@ impl<G, P> FieldSetter for Setter<G, P> {
 
     fn parse_only(&self, field: &str, value: &str) -> Result<(), ConfigError> {
         (self.parse)(field, value).map(drop)
-    }
-}
-
-/// Remove one `agent.worktree` key, and the section once it is empty.
-fn clear_worktree_key<P>(config: &mut ProjectConfig, slot: fn(&mut AgentWorktreeConfigOverride) -> &mut Option<P>) {
-    if let Some(worktree) = config.agent_worktree.as_mut() {
-        *slot(worktree) = None;
-        if *worktree == AgentWorktreeConfigOverride::default() {
-            config.agent_worktree = None;
-        }
     }
 }
 
@@ -178,14 +168,6 @@ pub const fn flag(global: fn(&mut GlobalConfig) -> &mut bool, project: fn(&mut P
 /// A global-only `true` or `false`.
 pub const fn global_flag(global: fn(&mut GlobalConfig) -> &mut bool) -> Setter<bool, ()> {
     Setter::global_only(bool_flag, global)
-}
-
-/// An `agent.worktree` flag.
-pub const fn worktree_flag(
-    global: fn(&mut GlobalConfig) -> &mut bool,
-    project: fn(&mut AgentWorktreeConfigOverride) -> &mut Option<bool>,
-) -> Setter<bool, bool> {
-    Setter::new(bool_flag).global(global).project(Unset::BlankOrInherit, Some, Slot::Worktree(project))
 }
 
 /// A list (YAML or comma-separated); an empty project list removes the override.
@@ -414,30 +396,8 @@ pub fn upload_limit_mb(field: &str, value: &str) -> Result<i64, ConfigError> {
     trimmed.parse::<i64>().map_err(|_| ConfigError::ParseError(format!("{} must be an integer (MiB), got '{}'", field, trimmed)))
 }
 
-/// Inline instructions; blank unsets them.
-pub fn inline_instructions(field: &str, value: &str) -> Result<Option<AgentInstructionsConfig>, ConfigError> {
-    Ok(trimmed_optional_text(field, value)?.map(AgentInstructionsConfig::Inline))
-}
-
-/// An instructions file; blank unsets it.
-pub fn instructions_file(field: &str, value: &str) -> Result<Option<AgentInstructionsConfig>, ConfigError> {
-    Ok(trimmed_optional_text(field, value)?.map(|file| AgentInstructionsConfig::File { file }))
-}
-
-pub fn max_parallel_jobs(field: &str, value: &str) -> Result<Option<usize>, ConfigError> {
-    parse_max_parallel_jobs(value, field)
-}
-
-pub fn cleanup_paths(_field: &str, value: &str) -> Result<Vec<String>, ConfigError> {
-    parse_cleanup_paths(value)
-}
-
 pub fn remotes(_field: &str, value: &str) -> Result<BTreeMap<String, SyncRemoteConfig>, ConfigError> {
     parse_sync_remotes(value)
-}
-
-pub fn agents(_field: &str, value: &str) -> Result<indexmap::IndexMap<String, AgentProfileConfig>, ConfigError> {
-    parse_agent_profiles(value)
 }
 
 pub fn repos(_field: &str, value: &str) -> Result<BTreeMap<String, String>, ConfigError> {

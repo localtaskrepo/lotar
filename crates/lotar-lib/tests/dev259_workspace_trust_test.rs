@@ -5,6 +5,7 @@
 use crate::common;
 use common::TestFixtures;
 use common::env_mutex::EnvVarGuard;
+use lotar::config::AgentConfigExt;
 use predicates::prelude::*;
 
 struct TrustEnv {
@@ -94,7 +95,7 @@ fn lotar_writes_keep_a_trusted_workspace_trusted() {
 
     // Config writes reach the trust through lotar-core's write hook (DEV-1210).
     let mut config = lotar::config::persistence::load_global_config(Some(&tasks)).unwrap_or_default();
-    config.agent_merge = Some(lotar::config::types::AgentMergeConfig { checks: vec!["true".into()], ..Default::default() });
+    config.agent_mut().agent_merge = Some(lotar::config::types::AgentMergeConfig { checks: vec!["true".into()], ..Default::default() });
     lotar::config::operations::save_global_config(&tasks, &config).unwrap();
     assert!(TrustService::sources(&tasks).iter().any(|source| source.kind == "merge"), "the merge checks are a command source");
     assert_eq!(TrustService::state(&tasks), TrustState::Trusted, "config edits through LoTaR keep the trust");

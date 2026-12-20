@@ -1,6 +1,7 @@
 //! Whether a ticket branch or commit has landed, and the recorded landings.
 
 use super::*;
+use crate::config::AgentConfigExt;
 
 /// Whether the work on `branch` is in the checkout's current branch: merged,
 /// landed rebased or cherry-picked (DEV-343), or landed reworked (DEV-366).
@@ -55,7 +56,7 @@ pub(crate) fn ticket_work_landed(
     comments: &[crate::types::TaskComment],
 ) -> Option<bool> {
     let repo_root = resolve_repo_root(tasks_dir)?;
-    let branch = build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id));
+    let branch = build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id));
     let is_hash = |hash: &str| !hash.is_empty() && hash.chars().all(|ch| ch.is_ascii_hexdigit());
     let reports = || comments.iter().rev().filter(|comment| !comment.is_deleted()).filter_map(|comment| comment.report.as_ref());
     let dropped: Vec<String> =

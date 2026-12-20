@@ -2,6 +2,7 @@
 //! that compares it with the host's, the ssh forward to the host's T3 Code
 //! server, and the routes of host jobs' threads.
 
+use crate::config::AgentConfigExt;
 use crate::config::types::AgentHostConfig;
 use crate::services::agent_hosts::{Probe, Ssh, ThreadHost, last_line, stop_child, t3_limit};
 use std::collections::HashMap;
@@ -161,7 +162,7 @@ pub(crate) fn route_saved(tasks_dir: &Path, jobs: &[crate::services::agent_log_s
         return;
     };
     for (host, thread) in hosted {
-        if let Some(host) = config.agent_hosts.get(&host) {
+        if let Some(host) = config.agent().agent_hosts.get(&host) {
             route_thread(&thread, &Ssh::new(&host.ssh));
         }
     }

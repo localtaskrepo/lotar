@@ -13,6 +13,7 @@ use super::{
     AgentJobRecord, AgentJobService, AgentJobState, AgentJobStatus, JOB_REGISTRY, RunningJobSlot, active_record_of, is_merge_job_candidate, make_job_id,
     prune_finished_jobs, record_and_emit, resume_session_to_end, saved_job_summaries, start_job, t3_clis, t3_thread_show, ticket_done_state, update_job,
 };
+use crate::config::AgentConfigExt;
 use crate::config::types::{AgentProfileDetail, AgentRunnerKind};
 use crate::services::task_service::{CommentContext, TaskService, TaskUpdateContext};
 use crate::storage::manager::Storage;
@@ -226,7 +227,7 @@ pub(super) fn list_threads(clis: &[T3Cli], tasks_dir: &Path) -> Option<Listing> 
         return None;
     }
     // The threads of host jobs are on the hosts' T3 Code, in a project at the same path (DEV-901).
-    let hosts = crate::config::resolution::config_for_project(tasks_dir, None).map(|config| config.agent_hosts).unwrap_or_default();
+    let hosts = crate::config::resolution::config_for_project(tasks_dir, None).map(|config| config.agent().agent_hosts.clone()).unwrap_or_default();
     let lists = lists_dir(tasks_dir);
     let hosted = with_pending(&lists, &hosts, super::kept::hosted_threads(tasks_dir));
     let mut unlisted: HashSet<String> = hosts.keys().cloned().collect();
@@ -706,7 +707,7 @@ fn adopt(
     let parsed = crate::storage::TaskId::parse(ticket_id).map_err(|err| err.to_string())?;
     let config = crate::config::resolution::config_for_project(tasks_dir, Some(&parsed.project)).map_err(|err| err.to_string())?;
     let profile = match resumed.agent.as_deref() {
-        Some(name) => config.agent_profiles.get(name).cloned().ok_or_else(|| format!("its profile {name} is no longer configured"))?,
+        Some(name) => config.agent().agent_profiles.get(name).cloned().ok_or_else(|| format!("its profile {name} is no longer configured"))?,
         None => AgentProfileDetail { runner: AgentRunnerKind::T3.as_str().to_string(), ..Default::default() },
     };
     if profile.runner != AgentRunnerKind::T3.as_str() {
@@ -733,7 +734,7 @@ fn adopt(
     let job_id = make_job_id();
     let started_at = time::now_rfc3339();
     let workspace_root = tasks_dir.parent().map(Path::to_path_buf).unwrap_or_else(|| tasks_dir.to_path_buf());
-    let agent_logs_dir = crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent_logs_dir.as_deref());
+    let agent_logs_dir = crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent().agent_logs_dir.as_deref());
     // The job pauses like any other on a usage limit and runs again then
     // (DEV-912): without a request it failed into the failure rules.
     let request = takeover_request(resumed, ticket_id, retried, &workspace_root, agent_logs_dir.as_deref());
@@ -873,6 +874,7 @@ fn adopt(
 #[cfg(test)]
 mod tests {
     use super::{HostThread, failure_file, note_failed, note_listed, note_pending, pick_hosts, route_listed, unknown_threads, with_pending};
+    use crate::config::AgentConfigExt;
     use std::collections::HashSet;
     use std::path::Path;
 
@@ -901,7 +903,7 @@ mod tests {
         let config = format!(
             "default:\n  project: DEV\nagent:\n  hosts:\n    day990:\n      ssh: day990\n      t3_environment: day990\n    night990:\n      ssh: night990\n      t3_environment: night990\n      hours: \"{closed}\"\n      timezone: UTC\n    idle990:\n      ssh: idle990\n      t3_environment: idle990\n"
         );
-        crate::config::normalization::parse_global_from_yaml_str(&config).expect("hosts").agent_hosts
+        crate::config::normalization::parse_global_from_yaml_str(&config).expect("hosts").agent().agent_hosts.clone()
     }
 
     /// DEV-990: a host is asked for threads within its hours only, while a

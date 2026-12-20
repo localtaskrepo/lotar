@@ -12,12 +12,12 @@ pub(crate) fn expand_dotted_keys(value: Value) -> Result<Value, ConfigError> {
                 let Value::String(key) = k else {
                     return Err(ConfigError::ParseError("Config keys must be strings".into()));
                 };
+                let last = key.rsplit('.').next().unwrap_or_default();
                 let value = if matches!(
-                    key.rsplit('.').next().unwrap_or_default(),
+                    last,
                     "auth_profiles"
                         | "remotes"
                         | "repos"
-                        | "agents"
                         | "env"
                         | "type_aliases"
                         | "status_aliases"
@@ -27,13 +27,8 @@ pub(crate) fn expand_dotted_keys(value: Value) -> Result<Value, ConfigError> {
                         | "branch_priority_aliases"
                         | "tag_properties"
                         | "field_properties"
-                        | "model_prices"
-                        | "agent_model_prices"
-                        | "providers"
-                        | "agent_providers"
-                        | "models"
-                        | "agent_models"
-                ) {
+                ) || crate::config::section::section_list(|section| section.name_maps()).contains(&last)
+                {
                     // These maps contain user-defined names, not config paths.
                     v
                 } else {
@@ -368,7 +363,8 @@ pub fn to_canonical_global_yaml(cfg: &GlobalConfig) -> String {
 /// Render GlobalConfig into canonical nested YAML form with explicit
 /// server-port intent.
 pub fn to_canonical_global_yaml_with(cfg: &GlobalConfig, options: GlobalYamlOptions) -> String {
-    let root = canonical_mapping(cfg, &GlobalConfig::default(), GLOBAL_LAYOUT, options.explicit_server_port);
+    let section = crate::config::section::section_list(|section| section.global_layout());
+    let root = canonical_mapping(cfg, &GlobalConfig::default(), GLOBAL_LAYOUT, section, options.explicit_server_port);
     if root.is_empty() {
         return "# Global configuration uses built-in defaults.\n# See docs/help/config.md for available settings.\n".to_string();
     }
@@ -409,18 +405,19 @@ pub fn to_global_yaml_preserving(existing: Option<&str>, cfg: &GlobalConfig, opt
 
 /// Render ProjectConfig into canonical nested YAML form
 pub fn to_canonical_project_yaml(cfg: &ProjectConfig) -> String {
-    let root = canonical_mapping(cfg, &ProjectConfig::new(cfg.project_name.clone()), PROJECT_LAYOUT, false);
+    let section = crate::config::section::section_list(|section| section.project_layout());
+    let root = canonical_mapping(cfg, &ProjectConfig::new(cfg.project_name.clone()), PROJECT_LAYOUT, section, false);
     serde_yaml_ng::to_string(&Value::Mapping(root)).unwrap_or_default()
 }
 
 /// One key of a canonical YAML layout. A layout lists the keys in the order
 /// they are written (DEV-1510).
 enum Key<C> {
-    /// The config field at this dotted path (a [`CONFIG_FIELDS`] alias or
+    /// The config field at this dotted path (a [`config_fields()`] alias or
     /// flat name, else a path into the serialized config), written when its
     /// value differs from the default.
     ///
-    /// [`CONFIG_FIELDS`]: crate::config::fields::CONFIG_FIELDS
+    /// [`config_fields()`]: crate::config::fields::config_fields()
     Field(&'static str),
     /// `server.port`, also written at its default when the caller pins it.
     Port,
@@ -428,9 +425,11 @@ enum Key<C> {
     NotBlank(&'static str),
     /// Keys written from more than one field.
     Joined(fn(&C, &mut serde_yaml_ng::Mapping)),
+    /// The registered section's keys, each a [`Key::Field`] (DEV-1506).
+    Section,
 }
 
-use Key::{Field, Joined, NotBlank, Port};
+use Key::{Field, Joined, NotBlank, Port, Section};
 
 /// Global keys, written when they differ from the built-in default.
 const GLOBAL_LAYOUT: &[Key<GlobalConfig>] = &[
@@ -470,25 +469,7 @@ const GLOBAL_LAYOUT: &[Key<GlobalConfig>] = &[
     Field("attachments.max_upload_mb"),
     Field("sync.reports_dir"),
     Field("sync.write_reports"),
-    Field("agent.context_extension"),
-    Field("agent.logs_dir"),
-    Field("agent.context_enabled"),
-    Field("agent.instructions"),
-    Field("agent.worktree"),
-    Field("agent.merge"),
-    Field("agent.memory_gate"),
-    Field("agent.disk_gate"),
-    Field("agent.stall"),
-    Field("agent.provider_gate"),
-    Field("agent.provider_health"),
-    Field("agent.anomaly"),
-    Field("agent.planner"),
-    Field("agent.job_history"),
-    Field("agent.model_prices"),
-    Field("agent.providers"),
-    Field("agent.models"),
-    Field("agent.hosts"),
-    Field("agents"),
+    Section,
     Field("sprints.defaults.capacity_points"),
     Field("sprints.defaults.capacity_hours"),
     Field("sprints.defaults.length"),
@@ -552,13 +533,7 @@ const PROJECT_LAYOUT: &[Key<ProjectConfig>] = &[
     Field("attachments.max_upload_mb"),
     Field("sync.reports_dir"),
     Field("sync.write_reports"),
-    Field("agent.context_extension"),
-    Field("agent.logs_dir"),
-    Field("agent.context_enabled"),
-    Field("agent.instructions"),
-    Field("agent.worktree"),
-    Field("agent.merge"),
-    Field("agents"),
+    Section,
     Field("branch.type_aliases"),
     Field("branch.status_aliases"),
     Field("branch.priority_aliases"),
@@ -567,13 +542,25 @@ const PROJECT_LAYOUT: &[Key<ProjectConfig>] = &[
 ];
 
 /// The nested YAML of `cfg` laid out by `layout`, leaving out values equal to
-/// those of `defaults`.
-fn canonical_mapping<C: serde::Serialize>(cfg: &C, defaults: &C, layout: &[Key<C>], pin_port: bool) -> serde_yaml_ng::Mapping {
+/// those of `defaults`; `section` is the registered section's part.
+fn canonical_mapping<C: serde::Serialize>(cfg: &C, defaults: &C, layout: &[Key<C>], section: &[&'static str], pin_port: bool) -> serde_yaml_ng::Mapping {
     let value = serde_yaml_ng::to_value(cfg).unwrap_or(Value::Null);
     let default_value = serde_yaml_ng::to_value(defaults).unwrap_or(Value::Null);
+    let changed = |path: &str| value_at(&value, path).filter(|v| Some(*v) != value_at(&default_value, path)).cloned();
     let mut root = serde_yaml_ng::Mapping::new();
     for key in layout {
         let (path, write) = match key {
+            Section => {
+                // Without a registered section: its keys as written.
+                let raw = (crate::config::section::section().is_none()).then(|| value.as_mapping()).flatten();
+                let raw_keys = raw.into_iter().flat_map(|map| map.keys().filter_map(Value::as_str).filter(|key| key.starts_with("agent")));
+                for path in section.iter().copied().chain(raw_keys) {
+                    if let Some(write) = changed(path) {
+                        insert_at(&mut root, path, write);
+                    }
+                }
+                continue;
+            }
             Field(path) => (*path, value_at(&value, path).filter(|v| Some(*v) != value_at(&default_value, path))),
             Port => ("server.port", value_at(&value, "server.port").filter(|v| pin_port || Some(*v) != value_at(&default_value, "server.port"))),
             NotBlank(path) => (*path, value_at(&value, path).filter(|v| v.as_str().is_some_and(|text| !text.trim().is_empty()))),
@@ -653,219 +640,6 @@ fn project_custom_fields(cfg: &ProjectConfig, root: &mut serde_yaml_ng::Mapping)
 }
 
 #[cfg(test)]
-mod invalid_field_tests {
-    use super::parse_global_from_yaml_str;
-
-    /// DEV-883: the parse error names the profile and key of a bad agent value, not its value.
-    #[test]
-    fn names_the_agent_profile_and_key() {
-        let err = parse_global_from_yaml_str("agents:\n  good: claude\n  bad:\n    runner: claude\n    stall_timeout_seconds: notanumber\n").unwrap_err();
-        assert_eq!(err.to_string(), "Parse Error: Invalid type for config field 'agents.bad.stall_timeout_seconds'");
-        assert!(!err.to_string().contains("notanumber"));
-    }
-
-    /// DEV-1085: `usage_fallback` is one entry or an ordered list; an entry
-    /// names a headless profile's runner as `runner` too.
-    #[test]
-    fn usage_fallback_is_one_entry_or_a_list() {
-        let yaml = "agents:\n  one:\n    runner: t3\n    usage_fallback:\n      provider: codex\n      model: gpt\n  list:\n    runner: claude\n    usage_fallback:\n      - runner: antigravity\n        model: gemini-4-neon\n      - provider: codex\n        model: gpt\n";
-        let config = parse_global_from_yaml_str(yaml).expect("parses");
-        let entries = |name: &str| {
-            config.agents[name].to_detail().usage_fallback.expect("a fallback").entries().iter().map(|entry| entry.provider.clone()).collect::<Vec<_>>()
-        };
-        assert_eq!(entries("one"), ["codex"]);
-        assert_eq!(entries("list"), ["antigravity", "codex"]);
-        let written = serde_yaml_ng::to_string(&config.agents["one"]).unwrap();
-        assert!(written.contains("usage_fallback:\n  provider: codex"), "the one-entry form is written back as it was: {written}");
-    }
-}
-
-#[cfg(test)]
-mod agent_hosts_tests {
-    use super::parse_global_from_yaml_str;
-    use crate::config::types::{HostHours, validate_agent_hosts};
-
-    const HOSTS: &str = "agent:\n  hosts:\n    dyson:\n      ssh: dyson\n      t3_environment: dyson\n      max_jobs: 2\n      hours: \"09:00-21:00\"\n      timezone: America/Los_Angeles\n      wake: wake-dyson\n";
-
-    fn check(yaml: &str) -> Result<(), String> {
-        let config = parse_global_from_yaml_str(yaml).map_err(|err| err.to_string())?;
-        validate_agent_hosts(&config.agent_hosts, &profiles(&config))
-    }
-
-    fn profiles(config: &crate::config::types::GlobalConfig) -> indexmap::IndexMap<String, crate::config::types::AgentProfileDetail> {
-        config.agents.iter().map(|(name, profile)| (name.clone(), profile.to_detail())).collect()
-    }
-
-    /// DEV-901: `agent.hosts` and a t3 profile's `host` load.
-    #[test]
-    fn a_host_and_a_t3_profile_on_it_load() {
-        let config = parse_global_from_yaml_str(&format!("{HOSTS}agents:\n  fix:\n    runner: t3\n    host: dyson\n")).expect("parses");
-        let dyson = &config.agent_hosts["dyson"];
-        assert_eq!((dyson.ssh.as_str(), dyson.max_jobs, dyson.wake.as_deref()), ("dyson", 2, Some("wake-dyson")));
-        assert_eq!(dyson.host_hours(), Ok(Some(HostHours { start: 540, end: 1260 })));
-        assert_eq!(profiles(&config)["fix"].host.as_deref(), Some("dyson"));
-        assert_eq!(validate_agent_hosts(&config.agent_hosts, &profiles(&config)), Ok(()));
-        let one = parse_global_from_yaml_str("agent:\n  hosts:\n    dyson:\n      ssh: dyson\n      t3_environment: dyson\n").expect("parses");
-        assert_eq!(one.agent_hosts["dyson"].max_jobs, 1);
-    }
-
-    #[test]
-    fn an_unknown_host_or_one_on_a_command_or_merge_profile_is_refused() {
-        for runner in ["claude", "codex"] {
-            assert_eq!(check(&format!("{HOSTS}agents:\n  review:\n    runner: {runner}\n    host: dyson\n")), Ok(()), "DEV-911: {runner} runs there");
-        }
-        assert_eq!(check(&format!("{HOSTS}agents:\n  fix:\n    runner: t3\n    host: nyx\n")), Err("agents.fix.host: 'nyx' is not in agent.hosts".to_string()));
-        assert_eq!(
-            check(&format!("{HOSTS}agents:\n  build:\n    runner: command\n    command: make\n    host: dyson\n")),
-            Err("agents.build.host: only t3, claude and codex profiles run on a host, this one runs command".to_string())
-        );
-        assert_eq!(
-            check(&format!("{HOSTS}agents:\n  ask:\n    runner: copilot\n    host: dyson\n")),
-            Err("agents.ask.host: only t3, claude and codex profiles run on a host, this one runs copilot".to_string())
-        );
-        assert_eq!(
-            check(&format!("{HOSTS}agents:\n  merge:\n    runner: t3\n    host: dyson\n")),
-            Err("agents.merge.host: a merge job runs on this machine".to_string())
-        );
-    }
-
-    /// DEV-977: a host's `repos` names resolve to the home config's paths;
-    /// a name it doesn't list is refused, a path loads.
-    #[test]
-    fn host_repos_resolve_by_name_and_unknown_names_are_refused() {
-        let yaml = format!("{HOSTS}      repos: [lotar, ~/Development/gairola]\nrepos:\n  lotar: ~/Development/@localtaskrepo/lotar\n");
-        let mut config = parse_global_from_yaml_str(&yaml).expect("parses");
-        crate::config::types::resolve_host_repos(&mut config);
-        assert_eq!(config.agent_hosts["dyson"].repos, vec!["~/Development/@localtaskrepo/lotar", "~/Development/gairola"]);
-        assert_eq!(validate_agent_hosts(&config.agent_hosts, &profiles(&config)), Ok(()));
-        let mut unknown = parse_global_from_yaml_str(&yaml.replace("[lotar,", "[local,")).expect("parses");
-        crate::config::types::resolve_host_repos(&mut unknown);
-        assert_eq!(validate_agent_hosts(&unknown.agent_hosts, &profiles(&unknown)), Err("agent.hosts.dyson: repos: 'local' is not in repos".to_string()));
-    }
-
-    #[test]
-    fn bad_hours_or_timezone_are_refused() {
-        assert_eq!(check(&HOSTS.replace("09:00-21:00", "9-21")), Err("agent.hosts.dyson: hours '9-21' is not HH:MM-HH:MM".to_string()));
-        assert_eq!(
-            check(&HOSTS.replace("America/Los_Angeles", "Mars/Olympus")),
-            Err("agent.hosts.dyson: timezone 'Mars/Olympus' is not a known time zone".to_string())
-        );
-    }
-}
-
-#[cfg(test)]
-mod profile_inheritance_tests {
-    use super::parse_global_from_yaml_str;
-    use crate::config::types::{ResolvedConfig, validate_agent_profile_inheritance};
-
-    fn resolved(yaml: &str) -> ResolvedConfig {
-        ResolvedConfig::from_global(parse_global_from_yaml_str(yaml).expect("parses"))
-    }
-
-    /// DEV-1369: a chain resolves; each key a child writes wins whole, the rest
-    /// comes from the parent; abstract profiles aren't assignable.
-    #[test]
-    fn extends_resolves_a_chain_and_leaves_abstract_profiles_out() {
-        let config = resolved(concat!(
-            "agents:\n",
-            "  headless:\n    abstract: true\n    runner: claude\n    effort: medium\n    stall_timeout_seconds: 3900\n    env: { A: '1', B: '2' }\n",
-            "  review:\n    extends: headless\n    model: opus\n",
-            "  review-light:\n    extends: review\n    model: sonnet\n    env: { C: '3' }\n",
-        ));
-        assert!(!config.agent_profiles.contains_key("headless"), "abstract: not assignable");
-        assert!(config.agent_profiles_written["headless"].is_abstract);
-        let light = &config.agent_profiles["review-light"];
-        assert_eq!(light.runner, "claude", "from the grandparent");
-        assert_eq!(light.model.as_deref(), Some("sonnet"), "the child's own key wins");
-        assert_eq!(light.effort.as_deref(), Some("medium"));
-        assert_eq!(light.stall_timeout_seconds, Some(3900));
-        assert_eq!(light.env.keys().collect::<Vec<_>>(), ["C"], "a written map replaces the parent's whole");
-        assert_eq!(light.extends, None);
-        assert!(!light.is_abstract, "abstract is not inherited");
-        assert_eq!(config.agent_profiles["review"].model.as_deref(), Some("opus"));
-        assert_eq!(validate_agent_profile_inheritance(&config.agent_profiles_written), Ok(()));
-    }
-
-    #[test]
-    fn a_config_without_extends_resolves_as_written() {
-        let config = resolved("agents:\n  fix: claude\n  review:\n    runner: codex\n    model: gpt\n");
-        assert_eq!(config.agent_profiles, config.agent_profiles_written);
-    }
-
-    #[test]
-    fn a_cycle_an_unknown_parent_or_no_runner_fails() {
-        let check = |yaml: &str| validate_agent_profile_inheritance(&resolved(yaml).agent_profiles_written);
-        assert_eq!(check("agents:\n  a:\n    extends: b\n  b:\n    extends: a\n"), Err("agents.a.extends: a cycle: a -> b -> a".to_string()));
-        assert_eq!(check("agents:\n  a:\n    runner: claude\n    extends: a\n"), Err("agents.a.extends: a cycle: a -> a".to_string()));
-        assert_eq!(check("agents:\n  a:\n    extends: nope\n"), Err("agents.a.extends: 'nope' is not an agent profile".to_string()));
-        assert_eq!(
-            check("agents:\n  base:\n    abstract: true\n    effort: low\n  a:\n    extends: base\n"),
-            Err("agents.a: no runner, written or from extends".to_string())
-        );
-    }
-
-    /// A key the child writes at its default (`false`, `[]`, `{}`) still
-    /// replaces the parent's, and is written back.
-    #[test]
-    fn a_child_value_at_its_default_still_wins_and_is_written_back() {
-        let yaml = concat!(
-            "agents:\n",
-            "  base:\n    abstract: true\n    runner: claude\n    light: true\n    args: [--x]\n    env: { A: '1' }\n    options: { fast: true }\n",
-            "  fix:\n    extends: base\n    abstract: false\n    light: false\n    args: []\n    env: {}\n    options: {}\n",
-        );
-        let fix = &resolved(yaml).agent_profiles["fix"];
-        assert!(!fix.light);
-        assert!(fix.args.is_empty() && fix.env.is_empty() && fix.options.is_empty(), "{fix:?}");
-        let written = serde_yaml_ng::to_string(&parse_global_from_yaml_str(yaml).unwrap().agents["fix"]).unwrap();
-        assert_eq!(written, "extends: base\nabstract: false\nlight: false\nargs: []\nenv: {}\noptions: {}\n");
-    }
-
-    /// `config set` writes the profile back as written, not resolved.
-    #[test]
-    fn extends_is_written_back_as_written() {
-        let config =
-            parse_global_from_yaml_str("agents:\n  base:\n    abstract: true\n    runner: claude\n  fix:\n    extends: base\n    model: opus\n").unwrap();
-        let written = serde_yaml_ng::to_string(&config.agents).unwrap();
-        assert_eq!(written, "base:\n  abstract: true\n  runner: claude\nfix:\n  extends: base\n  model: opus\n");
-    }
-}
-
-#[cfg(test)]
-mod stall_config_tests {
-    use super::{parse_global_from_yaml_str, to_canonical_global_yaml};
-
-    /// DEV-1479: `agent.stall` reads and writes back; defaults stay unwritten.
-    #[test]
-    fn agent_stall_round_trips_and_defaults_stay_unwritten() {
-        let config = parse_global_from_yaml_str("agent:\n  stall:\n    running: 0\n    minutes: 45\n").unwrap();
-        assert_eq!((config.agent_stall.running, config.agent_stall.minutes), (0, 45));
-        let written = to_canonical_global_yaml(&config);
-        assert!(written.contains("stall:\n    running: 0\n    minutes: 45"), "{written}");
-        let defaults = parse_global_from_yaml_str("agent:\n  stall:\n    minutes: 30\n").unwrap();
-        assert_eq!(defaults.agent_stall.running, 2);
-        assert!(!to_canonical_global_yaml(&defaults).contains("stall:"));
-    }
-}
-
-#[cfg(test)]
-mod provider_config_tests {
-    use super::{parse_global_from_yaml_str, to_canonical_global_yaml};
-
-    /// DEV-1208: `agent.providers` reads its user-named entries as they are and writes them back.
-    #[test]
-    fn agent_providers_round_trip() {
-        let yaml = "agent:\n  providers:\n    open.code:\n      aliases: ['*opencode*']\n      account_env: OPENCODE_HOME\n      usage_groups:\n        open.code-3p: ['gpt*']\n";
-        let config = parse_global_from_yaml_str(yaml).unwrap();
-        let entry = &config.agent_providers["open.code"];
-        assert_eq!(entry.aliases.as_deref(), Some(&["*opencode*".to_string()][..]));
-        assert_eq!(entry.account_env.as_deref(), Some("OPENCODE_HOME"));
-        assert!(entry.usage_groups.as_ref().unwrap().contains_key("open.code-3p"));
-        let again = parse_global_from_yaml_str(&to_canonical_global_yaml(&config)).unwrap();
-        assert_eq!(again.agent_providers, config.agent_providers);
-    }
-}
-
-#[cfg(test)]
 mod layout_tests {
     use super::*;
     use crate::config::resolution::merge_golden_tests::{global_layer, project_layer};
@@ -877,6 +651,8 @@ mod layout_tests {
             Port => "server.port",
             // Tags, custom fields and their properties.
             Joined(_) => return ["tags", "tag_properties", "custom_fields", "custom_field_properties"].map(String::from).to_vec(),
+            // The registered section's: none in core's tests.
+            Section => return Vec::new(),
         };
         let flat = crate::config::fields::flat_for_alias(path).or_else(|| crate::config::fields::lookup(path).map(|meta| meta.flat));
         vec![flat.map_or_else(|| path.split('.').next().unwrap_or_default().to_string(), String::from)]
@@ -901,7 +677,7 @@ mod layout_tests {
     /// DEV-1510: a config field the layout misses would be dropped on write.
     #[test]
     fn every_config_key_has_a_place_in_the_canonical_layout() {
-        assert_eq!(uncovered(&[GlobalConfig::default(), global_layer(1)], GLOBAL_LAYOUT), Vec::<String>::new());
-        assert_eq!(uncovered(&[project_layer(3)], PROJECT_LAYOUT), Vec::<String>::new());
+        assert_eq!(uncovered(&[GlobalConfig::default(), global_layer(1, &crate::config::golden::NoExtras)], GLOBAL_LAYOUT), Vec::<String>::new());
+        assert_eq!(uncovered(&[project_layer(3, &crate::config::golden::NoExtras)], PROJECT_LAYOUT), Vec::<String>::new());
     }
 }

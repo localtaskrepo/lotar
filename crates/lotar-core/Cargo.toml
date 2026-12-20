@@ -43,3 +43,5 @@ tempfile.workspace = true
 [features]
 default = ["parallel"]
 parallel = ["dep:rayon"]
+# Golden config scenarios for the crate that registers a config section (DEV-1506).
+test-support = []

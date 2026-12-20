@@ -7,25 +7,30 @@
 //!
 //! Regenerate after an intended change:
 //! `LOTAR_UPDATE_GOLDEN=1 cargo nextest run -p lotar-core canonical_golden`.
+//! A registered section's keys come from its [`GoldenExtras`] (DEV-1506).
 
 use super::*;
-use crate::config::env_overrides::ENV_OVERRIDE_DEFINITIONS;
-use crate::config::fields::CONFIG_FIELDS;
+use crate::config::env_overrides::env_override_definitions;
+use crate::config::fields::config_fields;
+use crate::config::golden::GoldenExtras;
+#[cfg(test)]
+use crate::config::golden::NoExtras;
 use crate::config::normalization::{GlobalYamlOptions, to_canonical_global_yaml_with, to_canonical_project_yaml};
-use crate::config::resolution::merge_golden_tests::{global_layer, project_layer};
+use crate::config::resolution::merge_golden_tests::{global_layer, patched, project_layer};
 use crate::config::resolution::{merge_global_config_with, overlay_global_into_resolved_with};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+#[cfg(test)]
 const GOLDEN_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/config_canonical_golden.txt");
 
 fn all_keys() -> LayerKeys {
-    LayerKeys::from_fields(CONFIG_FIELDS.iter().map(|meta| meta.flat))
+    LayerKeys::from_fields(config_fields().iter().map(|meta| meta.flat))
 }
 
 /// The keys of every other field, so a layer sets some and leaves the rest.
 fn half_keys() -> LayerKeys {
-    LayerKeys::from_fields(CONFIG_FIELDS.iter().step_by(2).map(|meta| meta.flat))
+    LayerKeys::from_fields(config_fields().iter().step_by(2).map(|meta| meta.flat))
 }
 
 fn merged(layers: &[(GlobalConfig, LayerKeys)]) -> GlobalConfig {
@@ -36,15 +41,15 @@ fn merged(layers: &[(GlobalConfig, LayerKeys)]) -> GlobalConfig {
     base
 }
 
-fn yaml_scenarios(out: &mut String) {
+fn yaml_scenarios(out: &mut String, extras: &dyn GoldenExtras) {
     let mut global = |name: &str, cfg: GlobalConfig, explicit_server_port: bool| {
         let _ = write!(out, "## global yaml: {name}\n{}\n", to_canonical_global_yaml_with(&cfg, GlobalYamlOptions { explicit_server_port }));
     };
     global("defaults", GlobalConfig::default(), false);
     global("defaults, port pinned", GlobalConfig::default(), true);
-    global("every field set", global_layer(1), false);
-    global("every field set, port pinned", global_layer(2), true);
-    let layer = global_layer(1);
+    global("every field set", global_layer(1, extras), false);
+    global("every field set, port pinned", global_layer(2, extras), true);
+    let layer = global_layer(1, extras);
     let properties_only =
         GlobalConfig { tag_properties: layer.tag_properties, custom_field_properties: layer.custom_field_properties, ..GlobalConfig::default() };
     global("properties without their lists", properties_only, false);
@@ -56,20 +61,19 @@ fn yaml_scenarios(out: &mut String) {
     };
     project("empty", ProjectConfig::new("PRJ".into()));
     project("blank name", ProjectConfig::new("  ".into()));
-    project("every field set", project_layer(3));
+    project("every field set", project_layer(3, extras));
     let mut properties_only = ProjectConfig::new("PRJ".into());
-    properties_only.tag_properties = project_layer(3).tag_properties;
-    properties_only.custom_field_properties = project_layer(3).custom_field_properties;
+    properties_only.tag_properties = project_layer(3, extras).tag_properties;
+    properties_only.custom_field_properties = project_layer(3, extras).custom_field_properties;
     project("properties without their lists", properties_only);
-    let mut worktree_key = ProjectConfig::new("PRJ".into());
-    worktree_key.agent_worktree = Some(crate::config::types::AgentWorktreeConfigOverride { dir: Some("trees".into()), ..Default::default() });
+    let mut worktree_key = patched(&ProjectConfig::new("PRJ".into()), extras.one_project_key());
     worktree_key.auto_identity = Some(false);
     worktree_key.auto_populate_members = Some(true);
     project("one worktree key and two auto keys", worktree_key);
 }
 
 fn env_keys() -> HashSet<&'static str> {
-    ENV_OVERRIDE_DEFINITIONS.iter().map(|definition| definition.key).collect()
+    env_override_definitions().map(|definition| definition.key).collect()
 }
 
 fn write_labels(out: &mut String, name: &str, labels: HashMap<String, String>) {
@@ -160,13 +164,14 @@ impl Scenario {
     }
 }
 
-fn label_scenarios(out: &mut String) {
+fn label_scenarios(out: &mut String, extras: &dyn GoldenExtras) {
     write_labels(out, "global labels: defaults", Scenario::new().global_labels());
 
-    let global_only = Scenario { global: Some(global_layer(1)), ..Scenario::new() };
+    let global_only = Scenario { global: Some(global_layer(1, extras)), ..Scenario::new() };
     write_labels(out, "global labels: global file, keys unread", global_only.global_labels());
 
-    let global_keys = Scenario { global: Some(global_layer(1)), keys: FileKeys { global: all_keys(), read: true, ..FileKeys::default() }, ..Scenario::new() };
+    let global_keys =
+        Scenario { global: Some(global_layer(1, extras)), keys: FileKeys { global: all_keys(), read: true, ..FileKeys::default() }, ..Scenario::new() };
     write_labels(out, "global labels: global file sets every key", global_keys.global_labels());
 
     let defaults_set = Scenario {
@@ -178,17 +183,17 @@ fn label_scenarios(out: &mut String) {
     write_labels(out, "global labels: global file sets every key to its default", defaults_set.global_labels());
 
     let home_over_global = Scenario {
-        global: Some(global_layer(1)),
-        home: Some(global_layer(2)),
+        global: Some(global_layer(1, extras)),
+        home: Some(global_layer(2, extras)),
         keys: FileKeys { home: half_keys(), global: all_keys(), read: true, ..FileKeys::default() },
         ..Scenario::new()
     };
     write_labels(out, "global labels: home sets half the keys over global", home_over_global.global_labels());
 
     let served = Scenario {
-        global: Some(global_layer(1)),
-        home: Some(global_layer(2)),
-        instance: Some(global_layer(3)),
+        global: Some(global_layer(1, extras)),
+        home: Some(global_layer(2, extras)),
+        instance: Some(global_layer(3, extras)),
         home_lowest: true,
         keys: FileKeys { home: all_keys(), global: half_keys(), instance: all_keys(), read: true },
         ..Scenario::new()
@@ -196,8 +201,8 @@ fn label_scenarios(out: &mut String) {
     write_labels(out, "global labels: served folder, global sets half the keys", served.global_labels());
 
     let served_instance_only = Scenario {
-        home: Some(global_layer(2)),
-        instance: Some(global_layer(3)),
+        home: Some(global_layer(2, extras)),
+        instance: Some(global_layer(3, extras)),
         home_lowest: true,
         keys: FileKeys { home: all_keys(), instance: half_keys(), read: true, ..FileKeys::default() },
         ..Scenario::new()
@@ -205,8 +210,8 @@ fn label_scenarios(out: &mut String) {
     write_labels(out, "global labels: served folder, instance sets half the keys", served_instance_only.global_labels());
 
     let env = Scenario {
-        global: Some(global_layer(1)),
-        env: Some(global_layer(4)),
+        global: Some(global_layer(1, extras)),
+        env: Some(global_layer(4, extras)),
         keys: FileKeys { global: all_keys(), read: true, ..FileKeys::default() },
         ..Scenario::new()
     };
@@ -214,35 +219,25 @@ fn label_scenarios(out: &mut String) {
 
     write_labels(out, "project labels: no project file", global_keys.project_labels(None));
     write_labels(out, "project labels: empty project over global", global_keys.project_labels(Some(&ProjectConfig::new("PRJ".into()))));
-    write_labels(out, "project labels: project sets every key over global", global_keys.project_labels(Some(&project_layer(3))));
-    write_labels(out, "project labels: project sets every key over defaults", Scenario::new().project_labels(Some(&project_layer(3))));
-    let mut some_keys = ProjectConfig::new("PRJ".into());
-    some_keys.agent_worktree = Some(crate::config::types::AgentWorktreeConfigOverride { dir: Some("trees".into()), ..Default::default() });
+    write_labels(out, "project labels: project sets every key over global", global_keys.project_labels(Some(&project_layer(3, extras))));
+    write_labels(out, "project labels: project sets every key over defaults", Scenario::new().project_labels(Some(&project_layer(3, extras))));
+    let mut some_keys = patched(&ProjectConfig::new("PRJ".into()), extras.one_project_key());
     some_keys.auto_identity = Some(false);
     some_keys.auto_codeowners_assign = Some(false);
-    some_keys.tags = Some(project_layer(3).tags.unwrap_or_else(crate::config::types::StringConfigField::new_wildcard));
+    some_keys.tags = Some(project_layer(3, extras).tags.unwrap_or_else(crate::config::types::StringConfigField::new_wildcard));
     write_labels(out, "project labels: project sets a worktree key, two auto keys and tags over global", global_keys.project_labels(Some(&some_keys)));
-    write_labels(out, "project labels: env over a project that sets every key", env.project_labels(Some(&project_layer(3))));
+    write_labels(out, "project labels: env over a project that sets every key", env.project_labels(Some(&project_layer(3, extras))));
+}
+
+/// The YAML and label scenarios' output, as the golden file holds it.
+pub(crate) fn output(extras: &dyn GoldenExtras) -> String {
+    let mut actual = String::new();
+    yaml_scenarios(&mut actual, extras);
+    label_scenarios(&mut actual, extras);
+    format!("{}\n", actual.trim_end())
 }
 
 #[test]
 fn canonical_yaml_and_labels_match_the_golden_output() {
-    let mut actual = String::new();
-    yaml_scenarios(&mut actual);
-    label_scenarios(&mut actual);
-    let actual = format!("{}\n", actual.trim_end());
-    if std::env::var_os("LOTAR_UPDATE_GOLDEN").is_some() {
-        std::fs::write(GOLDEN_PATH, &actual).expect("writes the golden file");
-        return;
-    }
-    let expected = std::fs::read_to_string(GOLDEN_PATH).expect("the golden file exists; regenerate with LOTAR_UPDATE_GOLDEN=1");
-    if actual != expected {
-        let first = actual.lines().zip(expected.lines()).position(|(a, e)| a != e).unwrap_or(0);
-        panic!(
-            "output differs from {GOLDEN_PATH} at line {}:\n  actual:   {}\n  expected: {}",
-            first + 1,
-            actual.lines().nth(first).unwrap_or(""),
-            expected.lines().nth(first).unwrap_or("")
-        );
-    }
+    crate::config::golden::compare(GOLDEN_PATH, &output(&NoExtras));
 }

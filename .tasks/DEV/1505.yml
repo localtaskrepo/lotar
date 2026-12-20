@@ -1,11 +1,10 @@
 title: 'Refactor 10b: the T3 Code runner as crate lotar-agent-t3, and the T3 paths left in shared job code behind RunnerBackend'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T08:27:41.958231+00:00
-modified: 2026-12-20T14:14:33.534191+00:00
+modified: 2026-12-20T16:07:09.480604+00:00
 relationships:
   depends_on:
   - DEV-1213
@@ -18,6 +17,8 @@ relationships:
   - DEV-1498
   - DEV-1512
   - DEV-1212
+  - DEV-1410
+  - DEV-1506
   parent: DEV-1489
 comments:
 - date: 2026-12-20T08:27:50.198022+00:00
@@ -193,6 +194,40 @@ comments:
       reason: full suites at merge
     next: Merge 408626c83. DEV-1516 owns the crate extraction.
   job: job-20261220T140801.746Z-434
+- date: 2026-12-20T14:26:39.266461+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1505` is in `main`.
+
+    - Rebase onto `main` changed nothing (`408626c83721`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `408626c83721`: https://github.com/localtaskrepo/lotar/actions/runs/50636042806
+    - Fast-forwarded `main` to `408626c83721`
+    - Amended the pending `.tasks` changes into the merged commit: `8481fc5836b2`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 8481fc583
+      what: 'DEV-1505 Refactor 10b: the T3 Code runner as crate lotar-agent-t3, and the T3 paths left in shared job code behind RunnerBackend'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50636042806'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50636042806'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50636042806'
+- date: 2026-12-20T14:32:54.115423+00:00
+  author: automation
+  text: DEV-1505 is on main (`@localtaskrepo/lotar` at `8481fc583`, `step lotar` at `8481fc583`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 8481fc5836b2a6d6ac6a6fe207c7c8f8bce3f3e6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b37ea3371aeef7443607f9361f7af682020c1f36cdc791350e46c47fcff47c7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade7e5a3a6e06385224bf48637033448e8639d5e205f75927bf1e65274d82e847
@@ -200,6 +235,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adaa4c489ed033b659b025c1aa6cba2b4831fc3a32442c8c6efd2aeda7a4aa68e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabe57d9cac8e04bf0f7b8ec21681b1def38671081cfedfde13d7bb141ee85169
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A146df6eb670c0b70e104839576d30e40a6902c0dc6c61ece07f050cc1a582862
+releases:
+- 21
 description: |-
   DEV-1213 added the `RunnerBackend` trait (`agent_job_service/runner_backend.rs`) and moved the T3 Code runner into `agent_job_service/t3/` behind cargo feature `t3`. This step moves the T3 paths left in shared job code and in `agent_hosts` behind that trait. The crate cut (`agent_job_service/t3/` as crate `lotar-agent-t3`) is split to DEV-1516: it needs a public surface of about 100 job-service items first.
 
@@ -215,7 +252,6 @@ tags:
 - backend
 - agent
 - spare
-- review-returned
 history:
 - at: 2026-12-20T09:57:07.950121+00:00
   actor: automation
@@ -438,4 +474,48 @@ history:
   - field: tags
     old: backend, agent, spare, review-returned, review-passed
     new: backend, agent, spare, review-returned
+- at: 2026-12-20T14:26:40.300953+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare, review-returned
+    new: backend, agent, spare, live-pending
+- at: 2026-12-20T14:32:53.541291+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T14:32:54.267965+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T14:32:54.972235+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-pending
+    new: backend, agent, spare, live-closing
+- at: 2026-12-20T14:32:55.897690+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T14:33:01.524093+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T14:33:01.819707+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-closing
+    new: backend, agent, spare
+- at: 2026-12-20T16:07:09.480604+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1506"]}'
 fix_provider: claude

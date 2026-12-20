@@ -1,21 +1,194 @@
 title: 'Refactor 10c: the T3 Code runner as crate lotar-agent-t3'
-status: Blocked
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-20T13:49:41.977866+00:00
-modified: 2026-12-20T13:49:42.718175+00:00
+modified: 2026-12-20T16:28:58.230918+00:00
 relationships:
   depends_on:
   - DEV-1505
+  blocks:
+  - DEV-1517
   related:
   - DEV-1214
   - DEV-1515
   - DEV-1174
   - DEV-1498
   - DEV-1512
+  - DEV-1517
   parent: DEV-1489
+comments:
+- date: 2026-12-20T14:36:05.864334+00:00
+  author: claude
+  text: |-
+    Plan: cut `agent_job_service/t3/` into crate `lotar-agent-t3`
+
+    - lotar-agent gets a public `agent_job_service::backend` module: the `RunnerBackend` trait and the job-service items the T3 code uses; visibilities raised only for those.
+    - `runner_backend()` reads a backend registered at start: `lotar::install_hooks()` registers `lotar_agent_t3::T3`; nothing registered keeps today's "built without" failure.
+    - `t3_thread_in` / `t3_thread_link_in` / `adopt_resumed_t3_threads` / `t3_thread_holding` called by lotar-lib come from the new crate or through the registered backend.
+    - T3 tests move into the new crate; lotar-agent loses feature `t3`.
+  job: job-20261220T143416.674Z-2
+- date: 2026-12-20T14:54:03.816587+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1515 (`8b0686f40` on `agent/DEV-1515`, not merged yet).
+
+    - It splits `t3/mod.rs`, `t3/host.rs`, `t3/resumed.rs`, `t3/kept.rs` and `t3/thread_api.rs`, which this ticket moves to `crates/lotar-agent-t3`: new `t3/local.rs` (`LocalT3`, `CLI_TIMEOUT`) and `t3/host_threads.rs`, with the host parts `#[cfg(feature = "machine")]`.
+    - `agent_hosts::t3_limit` is now `agent_env::t3_limit`.
+    - Whichever lands second redoes these moves. In a separate crate, `feature = "machine"` needs a `machine` feature on `lotar-agent-t3` too.
+- date: 2026-12-20T15:06:03.249278+00:00
+  author: claude
+  text: |-
+    **Done:** `agent_job_service/t3/` is now crate **lotar-agent-t3**.
+    - lotar-agent has no `t3` module or feature. Backends register at start (`register_runner_backend`); `lotar::install_hooks` registers T3 when lotar-lib's feature `t3` (default) is on.
+    - Without it, a `t3` job fails at its start with the current message (new test).
+    - New lotar-agent feature `test-support` gives the t3 crate's tests the job fixtures.
+
+    **Tests moved/changed:**
+    - T3-only unit tests moved to the new crate; new test: stopping a host thread through its T3 Code server over ssh.
+    - Hosted-job tests use a fake backend; the version-mismatch hosted test was dropped (host.rs's probe test covers it).
+
+    **Release:** crate added to release.yml and the release guide.
+
+    Guidance correction: none.
+  report:
+    commits:
+    - hash: f27fa5c9f
+      what: T3 runner moved to crate lotar-agent-t3, registered by lotar-lib at start
+    checks:
+    - command: cargo clippy -p lotar-agent --all-targets --no-default-features --features machine -- -D warnings
+      result: passed
+    - command: cargo clippy -p lotar-agent-t3 --all-targets -- -D warnings
+      result: passed
+    - command: cargo clippy --workspace --all-targets -- -D warnings
+      result: passed
+    - command: cargo nextest run -p lotar-agent --no-default-features --features machine
+      result: passed
+      reason: 737/737
+    - command: cargo nextest run -p lotar-lib -p lotar-agent-t3
+      result: passed
+      reason: 2344/2344
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: node --test scripts/tests/changed-tests.test.mjs
+      result: passed
+    next: 'Owner: set up crates.io trusted publishing for the new crate name lotar-agent-t3 before the next release'
+  job: job-20261220T143416.674Z-2
+- date: 2026-12-20T16:07:22.300191+00:00
+  author: claude
+  text: 'Stalled since 2026-12-20T15:06Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-20T16:08:27.739180+00:00
+  author: claude
+  text: |-
+    Restarted after the stall: nothing left to do, the work is in `f27fa5c9f` on `agent/DEV-1516`.
+
+    - Worktree clean, `git log main..HEAD` is the one commit.
+    - Re-ran both clippy checks from Done-when: pass.
+    - All three Done-when items are met (see previous comment).
+  report:
+    commits:
+    - hash: f27fa5c9f
+      what: T3 Code runner as crate lotar-agent-t3
+    checks:
+    - command: cargo clippy -p lotar-agent --all-targets --no-default-features --features machine -- -D warnings
+      result: passed
+    - command: cargo clippy -p lotar-agent-t3 --all-targets -- -D warnings
+      result: passed
+    - command: cargo nextest (lotar-agent, lotar-lib, lotar-agent-t3)
+      result: passed
+      reason: earlier round, 737 + 2344 tests
+    - command: npm run lint
+      result: passed
+      reason: earlier round
+    - command: npm run test:changed
+      result: passed
+      reason: earlier round
+    next: Merge agent lands agent/DEV-1516; set up crates.io trusted publishing for lotar-agent-t3 before the next release
+  job: job-20261220T160724.622Z-2
+- date: 2026-12-20T16:18:44.436544+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-agent-t3/Cargo.toml:20-21` lacks the requested feature. `cargo clippy -p lotar-agent-t3 --all-targets --no-default-features --features machine -- -D warnings` fails with “does not contain this feature: machine”. Forward `machine` to `lotar-agent/machine` and rerun the exact check. The default check in #3 passes.
+    - `Cargo.toml:53,101` always enables lotar-lib defaults. `cargo tree -p lotar --no-default-features -e normal` still includes T3. Forward the CLI’s default-on T3 feature, preserve parallelism and disable implicit library defaults. Verify an actual T3-free CLI rejects a job with the existing message. `tests/jobs.rs:1408` exercises only the unregistered backend.
+    - `crates/lotar-agent/src/services/agent_job_service/load_pause.rs:500-504` breaks `cargo clippy -p lotar-agent --all-targets --no-default-features -- -D warnings` with dead code. Gate both helpers and the impl like their machine-only test.
+    - `.config/nextest.toml:98-103` still selects old paths. Restore serial scheduling using the four names from `cargo nextest list -p lotar-agent-t3` under `tests::`, `host::tests::` and `thread_api::tests::` for the hung CLI, SSH and API checks.
+    - Reviewed `8481fc583..f27fa5c9f`, history, related tickets, architecture plan, registration, release and test selection. Fix comments lack Predicts / Must not change / Check on for `scripts/changed-tests.mjs`.
+    - Passed machine agent and workspace Clippy, no-default library check, 737 agent tests, changed-tests Node checks (8), lint and `npm run test:changed` (77). Initial library run lacked the CLI for eight tests. After `cargo build -p lotar`, 200 T3/Git and 2,143 other tests passed, plus the dependency retry test already passed in the first run. No separate findings filed.
+  job: job-20261220T160848.178Z-4
+- date: 2026-12-20T16:25:33.523180+00:00
+  author: claude
+  text: |-
+    Review fixes: all four findings fixed, amended into `c0414f71e`.
+
+    - **machine feature:** `crates/lotar-agent-t3/Cargo.toml` has `machine = ["lotar-agent/machine"]` (default). The workspace `lotar-agent` dep is now `default-features = false`; lotar-lib asks for `machine` itself.
+    - **T3-free CLI:** the root `Cargo.toml` takes `lotar-lib` with `default-features = false` and has its own `default = ["parallel", "t3"]`, forwarding both. `cargo tree -p lotar --no-default-features -e normal` has no T3 crate. I built that CLI and ran a `t3` job with it: it failed at its start with "this lotar was built without cargo feature `t3`, so it runs no T3 Code threads".
+    - **dead code:** `THREAD_SINCE`, `ThreadSince` and its impl in `load_pause.rs` are `#[cfg(feature = "machine")]`, like their test.
+    - **nextest:** the four tests in `.config/nextest.toml` now use their new names in lotar-agent-t3 (`tests::`, `host::tests::`, `thread_api::tests::`). `cargo nextest show-config test-groups` lists all four under `wall-clock`.
+    - `docs/help/agent.md`: says how to build the CLI without T3.
+
+    `scripts/changed-tests.mjs` (from the first round):
+    - Predicts: a change under `crates/lotar-agent-t3/src/` picks the smoke specs that run a fake agent, as job-service files already do.
+    - Must not change: what job-service changes pick.
+    - Check on: the next `npm run test:changed` on a branch that changes only the t3 crate.
+  report:
+    commits:
+    - hash: c0414f71e
+      what: T3 Code runner as crate lotar-agent-t3 (amended with the review fixes)
+    checks:
+    - command: cargo clippy -p lotar-agent-t3 --all-targets --no-default-features --features machine -- -D warnings
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets --no-default-features -- -D warnings
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets --no-default-features --features machine -- -D warnings
+      result: passed
+    - command: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      result: passed
+    - command: cargo clippy -p lotar --all-targets --no-default-features --features parallel -- -D warnings
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-agent-t3
+      result: passed
+      reason: '786'
+    - command: cargo nextest run -p lotar-agent --no-default-features
+      result: passed
+      reason: '624'
+    - command: 'T3-free CLI: lotar agent run TST-1 hi --runner t3 --wait'
+      result: passed
+      reason: fails at start with the existing message
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: '77'
+    - command: cargo nextest run -p lotar-lib
+      result: not_run
+      reason: only its Cargo.toml feature line changed; the merge runs it
+    next: Review again
+  job: job-20261220T161856.655Z-6
+- date: 2026-12-20T16:28:34.773635+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `c0414f71e` (HEAD, the only commit on `main` `8481fc583`), the ticket, round-1 review #6 and fix #7, DEV-1505/DEV-1515, AGENTS.md.
+    - All four round-1 findings are fixed: the t3 crate has `machine`, the CLI forwards `parallel`/`t3` with lib defaults off, `load_pause.rs` helpers gated, nextest group names updated.
+    - Every entry point registers T3: `src/main.rs` and lotar-lib's test ctors call `lotar::install_hooks`, which calls `lotar_agent_t3::register()`.
+    - Reran, all passed: `cargo clippy -D warnings` for `-p lotar-agent` (no-default, and `machine`), `-p lotar-agent-t3` (no-default, and `machine`), `-p lotar-lib --no-default-features`, `--workspace`; `cargo nextest run -p lotar-agent-t3` (49), `-p lotar-agent --no-default-features --features machine` (737); `cargo tree -p lotar --no-default-features -e normal` has no T3 crate; `nextest show-config test-groups` lists the four renamed tests; `node --test scripts/tests/changed-tests.test.mjs` (8); `cargo fmt --check`, prettier.
+    - Not rerun: building a T3-free CLI and running a `t3` job (the fix agent did; the no-t3 lib compiles cleanly).
+    - Coverage note: hosted test `a_host_with_another_t3_keeps_the_job_on_the_mac` was dropped; the version check is still tested in `host.rs` probe test.
+    - Missing for `scripts/changed-tests.mjs`: Predicts / Must not change / Check on are in #7, present.
+    - Minor, filed: DEV-1517 (doc comment of `job_provider` sits on `t3_thread_in`, `routes/jobs.rs:572`), depends on DEV-1516.
+  job: job-20261220T162602.301Z-9
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9c26644db99f90a491cdef35702c98ee7365a03b333f4bb377f2b120b9283a8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add4689744cfdad3e523d8a2f6b501064e1c8929f35f3fe3e1c205e0e8ab2e356
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2098638e65e9bd433d9e02a92cc4808c8abcf4afe7a27db8f3521df4959b2062
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdcacb221014fc51063b802ab88f855c7b64545acc6882dc62e0f538d48ec3f1
 description: |-
   The crate cut of step 10 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1505 as DEV-1512 was split from DEV-1498.
 
@@ -39,10 +212,122 @@ tags:
 - backend
 - agent
 - spare
-- waits
+- review-returned
 history:
 - at: 2026-12-20T13:49:42.718175+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1174","DEV-1498","DEV-1512"]}'
+- at: 2026-12-20T14:34:20.873280+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T14:34:21.924178+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9c26644db99f90a491cdef35702c98ee7365a03b333f4bb377f2b120b9283a8
+- at: 2026-12-20T15:06:14.287683+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-20T16:07:14.973285+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T16:07:16.278051+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, waits
+    new: backend, agent, spare
+- at: 2026-12-20T16:08:00.216885+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add4689744cfdad3e523d8a2f6b501064e1c8929f35f3fe3e1c205e0e8ab2e356
+- at: 2026-12-20T16:08:42.259855+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T16:09:04.710716+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2098638e65e9bd433d9e02a92cc4808c8abcf4afe7a27db8f3521df4959b2062
+- at: 2026-12-20T16:18:44.654109+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, review-blocked
+- at: 2026-12-20T16:18:53.564085+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, spare, review-blocked
+    new: backend, agent, spare, review-returned
+- at: 2026-12-20T16:19:18.287164+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-20T16:25:56.103740+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T16:26:22.419140+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdcacb221014fc51063b802ab88f855c7b64545acc6882dc62e0f538d48ec3f1
+- at: 2026-12-20T16:28:23.988573+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1517"]}'
+- at: 2026-12-20T16:28:34.357904+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1517"]}'
+- at: 2026-12-20T16:28:37.471782+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, review-returned
+    new: backend, agent, spare, review-returned, review-passed
+- at: 2026-12-20T16:28:58.230918+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, review-returned, review-passed
+    new: backend, agent, spare, review-returned
+fix_provider: claude

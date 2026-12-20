@@ -1,3 +1,4 @@
+use lotar::config::AgentConfigExt;
 use std::collections::BTreeMap;
 
 use lotar::services::config_service::ConfigService;
@@ -31,10 +32,11 @@ fn show_and_inspect_redact_every_config_shape() {
     let auth = serde_json::from_value(serde_json::json!({
         "example": {"provider": "github", "method": "token", "token_env": "fake-token-secret", "email_env": "fake-email-secret", "api_url": "https://example.invalid/api"}
     })).unwrap();
-    let global = GlobalConfig { agents, auth_profiles: auth, ..GlobalConfig::default() };
+    let mut global = GlobalConfig { auth_profiles: auth, ..GlobalConfig::default() };
+    global.agent_mut().agents = agents;
     ConfigManager::save_global_config(&tasks_dir, &global).unwrap();
     let mut project = ProjectConfig::new("Example Project".into());
-    project.agents = Some(global.agents.clone());
+    project.agent_mut().agents = Some(global.agent().agents.clone());
     project.auth_profiles = global.auth_profiles.clone();
     ConfigManager::save_project_config(&tasks_dir, "EX", &project).unwrap();
     for scope in [None, Some("EX")] {

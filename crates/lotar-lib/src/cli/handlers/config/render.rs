@@ -1,3 +1,4 @@
+use crate::config::AgentConfigExt;
 use crate::config::types::{ResolvedConfig, SprintNotificationsConfig};
 use crate::output::{OutputFormat, OutputRenderer};
 use serde::Serialize;
@@ -35,7 +36,9 @@ pub(super) fn emit_config_yaml(
     json_meta: Option<serde_json::Value>,
 ) {
     // Model names as jobs resolve them, env overrides applied (DEV-1368).
-    let resolved = &ResolvedConfig { agent_models: resolved.effective_agent_models(), ..resolved.clone() };
+    let mut shown = resolved.clone();
+    shown.agent_mut().agent_models = resolved.agent().effective_agent_models();
+    let resolved = &shown;
     if matches!(renderer.format, OutputFormat::Json) {
         let sources_payload: HashMap<String, String> = if options.include_defaults {
             sources.clone()
@@ -282,18 +285,24 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
 
     let mut agent_body = String::new();
     let mut agent_written = false;
-    agent_written |=
-        write_scalar_line(&mut agent_body, 2, "context_enabled", &yaml_scalar(&resolved.agent_context_enabled), sources.get("agent.context-enabled"), options);
+    agent_written |= write_scalar_line(
+        &mut agent_body,
+        2,
+        "context_enabled",
+        &yaml_scalar(&resolved.agent().agent_context_enabled),
+        sources.get("agent.context-enabled"),
+        options,
+    );
     agent_written |= write_scalar_line(
         &mut agent_body,
         2,
         "context_extension",
-        &yaml_scalar(&resolved.agent_context_extension),
+        &yaml_scalar(&resolved.agent().agent_context_extension),
         sources.get("agent.context-extension"),
         options,
     );
     // agent.worktree: in the JSON output, missing here before DEV-907.
-    let worktree = &resolved.agent_worktree;
+    let worktree = &resolved.agent().agent_worktree;
     let mut worktree_body = String::new();
     let mut worktree_written = false;
     for (key, value) in [
@@ -318,21 +327,22 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
         agent_written = true;
     }
     // Gates and job history, which an instance can set (DEV-1303).
-    agent_written |= write_nested(&mut agent_body, 2, "memory_gate", &resolved.agent_memory_gate, sources.get("agent.memory_gate"), options);
-    agent_written |= write_nested(&mut agent_body, 2, "disk_gate", &resolved.agent_disk_gate, sources.get("agent.disk_gate"), options);
-    agent_written |= write_nested(&mut agent_body, 2, "stall", &resolved.agent_stall, sources.get("agent.stall"), options);
-    agent_written |= write_nested(&mut agent_body, 2, "provider_gate", &resolved.agent_provider_gate, sources.get("agent.provider_gate"), options);
-    agent_written |= write_nested(&mut agent_body, 2, "provider_health", &resolved.agent_provider_health, sources.get("agent.provider_health"), options);
-    agent_written |= write_nested(&mut agent_body, 2, "anomaly", &resolved.agent_anomaly, sources.get("agent.anomaly"), options);
-    if !resolved.agent_planner.is_empty() {
-        agent_written |= write_nested(&mut agent_body, 2, "planner", &resolved.agent_planner, sources.get("agent.planner"), options);
+    agent_written |= write_nested(&mut agent_body, 2, "memory_gate", &resolved.agent().agent_memory_gate, sources.get("agent.memory_gate"), options);
+    agent_written |= write_nested(&mut agent_body, 2, "disk_gate", &resolved.agent().agent_disk_gate, sources.get("agent.disk_gate"), options);
+    agent_written |= write_nested(&mut agent_body, 2, "stall", &resolved.agent().agent_stall, sources.get("agent.stall"), options);
+    agent_written |= write_nested(&mut agent_body, 2, "provider_gate", &resolved.agent().agent_provider_gate, sources.get("agent.provider_gate"), options);
+    agent_written |=
+        write_nested(&mut agent_body, 2, "provider_health", &resolved.agent().agent_provider_health, sources.get("agent.provider_health"), options);
+    agent_written |= write_nested(&mut agent_body, 2, "anomaly", &resolved.agent().agent_anomaly, sources.get("agent.anomaly"), options);
+    if !resolved.agent().agent_planner.is_empty() {
+        agent_written |= write_nested(&mut agent_body, 2, "planner", &resolved.agent().agent_planner, sources.get("agent.planner"), options);
     }
-    agent_written |= write_nested(&mut agent_body, 2, "job_history", &resolved.agent_job_history, sources.get("agent.job_history"), options);
+    agent_written |= write_nested(&mut agent_body, 2, "job_history", &resolved.agent().agent_job_history, sources.get("agent.job_history"), options);
     // Model names with their effective models (env overrides applied by
     // the caller); an env override names its variable, also without
     // `--explain` (DEV-1368).
     let mut models_body = String::new();
-    for (name, model) in &resolved.agent_models {
+    for (name, model) in &resolved.agent().agent_models {
         let source = sources.get(&format!("agent.models.{name}"));
         let mut value = match model {
             crate::config::types::AgentModelName::Id(id) => yaml_scalar(id),
@@ -360,7 +370,7 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
     // One with `extends` or `abstract` shows as written and as resolved, its
     // `env` left out as everywhere in config show (DEV-1369).
     let mut agents_body = String::new();
-    for (name, written) in &resolved.agent_profiles_written {
+    for (name, written) in &resolved.agent().agent_profiles_written {
         let Some(source) = sources.get(&format!("agents.{name}")) else {
             continue;
         };
@@ -368,7 +378,7 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
             write_scalar_line(&mut agents_body, 2, &yaml_scalar(name), &format!("{{ runner: {} }}", written.runner), Some(source), options);
             continue;
         }
-        let resolved_profile = crate::config::types::resolve_agent_profile(&resolved.agent_profiles_written, name);
+        let resolved_profile = crate::config::types::resolve_agent_profile(&resolved.agent().agent_profiles_written, name);
         if options.allows(Some(source)) {
             let _ = writeln!(agents_body, "  {}:{}", yaml_scalar(name), yaml_comment(Some(source), options));
             let _ = writeln!(agents_body, "    written: {}", profile_flow(&written.written_mapping().unwrap_or_default()));

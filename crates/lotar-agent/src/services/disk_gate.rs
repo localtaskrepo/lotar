@@ -17,6 +17,7 @@
 //! serve` and `lotar agent queue` in another process see the same hold, and
 //! `lotar serve` logs it ([`HoldLog`]).
 
+use crate::config::AgentConfigExt;
 use crate::config::types::{AgentDiskGateConfig, ResolvedConfig};
 use crate::services::agent_job_service as jobs;
 use jiff::{SignedDuration, Timestamp};
@@ -162,16 +163,16 @@ impl Gate {
     }
 
     fn from_config(tasks_dir: &Path, config: &ResolvedConfig) -> Option<Self> {
-        if !config.agent_worktree.enabled || config.agent_disk_gate.min_free_gb == 0 {
+        if !config.agent().agent_worktree.enabled || config.agent().agent_disk_gate.min_free_gb == 0 {
             return None;
         }
         let repo_root = jobs::resolve_repo_root(tasks_dir);
         let mut volumes = Vec::new();
         if let Some(root) = repo_root.as_deref() {
-            if let Ok(dir) = jobs::resolve_worktree_root(root, config.agent_worktree.dir.as_deref()) {
+            if let Ok(dir) = jobs::resolve_worktree_root(root, config.agent().agent_worktree.dir.as_deref()) {
                 volumes.push(Volume { role: "job worktrees", path: dir });
             }
-            if let Ok(Some(dir)) = jobs::resolve_build_root(root, config.agent_worktree.build_root.as_deref()) {
+            if let Ok(Some(dir)) = jobs::resolve_build_root(root, config.agent().agent_worktree.build_root.as_deref()) {
                 volumes.push(Volume { role: "build root", path: dir });
             }
         }
@@ -179,10 +180,10 @@ impl Gate {
             volumes.push(Volume { role: "job worktrees", path: tasks_dir.to_path_buf() });
         }
         Some(Self {
-            config: config.agent_disk_gate.clone(),
+            config: config.agent().agent_disk_gate.clone(),
             volumes,
             repo_root,
-            branch_prefix: config.agent_worktree.branch_prefix.clone(),
+            branch_prefix: config.agent().agent_worktree.branch_prefix.clone(),
             resolved: config.clone(),
         })
     }
@@ -1038,10 +1039,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut config = ResolvedConfig::from_global(crate::config::types::GlobalConfig::default());
         assert!(Gate::from_config(dir.path(), &config).is_none(), "no worktrees, no gate");
-        config.agent_worktree.enabled = true;
+        config.agent_mut().agent_worktree.enabled = true;
         let gate = Gate::from_config(dir.path(), &config).unwrap();
         assert_eq!(gate.config.min_free_gb, 60);
-        config.agent_disk_gate.min_free_gb = 0;
+        config.agent_mut().agent_disk_gate.min_free_gb = 0;
         assert!(Gate::from_config(dir.path(), &config).is_none(), "0 turns it off");
     }
 

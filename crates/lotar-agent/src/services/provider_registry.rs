@@ -4,6 +4,7 @@
 //! Built in for Claude, Codex and Antigravity; `agent.providers` in a
 //! folder's config changes or adds entries for that folder's jobs.
 
+use crate::config::AgentConfigExt;
 use std::collections::BTreeMap;
 
 use crate::config::types::{AgentProviderConfig, AgentUsageReader, ResolvedConfig};
@@ -129,7 +130,7 @@ impl ProviderRegistry {
 
     /// The registry of a resolved config: its `agent.providers`.
     pub fn of(config: &ResolvedConfig) -> Self {
-        Self::with_overrides(&config.agent_providers)
+        Self::with_overrides(&config.agent().agent_providers)
     }
 
     /// The registry of a tasks folder (`None`: the current folder's), as its

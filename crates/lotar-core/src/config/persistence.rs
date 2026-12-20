@@ -64,7 +64,7 @@ pub fn load_home_config() -> Result<GlobalConfig, ConfigError> {
         _ => {}
     }
     if let Ok(config) = &mut loaded {
-        crate::config::types::resolve_host_repos(config);
+        crate::config::section::resolve_repo_names(config);
     }
     loaded
 }
@@ -92,7 +92,7 @@ pub fn load_home_config_with_override(home_config_path: Option<&Path>) -> Result
     warn_insecure_home_config_permissions(&path);
     let mut loaded = load_config_file(&path);
     if let Ok(config) = &mut loaded {
-        crate::config::types::resolve_host_repos(config);
+        crate::config::section::resolve_repo_names(config);
     }
     loaded
 }

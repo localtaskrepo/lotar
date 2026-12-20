@@ -4,6 +4,7 @@
 //! [`RunnerBackend`] the job service calls.
 
 use super::*;
+use crate::config::AgentConfigExt;
 use thread_api::T3Cli;
 
 pub(crate) mod host;
@@ -129,14 +130,14 @@ pub(super) fn thread_first_job(tasks_dir: &std::path::Path, session: Option<&str
 /// branches. The worktree that has the ticket's branch checked out is the
 /// job's own.
 pub(super) fn uncommitted_ticket_worktrees(tasks_dir: &std::path::Path, config: &ResolvedConfig, ticket_id: &str) -> Vec<(std::path::PathBuf, String)> {
-    if !config.agent_worktree.enabled {
+    if !config.agent().agent_worktree.enabled {
         return Vec::new();
     }
     let Some(repo_root) = resolve_repo_root(tasks_dir) else {
         return Vec::new();
     };
-    let ticket_branch = build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id));
-    let worktrees = agent_worktrees(&repo_root, &config.agent_worktree.branch_prefix).unwrap_or_default();
+    let ticket_branch = build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id));
+    let worktrees = agent_worktrees(&repo_root, &config.agent().agent_worktree.branch_prefix).unwrap_or_default();
     worktrees
         .into_iter()
         .filter(|worktree| worktree.ticket_branch == ticket_branch && (worktree.detached || worktree.branch != ticket_branch))
@@ -190,7 +191,7 @@ pub(super) fn job_t3_cli(tasks_dir: &std::path::Path, ticket_id: &str, agent: Op
         #[cfg(test)]
         PROFILE_LOOKUPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let project = crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project);
-        crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?.agent_profiles.get(name).cloned()
+        crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?.agent().agent_profiles.get(name).cloned()
     });
     let Some(profile) = profile else {
         return t3_cli(tasks_dir);
@@ -378,7 +379,7 @@ pub(super) fn settle_t3_thread(job_id: &str, ticket_id: &str, tasks_dir: &std::p
 /// agent profile `agent`: its link, or why T3 Code refused or did not answer
 /// within `limit`.
 pub(super) fn settle_session(record: &harnessmux::SessionRecord, agent: Option<&str>, config: &ResolvedConfig, limit: Duration) -> Result<String, String> {
-    let table = match agent.and_then(|name| config.agent_profiles.get(name)) {
+    let table = match agent.and_then(|name| config.agent().agent_profiles.get(name)) {
         Some(profile) => crate::services::agent_runner::job_agent_table(&record.agent, profile),
         None => crate::services::agent_runner::agent_table(),
     };
@@ -550,7 +551,7 @@ impl RunnerBackend for T3 {
         config: &ResolvedConfig,
         record: &harnessmux::registry::SessionRecord,
     ) -> Option<(String, &'static str)> {
-        (config.agent_worktree.enabled && worktree_context_at(tasks_dir, &record.cwd).worktree_path.is_none()).then(|| {
+        (config.agent().agent_worktree.enabled && worktree_context_at(tasks_dir, &record.cwd).worktree_path.is_none()).then(|| {
             (
                 format!(
                     "The session {}'s T3 Code thread runs in a worktree T3 Code made; this job starts a new thread in the ticket's worktree, with a handoff.",

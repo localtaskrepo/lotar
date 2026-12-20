@@ -56,6 +56,7 @@ static AGENT_HOOKS: AgentHooks = AgentHooks;
 /// to the instance records (DEV-1304) and workspace trust (DEV-1210). Every program
 /// that saves tasks calls this once before it does; later calls do nothing.
 pub fn install_hooks() {
+    crate::agent_config::register();
     crate::hooks::install(&AGENT_HOOKS);
     crate::config::instance::install_finder(crate::services::instance::recorded_instance);
     crate::config::write_hook::install(|tasks_dir, write| crate::trust::TrustService::rewrite(tasks_dir, write));

@@ -6,18 +6,23 @@
 //!
 //! Regenerate after an intended change:
 //! `LOTAR_UPDATE_GOLDEN=1 cargo nextest run -p lotar-core merge_golden`.
+//! A registered section's keys come from its [`GoldenExtras`]; lotar-agent
+//! runs these scenarios with its section (DEV-1506).
 
 use super::*;
-use crate::config::fields::CONFIG_FIELDS;
+use crate::config::fields::config_fields;
+use crate::config::golden::GoldenExtras;
+#[cfg(test)]
+use crate::config::golden::NoExtras;
 use serde_json::{Value, json};
 
+#[cfg(test)]
 const GOLDEN_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/config_merge_golden.json");
 
 /// Flat fields that are not top-level keys of `GlobalConfig`: sub-keys of
-/// `agent_worktree` and `sprints`, project-only keys, and
-/// `agent_instructions_file`, which `config set` writes into `agent_instructions`.
-fn is_top_level_global_key(flat: &str) -> bool {
-    !(flat.starts_with("agent_worktree_") || flat.starts_with("sprints_") || matches!(flat, "project_name" | "review_reviewers" | "agent_instructions_file"))
+/// `sprints`, project-only keys, and the section's nested ones.
+fn is_top_level_global_key(flat: &str, extras: &dyn GoldenExtras) -> bool {
+    !(flat.starts_with("sprints_") || matches!(flat, "project_name" | "review_reviewers") || extras.nested_field(flat))
 }
 
 /// A value of the same shape that differs from `value` in every leaf.
@@ -40,7 +45,7 @@ fn mutate(value: &Value, n: u8) -> Value {
 }
 
 /// Values for keys the default leaves out or whose strings are enum names.
-fn hand_values(n: u8) -> serde_json::Map<String, Value> {
+fn hand_values(n: u8, extras: &dyn GoldenExtras) -> serde_json::Map<String, Value> {
     let tag = |name: &str| format!("{name}{n}");
     let value = json!({
         "server_public_url": format!("https://lotar{n}.example"),
@@ -58,17 +63,6 @@ fn hand_values(n: u8) -> serde_json::Map<String, Value> {
         "branch_type_aliases": { tag("Feat"): "Feature" },
         "branch_status_aliases": { tag("Wip"): "InProgress" },
         "branch_priority_aliases": { tag("Hot"): "High" },
-        "agent_logs_dir": tag("logs"),
-        "agent_instructions": tag("Be brief "),
-        // A profile keeps its keys' order: name order, which `json!` keeps
-        // with and without serde_json's `preserve_order` (DEV-1510).
-        "agents": { tag("fix"): "claude", "shared": { "model": tag("model"), "runner": "codex" } },
-        "agent_merge": { "checks": [tag("npm test ")], "push": true },
-        "agent_planner": { tag("claude"): { "window": "5h" }, "shared": { "window": format!("{n}h") } },
-        "agent_model_prices": { tag("opus"): { "input": f64::from(n), "output": 2.0 }, "shared": { "input": 1.0, "output": f64::from(n) } },
-        "agent_providers": { tag("open.code"): { "account_env": tag("HOME") }, "shared": { "account_env": tag("SHARED") } },
-        "agent_models": { tag("big"): tag("model-id"), "shared": { "claude": tag("opus") } },
-        "agent_hosts": { tag("host"): { "ssh": tag("ssh"), "t3_environment": tag("env") } },
         "ui_theme": tag("dark"),
         "ui_name": tag("Name"),
         "ui_logo": tag("logo.png"),
@@ -82,7 +76,10 @@ fn hand_values(n: u8) -> serde_json::Map<String, Value> {
         "auth_profiles": { tag("auth"): { "token_env": tag("TOKEN") }, "shared": { "token_env": tag("SHARED") } },
     });
     match value {
-        Value::Object(map) => map,
+        Value::Object(mut map) => {
+            map.extend(extras.hand_values(n));
+            map
+        }
         _ => unreachable!("an object literal"),
     }
 }
@@ -95,15 +92,15 @@ fn global_json(config: &GlobalConfig) -> serde_json::Map<String, Value> {
 }
 
 /// A global layer in which every field differs from the built-in default.
-pub(crate) fn global_layer(n: u8) -> GlobalConfig {
+pub(crate) fn global_layer(n: u8, extras: &dyn GoldenExtras) -> GlobalConfig {
     let mut map: serde_json::Map<String, Value> = global_json(&GlobalConfig::default()).iter().map(|(key, value)| (key.clone(), mutate(value, n))).collect();
-    map.extend(hand_values(n));
+    map.extend(hand_values(n, extras));
     serde_json::from_value(Value::Object(map)).expect("a valid global layer")
 }
 
 /// A project layer that sets every field it has.
-pub(crate) fn project_layer(n: u8) -> ProjectConfig {
-    let mut map = global_json(&global_layer(n));
+pub(crate) fn project_layer(n: u8, extras: &dyn GoldenExtras) -> ProjectConfig {
+    let mut map = global_json(&global_layer(n, extras));
     map.insert("project_name".into(), json!(format!("PRJ{n}")));
     map.insert("review_reviewers".into(), json!([format!("reviewer{n}")]));
     map.insert("sync_reports_dir".into(), json!(format!("reports{n}")));
@@ -111,14 +108,24 @@ pub(crate) fn project_layer(n: u8) -> ProjectConfig {
 }
 
 fn all_keys() -> LayerKeys {
-    LayerKeys::from_fields(CONFIG_FIELDS.iter().map(|meta| meta.flat))
+    LayerKeys::from_fields(config_fields().iter().map(|meta| meta.flat))
 }
 
 fn resolved_json(config: &ResolvedConfig) -> Value {
     serde_json::to_value(config).expect("serializes")
 }
 
-fn scenarios() -> Value {
+/// `config` with `patch`'s keys set, through its JSON form.
+pub(crate) fn patched<T: serde::Serialize + serde::de::DeserializeOwned>(config: &T, patch: serde_json::Map<String, Value>) -> T {
+    let mut map = match serde_json::to_value(config).expect("serializes") {
+        Value::Object(map) => map,
+        other => panic!("not an object: {other}"),
+    };
+    map.extend(patch);
+    serde_json::from_value(Value::Object(map)).expect("a valid patched config")
+}
+
+fn scenarios(extras: &dyn GoldenExtras) -> Value {
     let mut out = serde_json::Map::new();
     let no_keys = LayerKeys::default();
     let defaults = GlobalConfig::default;
@@ -128,35 +135,34 @@ fn scenarios() -> Value {
         merge_global_config_with(&mut base, layer, keys);
         out.insert(format!("merge/{name}"), serde_json::to_value(&base).expect("serializes"));
     };
-    global("layer over defaults", defaults(), global_layer(1), &no_keys);
-    global("layer over layer", global_layer(1), global_layer(2), &no_keys);
-    global("defaults over layer", global_layer(1), defaults(), &no_keys);
-    global("defaults set explicitly over layer", global_layer(1), defaults(), &all_keys());
+    global("layer over defaults", defaults(), global_layer(1, extras), &no_keys);
+    global("layer over layer", global_layer(1, extras), global_layer(2, extras), &no_keys);
+    global("defaults over layer", global_layer(1, extras), defaults(), &no_keys);
+    global("defaults set explicitly over layer", global_layer(1, extras), defaults(), &all_keys());
 
     let mut overlay = |name: &str, base: GlobalConfig, layer: GlobalConfig, keys: &LayerKeys| {
         let mut resolved = ResolvedConfig::from_global(base);
         overlay_global_into_resolved_with(&mut resolved, layer, keys);
         out.insert(format!("overlay/{name}"), resolved_json(&resolved));
     };
-    overlay("layer over defaults", defaults(), global_layer(1), &no_keys);
-    overlay("layer over layer", global_layer(1), global_layer(2), &no_keys);
-    overlay("defaults over layer", global_layer(1), defaults(), &no_keys);
-    overlay("defaults set explicitly over layer", global_layer(1), defaults(), &all_keys());
+    overlay("layer over defaults", defaults(), global_layer(1, extras), &no_keys);
+    overlay("layer over layer", global_layer(1, extras), global_layer(2, extras), &no_keys);
+    overlay("defaults over layer", global_layer(1, extras), defaults(), &no_keys);
+    overlay("defaults set explicitly over layer", global_layer(1, extras), defaults(), &all_keys());
 
     let mut project = |name: &str, base: GlobalConfig, layer: ProjectConfig| {
         let mut resolved = ResolvedConfig::from_global(base);
         apply_project_config_overrides(&mut resolved, layer);
         out.insert(format!("project/{name}"), resolved_json(&resolved));
     };
-    project("project over defaults", defaults(), project_layer(3));
-    project("project over layer", global_layer(1), project_layer(3));
-    project("empty project over layer", global_layer(1), ProjectConfig::new("PRJ".into()));
-    let mut blank = project_layer(3);
+    project("project over defaults", defaults(), project_layer(3, extras));
+    project("project over layer", global_layer(1, extras), project_layer(3, extras));
+    project("empty project over layer", global_layer(1, extras), ProjectConfig::new("PRJ".into()));
+    let mut blank = project_layer(3, extras);
     blank.sync_reports_dir = Some("  ".into());
-    blank.agent_context_extension = Some(String::new());
-    blank.agent_logs_dir = Some(" ".into());
     blank.branch_type_aliases = Some(Default::default());
-    project("blank project values over layer", global_layer(1), blank);
+    let blank = patched(&blank, extras.blank_project_values());
+    project("blank project values over layer", global_layer(1, extras), blank);
 
     Value::Object(out)
 }
@@ -164,23 +170,27 @@ fn scenarios() -> Value {
 /// The fixtures reach every field, so the golden output covers them all.
 #[test]
 fn fixtures_set_every_field() {
+    check_fixtures_set_every_field(&NoExtras);
+}
+
+pub(crate) fn check_fixtures_set_every_field(extras: &dyn GoldenExtras) {
     let defaults = global_json(&GlobalConfig::default());
     for n in [1, 2] {
-        let layer = global_json(&global_layer(n));
-        for meta in CONFIG_FIELDS.iter().filter(|meta| is_top_level_global_key(meta.flat)) {
+        let layer = global_json(&global_layer(n, extras));
+        for meta in config_fields().iter().filter(|meta| is_top_level_global_key(meta.flat, extras)) {
             assert!(layer.contains_key(meta.flat), "global layer {n} lacks {}", meta.flat);
         }
         for (key, value) in &layer {
             assert_ne!(defaults.get(key), Some(value), "global layer {n}: {key} equals the default");
         }
     }
-    let project = serde_json::to_value(project_layer(3)).expect("serializes");
+    let project = serde_json::to_value(project_layer(3, extras)).expect("serializes");
     let blank = serde_json::to_value(ProjectConfig::new("PRJ".into())).expect("serializes");
     for (key, value) in project.as_object().expect("an object") {
         assert_ne!(blank.get(key), Some(value), "project layer: {key} is unset");
     }
     // Every `ProjectConfig` field: a new field there fails here until the fixture sets it.
-    assert_eq!(project.as_object().expect("an object").len(), 51, "every ProjectConfig field is set");
+    assert_eq!(project.as_object().expect("an object").len(), 44 + extras.project_keys(), "every ProjectConfig field is set");
 }
 
 /// `value` with object keys sorted at every level, so the output doesn't
@@ -197,34 +207,29 @@ fn sorted_keys(value: Value) -> Value {
     }
 }
 
+/// The merge scenarios' output, as the golden file holds it.
+pub(crate) fn output(extras: &dyn GoldenExtras) -> String {
+    serde_json::to_string_pretty(&sorted_keys(scenarios(extras))).expect("serializes") + "\n"
+}
+
 #[test]
 fn merges_match_the_golden_output() {
-    let actual = serde_json::to_string_pretty(&sorted_keys(scenarios())).expect("serializes") + "\n";
-    if std::env::var_os("LOTAR_UPDATE_GOLDEN").is_some() {
-        std::fs::write(GOLDEN_PATH, &actual).expect("writes the golden file");
-        return;
-    }
-    let expected = std::fs::read_to_string(GOLDEN_PATH).expect("the golden file exists; regenerate with LOTAR_UPDATE_GOLDEN=1");
-    if actual != expected {
-        let first = actual.lines().zip(expected.lines()).position(|(a, e)| a != e).unwrap_or(0);
-        panic!(
-            "merge output differs from {GOLDEN_PATH} at line {}:\n  actual:   {}\n  expected: {}",
-            first + 1,
-            actual.lines().nth(first).unwrap_or(""),
-            expected.lines().nth(first).unwrap_or("")
-        );
-    }
+    crate::config::golden::compare(GOLDEN_PATH, &output(&NoExtras));
 }
 
 /// A layer over the defaults comes through whole, so a field added to
 /// `GlobalConfig` but left out of the merge rules fails here.
 #[test]
 fn every_field_of_a_layer_over_the_defaults_is_taken() {
+    check_every_field_is_taken(&NoExtras);
+}
+
+pub(crate) fn check_every_field_is_taken(extras: &dyn GoldenExtras) {
     // Read from the folder's own config file only, never merged.
     const NOT_MERGED: &[&str] = &["server_serve", "web_ui_path", "instance", "repos"];
     let mut merged = GlobalConfig::default();
-    merge_global_config_with(&mut merged, global_layer(1), &LayerKeys::default());
-    let (merged, layer) = (global_json(&merged), global_json(&global_layer(1)));
+    merge_global_config_with(&mut merged, global_layer(1, extras), &LayerKeys::default());
+    let (merged, layer) = (global_json(&merged), global_json(&global_layer(1, extras)));
     for (key, value) in &layer {
         if NOT_MERGED.contains(&key.as_str()) {
             assert_ne!(merged.get(key), Some(value), "{key} is merged now: drop it from NOT_MERGED");
@@ -233,8 +238,8 @@ fn every_field_of_a_layer_over_the_defaults_is_taken() {
         }
     }
     let mut overlaid = ResolvedConfig::from_global(GlobalConfig::default());
-    overlay_global_into_resolved_with(&mut overlaid, global_layer(1), &LayerKeys::default());
-    let (overlaid, expected) = (resolved_json(&overlaid), resolved_json(&ResolvedConfig::from_global(global_layer(1))));
+    overlay_global_into_resolved_with(&mut overlaid, global_layer(1, extras), &LayerKeys::default());
+    let (overlaid, expected) = (resolved_json(&overlaid), resolved_json(&ResolvedConfig::from_global(global_layer(1, extras))));
     for (key, value) in expected.as_object().expect("an object") {
         assert_eq!(overlaid.get(key), Some(value), "overlay_global_into_resolved_with drops {key}");
     }

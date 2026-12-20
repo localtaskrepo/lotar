@@ -1,4 +1,5 @@
 use crate::automation::types::{AutomationAction, AutomationComment, AutomationConditionGroup, AutomationFieldCondition, AutomationFile, AutomationRunAction};
+use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
 use crate::services::automation_service::{SetEnumField, SetPlan};
@@ -190,7 +191,7 @@ fn validate_condition_value(field: &str, condition: &AutomationFieldCondition, c
         "type" | "task_type" if TaskType::parse_with_config(target, config).is_err() => {
             result.add_error(ValidationError::warning(Some("automation".to_string()), format!("Automation condition references unknown type '{}'.", target)));
         }
-        "assignee" if target.eq_ignore_ascii_case("@agent") && config.agent_profiles.is_empty() => {
+        "assignee" if target.eq_ignore_ascii_case("@agent") && config.agent().agent_profiles.is_empty() => {
             result.add_error(ValidationError::warning(
                 Some("automation".to_string()),
                 "Automation uses @agent but no agent profiles are configured.".to_string(),
@@ -217,7 +218,7 @@ fn validate_action(action: Option<&AutomationAction>, (rule, event): (&str, &str
         // An abstract profile runs no job (DEV-1369); templates and
         // directives are left to the run.
         if let Some(name) = plan.assignee.as_deref().map(str::trim).and_then(|value| value.strip_prefix('@'))
-            && config.agent_profiles_written.get(name).is_some_and(|profile| profile.is_abstract)
+            && config.agent().agent_profiles_written.get(name).is_some_and(|profile| profile.is_abstract)
         {
             result.add_error(ValidationError::warning(
                 Some("automation".to_string()),

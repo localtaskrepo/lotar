@@ -22,12 +22,16 @@ pub mod candidate;
 pub mod env_overrides;
 pub mod field_kinds;
 pub mod fields;
+#[cfg(any(test, feature = "test-support"))]
+#[doc(hidden)]
+pub mod golden;
 pub mod instance;
 pub mod manager;
 pub mod normalization;
 pub mod operations;
 pub mod persistence;
 pub mod resolution;
+pub mod section;
 pub mod source_labels;
 pub mod types;
 pub mod validation;

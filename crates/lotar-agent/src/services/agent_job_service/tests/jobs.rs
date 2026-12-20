@@ -1,4 +1,5 @@
 use super::*;
+use crate::config::AgentConfigExt;
 
 #[test]
 fn worktree_helpers_sanitize_branch_names() {
@@ -100,7 +101,7 @@ fn a_mass_deletion_on_a_branch_with_commits_stops_the_job() {
 
 fn worktree_config() -> ResolvedConfig {
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
-    config.agent_worktree.enabled = true;
+    config.agent_mut().agent_worktree.enabled = true;
     config
 }
 
@@ -130,7 +131,7 @@ fn a_continued_session_on_a_branch_with_commits_and_a_mass_deletion_stops_the_jo
 fn context_append_respects_limit() {
     let dir = tempdir().unwrap();
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
-    config.agent_context_enabled = true;
+    config.agent_mut().agent_context_enabled = true;
 
     let mut messages = Vec::new();
     for idx in 0..30 {
@@ -657,7 +658,7 @@ fn a_job_launches_with_the_host_definition_that_admitted_it() {
     let config = crate::utils::paths::global_config_path(&tasks_dir);
     std::fs::write(&config, "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n").unwrap();
     let saved = crate::config::resolution::config_for_project(&tasks_dir, Some("AJB")).unwrap();
-    assert!(saved.agent_hosts.is_empty());
+    assert!(saved.agent().agent_hosts.is_empty());
     assert_eq!(placed_host("job-1", &tasks_dir, "AJB-1", &saved), None, "a job not placed on a host");
     let ssh = |placed: Option<(String, Option<crate::config::types::AgentHostConfig>)>| placed.and_then(|(_, host)| host).map(|host| host.ssh);
 

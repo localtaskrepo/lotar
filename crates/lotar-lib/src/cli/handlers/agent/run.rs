@@ -1,6 +1,7 @@
 //! `agent run`, job status, logs, cancel and the job lists.
 
 use super::*;
+use crate::config::AgentConfigExt;
 
 impl AgentHandler {
     pub(super) fn run(args: AgentRunArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
@@ -428,7 +429,8 @@ impl AgentHandler {
 fn get_logs_config(resolver: &TasksDirectoryResolver) -> (std::path::PathBuf, Option<String>) {
     let workspace_root = resolver.path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| resolver.path.clone());
 
-    let configured = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path).ok().and_then(|cfg| cfg.get_resolved_config().agent_logs_dir.clone());
+    let configured =
+        ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path).ok().and_then(|cfg| cfg.get_resolved_config().agent().agent_logs_dir.clone());
     let logs_dir = crate::services::agent_log_service::effective_logs_dir(&resolver.path, configured.as_deref());
 
     (workspace_root, logs_dir)

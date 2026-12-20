@@ -1,3 +1,4 @@
+use lotar::config::AgentConfigExt;
 use lotar::config::types::{ConfigurableField, GlobalConfig, ProjectConfig, ResolvedConfig, StringConfigField};
 use lotar::config::validation::errors::{ValidationError, ValidationResult};
 use lotar::config::validation::{ConfigValidator, ValidationSeverity};
@@ -14,10 +15,10 @@ fn base_project_config() -> ProjectConfig {
     config.issue_states = Some(ConfigurableField { values: vec![TaskStatus::from("Todo"), TaskStatus::from("InProgress")] });
     config.issue_types = Some(ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug")] });
     config.issue_priorities = Some(ConfigurableField { values: vec![Priority::from("Low"), Priority::from("High")] });
-    config.agent_context_enabled = Some(true);
-    config.agent_instructions = None;
-    config.agents = None;
-    config.agent_worktree = None;
+    config.agent_mut().agent_context_enabled = Some(true);
+    config.agent_mut().agent_instructions = None;
+    config.agent_mut().agents = None;
+    config.agent_mut().agent_worktree = None;
     config
 }
 
@@ -72,24 +73,7 @@ fn test_global_config_validation_valid() {
         attachments_max_upload_mb: 10,
         sync_reports_dir: "@reports".to_string(),
         sync_write_reports: true,
-        agent_context_enabled: true,
-        agent_context_extension: ".context".to_string(),
-        agent_logs_dir: None,
-        agent_instructions: None,
-        agents: Default::default(),
-        agent_worktree: Default::default(),
-        agent_merge: None,
-        agent_memory_gate: Default::default(),
-        agent_disk_gate: Default::default(),
-        agent_stall: Default::default(),
-        agent_provider_gate: Default::default(),
-        agent_provider_health: Default::default(),
-        agent_anomaly: Default::default(),
-        agent_planner: Default::default(),
-        agent_job_history: Default::default(),
-        agent_model_prices: Default::default(),
-        agent_providers: Default::default(),
-        agent_models: Default::default(),
+        agent_section: Default::default(),
         web_ui_path: None,
         instance: None,
         repos: Default::default(),
@@ -101,7 +85,6 @@ fn test_global_config_validation_valid() {
         ui_theme_file: None,
         remotes: Default::default(),
         auth_profiles: Default::default(),
-        agent_hosts: Default::default(),
     };
 
     let result = validator.validate_global_config(&config);
@@ -160,24 +143,7 @@ fn test_global_config_validation_privileged_port_warning() {
         attachments_max_upload_mb: 10,
         sync_reports_dir: "@reports".to_string(),
         sync_write_reports: true,
-        agent_context_enabled: true,
-        agent_context_extension: ".context".to_string(),
-        agent_logs_dir: None,
-        agent_instructions: None,
-        agents: Default::default(),
-        agent_worktree: Default::default(),
-        agent_merge: None,
-        agent_memory_gate: Default::default(),
-        agent_disk_gate: Default::default(),
-        agent_stall: Default::default(),
-        agent_provider_gate: Default::default(),
-        agent_provider_health: Default::default(),
-        agent_anomaly: Default::default(),
-        agent_planner: Default::default(),
-        agent_job_history: Default::default(),
-        agent_model_prices: Default::default(),
-        agent_providers: Default::default(),
-        agent_models: Default::default(),
+        agent_section: Default::default(),
         web_ui_path: None,
         instance: None,
         repos: Default::default(),
@@ -189,7 +155,6 @@ fn test_global_config_validation_privileged_port_warning() {
         ui_theme_file: None,
         remotes: Default::default(),
         auth_profiles: Default::default(),
-        agent_hosts: Default::default(),
     };
 
     let result = validator.validate_global_config(&config);
@@ -261,24 +226,7 @@ fn test_global_config_validation_empty_lists_error() {
         attachments_max_upload_mb: 10,
         sync_reports_dir: "@reports".to_string(),
         sync_write_reports: true,
-        agent_context_enabled: true,
-        agent_context_extension: ".context".to_string(),
-        agent_logs_dir: None,
-        agent_instructions: None,
-        agents: Default::default(),
-        agent_worktree: Default::default(),
-        agent_merge: None,
-        agent_memory_gate: Default::default(),
-        agent_disk_gate: Default::default(),
-        agent_stall: Default::default(),
-        agent_provider_gate: Default::default(),
-        agent_provider_health: Default::default(),
-        agent_anomaly: Default::default(),
-        agent_planner: Default::default(),
-        agent_job_history: Default::default(),
-        agent_model_prices: Default::default(),
-        agent_providers: Default::default(),
-        agent_models: Default::default(),
+        agent_section: Default::default(),
         web_ui_path: None,
         instance: None,
         repos: Default::default(),
@@ -290,7 +238,6 @@ fn test_global_config_validation_empty_lists_error() {
         ui_theme_file: None,
         remotes: Default::default(),
         auth_profiles: Default::default(),
-        agent_hosts: Default::default(),
     };
 
     let result = validator.validate_global_config(&config);
@@ -358,24 +305,7 @@ fn test_global_config_validation_invalid_defaults() {
         attachments_max_upload_mb: 10,
         sync_reports_dir: "@reports".to_string(),
         sync_write_reports: true,
-        agent_context_enabled: true,
-        agent_context_extension: ".context".to_string(),
-        agent_logs_dir: None,
-        agent_instructions: None,
-        agents: Default::default(),
-        agent_worktree: Default::default(),
-        agent_merge: None,
-        agent_memory_gate: Default::default(),
-        agent_disk_gate: Default::default(),
-        agent_stall: Default::default(),
-        agent_provider_gate: Default::default(),
-        agent_provider_health: Default::default(),
-        agent_anomaly: Default::default(),
-        agent_planner: Default::default(),
-        agent_job_history: Default::default(),
-        agent_model_prices: Default::default(),
-        agent_providers: Default::default(),
-        agent_models: Default::default(),
+        agent_section: Default::default(),
         web_ui_path: None,
         instance: None,
         repos: Default::default(),
@@ -387,7 +317,6 @@ fn test_global_config_validation_invalid_defaults() {
         ui_theme_file: None,
         remotes: Default::default(),
         auth_profiles: Default::default(),
-        agent_hosts: Default::default(),
     };
 
     let result = validator.validate_global_config(&config);
@@ -450,24 +379,7 @@ fn test_global_config_duplicate_entries_warning() {
         attachments_max_upload_mb: 10,
         sync_reports_dir: "@reports".to_string(),
         sync_write_reports: true,
-        agent_context_enabled: true,
-        agent_context_extension: ".context".to_string(),
-        agent_logs_dir: None,
-        agent_instructions: None,
-        agents: Default::default(),
-        agent_worktree: Default::default(),
-        agent_merge: None,
-        agent_memory_gate: Default::default(),
-        agent_disk_gate: Default::default(),
-        agent_stall: Default::default(),
-        agent_provider_gate: Default::default(),
-        agent_provider_health: Default::default(),
-        agent_anomaly: Default::default(),
-        agent_planner: Default::default(),
-        agent_job_history: Default::default(),
-        agent_model_prices: Default::default(),
-        agent_providers: Default::default(),
-        agent_models: Default::default(),
+        agent_section: Default::default(),
         web_ui_path: None,
         instance: None,
         repos: Default::default(),
@@ -479,7 +391,6 @@ fn test_global_config_duplicate_entries_warning() {
         ui_theme_file: None,
         remotes: Default::default(),
         auth_profiles: Default::default(),
-        agent_hosts: Default::default(),
     };
 
     let result = validator.validate_global_config(&config);

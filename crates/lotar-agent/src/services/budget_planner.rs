@@ -12,6 +12,7 @@
 //! unit), over the provider's dollars per 1%.
 
 use crate::api_types::{TaskDTO, TaskUpdate};
+use crate::config::AgentConfigExt;
 use crate::config::types::{AgentPlannerConfig, AgentPlannerStart, ResolvedConfig};
 use crate::services::agent_usage_history::UsageRecord;
 use crate::services::provider_usage::UsageReading;
@@ -391,7 +392,7 @@ pub fn on_reading(provider: &str) {
     };
     let provider = provider.to_string();
     let _ = std::thread::Builder::new().name("lotar-planner".to_string()).spawn(move || {
-        let configured = crate::config::resolution::config_for_project(&home, None).is_ok_and(|config| config.agent_planner.contains_key(&provider));
+        let configured = crate::config::resolution::config_for_project(&home, None).is_ok_and(|config| config.agent().agent_planner.contains_key(&provider));
         if configured {
             replan(&home, None);
         }
@@ -468,7 +469,7 @@ pub fn plan(tasks_dir: &Path, provider: Option<&str>, apply: bool, ended_job: Op
     let folders = crate::services::instance::worker_folders(tasks_dir);
     let home = folders.first().cloned().unwrap_or_else(|| tasks_dir.to_path_buf());
     let config = crate::config::resolution::config_for_project(&home, None).map_err(|err| err.to_string())?;
-    if config.agent_planner.is_empty() {
+    if config.agent().agent_planner.is_empty() {
         return Ok(PlanOverview::default());
     }
     let now = Timestamp::now();
@@ -501,7 +502,7 @@ pub fn plan(tasks_dir: &Path, provider: Option<&str>, apply: bool, ended_job: Op
     let mut state = load_state();
     let mut started_now = HashSet::new();
     let mut providers = Vec::new();
-    for (name, planner) in &config.agent_planner {
+    for (name, planner) in &config.agent().agent_planner {
         if provider.is_some_and(|provider| !provider.eq_ignore_ascii_case(name)) {
             continue;
         }

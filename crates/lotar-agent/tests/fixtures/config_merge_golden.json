@@ -1,0 +1,2890 @@
+{
+  "merge/defaults over layer": {
+    "agent_anomaly": {
+      "loop_factor": 4.0,
+      "loop_runs": 11,
+      "ticket_jobs": 7
+    },
+    "agent_context_enabled": false,
+    "agent_context_extension": ".context-1",
+    "agent_disk_gate": {
+      "clean_below_gb": 1,
+      "idle_hours": 7,
+      "min_free_gb": 61
+    },
+    "agent_hosts": {
+      "host1": {
+        "max_jobs": 1,
+        "ssh": "ssh1",
+        "t3_environment": "env1"
+      }
+    },
+    "agent_instructions": "Be brief 1",
+    "agent_job_history": {
+      "keep_days": 15,
+      "max_mb": 101
+    },
+    "agent_logs_dir": "logs1",
+    "agent_memory_gate": {
+      "max_load_per_core": 5,
+      "max_swap_percent": 86,
+      "settle_seconds": 121,
+      "warn_min_free_percent": 31
+    },
+    "agent_merge": {
+      "checks": [
+        "npm test 1"
+      ],
+      "push": true
+    },
+    "agent_model_prices": {
+      "opus1": {
+        "input": 1.0,
+        "output": 2.0
+      },
+      "shared": {
+        "input": 1.0,
+        "output": 1.0
+      }
+    },
+    "agent_models": {
+      "big1": "model-id1",
+      "shared": {
+        "claude": "opus1"
+      }
+    },
+    "agent_planner": {
+      "claude1": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "5h"
+      },
+      "shared": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "1h"
+      }
+    },
+    "agent_provider_gate": {
+      "max_parallel_jobs": 4,
+      "max_used_percent": 91,
+      "reserve_window_hours": 1
+    },
+    "agent_provider_health": {
+      "failures": 4,
+      "hold": 61,
+      "window": 31
+    },
+    "agent_providers": {
+      "open.code1": {
+        "account_env": "HOME1"
+      },
+      "shared": {
+        "account_env": "SHARED1"
+      }
+    },
+    "agent_stall": {
+      "minutes": 31,
+      "running": 3
+    },
+    "agent_worktree": {
+      "branch_prefix": "agent/-1",
+      "cleanup_delete_branches": true,
+      "cleanup_ignored_files": false,
+      "cleanup_on_cancel": true,
+      "cleanup_on_done": true,
+      "cleanup_on_failure": true,
+      "enabled": true
+    },
+    "agents": {
+      "fix1": "claude",
+      "shared": {
+        "model": "model1",
+        "runner": "codex"
+      }
+    },
+    "attachments_dir": "@attachments-1",
+    "attachments_max_upload_mb": 11,
+    "auth_profiles": {
+      "auth1": {
+        "token_env": "TOKEN1"
+      },
+      "shared": {
+        "token_env": "SHARED1"
+      }
+    },
+    "auto_assign_on_status": false,
+    "auto_branch_infer_priority": false,
+    "auto_branch_infer_status": false,
+    "auto_branch_infer_type": false,
+    "auto_codeowners_assign": false,
+    "auto_identity": false,
+    "auto_identity_git": false,
+    "auto_link_mentions": false,
+    "auto_populate_members": false,
+    "auto_reciprocal_relationships": false,
+    "auto_set_reporter": false,
+    "auto_tags_from_path": false,
+    "branch_priority_aliases": {
+      "Hot1": "High"
+    },
+    "branch_status_aliases": {
+      "Wip1": "InProgress"
+    },
+    "branch_type_aliases": {
+      "Feat1": "Feature"
+    },
+    "custom_field_properties": {
+      "field1": {
+        "type": "number"
+      },
+      "shared": {
+        "type": "text"
+      }
+    },
+    "custom_fields": [
+      "*-1",
+      "extra-1"
+    ],
+    "default_assignee": "assignee1",
+    "default_priority": "Medium-1",
+    "default_project": "-1",
+    "default_reporter": "reporter1",
+    "default_status": "Status1",
+    "default_tags": [
+      "tag1"
+    ],
+    "instance": "instance1",
+    "issue_done_states": [
+      "Done1"
+    ],
+    "issue_priorities": [
+      "Low-1",
+      "Medium-1",
+      "High-1",
+      "extra-1"
+    ],
+    "issue_states": [
+      "Todo-1",
+      "InProgress-1",
+      "NeedsReview-1",
+      "Done-1",
+      "extra-1"
+    ],
+    "issue_types": [
+      "Feature-1",
+      "Bug-1",
+      "Chore-1",
+      "Epic-1",
+      "extra-1"
+    ],
+    "members": [
+      "member1"
+    ],
+    "remotes": {
+      "remote1": {
+        "provider": "github",
+        "repo": "o/r1"
+      },
+      "shared": {
+        "project": "P1",
+        "provider": "jira"
+      }
+    },
+    "repos": {
+      "repo1": "~/repo1"
+    },
+    "scan_enable_mentions": false,
+    "scan_enable_ticket_words": false,
+    "scan_signal_words": [
+      "TODO-1",
+      "FIXME-1",
+      "HACK-1",
+      "BUG-1",
+      "NOTE-1",
+      "extra-1"
+    ],
+    "scan_strip_attributes": false,
+    "scan_ticket_patterns": [
+      "PAT-\\d+1"
+    ],
+    "server_port": 8081,
+    "server_public_url": "https://lotar1.example",
+    "server_serve": [
+      "repo1"
+    ],
+    "sprints": {
+      "defaults": {},
+      "notifications": {
+        "enabled": false
+      }
+    },
+    "strict_members": true,
+    "sync_reports_dir": "@reports-1",
+    "sync_write_reports": false,
+    "tag_properties": {
+      "shared": {
+        "color": "#000001"
+      },
+      "tag1": {
+        "color": "#ff0000"
+      }
+    },
+    "tags": [
+      "*-1",
+      "extra-1"
+    ],
+    "ui_custom_fields_from": "config",
+    "ui_icon": "icon.png1",
+    "ui_logo": "logo.png1",
+    "ui_logo_dark": "logo-dark.png1",
+    "ui_name": "Name1",
+    "ui_theme": "dark1",
+    "ui_theme_file": "theme.css1",
+    "web_ui_path": "ui1"
+  },
+  "merge/defaults set explicitly over layer": {
+    "agent_anomaly": {
+      "loop_factor": 3.0,
+      "loop_runs": 10,
+      "ticket_jobs": 6
+    },
+    "agent_context_enabled": true,
+    "agent_context_extension": ".context",
+    "agent_disk_gate": {
+      "clean_below_gb": 0,
+      "idle_hours": 6,
+      "min_free_gb": 60
+    },
+    "agent_instructions": "Be brief 1",
+    "agent_job_history": {
+      "keep_days": 14,
+      "max_mb": 100
+    },
+    "agent_logs_dir": "logs1",
+    "agent_memory_gate": {
+      "max_load_per_core": 4,
+      "max_swap_percent": 85,
+      "settle_seconds": 120,
+      "warn_min_free_percent": 30
+    },
+    "agent_merge": {
+      "checks": [
+        "npm test 1"
+      ],
+      "push": true
+    },
+    "agent_model_prices": {
+      "opus1": {
+        "input": 1.0,
+        "output": 2.0
+      },
+      "shared": {
+        "input": 1.0,
+        "output": 1.0
+      }
+    },
+    "agent_models": {
+      "big1": "model-id1",
+      "shared": {
+        "claude": "opus1"
+      }
+    },
+    "agent_provider_gate": {
+      "max_parallel_jobs": 3,
+      "max_used_percent": 90,
+      "reserve_window_hours": 0
+    },
+    "agent_provider_health": {
+      "failures": 3,
+      "hold": 60,
+      "window": 30
+    },
+    "agent_providers": {
+      "open.code1": {
+        "account_env": "HOME1"
+      },
+      "shared": {
+        "account_env": "SHARED1"
+      }
+    },
+    "agent_stall": {
+      "minutes": 30,
+      "running": 2
+    },
+    "agent_worktree": {
+      "branch_prefix": "agent/",
+      "cleanup_delete_branches": false,
+      "cleanup_ignored_files": true,
+      "cleanup_on_cancel": false,
+      "cleanup_on_done": false,
+      "cleanup_on_failure": false,
+      "enabled": false
+    },
+    "agents": {
+      "fix1": "claude",
+      "shared": {
+        "model": "model1",
+        "runner": "codex"
+      }
+    },
+    "attachments_dir": "@attachments",
+    "attachments_max_upload_mb": 10,
+    "auth_profiles": {
+      "auth1": {
+        "token_env": "TOKEN1"
+      },
+      "shared": {
+        "token_env": "SHARED1"
+      }
+    },
+    "auto_assign_on_status": true,
+    "auto_branch_infer_priority": true,
+    "auto_branch_infer_status": true,
+    "auto_branch_infer_type": true,
+    "auto_codeowners_assign": true,
+    "auto_identity": true,
+    "auto_identity_git": true,
+    "auto_link_mentions": true,
+    "auto_populate_members": true,
+    "auto_reciprocal_relationships": true,
+    "auto_set_reporter": true,
+    "auto_tags_from_path": true,
+    "branch_priority_aliases": {
+      "Hot1": "High"
+    },
+    "branch_status_aliases": {
+      "Wip1": "InProgress"
+    },
+    "branch_type_aliases": {
+      "Feat1": "Feature"
+    },
+    "custom_field_properties": {
+      "field1": {
+        "type": "number"
+      },
+      "shared": {
+        "type": "text"
+      }
+    },
+    "custom_fields": [
+      "*"
+    ],
+    "default_assignee": "assignee1",
+    "default_priority": "Medium",
+    "default_project": "",
+    "default_reporter": "reporter1",
+    "default_tags": [
+      "tag1"
+    ],
+    "instance": "instance1",
+    "issue_done_states": [
+      "Done1"
+    ],
+    "issue_priorities": [
+      "Low",
+      "Medium",
+      "High"
+    ],
+    "issue_states": [
+      "Todo",
+      "InProgress",
+      "NeedsReview",
+      "Done"
+    ],
+    "issue_types": [
+      "Feature",
+      "Bug",
+      "Chore",
+      "Epic"
+    ],
+    "members": [
+      "member1"
+    ],
+    "remotes": {
+      "remote1": {
+        "provider": "github",
+        "repo": "o/r1"
+      },
+      "shared": {
+        "project": "P1",
+        "provider": "jira"
+      }
+    },
+    "repos": {
+      "repo1": "~/repo1"
+    },
+    "scan_enable_mentions": true,
+    "scan_enable_ticket_words": true,
+    "scan_signal_words": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "BUG",
+      "NOTE"
+    ],
+    "scan_strip_attributes": true,
+    "scan_ticket_patterns": [
+      "PAT-\\d+1"
+    ],
+    "server_port": 8080,
+    "server_public_url": "https://lotar1.example",
+    "server_serve": [
+      "repo1"
+    ],
+    "sprints": {
+      "defaults": {},
+      "notifications": {
+        "enabled": true
+      }
+    },
+    "strict_members": false,
+    "sync_reports_dir": "@reports",
+    "sync_write_reports": true,
+    "tag_properties": {
+      "shared": {
+        "color": "#000001"
+      },
+      "tag1": {
+        "color": "#ff0000"
+      }
+    },
+    "tags": [
+      "*"
+    ],
+    "ui_custom_fields_from": "both",
+    "ui_icon": "icon.png1",
+    "ui_logo": "logo.png1",
+    "ui_logo_dark": "logo-dark.png1",
+    "ui_name": "Name1",
+    "ui_theme": "dark1",
+    "ui_theme_file": "theme.css1",
+    "web_ui_path": "ui1"
+  },
+  "merge/layer over defaults": {
+    "agent_anomaly": {
+      "loop_factor": 4.0,
+      "loop_runs": 11,
+      "ticket_jobs": 7
+    },
+    "agent_context_enabled": false,
+    "agent_context_extension": ".context-1",
+    "agent_disk_gate": {
+      "clean_below_gb": 1,
+      "idle_hours": 7,
+      "min_free_gb": 61
+    },
+    "agent_hosts": {
+      "host1": {
+        "max_jobs": 1,
+        "ssh": "ssh1",
+        "t3_environment": "env1"
+      }
+    },
+    "agent_instructions": "Be brief 1",
+    "agent_job_history": {
+      "keep_days": 15,
+      "max_mb": 101
+    },
+    "agent_logs_dir": "logs1",
+    "agent_memory_gate": {
+      "max_load_per_core": 5,
+      "max_swap_percent": 86,
+      "settle_seconds": 121,
+      "warn_min_free_percent": 31
+    },
+    "agent_merge": {
+      "checks": [
+        "npm test 1"
+      ],
+      "push": true
+    },
+    "agent_model_prices": {
+      "opus1": {
+        "input": 1.0,
+        "output": 2.0
+      },
+      "shared": {
+        "input": 1.0,
+        "output": 1.0
+      }
+    },
+    "agent_models": {
+      "big1": "model-id1",
+      "shared": {
+        "claude": "opus1"
+      }
+    },
+    "agent_planner": {
+      "claude1": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "5h"
+      },
+      "shared": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "1h"
+      }
+    },
+    "agent_provider_gate": {
+      "max_parallel_jobs": 4,
+      "max_used_percent": 91,
+      "reserve_window_hours": 1
+    },
+    "agent_provider_health": {
+      "failures": 4,
+      "hold": 61,
+      "window": 31
+    },
+    "agent_providers": {
+      "open.code1": {
+        "account_env": "HOME1"
+      },
+      "shared": {
+        "account_env": "SHARED1"
+      }
+    },
+    "agent_stall": {
+      "minutes": 31,
+      "running": 3
+    },
+    "agent_worktree": {
+      "branch_prefix": "agent/-1",
+      "cleanup_delete_branches": true,
+      "cleanup_ignored_files": false,
+      "cleanup_on_cancel": true,
+      "cleanup_on_done": true,
+      "cleanup_on_failure": true,
+      "enabled": true
+    },
+    "agents": {
+      "fix1": "claude",
+      "shared": {
+        "model": "model1",
+        "runner": "codex"
+      }
+    },
+    "attachments_dir": "@attachments-1",
+    "attachments_max_upload_mb": 11,
+    "auth_profiles": {
+      "auth1": {
+        "token_env": "TOKEN1"
+      },
+      "shared": {
+        "token_env": "SHARED1"
+      }
+    },
+    "auto_assign_on_status": false,
+    "auto_branch_infer_priority": false,
+    "auto_branch_infer_status": false,
+    "auto_branch_infer_type": false,
+    "auto_codeowners_assign": false,
+    "auto_identity": false,
+    "auto_identity_git": false,
+    "auto_link_mentions": false,
+    "auto_populate_members": false,
+    "auto_reciprocal_relationships": false,
+    "auto_set_reporter": false,
+    "auto_tags_from_path": false,
+    "branch_priority_aliases": {
+      "Hot1": "High"
+    },
+    "branch_status_aliases": {
+      "Wip1": "InProgress"
+    },
+    "branch_type_aliases": {
+      "Feat1": "Feature"
+    },
+    "custom_field_properties": {
+      "field1": {
+        "type": "number"
+      },
+      "shared": {
+        "type": "text"
+      }
+    },
+    "custom_fields": [
+      "*-1",
+      "extra-1"
+    ],
+    "default_assignee": "assignee1",
+    "default_priority": "Medium-1",
+    "default_project": "-1",
+    "default_reporter": "reporter1",
+    "default_status": "Status1",
+    "default_tags": [
+      "tag1"
+    ],
+    "issue_done_states": [
+      "Done1"
+    ],
+    "issue_priorities": [
+      "Low-1",
+      "Medium-1",
+      "High-1",
+      "extra-1"
+    ],
+    "issue_states": [
+      "Todo-1",
+      "InProgress-1",
+      "NeedsReview-1",
+      "Done-1",
+      "extra-1"
+    ],
+    "issue_types": [
+      "Feature-1",
+      "Bug-1",
+      "Chore-1",
+      "Epic-1",
+      "extra-1"
+    ],
+    "members": [
+      "member1"
+    ],
+    "remotes": {
+      "remote1": {
+        "provider": "github",
+        "repo": "o/r1"
+      },
+      "shared": {
+        "project": "P1",
+        "provider": "jira"
+      }
+    },
+    "scan_enable_mentions": false,
+    "scan_enable_ticket_words": false,
+    "scan_signal_words": [
+      "TODO-1",
+      "FIXME-1",
+      "HACK-1",
+      "BUG-1",
+      "NOTE-1",
+      "extra-1"
+    ],
+    "scan_strip_attributes": false,
+    "scan_ticket_patterns": [
+      "PAT-\\d+1"
+    ],
+    "server_port": 8081,
+    "server_public_url": "https://lotar1.example",
+    "sprints": {
+      "defaults": {},
+      "notifications": {
+        "enabled": false
+      }
+    },
+    "strict_members": true,
+    "sync_reports_dir": "@reports-1",
+    "sync_write_reports": false,
+    "tag_properties": {
+      "shared": {
+        "color": "#000001"
+      },
+      "tag1": {
+        "color": "#ff0000"
+      }
+    },
+    "tags": [
+      "*-1",
+      "extra-1"
+    ],
+    "ui_custom_fields_from": "config",
+    "ui_icon": "icon.png1",
+    "ui_logo": "logo.png1",
+    "ui_logo_dark": "logo-dark.png1",
+    "ui_name": "Name1",
+    "ui_theme": "dark1",
+    "ui_theme_file": "theme.css1"
+  },
+  "merge/layer over layer": {
+    "agent_anomaly": {
+      "loop_factor": 5.0,
+      "loop_runs": 12,
+      "ticket_jobs": 8
+    },
+    "agent_context_enabled": false,
+    "agent_context_extension": ".context-2",
+    "agent_disk_gate": {
+      "clean_below_gb": 2,
+      "idle_hours": 8,
+      "min_free_gb": 62
+    },
+    "agent_hosts": {
+      "host2": {
+        "max_jobs": 1,
+        "ssh": "ssh2",
+        "t3_environment": "env2"
+      }
+    },
+    "agent_instructions": "Be brief 2",
+    "agent_job_history": {
+      "keep_days": 16,
+      "max_mb": 102
+    },
+    "agent_logs_dir": "logs2",
+    "agent_memory_gate": {
+      "max_load_per_core": 6,
+      "max_swap_percent": 87,
+      "settle_seconds": 122,
+      "warn_min_free_percent": 32
+    },
+    "agent_merge": {
+      "checks": [
+        "npm test 2"
+      ],
+      "push": true
+    },
+    "agent_model_prices": {
+      "opus1": {
+        "input": 1.0,
+        "output": 2.0
+      },
+      "opus2": {
+        "input": 2.0,
+        "output": 2.0
+      },
+      "shared": {
+        "input": 1.0,
+        "output": 2.0
+      }
+    },
+    "agent_models": {
+      "big1": "model-id1",
+      "big2": "model-id2",
+      "shared": {
+        "claude": "opus2"
+      }
+    },
+    "agent_planner": {
+      "claude2": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "5h"
+      },
+      "shared": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "2h"
+      }
+    },
+    "agent_provider_gate": {
+      "max_parallel_jobs": 5,
+      "max_used_percent": 92,
+      "reserve_window_hours": 2
+    },
+    "agent_provider_health": {
+      "failures": 5,
+      "hold": 62,
+      "window": 32
+    },
+    "agent_providers": {
+      "open.code1": {
+        "account_env": "HOME1"
+      },
+      "open.code2": {
+        "account_env": "HOME2"
+      },
+      "shared": {
+        "account_env": "SHARED2"
+      }
+    },
+    "agent_stall": {
+      "minutes": 32,
+      "running": 4
+    },
+    "agent_worktree": {
+      "branch_prefix": "agent/-2",
+      "cleanup_delete_branches": true,
+      "cleanup_ignored_files": false,
+      "cleanup_on_cancel": true,
+      "cleanup_on_done": true,
+      "cleanup_on_failure": true,
+      "enabled": true
+    },
+    "agents": {
+      "fix1": "claude",
+      "fix2": "claude",
+      "shared": {
+        "model": "model2",
+        "runner": "codex"
+      }
+    },
+    "attachments_dir": "@attachments-2",
+    "attachments_max_upload_mb": 12,
+    "auth_profiles": {
+      "auth1": {
+        "token_env": "TOKEN1"
+      },
+      "auth2": {
+        "token_env": "TOKEN2"
+      },
+      "shared": {
+        "token_env": "SHARED2"
+      }
+    },
+    "auto_assign_on_status": false,
+    "auto_branch_infer_priority": false,
+    "auto_branch_infer_status": false,
+    "auto_branch_infer_type": false,
+    "auto_codeowners_assign": false,
+    "auto_identity": false,
+    "auto_identity_git": false,
+    "auto_link_mentions": false,
+    "auto_populate_members": false,
+    "auto_reciprocal_relationships": false,
+    "auto_set_reporter": false,
+    "auto_tags_from_path": false,
+    "branch_priority_aliases": {
+      "Hot2": "High"
+    },
+    "branch_status_aliases": {
+      "Wip2": "InProgress"
+    },
+    "branch_type_aliases": {
+      "Feat2": "Feature"
+    },
+    "custom_field_properties": {
+      "field1": {
+        "type": "number"
+      },
+      "field2": {
+        "type": "number"
+      },
+      "shared": {
+        "type": "text"
+      }
+    },
+    "custom_fields": [
+      "*-2",
+      "extra-2"
+    ],
+    "default_assignee": "assignee2",
+    "default_priority": "Medium-2",
+    "default_project": "-2",
+    "default_reporter": "reporter2",
+    "default_status": "Status2",
+    "default_tags": [
+      "tag2"
+    ],
+    "instance": "instance1",
+    "issue_done_states": [
+      "Done2"
+    ],
+    "issue_priorities": [
+      "Low-2",
+      "Medium-2",
+      "High-2",
+      "extra-2"
+    ],
+    "issue_states": [
+      "Todo-2",
+      "InProgress-2",
+      "NeedsReview-2",
+      "Done-2",
+      "extra-2"
+    ],
+    "issue_types": [
+      "Feature-2",
+      "Bug-2",
+      "Chore-2",
+      "Epic-2",
+      "extra-2"
+    ],
+    "members": [
+      "member2"
+    ],
+    "remotes": {
+      "remote1": {
+        "provider": "github",
+        "repo": "o/r1"
+      },
+      "remote2": {
+        "provider": "github",
+        "repo": "o/r2"
+      },
+      "shared": {
+        "project": "P2",
+        "provider": "jira"
+      }
+    },
+    "repos": {
+      "repo1": "~/repo1"
+    },
+    "scan_enable_mentions": false,
+    "scan_enable_ticket_words": false,
+    "scan_signal_words": [
+      "TODO-2",
+      "FIXME-2",
+      "HACK-2",
+      "BUG-2",
+      "NOTE-2",
+      "extra-2"
+    ],
+    "scan_strip_attributes": false,
+    "scan_ticket_patterns": [
+      "PAT-\\d+2"
+    ],
+    "server_port": 8082,
+    "server_public_url": "https://lotar2.example",
+    "server_serve": [
+      "repo1"
+    ],
+    "sprints": {
+      "defaults": {},
+      "notifications": {
+        "enabled": false
+      }
+    },
+    "strict_members": true,
+    "sync_reports_dir": "@reports-2",
+    "sync_write_reports": false,
+    "tag_properties": {
+      "shared": {
+        "color": "#000002"
+      },
+      "tag1": {
+        "color": "#ff0000"
+      },
+      "tag2": {
+        "color": "#ff0000"
+      }
+    },
+    "tags": [
+      "*-2",
+      "extra-2"
+    ],
+    "ui_custom_fields_from": "scanned",
+    "ui_icon": "icon.png2",
+    "ui_logo": "logo.png2",
+    "ui_logo_dark": "logo-dark.png2",
+    "ui_name": "Name2",
+    "ui_theme": "dark2",
+    "ui_theme_file": "theme.css2",
+    "web_ui_path": "ui1"
+  },
+  "overlay/defaults over layer": {
+    "agent_anomaly": {
+      "loop_factor": 4.0,
+      "loop_runs": 11,
+      "ticket_jobs": 7
+    },
+    "agent_context_enabled": false,
+    "agent_context_extension": ".context-1",
+    "agent_disk_gate": {
+      "clean_below_gb": 1,
+      "idle_hours": 7,
+      "min_free_gb": 61
+    },
+    "agent_hosts": {
+      "host1": {
+        "max_jobs": 1,
+        "ssh": "ssh1",
+        "t3_environment": "env1"
+      }
+    },
+    "agent_instructions": "Be brief 1",
+    "agent_job_history": {
+      "keep_days": 15,
+      "max_mb": 101
+    },
+    "agent_logs_dir": "logs1",
+    "agent_memory_gate": {
+      "max_load_per_core": 5,
+      "max_swap_percent": 86,
+      "settle_seconds": 121,
+      "warn_min_free_percent": 31
+    },
+    "agent_merge": {
+      "checks": [
+        "npm test 1"
+      ],
+      "push": true
+    },
+    "agent_model_prices": {
+      "opus1": {
+        "input": 1.0,
+        "output": 2.0
+      },
+      "shared": {
+        "input": 1.0,
+        "output": 1.0
+      }
+    },
+    "agent_models": {
+      "big1": "model-id1",
+      "shared": {
+        "claude": "opus1"
+      }
+    },
+    "agent_planner": {
+      "claude1": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "5h"
+      },
+      "shared": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "1h"
+      }
+    },
+    "agent_profiles": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model1",
+        "runner": "codex"
+      }
+    },
+    "agent_profiles_written": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model1",
+        "runner": "codex"
+      }
+    },
+    "agent_provider_gate": {
+      "max_parallel_jobs": 4,
+      "max_used_percent": 91,
+      "reserve_window_hours": 1
+    },
+    "agent_provider_health": {
+      "failures": 4,
+      "hold": 61,
+      "window": 31
+    },
+    "agent_providers": {
+      "open.code1": {
+        "account_env": "HOME1"
+      },
+      "shared": {
+        "account_env": "SHARED1"
+      }
+    },
+    "agent_stall": {
+      "minutes": 31,
+      "running": 3
+    },
+    "agent_worktree": {
+      "branch_prefix": "agent/-1",
+      "cleanup_delete_branches": true,
+      "cleanup_ignored_files": false,
+      "cleanup_on_cancel": true,
+      "cleanup_on_done": true,
+      "cleanup_on_failure": true,
+      "enabled": true
+    },
+    "attachments_dir": "@attachments-1",
+    "attachments_max_upload_mb": 11,
+    "auto_assign_on_status": false,
+    "auto_branch_infer_priority": false,
+    "auto_branch_infer_status": false,
+    "auto_branch_infer_type": false,
+    "auto_codeowners_assign": false,
+    "auto_identity": false,
+    "auto_identity_git": false,
+    "auto_link_mentions": false,
+    "auto_populate_members": false,
+    "auto_reciprocal_relationships": false,
+    "auto_set_reporter": false,
+    "auto_tags_from_path": false,
+    "branch_priority_aliases": {
+      "Hot1": "High"
+    },
+    "branch_status_aliases": {
+      "Wip1": "InProgress"
+    },
+    "branch_type_aliases": {
+      "Feat1": "Feature"
+    },
+    "custom_field_properties": {
+      "field1": {
+        "type": "number"
+      },
+      "shared": {
+        "type": "text"
+      }
+    },
+    "custom_fields": [
+      "*-1",
+      "extra-1"
+    ],
+    "default_assignee": "assignee1",
+    "default_priority": "Medium-1",
+    "default_project": "-1",
+    "default_reporter": "reporter1",
+    "default_status": "Status1",
+    "default_tags": [
+      "tag1"
+    ],
+    "issue_done_states": [
+      "Done1"
+    ],
+    "issue_priorities": [
+      "Low-1",
+      "Medium-1",
+      "High-1",
+      "extra-1"
+    ],
+    "issue_states": [
+      "Todo-1",
+      "InProgress-1",
+      "NeedsReview-1",
+      "Done-1",
+      "extra-1"
+    ],
+    "issue_types": [
+      "Feature-1",
+      "Bug-1",
+      "Chore-1",
+      "Epic-1",
+      "extra-1"
+    ],
+    "members": [
+      "member1"
+    ],
+    "remotes": {
+      "remote1": {
+        "provider": "github",
+        "repo": "o/r1"
+      },
+      "shared": {
+        "project": "P1",
+        "provider": "jira"
+      }
+    },
+    "review_reviewers": [],
+    "scan_enable_mentions": false,
+    "scan_enable_ticket_words": false,
+    "scan_signal_words": [
+      "TODO-1",
+      "FIXME-1",
+      "HACK-1",
+      "BUG-1",
+      "NOTE-1",
+      "extra-1"
+    ],
+    "scan_strip_attributes": false,
+    "scan_ticket_patterns": [
+      "PAT-\\d+1"
+    ],
+    "server_port": 8081,
+    "server_public_url": "https://lotar1.example",
+    "sprint_defaults": {},
+    "sprint_notifications": {
+      "enabled": false
+    },
+    "strict_members": true,
+    "sync_reports_dir": "@reports-1",
+    "sync_write_reports": false,
+    "tag_properties": {
+      "shared": {
+        "color": "#000001"
+      },
+      "tag1": {
+        "color": "#ff0000"
+      }
+    },
+    "tags": [
+      "*-1",
+      "extra-1"
+    ],
+    "ui": {
+      "icon": "icon.png1",
+      "logo": "logo.png1",
+      "logo_dark": "logo-dark.png1",
+      "name": "Name1",
+      "theme": "dark1",
+      "theme_file": "theme.css1"
+    },
+    "ui_custom_fields_from": "config"
+  },
+  "overlay/defaults set explicitly over layer": {
+    "agent_anomaly": {
+      "loop_factor": 3.0,
+      "loop_runs": 10,
+      "ticket_jobs": 6
+    },
+    "agent_context_enabled": true,
+    "agent_context_extension": ".context",
+    "agent_disk_gate": {
+      "clean_below_gb": 0,
+      "idle_hours": 6,
+      "min_free_gb": 60
+    },
+    "agent_instructions": "Be brief 1",
+    "agent_job_history": {
+      "keep_days": 14,
+      "max_mb": 100
+    },
+    "agent_logs_dir": "logs1",
+    "agent_memory_gate": {
+      "max_load_per_core": 4,
+      "max_swap_percent": 85,
+      "settle_seconds": 120,
+      "warn_min_free_percent": 30
+    },
+    "agent_merge": {
+      "checks": [
+        "npm test 1"
+      ],
+      "push": true
+    },
+    "agent_model_prices": {
+      "opus1": {
+        "input": 1.0,
+        "output": 2.0
+      },
+      "shared": {
+        "input": 1.0,
+        "output": 1.0
+      }
+    },
+    "agent_models": {
+      "big1": "model-id1",
+      "shared": {
+        "claude": "opus1"
+      }
+    },
+    "agent_profiles": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model1",
+        "runner": "codex"
+      }
+    },
+    "agent_profiles_written": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model1",
+        "runner": "codex"
+      }
+    },
+    "agent_provider_gate": {
+      "max_parallel_jobs": 3,
+      "max_used_percent": 90,
+      "reserve_window_hours": 0
+    },
+    "agent_provider_health": {
+      "failures": 3,
+      "hold": 60,
+      "window": 30
+    },
+    "agent_providers": {
+      "open.code1": {
+        "account_env": "HOME1"
+      },
+      "shared": {
+        "account_env": "SHARED1"
+      }
+    },
+    "agent_stall": {
+      "minutes": 30,
+      "running": 2
+    },
+    "agent_worktree": {
+      "branch_prefix": "agent/",
+      "cleanup_delete_branches": false,
+      "cleanup_ignored_files": true,
+      "cleanup_on_cancel": false,
+      "cleanup_on_done": false,
+      "cleanup_on_failure": false,
+      "enabled": false
+    },
+    "attachments_dir": "@attachments",
+    "attachments_max_upload_mb": 10,
+    "auto_assign_on_status": true,
+    "auto_branch_infer_priority": true,
+    "auto_branch_infer_status": true,
+    "auto_branch_infer_type": true,
+    "auto_codeowners_assign": true,
+    "auto_identity": true,
+    "auto_identity_git": true,
+    "auto_link_mentions": true,
+    "auto_populate_members": true,
+    "auto_reciprocal_relationships": true,
+    "auto_set_reporter": true,
+    "auto_tags_from_path": true,
+    "branch_priority_aliases": {
+      "Hot1": "High"
+    },
+    "branch_status_aliases": {
+      "Wip1": "InProgress"
+    },
+    "branch_type_aliases": {
+      "Feat1": "Feature"
+    },
+    "custom_field_properties": {
+      "field1": {
+        "type": "number"
+      },
+      "shared": {
+        "type": "text"
+      }
+    },
+    "custom_fields": [
+      "*"
+    ],
+    "default_assignee": "assignee1",
+    "default_priority": "Medium",
+    "default_project": "",
+    "default_reporter": "reporter1",
+    "default_status": null,
+    "default_tags": [
+      "tag1"
+    ],
+    "issue_done_states": [
+      "Done1"
+    ],
+    "issue_priorities": [
+      "Low",
+      "Medium",
+      "High"
+    ],
+    "issue_states": [
+      "Todo",
+      "InProgress",
+      "NeedsReview",
+      "Done"
+    ],
+    "issue_types": [
+      "Feature",
+      "Bug",
+      "Chore",
+      "Epic"
+    ],
+    "members": [
+      "member1"
+    ],
+    "remotes": {
+      "remote1": {
+        "provider": "github",
+        "repo": "o/r1"
+      },
+      "shared": {
+        "project": "P1",
+        "provider": "jira"
+      }
+    },
+    "review_reviewers": [],
+    "scan_enable_mentions": true,
+    "scan_enable_ticket_words": true,
+    "scan_signal_words": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "BUG",
+      "NOTE"
+    ],
+    "scan_strip_attributes": true,
+    "scan_ticket_patterns": [
+      "PAT-\\d+1"
+    ],
+    "server_port": 8080,
+    "server_public_url": "https://lotar1.example",
+    "sprint_defaults": {},
+    "sprint_notifications": {
+      "enabled": true
+    },
+    "strict_members": false,
+    "sync_reports_dir": "@reports",
+    "sync_write_reports": true,
+    "tag_properties": {
+      "shared": {
+        "color": "#000001"
+      },
+      "tag1": {
+        "color": "#ff0000"
+      }
+    },
+    "tags": [
+      "*"
+    ],
+    "ui": {
+      "icon": "icon.png1",
+      "logo": "logo.png1",
+      "logo_dark": "logo-dark.png1",
+      "name": "Name1",
+      "theme": "dark1",
+      "theme_file": "theme.css1"
+    },
+    "ui_custom_fields_from": "both"
+  },
+  "overlay/layer over defaults": {
+    "agent_anomaly": {
+      "loop_factor": 4.0,
+      "loop_runs": 11,
+      "ticket_jobs": 7
+    },
+    "agent_context_enabled": false,
+    "agent_context_extension": ".context-1",
+    "agent_disk_gate": {
+      "clean_below_gb": 1,
+      "idle_hours": 7,
+      "min_free_gb": 61
+    },
+    "agent_hosts": {
+      "host1": {
+        "max_jobs": 1,
+        "ssh": "ssh1",
+        "t3_environment": "env1"
+      }
+    },
+    "agent_instructions": "Be brief 1",
+    "agent_job_history": {
+      "keep_days": 15,
+      "max_mb": 101
+    },
+    "agent_logs_dir": "logs1",
+    "agent_memory_gate": {
+      "max_load_per_core": 5,
+      "max_swap_percent": 86,
+      "settle_seconds": 121,
+      "warn_min_free_percent": 31
+    },
+    "agent_merge": {
+      "checks": [
+        "npm test 1"
+      ],
+      "push": true
+    },
+    "agent_model_prices": {
+      "opus1": {
+        "input": 1.0,
+        "output": 2.0
+      },
+      "shared": {
+        "input": 1.0,
+        "output": 1.0
+      }
+    },
+    "agent_models": {
+      "big1": "model-id1",
+      "shared": {
+        "claude": "opus1"
+      }
+    },
+    "agent_planner": {
+      "claude1": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "5h"
+      },
+      "shared": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "1h"
+      }
+    },
+    "agent_profiles": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model1",
+        "runner": "codex"
+      }
+    },
+    "agent_profiles_written": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model1",
+        "runner": "codex"
+      }
+    },
+    "agent_provider_gate": {
+      "max_parallel_jobs": 4,
+      "max_used_percent": 91,
+      "reserve_window_hours": 1
+    },
+    "agent_provider_health": {
+      "failures": 4,
+      "hold": 61,
+      "window": 31
+    },
+    "agent_providers": {
+      "open.code1": {
+        "account_env": "HOME1"
+      },
+      "shared": {
+        "account_env": "SHARED1"
+      }
+    },
+    "agent_stall": {
+      "minutes": 31,
+      "running": 3
+    },
+    "agent_worktree": {
+      "branch_prefix": "agent/-1",
+      "cleanup_delete_branches": true,
+      "cleanup_ignored_files": false,
+      "cleanup_on_cancel": true,
+      "cleanup_on_done": true,
+      "cleanup_on_failure": true,
+      "enabled": true
+    },
+    "attachments_dir": "@attachments-1",
+    "attachments_max_upload_mb": 11,
+    "auto_assign_on_status": false,
+    "auto_branch_infer_priority": false,
+    "auto_branch_infer_status": false,
+    "auto_branch_infer_type": false,
+    "auto_codeowners_assign": false,
+    "auto_identity": false,
+    "auto_identity_git": false,
+    "auto_link_mentions": false,
+    "auto_populate_members": false,
+    "auto_reciprocal_relationships": false,
+    "auto_set_reporter": false,
+    "auto_tags_from_path": false,
+    "branch_priority_aliases": {
+      "Hot1": "High"
+    },
+    "branch_status_aliases": {
+      "Wip1": "InProgress"
+    },
+    "branch_type_aliases": {
+      "Feat1": "Feature"
+    },
+    "custom_field_properties": {
+      "field1": {
+        "type": "number"
+      },
+      "shared": {
+        "type": "text"
+      }
+    },
+    "custom_fields": [
+      "*-1",
+      "extra-1"
+    ],
+    "default_assignee": "assignee1",
+    "default_priority": "Medium-1",
+    "default_project": "-1",
+    "default_reporter": "reporter1",
+    "default_status": "Status1",
+    "default_tags": [
+      "tag1"
+    ],
+    "issue_done_states": [
+      "Done1"
+    ],
+    "issue_priorities": [
+      "Low-1",
+      "Medium-1",
+      "High-1",
+      "extra-1"
+    ],
+    "issue_states": [
+      "Todo-1",
+      "InProgress-1",
+      "NeedsReview-1",
+      "Done-1",
+      "extra-1"
+    ],
+    "issue_types": [
+      "Feature-1",
+      "Bug-1",
+      "Chore-1",
+      "Epic-1",
+      "extra-1"
+    ],
+    "members": [
+      "member1"
+    ],
+    "remotes": {
+      "remote1": {
+        "provider": "github",
+        "repo": "o/r1"
+      },
+      "shared": {
+        "project": "P1",
+        "provider": "jira"
+      }
+    },
+    "review_reviewers": [],
+    "scan_enable_mentions": false,
+    "scan_enable_ticket_words": false,
+    "scan_signal_words": [
+      "TODO-1",
+      "FIXME-1",
+      "HACK-1",
+      "BUG-1",
+      "NOTE-1",
+      "extra-1"
+    ],
+    "scan_strip_attributes": false,
+    "scan_ticket_patterns": [
+      "PAT-\\d+1"
+    ],
+    "server_port": 8081,
+    "server_public_url": "https://lotar1.example",
+    "sprint_defaults": {},
+    "sprint_notifications": {
+      "enabled": false
+    },
+    "strict_members": true,
+    "sync_reports_dir": "@reports-1",
+    "sync_write_reports": false,
+    "tag_properties": {
+      "shared": {
+        "color": "#000001"
+      },
+      "tag1": {
+        "color": "#ff0000"
+      }
+    },
+    "tags": [
+      "*-1",
+      "extra-1"
+    ],
+    "ui": {
+      "icon": "icon.png1",
+      "logo": "logo.png1",
+      "logo_dark": "logo-dark.png1",
+      "name": "Name1",
+      "theme": "dark1",
+      "theme_file": "theme.css1"
+    },
+    "ui_custom_fields_from": "config"
+  },
+  "overlay/layer over layer": {
+    "agent_anomaly": {
+      "loop_factor": 5.0,
+      "loop_runs": 12,
+      "ticket_jobs": 8
+    },
+    "agent_context_enabled": false,
+    "agent_context_extension": ".context-2",
+    "agent_disk_gate": {
+      "clean_below_gb": 2,
+      "idle_hours": 8,
+      "min_free_gb": 62
+    },
+    "agent_hosts": {
+      "host2": {
+        "max_jobs": 1,
+        "ssh": "ssh2",
+        "t3_environment": "env2"
+      }
+    },
+    "agent_instructions": "Be brief 2",
+    "agent_job_history": {
+      "keep_days": 16,
+      "max_mb": 102
+    },
+    "agent_logs_dir": "logs2",
+    "agent_memory_gate": {
+      "max_load_per_core": 6,
+      "max_swap_percent": 87,
+      "settle_seconds": 122,
+      "warn_min_free_percent": 32
+    },
+    "agent_merge": {
+      "checks": [
+        "npm test 2"
+      ],
+      "push": true
+    },
+    "agent_model_prices": {
+      "opus1": {
+        "input": 1.0,
+        "output": 2.0
+      },
+      "opus2": {
+        "input": 2.0,
+        "output": 2.0
+      },
+      "shared": {
+        "input": 1.0,
+        "output": 2.0
+      }
+    },
+    "agent_models": {
+      "big1": "model-id1",
+      "big2": "model-id2",
+      "shared": {
+        "claude": "opus2"
+      }
+    },
+    "agent_planner": {
+      "claude2": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "5h"
+      },
+      "shared": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "2h"
+      }
+    },
+    "agent_profiles": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "fix2": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model2",
+        "runner": "codex"
+      }
+    },
+    "agent_profiles_written": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "fix2": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model2",
+        "runner": "codex"
+      }
+    },
+    "agent_provider_gate": {
+      "max_parallel_jobs": 5,
+      "max_used_percent": 92,
+      "reserve_window_hours": 2
+    },
+    "agent_provider_health": {
+      "failures": 5,
+      "hold": 62,
+      "window": 32
+    },
+    "agent_providers": {
+      "open.code1": {
+        "account_env": "HOME1"
+      },
+      "open.code2": {
+        "account_env": "HOME2"
+      },
+      "shared": {
+        "account_env": "SHARED2"
+      }
+    },
+    "agent_stall": {
+      "minutes": 32,
+      "running": 4
+    },
+    "agent_worktree": {
+      "branch_prefix": "agent/-2",
+      "cleanup_delete_branches": true,
+      "cleanup_ignored_files": false,
+      "cleanup_on_cancel": true,
+      "cleanup_on_done": true,
+      "cleanup_on_failure": true,
+      "enabled": true
+    },
+    "attachments_dir": "@attachments-2",
+    "attachments_max_upload_mb": 12,
+    "auto_assign_on_status": false,
+    "auto_branch_infer_priority": false,
+    "auto_branch_infer_status": false,
+    "auto_branch_infer_type": false,
+    "auto_codeowners_assign": false,
+    "auto_identity": false,
+    "auto_identity_git": false,
+    "auto_link_mentions": false,
+    "auto_populate_members": false,
+    "auto_reciprocal_relationships": false,
+    "auto_set_reporter": false,
+    "auto_tags_from_path": false,
+    "branch_priority_aliases": {
+      "Hot2": "High"
+    },
+    "branch_status_aliases": {
+      "Wip2": "InProgress"
+    },
+    "branch_type_aliases": {
+      "Feat2": "Feature"
+    },
+    "custom_field_properties": {
+      "field1": {
+        "type": "number"
+      },
+      "field2": {
+        "type": "number"
+      },
+      "shared": {
+        "type": "text"
+      }
+    },
+    "custom_fields": [
+      "*-2",
+      "extra-2"
+    ],
+    "default_assignee": "assignee2",
+    "default_priority": "Medium-2",
+    "default_project": "-2",
+    "default_reporter": "reporter2",
+    "default_status": "Status2",
+    "default_tags": [
+      "tag2"
+    ],
+    "issue_done_states": [
+      "Done2"
+    ],
+    "issue_priorities": [
+      "Low-2",
+      "Medium-2",
+      "High-2",
+      "extra-2"
+    ],
+    "issue_states": [
+      "Todo-2",
+      "InProgress-2",
+      "NeedsReview-2",
+      "Done-2",
+      "extra-2"
+    ],
+    "issue_types": [
+      "Feature-2",
+      "Bug-2",
+      "Chore-2",
+      "Epic-2",
+      "extra-2"
+    ],
+    "members": [
+      "member2"
+    ],
+    "remotes": {
+      "remote1": {
+        "provider": "github",
+        "repo": "o/r1"
+      },
+      "remote2": {
+        "provider": "github",
+        "repo": "o/r2"
+      },
+      "shared": {
+        "project": "P2",
+        "provider": "jira"
+      }
+    },
+    "review_reviewers": [],
+    "scan_enable_mentions": false,
+    "scan_enable_ticket_words": false,
+    "scan_signal_words": [
+      "TODO-2",
+      "FIXME-2",
+      "HACK-2",
+      "BUG-2",
+      "NOTE-2",
+      "extra-2"
+    ],
+    "scan_strip_attributes": false,
+    "scan_ticket_patterns": [
+      "PAT-\\d+2"
+    ],
+    "server_port": 8082,
+    "server_public_url": "https://lotar2.example",
+    "sprint_defaults": {},
+    "sprint_notifications": {
+      "enabled": false
+    },
+    "strict_members": true,
+    "sync_reports_dir": "@reports-2",
+    "sync_write_reports": false,
+    "tag_properties": {
+      "shared": {
+        "color": "#000002"
+      },
+      "tag1": {
+        "color": "#ff0000"
+      },
+      "tag2": {
+        "color": "#ff0000"
+      }
+    },
+    "tags": [
+      "*-2",
+      "extra-2"
+    ],
+    "ui": {
+      "icon": "icon.png2",
+      "logo": "logo.png2",
+      "logo_dark": "logo-dark.png2",
+      "name": "Name2",
+      "theme": "dark2",
+      "theme_file": "theme.css2"
+    },
+    "ui_custom_fields_from": "scanned"
+  },
+  "project/blank project values over layer": {
+    "agent_anomaly": {
+      "loop_factor": 4.0,
+      "loop_runs": 11,
+      "ticket_jobs": 7
+    },
+    "agent_context_enabled": false,
+    "agent_context_extension": ".context-1",
+    "agent_disk_gate": {
+      "clean_below_gb": 1,
+      "idle_hours": 7,
+      "min_free_gb": 61
+    },
+    "agent_hosts": {
+      "host1": {
+        "max_jobs": 1,
+        "ssh": "ssh1",
+        "t3_environment": "env1"
+      }
+    },
+    "agent_instructions": "Be brief 3",
+    "agent_job_history": {
+      "keep_days": 15,
+      "max_mb": 101
+    },
+    "agent_logs_dir": "logs1",
+    "agent_memory_gate": {
+      "max_load_per_core": 5,
+      "max_swap_percent": 86,
+      "settle_seconds": 121,
+      "warn_min_free_percent": 31
+    },
+    "agent_merge": {
+      "checks": [
+        "npm test 3"
+      ],
+      "push": true
+    },
+    "agent_model_prices": {
+      "opus1": {
+        "input": 1.0,
+        "output": 2.0
+      },
+      "shared": {
+        "input": 1.0,
+        "output": 1.0
+      }
+    },
+    "agent_models": {
+      "big1": "model-id1",
+      "shared": {
+        "claude": "opus1"
+      }
+    },
+    "agent_planner": {
+      "claude1": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "5h"
+      },
+      "shared": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "1h"
+      }
+    },
+    "agent_profiles": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "fix3": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model3",
+        "runner": "codex"
+      }
+    },
+    "agent_profiles_written": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "fix3": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model3",
+        "runner": "codex"
+      }
+    },
+    "agent_provider_gate": {
+      "max_parallel_jobs": 4,
+      "max_used_percent": 91,
+      "reserve_window_hours": 1
+    },
+    "agent_provider_health": {
+      "failures": 4,
+      "hold": 61,
+      "window": 31
+    },
+    "agent_providers": {
+      "open.code1": {
+        "account_env": "HOME1"
+      },
+      "shared": {
+        "account_env": "SHARED1"
+      }
+    },
+    "agent_stall": {
+      "minutes": 31,
+      "running": 3
+    },
+    "agent_worktree": {
+      "branch_prefix": "agent/-3",
+      "cleanup_delete_branches": true,
+      "cleanup_ignored_files": false,
+      "cleanup_on_cancel": true,
+      "cleanup_on_done": true,
+      "cleanup_on_failure": true,
+      "enabled": true
+    },
+    "attachments_dir": "@attachments-3",
+    "attachments_max_upload_mb": 13,
+    "auto_assign_on_status": false,
+    "auto_branch_infer_priority": false,
+    "auto_branch_infer_status": false,
+    "auto_branch_infer_type": false,
+    "auto_codeowners_assign": false,
+    "auto_identity": false,
+    "auto_identity_git": false,
+    "auto_link_mentions": false,
+    "auto_populate_members": false,
+    "auto_reciprocal_relationships": false,
+    "auto_set_reporter": false,
+    "auto_tags_from_path": false,
+    "branch_priority_aliases": {
+      "hot3": "High"
+    },
+    "branch_status_aliases": {
+      "wip3": "InProgress"
+    },
+    "branch_type_aliases": {
+      "Feat1": "Feature"
+    },
+    "custom_field_properties": {
+      "field1": {
+        "type": "number"
+      },
+      "field3": {
+        "type": "number"
+      },
+      "shared": {
+        "type": "text"
+      }
+    },
+    "custom_fields": [
+      "*-3",
+      "extra-3"
+    ],
+    "default_assignee": "assignee3",
+    "default_priority": "Medium-3",
+    "default_project": "-1",
+    "default_reporter": "reporter3",
+    "default_status": "Status3",
+    "default_tags": [
+      "tag3"
+    ],
+    "issue_done_states": [
+      "Done3"
+    ],
+    "issue_priorities": [
+      "Low-3",
+      "Medium-3",
+      "High-3",
+      "extra-3"
+    ],
+    "issue_states": [
+      "Todo-3",
+      "InProgress-3",
+      "NeedsReview-3",
+      "Done-3",
+      "extra-3"
+    ],
+    "issue_types": [
+      "Feature-3",
+      "Bug-3",
+      "Chore-3",
+      "Epic-3",
+      "extra-3"
+    ],
+    "members": [
+      "member3"
+    ],
+    "remotes": {
+      "remote1": {
+        "provider": "github",
+        "repo": "o/r1"
+      },
+      "remote3": {
+        "provider": "github",
+        "repo": "o/r3"
+      },
+      "shared": {
+        "project": "P3",
+        "provider": "jira"
+      }
+    },
+    "review_reviewers": [
+      "reviewer3"
+    ],
+    "scan_enable_mentions": false,
+    "scan_enable_ticket_words": false,
+    "scan_signal_words": [
+      "TODO-3",
+      "FIXME-3",
+      "HACK-3",
+      "BUG-3",
+      "NOTE-3",
+      "extra-3"
+    ],
+    "scan_strip_attributes": false,
+    "scan_ticket_patterns": [
+      "PAT-\\d+3"
+    ],
+    "server_port": 8081,
+    "server_public_url": "https://lotar1.example",
+    "sprint_defaults": {},
+    "sprint_notifications": {
+      "enabled": false
+    },
+    "strict_members": true,
+    "sync_reports_dir": "@reports-1",
+    "sync_write_reports": false,
+    "tag_properties": {
+      "shared": {
+        "color": "#000003"
+      },
+      "tag1": {
+        "color": "#ff0000"
+      },
+      "tag3": {
+        "color": "#ff0000"
+      }
+    },
+    "tags": [
+      "*-3",
+      "extra-3"
+    ],
+    "ui": {
+      "icon": "icon.png1",
+      "logo": "logo.png1",
+      "logo_dark": "logo-dark.png1",
+      "name": "Name1",
+      "theme": "dark1",
+      "theme_file": "theme.css1"
+    },
+    "ui_custom_fields_from": "config"
+  },
+  "project/empty project over layer": {
+    "agent_anomaly": {
+      "loop_factor": 4.0,
+      "loop_runs": 11,
+      "ticket_jobs": 7
+    },
+    "agent_context_enabled": false,
+    "agent_context_extension": ".context-1",
+    "agent_disk_gate": {
+      "clean_below_gb": 1,
+      "idle_hours": 7,
+      "min_free_gb": 61
+    },
+    "agent_hosts": {
+      "host1": {
+        "max_jobs": 1,
+        "ssh": "ssh1",
+        "t3_environment": "env1"
+      }
+    },
+    "agent_instructions": "Be brief 1",
+    "agent_job_history": {
+      "keep_days": 15,
+      "max_mb": 101
+    },
+    "agent_logs_dir": "logs1",
+    "agent_memory_gate": {
+      "max_load_per_core": 5,
+      "max_swap_percent": 86,
+      "settle_seconds": 121,
+      "warn_min_free_percent": 31
+    },
+    "agent_merge": {
+      "checks": [
+        "npm test 1"
+      ],
+      "push": true
+    },
+    "agent_model_prices": {
+      "opus1": {
+        "input": 1.0,
+        "output": 2.0
+      },
+      "shared": {
+        "input": 1.0,
+        "output": 1.0
+      }
+    },
+    "agent_models": {
+      "big1": "model-id1",
+      "shared": {
+        "claude": "opus1"
+      }
+    },
+    "agent_planner": {
+      "claude1": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "5h"
+      },
+      "shared": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "1h"
+      }
+    },
+    "agent_profiles": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model1",
+        "runner": "codex"
+      }
+    },
+    "agent_profiles_written": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model1",
+        "runner": "codex"
+      }
+    },
+    "agent_provider_gate": {
+      "max_parallel_jobs": 4,
+      "max_used_percent": 91,
+      "reserve_window_hours": 1
+    },
+    "agent_provider_health": {
+      "failures": 4,
+      "hold": 61,
+      "window": 31
+    },
+    "agent_providers": {
+      "open.code1": {
+        "account_env": "HOME1"
+      },
+      "shared": {
+        "account_env": "SHARED1"
+      }
+    },
+    "agent_stall": {
+      "minutes": 31,
+      "running": 3
+    },
+    "agent_worktree": {
+      "branch_prefix": "agent/-1",
+      "cleanup_delete_branches": true,
+      "cleanup_ignored_files": false,
+      "cleanup_on_cancel": true,
+      "cleanup_on_done": true,
+      "cleanup_on_failure": true,
+      "enabled": true
+    },
+    "attachments_dir": "@attachments-1",
+    "attachments_max_upload_mb": 11,
+    "auto_assign_on_status": false,
+    "auto_branch_infer_priority": false,
+    "auto_branch_infer_status": false,
+    "auto_branch_infer_type": false,
+    "auto_codeowners_assign": false,
+    "auto_identity": false,
+    "auto_identity_git": false,
+    "auto_link_mentions": false,
+    "auto_populate_members": false,
+    "auto_reciprocal_relationships": false,
+    "auto_set_reporter": false,
+    "auto_tags_from_path": false,
+    "branch_priority_aliases": {
+      "Hot1": "High"
+    },
+    "branch_status_aliases": {
+      "Wip1": "InProgress"
+    },
+    "branch_type_aliases": {
+      "Feat1": "Feature"
+    },
+    "custom_field_properties": {
+      "field1": {
+        "type": "number"
+      },
+      "shared": {
+        "type": "text"
+      }
+    },
+    "custom_fields": [
+      "*-1",
+      "extra-1"
+    ],
+    "default_assignee": "assignee1",
+    "default_priority": "Medium-1",
+    "default_project": "-1",
+    "default_reporter": "reporter1",
+    "default_status": "Status1",
+    "default_tags": [
+      "tag1"
+    ],
+    "issue_done_states": [
+      "Done1"
+    ],
+    "issue_priorities": [
+      "Low-1",
+      "Medium-1",
+      "High-1",
+      "extra-1"
+    ],
+    "issue_states": [
+      "Todo-1",
+      "InProgress-1",
+      "NeedsReview-1",
+      "Done-1",
+      "extra-1"
+    ],
+    "issue_types": [
+      "Feature-1",
+      "Bug-1",
+      "Chore-1",
+      "Epic-1",
+      "extra-1"
+    ],
+    "members": [
+      "member1"
+    ],
+    "remotes": {
+      "remote1": {
+        "provider": "github",
+        "repo": "o/r1"
+      },
+      "shared": {
+        "project": "P1",
+        "provider": "jira"
+      }
+    },
+    "review_reviewers": [],
+    "scan_enable_mentions": false,
+    "scan_enable_ticket_words": false,
+    "scan_signal_words": [
+      "TODO-1",
+      "FIXME-1",
+      "HACK-1",
+      "BUG-1",
+      "NOTE-1",
+      "extra-1"
+    ],
+    "scan_strip_attributes": false,
+    "scan_ticket_patterns": [
+      "PAT-\\d+1"
+    ],
+    "server_port": 8081,
+    "server_public_url": "https://lotar1.example",
+    "sprint_defaults": {},
+    "sprint_notifications": {
+      "enabled": false
+    },
+    "strict_members": true,
+    "sync_reports_dir": "@reports-1",
+    "sync_write_reports": false,
+    "tag_properties": {
+      "shared": {
+        "color": "#000001"
+      },
+      "tag1": {
+        "color": "#ff0000"
+      }
+    },
+    "tags": [
+      "*-1",
+      "extra-1"
+    ],
+    "ui": {
+      "icon": "icon.png1",
+      "logo": "logo.png1",
+      "logo_dark": "logo-dark.png1",
+      "name": "Name1",
+      "theme": "dark1",
+      "theme_file": "theme.css1"
+    },
+    "ui_custom_fields_from": "config"
+  },
+  "project/project over defaults": {
+    "agent_anomaly": {
+      "loop_factor": 3.0,
+      "loop_runs": 10,
+      "ticket_jobs": 6
+    },
+    "agent_context_enabled": false,
+    "agent_context_extension": ".context-3",
+    "agent_disk_gate": {
+      "clean_below_gb": 0,
+      "idle_hours": 6,
+      "min_free_gb": 60
+    },
+    "agent_instructions": "Be brief 3",
+    "agent_job_history": {
+      "keep_days": 14,
+      "max_mb": 100
+    },
+    "agent_logs_dir": "logs3",
+    "agent_memory_gate": {
+      "max_load_per_core": 4,
+      "max_swap_percent": 85,
+      "settle_seconds": 120,
+      "warn_min_free_percent": 30
+    },
+    "agent_merge": {
+      "checks": [
+        "npm test 3"
+      ],
+      "push": true
+    },
+    "agent_profiles": {
+      "fix3": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model3",
+        "runner": "codex"
+      }
+    },
+    "agent_profiles_written": {
+      "fix3": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model3",
+        "runner": "codex"
+      }
+    },
+    "agent_provider_gate": {
+      "max_parallel_jobs": 3,
+      "max_used_percent": 90,
+      "reserve_window_hours": 0
+    },
+    "agent_provider_health": {
+      "failures": 3,
+      "hold": 60,
+      "window": 30
+    },
+    "agent_stall": {
+      "minutes": 30,
+      "running": 2
+    },
+    "agent_worktree": {
+      "branch_prefix": "agent/-3",
+      "cleanup_delete_branches": true,
+      "cleanup_ignored_files": false,
+      "cleanup_on_cancel": true,
+      "cleanup_on_done": true,
+      "cleanup_on_failure": true,
+      "enabled": true
+    },
+    "attachments_dir": "@attachments-3",
+    "attachments_max_upload_mb": 13,
+    "auto_assign_on_status": false,
+    "auto_branch_infer_priority": false,
+    "auto_branch_infer_status": false,
+    "auto_branch_infer_type": false,
+    "auto_codeowners_assign": false,
+    "auto_identity": false,
+    "auto_identity_git": false,
+    "auto_link_mentions": false,
+    "auto_populate_members": false,
+    "auto_reciprocal_relationships": false,
+    "auto_set_reporter": false,
+    "auto_tags_from_path": false,
+    "branch_priority_aliases": {
+      "hot3": "High"
+    },
+    "branch_status_aliases": {
+      "wip3": "InProgress"
+    },
+    "branch_type_aliases": {
+      "feat3": "Feature"
+    },
+    "custom_field_properties": {
+      "field3": {
+        "type": "number"
+      },
+      "shared": {
+        "type": "text"
+      }
+    },
+    "custom_fields": [
+      "*-3",
+      "extra-3"
+    ],
+    "default_assignee": "assignee3",
+    "default_priority": "Medium-3",
+    "default_project": "",
+    "default_reporter": "reporter3",
+    "default_status": "Status3",
+    "default_tags": [
+      "tag3"
+    ],
+    "issue_done_states": [
+      "Done3"
+    ],
+    "issue_priorities": [
+      "Low-3",
+      "Medium-3",
+      "High-3",
+      "extra-3"
+    ],
+    "issue_states": [
+      "Todo-3",
+      "InProgress-3",
+      "NeedsReview-3",
+      "Done-3",
+      "extra-3"
+    ],
+    "issue_types": [
+      "Feature-3",
+      "Bug-3",
+      "Chore-3",
+      "Epic-3",
+      "extra-3"
+    ],
+    "members": [
+      "member3"
+    ],
+    "remotes": {
+      "remote3": {
+        "provider": "github",
+        "repo": "o/r3"
+      },
+      "shared": {
+        "project": "P3",
+        "provider": "jira"
+      }
+    },
+    "review_reviewers": [
+      "reviewer3"
+    ],
+    "scan_enable_mentions": false,
+    "scan_enable_ticket_words": false,
+    "scan_signal_words": [
+      "TODO-3",
+      "FIXME-3",
+      "HACK-3",
+      "BUG-3",
+      "NOTE-3",
+      "extra-3"
+    ],
+    "scan_strip_attributes": false,
+    "scan_ticket_patterns": [
+      "PAT-\\d+3"
+    ],
+    "server_port": 8080,
+    "sprint_defaults": {},
+    "sprint_notifications": {
+      "enabled": true
+    },
+    "strict_members": true,
+    "sync_reports_dir": "reports3",
+    "sync_write_reports": false,
+    "tag_properties": {
+      "shared": {
+        "color": "#000003"
+      },
+      "tag3": {
+        "color": "#ff0000"
+      }
+    },
+    "tags": [
+      "*-3",
+      "extra-3"
+    ],
+    "ui": {},
+    "ui_custom_fields_from": "config"
+  },
+  "project/project over layer": {
+    "agent_anomaly": {
+      "loop_factor": 4.0,
+      "loop_runs": 11,
+      "ticket_jobs": 7
+    },
+    "agent_context_enabled": false,
+    "agent_context_extension": ".context-3",
+    "agent_disk_gate": {
+      "clean_below_gb": 1,
+      "idle_hours": 7,
+      "min_free_gb": 61
+    },
+    "agent_hosts": {
+      "host1": {
+        "max_jobs": 1,
+        "ssh": "ssh1",
+        "t3_environment": "env1"
+      }
+    },
+    "agent_instructions": "Be brief 3",
+    "agent_job_history": {
+      "keep_days": 15,
+      "max_mb": 101
+    },
+    "agent_logs_dir": "logs3",
+    "agent_memory_gate": {
+      "max_load_per_core": 5,
+      "max_swap_percent": 86,
+      "settle_seconds": 121,
+      "warn_min_free_percent": 31
+    },
+    "agent_merge": {
+      "checks": [
+        "npm test 3"
+      ],
+      "push": true
+    },
+    "agent_model_prices": {
+      "opus1": {
+        "input": 1.0,
+        "output": 2.0
+      },
+      "shared": {
+        "input": 1.0,
+        "output": 1.0
+      }
+    },
+    "agent_models": {
+      "big1": "model-id1",
+      "shared": {
+        "claude": "opus1"
+      }
+    },
+    "agent_planner": {
+      "claude1": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "5h"
+      },
+      "shared": {
+        "eligible": "",
+        "reserve": 5.0,
+        "start": {},
+        "window": "1h"
+      }
+    },
+    "agent_profiles": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "fix3": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model3",
+        "runner": "codex"
+      }
+    },
+    "agent_profiles_written": {
+      "fix1": {
+        "runner": "claude"
+      },
+      "fix3": {
+        "runner": "claude"
+      },
+      "shared": {
+        "model": "model3",
+        "runner": "codex"
+      }
+    },
+    "agent_provider_gate": {
+      "max_parallel_jobs": 4,
+      "max_used_percent": 91,
+      "reserve_window_hours": 1
+    },
+    "agent_provider_health": {
+      "failures": 4,
+      "hold": 61,
+      "window": 31
+    },
+    "agent_providers": {
+      "open.code1": {
+        "account_env": "HOME1"
+      },
+      "shared": {
+        "account_env": "SHARED1"
+      }
+    },
+    "agent_stall": {
+      "minutes": 31,
+      "running": 3
+    },
+    "agent_worktree": {
+      "branch_prefix": "agent/-3",
+      "cleanup_delete_branches": true,
+      "cleanup_ignored_files": false,
+      "cleanup_on_cancel": true,
+      "cleanup_on_done": true,
+      "cleanup_on_failure": true,
+      "enabled": true
+    },
+    "attachments_dir": "@attachments-3",
+    "attachments_max_upload_mb": 13,
+    "auto_assign_on_status": false,
+    "auto_branch_infer_priority": false,
+    "auto_branch_infer_status": false,
+    "auto_branch_infer_type": false,
+    "auto_codeowners_assign": false,
+    "auto_identity": false,
+    "auto_identity_git": false,
+    "auto_link_mentions": false,
+    "auto_populate_members": false,
+    "auto_reciprocal_relationships": false,
+    "auto_set_reporter": false,
+    "auto_tags_from_path": false,
+    "branch_priority_aliases": {
+      "hot3": "High"
+    },
+    "branch_status_aliases": {
+      "wip3": "InProgress"
+    },
+    "branch_type_aliases": {
+      "feat3": "Feature"
+    },
+    "custom_field_properties": {
+      "field1": {
+        "type": "number"
+      },
+      "field3": {
+        "type": "number"
+      },
+      "shared": {
+        "type": "text"
+      }
+    },
+    "custom_fields": [
+      "*-3",
+      "extra-3"
+    ],
+    "default_assignee": "assignee3",
+    "default_priority": "Medium-3",
+    "default_project": "-1",
+    "default_reporter": "reporter3",
+    "default_status": "Status3",
+    "default_tags": [
+      "tag3"
+    ],
+    "issue_done_states": [
+      "Done3"
+    ],
+    "issue_priorities": [
+      "Low-3",
+      "Medium-3",
+      "High-3",
+      "extra-3"
+    ],
+    "issue_states": [
+      "Todo-3",
+      "InProgress-3",
+      "NeedsReview-3",
+      "Done-3",
+      "extra-3"
+    ],
+    "issue_types": [
+      "Feature-3",
+      "Bug-3",
+      "Chore-3",
+      "Epic-3",
+      "extra-3"
+    ],
+    "members": [
+      "member3"
+    ],
+    "remotes": {
+      "remote1": {
+        "provider": "github",
+        "repo": "o/r1"
+      },
+      "remote3": {
+        "provider": "github",
+        "repo": "o/r3"
+      },
+      "shared": {
+        "project": "P3",
+        "provider": "jira"
+      }
+    },
+    "review_reviewers": [
+      "reviewer3"
+    ],
+    "scan_enable_mentions": false,
+    "scan_enable_ticket_words": false,
+    "scan_signal_words": [
+      "TODO-3",
+      "FIXME-3",
+      "HACK-3",
+      "BUG-3",
+      "NOTE-3",
+      "extra-3"
+    ],
+    "scan_strip_attributes": false,
+    "scan_ticket_patterns": [
+      "PAT-\\d+3"
+    ],
+    "server_port": 8081,
+    "server_public_url": "https://lotar1.example",
+    "sprint_defaults": {},
+    "sprint_notifications": {
+      "enabled": false
+    },
+    "strict_members": true,
+    "sync_reports_dir": "reports3",
+    "sync_write_reports": false,
+    "tag_properties": {
+      "shared": {
+        "color": "#000003"
+      },
+      "tag1": {
+        "color": "#ff0000"
+      },
+      "tag3": {
+        "color": "#ff0000"
+      }
+    },
+    "tags": [
+      "*-3",
+      "extra-3"
+    ],
+    "ui": {
+      "icon": "icon.png1",
+      "logo": "logo.png1",
+      "logo_dark": "logo-dark.png1",
+      "name": "Name1",
+      "theme": "dark1",
+      "theme_file": "theme.css1"
+    },
+    "ui_custom_fields_from": "config"
+  }
+}

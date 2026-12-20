@@ -1,11 +1,11 @@
 title: 'Refactor 9d: agent_hosts and provider_usage compiled only with feature machine; host notes as a config template'
-status: Blocked
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-20T12:51:11.889964+00:00
-modified: 2026-12-20T13:49:42.344995+00:00
+modified: 2026-12-20T14:55:09.612842+00:00
 relationships:
   depends_on:
   - DEV-1512
@@ -16,7 +16,83 @@ relationships:
   - DEV-1174
   - DEV-1498
   - DEV-1516
+  - DEV-1506
   parent: DEV-1489
+comments:
+- date: 2026-12-20T14:54:03.205058+00:00
+  author: claude
+  text: |-
+    Gating done; the host note waits for the owner's choice.
+
+    - Without `machine`: no `agent_hosts`, `provider_usage` or `budget_planner`. The provider gate stays, with `max_parallel_jobs` and health holds. Usage holds moved to `provider_gate/usage.rs` (machine only).
+    - Moved: host placement to `agent_job_service/host_placement.rs`. `t3/` split into `local.rs` (`LocalT3`, `CLI_TIMEOUT`), `host.rs` and `host_threads.rs` (both machine only). `t3_limit` to `agent_env.rs`. `provider_usage::Source` to `provider_registry::UsageSource`.
+    - Tests that need hosts or usage readings are `#[cfg(feature = "machine")]`.
+    - Docs: `crates/lotar-agent/Cargo.toml` feature comment, `docs/help/agent.md` (usage holds, budget planner, agent hosts, launch gates).
+    - Left as it is: lotar-lib still reads machine modules directly. It builds lotar-agent with default features, so it compiles. Gating it belongs to DEV-1214's capabilities, which is Blocked.
+    - Overlap: main hasn't moved since the base `8481fc583`. DEV-1516 (InProgress, uncommitted) renames `t3/` into crate `lotar-agent-t3`, and this commit splits `t3/` files, so whichever lands second redoes its moves. DEV-1506 (Blocked, 1 commit) touches the same placement, hosted and queue files.
+  report:
+    commits:
+    - hash: 8b0686f40
+      what: agent_hosts, provider_usage and budget_planner compiled only with feature machine
+    checks:
+    - command: cargo clippy -p lotar-agent --all-targets --no-default-features -- -D warnings
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets (default, t3 only, machine only) -- -D warnings
+      result: passed
+    - command: cargo clippy --workspace --all-targets -- -D warnings
+      result: passed
+    - command: cargo nextest run -p lotar-agent --no-default-features
+      result: passed
+      reason: 513 tests
+    - command: cargo nextest run -p lotar-agent --no-default-features --features t3
+      result: passed
+      reason: 549 tests
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 784 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 9 smoke files, 76 tests
+    next: owner picks how the host note's secrets sentence becomes config (question below); then @fix makes that change
+  job: job-20261220T143306.831Z-1
+- date: 2026-12-20T14:54:13.053728+00:00
+  author: claude
+  text: |-
+    Every agent host's prompt says it "holds no secrets, credentials or opgate": that is your setup. How should this text move into config? You add your text in ~/.lotar yourself, since agents may not edit it.
+
+    Options:
+    - note: The built-in note keeps the general parts (tickets, check lock); a new agent.hosts.<name>.note adds your line (recommended)
+    - template: The whole host note becomes a per-host template with {host}; its default drops that sentence
+    - drop: Drop the sentence, no config
+    - keep: Leave it in code; close this ticket
+  question:
+    options:
+    - key: note
+      label: The built-in note keeps the general parts (tickets, check lock); a new agent.hosts.<name>.note adds your line
+      set:
+        status: Todo
+        assignee: '@fix'
+    - key: template
+      label: The whole host note becomes a per-host template with {host}; its default drops that sentence
+      set:
+        status: Todo
+        assignee: '@fix'
+    - key: drop
+      label: Drop the sentence, no config
+      set:
+        status: Todo
+        assignee: '@fix'
+    - key: keep
+      label: Leave it in code; close this ticket
+      set:
+        status: Done
+    recommended: note
+  job: job-20261220T143306.831Z-1
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04a414fbee3b58df33c43fd298105dfb415f07c1e43ed113650acc5a5de4381a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759fa2e72c975d50d187bf2a7139987197ac9b34379f97e56abf04d3dce56955
 description: |-
   The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1512 so each step stays reviewable, as DEV-1512 was split from DEV-1498.
 
@@ -35,7 +111,7 @@ tags:
 - backend
 - agent
 - spare
-- waits
+- triaged
 history:
 - at: 2026-12-20T12:51:12.883822+00:00
   actor: claude
@@ -47,3 +123,67 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1516"]}'
+- at: 2026-12-20T14:33:14.805541+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T14:33:15.727115+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04a414fbee3b58df33c43fd298105dfb415f07c1e43ed113650acc5a5de4381a
+- at: 2026-12-20T14:54:03.415363+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1506"]}'
+- at: 2026-12-20T14:54:13.298340+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, waits
+    new: backend, agent, spare
+- at: 2026-12-20T14:54:30.949035+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-20T14:54:31.386073+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, triage-start
+- at: 2026-12-20T14:54:31.604735+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: backend, agent, spare, triage-start
+    new: backend, agent, spare
+- at: 2026-12-20T14:54:39.864106+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, triaged
+- at: 2026-12-20T14:54:40.250023+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759fa2e72c975d50d187bf2a7139987197ac9b34379f97e56abf04d3dce56955
+- at: 2026-12-20T14:55:09.612842+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+fix_provider: claude

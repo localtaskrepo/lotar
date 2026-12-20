@@ -16,6 +16,7 @@ use super::check_watch::{Limits, Watch};
 use super::{
     JOB_REGISTRY, git_command, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse, should_stop_job, update_job,
 };
+use crate::config::AgentConfigExt;
 use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
 use crate::services::check_gate::{CheckHold, ForJob};
 use crate::trust::{TrustService, TrustState};
@@ -87,7 +88,7 @@ fn hand_off(why: impl Into<String>) -> Stop {
 /// Merge `ticket_id`'s branch as the merge agent would, for a merge job of
 /// a repository with `agent.merge`.
 pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &ResolvedConfig, settings: &AgentMergeConfig) -> Outcome {
-    let branch = super::build_worktree_branch(&config.agent_worktree.branch_prefix, &super::sanitize_worktree_token(ticket_id));
+    let branch = super::build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &super::sanitize_worktree_token(ticket_id));
     let Some(repo_root) = resolve_repo_root(tasks_dir) else {
         return Outcome::HandOff(Summary {
             text: "lotar's merge needs the merge agent: no git repository found.".to_string(),
@@ -146,7 +147,7 @@ pub(super) fn after_fast_forward(
     let Some(repo_root) = resolve_repo_root(tasks_dir) else {
         return Ok("Fast-forwarded the main checkout; no git repository found for lotar's steps after landing".to_string());
     };
-    let branch = super::build_worktree_branch(&config.agent_worktree.branch_prefix, &super::sanitize_worktree_token(ticket_id));
+    let branch = super::build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &super::sanitize_worktree_token(ticket_id));
     let mut merge = Merge {
         job_id,
         tasks_dir,

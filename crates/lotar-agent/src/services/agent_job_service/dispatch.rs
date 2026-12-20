@@ -1,6 +1,7 @@
 //! Starts pending jobs from the queue and tracks the merge slot.
 
 use super::*;
+use crate::config::AgentConfigExt;
 
 /// Start the waiting jobs that have a free slot, in queue order.
 pub(super) fn process_pending_queue() {
@@ -44,9 +45,12 @@ pub(super) fn process_pending_queue() {
                     .and_then(|state| pending.current_profile(state.request.as_ref()?, state.queue_entry.as_ref(), &mut configs))
                     .unwrap_or_else(|| (pending.config.clone(), pending.profile.clone(), pending.runner_kind));
                 let (config, mut profile, runner_kind) = current;
-                if let Some(selection) =
-                    runner_backend_named(&profile.runner).default_model(&pending.tasks_dir, &profile, &pauses, config.agent_provider_gate.max_parallel_jobs > 0)
-                {
+                if let Some(selection) = runner_backend_named(&profile.runner).default_model(
+                    &pending.tasks_dir,
+                    &profile,
+                    &pauses,
+                    config.agent().agent_provider_gate.max_parallel_jobs > 0,
+                ) {
                     selection.apply(&mut profile);
                 }
                 let providers = ProviderRegistry::of(&config);

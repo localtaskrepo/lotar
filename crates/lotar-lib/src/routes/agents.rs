@@ -1,4 +1,5 @@
 use super::*;
+use crate::config::AgentConfigExt;
 
 pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("GET", "/api/agents/profiles", |req: &HttpRequest| {
@@ -22,6 +23,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         // In config order: the assignee picker groups and lists them as
         // written (DEV-768).
         let profiles: Vec<crate::api_types::AgentProfileInfo> = config
+            .agent()
             .agent_profiles
             .iter()
             .map(|(name, profile)| {

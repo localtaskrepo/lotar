@@ -1,3 +1,4 @@
+use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::storage::task::Task;
 use crate::types::{Priority, TaskStatus, TaskType};
@@ -180,7 +181,7 @@ impl<'a> CliValidator<'a> {
             if username.is_empty() || !is_valid_username(username) {
                 return Err("Invalid username format. Usernames can only contain letters, numbers, underscore, dash, and period.".to_string());
             }
-            if self.config.agent_profiles_written.get(username).is_some_and(|profile| profile.is_abstract) {
+            if self.config.agent().agent_profiles_written.get(username).is_some_and(|profile| profile.is_abstract) {
                 return Err(format!("'@{username}' is an abstract agent profile: assign a profile that extends it"));
             }
             // Normalize: strip @ for non-directive / non-agent values.

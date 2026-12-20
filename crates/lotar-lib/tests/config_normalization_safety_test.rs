@@ -1,3 +1,4 @@
+use lotar::config::AgentConfigExt;
 use lotar::config::{
     manager::ConfigManager,
     normalization::{parse_global_from_yaml_str, parse_project_from_yaml_str, to_canonical_global_yaml, to_canonical_project_yaml},
@@ -85,11 +86,11 @@ fn canonical_values_win_over_flat_values_in_either_order() {
         assert_eq!(cfg.default_assignee.as_deref(), Some("bob"));
         assert_eq!(cfg.server_port, 8124);
         assert!(cfg.scan_enable_mentions);
-        assert_eq!(cfg.agent_logs_dir.as_deref(), Some("new"));
+        assert_eq!(cfg.agent().agent_logs_dir.as_deref(), Some("new"));
         let cfg = parse_project_from_yaml_str("DEV", &yaml).unwrap();
         assert_eq!(cfg.default_assignee.as_deref(), Some("bob"));
         assert_eq!(cfg.scan_enable_mentions, Some(true));
-        assert_eq!(cfg.agent_logs_dir.as_deref(), Some("new"));
+        assert_eq!(cfg.agent().agent_logs_dir.as_deref(), Some("new"));
     }
 }
 
@@ -168,8 +169,8 @@ fn empty_project_overrides_roundtrip_without_becoming_inheritance() {
 fn literal_dotted_profile_names_and_environment_keys_roundtrip() {
     let yaml = "agents:\n  example.worker:\n    runner: codex\n    env: {FAKE.KEY: harmless-test-value}\nbranch_type_aliases: {fix.bug: Bug}\nauth_profiles:\n  example.profile: {provider: github, method: token}\n";
     let cfg = parse_global_from_yaml_str(yaml).unwrap();
-    assert!(cfg.agents.contains_key("example.worker"));
-    assert_eq!(cfg.agents["example.worker"].to_detail().env["FAKE.KEY"], "harmless-test-value");
+    assert!(cfg.agent().agents.contains_key("example.worker"));
+    assert_eq!(cfg.agent().agents["example.worker"].to_detail().env["FAKE.KEY"], "harmless-test-value");
     assert!(cfg.branch_type_aliases.contains_key("fix.bug"));
     let reloaded = parse_global_from_yaml_str(&to_canonical_global_yaml(&cfg)).unwrap();
     assert_eq!(serde_json::to_value(cfg).unwrap(), serde_json::to_value(reloaded).unwrap());
@@ -202,11 +203,11 @@ fn dotted_and_nested_siblings_are_merged_without_order_dependent_loss() {
 /// DEV-693: `agent.job_history` is read, defaults to 14 days and 100 MiB, and survives a canonical rewrite.
 #[test]
 fn agent_job_history_round_trips() {
-    assert_eq!(parse_global_from_yaml_str("default.project: DEV\n").unwrap().agent_job_history.keep_days, 14);
+    assert_eq!(parse_global_from_yaml_str("default.project: DEV\n").unwrap().agent().agent_job_history.keep_days, 14);
     let cfg = parse_global_from_yaml_str("agent:\n  job_history:\n    keep_days: 30\n").unwrap();
-    assert_eq!((cfg.agent_job_history.keep_days, cfg.agent_job_history.max_mb), (30, 100));
+    assert_eq!((cfg.agent().agent_job_history.keep_days, cfg.agent().agent_job_history.max_mb), (30, 100));
     let again = parse_global_from_yaml_str(&to_canonical_global_yaml(&cfg)).unwrap();
-    assert_eq!(again.agent_job_history, cfg.agent_job_history);
+    assert_eq!(again.agent().agent_job_history, cfg.agent().agent_job_history);
 }
 
 #[test]
@@ -219,13 +220,13 @@ fn agent_model_prices_merge_by_model_and_round_trip() {
     lotar::config::resolution::merge_global_config(&mut base, override_config);
     let flat = parse_global_from_yaml_str("agent_model_prices:\n  gpt-6.2-sol: {input: 2, cache_read: 0.1, output: 10}\n").unwrap();
     lotar::config::resolution::merge_global_config(&mut base, flat);
-    assert_eq!(base.agent_model_prices["opus"].cost(1_000_000, 1_000_000, 1_000_000, 1_000_000), Some(16.1));
-    assert_eq!(base.agent_model_prices["other"].input, Some(10.0));
+    assert_eq!(base.agent().agent_model_prices["opus"].cost(1_000_000, 1_000_000, 1_000_000, 1_000_000), Some(16.1));
+    assert_eq!(base.agent().agent_model_prices["other"].input, Some(10.0));
     // The nearer entry, without cache_write, replaces the older one: those jobs go unpriced.
-    assert_eq!(base.agent_model_prices["gpt-6.2-sol"].cache_write, None);
-    assert_eq!(base.agent_model_prices["gpt-6.2-sol"].cost(1, 1, 1, 1), None);
+    assert_eq!(base.agent().agent_model_prices["gpt-6.2-sol"].cache_write, None);
+    assert_eq!(base.agent().agent_model_prices["gpt-6.2-sol"].cost(1, 1, 1, 1), None);
     let again = parse_global_from_yaml_str(&to_canonical_global_yaml(&base)).unwrap();
-    assert_eq!(again.agent_model_prices, base.agent_model_prices);
+    assert_eq!(again.agent().agent_model_prices, base.agent().agent_model_prices);
 }
 
 /// DEV-1368: `agent.models` names merge by name, keep dotted names, and
@@ -240,12 +241,12 @@ fn agent_models_merge_by_name_round_trip_and_resolve_per_runner() {
     .unwrap();
     let override_config = parse_global_from_yaml_str("agent.models:\n  sol: gpt-6.3-sol\n").unwrap();
     lotar::config::resolution::merge_global_config(&mut base, override_config);
-    assert_eq!(base.agent_models["sol"], AgentModelName::Id("gpt-6.3-sol".to_string()));
-    assert!(base.agent_models.contains_key("pro-3.5"), "a dotted name stays one name");
+    assert_eq!(base.agent().agent_models["sol"], AgentModelName::Id("gpt-6.3-sol".to_string()));
+    assert!(base.agent().agent_models.contains_key("pro-3.5"), "a dotted name stays one name");
     let again = parse_global_from_yaml_str(&to_canonical_global_yaml(&base)).unwrap();
-    assert_eq!(again.agent_models, base.agent_models);
+    assert_eq!(again.agent().agent_models, base.agent().agent_models);
 
-    let models = &base.agent_models;
+    let models = &base.agent().agent_models;
     let no_env = |_: &str| None;
     assert_eq!(resolve_model_with(models, "opus", "claude", no_env).id, "claude-opus-5-5");
     assert_eq!(resolve_model_with(models, "opus", "t3", no_env).id, "claude-opus-5-5[1m]");

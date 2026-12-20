@@ -91,87 +91,6 @@ attachments:
 sync:
   reports_dir: '@reports-1'
   write_reports: false
-agent:
-  context_extension: .context-1
-  logs_dir: logs1
-  context_enabled: false
-  instructions: Be brief 1
-  worktree:
-    enabled: true
-    branch_prefix: agent/-1
-    cleanup_on_done: true
-    cleanup_on_failure: true
-    cleanup_on_cancel: true
-    cleanup_delete_branches: true
-    cleanup_ignored_files: false
-  merge:
-    checks:
-    - npm test 1
-    push: true
-  memory_gate:
-    max_swap_percent: 86
-    warn_min_free_percent: 31
-    max_load_per_core: 5
-    settle_seconds: 121
-  disk_gate:
-    min_free_gb: 61
-    idle_hours: 7
-    clean_below_gb: 1
-  stall:
-    running: 3
-    minutes: 31
-  provider_gate:
-    max_parallel_jobs: 4
-    max_used_percent: 91
-    reserve_window_hours: 1
-  provider_health:
-    failures: 4
-    window: 31
-    hold: 61
-  anomaly:
-    loop_runs: 11
-    loop_factor: 4.0
-    ticket_jobs: 7
-  planner:
-    claude1:
-      eligible: ''
-      start: {}
-      reserve: 5.0
-      window: 5h
-    shared:
-      eligible: ''
-      start: {}
-      reserve: 5.0
-      window: 1h
-  job_history:
-    keep_days: 15
-    max_mb: 101
-  model_prices:
-    opus1:
-      input: 1.0
-      output: 2.0
-    shared:
-      input: 1.0
-      output: 1.0
-  providers:
-    open.code1:
-      account_env: HOME1
-    shared:
-      account_env: SHARED1
-  models:
-    big1: model-id1
-    shared:
-      claude: opus1
-  hosts:
-    host1:
-      ssh: ssh1
-      t3_environment: env1
-      max_jobs: 1
-agents:
-  fix1: claude
-  shared:
-    model: model1
-    runner: codex
 sprints:
   notifications:
     enabled: false
@@ -293,87 +212,6 @@ attachments:
 sync:
   reports_dir: '@reports-2'
   write_reports: false
-agent:
-  context_extension: .context-2
-  logs_dir: logs2
-  context_enabled: false
-  instructions: Be brief 2
-  worktree:
-    enabled: true
-    branch_prefix: agent/-2
-    cleanup_on_done: true
-    cleanup_on_failure: true
-    cleanup_on_cancel: true
-    cleanup_delete_branches: true
-    cleanup_ignored_files: false
-  merge:
-    checks:
-    - npm test 2
-    push: true
-  memory_gate:
-    max_swap_percent: 87
-    warn_min_free_percent: 32
-    max_load_per_core: 6
-    settle_seconds: 122
-  disk_gate:
-    min_free_gb: 62
-    idle_hours: 8
-    clean_below_gb: 2
-  stall:
-    running: 4
-    minutes: 32
-  provider_gate:
-    max_parallel_jobs: 5
-    max_used_percent: 92
-    reserve_window_hours: 2
-  provider_health:
-    failures: 5
-    window: 32
-    hold: 62
-  anomaly:
-    loop_runs: 12
-    loop_factor: 5.0
-    ticket_jobs: 8
-  planner:
-    claude2:
-      eligible: ''
-      start: {}
-      reserve: 5.0
-      window: 5h
-    shared:
-      eligible: ''
-      start: {}
-      reserve: 5.0
-      window: 2h
-  job_history:
-    keep_days: 16
-    max_mb: 102
-  model_prices:
-    opus2:
-      input: 2.0
-      output: 2.0
-    shared:
-      input: 1.0
-      output: 2.0
-  providers:
-    open.code2:
-      account_env: HOME2
-    shared:
-      account_env: SHARED2
-  models:
-    big2: model-id2
-    shared:
-      claude: opus2
-  hosts:
-    host2:
-      ssh: ssh2
-      t3_environment: env2
-      max_jobs: 1
-agents:
-  fix2: claude
-  shared:
-    model: model2
-    runner: codex
 sprints:
   notifications:
     enabled: false
@@ -524,28 +362,6 @@ attachments:
 sync:
   reports_dir: reports3
   write_reports: false
-agent:
-  context_extension: .context-3
-  logs_dir: logs3
-  context_enabled: false
-  instructions: Be brief 3
-  worktree:
-    enabled: true
-    branch_prefix: agent/-3
-    cleanup_on_done: true
-    cleanup_on_failure: true
-    cleanup_on_cancel: true
-    cleanup_delete_branches: true
-    cleanup_ignored_files: false
-  merge:
-    checks:
-    - npm test 3
-    push: true
-agents:
-  fix3: claude
-  shared:
-    model: model3
-    runner: codex
 branch:
   type_aliases:
     Feat3: Feature
@@ -588,34 +404,8 @@ project:
 auto:
   populate_members: true
   identity: false
-agent:
-  worktree:
-    dir: trees
 
 ## global labels: defaults
-agent.anomaly: default
-agent.context-enabled: default
-agent.context-extension: default
-agent.disk_gate: default
-agent.instructions: default
-agent.job_history: default
-agent.memory_gate: default
-agent.planner: default
-agent.provider_gate: default
-agent.provider_health: default
-agent.stall: default
-agent.worktree.branch_prefix: default
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: default
-agent.worktree.cleanup_ignored_files: default
-agent.worktree.cleanup_on_cancel: default
-agent.worktree.cleanup_on_done: default
-agent.worktree.cleanup_on_failure: default
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: default
-agent.worktree.enabled: default
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: default
 attachments.dir: default
 attachments.max_upload_mb: default
 auto.assign-on-status: default
@@ -666,33 +456,6 @@ sync.write_reports: default
 ui.custom-fields-from: default
 
 ## global labels: global file, keys unread
-agent.anomaly: global
-agent.context-enabled: global
-agent.context-extension: global
-agent.disk_gate: global
-agent.instructions: global
-agent.job_history: global
-agent.memory_gate: global
-agent.models.big1: global
-agent.models.shared: global
-agent.planner: global
-agent.provider_gate: global
-agent.provider_health: global
-agent.stall: global
-agent.worktree.branch_prefix: global
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: global
-agent.worktree.cleanup_ignored_files: global
-agent.worktree.cleanup_on_cancel: global
-agent.worktree.cleanup_on_done: global
-agent.worktree.cleanup_on_failure: global
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: default
-agent.worktree.enabled: global
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: default
-agents.fix1: global
-agents.shared: global
 attachments.dir: global
 attachments.max_upload_mb: global
 auto.assign-on-status: global
@@ -743,33 +506,6 @@ sync.write_reports: global
 ui.custom-fields-from: global
 
 ## global labels: global file sets every key
-agent.anomaly: global
-agent.context-enabled: global
-agent.context-extension: global
-agent.disk_gate: global
-agent.instructions: global
-agent.job_history: global
-agent.memory_gate: global
-agent.models.big1: global
-agent.models.shared: global
-agent.planner: global
-agent.provider_gate: global
-agent.provider_health: global
-agent.stall: global
-agent.worktree.branch_prefix: global
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: global
-agent.worktree.cleanup_ignored_files: global
-agent.worktree.cleanup_on_cancel: global
-agent.worktree.cleanup_on_done: global
-agent.worktree.cleanup_on_failure: global
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: default
-agent.worktree.enabled: global
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: default
-agents.fix1: global
-agents.shared: global
 attachments.dir: global
 attachments.max_upload_mb: global
 auto.assign-on-status: global
@@ -820,29 +556,6 @@ sync.write_reports: global
 ui.custom-fields-from: global
 
 ## global labels: global file sets every key to its default
-agent.anomaly: global
-agent.context-enabled: default
-agent.context-extension: default
-agent.disk_gate: global
-agent.instructions: default
-agent.job_history: global
-agent.memory_gate: global
-agent.planner: global
-agent.provider_gate: global
-agent.provider_health: global
-agent.stall: global
-agent.worktree.branch_prefix: default
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: default
-agent.worktree.cleanup_ignored_files: default
-agent.worktree.cleanup_on_cancel: default
-agent.worktree.cleanup_on_done: default
-agent.worktree.cleanup_on_failure: default
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: default
-agent.worktree.enabled: default
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: default
 attachments.dir: default
 attachments.max_upload_mb: default
 auto.assign-on-status: default
@@ -893,35 +606,6 @@ sync.write_reports: default
 ui.custom-fields-from: default
 
 ## global labels: home sets half the keys over global
-agent.anomaly: home
-agent.context-enabled: home
-agent.context-extension: default
-agent.disk_gate: home
-agent.instructions: default
-agent.job_history: home
-agent.memory_gate: global
-agent.models.big1: global
-agent.models.big2: home
-agent.models.shared: home
-agent.planner: global
-agent.provider_gate: home
-agent.provider_health: global
-agent.stall: global
-agent.worktree.branch_prefix: home
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: global
-agent.worktree.cleanup_ignored_files: home
-agent.worktree.cleanup_on_cancel: home
-agent.worktree.cleanup_on_done: home
-agent.worktree.cleanup_on_failure: global
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: home
-agent.worktree.enabled: global
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: home
-agents.fix1: global
-agents.fix2: home
-agents.shared: home
 attachments.dir: home
 attachments.max_upload_mb: default
 auto.assign-on-status: home
@@ -972,37 +656,6 @@ sync.write_reports: global
 ui.custom-fields-from: home
 
 ## global labels: served folder, global sets half the keys
-agent.anomaly: global
-agent.context-enabled: global
-agent.context-extension: global
-agent.disk_gate: global
-agent.instructions: global
-agent.job_history: global
-agent.memory_gate: instance
-agent.models.big1: global
-agent.models.big2: home
-agent.models.big3: instance
-agent.models.shared: global
-agent.planner: instance
-agent.provider_gate: global
-agent.provider_health: instance
-agent.stall: instance
-agent.worktree.branch_prefix: global
-agent.worktree.build_root: home
-agent.worktree.cleanup_delete_branches: global
-agent.worktree.cleanup_ignored_files: global
-agent.worktree.cleanup_on_cancel: global
-agent.worktree.cleanup_on_done: global
-agent.worktree.cleanup_on_failure: global
-agent.worktree.cleanup_paths: home
-agent.worktree.dir: home
-agent.worktree.enabled: global
-agent.worktree.max_parallel_jobs: home
-agent.worktree.waiting_run: home
-agents.fix1: global
-agents.fix2: home
-agents.fix3: instance
-agents.shared: global
 attachments.dir: global
 attachments.max_upload_mb: global
 auto.assign-on-status: global
@@ -1053,35 +706,6 @@ sync.write_reports: global
 ui.custom-fields-from: global
 
 ## global labels: served folder, instance sets half the keys
-agent.anomaly: instance
-agent.context-enabled: instance
-agent.context-extension: instance
-agent.disk_gate: instance
-agent.instructions: instance
-agent.job_history: instance
-agent.memory_gate: home
-agent.models.big2: home
-agent.models.big3: instance
-agent.models.shared: instance
-agent.planner: home
-agent.provider_gate: instance
-agent.provider_health: home
-agent.stall: home
-agent.worktree.branch_prefix: instance
-agent.worktree.build_root: home
-agent.worktree.cleanup_delete_branches: instance
-agent.worktree.cleanup_ignored_files: instance
-agent.worktree.cleanup_on_cancel: instance
-agent.worktree.cleanup_on_done: instance
-agent.worktree.cleanup_on_failure: instance
-agent.worktree.cleanup_paths: home
-agent.worktree.dir: home
-agent.worktree.enabled: instance
-agent.worktree.max_parallel_jobs: home
-agent.worktree.waiting_run: home
-agents.fix2: home
-agents.fix3: instance
-agents.shared: instance
 attachments.dir: instance
 attachments.max_upload_mb: instance
 auto.assign-on-status: instance
@@ -1132,35 +756,6 @@ sync.write_reports: instance
 ui.custom-fields-from: instance
 
 ## global labels: env over global
-agent.anomaly: global
-agent.context-enabled: env
-agent.context-extension: env
-agent.disk_gate: global
-agent.instructions: default
-agent.job_history: global
-agent.memory_gate: global
-agent.models.big1: global
-agent.models.big4: default
-agent.models.shared: global
-agent.planner: global
-agent.provider_gate: global
-agent.provider_health: global
-agent.stall: global
-agent.worktree.branch_prefix: default
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: global
-agent.worktree.cleanup_ignored_files: global
-agent.worktree.cleanup_on_cancel: global
-agent.worktree.cleanup_on_done: global
-agent.worktree.cleanup_on_failure: global
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: default
-agent.worktree.enabled: global
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: default
-agents.fix1: global
-agents.fix4: default
-agents.shared: global
 attachments.dir: env
 attachments.max_upload_mb: env
 auto.assign-on-status: env
@@ -1211,33 +806,6 @@ sync.write_reports: env
 ui.custom-fields-from: default
 
 ## project labels: no project file
-agent.anomaly: global
-agent.context-enabled: global
-agent.context-extension: global
-agent.disk_gate: global
-agent.instructions: global
-agent.job_history: global
-agent.memory_gate: global
-agent.models.big1: global
-agent.models.shared: global
-agent.planner: global
-agent.provider_gate: global
-agent.provider_health: global
-agent.stall: global
-agent.worktree.branch_prefix: global
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: global
-agent.worktree.cleanup_ignored_files: global
-agent.worktree.cleanup_on_cancel: global
-agent.worktree.cleanup_on_done: global
-agent.worktree.cleanup_on_failure: global
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: default
-agent.worktree.enabled: global
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: default
-agents.fix1: global
-agents.shared: global
 attachments.dir: global
 attachments.max_upload_mb: global
 auto.assign-on-status: global
@@ -1288,33 +856,6 @@ sync.write_reports: global
 ui.custom-fields-from: global
 
 ## project labels: empty project over global
-agent.anomaly: global
-agent.context-enabled: global
-agent.context-extension: global
-agent.disk_gate: global
-agent.instructions: global
-agent.job_history: global
-agent.memory_gate: global
-agent.models.big1: global
-agent.models.shared: global
-agent.planner: global
-agent.provider_gate: global
-agent.provider_health: global
-agent.stall: global
-agent.worktree.branch_prefix: global
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: global
-agent.worktree.cleanup_ignored_files: global
-agent.worktree.cleanup_on_cancel: global
-agent.worktree.cleanup_on_done: global
-agent.worktree.cleanup_on_failure: global
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: default
-agent.worktree.enabled: global
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: default
-agents.fix1: global
-agents.shared: global
 attachments.dir: global
 attachments.max_upload_mb: global
 auto.assign-on-status: global
@@ -1365,34 +906,6 @@ sync.write_reports: global
 ui.custom-fields-from: global
 
 ## project labels: project sets every key over global
-agent.anomaly: global
-agent.context-enabled: project
-agent.context-extension: project
-agent.disk_gate: global
-agent.instructions: project
-agent.job_history: global
-agent.memory_gate: global
-agent.models.big1: global
-agent.models.shared: global
-agent.planner: global
-agent.provider_gate: global
-agent.provider_health: global
-agent.stall: global
-agent.worktree.branch_prefix: project
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: project
-agent.worktree.cleanup_ignored_files: project
-agent.worktree.cleanup_on_cancel: project
-agent.worktree.cleanup_on_done: project
-agent.worktree.cleanup_on_failure: project
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: default
-agent.worktree.enabled: project
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: default
-agents.fix1: global
-agents.fix3: project
-agents.shared: project
 attachments.dir: project
 attachments.max_upload_mb: project
 auto.assign-on-status: project
@@ -1443,31 +956,6 @@ sync.write_reports: project
 ui.custom-fields-from: project
 
 ## project labels: project sets every key over defaults
-agent.anomaly: default
-agent.context-enabled: project
-agent.context-extension: project
-agent.disk_gate: default
-agent.instructions: project
-agent.job_history: default
-agent.memory_gate: default
-agent.planner: default
-agent.provider_gate: default
-agent.provider_health: default
-agent.stall: default
-agent.worktree.branch_prefix: project
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: project
-agent.worktree.cleanup_ignored_files: project
-agent.worktree.cleanup_on_cancel: project
-agent.worktree.cleanup_on_done: project
-agent.worktree.cleanup_on_failure: project
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: default
-agent.worktree.enabled: project
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: default
-agents.fix3: project
-agents.shared: project
 attachments.dir: project
 attachments.max_upload_mb: project
 auto.assign-on-status: project
@@ -1518,33 +1006,6 @@ sync.write_reports: project
 ui.custom-fields-from: project
 
 ## project labels: project sets a worktree key, two auto keys and tags over global
-agent.anomaly: global
-agent.context-enabled: global
-agent.context-extension: global
-agent.disk_gate: global
-agent.instructions: global
-agent.job_history: global
-agent.memory_gate: global
-agent.models.big1: global
-agent.models.shared: global
-agent.planner: global
-agent.provider_gate: global
-agent.provider_health: global
-agent.stall: global
-agent.worktree.branch_prefix: global
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: global
-agent.worktree.cleanup_ignored_files: global
-agent.worktree.cleanup_on_cancel: global
-agent.worktree.cleanup_on_done: global
-agent.worktree.cleanup_on_failure: global
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: project
-agent.worktree.enabled: global
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: default
-agents.fix1: global
-agents.shared: global
 attachments.dir: global
 attachments.max_upload_mb: global
 auto.assign-on-status: global
@@ -1595,36 +1056,6 @@ sync.write_reports: global
 ui.custom-fields-from: global
 
 ## project labels: env over a project that sets every key
-agent.anomaly: global
-agent.context-enabled: env
-agent.context-extension: env
-agent.disk_gate: global
-agent.instructions: project
-agent.job_history: global
-agent.memory_gate: global
-agent.models.big1: global
-agent.models.big4: default
-agent.models.shared: global
-agent.planner: global
-agent.provider_gate: global
-agent.provider_health: global
-agent.stall: global
-agent.worktree.branch_prefix: project
-agent.worktree.build_root: default
-agent.worktree.cleanup_delete_branches: project
-agent.worktree.cleanup_ignored_files: project
-agent.worktree.cleanup_on_cancel: project
-agent.worktree.cleanup_on_done: project
-agent.worktree.cleanup_on_failure: project
-agent.worktree.cleanup_paths: default
-agent.worktree.dir: default
-agent.worktree.enabled: project
-agent.worktree.max_parallel_jobs: default
-agent.worktree.waiting_run: default
-agents.fix1: global
-agents.fix3: project
-agents.fix4: default
-agents.shared: project
 attachments.dir: env
 attachments.max_upload_mb: env
 auto.assign-on-status: env

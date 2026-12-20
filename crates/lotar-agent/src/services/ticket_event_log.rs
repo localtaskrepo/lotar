@@ -4,6 +4,7 @@
 //! comments in the ticket file. One JSON-lines file per ticket, `<logs dir>/ticket-<ID>.jsonl`; the
 //! task timeline shows its events next to the comments.
 
+use crate::config::AgentConfigExt;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_log_service::{effective_logs_dir, prepare_logs_dir, resolve_logs_dir};
 use crate::services::task_service::{CommentContext, TaskService};
@@ -34,7 +35,7 @@ fn log_path(tasks_dir: &Path, ticket_id: &str) -> LoTaRResult<Option<PathBuf>> {
         return Err(LoTaRError::ValidationError(format!("Invalid ticket id '{ticket_id}'")));
     }
     let project = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).ok();
-    let configured = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok().and_then(|config| config.agent_logs_dir);
+    let configured = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok().and_then(|config| config.agent().agent_logs_dir.clone());
     let Some(dir) = effective_logs_dir(tasks_dir, configured.as_deref()) else {
         return Ok(None);
     };

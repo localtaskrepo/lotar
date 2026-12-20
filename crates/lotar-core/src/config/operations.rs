@@ -93,36 +93,6 @@ pub(crate) fn parse_sync_remotes(value: &str) -> Result<BTreeMap<String, SyncRem
     serde_yaml_ng::from_str::<BTreeMap<String, SyncRemoteConfig>>(trimmed).map_err(|err| ConfigError::ParseError(format!("Invalid remotes value: {}", err)))
 }
 
-/// Agent profiles as a YAML/JSON mapping of name to profile (a runner name
-/// or a detailed profile). Names must work as `@name` assignees.
-pub(crate) fn parse_agent_profiles(value: &str) -> Result<indexmap::IndexMap<String, crate::config::types::AgentProfileConfig>, ConfigError> {
-    let trimmed = value.trim();
-    if trimmed.is_empty() {
-        return Ok(indexmap::IndexMap::new());
-    }
-    let profiles: indexmap::IndexMap<String, crate::config::types::AgentProfileConfig> =
-        serde_yaml_ng::from_str(trimmed).map_err(|err| ConfigError::ParseError(format!("Invalid agents value: {}", err)))?;
-    for (name, profile) in &profiles {
-        let valid_name = !name.is_empty() && name.len() <= 64 && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
-        if !valid_name {
-            return Err(ConfigError::ParseError(format!("Invalid agent name '{name}': use letters, digits, '-', '_' or '.'")));
-        }
-        let runner = profile.to_detail().runner;
-        // No runner: one from extends may give it; resolved validation names
-        // `agents.<name>` when none does (DEV-1369).
-        if runner.is_empty() {
-            continue;
-        }
-        if runner.parse::<crate::config::types::AgentRunnerKind>().is_err() {
-            return Err(ConfigError::ParseError(format!(
-                "Agent '{name}' has unsupported runner '{runner}'. Expected {}",
-                crate::config::types::AgentRunnerKind::NAMES.join(", ")
-            )));
-        }
-    }
-    Ok(profiles)
-}
-
 pub(crate) fn parse_bool_flag(value: &str, field: &str) -> Result<bool, ConfigError> {
     let normalized = value.trim().to_lowercase();
     match normalized.as_str() {
@@ -135,19 +105,6 @@ pub(crate) fn parse_bool_flag(value: &str, field: &str) -> Result<bool, ConfigEr
 pub(crate) fn parse_optional_bool_flag(value: &str, field: &str) -> Result<Option<bool>, ConfigError> {
     let trimmed = value.trim();
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("inherit") { Ok(None) } else { parse_bool_flag(trimmed, field).map(Some) }
-}
-
-/// Agent job limit (DEV-153): a whole number; 0 pauses new jobs, empty (or
-/// `inherit` in a project) means no limit of its own.
-pub(crate) fn parse_max_parallel_jobs(value: &str, field: &str) -> Result<Option<usize>, ConfigError> {
-    let trimmed = value.trim();
-    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("inherit") || trimmed.eq_ignore_ascii_case("unlimited") {
-        return Ok(None);
-    }
-    trimmed
-        .parse::<usize>()
-        .map(Some)
-        .map_err(|_| ConfigError::ParseError(format!("{field} must be a whole number (0 pauses new jobs), or empty for no limit")))
 }
 
 pub(crate) fn parse_custom_fields_from(value: &str) -> Result<CustomFieldsFrom, ConfigError> {
@@ -179,16 +136,6 @@ pub(crate) fn parse_review_reviewers(value: &str) -> Result<Vec<String>, ConfigE
         value.split(',').map(str::to_string).collect()
     };
     crate::config::types::normalize_review_reviewers(&values)
-}
-
-/// `agent_worktree_cleanup_paths`: relative paths inside the worktree, as a
-/// YAML list or comma-separated.
-pub(crate) fn parse_cleanup_paths(value: &str) -> Result<Vec<String>, ConfigError> {
-    let paths = parse_simple_csv(value);
-    for path in &paths {
-        crate::config::types::validate_cleanup_path(path).map_err(ConfigError::ParseError)?;
-    }
-    Ok(paths)
 }
 
 pub(crate) fn parse_simple_csv(value: &str) -> Vec<String> {
@@ -558,7 +505,7 @@ pub fn update_config_field(tasks_dir: &Path, field: &str, value: &str, project_p
 }
 
 /// Apply a field update to GlobalConfig, through the setter its
-/// [`crate::config::fields::CONFIG_FIELDS`] row names.
+/// [`crate::config::fields::config_fields()`] row names.
 pub fn apply_field_to_global_config(config: &mut GlobalConfig, field: &str, value: &str) -> Result<(), ConfigError> {
     setter(field)
         .and_then(|setter| setter.set_global(config, field, value))
@@ -648,7 +595,7 @@ pub fn is_global_only_field_name(field: &str) -> Option<String> {
 }
 
 /// Validate that a field value is valid for the given field, with the check
-/// its [`crate::config::fields::CONFIG_FIELDS`] row names. Fields without a
+/// its [`crate::config::fields::config_fields()`] row names. Fields without a
 /// check accept any value.
 pub fn validate_field_value(field: &str, value: &str) -> Result<(), ConfigError> {
     use crate::config::field_kinds::ValueCheck;
@@ -686,9 +633,9 @@ pub fn clear_project_field(tasks_dir: &Path, project_prefix: &str, field: &str) 
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[path = "set_golden_tests.rs"]
-mod set_golden_tests;
+pub(crate) mod set_golden_tests;
 
 #[cfg(test)]
 mod tests {

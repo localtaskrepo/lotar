@@ -1,4 +1,5 @@
 use super::*;
+use crate::config::AgentConfigExt;
 use crate::services::insights::{InsightsPeriod, compute, projects_of};
 use std::collections::{HashMap, HashSet};
 
@@ -34,7 +35,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         for prefix in projects_of(&tasks) {
             let root = hub.as_ref().and_then(|hub| hub.project_owner(&prefix)).unwrap_or(&resolver.path);
             let Ok(config) = crate::config::resolution::config_for_project(root, Some(&prefix)) else { continue };
-            agents.extend(config.agent_profiles.keys().map(|name| name.to_lowercase()));
+            agents.extend(config.agent().agent_profiles.keys().map(|name| name.to_lowercase()));
             if let Some(first) = config.issue_states.values.first() {
                 configured_initial.insert(prefix, first.as_str().to_string());
             }

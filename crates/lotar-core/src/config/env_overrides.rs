@@ -9,7 +9,7 @@ pub struct EnvOverrideDefinition {
     pub env_vars: &'static [&'static str],
 }
 
-const fn def(key: &'static str, field: &'static str, env_vars: &'static [&'static str]) -> EnvOverrideDefinition {
+pub const fn def(key: &'static str, field: &'static str, env_vars: &'static [&'static str]) -> EnvOverrideDefinition {
     EnvOverrideDefinition { key, field, env_vars }
 }
 
@@ -50,9 +50,6 @@ pub const ENV_OVERRIDE_DEFINITIONS: &[EnvOverrideDefinition] = &[
     def("attachments_max_upload_mb", "attachments_max_upload_mb", &["LOTAR_ATTACHMENTS_MAX_UPLOAD_MB"]),
     def("sync_reports_dir", "sync_reports_dir", &["LOTAR_SYNC_REPORTS_DIR"]),
     def("sync_write_reports", "sync_write_reports", &["LOTAR_SYNC_WRITE_REPORTS"]),
-    def("agent_context_enabled", "agent_context_enabled", &["LOTAR_AGENT_CONTEXT_ENABLED"]),
-    def("agent_context_extension", "agent_context_extension", &["LOTAR_AGENT_CONTEXT_EXTENSION"]),
-    def("agent_logs_dir", "agent_logs_dir", &["LOTAR_AGENT_LOGS_DIR"]),
     def("branch_type_aliases", "branch_type_aliases", &["LOTAR_BRANCH_TYPE_ALIASES"]),
     def("branch_status_aliases", "branch_status_aliases", &["LOTAR_BRANCH_STATUS_ALIASES"]),
     def("branch_priority_aliases", "branch_priority_aliases", &["LOTAR_BRANCH_PRIORITY_ALIASES"]),
@@ -63,6 +60,11 @@ pub const ENV_OVERRIDE_DEFINITIONS: &[EnvOverrideDefinition] = &[
     def("sprints_notifications_enabled", "sprints_notifications_enabled", &["LOTAR_SPRINTS_NOTIFICATIONS_ENABLED"]),
     def("web_ui_path", "web_ui_path", &["LOTAR_WEB_UI_PATH"]),
 ];
+
+/// The core definitions, then the registered section's (DEV-1506).
+pub fn env_override_definitions() -> impl Iterator<Item = &'static EnvOverrideDefinition> {
+    ENV_OVERRIDE_DEFINITIONS.iter().chain(crate::config::section::section().map_or(&[][..], |section| section.env_overrides()))
+}
 
 #[derive(Debug)]
 pub struct EnvOverrideSnapshot {
@@ -106,7 +108,7 @@ pub fn capture_env_override_snapshot() -> EnvOverrideSnapshot {
 pub fn apply_env_overrides(config: &mut GlobalConfig) -> EnvOverrideReport {
     let mut report = EnvOverrideReport::default();
 
-    for definition in ENV_OVERRIDE_DEFINITIONS {
+    for definition in env_override_definitions() {
         for env_name in definition.env_vars {
             match std::env::var(env_name) {
                 Ok(raw_value) => {
@@ -137,7 +139,7 @@ pub fn apply_env_overrides(config: &mut GlobalConfig) -> EnvOverrideReport {
 
 pub fn env_signature() -> String {
     let mut names = BTreeSet::new();
-    for definition in ENV_OVERRIDE_DEFINITIONS {
+    for definition in env_override_definitions() {
         for env_name in definition.env_vars {
             names.insert(*env_name);
         }

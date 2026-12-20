@@ -329,12 +329,10 @@ pub fn validate_effective_done_policy(config: &ResolvedConfig) -> Result<(), Con
     Ok(())
 }
 
-/// `agent.hosts` and the profiles' `host` (DEV-901), and a profile's
-/// `extends` that doesn't resolve (DEV-1369), fail the config load.
-pub fn validate_resolved_agent_hosts(config: &ResolvedConfig) -> Result<(), ConfigError> {
-    crate::config::types::validate_agent_profile_inheritance(&config.agent_profiles_written).map_err(ConfigError::PolicyError)?;
-    crate::config::types::validate_agent_planner(&config.agent_planner).map_err(ConfigError::PolicyError)?;
-    crate::config::types::validate_agent_hosts(&config.agent_hosts, &config.agent_profiles).map_err(ConfigError::PolicyError)
+/// A registered section's values that can't work (DEV-901, DEV-1369) fail
+/// the config load.
+pub fn validate_resolved_section(config: &ResolvedConfig) -> Result<(), ConfigError> {
+    crate::config::section::validate_load(&config.agent_section).map_err(ConfigError::PolicyError)
 }
 
 pub fn load_and_merge_configs(tasks_dir: Option<&Path>) -> Result<ResolvedConfig, ConfigError> {
@@ -348,7 +346,7 @@ pub fn load_and_merge_configs(tasks_dir: Option<&Path>) -> Result<ResolvedConfig
         // Cached entries were validated when inserted; re-validate anyway
         // because the environment layer is not part of the file fingerprint.
         validate_effective_done_policy(&cached.resolved)?;
-        validate_resolved_agent_hosts(&cached.resolved)?;
+        validate_resolved_section(&cached.resolved)?;
         return Ok(cached.resolved.clone());
     }
 
@@ -360,7 +358,7 @@ pub fn load_and_merge_configs(tasks_dir: Option<&Path>) -> Result<ResolvedConfig
     // classifying nothing as terminal. Repair flows through the full
     // candidate pipeline, which loads raw configs and revalidates.
     validate_effective_done_policy(&resolved)?;
-    validate_resolved_agent_hosts(&resolved)?;
+    validate_resolved_section(&resolved)?;
     if let Ok(mut guard) = config_cache().write() {
         guard.insert(key, CachedConfig { resolved: resolved.clone(), fingerprint });
     }
@@ -369,8 +367,8 @@ pub fn load_and_merge_configs(tasks_dir: Option<&Path>) -> Result<ResolvedConfig
 
 /// The config files of `root` merged over the defaults, below env and CLI:
 /// repository over home, and for a folder an instance serves repository over
-/// instance over home (DEV-1031). Repository files' `agent.hosts` are dropped
-/// (DEV-901).
+/// instance over home (DEV-1031). Repository and instance files' values of
+/// the section's user-only fields (`agent.hosts`, DEV-901) are dropped.
 fn file_layers(root: &Path) -> GlobalConfig {
     let mut config = GlobalConfig::default();
     let home_lowest = crate::config::instance::home_lowest(root);
@@ -384,17 +382,16 @@ fn file_layers(root: &Path) -> GlobalConfig {
     // Instance config: the hub's `.tasks/config.yml`, for a folder it serves from another folder
     if let Some(Ok(mut instance_config)) = crate::config::instance::layer_config(root) {
         // As for the repository's config below: hosts are the user's.
-        instance_config.agent_hosts.clear();
-        let keys = crate::config::instance::layer_keys(root).without("agent_hosts");
+        let keys = without_user_only(&mut instance_config, crate::config::instance::layer_keys(root));
         merge_global_config_with(&mut config, instance_config, &keys);
     }
 
     // Global config (.tasks/config.yml or custom dir)
     if let Ok(mut global_config) = crate::config::persistence::load_global_config(Some(root)) {
         // A host's ssh target and wake command are the user's to set (DEV-901).
-        global_config.agent_hosts.clear();
         // Over home and instance, a value the repository sets wins even when it is the default.
-        let keys = if home_lowest { LayerKeys::from_file(&crate::utils::paths::global_config_path(root)).without("agent_hosts") } else { LayerKeys::default() };
+        let keys = if home_lowest { LayerKeys::from_file(&crate::utils::paths::global_config_path(root)) } else { LayerKeys::default() };
+        let keys = without_user_only(&mut global_config, keys);
         merge_global_config_with(&mut config, global_config, &keys);
     }
 
@@ -403,6 +400,14 @@ fn file_layers(root: &Path) -> GlobalConfig {
         merge_global_config_with(&mut config, home_config, &home_layer_keys());
     }
     config
+}
+
+/// `config` and its `keys` without the section's user-only fields, for a
+/// repository or instance file.
+fn without_user_only(config: &mut GlobalConfig, keys: LayerKeys) -> LayerKeys {
+    let fields = crate::config::section::section_list(|section| section.user_only_fields());
+    config.agent_section.reset_fields(fields);
+    fields.iter().fold(keys, |keys, field| keys.without(field))
 }
 
 /// Build the merged chain (no cache): defaults -> global -> home -> env ->
@@ -558,13 +563,21 @@ impl LayerKeys {
     }
 
     /// Whether the layer set this field. Struct-valued fields count as set
-    /// when any of their flat sub-fields is (`agent_worktree_enabled`).
+    /// when any of their flat sub-fields is (`sprints_defaults_length`, a
+    /// section's keyed fields).
     pub fn has(&self, field: &str) -> bool {
         if self.0.contains(field) {
             return true;
         }
-        matches!(field, "agent_worktree" | "sprints") && self.0.iter().any(|key| key.strip_prefix(field).is_some_and(|rest| rest.starts_with('_')))
+        let keyed = field == "sprints" || keyed_path(field).is_some();
+        keyed && self.0.iter().any(|key| key.strip_prefix(field).is_some_and(|rest| rest.starts_with('_')))
     }
+}
+
+/// The dotted path of a section field whose keys a layer sets one by one.
+fn keyed_path(flat: &str) -> Option<&'static str> {
+    let section = crate::config::section::section()?;
+    section.keyed_fields().iter().find(|(field, _)| *field == flat).map(|(_, path)| *path)
 }
 
 fn collect_layer_keys(value: &serde_yaml_ng::Value, prefix: &str, keys: &mut std::collections::HashSet<String>) {
@@ -579,8 +592,8 @@ fn collect_layer_keys(value: &serde_yaml_ng::Value, prefix: &str, keys: &mut std
         if let Some(flat) = crate::config::fields::flat_for_alias(&path) {
             keys.insert(flat.to_string());
             // Its keys merge one by one (DEV-905).
-            if flat == "agent_worktree" {
-                collect_layer_keys(child, "agent.worktree", keys);
+            if let Some(path) = keyed_path(flat) {
+                collect_layer_keys(child, path, keys);
             }
             continue;
         }
@@ -681,7 +694,7 @@ macro_rules! take_fields {
 /// The global-layer fields both [`merge_global_config_with`] and
 /// [`overlay_global_into_resolved_with`] merge the same way into a field of
 /// the same name. The fields whose target differs (`ui_*`, `sprints`,
-/// `agents`, `agent_worktree`, `auth_profiles`) each merge does itself.
+/// `auth_profiles`, the section) each merge does itself.
 macro_rules! merge_global_layer {
     ($target:ident <- $layer:ident, $keys:ident, $defaults:ident) => {
         take_fields!(set_or_changed $target <- $layer, $keys, $defaults:
@@ -690,8 +703,6 @@ macro_rules! merge_global_layer {
             auto_tags_from_path, auto_branch_infer_type, auto_branch_infer_status, auto_branch_infer_priority,
             auto_identity, auto_identity_git, default_priority, default_status, ui_custom_fields_from,
             attachments_dir, attachments_max_upload_mb, sync_reports_dir, sync_write_reports,
-            agent_context_enabled, agent_context_extension, agent_memory_gate, agent_disk_gate, agent_stall,
-            agent_provider_gate, agent_provider_health, agent_anomaly, agent_planner, agent_job_history,
             scan_signal_words, scan_strip_attributes, scan_enable_ticket_words, scan_enable_mentions,
         );
         take_fields!(set_or_changed_values $target <- $layer, $keys, $defaults: issue_states, issue_types, issue_priorities, tags, custom_fields);
@@ -699,17 +710,10 @@ macro_rules! merge_global_layer {
         // when it equals the base value, and absence keeps the base setting.
         take_fields!(present $target <- $layer:
             issue_done_states, default_assignee, default_reporter, server_public_url, scan_ticket_patterns,
-            agent_logs_dir, agent_instructions, agent_merge,
         );
         take_fields!(non_empty $target <- $layer: default_tags, members, branch_type_aliases, branch_status_aliases, branch_priority_aliases);
-        // Tag and field properties, prices, providers, model names and
-        // remotes merge per entry.
-        take_fields!(extend $target <- $layer: tag_properties, custom_field_properties, agent_model_prices, agent_providers, agent_models, remotes);
-        // `agent.hosts` comes from the user's own layers; set empty, it clears them.
-        if $keys.has("agent_hosts") || !$layer.agent_hosts.is_empty() {
-            $target.agent_hosts = $layer.agent_hosts;
-        }
-        merge_agent_worktree(&mut $target.agent_worktree, $layer.agent_worktree, $keys);
+        // Tag and field properties and remotes merge per entry.
+        take_fields!(extend $target <- $layer: tag_properties, custom_field_properties, remotes);
     };
 }
 
@@ -724,9 +728,10 @@ pub fn merge_global_config(base: &mut GlobalConfig, override_config: GlobalConfi
 /// (DEV-265: `LOTAR_AUTO_SET_REPORTER=true` over a global `false`).
 pub fn merge_global_config_with(base: &mut GlobalConfig, layer: GlobalConfig, keys: &LayerKeys) {
     let defaults = GlobalConfig::default();
+    crate::config::section::merge_global(&mut base.agent_section, &layer.agent_section, keys);
     take_fields!(present base <- layer: ui_theme, ui_name, ui_logo, ui_logo_dark, ui_icon, ui_theme_file);
     take_fields!(set_or_changed base <- layer, keys, defaults: sprints);
-    take_fields!(extend base <- layer: agents, auth_profiles);
+    take_fields!(extend base <- layer: auth_profiles);
     merge_global_layer!(base <- layer, keys, defaults);
 }
 
@@ -755,10 +760,7 @@ pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, layer: G
         resolved.sprint_defaults = layer.sprints.defaults;
         resolved.sprint_notifications = layer.sprints.notifications;
     }
-    if !layer.agents.is_empty() {
-        resolved.agent_profiles_written.extend(layer.agents.iter().map(|(name, profile)| (name.clone(), profile.to_detail())));
-        resolved.agent_profiles = crate::config::types::resolve_agent_profiles(&resolved.agent_profiles_written);
-    }
+    crate::config::section::overlay_resolved(&mut resolved.agent_section, &layer.agent_section, keys);
     merge_global_layer!(resolved <- layer, keys, defaults);
 }
 
@@ -780,7 +782,7 @@ pub fn get_project_config(_resolved_config: &ResolvedConfig, project_name: &str,
         // Cached entries were validated when inserted; re-validate anyway
         // because the environment layer is not part of the file fingerprint.
         validate_effective_done_policy(&cached.resolved)?;
-        validate_resolved_agent_hosts(&cached.resolved)?;
+        validate_resolved_section(&cached.resolved)?;
         return Ok(cached.resolved.clone());
     }
 
@@ -807,7 +809,7 @@ pub fn get_project_config(_resolved_config: &ResolvedConfig, project_name: &str,
     // inspect effective views use this path directly). Invalid explicit
     // policies fail closed instead of caching an unclassifiable policy.
     validate_effective_done_policy(&resolved)?;
-    validate_resolved_agent_hosts(&resolved)?;
+    validate_resolved_section(&resolved)?;
 
     if let Ok(mut guard) = config_cache().write() {
         // Hard cap: bounded memory even if many legitimate projects are queried.
@@ -826,66 +828,22 @@ pub(crate) fn apply_project_config_overrides(resolved: &mut ResolvedConfig, proj
         auto_assign_on_status, auto_codeowners_assign, auto_tags_from_path, auto_branch_infer_type,
         auto_branch_infer_status, auto_branch_infer_priority, auto_identity, auto_identity_git, default_priority,
         custom_fields, ui_custom_fields_from, attachments_dir, attachments_max_upload_mb, scan_signal_words,
-        scan_enable_ticket_words, scan_enable_mentions, scan_strip_attributes, sync_write_reports, agent_context_enabled,
+        scan_enable_ticket_words, scan_enable_mentions, scan_strip_attributes, sync_write_reports,
     );
     // An omitted project issue.done_states inherits the effective explicit
     // global list; Some(...) overrides it, including an explicit pin that
     // happens to equal the global value.
     take_fields!(present resolved <- project:
-        issue_done_states, default_assignee, default_reporter, default_status, scan_ticket_patterns, agent_instructions, agent_merge,
+        issue_done_states, default_assignee, default_reporter, default_status, scan_ticket_patterns,
     );
     take_fields!(some_extend resolved <- project: tag_properties, custom_field_properties);
-    take_fields!(some_non_blank resolved <- project: sync_reports_dir, agent_context_extension, agent_logs_dir);
+    take_fields!(some_non_blank resolved <- project: sync_reports_dir);
     take_fields!(some_lowercase_keys resolved <- project: branch_type_aliases, branch_status_aliases, branch_priority_aliases);
     take_fields!(extend resolved <- project: remotes);
     // Never inherit review authority, and fail closed for invalid programmatic overrides.
     resolved.review_reviewers =
         project.review_reviewers.as_deref().and_then(|values| crate::config::types::normalize_review_reviewers(values).ok()).unwrap_or_default();
-    if let Some(profiles) = project.agents {
-        for (name, profile) in profiles {
-            resolved.agent_profiles_written.insert(name, profile.to_detail());
-        }
-        resolved.agent_profiles = crate::config::types::resolve_agent_profiles(&resolved.agent_profiles_written);
-    }
-    if let Some(worktree) = project.agent_worktree {
-        apply_agent_worktree_override(&mut resolved.agent_worktree, worktree);
-    }
-}
-
-/// `agent.worktree` merges key by key (DEV-905): a layer's section keeps
-/// the lower layers' keys it doesn't set, so a home section doesn't drop a
-/// repository's `build_root`.
-fn merge_agent_worktree(base: &mut crate::config::types::AgentWorktreeConfig, layer: crate::config::types::AgentWorktreeConfig, keys: &LayerKeys) {
-    let defaults = crate::config::types::AgentWorktreeConfig::default();
-    macro_rules! take {
-        ($($field:ident),+) => {$(
-            if keys.has(concat!("agent_worktree_", stringify!($field))) || layer.$field != defaults.$field {
-                base.$field = layer.$field;
-            }
-        )+};
-    }
-    take!(
-        enabled,
-        dir,
-        build_root,
-        branch_prefix,
-        max_parallel_jobs,
-        cleanup_on_done,
-        cleanup_on_failure,
-        cleanup_on_cancel,
-        cleanup_delete_branches,
-        cleanup_ignored_files,
-        cleanup_paths,
-        waiting_run
-    );
-}
-
-fn apply_agent_worktree_override(target: &mut crate::config::types::AgentWorktreeConfig, layer: crate::config::types::AgentWorktreeConfigOverride) {
-    take_fields!(some target <- layer:
-        enabled, branch_prefix, cleanup_on_done, cleanup_on_failure, cleanup_on_cancel, cleanup_delete_branches,
-        cleanup_ignored_files, cleanup_paths, waiting_run,
-    );
-    take_fields!(present target <- layer: dir, build_root, max_parallel_jobs);
+    crate::config::section::apply_project(&mut resolved.agent_section, &project.agent_section);
 }
 
 /// Invalidate the cached resolved configuration for a specific tasks_dir.
@@ -899,7 +857,6 @@ pub fn invalidate_config_cache_for(tasks_dir: Option<&Path>) {
 
 impl ResolvedConfig {
     pub fn from_global(global: GlobalConfig) -> Self {
-        let agent_profiles_written: indexmap::IndexMap<_, _> = global.agents.iter().map(|(k, v)| (k.clone(), v.to_detail())).collect();
         Self {
             server_port: global.server_port,
             server_public_url: global.server_public_url,
@@ -947,26 +904,7 @@ impl ResolvedConfig {
             attachments_max_upload_mb: global.attachments_max_upload_mb,
             sync_reports_dir: global.sync_reports_dir,
             sync_write_reports: global.sync_write_reports,
-            agent_context_enabled: global.agent_context_enabled,
-            agent_context_extension: global.agent_context_extension,
-            agent_logs_dir: global.agent_logs_dir,
-            agent_instructions: global.agent_instructions,
-            agent_profiles: crate::config::types::resolve_agent_profiles(&agent_profiles_written),
-            agent_profiles_written,
-            agent_worktree: global.agent_worktree,
-            agent_merge: global.agent_merge,
-            agent_memory_gate: global.agent_memory_gate,
-            agent_disk_gate: global.agent_disk_gate,
-            agent_stall: global.agent_stall,
-            agent_provider_gate: global.agent_provider_gate,
-            agent_provider_health: global.agent_provider_health,
-            agent_anomaly: global.agent_anomaly,
-            agent_planner: global.agent_planner,
-            agent_job_history: global.agent_job_history,
-            agent_model_prices: global.agent_model_prices,
-            agent_providers: global.agent_providers,
-            agent_models: global.agent_models,
-            agent_hosts: global.agent_hosts,
+            agent_section: crate::config::section::ResolvedSection::from_global(&global.agent_section),
             remotes: global.remotes,
             ui: crate::config::types::UiSettings {
                 theme: global.ui_theme,
@@ -980,6 +918,6 @@ impl ResolvedConfig {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[path = "merge_golden_tests.rs"]
 pub(crate) mod merge_golden_tests;

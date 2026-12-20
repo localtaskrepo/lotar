@@ -1,6 +1,7 @@
 //! `agent worktree list | cleanup | run`.
 
 use super::*;
+use crate::config::AgentConfigExt;
 
 /// Information about an agent worktree
 #[derive(Debug, Clone, Serialize)]
@@ -141,7 +142,7 @@ impl AgentHandler {
                 continue;
             }
             let wt_config = project_config(&wt.ticket_id);
-            let allow_ignored = wt_config.agent_worktree.cleanup_ignored_files;
+            let allow_ignored = wt_config.agent().agent_worktree.cleanup_ignored_files;
             let removal = if wt.is_done {
                 agent_job_service::check_done_worktree_cleanup(&repo_root, &wt.worktree, &wt.ticket_id, allow_ignored)
             } else {
@@ -174,7 +175,7 @@ impl AgentHandler {
                     renderer.emit_success(format!("Removed worktree: {} ({})", wt.ticket_id, wt.path));
 
                     if args.delete_branches && !wt.detached {
-                        match crate::services::agent_job_service::delete_landed_branch(&repo_root, &config.agent_worktree.branch_prefix, &wt.branch) {
+                        match crate::services::agent_job_service::delete_landed_branch(&repo_root, &config.agent().agent_worktree.branch_prefix, &wt.branch) {
                             Ok(()) => {
                                 renderer.emit_success(format!("Deleted branch: {}", wt.branch));
                                 deleted_branches.push(wt.branch.clone());
@@ -197,7 +198,7 @@ impl AgentHandler {
         // Branches without a worktree: T3 Code thread branches and ticket
         // branches whose worktrees are gone (DEV-476).
         if args.delete_branches {
-            let prefix = &config.agent_worktree.branch_prefix;
+            let prefix = &config.agent().agent_worktree.branch_prefix;
             for (ticket_branch, branch) in agent_job_service::idle_agent_branches(&repo_root, prefix, None) {
                 let ticket_id = extract_ticket_from_branch(&ticket_branch, prefix);
                 if !may_clean(&ticket_id) {
@@ -312,7 +313,7 @@ fn list_agent_worktrees(resolver: &TasksDirectoryResolver, config: &crate::confi
         None => return Ok(Vec::new()),
     };
 
-    let branch_prefix = &config.agent_worktree.branch_prefix;
+    let branch_prefix = &config.agent().agent_worktree.branch_prefix;
     verified_common_dir(&repo_root).map_err(|e| e.to_string())?;
     let worktrees = crate::services::agent_job_service::agent_worktrees(&repo_root, branch_prefix).map_err(|e| e.to_string())?;
 
