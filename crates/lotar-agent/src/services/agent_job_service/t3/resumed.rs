@@ -461,7 +461,7 @@ fn note_listed(failures: &Path, name: &str, hosted: &[HostThread], there: &[serd
 /// process started and so taught it no route (DEV-990).
 fn route_listed(ssh: &crate::services::agent_hosts::Ssh, there: &[serde_json::Value]) {
     for thread in there.iter().filter_map(|thread| thread.get("threadId").and_then(serde_json::Value::as_str)) {
-        crate::services::agent_hosts::route_thread(thread, ssh);
+        super::host::route_thread(thread, ssh);
     }
 }
 
@@ -833,7 +833,10 @@ fn adopt(
             return;
         }
         // What it asks, for a takeover of it in a process that has no record of it.
-        super::run_inputs::record(job_id, super::run_inputs::takeover_inputs(&asks, super::run_inputs::agent_profile_of(job_id), &profile, &name));
+        super::run_inputs::record(
+            job_id,
+            super::run_inputs::takeover_inputs(AgentRunnerKind::T3, &asks, super::run_inputs::agent_profile_of(job_id), &profile, &name),
+        );
         // What the job paused on a usage limit recorded, as its retry would have.
         if let Some(carried) = carried_outcome {
             super::carry_outcome(job_id, &tasks_dir, &ticket_id, carried);
@@ -1036,8 +1039,8 @@ mod tests {
     #[test]
     fn a_listed_host_thread_is_routed_to_its_host() {
         let ssh = crate::services::agent_hosts::Ssh::new("dyson990");
-        assert!(crate::services::agent_hosts::thread_route("t-pruned-route").is_none(), "no job log taught the route");
+        assert!(super::super::host::thread_route("t-pruned-route").is_none(), "no job log taught the route");
         route_listed(&ssh, &[serde_json::json!({"threadId": "t-pruned-route", "status": "failed", "settled": false})]);
-        assert_eq!(crate::services::agent_hosts::thread_route("t-pruned-route"), Some(ssh));
+        assert_eq!(super::super::host::thread_route("t-pruned-route"), Some(ssh));
     }
 }

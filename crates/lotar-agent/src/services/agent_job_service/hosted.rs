@@ -189,7 +189,7 @@ impl Hosted {
     ) -> Result<(Self, Vec<String>), String> {
         let Checkout { repo_root, worktree, branch } = *checkout;
         let check = check?;
-        let thread = matches!(check, Check::T3(_));
+        let thread = matches!(check, Check::Thread(_));
         let go_on = || if cancelled() { Err("the job was cancelled".to_string()) } else { Ok(()) };
         match check.run(host) {
             Probe::Ready => {}

@@ -27,7 +27,8 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use super::super::runner_backend::ModelSelection;
-use crate::services::agent_hosts::{CLI_TIMEOUT, t3_limit};
+use super::host::CLI_TIMEOUT;
+use crate::services::agent_hosts::t3_limit;
 use tungstenite::client::IntoClientRequest;
 use tungstenite::{Message, http::HeaderValue};
 
@@ -84,7 +85,7 @@ pub(crate) fn stop_thread(cli: &T3Cli, thread: &str, reason: &str) -> Result<(),
 
 fn send(cli: &T3Cli, command: &serde_json::Value) -> Result<(), String> {
     let thread = command.get("threadId").and_then(serde_json::Value::as_str).unwrap_or_default();
-    if let Some(ssh) = crate::services::agent_hosts::thread_route(thread) {
+    if let Some(ssh) = super::host::thread_route(thread) {
         return with_remote_session(&ssh, "orchestration:operate", |origin, token| dispatch(origin, token, command));
     }
     let origin = server_origin(&cli.env)?;
@@ -111,7 +112,7 @@ fn with_remote_session<T>(ssh: &crate::services::agent_hosts::Ssh, scope: &str, 
         serde_json::from_str(issued.trim()).map_err(|err| format!("`t3 auth session issue` on {} printed no JSON: {err}", ssh.target))?;
     let field = |name: &str| issued.get(name).and_then(serde_json::Value::as_str).map(str::to_string);
     let (session_id, token) = field("sessionId").zip(field("token")).ok_or("`t3 auth session issue` printed no sessionId and token")?;
-    let sent = crate::services::agent_hosts::Forward::open(ssh, &host, port).and_then(|forward| request(&format!("http://127.0.0.1:{}", forward.port), &token));
+    let sent = super::host::Forward::open(ssh, &host, port).and_then(|forward| request(&format!("http://127.0.0.1:{}", forward.port), &token));
     let _ = ssh.run_within(&format!("t3 auth session revoke {}", crate::services::agent_hosts::quote(&session_id)), limit);
     sent
 }
@@ -581,7 +582,7 @@ mod tests {
             std::env::set_var("LOTAR_SSH", &ssh);
             std::env::set_var("LOTAR_TEST_T3_LIMIT_MS", "300");
         }
-        crate::services::agent_hosts::route_thread("t-hosted", &crate::services::agent_hosts::Ssh::new("dyson"));
+        super::super::host::route_thread("t-hosted", &crate::services::agent_hosts::Ssh::new("dyson"));
         let started = Instant::now();
         let err = settle_thread(&T3Cli::routed(), "t-hosted").expect_err("a host that never answers fails the settle");
         assert!(err.contains("dyson doesn't answer over ssh: nothing within 300 ms"), "{err}");

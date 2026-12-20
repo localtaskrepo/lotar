@@ -126,6 +126,71 @@ pub(super) trait RunnerBackend: Sync {
         false
     }
 
+    /// A continued session stays on the provider it started on: a job routed
+    /// to another provider (a review, a usage fallback or hold) starts a new
+    /// session with a handoff.
+    fn keeps_provider(&self) -> bool {
+        false
+    }
+
+    /// Why the continued session `record` can't take this job's turn, beyond
+    /// what every runner checks: the job log's reason and the handoff's why.
+    fn refuse_continue(
+        &self,
+        _tasks_dir: &std::path::Path,
+        _config: &ResolvedConfig,
+        _record: &harnessmux::registry::SessionRecord,
+    ) -> Option<(String, &'static str)> {
+        None
+    }
+
+    /// The effort the continued session `record` runs on, when harnessmux
+    /// doesn't record the one asked for.
+    fn continued_effort(&self, _tasks_dir: &std::path::Path, _job_id: &str, _record: &harnessmux::registry::SessionRecord) -> Option<String> {
+        None
+    }
+
+    /// The name a job's lotar commands record as author and reporter, if the
+    /// profile's `env` sets none (DEV-853): the runner's name, none for a
+    /// `command` runner, which can be any program.
+    fn reporter(
+        &self,
+        kind: AgentRunnerKind,
+        _providers: &crate::services::provider_registry::ProviderRegistry,
+        _profile: &AgentProfileDetail,
+    ) -> Option<String> {
+        (kind != AgentRunnerKind::Command).then(|| kind.as_str().to_string())
+    }
+
+    /// What the job's notes in the prompt add for this runner's sessions;
+    /// `reporter` is the job's [`Self::reporter`] or the profile's own.
+    fn prompt_notes(&self, _tasks_dir: &std::path::Path, _config: &ResolvedConfig, _ticket_id: &str, _is_merge_job: bool, _reporter: Option<&str>) -> String {
+        String::new()
+    }
+
+    /// A handoff's line about the earlier session's agent session `thread`.
+    fn handoff_note(&self, _thread: &str) -> Option<String> {
+        None
+    }
+
+    /// A turn submits a `{summary}` result that becomes the job's last message (DEV-877).
+    fn asks_result(&self) -> bool {
+        false
+    }
+
+    /// Whether a usage fallback may replace this runner's provider, as it
+    /// may a headless runner's (DEV-986).
+    fn takes_usage_fallback(&self) -> bool {
+        false
+    }
+
+    /// When the agent of the job on the harnessmux session `session` started
+    /// working in its worktree, if earlier than the job (DEV-1274): its
+    /// thread's first job, for a session that outlives its jobs.
+    fn thread_since(&self, _tasks_dir: &std::path::Path, _session: Option<&str>) -> Option<String> {
+        None
+    }
+
     /// The provider and model the runner picks for a job that names none,
     /// while a usage hold, the provider gate or `avoid_author`
     /// (`gate_limited`) needs the provider it would run on.
@@ -185,6 +250,13 @@ pub(super) trait RunnerBackend: Sync {
         None
     }
 
+    /// The thread `thread` of a host job runs on the host `ssh` reaches:
+    /// stop, settle and show go there.
+    fn route_thread(&self, _thread: &str, _ssh: &crate::services::agent_hosts::Ssh) {}
+
+    /// Learn the threads of saved host jobs, so a later process routes them too.
+    fn route_saved(&self, _tasks_dir: &std::path::Path, _jobs: &[crate::services::agent_log_service::SavedJob]) {}
+
     /// An earlier job's thread on the ticket that runs or waits for an answer.
     fn thread_hold(&self, _tasks_dir: &std::path::Path, _ticket_id: &str) -> Option<ThreadHold> {
         None
@@ -228,6 +300,10 @@ impl RunnerBackend for Unbuilt {
     }
 
     fn runs_on(&self) -> bool {
+        true
+    }
+
+    fn takes_usage_fallback(&self) -> bool {
         true
     }
 

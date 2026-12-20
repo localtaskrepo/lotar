@@ -212,9 +212,9 @@ pub(super) fn run_job(
     // A t3 job's retry after a usage limit continues the paused job's thread
     // however long it waited: T3 Code resumes that thread's paused turn at
     // the reset, so a new thread would run beside it (DEV-833).
-    let after_limit =
-        runner_backend(runner_kind).runs_on() && JOB_REGISTRY.lock().is_ok_and(|registry| registry.jobs.get(&job_id).is_some_and(|state| state.after_limit));
-    if runner_kind == AgentRunnerKind::T3
+    let backend = runner_backend(runner_kind);
+    let after_limit = backend.runs_on() && JOB_REGISTRY.lock().is_ok_and(|registry| registry.jobs.get(&job_id).is_some_and(|state| state.after_limit));
+    if backend.keeps_provider()
         && let Some(record) = continued.as_ref()
         && let Some(provider) = profile.provider.as_deref()
         && let previous = record.profile.provider.as_deref()
@@ -247,20 +247,13 @@ pub(super) fn run_job(
                 Some(format!("Continuing the session {}, last used {minutes} minutes ago (within continue_within_minutes, {limit}).", record.name));
         }
     }
-    // A t3 session of a job before DEV-652 ran in the main checkout, its
-    // thread in a worktree T3 Code made; the job then starts a new thread in
-    // lotar's worktree, with a handoff from that one.
-    if runner_kind == AgentRunnerKind::T3
-        && config.agent_worktree.enabled
-        && let Some(record) = continued.as_ref()
-        && worktree_context_at(&tasks_dir, &record.cwd).worktree_path.is_none()
+    // A session the runner itself won't continue (a t3 thread from before DEV-652).
+    if let Some(record) = continued.as_ref()
+        && let Some((reason, why)) = backend.refuse_continue(&tasks_dir, &config, record)
     {
-        session_reason = Some(format!(
-            "The session {}'s T3 Code thread runs in a worktree T3 Code made; this job starts a new thread in the ticket's worktree, with a handoff.",
-            record.name
-        ));
+        session_reason = Some(reason);
         handoff_from = continued.take();
-        handoff_why = "its T3 Code thread runs in a worktree T3 Code made";
+        handoff_why = why;
     }
     // A job on an agent host continues only a thread that runs there, and
     // a job on the Mac only one here (DEV-901); else a new one, with a handoff.
@@ -296,15 +289,7 @@ pub(super) fn run_job(
     // a merge that continues the reviewer's (DEV-672): the job shows those.
     if let Some(record) = continued.as_ref().filter(|record| !crate::services::agent_runner::t3_session_without_thread(record)) {
         profile.model = record.profile.model.clone();
-        profile.effort = record.profile.effort.map(|effort| effort.as_str().to_string()).or_else(|| {
-            // T3 launches store the resolved option in harnessmux and the requested effort in the job log.
-            let thread = record.agent_session.as_deref().filter(|_| runner_kind == AgentRunnerKind::T3)?;
-            saved_job_summaries(&tasks_dir)
-                .into_iter()
-                .filter(|job| job.header.job_id != job_id && job.status.as_ref().and_then(|status| status.agent_session.as_deref()) == Some(thread))
-                .min_by(|a, b| a.header.created_at.cmp(&b.header.created_at))
-                .and_then(|job| job.header.effort)
-        });
+        profile.effort = record.profile.effort.map(|effort| effort.as_str().to_string()).or_else(|| backend.continued_effort(&tasks_dir, &job_id, record));
         update_job(&job_id, |state| {
             state.record.model = profile.model.clone();
             state.record.effort = profile.effort.clone();

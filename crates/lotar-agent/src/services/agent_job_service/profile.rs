@@ -69,7 +69,7 @@ pub(super) fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateReque
     }
     if let Some(fallbacks) = &profile.usage_fallback {
         let headless = headless_runner(&profile.runner);
-        if profile.runner.parse::<AgentRunnerKind>() != Ok(AgentRunnerKind::T3) && headless.is_none() {
+        if !runner_backend_named(&profile.runner).takes_usage_fallback() && headless.is_none() {
             return Err(LoTaRError::ValidationError("usage_fallback requires the t3 runner or a headless agent runner, not command".to_string()));
         }
         if fallbacks.entries().is_empty() {
@@ -256,10 +256,10 @@ pub(super) fn record_fix_provider(tasks_dir: &std::path::Path, ticket_id: &str, 
 }
 
 /// A headless runner (a harnessmux agent such as `claude`, `codex` or
-/// `antigravity`), which a usage fallback can replace with another one
-/// (DEV-986, DEV-1085).
+/// `antigravity`, whose session doesn't run on without lotar), which a
+/// usage fallback can replace with another one (DEV-986, DEV-1085).
 pub(super) fn headless_runner(runner: &str) -> Option<AgentRunnerKind> {
-    runner.parse::<AgentRunnerKind>().ok().filter(|kind| !matches!(kind, AgentRunnerKind::T3 | AgentRunnerKind::Command))
+    runner.parse::<AgentRunnerKind>().ok().filter(|kind| harness_agent(*kind).is_some() && !runner_backend(*kind).runs_on())
 }
 
 /// A headless profile's runner is its provider. A provider that names

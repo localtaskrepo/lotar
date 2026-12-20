@@ -465,7 +465,7 @@ pub(super) fn drive_session(
         agent_session: agent_session.as_deref(),
         link,
         usage_source: &usage_source,
-        asks_result: matches!(profile.runner.parse(), Ok(AgentRunnerKind::T3)),
+        asks_result: runner_backend_named(&profile.runner).asks_result(),
         acp: profile.runner.parse().is_ok_and(crate::services::agent_runner::is_acp),
     };
     let end = drive_turns(job_id, tasks_dir, session, &mut events, settings, meter, context_messages);

@@ -199,7 +199,7 @@ pub(super) fn lost_host_connection(job_id: &str, session: &str, ssh: crate::serv
 /// The thread of the job's session on its host, routed there.
 pub(super) fn host_thread(session: &str, ssh: &crate::services::agent_hosts::Ssh) -> Option<String> {
     let thread = crate::services::agent_runner::registry().load(session).ok()?.agent_session?;
-    crate::services::agent_hosts::route_thread(&thread, ssh);
+    host_thread_backend().route_thread(&thread, ssh);
     Some(thread)
 }
 

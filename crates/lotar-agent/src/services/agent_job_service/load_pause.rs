@@ -262,22 +262,11 @@ impl<'a> JobWorktree<'a> {
     }
 }
 
-/// When the first saved job that ran a `t3` job's thread was created
-/// (DEV-1274): the thread is the harnessmux `session`'s agent session. None
-/// for another runner, a session without a thread, or a thread no ended job
-/// ran yet.
+/// When the agent of the job on the harnessmux session `session` started
+/// working in its worktree, if earlier than the job: for a `t3` job, its
+/// thread's first job (DEV-1274). None for another runner.
 pub(super) fn thread_since(tasks_dir: &Path, runner: &str, session: Option<&str>) -> Option<String> {
-    let t3 = crate::config::types::AgentRunnerKind::T3.as_str();
-    if runner != t3 {
-        return None;
-    }
-    let thread = crate::services::agent_runner::registry().load(session?).ok()?.agent_session?;
-    super::saved_job_summaries(tasks_dir)
-        .into_iter()
-        .filter(|job| job.header.runner == t3 && job.status.as_ref().and_then(|status| status.agent_session.as_deref()) == Some(thread.as_str()))
-        .filter_map(|job| crate::utils::time::parse_rfc3339(&job.header.created_at).ok().map(|at| (at, job.header.created_at)))
-        .min_by_key(|(at, _)| *at)
-        .map(|(_, created_at)| created_at)
+    super::runner_backend_named(runner).thread_since(tasks_dir, session)
 }
 
 /// Continue the stopped processes of a job whose lotar process died
@@ -507,7 +496,7 @@ mod tests {
     /// `started_at`, and leaves the owner's shell from before the thread's
     /// first job running.
     #[test]
-    #[cfg(feature = "machine")]
+    #[cfg(all(feature = "machine", feature = "t3"))]
     fn a_pause_of_a_taken_over_thread_stops_its_agent() {
         let dir = tempfile::tempdir().unwrap();
         // SAFETY: nextest runs each test in its own process; the state stays in the temp dir.

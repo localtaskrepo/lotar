@@ -1,11 +1,10 @@
 title: 'Refactor 9c: memory_gate, disk_gate, load_supervisor, provider_usage and agent_hosts compiled only with feature machine; host notes as a config template'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T10:19:46.283915+00:00
-modified: 2026-12-20T13:19:05.737405+00:00
+modified: 2026-12-20T14:21:47.458920+00:00
 relationships:
   depends_on:
   - DEV-1498
@@ -21,6 +20,9 @@ relationships:
   - DEV-1513
   - DEV-1503
   - DEV-1514
+  - DEV-1410
+  - DEV-1516
+  - DEV-1506
   parent: DEV-1489
 comments:
 - date: 2026-12-20T11:25:56.031918+00:00
@@ -122,10 +124,48 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50627871749'
     next: The merge agent takes over in a new session
+- date: 2026-12-20T13:34:41.088885+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `06e3b4a2f` on main.
+
+    - Rebase conflict in `crates/lotar-agent/src/services/agent_queue_service.rs` `overview_with`. Main (DEV-1514) wanted one reading of the memory and disk gates for both the holds and the overview's fields. The branch wanted those gates only with feature `machine`. I kept both: one reading, with `#[cfg(feature = "machine")]`, `gate_holds` plus its test made machine-only, and no holds without the feature.
+    - The branch's version used `launch_gate::statuses`, which reads the gates twice. That was the cause of the first CI failure, `dev837_disk_gate_test`: its `reason` disagreed with its `disk_hold` (DEV-1514). The resolution removes it.
+    - Local checks after the resolution: `cargo clippy -p lotar-agent --all-targets` with and without default features passed. `cargo nextest run -p lotar-agent --no-default-features` passed 620/620, and the queue tests with default features passed 137/137.
+    - Full checks on CI for `2265f05ec` (main after the merge differs only in `.tasks`): lint, test:agent and smoke all passed. https://github.com/localtaskrepo/lotar/actions/runs/50630522240. `merge/DEV-1512` deleted.
+    - `.tasks` changes were amended into the merge commit. No rules or config changed, so no `lotar trust` was needed. Pushed with `git push`.
+    - Follow-up already tracked: DEV-1515 (`agent_hosts`, `provider_usage`, host-note template).
+  report:
+    commits:
+    - hash: 06e3b4a2f
+      what: memory_gate, disk_gate, load_supervisor only with feature machine; this-machine wording
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/50630522240
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/50630522240
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/50630522240
+  job: job-20261220T125459.738Z-4
+- date: 2026-12-20T13:37:04.851820+00:00
+  author: automation
+  text: DEV-1512 is on main (`@localtaskrepo/lotar` at `06e3b4a2f`, `step lotar` at `06e3b4a2f`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 06e3b4a2fa0a5c9d999a0bc6daf8d14443046ff7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb784d57a3c8dd5c8537c9a1d8e88a99284d26bc18c69dc423f23d7d12dc01cc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d41b8ac8d667f87269a8581e0f782510b33ecb14ae875dbfbb1db0af46cb44f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A169d9008d72327f0d40613dacfbbbb849326e8b8f3f3da645b6a205416a3108f
+releases:
+- 21
 description: |-
   The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1498 so each step stays reviewable, as DEV-1498 was split from DEV-1212.
 
@@ -229,4 +269,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A169d9008d72327f0d40613dacfbbbb849326e8b8f3f3da645b6a205416a3108f
+- at: 2026-12-20T13:34:52.323125+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, live-pending
+- at: 2026-12-20T13:37:04.107545+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T13:37:04.995221+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T13:37:05.555624+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-pending
+    new: backend, agent, spare, live-closing
+- at: 2026-12-20T13:37:06.899687+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T13:37:12.756551+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T13:37:13.126850+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-closing
+    new: backend, agent, spare
+- at: 2026-12-20T13:49:42.717671+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1516"]}'
+- at: 2026-12-20T14:21:47.458920+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1506"]}'
 fix_provider: claude

@@ -1,7 +1,8 @@
 use super::*;
-use crate::services::agent_hosts::LocalT3;
+use crate::services::agent_hosts::ThreadHost;
 use std::io::{Read as _, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
+use std::sync::Arc;
 
 /// A Mac checkout and a "host" in one temp folder: the fake ssh runs each
 /// command here, with `<root>/mac` paths rewritten to `<root>/host`, logs
@@ -12,7 +13,21 @@ use std::os::unix::fs::PermissionsExt as _;
 struct Fixture {
     _dir: tempfile::TempDir,
     root: PathBuf,
-    local: LocalT3,
+    /// This machine's T3 Code, which the host's must match: the t3 runner's
+    /// check, or without feature `t3` one that takes every host.
+    local: Arc<dyn ThreadHost>,
+}
+
+/// A host check that takes every host, where the t3 runner isn't built.
+#[cfg(not(feature = "t3"))]
+#[derive(Debug)]
+struct AnyHost;
+
+#[cfg(not(feature = "t3"))]
+impl ThreadHost for AnyHost {
+    fn probe(&self, _host: &AgentHostConfig) -> crate::services::agent_hosts::Probe {
+        crate::services::agent_hosts::Probe::Ready
+    }
 }
 
 fn script(path: &Path, text: &str) {
@@ -113,7 +128,10 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
     run_git(&repo, &["config", "commit.gpgsign", "true"]);
     run_git(&repo, &["config", "gpg.program", &root.join("bin/gpg").to_string_lossy()]);
     run_git(&repo, &["worktree", "add", "-q", "-b", "agent/DEV-1", &root.join("mac/wt").to_string_lossy()]);
-    let local = LocalT3 { program: root.join("bin/t3"), args: Vec::new(), env: Vec::new() };
+    #[cfg(feature = "t3")]
+    let local: Arc<dyn ThreadHost> = Arc::new(super::super::t3::host::LocalT3 { program: root.join("bin/t3"), args: Vec::new(), env: Vec::new() });
+    #[cfg(not(feature = "t3"))]
+    let local: Arc<dyn ThreadHost> = Arc::new(AnyHost);
     Fixture { _dir: dir, root, local }
 }
 
@@ -126,7 +144,7 @@ fn set_up(fixture: &Fixture) -> Result<(Hosted, Vec<String>), String> {
     let settings =
         ThreadSettings { deny: vec!["mcp__claude_ai_Gmail".to_string()], env: BTreeMap::from([("LOTAR_DEFAULT_REPORTER".to_string(), "claude".to_string())]) };
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
-    Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::T3(fixture.local.clone())), &|| false)
+    Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Thread(fixture.local.clone())), &|| false)
 }
 
 #[test]
@@ -414,6 +432,7 @@ fn a_new_job_after_a_waiting_thread_takes_the_hosts_worktree_over() {
 }
 
 #[test]
+#[cfg(feature = "t3")]
 fn a_host_with_another_t3_keeps_the_job_on_the_mac() {
     let fixture = fixture();
     std::fs::write(fixture.root.join("host-version"), "0.1.12\n").expect("version");
@@ -518,7 +537,7 @@ fn set_up_with_mcp(fixture: &Fixture, job_id: &str) -> (Hosted, PathBuf, PathBuf
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
     let server = McpServer { program: PathBuf::from("true"), env: BTreeMap::new(), on_lost: Box::new(|_| {}) };
     let (hosted, _) =
-        Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, Some(server), Ok(Check::T3(fixture.local.clone())), &|| false).expect("set up");
+        Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, Some(server), Ok(Check::Thread(fixture.local.clone())), &|| false).expect("set up");
     let bridge = hosted.bridge.as_ref().expect("an MCP connection");
     let (local, remote) = (bridge.local.clone(), PathBuf::from(&bridge.remote));
     assert!(local.exists() && remote.exists(), "the forward is open");
@@ -583,7 +602,7 @@ fn a_new_job_stops_the_thread_that_waits_on_the_host() {
     let (mut hosted, local, remote) = set_up_with_mcp(&fixture, "job-dev929-asked");
     commit_on_host(&fixture, "asked.txt");
     hosted.bring_back_so_far("DEV-1").expect("so far");
-    agent_hosts::route_thread("thread-asked", &hosted.ssh);
+    crate::services::agent_job_service::host_thread_backend().route_thread("thread-asked", &hosted.ssh);
     wait_on_host("DEV-1", "job-dev929-asked", Some("thread-asked".to_string()), hosted);
     commit_on_host(&fixture, "after.txt");
     let server = t3_server_on_host(&fixture);
@@ -610,7 +629,7 @@ fn a_thread_that_cant_be_stopped_is_named_on_the_ticket() {
     let fixture = fixture();
     let tasks_dir = tasks(&fixture);
     let (hosted, local, remote) = set_up_with_mcp(&fixture, "job-dev929-unstoppable");
-    agent_hosts::route_thread("thread-unstoppable", &hosted.ssh);
+    crate::services::agent_job_service::host_thread_backend().route_thread("thread-unstoppable", &hosted.ssh);
     wait_on_host("DEV-1", "job-dev929-unstoppable", Some("thread-unstoppable".to_string()), hosted);
 
     collect_waiting_on_host("job-dev929-next", "DEV-1", &tasks_dir);
@@ -630,7 +649,7 @@ fn a_dropped_question_ends_the_wait(patch: crate::api_types::TaskUpdate, job_id:
     let fixture = fixture();
     let tasks_dir = tasks(&fixture);
     let (hosted, local, remote) = set_up_with_mcp(&fixture, job_id);
-    agent_hosts::route_thread(thread, &hosted.ssh);
+    crate::services::agent_job_service::host_thread_backend().route_thread(thread, &hosted.ssh);
     wait_on_host("DEV-1", job_id, Some(thread.to_string()), hosted);
     close_dropped_waits_on_host(&tasks_dir);
     assert!(WAITING_ON_HOST.lock().expect("lock").contains_key("DEV-1"), "the job's end hasn't left the question yet");
@@ -662,7 +681,7 @@ fn a_thread_taken_over_keeps_its_wait_while_its_job_runs() {
     let fixture = fixture();
     let tasks_dir = tasks(&fixture);
     let (hosted, local, remote) = set_up_with_mcp(&fixture, "job-dev929-answered");
-    agent_hosts::route_thread("thread-answered", &hosted.ssh);
+    crate::services::agent_job_service::host_thread_backend().route_thread("thread-answered", &hosted.ssh);
     wait_on_host("DEV-1", "job-dev929-answered", Some("thread-answered".to_string()), hosted);
     note_question_on_host("job-dev929-answered", "DEV-1", &tasks_dir);
     let patch = crate::api_types::TaskUpdate { assignee: Some("@claude".to_string()), ..Default::default() };
@@ -702,7 +721,7 @@ fn a_second_wait_for_the_ticket_stops_the_first_thread() {
     use crate::services::agent_job_service::{WAITING_ON_HOST, wait_on_host};
     let fixture = fixture();
     let (first, first_local, first_remote) = set_up_with_mcp(&fixture, "job-dev1198-first");
-    agent_hosts::route_thread("thread-first", &first.ssh);
+    crate::services::agent_job_service::host_thread_backend().route_thread("thread-first", &first.ssh);
     wait_on_host("DEV-1", "job-dev1198-first", Some("thread-first".to_string()), first);
     let (second, second_local, second_remote) = set_up_with_mcp(&fixture, "job-dev1198-second");
     let server = t3_server_on_host(&fixture);
@@ -778,8 +797,8 @@ fn a_bridge_that_breaks_while_the_thread_waits_leaves_the_thread_running() {
     let on_lost = lost_host_connection(job_id, session, agent_hosts::Ssh::new(&dyson().ssh), true);
     let server = McpServer { program: PathBuf::from("true"), env: BTreeMap::new(), on_lost };
     let (hosted, _) =
-        Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, Some(server), Ok(Check::T3(fixture.local.clone())), &|| false).expect("set up");
-    agent_hosts::route_thread("thread-waits", &hosted.ssh);
+        Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, Some(server), Ok(Check::Thread(fixture.local.clone())), &|| false).expect("set up");
+    crate::services::agent_job_service::host_thread_backend().route_thread("thread-waits", &hosted.ssh);
     let bridge_ssh = Arc::clone(&hosted.bridge.as_ref().expect("bridge").ssh);
     wait_on_host("DEV-1", job_id, Some("thread-waits".to_string()), hosted);
     std::fs::write(fixture.root.join("ssh.log"), "").expect("clear the ssh log");
@@ -1393,7 +1412,7 @@ fn t3_job_cut_off_until_the_next_day(fixture: &Fixture, job_id: &'static str, ni
     let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
     let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
-    let (hosted, _) = Hosted::set_up(job_id, "dyson", &dyson, &checkout, &settings, None, Ok(Check::T3(fixture.local.clone())), &|| false).expect("set up");
+    let (hosted, _) = Hosted::set_up(job_id, "dyson", &dyson, &checkout, &settings, None, Ok(Check::Thread(fixture.local.clone())), &|| false).expect("set up");
     assert!(hosted.thread);
     commit_on_host(fixture, "work.txt");
     std::fs::write(fixture.root.join("ssh.log"), "").expect("clear the ssh log");

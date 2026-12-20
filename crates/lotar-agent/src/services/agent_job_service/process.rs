@@ -187,17 +187,7 @@ pub(super) fn job_reporter(
     if let Some(value) = crate::services::agent_runner::expand_env_map(&profile.env).remove(REPORTER_VAR) {
         return Some(value);
     }
-    match runner_kind {
-        AgentRunnerKind::Command => None,
-        AgentRunnerKind::T3 => profile.provider.as_deref().map(|provider| providers.t3_agent(provider)).filter(|name| !name.is_empty()),
-        kind => Some(kind.as_str().to_string()),
-    }
-}
-
-/// `value` as one shell word: as it is when it needs no quotes, else in
-/// single quotes.
-pub(super) fn shell_word(value: &str) -> String {
-    if value.chars().all(|c| c.is_ascii_alphanumeric() || "._@+-".contains(c)) { value.to_string() } else { format!("'{}'", value.replace('\'', "'\\''")) }
+    runner_backend(runner_kind).reporter(runner_kind, providers, profile)
 }
 
 /// The environment of a job's agent: LOTAR_* variables with the task it

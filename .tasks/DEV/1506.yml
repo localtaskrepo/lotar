@@ -1,11 +1,11 @@
 title: 'Refactor 7b: the agent config schema moves out of lotar-core; core keeps an opaque agent: section'
-status: InProgress
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-20T08:29:35.126297+00:00
-modified: 2026-12-20T13:26:14.899910+00:00
+modified: 2026-12-20T14:21:59.842683+00:00
 relationships:
   depends_on:
   - DEV-1210
@@ -15,6 +15,7 @@ relationships:
   related:
   - DEV-1210
   - DEV-1173
+  - DEV-1512
   parent: DEV-1489
 comments:
 - date: 2026-12-20T13:26:14.899910+00:00
@@ -25,6 +26,33 @@ comments:
     - Core: `config/section.rs` with a `ConfigSection` trait and slots on `GlobalConfig`, `ProjectConfig`, `ResolvedConfig` that serialize flattened under today's flat keys (`agents`, `agent_worktree`, ...), so canonical YAML, source labels and REST JSON stay the same.
     - lotar-agent registers it in `install_hooks()` (as the instance finder and write hook do): types, parse, layer merge, project overrides, validation, field rows, env overrides.
     - Readers move from `config.agent_x` to `config.agent().agent_x` (extension trait in lotar-agent).
+  job: job-20261220T132217.977Z-8
+- date: 2026-12-20T14:21:47.301669+00:00
+  author: claude
+  text: |-
+    **Done:** the agent config schema now lives in lotar-agent.
+
+    - **Core:** keeps an opaque `agent:` section slot (`config/section.rs`) and has no `Agent*` config type.
+    - **lotar-agent:** `agent_config/` registers the section in `install_hooks`. It owns the types, parse, layer merge, validation, `config set` fields, env overrides, source labels and instance settings. Code reads the section through `config.agent()` / `agent_mut()`.
+    - **Byte-identical:** core's golden scenarios, run with the agent section against the fixtures from before the move, match byte for byte. A HEAD build and this build give the same `config show`, `--explain` and `inspect` on the real config. Their JSON is equal, though key order varies between runs even on HEAD (HashMap). A `config set` round trip writes identical files.
+    - **Unchanged:** REST, `docs/openapi.json` and `view/api/types.ts`.
+    - **Rebased:** onto DEV-1512, with its wording ported into the moved code.
+  report:
+    commits:
+    - hash: 460b7dade
+      what: 'DEV-1506 agent config schema moves to lotar-agent; core keeps an opaque agent: section'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace
+      result: passed
+      reason: 3536 tests after the rebase
+    - command: npm run test:changed
+      result: passed
+      reason: 13 files, 89 tests, before the rebase onto DEV-1512 (Rust-only conflict fixes)
+    - command: cargo clippy (default, all features, lotar-agent no-default-features)
+      result: passed
+    next: Merge the branch
   job: job-20261220T132217.977Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab72443cde72e7dd23c709a967ec68cfbb8384b4a98a0708cb3329382e4f7ed99
@@ -70,3 +98,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab72443cde72e7dd23c709a967ec68cfbb8384b4a98a0708cb3329382e4f7ed99
+- at: 2026-12-20T14:21:47.458767+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1512"]}'
+- at: 2026-12-20T14:21:59.842683+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

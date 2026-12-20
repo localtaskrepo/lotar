@@ -33,10 +33,8 @@ impl PromptInputs<'_> {
         let read_only = profile.permissions == Some(crate::config::types::AgentPermissions::ReadOnly);
         let lotar_mcp = profile.mcp.as_ref().is_some_and(|mcp| mcp.lotar) && crate::services::agent_runner::takes_mcp_servers(runner_kind);
         let mut notes = job_notes(tasks_dir, config, ticket_id, is_merge_job, read_only, lotar_mcp);
-        if runner_kind == AgentRunnerKind::T3 {
-            let reporter = job_reporter(&crate::services::provider_registry::ProviderRegistry::of(config), profile, runner_kind);
-            notes.push_str(&t3_thread_notes(tasks_dir, config, ticket_id, is_merge_job, reporter.as_deref()));
-        }
+        let reporter = job_reporter(&crate::services::provider_registry::ProviderRegistry::of(config), profile, runner_kind);
+        notes.push_str(&runner_backend(runner_kind).prompt_notes(tasks_dir, config, ticket_id, is_merge_job, reporter.as_deref()));
         let earlier = harness_agent(runner_kind).and_then(|_| earlier_sessions_text(tasks_dir, ticket_id, agent));
         let history = PromptHistory { full: profile.full_history.unwrap_or(false), entries: profile.context_entries.unwrap_or(DEFAULT_CONTEXT_ENTRIES) };
         let storage = Storage::new(tasks_dir);
@@ -508,47 +506,6 @@ pub(super) fn build_prompt(
     out
 }
 
-/// A T3 Code thread runs on the T3 server and doesn't get the job's
-/// environment (`LOTAR_TASKS_DIR`), so its lotar commands name the tasks
-/// folder; in a worktree they would otherwise change the worktree's copy.
-/// Threads of jobs before DEV-652 ran in worktrees T3 Code made, on
-/// branches of their own (DEV-583), so the notes name those of the ticket
-/// that hold uncommitted work. They stay there after a job carried them
-/// over or dropped them, so the note leaves them to a job that takes the
-/// work over; a merge job doesn't get it (DEV-608).
-pub(super) fn t3_thread_notes(tasks_dir: &std::path::Path, config: &ResolvedConfig, ticket_id: &str, is_merge_job: bool, reporter: Option<&str>) -> String {
-    let dir = fs::canonicalize(tasks_dir).unwrap_or_else(|_| tasks_dir.to_path_buf());
-    let mut notes = format!(
-        "- A T3 Code thread doesn't get LoTaR's environment: add `--tasks-dir \"{}\"` to every lotar command, \
-so it changes the ticket in the main checkout, not a worktree copy.\n",
-        dir.display()
-    );
-    // Nor the job's reporter (DEV-853): the agent sets it per command.
-    match reporter {
-        Some("") => {}
-        Some(name) => notes.push_str(&format!(
-            "- Put `{REPORTER_VAR}={}` in front of every lotar command, so your comments and tickets carry the agent's name, not the person's.\n",
-            shell_word(name)
-        )),
-        None => notes.push_str(&format!(
-            "- Put `{REPORTER_VAR}=<your agent name>` (`claude`, `codex`) in front of every lotar command, so your comments and tickets carry the agent's name, not the person's.\n"
-        )),
-    }
-    if is_merge_job {
-        return notes;
-    }
-    for (path, branch) in uncommitted_ticket_worktrees(tasks_dir, config, ticket_id) {
-        let shown = path.display();
-        notes.push_str(&format!(
-            "- An earlier job on this ticket left uncommitted changes in `{shown}` (branch `{branch}`), outside your worktree. \
-A job that takes the work over (a fix or rework) reads them there (`git -C \"{shown}\" status`, `git -C \"{shown}\" diff`) \
-and carries over what it still needs; a later job may have carried them over or dropped them already, so check the ticket's \
-commits and comments first. A review job leaves them alone. Leave that worktree as it is.\n"
-        ));
-    }
-    notes
-}
-
 /// How long a `session: continue` job resumes its session after the
 /// session's last turn ended, unless its profile says otherwise: under the
 /// agent's one-hour prompt cache (DEV-603).
@@ -586,10 +543,8 @@ pub(super) fn handoff_text(
             events.display()
         ));
     }
-    if record.agent == AgentRunnerKind::T3.as_str()
-        && let Some(thread) = record.agent_session.as_deref()
-    {
-        out.push_str(&format!("- Its T3 Code thread: {thread}\n"));
+    if let Some(note) = record.agent_session.as_deref().and_then(|thread| runner_backend_named(&record.agent).handoff_note(thread)) {
+        out.push_str(&note);
     }
     let branch = ticket_ref.trim_start_matches("refs/heads/");
     let newest = resolve_repo_root(tasks_dir).and_then(|root| {

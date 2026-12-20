@@ -3,30 +3,6 @@
 use super::*;
 use crate::services::agent_runner::Open;
 
-/// The worktrees of the T3 Code thread branches made from the ticket's
-/// branch, or detached from it, that have uncommitted changes, with their
-/// branches. The worktree that has the ticket's branch checked out is the
-/// job's own.
-pub(super) fn uncommitted_ticket_worktrees(tasks_dir: &std::path::Path, config: &ResolvedConfig, ticket_id: &str) -> Vec<(std::path::PathBuf, String)> {
-    if !config.agent_worktree.enabled {
-        return Vec::new();
-    }
-    let Some(repo_root) = resolve_repo_root(tasks_dir) else {
-        return Vec::new();
-    };
-    let ticket_branch = build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id));
-    let worktrees = agent_worktrees(&repo_root, &config.agent_worktree.branch_prefix).unwrap_or_default();
-    worktrees
-        .into_iter()
-        .filter(|worktree| worktree.ticket_branch == ticket_branch && (worktree.detached || worktree.branch != ticket_branch))
-        .filter(|worktree| {
-            let status = git_command(&worktree.path).args(["status", "--porcelain"]).output();
-            status.is_ok_and(|status| status.status.success() && !status.stdout.is_empty())
-        })
-        .map(|worktree| (fs::canonicalize(&worktree.path).unwrap_or(worktree.path), worktree.branch))
-        .collect()
-}
-
 /// The branch of a ticket, other than `except`, whose work missing from the
 /// main checkout's branch is newest: `ticket_branch`, a branch traced to it
 /// (`BranchOwners`) or one a job of the ticket logged (T3 Code may rename

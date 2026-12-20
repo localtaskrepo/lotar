@@ -210,7 +210,9 @@ pub(super) fn workspace_root_of(tasks_dir: &std::path::Path) -> std::path::PathB
 pub(super) fn saved_jobs(tasks_dir: &std::path::Path) -> Vec<crate::services::agent_log_service::SavedJob> {
     let root = workspace_root_of(tasks_dir);
     let jobs: Vec<_> = job_log_dirs(tasks_dir).iter().flat_map(|dir| AgentLogService::load_jobs(&root, dir)).collect();
-    crate::services::agent_hosts::route_saved(tasks_dir, &jobs);
+    for backend in thread_backends() {
+        backend.route_saved(tasks_dir, &jobs);
+    }
     jobs
 }
 
@@ -218,7 +220,9 @@ pub(super) fn saved_jobs(tasks_dir: &std::path::Path) -> Vec<crate::services::ag
 pub(super) fn saved_job_summaries(tasks_dir: &std::path::Path) -> Vec<crate::services::agent_log_service::SavedJob> {
     let root = workspace_root_of(tasks_dir);
     let jobs: Vec<_> = job_log_dirs(tasks_dir).iter().flat_map(|dir| AgentLogService::load_job_summaries(&root, dir)).collect();
-    crate::services::agent_hosts::route_saved(tasks_dir, &jobs);
+    for backend in thread_backends() {
+        backend.route_saved(tasks_dir, &jobs);
+    }
     jobs
 }
 

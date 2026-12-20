@@ -6,6 +6,7 @@
 use super::*;
 use thread_api::T3Cli;
 
+pub(crate) mod host;
 mod kept;
 mod resumed;
 mod state;
@@ -68,13 +69,98 @@ pub(super) fn t3_thread_title(ticket_id: &str, task: Option<&crate::api_types::T
     }
 }
 
+/// A T3 Code thread runs on the T3 server and doesn't get the job's
+/// environment (`LOTAR_TASKS_DIR`), so its lotar commands name the tasks
+/// folder; in a worktree they would otherwise change the worktree's copy.
+/// Threads of jobs before DEV-652 ran in worktrees T3 Code made, on
+/// branches of their own (DEV-583), so the notes name those of the ticket
+/// that hold uncommitted work. They stay there after a job carried them
+/// over or dropped them, so the note leaves them to a job that takes the
+/// work over; a merge job doesn't get it (DEV-608).
+pub(super) fn t3_thread_notes(tasks_dir: &std::path::Path, config: &ResolvedConfig, ticket_id: &str, is_merge_job: bool, reporter: Option<&str>) -> String {
+    let dir = fs::canonicalize(tasks_dir).unwrap_or_else(|_| tasks_dir.to_path_buf());
+    let mut notes = format!(
+        "- A T3 Code thread doesn't get LoTaR's environment: add `--tasks-dir \"{}\"` to every lotar command, \
+so it changes the ticket in the main checkout, not a worktree copy.\n",
+        dir.display()
+    );
+    // Nor the job's reporter (DEV-853): the agent sets it per command.
+    match reporter {
+        Some("") => {}
+        Some(name) => notes.push_str(&format!(
+            "- Put `{REPORTER_VAR}={}` in front of every lotar command, so your comments and tickets carry the agent's name, not the person's.\n",
+            shell_word(name)
+        )),
+        None => notes.push_str(&format!(
+            "- Put `{REPORTER_VAR}=<your agent name>` (`claude`, `codex`) in front of every lotar command, so your comments and tickets carry the agent's name, not the person's.\n"
+        )),
+    }
+    if is_merge_job {
+        return notes;
+    }
+    for (path, branch) in uncommitted_ticket_worktrees(tasks_dir, config, ticket_id) {
+        let shown = path.display();
+        notes.push_str(&format!(
+            "- An earlier job on this ticket left uncommitted changes in `{shown}` (branch `{branch}`), outside your worktree. \
+A job that takes the work over (a fix or rework) reads them there (`git -C \"{shown}\" status`, `git -C \"{shown}\" diff`) \
+and carries over what it still needs; a later job may have carried them over or dropped them already, so check the ticket's \
+commits and comments first. A review job leaves them alone. Leave that worktree as it is.\n"
+        ));
+    }
+    notes
+}
+
+/// When the first saved job that ran a `t3` job's thread was created
+/// (DEV-1274): the thread is the harnessmux `session`'s agent session. None
+/// for a session without a thread, or a thread no ended job ran yet.
+pub(super) fn thread_first_job(tasks_dir: &std::path::Path, session: Option<&str>) -> Option<String> {
+    let t3 = AgentRunnerKind::T3.as_str();
+    let thread = crate::services::agent_runner::registry().load(session?).ok()?.agent_session?;
+    saved_job_summaries(tasks_dir)
+        .into_iter()
+        .filter(|job| job.header.runner == t3 && job.status.as_ref().and_then(|status| status.agent_session.as_deref()) == Some(thread.as_str()))
+        .filter_map(|job| crate::utils::time::parse_rfc3339(&job.header.created_at).ok().map(|at| (at, job.header.created_at)))
+        .min_by_key(|(at, _)| *at)
+        .map(|(_, created_at)| created_at)
+}
+
+/// The worktrees of the T3 Code thread branches made from the ticket's
+/// branch, or detached from it, that have uncommitted changes, with their
+/// branches. The worktree that has the ticket's branch checked out is the
+/// job's own.
+pub(super) fn uncommitted_ticket_worktrees(tasks_dir: &std::path::Path, config: &ResolvedConfig, ticket_id: &str) -> Vec<(std::path::PathBuf, String)> {
+    if !config.agent_worktree.enabled {
+        return Vec::new();
+    }
+    let Some(repo_root) = resolve_repo_root(tasks_dir) else {
+        return Vec::new();
+    };
+    let ticket_branch = build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id));
+    let worktrees = agent_worktrees(&repo_root, &config.agent_worktree.branch_prefix).unwrap_or_default();
+    worktrees
+        .into_iter()
+        .filter(|worktree| worktree.ticket_branch == ticket_branch && (worktree.detached || worktree.branch != ticket_branch))
+        .filter(|worktree| {
+            let status = git_command(&worktree.path).args(["status", "--porcelain"]).output();
+            status.is_ok_and(|status| status.status.success() && !status.stdout.is_empty())
+        })
+        .map(|worktree| (fs::canonicalize(&worktree.path).unwrap_or(worktree.path), worktree.branch))
+        .collect()
+}
+
+/// `value` as one shell word: as it is when it needs no quotes, else in
+/// single quotes.
+pub(super) fn shell_word(value: &str) -> String {
+    if value.chars().all(|c| c.is_ascii_alphanumeric() || "._@+-".contains(c)) { value.to_string() } else { format!("'{}'", value.replace('\'', "'\\''")) }
+}
+
 /// The `thread` object of `t3 thread show <thread> --json`; `None` also
 /// when T3 Code, here or on the thread's host, doesn't answer within
 /// `CLI_TIMEOUT`: job start and end and the queue worker wait on it (DEV-1197).
 pub(super) fn t3_thread_show(cli: &T3Cli, thread: &str) -> Option<serde_json::Value> {
     crate::storage::safety::check_no_storage_lock("t3 thread show");
-    let limit = crate::services::agent_hosts::t3_limit(crate::services::agent_hosts::CLI_TIMEOUT);
-    if let Some(ssh) = crate::services::agent_hosts::thread_route(thread) {
+    let limit = crate::services::agent_hosts::t3_limit(host::CLI_TIMEOUT);
+    if let Some(ssh) = host::thread_route(thread) {
         let shown = ssh.run_within(&format!("t3 thread show {} --json --messages 0", crate::services::agent_hosts::quote(thread)), limit).ok()?;
         let mut shown: serde_json::Value = serde_json::from_str(shown.trim()).ok()?;
         return shown.get_mut("thread").map(serde_json::Value::take);
@@ -89,7 +175,7 @@ pub(super) fn t3_thread_show(cli: &T3Cli, thread: &str) -> Option<serde_json::Va
 /// T3's CLI as harnessmux's t3 agent runs it, with its arguments and
 /// environment, in the tasks directory's repository.
 pub(super) fn t3_cli(tasks_dir: &std::path::Path) -> Option<T3Cli> {
-    let crate::services::agent_hosts::LocalT3 { program, args, env } = local_t3()?;
+    let host::LocalT3 { program, args, env } = local_t3()?;
     let cwd = resolve_repo_root(tasks_dir).unwrap_or_else(|| tasks_dir.to_path_buf());
     Some(T3Cli { program, args, env, cwd })
 }
@@ -211,11 +297,11 @@ pub(super) fn running_t3_thread(tasks_dir: &std::path::Path, ticket_id: &str) ->
 
 /// This machine's `t3` CLI as harnessmux runs it: the agent table's program,
 /// the arguments before its subcommand, and its env.
-pub(super) fn local_t3() -> Option<crate::services::agent_hosts::LocalT3> {
+pub(super) fn local_t3() -> Option<host::LocalT3> {
     let table = crate::services::agent_runner::agent_table().ok()?;
     let spec = table.get("t3").ok()?;
     let (program, args) = block_on(spec.launch_command()).ok()?;
-    Some(crate::services::agent_hosts::LocalT3 { program, args, env: spec.env.clone().into_iter().collect() })
+    Some(host::LocalT3 { program, args, env: spec.env.clone().into_iter().collect() })
 }
 
 /// Whether a thread `t3 thread show` describes runs or waits for an answer.
@@ -451,6 +537,72 @@ impl RunnerBackend for T3 {
         true
     }
 
+    fn keeps_provider(&self) -> bool {
+        true
+    }
+
+    /// A t3 session of a job before DEV-652 ran in the main checkout, its
+    /// thread in a worktree T3 Code made; the job then starts a new thread in
+    /// lotar's worktree, with a handoff from that one.
+    fn refuse_continue(
+        &self,
+        tasks_dir: &std::path::Path,
+        config: &ResolvedConfig,
+        record: &harnessmux::registry::SessionRecord,
+    ) -> Option<(String, &'static str)> {
+        (config.agent_worktree.enabled && worktree_context_at(tasks_dir, &record.cwd).worktree_path.is_none()).then(|| {
+            (
+                format!(
+                    "The session {}'s T3 Code thread runs in a worktree T3 Code made; this job starts a new thread in the ticket's worktree, with a handoff.",
+                    record.name
+                ),
+                "its T3 Code thread runs in a worktree T3 Code made",
+            )
+        })
+    }
+
+    /// T3 launches store the resolved option in harnessmux and the requested
+    /// effort in the job log: the thread's first job's.
+    fn continued_effort(&self, tasks_dir: &std::path::Path, job_id: &str, record: &harnessmux::registry::SessionRecord) -> Option<String> {
+        let thread = record.agent_session.as_deref()?;
+        saved_job_summaries(tasks_dir)
+            .into_iter()
+            .filter(|job| job.header.job_id != job_id && job.status.as_ref().and_then(|status| status.agent_session.as_deref()) == Some(thread))
+            .min_by(|a, b| a.header.created_at.cmp(&b.header.created_at))
+            .and_then(|job| job.header.effort)
+    }
+
+    /// Its provider's agent (`claudeAgent` is `claude`), so `comment.author`
+    /// conditions on `claude` or `codex` match; none without a provider.
+    fn reporter(
+        &self,
+        _kind: AgentRunnerKind,
+        providers: &crate::services::provider_registry::ProviderRegistry,
+        profile: &AgentProfileDetail,
+    ) -> Option<String> {
+        profile.provider.as_deref().map(|provider| providers.t3_agent(provider)).filter(|name| !name.is_empty())
+    }
+
+    fn prompt_notes(&self, tasks_dir: &std::path::Path, config: &ResolvedConfig, ticket_id: &str, is_merge_job: bool, reporter: Option<&str>) -> String {
+        t3_thread_notes(tasks_dir, config, ticket_id, is_merge_job, reporter)
+    }
+
+    fn handoff_note(&self, thread: &str) -> Option<String> {
+        Some(format!("- Its T3 Code thread: {thread}\n"))
+    }
+
+    fn asks_result(&self) -> bool {
+        true
+    }
+
+    fn takes_usage_fallback(&self) -> bool {
+        true
+    }
+
+    fn thread_since(&self, tasks_dir: &std::path::Path, session: Option<&str>) -> Option<String> {
+        thread_first_job(tasks_dir, session)
+    }
+
     fn default_model(&self, tasks_dir: &std::path::Path, profile: &AgentProfileDetail, pauses: &[QueuePause], gate_limited: bool) -> Option<ModelSelection> {
         t3_default_for_holds(tasks_dir, profile, pauses, gate_limited)
     }
@@ -491,7 +643,19 @@ impl RunnerBackend for T3 {
 
     /// This machine's T3 Code, whose version the host's must match (DEV-901).
     fn host_check(&self) -> Option<Result<crate::services::agent_hosts::Check, String>> {
-        Some(local_t3().map(crate::services::agent_hosts::Check::T3).ok_or_else(|| "no t3 CLI on this machine to compare versions with".to_string()))
+        Some(
+            local_t3()
+                .map(|local| crate::services::agent_hosts::Check::Thread(std::sync::Arc::new(local)))
+                .ok_or_else(|| "no t3 CLI on this machine to compare versions with".to_string()),
+        )
+    }
+
+    fn route_thread(&self, thread: &str, ssh: &crate::services::agent_hosts::Ssh) {
+        host::route_thread(thread, ssh);
+    }
+
+    fn route_saved(&self, tasks_dir: &std::path::Path, jobs: &[crate::services::agent_log_service::SavedJob]) {
+        host::route_saved(tasks_dir, jobs);
     }
 
     fn thread_hold(&self, tasks_dir: &std::path::Path, ticket_id: &str) -> Option<ThreadHold> {

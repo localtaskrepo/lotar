@@ -1,0 +1,48 @@
+title: 'Refactor 10c: the T3 Code runner as crate lotar-agent-t3'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-20T13:49:41.977866+00:00
+modified: 2026-12-20T13:49:42.718175+00:00
+relationships:
+  depends_on:
+  - DEV-1505
+  related:
+  - DEV-1214
+  - DEV-1515
+  - DEV-1174
+  - DEV-1498
+  - DEV-1512
+  parent: DEV-1489
+description: |-
+  The crate cut of step 10 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1505 as DEV-1512 was split from DEV-1498.
+
+  ## Done in DEV-1505
+  - The T3 paths in shared job code are `RunnerBackend` methods the `t3` module implements: `keeps_provider`, `refuse_continue` (pre-DEV-652 threads), `continued_effort`, `reporter`, `prompt_notes` (`t3_thread_notes`), `handoff_note`, `asks_result`, `takes_usage_fallback`, `thread_since`, `route_thread`, `route_saved`.
+  - `agent_hosts` keeps no T3 code: `LocalT3`, its probe, `environment_status`, `Forward`, `CLI_TIMEOUT` and the thread routes are in `agent_job_service/t3/host.rs`; `Check::T3` is `Check::Thread(Arc<dyn ThreadHost>)`.
+
+  ## What is left
+  - `agent_job_service/t3/` (about 3,600 lines) becomes crate `lotar-agent-t3`, which depends on lotar-agent. It reaches into agent_job_service through `use super::*` and about 100 `crate::` items (`update_job`, `saved_job`, `JOB_REGISTRY`, session helpers, `agent_active_jobs`, `agent_runner`): those need a small public surface first.
+  - lotar-agent can't name `t3::T3` then: `runner_backend()` takes the backend lotar-lib registers at start (DEV-1214), and lotar-agent loses feature `t3`.
+  - The T3 tests in `agent_job_service/tests` and `hosted/tests.rs` (`cfg(feature = "t3")`) use the job service's test harness: they move with the crate or the harness becomes a test-support feature.
+  - lotar-lib calls `AgentJobService::t3_thread_in` / `t3_thread_link_in` (route `/api/jobs/t3-thread`, MCP) and `adopt_resumed_t3_threads` / `t3_thread_holding`: these come from the new crate.
+
+  ## Done when
+  - [ ] `crates/lotar-agent-t3` builds; lotar-agent has no `t3` module and no `t3` feature.
+  - [ ] `cargo clippy -p lotar-agent --all-targets --no-default-features --features machine -- -D warnings` and the same for `-p lotar-agent-t3` pass; their tests pass.
+  - [ ] A lotar built without the t3 crate fails a `t3` job at its start with the current message.
+
+  Size: L. Risk: medium (T3 Code runs the owner's queue; the default build keeps it).
+tags:
+- backend
+- agent
+- spare
+- waits
+history:
+- at: 2026-12-20T13:49:42.718175+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1174","DEV-1498","DEV-1512"]}'

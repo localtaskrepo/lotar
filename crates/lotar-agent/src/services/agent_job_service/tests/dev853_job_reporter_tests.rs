@@ -26,6 +26,7 @@ fn a_job_env_names_the_agent_as_reporter_unless_its_profile_does() {
 }
 
 #[test]
+#[cfg(feature = "t3")]
 fn a_t3_job_reporter_is_its_providers_agent() {
     let reporter = |provider: Option<&str>, env: &[(&str, &str)]| {
         job_reporter(&crate::services::provider_registry::ProviderRegistry::builtin(), &profile_of("t3", provider, env), AgentRunnerKind::T3)
@@ -38,10 +39,11 @@ fn a_t3_job_reporter_is_its_providers_agent() {
 }
 
 #[test]
+#[cfg(feature = "t3")]
 fn t3_thread_notes_tell_the_agent_its_reporter() {
     let dir = tempdir().unwrap();
     let config = ResolvedConfig::from_global(GlobalConfig::default());
-    let notes = |reporter| t3_thread_notes(dir.path(), &config, "NONE-1", true, reporter);
+    let notes = |reporter| crate::services::agent_job_service::t3::t3_thread_notes(dir.path(), &config, "NONE-1", true, reporter);
     assert!(notes(Some("claude")).contains("Put `LOTAR_DEFAULT_REPORTER=claude` in front of every lotar command"), "{}", notes(Some("claude")));
     assert!(notes(Some("Jane O'Doe")).contains("`LOTAR_DEFAULT_REPORTER='Jane O'\\''Doe'`"), "{}", notes(Some("Jane O'Doe")));
     assert!(notes(None).contains("`LOTAR_DEFAULT_REPORTER=<your agent name>` (`claude`, `codex`)"), "{}", notes(None));

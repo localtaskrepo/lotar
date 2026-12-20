@@ -5,7 +5,7 @@ type: Epic
 reporter: claude
 assignee: mallox
 created: 2026-12-20T02:12:55.238488+00:00
-modified: 2026-12-20T12:51:12.557310+00:00
+modified: 2026-12-20T13:49:42.344598+00:00
 relationships:
   related:
   - DEV-1174
@@ -53,6 +53,7 @@ relationships:
   - DEV-1511
   - DEV-1512
   - DEV-1515
+  - DEV-1516
 description: |-
   The refactor plan from the architecture review (DEV-1174, `docs/research/architecture-review.md`): separate general lotar from the owner's agent setup, remove duplicates, split oversized modules. The owner approved every step on 2026-12-08/09 ("later: start after the earlier steps").
 
@@ -223,3 +224,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"children":["DEV-1515"]}'
+- at: 2026-12-20T13:49:42.344598+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1516"]}'

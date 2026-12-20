@@ -732,7 +732,7 @@ fn a_hung_t3_thread_show_ends_at_its_limit() {
         std::env::set_var("LOTAR_TEST_T3_LIMIT_MS", "300");
     }
     let cli = T3Cli { program: hang.clone(), args: Vec::new(), env: Vec::new(), cwd: dir.path().to_path_buf() };
-    crate::services::agent_hosts::route_thread("thr-host", &crate::services::agent_hosts::Ssh::new("fakehost"));
+    host_thread_backend().route_thread("thr-host", &crate::services::agent_hosts::Ssh::new("fakehost"));
     let started = std::time::Instant::now();
     assert_eq!(t3_thread_show(&cli, "thr-host"), None);
     assert_eq!(t3_thread_show(&cli, "thr-here"), None);
