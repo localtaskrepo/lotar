@@ -1,19 +1,69 @@
 title: 'Refactor 8d: web UI config form sections own their populate, validate and build instead of three long switches'
-status: InProgress
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-20T09:01:07.455416+00:00
-modified: 2026-12-20T09:59:43.499880+00:00
+modified: 2026-12-20T10:11:42.705158+00:00
 relationships:
   depends_on:
   - DEV-1211
   related:
   - DEV-1211
   parent: DEV-1489
+comments:
+- date: 2026-12-20T10:11:30.370583+00:00
+  author: claude
+  text: |-
+    Config page form: each section now owns its fields' populate, validate and build; no behaviour change.
+
+    - New `view/utils/configFieldRules.ts`: rule factories (`text`, `list`, `toggle`, `aliases`, `restrictedList`, ...) and the shared validators.
+    - `view/utils/configSections.ts`: each section lists `rules` and `checks`; `fields` and `errorKeys` are now derived from them.
+    - `view/composables/useConfigForm.ts`: 1721 → 707 lines. `validateField`, `validateAll`, `populateForm` and `buildPayload` loop over the sections.
+    - Test first: `view/__tests__/useConfigForm.fields.spec.ts` pins populate (global and project), the payload for every changed field, undo back to `{}`, and all 70 validation messages. It passed on the old code before the change and still passes, with the same snapshots.
+    - Screenshots of the Config page (Agents section), before and after, light and dark, at 1920, 1440 and 390 px: `config-<before|after>-<light|dark>-<width>.webp`, attached. They look the same.
+    - Overlap with main: none (`git log HEAD..main` on the changed files is empty, `git merge-tree` clean).
+    - Not changed: `globalToggleValue` (the inherited-value labels) is still a switch. It reads the global value with different defaults than populate does, so it stays out of this step.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 4e0fad4f4
+      what: config form fields as rules per section; useConfigForm loops over them
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run view/__tests__/useConfigForm* ConfigView* ConfigWorkflowSection* ConfigToggleField*
+      result: passed
+      reason: 132 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 129 unit, 40 smoke
+    - command: new useConfigForm.fields.spec.ts against the old code
+      result: passed
+      reason: 79 tests, same snapshots
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261220T095934.454Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff26694c10b6a48e798e92c6d7a5473529a86ad20a5111fd3c488a6c2c9badad
+- attachment: config-after-dark-1440.655b5b58f00780330717bea805b61e4d.webp
+- attachment: config-after-dark-1920.a95241f7f2f59cfc58463be502ddb589.webp
+- attachment: config-after-dark-390.e88af376a131a0b7faf5afd2b179519a.webp
+- attachment: config-after-light-1440.ae2d47e2ed1179a3d0bd404d25151653.webp
+- attachment: config-after-light-1920.b71be4d5115a934b9327d4ce86ab1804.webp
+- attachment: config-after-light-390.6a13d3f354459cb7a4bdafdc658a38e2.webp
+- attachment: config-before-dark-1440.a1a0b3cd49c9277a415e15c043d572d1.webp
+- attachment: config-before-dark-1920.2c754983e66a1a3a6a88e389477c77bf.webp
+- attachment: config-before-dark-390.7c539390eb973433d916e81fe48ae279.webp
+- attachment: config-before-light-1440.bdacff1ac9e5f4b48187e3fd29330803.webp
+- attachment: config-before-light-1920.55b826725bf2c7c502393f01aa402b19.webp
+- attachment: config-before-light-390.82814377316b44e12d31b05eae926feb.webp
 description: |-
   The UI part of step 8 (DEV-1211) of the refactor plan in `docs/research/architecture-review.md`.
 
@@ -41,3 +91,70 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff26694c10b6a48e798e92c6d7a5473529a86ad20a5111fd3c488a6c2c9badad
+- at: 2026-12-20T10:11:20.277092+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-dark-1440.655b5b58f00780330717bea805b61e4d.webp
+- at: 2026-12-20T10:11:20.416628+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-dark-1920.a95241f7f2f59cfc58463be502ddb589.webp
+- at: 2026-12-20T10:11:20.524400+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-dark-390.e88af376a131a0b7faf5afd2b179519a.webp
+- at: 2026-12-20T10:11:20.651534+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-light-1440.ae2d47e2ed1179a3d0bd404d25151653.webp
+- at: 2026-12-20T10:11:20.785271+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-light-1920.b71be4d5115a934b9327d4ce86ab1804.webp
+- at: 2026-12-20T10:11:20.906385+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-light-390.6a13d3f354459cb7a4bdafdc658a38e2.webp
+- at: 2026-12-20T10:11:21.053064+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-dark-1440.a1a0b3cd49c9277a415e15c043d572d1.webp
+- at: 2026-12-20T10:11:21.185501+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-dark-1920.2c754983e66a1a3a6a88e389477c77bf.webp
+- at: 2026-12-20T10:11:21.331201+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-dark-390.7c539390eb973433d916e81fe48ae279.webp
+- at: 2026-12-20T10:11:21.474594+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-light-1440.bdacff1ac9e5f4b48187e3fd29330803.webp
+- at: 2026-12-20T10:11:21.610738+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-light-1920.55b826725bf2c7c502393f01aa402b19.webp
+- at: 2026-12-20T10:11:21.766634+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-light-390.82814377316b44e12d31b05eae926feb.webp
+- at: 2026-12-20T10:11:42.705158+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

@@ -637,6 +637,8 @@ let queueTimer: ReturnType<typeof setTimeout> | null = null
 const statusFeed = ref<StatusFeed | null>(null)
 const statusError = ref('')
 const statusLoading = ref(false)
+// The last read failed: Needs attention shows nothing rather than a stale list (DEV-1486); the other cards keep their readings.
+const statusFailed = ref(false)
 let statusSeq = 0
 async function loadStatus(options: { silent?: boolean } = {}) {
   const mine = ++statusSeq
@@ -646,7 +648,9 @@ async function loadStatus(options: { silent?: boolean } = {}) {
     if (mine !== statusSeq) return
     statusFeed.value = feed
     statusError.value = ''
+    statusFailed.value = false
   } catch (err) {
+    if (mine === statusSeq) statusFailed.value = true
     // A silent read that fails keeps the card on screen; the next one tries again.
     if (mine === statusSeq && (!options.silent || !statusFeed.value)) statusError.value = errorText(err)
   } finally {
@@ -932,7 +936,7 @@ function withRecentEvents(listed: AgentJob[], seqAtRequest: number, belongs: (jo
 const isActiveStatus = (job: AgentJob) => ACTIVE_STATUSES.includes(job.status)
 
 // Runaway agent work (DEV-1478): a looping profile, a ticket with many jobs in a day, from the "Last 24 hours" read.
-const odd = computed<StatusOdd[]>(() => statusFeed.value?.odd ?? [])
+const odd = computed<StatusOdd[]>(() => (statusFailed.value ? [] : (statusFeed.value?.odd ?? [])))
 
 // The ticket's chip names it already, so its line drops the leading "ID: ".
 function attentionText(entry: StatusOdd) {

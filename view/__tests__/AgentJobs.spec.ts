@@ -2279,6 +2279,33 @@ describe('AgentJobs runaway work (DEV-1478)', () => {
         }
     })
 
+    // DEV-1486: a failed read clears the card; the other status cards keep their last readings.
+    it('drops the card when a later status read fails, and shows it again once a read lists entries', async () => {
+        const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+        ;(api.status as any).mockResolvedValue(statusFeed(odd))
+        const wrapper = await mountAgentJobs()
+        try {
+            expect(wrapper.findAll('[data-testid="agent-attention-entry"]')).toHaveLength(2)
+
+            ;(api.status as any).mockRejectedValueOnce(new Error('GET /api/status failed: 500'))
+            vi.advanceTimersByTime(15_000)
+            await flushPromises()
+            expect(wrapper.find('[data-testid="agent-attention"]').exists()).toBe(false)
+            expect(wrapper.find('[data-testid="agent-running"]').exists()).toBe(true)
+            expect(wrapper.find('div.error[role="alert"]').exists()).toBe(false)
+            expect(wrapper.find('[data-testid="agent-hosts-error"]').exists()).toBe(false)
+
+            vi.advanceTimersByTime(15_000)
+            await flushPromises()
+            expect(wrapper.findAll('[data-testid="agent-attention-entry"]')).toHaveLength(2)
+        } finally {
+            wrapper.unmount()
+            vi.useRealTimers()
+            visibility.mockRestore()
+        }
+    })
+
     it('keeps the page when the status read fails', async () => {
         ;(api.status as any).mockRejectedValue(new Error('GET /api/status failed: 500'))
         const wrapper = await mountAgentJobs()

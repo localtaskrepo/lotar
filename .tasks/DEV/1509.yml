@@ -1,11 +1,11 @@
 title: 'Refactor 8b: config set, validate and clear driven by one field table instead of three hand-written matches'
-status: InProgress
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-20T09:01:03.748367+00:00
-modified: 2026-12-20T09:58:33.021295+00:00
+modified: 2026-12-20T10:13:17.064632+00:00
 relationships:
   depends_on:
   - DEV-1211
@@ -16,6 +16,45 @@ relationships:
   related:
   - DEV-1211
   parent: DEV-1489
+comments:
+- date: 2026-12-20T10:13:04.718013+00:00
+  author: claude
+  text: |-
+    Done: `config set`, validate and clear now run through one setter per field kind, named in the `CONFIG_FIELDS` rows.
+
+    - New `crates/lotar-core/src/config/field_kinds.rs`: the parsers, checks and slots. Each row in `fields.rs` names its kind with `.set(...)` and `.check(...)`.
+    - The four hand-written matches in `operations.rs` are now table lookups. About 1100 lines are gone, and so are `WorktreeSubfield` and `clear_agent_worktree_field`.
+    - Golden test first: `set_golden_tests.rs` covers every settable field in both scopes (set, validate, clear) with 35 inputs. It was recorded against the old code, in `tests/fixtures/config_set_golden.json`.
+    - **One behaviour change**, and it is the only golden diff: a blank, `inherit` or `unlimited` project value on an `agent_worktree.*` key used to leave an empty `agent_worktree: {}` section behind. It now leaves the project unchanged, the same as clear already did.
+    - All error messages are unchanged; the golden test locks them.
+    - The golden output sorts JSON keys itself. A workspace build turns on serde_json's `preserve_order`, which otherwise changed the key order.
+    - Test `setters_match_the_settable_scopes`: a row's setter must support exactly its `global`/`project` scopes.
+    - `docs/help/config-reference.md` now points to `field_kinds.rs`.
+    - The `waits` tag looks stale now that DEV-1211 is merged; I left it alone.
+  report:
+    commits:
+    - hash: 79956abd6
+      what: config set, validate and clear go through the field table; golden test over every settable field
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core
+      result: passed
+      reason: 240 tests incl. new golden and scope tests
+    - command: cargo nextest run --workspace -E 'test(/config/) | test(/review/) | test(/resolver/)'
+      result: passed
+      reason: 498 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change (all Rust)
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review 79956abd6, then merge
+  job: job-20261220T095824.690Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96009a0acf925d589b4f819bc7db7fea7af5eac859784c65f00dc5e525c8c7dc
 description: |-
@@ -59,3 +98,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96009a0acf925d589b4f819bc7db7fea7af5eac859784c65f00dc5e525c8c7dc
+- at: 2026-12-20T10:13:17.064632+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

@@ -1,11 +1,10 @@
 title: architecture-review.md still says the refactor steps wait for the owner's go-ahead
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T02:14:53.080619+00:00
-modified: 2026-12-20T09:55:35.180822+00:00
+modified: 2026-12-20T10:11:50.528776+00:00
 effort: 1.28pt
 relationships:
   related:
@@ -44,6 +43,33 @@ comments:
 
     - `docs/research/architecture-review.md`
   job: job-20261220T095531.564Z-367
+- date: 2026-12-20T10:09:35.079188+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1490` is in `main`.
+
+    - Rebase onto `main` changed nothing (`d39b83fab42c`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `d39b83fab42c`: https://github.com/localtaskrepo/lotar/actions/runs/50610237321
+    - Fast-forwarded `main` to `d39b83fab42c`
+    - Amended the pending `.tasks` changes into the merged commit: `98601dbf1175`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 98601dbf1
+      what: DEV-1490 architecture-review.md still says the refactor steps wait for the owner's go-ahead
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50610237321'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50610237321'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50610237321'
+- date: 2026-12-20T10:11:43.751203+00:00
+  author: automation
+  text: DEV-1490 is on main (`@localtaskrepo/lotar` at `98601dbf1`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2693d072b988a0bf83471a55c0be17cfb6ffad3f0862352ce53c44d2f695c8c2
 description: |-
@@ -131,5 +157,34 @@ history:
     new: '@merge'
   - field: tags
     old: docs, spare, small-diff, docs-only, review-passed
+    new: docs, spare, small-diff
+- at: 2026-12-20T10:09:36.514969+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, spare, small-diff
+    new: docs, spare, small-diff, live-pending
+- at: 2026-12-20T10:11:44.583499+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-pending
+    new: docs, spare, small-diff, live-closing
+- at: 2026-12-20T10:11:45.586602+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T10:11:50.211166+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T10:11:50.528776+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-closing
     new: docs, spare, small-diff
 fix_provider: claude
