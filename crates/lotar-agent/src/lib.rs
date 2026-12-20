@@ -9,12 +9,15 @@
 // Re-exported so `crate::config`, `crate::services::task_service` and the
 // like resolve here as in lotar-lib.
 pub use lotar_tasks::{LoTaRError, LoTaRResult, Storage, Task, TaskFilter, TaskStatus, TasksDirectoryResolver};
-pub use lotar_tasks::{api_events, api_types, config, errors, hooks, output, project, scanner, storage, types, utils, workspace};
+pub use lotar_tasks::{config, errors, hooks, output, project, scanner, storage, types, utils, workspace};
 
+pub mod api_events;
+pub mod api_types;
 pub mod automation;
 pub mod job_env;
 pub mod services;
 mod task_hooks;
+pub mod trust;
 
 pub use task_hooks::install_hooks;
 

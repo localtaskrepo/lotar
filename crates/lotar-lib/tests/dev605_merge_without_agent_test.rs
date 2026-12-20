@@ -837,7 +837,7 @@ fn an_untrusted_repository_leaves_the_merge_to_the_agent() {
         EnvVarGuard::clear("LOTAR_TEST_MODE"),
         EnvVarGuard::clear("RUST_TEST_THREADS"),
     ];
-    assert!(!lotar::config::trust::TrustService::allows_commands(&repo.fixtures.tasks_root), "the repository is untrusted");
+    assert!(!lotar::trust::TrustService::allows_commands(&repo.fixtures.tasks_root), "the repository is untrusted");
 
     let (_, prompt) = repo.merge();
 

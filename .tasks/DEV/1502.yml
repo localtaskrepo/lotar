@@ -1,11 +1,10 @@
 title: Make the task write echo regression test observe publication deterministically
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: codex
-assignee: '@merge'
 created: 2026-12-20T07:32:59.665254+00:00
-modified: 2026-12-20T08:22:32.064670+00:00
+modified: 2026-12-20T08:42:37.006141+00:00
 effort: 3.96pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1492
   - DEV-499
+  - DEV-1410
 comments:
 - date: 2026-12-20T08:20:55.295355+00:00
   author: claude
@@ -58,9 +58,48 @@ comments:
     - Not rerun: full `npm run lint`, `npm test`, smoke (the merge runs them)
     - No minor findings filed
   job: job-20261220T082109.759Z-313
+- date: 2026-12-20T08:36:33.527369+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1502` is in `main`.
+
+    - Rebased `agent/DEV-1502` onto `main` (`660379e236c6`): `84825fb2b9ab`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `84825fb2b9ab`: https://github.com/localtaskrepo/lotar/actions/runs/50601420772
+    - Fast-forwarded `main` to `84825fb2b9ab`
+    - Amended the pending `.tasks` changes into the merged commit: `655be846981d`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[test:own-task-write-observation]`
+  report:
+    commits:
+    - hash: 655be8469
+      what: DEV-1502 Make the task write echo regression test observe publication deterministically
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50601420772'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50601420772'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50601420772'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-20T08:42:29.332486+00:00
+  author: automation
+  text: DEV-1502 is on main (`@localtaskrepo/lotar` at `655be8469`, `step lotar` at `655be8469`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 655be846981db3705b35d8493eec1bca27c3fb9d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad826f2f7d0b7f2e3d49de781a726920c66a188821dcdc60a6a9abf64b7b8af77
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b0d72d708dcba007f3c1259941a2ee47321b29c00cd0bb29e6ae6694e7e8cf9
+releases:
+- 21
 description: In `crates/lotar-lib/tests/task_noop_update_test.rs:1008-1016` the watcher returns true if the update finishes before the thread reads the renamed task. That bypasses the assertion on a busy runner. Use a deterministic observation point at publication before DTO emission. Done when `cargo nextest run --workspace -E "test(an_announced_write)"` reliably fails with the early registration removed and passes with it in place, without a sleep or scheduler dependency.
 tags:
 - health
@@ -131,5 +170,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-20T08:36:34.814357+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-20T08:42:28.831004+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T08:42:29.494198+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T08:42:30.199761+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-20T08:42:31.368555+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T08:42:36.654459+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T08:42:37.006141+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude

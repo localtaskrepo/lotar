@@ -59,8 +59,9 @@ and report without edits, task mutations, or implementation gates.
 - Documentation-only changes need link, example, and consistency checks, not a
   full application build. Embedded prompts, executable examples, and configuration
   that changes runtime behavior also need the relevant behavior checks.
-- REST shape changes require `crates/lotar-core/src/api_types.rs`, `view/api/types.ts`,
-  `docs/openapi.json`, and relevant help docs to agree.
+- REST shape changes require `crates/lotar-core/src/api_types.rs` (agent types:
+  `crates/lotar-agent/src/api_types.rs`), `view/api/types.ts`, `docs/openapi.json`,
+  and relevant help docs to agree.
 - lotar is a general tool: code and defaults never assume this repo's own setup.
   Status, type and priority names, members, agent names and project prefixes
   come from config. A feature that needs a status role (waiting for someone,

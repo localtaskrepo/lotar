@@ -22,11 +22,12 @@ struct AgentHooks;
 static AGENT_HOOKS: AgentHooks = AgentHooks;
 
 /// Connect the task services to automation and agent jobs, and the config
-/// to the instance records (DEV-1304). Every program
+/// to the instance records (DEV-1304) and workspace trust (DEV-1210). Every program
 /// that saves tasks calls this once before it does; later calls do nothing.
 pub fn install_hooks() {
     crate::hooks::install(&AGENT_HOOKS);
     crate::config::instance::install_finder(crate::services::instance::recorded_instance);
+    crate::config::write_hook::install(|tasks_dir, write| crate::trust::TrustService::rewrite(tasks_dir, write));
 }
 
 impl TaskHooks for AgentHooks {

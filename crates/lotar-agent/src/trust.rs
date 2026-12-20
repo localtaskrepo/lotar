@@ -679,4 +679,36 @@ mod tests {
         assert_eq!(keys, vec![unmounted, workspace_key(&tasks)], "the deleted folder's record is gone");
         assert!(file.skipped_runs.is_empty(), "its skipped runs too");
     }
+
+    /// An instance on `<temp>/hub/.tasks` serving `<temp>/app/.tasks`.
+    fn instance_setup() -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let temp = tempfile::tempdir().unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_IGNORE_HOME_CONFIG", "1");
+            std::env::remove_var(TRUST_ALL_ENV);
+            std::env::set_var(TRUST_FILE_ENV, temp.path().join("trust.yml"));
+        }
+        let hub = temp.path().join("hub/.tasks");
+        let app = temp.path().join("app/.tasks");
+        std::fs::create_dir_all(&hub).unwrap();
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(hub.join("config.yml"), "server:\n  serve: [app]\nrepos:\n  app: ../app\n").unwrap();
+        std::fs::write(app.join("config.yml"), "").unwrap();
+        // SAFETY: as above.
+        unsafe { std::env::set_var(crate::config::instance::INSTANCE_DIR_ENV, &hub) };
+        (temp, hub, app)
+    }
+
+    #[test]
+    fn commands_need_the_instance_trusted_too() {
+        let (_temp, hub, app) = instance_setup();
+        std::fs::write(hub.join("automation.yml"), "automation:\n  rules: []\n").unwrap();
+        std::fs::write(app.join("automation.yml"), "automation:\n  rules: []\n").unwrap();
+        assert!(TrustService::trust(&app).unwrap());
+        assert!(!TrustService::allows_commands(&app), "the instance is not trusted yet");
+        assert!(TrustService::untrusted_message(&app, "a run").contains(&hub.canonicalize().unwrap().display().to_string()));
+        assert!(TrustService::trust(&hub).unwrap());
+        assert!(TrustService::allows_commands(&app));
+    }
 }

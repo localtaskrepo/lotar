@@ -1,19 +1,89 @@
 title: 'Insights: Planning''s "Due in the next 7 days" starts tomorrow, My Work''s same tile starts today'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-19T21:12:43.867603+00:00
-modified: 2026-12-20T08:34:11.249001+00:00
+modified: 2026-12-20T08:43:23.918929+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1467
   related:
   - DEV-1467
+  - DEV-1507
+comments:
+- date: 2026-12-20T08:39:23.821153+00:00
+  author: claude
+  text: |-
+    Both "Due in the next 7 days" tiles now count today through 7 days out.
+
+    - `insightsContext.ts`: `dueSoon` (tomorrow on) becomes `dueNext7Days` (today + soon buckets); Planning and My Work both use it.
+    - Planning tile: caption "From today, open work"; its click opens `due_within=7` (server: today through today+7) instead of `due=soon`, so the list matches the count.
+    - Due date outlook keeps separate Due today / Next 7 days bars (they split open work).
+    - Test: `ProjectInsights.spec.ts` "counts today in Planning's next 7 days…" fails on the old code, passes now.
+    - Shots attached (12): `insights-planning-{before,after}-{light,dark}-{1920,1440,390}`. Atlas demo with ATLS-32 due today: before 6 "From tomorrow", after 7 "From today". My Work shows no visible change (same count, shared list).
+    - Browser: clicking the tile opened `/?due_within=7&project=ATLS&status=…` with 7 rows; 390 px scrollWidth 390.
+    - Found, not fixed: at 390 px the Upcoming deadlines table cuts off Priority and Assignee, before and after this change: filed DEV-1507.
+    - No overlap with main (`git log HEAD..main` on the files is empty, merge-tree clean). No other T3 threads were running.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 65b71dc08
+      what: Planning's 7-day tile counts today, drills down to due_within=7
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/ProjectInsights.spec.ts
+      result: passed
+      reason: 30 tests; new test fails on main code
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 8 files, 25 tests
+    - command: browser screenshots and click-through
+      result: passed
+      reason: Atlas demo, tile 7 opens a 7-row list
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+  job: job-20261220T083330.193Z-318
+- date: 2026-12-20T08:39:40.474511+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T083937.784Z-321
+- date: 2026-12-20T08:43:14.436890+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `65b71dc08` (the only commit on `main..HEAD`; ticket branch = HEAD). All four "Done when" items are met, and nothing outside them changed.
+    - `insightsContext.ts`: `dueNext7Days` = the today and soon buckets. On the server, `soon` is tomorrow through today+7 (`services/insights.rs:138`) and `due_within` is today through today+N inclusive (`task_query.rs`), so the count and the list cover the same days. Planning and My Work both use the shared list. The outlook chart is unchanged.
+    - The new test in `ProjectInsights.spec.ts` fails on main's components (I checked them out temporarily, then restored them) and passes on the branch (30/30).
+    - `npm run lint` passed. `npm run test:changed` passed (8 files, 25 tests). `worktree.ts create` ran without errors.
+    - Fix agent's 12 screenshots read: before 6 "From tomorrow", after 7 "From today". No visual problems.
+    - My own run: Atlas demo with ATLS-32 due today, `lotar serve` + Vite, Planning at 1920/1440/390 in light and dark. The tile shows 7 "From today, open work". Clicking it opens `/?due_within=7&project=ATLS&status=Todo,InProgress,NeedsReview,Blocked` with 7 rows. scrollWidth at 390 px is 390.
+    - The cut-off table at 390 px is already filed as DEV-1507. No new findings. Worktree is clean.
+  job: job-20261220T083941.811Z-322
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae993c673215236265d687d10c869c2ee2e4a796c816d1810cfdfb7aa9ed49782
+- attachment: insights-planning-after-dark-1440.b24f270c93a539025c5ca9d70af44dbf.png
+- attachment: insights-planning-after-dark-1920.a5ef06277bd60b987116e1f73ed5b02e.png
+- attachment: insights-planning-after-dark-390.8b4e9d230e961995f833e4382b954416.png
+- attachment: insights-planning-after-light-1440.1e6ee76e77a44041040462a8f9696b77.png
+- attachment: insights-planning-after-light-1920.91c928fad7cee2f7ea55270f97772a02.png
+- attachment: insights-planning-after-light-390.6d663f115ec8f76f55d00fec4d5d2026.png
+- attachment: insights-planning-before-dark-1440.52b3e2993a5a0e3047731e519f01fa55.png
+- attachment: insights-planning-before-dark-1920.7dd55cc8c6877a158d96a5f1d7d03ed9.png
+- attachment: insights-planning-before-dark-390.5a1e3b6a49057fc848ea407227da213d.png
+- attachment: insights-planning-before-light-1440.f1a858dfbb39626bf2fc73469dcdd678.png
+- attachment: insights-planning-before-light-1920.14f2d1735c3e32bf4c52a31955484218.png
+- attachment: insights-planning-before-light-390.25b0cdcdbac2097bfd3a1bf4f777d4e4.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A155876b07a44835aec7d53868b46a4e85e4ff4474258405c45d0aff3663c6656
 description: |-
   Found in the DEV-1467 review on 2026-12-19.
 
@@ -71,3 +141,107 @@ history:
   changes:
   - field: description
     new: +5 -1 lines
+- at: 2026-12-20T08:38:58.175686+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-dark-1440.b24f270c93a539025c5ca9d70af44dbf.png
+- at: 2026-12-20T08:38:58.302065+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-dark-1920.a5ef06277bd60b987116e1f73ed5b02e.png
+- at: 2026-12-20T08:38:58.412499+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-dark-390.8b4e9d230e961995f833e4382b954416.png
+- at: 2026-12-20T08:38:58.525716+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-light-1440.1e6ee76e77a44041040462a8f9696b77.png
+- at: 2026-12-20T08:38:58.635277+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-light-1920.91c928fad7cee2f7ea55270f97772a02.png
+- at: 2026-12-20T08:38:58.749769+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-light-390.6d663f115ec8f76f55d00fec4d5d2026.png
+- at: 2026-12-20T08:38:58.856771+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-dark-1440.52b3e2993a5a0e3047731e519f01fa55.png
+- at: 2026-12-20T08:38:58.963080+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-dark-1920.7dd55cc8c6877a158d96a5f1d7d03ed9.png
+- at: 2026-12-20T08:38:59.085924+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-dark-390.5a1e3b6a49057fc848ea407227da213d.png
+- at: 2026-12-20T08:38:59.221961+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-light-1440.f1a858dfbb39626bf2fc73469dcdd678.png
+- at: 2026-12-20T08:38:59.336060+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-light-1920.14f2d1735c3e32bf4c52a31955484218.png
+- at: 2026-12-20T08:38:59.443060+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-light-390.25b0cdcdbac2097bfd3a1bf4f777d4e4.png
+- at: 2026-12-20T08:39:15.954750+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1507"]}'
+- at: 2026-12-20T08:39:37.607964+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T08:39:41.618754+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T08:39:48.522354+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A155876b07a44835aec7d53868b46a4e85e4ff4474258405c45d0aff3663c6656
+- at: 2026-12-20T08:43:14.857270+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-20T08:43:23.918929+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

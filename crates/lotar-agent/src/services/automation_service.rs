@@ -4,7 +4,6 @@ use crate::automation::template::{Prerequisite, TemplateContext};
 use crate::automation::types::{
     AutomationAction, AutomationActionSet, AutomationComment, AutomationFile, AutomationRule, AutomationRunAction, AutomationTagAction, StringOrVec,
 };
-use crate::config::trust::{SkippedRun, TrustService};
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::ValidationResult;
 use crate::errors::{LoTaRError, LoTaRResult};
@@ -17,6 +16,7 @@ use crate::services::automation_validation::{parse_cooldown, validate_rules};
 use crate::services::sprint_service::SprintService;
 use crate::services::task_service::{CommentContext, TaskService, TaskUpdateContext};
 use crate::storage::manager::Storage;
+use crate::trust::{SkippedRun, TrustService};
 use crate::types::{Priority, TaskStatus, TaskType};
 use crate::utils::identity::resolve_me_alias;
 use crate::utils::tags::normalize_tags;

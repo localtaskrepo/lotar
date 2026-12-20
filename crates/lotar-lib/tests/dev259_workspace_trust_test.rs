@@ -80,7 +80,7 @@ fn lotar_writes_keep_a_trusted_workspace_trusted() {
     let marker = env.root().join("RAN");
     env.write_rule(&marker);
     let tasks = env.fixtures.tasks_root.clone();
-    use lotar::config::trust::{TrustService, TrustState};
+    use lotar::trust::{TrustService, TrustState};
 
     // An untrusted workspace stays untrusted through LoTaR's own writes.
     let yaml = format!("automation:\n  rules:\n    - name: mark2\n      on:\n        created:\n          run: \"touch {}\"\n", marker.display());
@@ -91,6 +91,13 @@ fn lotar_writes_keep_a_trusted_workspace_trusted() {
     let yaml = yaml.replace("mark2", "mark3");
     lotar::services::automation_service::AutomationService::set(&tasks, None, &yaml).unwrap();
     assert_eq!(TrustService::state(&tasks), TrustState::Trusted, "edits through LoTaR keep the trust");
+
+    // Config writes reach the trust through lotar-core's write hook (DEV-1210).
+    let mut config = lotar::config::persistence::load_global_config(Some(&tasks)).unwrap_or_default();
+    config.agent_merge = Some(lotar::config::types::AgentMergeConfig { checks: vec!["true".into()], ..Default::default() });
+    lotar::config::operations::save_global_config(&tasks, &config).unwrap();
+    assert!(TrustService::sources(&tasks).iter().any(|source| source.kind == "merge"), "the merge checks are a command source");
+    assert_eq!(TrustService::state(&tasks), TrustState::Trusted, "config edits through LoTaR keep the trust");
 }
 
 #[test]

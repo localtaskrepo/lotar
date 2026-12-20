@@ -6,7 +6,7 @@ use super::*;
 /// repository chose; they need a trusted workspace (DEV-259). Bare
 /// `--runner` jobs and home-config profiles are the user's own choice.
 pub(super) fn ensure_profile_trusted(tasks_dir: &std::path::Path, req: &AgentJobCreateRequest) -> LoTaRResult<()> {
-    use crate::config::trust::TrustService;
+    use crate::trust::TrustService;
     let Some(name) = req.agent.as_deref() else {
         return Ok(());
     };

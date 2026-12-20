@@ -28,9 +28,9 @@ pub mod operations;
 pub mod persistence;
 pub mod resolution;
 pub mod source_labels;
-pub mod trust;
 pub mod types;
 pub mod validation;
+pub mod write_hook;
 pub(crate) mod yaml_patch;
 
 // Re-export main types for public API

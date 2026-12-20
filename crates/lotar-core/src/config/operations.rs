@@ -447,9 +447,9 @@ fn write_global_config(tasks_dir: &Path, config: &GlobalConfig, port_intent: Ser
         crate::config::normalization::GlobalYamlOptions { explicit_server_port },
     );
 
-    // Agent profiles are command sources (DEV-259): keep a trusted
-    // workspace trusted across LoTaR's own config writes.
-    crate::config::trust::TrustService::rewrite(tasks_dir, || crate::storage::safety::atomic_write_file(&config_path, &config_yaml))
+    // Agent profiles are command sources (DEV-259): the hook keeps a
+    // trusted workspace trusted across LoTaR's own config writes.
+    crate::config::write_hook::write(tasks_dir, || crate::storage::safety::atomic_write_file(&config_path, &config_yaml))
         .map_err(|e| ConfigError::IoError(format!("Failed to write global config: {}", e)))?;
 
     // Invalidate cache for this tasks_dir
@@ -483,7 +483,7 @@ fn write_project_config(tasks_dir: &Path, project_prefix: &str, config: &Project
     let config_yaml =
         if patch { preserving_project_yaml(tasks_dir, project_prefix, config) } else { crate::config::normalization::to_canonical_project_yaml(config) };
 
-    crate::config::trust::TrustService::rewrite(tasks_dir, || crate::storage::safety::atomic_write_file(&config_path, &config_yaml))
+    crate::config::write_hook::write(tasks_dir, || crate::storage::safety::atomic_write_file(&config_path, &config_yaml))
         .map_err(|e| ConfigError::IoError(format!("Failed to write project config: {}", e)))?;
 
     // Invalidate cache for this tasks_dir

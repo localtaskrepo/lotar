@@ -153,7 +153,7 @@ pub(super) fn run_job(
     // session that reads why, without the check lock (DEV-1077).
     let mut merge_started_at = None;
     if let Some(settings) = config.agent_merge.as_ref().filter(|_| commit_retry.is_none() && merge::is_merge_job(&job_id)) {
-        if crate::config::trust::TrustService::allows_commands(&tasks_dir) {
+        if crate::trust::TrustService::allows_commands(&tasks_dir) {
             let started_at = time::now_rfc3339();
             if !start_job(&job_id, runner_kind, &profile, &tasks_dir, &ticket_id, &config, &started_at, None) {
                 return;
@@ -181,7 +181,7 @@ pub(super) fn run_job(
             profile.session = Some(AgentSession::Fresh);
             merge_started_at = Some(started_at);
         } else {
-            let note = crate::config::trust::TrustService::untrusted_message(&tasks_dir, "lotar's own merge (agent.merge)");
+            let note = crate::trust::TrustService::untrusted_message(&tasks_dir, "lotar's own merge (agent.merge)");
             update_job(&job_id, |state| {
                 record_and_emit(state, "agent_job_progress", Some(note.clone()));
             });

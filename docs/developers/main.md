@@ -55,7 +55,7 @@ LoTaR is a Rust workspace with a Vue front-end bundle. The CLI, REST server, MCP
 
 - **Adding a command** – define args in `crates/lotar-lib/src/cli/args`, add handler logic under `crates/lotar-lib/src/cli/handlers`, hook it up in `cli::Commands`, then document the internals in `cli.md`.
 - **Changing workspace discovery** – update `workspace.rs` and `cli::project`, plus refresh `environment.md` and `precedence.md`.
-- **Modifying REST/MCP behavior** – adjust `crates/lotar-lib/src/routes/` or `crates/lotar-lib/src/mcp/server/` and check `crates/lotar-core/src/api_types.rs`. REST shape changes also require `view/api/types.ts`, `docs/openapi.json`, and the relevant help pages.
+- **Modifying REST/MCP behavior** – adjust `crates/lotar-lib/src/routes/` or `crates/lotar-lib/src/mcp/server/` and check `crates/lotar-core/src/api_types.rs` (agent types: `crates/lotar-agent/src/api_types.rs`). REST shape changes also require `view/api/types.ts`, `docs/openapi.json`, and the relevant help pages.
 - **Tweaking automation** – look at `services/task_service.rs`, `utils/identity.rs`, and `config::*`. Tests usually live under `crates/lotar-lib/tests/auto_*` or `crates/lotar-lib/tests/cli_*`.
 
 For command-specific details, jump to [CLI Internals](./cli.md). For schemas and precedence, see the references listed in `index.md`.

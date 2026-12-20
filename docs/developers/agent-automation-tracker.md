@@ -222,7 +222,7 @@ The following test scenarios are NOT yet covered. Most require complex setup (sp
 | Config normalization | `crates/lotar-core/src/config/normalization.rs` (parses dotted aliases such as `issue.states/types/priorities` listed in `crates/lotar-core/src/config/fields.rs`) |
 | CLI args/handlers | `crates/lotar-lib/src/cli/args/agent.rs`, `crates/lotar-lib/src/cli/handlers/agent.rs`, `crates/lotar-lib/src/cli/handlers/mod.rs` |
 | REST routes | `crates/lotar-lib/src/routes/jobs.rs` (job endpoints), `crates/lotar-lib/src/routes/automation.rs` (automation endpoints) |
-| API DTOs | `crates/lotar-core/src/api_types.rs` |
+| API DTOs | `crates/lotar-agent/src/api_types.rs` (over the task types in `crates/lotar-core/src/api_types.rs`) |
 | MCP handlers | `crates/lotar-lib/src/mcp/server/handlers/agent.rs` |
 | UI page | `view/pages/AgentJobs.vue` |
 | UI types | `view/api/types.ts` |

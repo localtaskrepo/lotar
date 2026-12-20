@@ -16,8 +16,8 @@ use super::check_lock;
 use super::{
     JOB_REGISTRY, git_command, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse, should_stop_job, update_job,
 };
-use crate::config::trust::{TrustService, TrustState};
 use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
+use crate::trust::{TrustService, TrustState};
 use crate::types::{CommentReport, ReportCheck, ReportCommit, TaskComment};
 use std::path::{Path, PathBuf};
 use std::process::Command;

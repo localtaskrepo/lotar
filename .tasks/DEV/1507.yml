@@ -1,0 +1,28 @@
+title: 'Insights at 390 px: Planning''s Upcoming deadlines table cuts off Priority and Assignee'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-20T08:39:15.514470+00:00
+modified: 2026-12-20T08:39:16.429304+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1474
+description: 'Found in the DEV-1474 screenshots (2026-12-20): at 390 px the Upcoming deadlines table on Insights > Planning (view/components/insights/TaskTable.vue) shows Task, Due and Status; Status is cut ("NeedsRevie") and Priority and Assignee are off the card. Same before and after DEV-1474. Check: screenshot the Planning lens at 390 px, Atlas demo. Done: every column is reachable at 390 px (scroll inside the card or drop columns), page scrollWidth stays 390.'
+tags:
+- ui
+- health
+custom_fields:
+  finding: ui-review:insights-planning-390
+history:
+- at: 2026-12-20T08:39:15.954957+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1474"]}'
+- at: 2026-12-20T08:39:16.429304+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt

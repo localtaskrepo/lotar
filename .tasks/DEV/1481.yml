@@ -1,16 +1,80 @@
 title: 'Agents page ''Last 24 hours'' on a phone: a long profile name squeezes every row''s bars and the axis labels run together'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T00:41:13.266040+00:00
-modified: 2026-12-20T00:41:25.061939+00:00
+modified: 2026-12-20T08:45:44.509590+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1476
   related:
   - DEV-1476
+comments:
+- date: 2026-12-20T08:42:44.211745+00:00
+  author: claude
+  text: |-
+    Fixed: on a phone each profile's name sits above its bars, so every row's bars span the card and the axis labels spread out.
+
+    - `view/components/AgentActivity24h.vue`: at <=640 px the rows are one column; a name wider than the card wraps (`overflow-wrap: anywhere`). Wider screens unchanged.
+    - Smoke `smoke/tests/ui.agent-jobs.smoke.spec.ts` (DEV-1476 case) now uses `a-very-long-profile-name-reviewer` and at 390 px checks every row's bars are the card's width and the 3 axis labels are >20 px apart.
+    - Screenshots attached, `agents-activity-<before|after>-<light|dark>-<1920|1440|390>.png`: the 1920 and 1440 before/after files are byte-identical (same hash).
+    - No overlap with main (`git log HEAD..main` empty, `merge-tree` clean).
+    - No guidance change needed.
+  report:
+    commits:
+    - hash: d18491170
+      what: phone layout puts the profile name above its bars; smoke checks it
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: smoke ui.agent-jobs 'last 24 hours' case
+      result: passed
+      reason: fails on the old CSS (bars 93 px of 339)
+    - command: npm run test:changed
+      result: passed
+      reason: 7 files, 32 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review the phone screenshots; merge
+  job: job-20261220T083653.185Z-320
+- date: 2026-12-20T08:42:58.431813+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T084256.075Z-323
+- date: 2026-12-20T08:45:35.106447+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `d18491170` (only commit on `main..HEAD`): `view/components/AgentActivity24h.vue` makes the rows one column at <=640 px, wraps long names (`overflow-wrap: anywhere`) and hides the axis row's empty spans; the 640+ rules are untouched.
+    - Smoke `smoke/tests/ui.agent-jobs.smoke.spec.ts` (DEV-1476 case) uses the 33-character profile and checks bar width plus axis label gaps at 390 px. This covers every "Done when" item, and the before screenshot shows the old 390 px layout it guards against.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create` (ok), `npm run lint` (passed) and `npm run test:changed` (7 files, 32 tests passed).
+    - Read the fix agent's 12 screenshots: the 1920/1440 before and after files are identical, and at 390 px the bars span the card and the axis reads "24 h ago … 12 h … now".
+    - My own screenshots (light and dark at 1920, 1440 and 390 px) add a 52-character name with no breaks. At 390 px it wraps inside the card, `scrollWidth` is 390 and every row's bars span the card. No visual problems.
+    - No owner decisions touched, no stray files. Nothing on main since DEV-1476 touches these files. No minor findings filed.
+  job: job-20261220T084259.764Z-324
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57762097d4e05bc921d5a14e2fd6adf993f4f4c916f6a06e6a8660c629c83d28
+- attachment: agents-activity-after-dark-1440.0a03db7429f5fb5bf525813420c8eb7f.png
+- attachment: agents-activity-after-dark-1920.515b7149a52283585d58d682759b643c.png
+- attachment: agents-activity-after-dark-390.b142e3d44a02c4f22e598ca65f229b9b.png
+- attachment: agents-activity-after-light-1440.72f10d43a2709584c27483a5f1317c43.png
+- attachment: agents-activity-after-light-1920.887f57970087e2a21af8dc78b8bf9bf5.png
+- attachment: agents-activity-after-light-390.26c2b7718eb9eeacb19212068294f2d8.png
+- attachment: agents-activity-before-dark-1440.0a03db7429f5fb5bf525813420c8eb7f.png
+- attachment: agents-activity-before-dark-1920.515b7149a52283585d58d682759b643c.png
+- attachment: agents-activity-before-dark-390.26064477622e11aa9c4d07f426c08300.png
+- attachment: agents-activity-before-light-1440.72f10d43a2709584c27483a5f1317c43.png
+- attachment: agents-activity-before-light-1920.887f57970087e2a21af8dc78b8bf9bf5.png
+- attachment: agents-activity-before-light-390.7464841b4b9a36cccc70a1b880d78c96.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8390ff8f6946ec0a5ffc32b898598d6283cdde348ff2f9344c497f6921c08082
 description: |-
   Found in the DEV-1476 review.
 
@@ -18,9 +82,18 @@ description: |-
   - With a 33-character profile (`@a-very-long-profile-name-reviewer`) at 390 px the bars of every row shrink to about a third of the card and the axis reads "24 h ago12 h now". No sideways scroll.
   - Fix idea: cap the name column (e.g. `minmax(0, 40%)` with ellipsis and the full name in a title), or put the name above the bars on a phone.
   - Check: smoke at 390 px with a long profile name; the axis labels don't overlap.
+
+  ## Done when
+
+  - [ ] At <=640 px each row shows its profile name on its own line above the bars; the bars of every row span the card's full width, whatever the longest name.
+  - [ ] A name wider than the card wraps inside it; no sideways scroll at 390 px.
+  - [ ] The axis labels (24 h ago, 12 h, now) span the bars' width at 390 px and don't overlap.
+  - [ ] Wider than 640 px the layout is unchanged (name, bars, counts on one line).
+  - [ ] Smoke `ui.agent-jobs` DEV-1476 case uses a 33-character profile and checks bar width and axis labels at 390 px.
 tags:
 - ui
 - agent
+- spare
 history:
 - at: 2026-12-20T00:41:13.814681+00:00
   actor: claude
@@ -47,3 +120,129 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1476"]}'
+- at: 2026-12-20T08:36:52.858775+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, spare
+- at: 2026-12-20T08:36:52.981687+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T08:37:48.215361+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T08:37:49.333790+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57762097d4e05bc921d5a14e2fd6adf993f4f4c916f6a06e6a8660c629c83d28
+- at: 2026-12-20T08:38:09.500044+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2026-12-20T08:42:36.260811+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-activity-after-dark-1440.0a03db7429f5fb5bf525813420c8eb7f.png
+- at: 2026-12-20T08:42:36.372825+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-activity-after-dark-1920.515b7149a52283585d58d682759b643c.png
+- at: 2026-12-20T08:42:36.488478+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-activity-after-dark-390.b142e3d44a02c4f22e598ca65f229b9b.png
+- at: 2026-12-20T08:42:36.611216+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-activity-after-light-1440.72f10d43a2709584c27483a5f1317c43.png
+- at: 2026-12-20T08:42:36.722098+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-activity-after-light-1920.887f57970087e2a21af8dc78b8bf9bf5.png
+- at: 2026-12-20T08:42:36.837045+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-activity-after-light-390.26c2b7718eb9eeacb19212068294f2d8.png
+- at: 2026-12-20T08:42:37.050932+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-activity-before-dark-1440.0a03db7429f5fb5bf525813420c8eb7f.png
+- at: 2026-12-20T08:42:37.175026+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-activity-before-dark-1920.515b7149a52283585d58d682759b643c.png
+- at: 2026-12-20T08:42:37.291563+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-activity-before-dark-390.26064477622e11aa9c4d07f426c08300.png
+- at: 2026-12-20T08:42:37.393356+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-activity-before-light-1440.72f10d43a2709584c27483a5f1317c43.png
+- at: 2026-12-20T08:42:37.494064+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-activity-before-light-1920.887f57970087e2a21af8dc78b8bf9bf5.png
+- at: 2026-12-20T08:42:37.603557+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-activity-before-light-390.7464841b4b9a36cccc70a1b880d78c96.png
+- at: 2026-12-20T08:42:55.896431+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T08:42:59.580294+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T08:43:06.441367+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8390ff8f6946ec0a5ffc32b898598d6283cdde348ff2f9344c497f6921c08082
+- at: 2026-12-20T08:45:44.312195+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, review-passed
+- at: 2026-12-20T08:45:44.509590+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, spare, review-passed
+    new: ui, agent, spare
+fix_provider: claude

@@ -24,12 +24,12 @@ pub fn load_home_automation() -> LoTaRResult<Option<AutomationFile>> {
 
 pub fn save_global_automation(tasks_dir: &Path, file: &AutomationFile) -> LoTaRResult<()> {
     let path = crate::utils::paths::global_automation_path(tasks_dir);
-    crate::config::trust::TrustService::rewrite(tasks_dir, || write_automation_file(&path, file))
+    crate::trust::TrustService::rewrite(tasks_dir, || write_automation_file(&path, file))
 }
 
 pub fn save_project_automation(tasks_dir: &Path, project: &str, file: &AutomationFile) -> LoTaRResult<()> {
     let path = crate::utils::paths::project_automation_path(tasks_dir, project);
-    crate::config::trust::TrustService::rewrite(tasks_dir, || write_automation_file(&path, file))
+    crate::trust::TrustService::rewrite(tasks_dir, || write_automation_file(&path, file))
 }
 
 pub fn to_canonical_yaml(file: &AutomationFile) -> LoTaRResult<String> {

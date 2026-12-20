@@ -2,9 +2,9 @@
 //! profiles (DEV-259), like `direnv allow`.
 
 use crate::automation::types::{AutomationRunAction, AutomationRunCommand};
-use crate::config::trust::{TrustService, TrustState};
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::automation_service::AutomationService;
+use crate::trust::{TrustService, TrustState};
 use crate::workspace::TasksDirectoryResolver;
 use std::path::Path;
 

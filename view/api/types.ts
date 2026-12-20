@@ -1,4 +1,4 @@
-// DTO shapes aligned with crates/lotar-core/src/api_types.rs
+// DTO shapes aligned with crates/lotar-core/src/api_types.rs and crates/lotar-agent/src/api_types.rs
 export type TaskStatus = string
 export type Priority = string
 export type TaskType = string

@@ -130,7 +130,7 @@ fn a_job_whose_every_provider_wrote_the_fix_is_refused_before_it_queues_unless_t
     yaml.push_str("agents:\n  review:\n    runner: codex\n    avoid_author: [codex]\n    usage_fallback: {provider: codex, model: gpt-6.2}\n");
     std::fs::write(&config, yaml).unwrap();
     // SAFETY: test-local override (nextest runs each test in its own process).
-    unsafe { std::env::set_var(crate::config::trust::TRUST_ALL_ENV, "1") };
+    unsafe { std::env::set_var(crate::trust::TRUST_ALL_ENV, "1") };
     record_fix_provider(&tasks_dir, "AJB-1", "codex").unwrap();
     let req = AgentJobCreateRequest { agent: Some("review".to_string()), runner: None, ..dev56_job_request("AJB-1") };
     let err = AgentJobService::preflight(&req, &tasks_dir).unwrap_err().to_string();

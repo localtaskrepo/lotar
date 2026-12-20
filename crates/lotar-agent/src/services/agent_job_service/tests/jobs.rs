@@ -191,7 +191,7 @@ fn a_full_providers_wait_reason_names_each_skipped_usage_fallback_entry() {
     unsafe {
         std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
         std::env::set_var("LOTAR_MEMORY_READING", "normal");
-        std::env::set_var(crate::config::trust::TRUST_ALL_ENV, "1");
+        std::env::set_var(crate::trust::TRUST_ALL_ENV, "1");
     }
     // Another repository's jobs fill each provider's one slot.
     let other = tmp.path().join("other").join(".tasks");
@@ -250,7 +250,7 @@ fn a_queued_job_starts_on_the_runner_its_profile_names_now() {
     unsafe {
         std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
         std::env::set_var("LOTAR_MEMORY_READING", "normal");
-        std::env::set_var(crate::config::trust::TRUST_ALL_ENV, "1");
+        std::env::set_var(crate::trust::TRUST_ALL_ENV, "1");
     }
     // Another repository's job fills claude's one slot.
     let other = tmp.path().join("other").join(".tasks");
@@ -1305,7 +1305,7 @@ impl HeldJobTicket {
         // process): the queue directory, trusted profiles.
         unsafe {
             std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
-            std::env::set_var(crate::config::trust::TRUST_ALL_ENV, "1");
+            std::env::set_var(crate::trust::TRUST_ALL_ENV, "1");
         }
         crate::services::memory_gate::hold_for_test("macOS reports memory pressure warn");
         Self { _tmp: tmp, tasks_dir }
