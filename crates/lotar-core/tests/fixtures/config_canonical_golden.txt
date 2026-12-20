@@ -1,0 +1,1675 @@
+## global yaml: defaults
+# Global configuration uses built-in defaults.
+# See docs/help/config.md for available settings.
+
+## global yaml: defaults, port pinned
+server:
+  port: 8080
+
+## global yaml: every field set
+server:
+  port: 8081
+  public_url: https://lotar1.example
+  serve:
+  - repo1
+web_ui_path: ui1
+instance: instance1
+repos:
+  repo1: ~/repo1
+ui:
+  theme: dark1
+  name: Name1
+  logo: logo.png1
+  logo_dark: logo-dark.png1
+  icon: icon.png1
+  theme_file: theme.css1
+  custom_fields_from: config
+default:
+  project: '-1'
+  assignee: assignee1
+  reporter: reporter1
+  strict_members: true
+  tags:
+  - tag1
+  priority: Medium-1
+  status: Status1
+members:
+- member1
+issue:
+  states:
+  - Todo-1
+  - InProgress-1
+  - NeedsReview-1
+  - Done-1
+  - extra-1
+  done_states:
+  - Done1
+  types:
+  - Feature-1
+  - Bug-1
+  - Chore-1
+  - Epic-1
+  - extra-1
+  priorities:
+  - Low-1
+  - Medium-1
+  - High-1
+  - extra-1
+  tags:
+  - '*-1'
+  - extra-1
+  tag_properties:
+    shared:
+      color: '#000001'
+    tag1:
+      color: '#ff0000'
+custom:
+  fields:
+  - '*-1'
+  - extra-1
+  field_properties:
+    field1:
+      type: number
+    shared:
+      type: text
+scan:
+  signal_words:
+  - TODO-1
+  - FIXME-1
+  - HACK-1
+  - BUG-1
+  - NOTE-1
+  - extra-1
+  ticket_patterns:
+  - PAT-\d+1
+  enable_ticket_words: false
+  enable_mentions: false
+  strip_attributes: false
+attachments:
+  dir: '@attachments-1'
+  max_upload_mb: 11
+sync:
+  reports_dir: '@reports-1'
+  write_reports: false
+agent:
+  context_extension: .context-1
+  logs_dir: logs1
+  context_enabled: false
+  instructions: Be brief 1
+  worktree:
+    enabled: true
+    branch_prefix: agent/-1
+    cleanup_on_done: true
+    cleanup_on_failure: true
+    cleanup_on_cancel: true
+    cleanup_delete_branches: true
+    cleanup_ignored_files: false
+  merge:
+    checks:
+    - npm test 1
+    push: true
+  memory_gate:
+    max_swap_percent: 86
+    warn_min_free_percent: 31
+    max_load_per_core: 5
+    settle_seconds: 121
+  disk_gate:
+    min_free_gb: 61
+    idle_hours: 7
+    clean_below_gb: 1
+  stall:
+    running: 3
+    minutes: 31
+  provider_gate:
+    max_parallel_jobs: 4
+    max_used_percent: 91
+    reserve_window_hours: 1
+  provider_health:
+    failures: 4
+    window: 31
+    hold: 61
+  anomaly:
+    loop_runs: 11
+    loop_factor: 4.0
+    ticket_jobs: 7
+  planner:
+    claude1:
+      eligible: ''
+      start: {}
+      reserve: 5.0
+      window: 5h
+    shared:
+      eligible: ''
+      start: {}
+      reserve: 5.0
+      window: 1h
+  job_history:
+    keep_days: 15
+    max_mb: 101
+  model_prices:
+    opus1:
+      input: 1.0
+      output: 2.0
+    shared:
+      input: 1.0
+      output: 1.0
+  providers:
+    open.code1:
+      account_env: HOME1
+    shared:
+      account_env: SHARED1
+  models:
+    big1: model-id1
+    shared:
+      claude: opus1
+  hosts:
+    host1:
+      ssh: ssh1
+      t3_environment: env1
+      max_jobs: 1
+agents:
+  fix1: claude
+  shared:
+    model: model1
+    runner: codex
+sprints:
+  notifications:
+    enabled: false
+auto:
+  identity: false
+  identity_git: false
+  set_reporter: false
+  reciprocal_relationships: false
+  link_mentions: false
+  assign_on_status: false
+  populate_members: false
+  codeowners_assign: false
+  tags_from_path: false
+  branch_infer_type: false
+  branch_infer_status: false
+  branch_infer_priority: false
+branch:
+  type_aliases:
+    Feat1: Feature
+  status_aliases:
+    Wip1: InProgress
+  priority_aliases:
+    Hot1: High
+remotes:
+  remote1:
+    provider: github
+    repo: o/r1
+  shared:
+    provider: jira
+    project: P1
+auth_profiles:
+  auth1:
+    token_env: TOKEN1
+  shared:
+    token_env: SHARED1
+
+## global yaml: every field set, port pinned
+server:
+  port: 8082
+  public_url: https://lotar2.example
+  serve:
+  - repo2
+web_ui_path: ui2
+instance: instance2
+repos:
+  repo2: ~/repo2
+ui:
+  theme: dark2
+  name: Name2
+  logo: logo.png2
+  logo_dark: logo-dark.png2
+  icon: icon.png2
+  theme_file: theme.css2
+  custom_fields_from: scanned
+default:
+  project: '-2'
+  assignee: assignee2
+  reporter: reporter2
+  strict_members: true
+  tags:
+  - tag2
+  priority: Medium-2
+  status: Status2
+members:
+- member2
+issue:
+  states:
+  - Todo-2
+  - InProgress-2
+  - NeedsReview-2
+  - Done-2
+  - extra-2
+  done_states:
+  - Done2
+  types:
+  - Feature-2
+  - Bug-2
+  - Chore-2
+  - Epic-2
+  - extra-2
+  priorities:
+  - Low-2
+  - Medium-2
+  - High-2
+  - extra-2
+  tags:
+  - '*-2'
+  - extra-2
+  tag_properties:
+    shared:
+      color: '#000002'
+    tag2:
+      color: '#ff0000'
+custom:
+  fields:
+  - '*-2'
+  - extra-2
+  field_properties:
+    field2:
+      type: number
+    shared:
+      type: text
+scan:
+  signal_words:
+  - TODO-2
+  - FIXME-2
+  - HACK-2
+  - BUG-2
+  - NOTE-2
+  - extra-2
+  ticket_patterns:
+  - PAT-\d+2
+  enable_ticket_words: false
+  enable_mentions: false
+  strip_attributes: false
+attachments:
+  dir: '@attachments-2'
+  max_upload_mb: 12
+sync:
+  reports_dir: '@reports-2'
+  write_reports: false
+agent:
+  context_extension: .context-2
+  logs_dir: logs2
+  context_enabled: false
+  instructions: Be brief 2
+  worktree:
+    enabled: true
+    branch_prefix: agent/-2
+    cleanup_on_done: true
+    cleanup_on_failure: true
+    cleanup_on_cancel: true
+    cleanup_delete_branches: true
+    cleanup_ignored_files: false
+  merge:
+    checks:
+    - npm test 2
+    push: true
+  memory_gate:
+    max_swap_percent: 87
+    warn_min_free_percent: 32
+    max_load_per_core: 6
+    settle_seconds: 122
+  disk_gate:
+    min_free_gb: 62
+    idle_hours: 8
+    clean_below_gb: 2
+  stall:
+    running: 4
+    minutes: 32
+  provider_gate:
+    max_parallel_jobs: 5
+    max_used_percent: 92
+    reserve_window_hours: 2
+  provider_health:
+    failures: 5
+    window: 32
+    hold: 62
+  anomaly:
+    loop_runs: 12
+    loop_factor: 5.0
+    ticket_jobs: 8
+  planner:
+    claude2:
+      eligible: ''
+      start: {}
+      reserve: 5.0
+      window: 5h
+    shared:
+      eligible: ''
+      start: {}
+      reserve: 5.0
+      window: 2h
+  job_history:
+    keep_days: 16
+    max_mb: 102
+  model_prices:
+    opus2:
+      input: 2.0
+      output: 2.0
+    shared:
+      input: 1.0
+      output: 2.0
+  providers:
+    open.code2:
+      account_env: HOME2
+    shared:
+      account_env: SHARED2
+  models:
+    big2: model-id2
+    shared:
+      claude: opus2
+  hosts:
+    host2:
+      ssh: ssh2
+      t3_environment: env2
+      max_jobs: 1
+agents:
+  fix2: claude
+  shared:
+    model: model2
+    runner: codex
+sprints:
+  notifications:
+    enabled: false
+auto:
+  identity: false
+  identity_git: false
+  set_reporter: false
+  reciprocal_relationships: false
+  link_mentions: false
+  assign_on_status: false
+  populate_members: false
+  codeowners_assign: false
+  tags_from_path: false
+  branch_infer_type: false
+  branch_infer_status: false
+  branch_infer_priority: false
+branch:
+  type_aliases:
+    Feat2: Feature
+  status_aliases:
+    Wip2: InProgress
+  priority_aliases:
+    Hot2: High
+remotes:
+  remote2:
+    provider: github
+    repo: o/r2
+  shared:
+    provider: jira
+    project: P2
+auth_profiles:
+  auth2:
+    token_env: TOKEN2
+  shared:
+    token_env: SHARED2
+
+## global yaml: properties without their lists
+issue:
+  tags:
+  - '*'
+  - name: shared
+    color: '#000001'
+  - name: tag1
+    color: '#ff0000'
+custom:
+  fields:
+  - '*'
+  - name: field1
+    type: number
+  - name: shared
+    type: text
+
+## global yaml: blank default project
+default:
+  strict_members: true
+
+## project yaml: empty
+project:
+  name: PRJ
+
+## project yaml: blank name
+{}
+
+## project yaml: every field set
+review:
+  reviewers:
+  - reviewer3
+project:
+  name: PRJ3
+default:
+  assignee: assignee3
+  reporter: reporter3
+  strict_members: true
+  tags:
+  - tag3
+  priority: Medium-3
+  status: Status3
+members:
+- member3
+auto:
+  populate_members: false
+  set_reporter: false
+  reciprocal_relationships: false
+  link_mentions: false
+  assign_on_status: false
+  codeowners_assign: false
+  tags_from_path: false
+  branch_infer_type: false
+  branch_infer_status: false
+  branch_infer_priority: false
+  identity: false
+  identity_git: false
+issue:
+  states:
+  - Todo-3
+  - InProgress-3
+  - NeedsReview-3
+  - Done-3
+  - extra-3
+  done_states:
+  - Done3
+  types:
+  - Feature-3
+  - Bug-3
+  - Chore-3
+  - Epic-3
+  - extra-3
+  priorities:
+  - Low-3
+  - Medium-3
+  - High-3
+  - extra-3
+  tags:
+  - '*-3'
+  - extra-3
+  tag_properties:
+    shared:
+      color: '#000003'
+    tag3:
+      color: '#ff0000'
+custom:
+  fields:
+  - '*-3'
+  - extra-3
+  field_properties:
+    field3:
+      type: number
+    shared:
+      type: text
+ui:
+  custom_fields_from: config
+scan:
+  signal_words:
+  - TODO-3
+  - FIXME-3
+  - HACK-3
+  - BUG-3
+  - NOTE-3
+  - extra-3
+  ticket_patterns:
+  - PAT-\d+3
+  enable_ticket_words: false
+  enable_mentions: false
+  strip_attributes: false
+attachments:
+  dir: '@attachments-3'
+  max_upload_mb: 13
+sync:
+  reports_dir: reports3
+  write_reports: false
+agent:
+  context_extension: .context-3
+  logs_dir: logs3
+  context_enabled: false
+  instructions: Be brief 3
+  worktree:
+    enabled: true
+    branch_prefix: agent/-3
+    cleanup_on_done: true
+    cleanup_on_failure: true
+    cleanup_on_cancel: true
+    cleanup_delete_branches: true
+    cleanup_ignored_files: false
+  merge:
+    checks:
+    - npm test 3
+    push: true
+agents:
+  fix3: claude
+  shared:
+    model: model3
+    runner: codex
+branch:
+  type_aliases:
+    Feat3: Feature
+  status_aliases:
+    Wip3: InProgress
+  priority_aliases:
+    Hot3: High
+remotes:
+  remote3:
+    provider: github
+    repo: o/r3
+  shared:
+    provider: jira
+    project: P3
+auth_profiles:
+  auth3:
+    token_env: TOKEN3
+  shared:
+    token_env: SHARED3
+
+## project yaml: properties without their lists
+project:
+  name: PRJ
+issue:
+  tag_properties:
+    shared:
+      color: '#000003'
+    tag3:
+      color: '#ff0000'
+custom:
+  field_properties:
+    field3:
+      type: number
+    shared:
+      type: text
+
+## project yaml: one worktree key and two auto keys
+project:
+  name: PRJ
+auto:
+  populate_members: true
+  identity: false
+agent:
+  worktree:
+    dir: trees
+
+## global labels: defaults
+agent.anomaly: default
+agent.context-enabled: default
+agent.context-extension: default
+agent.disk_gate: default
+agent.instructions: default
+agent.job_history: default
+agent.memory_gate: default
+agent.planner: default
+agent.provider_gate: default
+agent.provider_health: default
+agent.stall: default
+agent.worktree.branch_prefix: default
+agent.worktree.build_root: default
+agent.worktree.cleanup_delete_branches: default
+agent.worktree.cleanup_ignored_files: default
+agent.worktree.cleanup_on_cancel: default
+agent.worktree.cleanup_on_done: default
+agent.worktree.cleanup_on_failure: default
+agent.worktree.cleanup_paths: default
+agent.worktree.dir: default
+agent.worktree.enabled: default
+agent.worktree.max_parallel_jobs: default
+agent.worktree.waiting_run: default
+attachments.dir: default
+attachments.max_upload_mb: default
+auto.assign-on-status: default
+auto.branch-infer-priority: default
+auto.branch-infer-status: default
+auto.branch-infer-type: default
+auto.codeowners-assign: default
+auto.identity: default
+auto.identity-git: default
+auto.link-mentions: default
+auto.populate-members: default
+auto.reciprocal-relationships: default
+auto.set-reporter: default
+auto.tags-from-path: default
+branch.priority-aliases: default
+branch.status-aliases: default
+branch.type-aliases: default
+custom.field-properties: default
+custom.fields: default
+default.assignee: default
+default.priority: default
+default.project: default
+default.reporter: default
+default.status: default
+default.strict-members: default
+default.tags: default
+issue.done_states: default
+issue.priorities: default
+issue.states: default
+issue.tag-properties: default
+issue.tags: default
+issue.types: default
+members: default
+review.reviewers: default
+scan.enable-mentions: default
+scan.enable-ticket-words: default
+scan.signal-words: default
+scan.strip-attributes: default
+scan.ticket-patterns: default
+server.port: default
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: default
+sprints.defaults.length: default
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: default
+sync.reports_dir: default
+sync.write_reports: default
+ui.custom-fields-from: default
+
+## global labels: global file, keys unread
+agent.anomaly: global
+agent.context-enabled: global
+agent.context-extension: global
+agent.disk_gate: global
+agent.instructions: global
+agent.job_history: global
+agent.memory_gate: global
+agent.models.big1: global
+agent.models.shared: global
+agent.planner: global
+agent.provider_gate: global
+agent.provider_health: global
+agent.stall: global
+agent.worktree.branch_prefix: global
+agent.worktree.build_root: default
+agent.worktree.cleanup_delete_branches: global
+agent.worktree.cleanup_ignored_files: global
+agent.worktree.cleanup_on_cancel: global
+agent.worktree.cleanup_on_done: global
+agent.worktree.cleanup_on_failure: global
+agent.worktree.cleanup_paths: default
+agent.worktree.dir: default
+agent.worktree.enabled: global
+agent.worktree.max_parallel_jobs: default
+agent.worktree.waiting_run: default
+agents.fix1: global
+agents.shared: global
+attachments.dir: global
+attachments.max_upload_mb: global
+auto.assign-on-status: global
+auto.branch-infer-priority: global
+auto.branch-infer-status: global
+auto.branch-infer-type: global
+auto.codeowners-assign: global
+auto.identity: global
+auto.identity-git: global
+auto.link-mentions: global
+auto.populate-members: global
+auto.reciprocal-relationships: global
+auto.set-reporter: global
+auto.tags-from-path: global
+branch.priority-aliases: global
+branch.status-aliases: global
+branch.type-aliases: global
+custom.field-properties: global
+custom.fields: global
+default.assignee: global
+default.priority: global
+default.project: global
+default.reporter: global
+default.status: global
+default.strict-members: global
+default.tags: global
+issue.done_states: global
+issue.priorities: global
+issue.states: global
+issue.tag-properties: global
+issue.tags: global
+issue.types: global
+members: global
+review.reviewers: default
+scan.enable-mentions: global
+scan.enable-ticket-words: global
+scan.signal-words: global
+scan.strip-attributes: global
+scan.ticket-patterns: global
+server.port: global
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: default
+sprints.defaults.length: default
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: global
+sync.reports_dir: global
+sync.write_reports: global
+ui.custom-fields-from: global
+
+## global labels: global file sets every key
+agent.anomaly: global
+agent.context-enabled: global
+agent.context-extension: global
+agent.disk_gate: global
+agent.instructions: global
+agent.job_history: global
+agent.memory_gate: global
+agent.models.big1: global
+agent.models.shared: global
+agent.planner: global
+agent.provider_gate: global
+agent.provider_health: global
+agent.stall: global
+agent.worktree.branch_prefix: global
+agent.worktree.build_root: default
+agent.worktree.cleanup_delete_branches: global
+agent.worktree.cleanup_ignored_files: global
+agent.worktree.cleanup_on_cancel: global
+agent.worktree.cleanup_on_done: global
+agent.worktree.cleanup_on_failure: global
+agent.worktree.cleanup_paths: default
+agent.worktree.dir: default
+agent.worktree.enabled: global
+agent.worktree.max_parallel_jobs: default
+agent.worktree.waiting_run: default
+agents.fix1: global
+agents.shared: global
+attachments.dir: global
+attachments.max_upload_mb: global
+auto.assign-on-status: global
+auto.branch-infer-priority: global
+auto.branch-infer-status: global
+auto.branch-infer-type: global
+auto.codeowners-assign: global
+auto.identity: global
+auto.identity-git: global
+auto.link-mentions: global
+auto.populate-members: global
+auto.reciprocal-relationships: global
+auto.set-reporter: global
+auto.tags-from-path: global
+branch.priority-aliases: global
+branch.status-aliases: global
+branch.type-aliases: global
+custom.field-properties: global
+custom.fields: global
+default.assignee: global
+default.priority: global
+default.project: global
+default.reporter: global
+default.status: global
+default.strict-members: global
+default.tags: global
+issue.done_states: global
+issue.priorities: global
+issue.states: global
+issue.tag-properties: global
+issue.tags: global
+issue.types: global
+members: global
+review.reviewers: default
+scan.enable-mentions: global
+scan.enable-ticket-words: global
+scan.signal-words: global
+scan.strip-attributes: global
+scan.ticket-patterns: global
+server.port: global
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: default
+sprints.defaults.length: default
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: global
+sync.reports_dir: global
+sync.write_reports: global
+ui.custom-fields-from: global
+
+## global labels: global file sets every key to its default
+agent.anomaly: global
+agent.context-enabled: default
+agent.context-extension: default
+agent.disk_gate: global
+agent.instructions: default
+agent.job_history: global
+agent.memory_gate: global
+agent.planner: global
+agent.provider_gate: global
+agent.provider_health: global
+agent.stall: global
+agent.worktree.branch_prefix: default
+agent.worktree.build_root: default
+agent.worktree.cleanup_delete_branches: default
+agent.worktree.cleanup_ignored_files: default
+agent.worktree.cleanup_on_cancel: default
+agent.worktree.cleanup_on_done: default
+agent.worktree.cleanup_on_failure: default
+agent.worktree.cleanup_paths: default
+agent.worktree.dir: default
+agent.worktree.enabled: default
+agent.worktree.max_parallel_jobs: default
+agent.worktree.waiting_run: default
+attachments.dir: default
+attachments.max_upload_mb: default
+auto.assign-on-status: default
+auto.branch-infer-priority: default
+auto.branch-infer-status: default
+auto.branch-infer-type: default
+auto.codeowners-assign: default
+auto.identity: default
+auto.identity-git: default
+auto.link-mentions: default
+auto.populate-members: default
+auto.reciprocal-relationships: default
+auto.set-reporter: default
+auto.tags-from-path: default
+branch.priority-aliases: default
+branch.status-aliases: default
+branch.type-aliases: default
+custom.field-properties: default
+custom.fields: default
+default.assignee: default
+default.priority: default
+default.project: default
+default.reporter: default
+default.status: default
+default.strict-members: default
+default.tags: default
+issue.done_states: default
+issue.priorities: default
+issue.states: default
+issue.tag-properties: default
+issue.tags: default
+issue.types: default
+members: default
+review.reviewers: default
+scan.enable-mentions: default
+scan.enable-ticket-words: default
+scan.signal-words: default
+scan.strip-attributes: default
+scan.ticket-patterns: default
+server.port: global
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: default
+sprints.defaults.length: default
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: default
+sync.reports_dir: default
+sync.write_reports: default
+ui.custom-fields-from: default
+
+## global labels: home sets half the keys over global
+agent.anomaly: home
+agent.context-enabled: home
+agent.context-extension: default
+agent.disk_gate: home
+agent.instructions: default
+agent.job_history: home
+agent.memory_gate: global
+agent.models.big1: global
+agent.models.big2: home
+agent.models.shared: home
+agent.planner: global
+agent.provider_gate: home
+agent.provider_health: global
+agent.stall: global
+agent.worktree.branch_prefix: home
+agent.worktree.build_root: default
+agent.worktree.cleanup_delete_branches: global
+agent.worktree.cleanup_ignored_files: home
+agent.worktree.cleanup_on_cancel: home
+agent.worktree.cleanup_on_done: home
+agent.worktree.cleanup_on_failure: global
+agent.worktree.cleanup_paths: default
+agent.worktree.dir: home
+agent.worktree.enabled: global
+agent.worktree.max_parallel_jobs: default
+agent.worktree.waiting_run: home
+agents.fix1: global
+agents.fix2: home
+agents.shared: home
+attachments.dir: home
+attachments.max_upload_mb: default
+auto.assign-on-status: home
+auto.branch-infer-priority: global
+auto.branch-infer-status: home
+auto.branch-infer-type: global
+auto.codeowners-assign: global
+auto.identity: home
+auto.identity-git: global
+auto.link-mentions: global
+auto.populate-members: global
+auto.reciprocal-relationships: home
+auto.set-reporter: global
+auto.tags-from-path: home
+branch.priority-aliases: default
+branch.status-aliases: home
+branch.type-aliases: default
+custom.field-properties: default
+custom.fields: home
+default.assignee: home
+default.priority: home
+default.project: default
+default.reporter: default
+default.status: default
+default.strict-members: home
+default.tags: home
+issue.done_states: home
+issue.priorities: home
+issue.states: default
+issue.tag-properties: default
+issue.tags: home
+issue.types: default
+members: default
+review.reviewers: default
+scan.enable-mentions: global
+scan.enable-ticket-words: home
+scan.signal-words: home
+scan.strip-attributes: home
+scan.ticket-patterns: default
+server.port: home
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: home
+sprints.defaults.length: home
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: home
+sync.reports_dir: home
+sync.write_reports: global
+ui.custom-fields-from: home
+
+## global labels: served folder, global sets half the keys
+agent.anomaly: global
+agent.context-enabled: global
+agent.context-extension: global
+agent.disk_gate: global
+agent.instructions: global
+agent.job_history: global
+agent.memory_gate: instance
+agent.models.big1: global
+agent.models.big2: home
+agent.models.big3: instance
+agent.models.shared: global
+agent.planner: instance
+agent.provider_gate: global
+agent.provider_health: instance
+agent.stall: instance
+agent.worktree.branch_prefix: global
+agent.worktree.build_root: home
+agent.worktree.cleanup_delete_branches: global
+agent.worktree.cleanup_ignored_files: global
+agent.worktree.cleanup_on_cancel: global
+agent.worktree.cleanup_on_done: global
+agent.worktree.cleanup_on_failure: global
+agent.worktree.cleanup_paths: home
+agent.worktree.dir: home
+agent.worktree.enabled: global
+agent.worktree.max_parallel_jobs: home
+agent.worktree.waiting_run: home
+agents.fix1: global
+agents.fix2: home
+agents.fix3: instance
+agents.shared: global
+attachments.dir: global
+attachments.max_upload_mb: global
+auto.assign-on-status: global
+auto.branch-infer-priority: global
+auto.branch-infer-status: global
+auto.branch-infer-type: global
+auto.codeowners-assign: global
+auto.identity: global
+auto.identity-git: global
+auto.link-mentions: global
+auto.populate-members: global
+auto.reciprocal-relationships: global
+auto.set-reporter: global
+auto.tags-from-path: global
+branch.priority-aliases: global
+branch.status-aliases: global
+branch.type-aliases: global
+custom.field-properties: default
+custom.fields: global
+default.assignee: global
+default.priority: global
+default.project: global
+default.reporter: global
+default.status: global
+default.strict-members: global
+default.tags: global
+issue.done_states: global
+issue.priorities: global
+issue.states: global
+issue.tag-properties: default
+issue.tags: global
+issue.types: global
+members: global
+review.reviewers: default
+scan.enable-mentions: global
+scan.enable-ticket-words: global
+scan.signal-words: global
+scan.strip-attributes: global
+scan.ticket-patterns: global
+server.port: global
+sprints.defaults.capacity_hours: home
+sprints.defaults.capacity_points: home
+sprints.defaults.length: home
+sprints.defaults.overdue_after: home
+sprints.notifications.enabled: global
+sync.reports_dir: global
+sync.write_reports: global
+ui.custom-fields-from: global
+
+## global labels: served folder, instance sets half the keys
+agent.anomaly: instance
+agent.context-enabled: instance
+agent.context-extension: instance
+agent.disk_gate: instance
+agent.instructions: instance
+agent.job_history: instance
+agent.memory_gate: home
+agent.models.big2: home
+agent.models.big3: instance
+agent.models.shared: instance
+agent.planner: home
+agent.provider_gate: instance
+agent.provider_health: home
+agent.stall: home
+agent.worktree.branch_prefix: instance
+agent.worktree.build_root: home
+agent.worktree.cleanup_delete_branches: instance
+agent.worktree.cleanup_ignored_files: instance
+agent.worktree.cleanup_on_cancel: instance
+agent.worktree.cleanup_on_done: instance
+agent.worktree.cleanup_on_failure: instance
+agent.worktree.cleanup_paths: home
+agent.worktree.dir: home
+agent.worktree.enabled: instance
+agent.worktree.max_parallel_jobs: home
+agent.worktree.waiting_run: home
+agents.fix2: home
+agents.fix3: instance
+agents.shared: instance
+attachments.dir: instance
+attachments.max_upload_mb: instance
+auto.assign-on-status: instance
+auto.branch-infer-priority: instance
+auto.branch-infer-status: instance
+auto.branch-infer-type: instance
+auto.codeowners-assign: instance
+auto.identity: instance
+auto.identity-git: instance
+auto.link-mentions: instance
+auto.populate-members: instance
+auto.reciprocal-relationships: instance
+auto.set-reporter: instance
+auto.tags-from-path: instance
+branch.priority-aliases: instance
+branch.status-aliases: instance
+branch.type-aliases: instance
+custom.field-properties: default
+custom.fields: instance
+default.assignee: instance
+default.priority: instance
+default.project: instance
+default.reporter: instance
+default.status: instance
+default.strict-members: instance
+default.tags: instance
+issue.done_states: instance
+issue.priorities: instance
+issue.states: instance
+issue.tag-properties: default
+issue.tags: instance
+issue.types: instance
+members: instance
+review.reviewers: default
+scan.enable-mentions: instance
+scan.enable-ticket-words: instance
+scan.signal-words: instance
+scan.strip-attributes: instance
+scan.ticket-patterns: instance
+server.port: instance
+sprints.defaults.capacity_hours: home
+sprints.defaults.capacity_points: home
+sprints.defaults.length: home
+sprints.defaults.overdue_after: home
+sprints.notifications.enabled: instance
+sync.reports_dir: instance
+sync.write_reports: instance
+ui.custom-fields-from: instance
+
+## global labels: env over global
+agent.anomaly: global
+agent.context-enabled: env
+agent.context-extension: env
+agent.disk_gate: global
+agent.instructions: default
+agent.job_history: global
+agent.memory_gate: global
+agent.models.big1: global
+agent.models.big4: default
+agent.models.shared: global
+agent.planner: global
+agent.provider_gate: global
+agent.provider_health: global
+agent.stall: global
+agent.worktree.branch_prefix: default
+agent.worktree.build_root: default
+agent.worktree.cleanup_delete_branches: global
+agent.worktree.cleanup_ignored_files: global
+agent.worktree.cleanup_on_cancel: global
+agent.worktree.cleanup_on_done: global
+agent.worktree.cleanup_on_failure: global
+agent.worktree.cleanup_paths: default
+agent.worktree.dir: default
+agent.worktree.enabled: global
+agent.worktree.max_parallel_jobs: default
+agent.worktree.waiting_run: default
+agents.fix1: global
+agents.fix4: default
+agents.shared: global
+attachments.dir: env
+attachments.max_upload_mb: env
+auto.assign-on-status: env
+auto.branch-infer-priority: env
+auto.branch-infer-status: env
+auto.branch-infer-type: env
+auto.codeowners-assign: env
+auto.identity: env
+auto.identity-git: env
+auto.link-mentions: env
+auto.populate-members: env
+auto.reciprocal-relationships: env
+auto.set-reporter: env
+auto.tags-from-path: env
+branch.priority-aliases: env
+branch.status-aliases: env
+branch.type-aliases: env
+custom.field-properties: default
+custom.fields: env
+default.assignee: env
+default.priority: env
+default.project: env
+default.reporter: env
+default.status: env
+default.strict-members: env
+default.tags: env
+issue.done_states: env
+issue.priorities: env
+issue.states: env
+issue.tag-properties: default
+issue.tags: env
+issue.types: env
+members: env
+review.reviewers: default
+scan.enable-mentions: env
+scan.enable-ticket-words: env
+scan.signal-words: env
+scan.strip-attributes: env
+scan.ticket-patterns: env
+server.port: env
+sprints.defaults.capacity_hours: env
+sprints.defaults.capacity_points: env
+sprints.defaults.length: env
+sprints.defaults.overdue_after: env
+sprints.notifications.enabled: env
+sync.reports_dir: env
+sync.write_reports: env
+ui.custom-fields-from: default
+
+## project labels: no project file
+agent.anomaly: global
+agent.context-enabled: global
+agent.context-extension: global
+agent.disk_gate: global
+agent.instructions: global
+agent.job_history: global
+agent.memory_gate: global
+agent.models.big1: global
+agent.models.shared: global
+agent.planner: global
+agent.provider_gate: global
+agent.provider_health: global
+agent.stall: global
+agent.worktree.branch_prefix: global
+agent.worktree.build_root: default
+agent.worktree.cleanup_delete_branches: global
+agent.worktree.cleanup_ignored_files: global
+agent.worktree.cleanup_on_cancel: global
+agent.worktree.cleanup_on_done: global
+agent.worktree.cleanup_on_failure: global
+agent.worktree.cleanup_paths: default
+agent.worktree.dir: default
+agent.worktree.enabled: global
+agent.worktree.max_parallel_jobs: default
+agent.worktree.waiting_run: default
+agents.fix1: global
+agents.shared: global
+attachments.dir: global
+attachments.max_upload_mb: global
+auto.assign-on-status: global
+auto.branch-infer-priority: global
+auto.branch-infer-status: global
+auto.branch-infer-type: global
+auto.codeowners-assign: global
+auto.identity: global
+auto.identity-git: global
+auto.link-mentions: global
+auto.populate-members: global
+auto.reciprocal-relationships: global
+auto.set-reporter: global
+auto.tags-from-path: global
+branch.priority-aliases: global
+branch.status-aliases: global
+branch.type-aliases: global
+custom.field-properties: global
+custom.fields: global
+default.assignee: global
+default.priority: global
+default.project: project
+default.reporter: global
+default.status: global
+default.strict-members: global
+default.tags: global
+issue.done_states: global
+issue.priorities: global
+issue.states: global
+issue.tag-properties: global
+issue.tags: global
+issue.types: global
+members: global
+review.reviewers: default
+scan.enable-mentions: global
+scan.enable-ticket-words: global
+scan.signal-words: global
+scan.strip-attributes: global
+scan.ticket-patterns: global
+server.port: global
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: default
+sprints.defaults.length: default
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: global
+sync.reports_dir: global
+sync.write_reports: global
+ui.custom-fields-from: global
+
+## project labels: empty project over global
+agent.anomaly: global
+agent.context-enabled: global
+agent.context-extension: global
+agent.disk_gate: global
+agent.instructions: global
+agent.job_history: global
+agent.memory_gate: global
+agent.models.big1: global
+agent.models.shared: global
+agent.planner: global
+agent.provider_gate: global
+agent.provider_health: global
+agent.stall: global
+agent.worktree.branch_prefix: global
+agent.worktree.build_root: default
+agent.worktree.cleanup_delete_branches: global
+agent.worktree.cleanup_ignored_files: global
+agent.worktree.cleanup_on_cancel: global
+agent.worktree.cleanup_on_done: global
+agent.worktree.cleanup_on_failure: global
+agent.worktree.cleanup_paths: default
+agent.worktree.dir: default
+agent.worktree.enabled: global
+agent.worktree.max_parallel_jobs: default
+agent.worktree.waiting_run: default
+agents.fix1: global
+agents.shared: global
+attachments.dir: global
+attachments.max_upload_mb: global
+auto.assign-on-status: global
+auto.branch-infer-priority: global
+auto.branch-infer-status: global
+auto.branch-infer-type: global
+auto.codeowners-assign: global
+auto.identity: global
+auto.identity-git: global
+auto.link-mentions: global
+auto.populate-members: global
+auto.reciprocal-relationships: global
+auto.set-reporter: global
+auto.tags-from-path: global
+branch.priority-aliases: global
+branch.status-aliases: global
+branch.type-aliases: global
+custom.field-properties: global
+custom.fields: global
+default.assignee: global
+default.priority: global
+default.project: project
+default.reporter: global
+default.status: global
+default.strict-members: global
+default.tags: global
+issue.done_states: global
+issue.priorities: global
+issue.states: global
+issue.tag-properties: global
+issue.tags: global
+issue.types: global
+members: global
+review.reviewers: default
+scan.enable-mentions: global
+scan.enable-ticket-words: global
+scan.signal-words: global
+scan.strip-attributes: global
+scan.ticket-patterns: global
+server.port: global
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: default
+sprints.defaults.length: default
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: global
+sync.reports_dir: global
+sync.write_reports: global
+ui.custom-fields-from: global
+
+## project labels: project sets every key over global
+agent.anomaly: global
+agent.context-enabled: project
+agent.context-extension: project
+agent.disk_gate: global
+agent.instructions: project
+agent.job_history: global
+agent.memory_gate: global
+agent.models.big1: global
+agent.models.shared: global
+agent.planner: global
+agent.provider_gate: global
+agent.provider_health: global
+agent.stall: global
+agent.worktree.branch_prefix: project
+agent.worktree.build_root: default
+agent.worktree.cleanup_delete_branches: project
+agent.worktree.cleanup_ignored_files: project
+agent.worktree.cleanup_on_cancel: project
+agent.worktree.cleanup_on_done: project
+agent.worktree.cleanup_on_failure: project
+agent.worktree.cleanup_paths: default
+agent.worktree.dir: default
+agent.worktree.enabled: project
+agent.worktree.max_parallel_jobs: default
+agent.worktree.waiting_run: default
+agents.fix1: global
+agents.fix3: project
+agents.shared: project
+attachments.dir: project
+attachments.max_upload_mb: project
+auto.assign-on-status: project
+auto.branch-infer-priority: project
+auto.branch-infer-status: project
+auto.branch-infer-type: project
+auto.codeowners-assign: project
+auto.identity: project
+auto.identity-git: project
+auto.link-mentions: project
+auto.populate-members: project
+auto.reciprocal-relationships: project
+auto.set-reporter: project
+auto.tags-from-path: project
+branch.priority-aliases: project
+branch.status-aliases: project
+branch.type-aliases: project
+custom.field-properties: project
+custom.fields: project
+default.assignee: project
+default.priority: project
+default.project: project
+default.reporter: project
+default.status: project
+default.strict-members: project
+default.tags: project
+issue.done_states: project
+issue.priorities: project
+issue.states: project
+issue.tag-properties: project
+issue.tags: project
+issue.types: project
+members: project
+review.reviewers: project
+scan.enable-mentions: project
+scan.enable-ticket-words: project
+scan.signal-words: project
+scan.strip-attributes: project
+scan.ticket-patterns: project
+server.port: global
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: default
+sprints.defaults.length: default
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: global
+sync.reports_dir: project
+sync.write_reports: project
+ui.custom-fields-from: project
+
+## project labels: project sets every key over defaults
+agent.anomaly: default
+agent.context-enabled: project
+agent.context-extension: project
+agent.disk_gate: default
+agent.instructions: project
+agent.job_history: default
+agent.memory_gate: default
+agent.planner: default
+agent.provider_gate: default
+agent.provider_health: default
+agent.stall: default
+agent.worktree.branch_prefix: project
+agent.worktree.build_root: default
+agent.worktree.cleanup_delete_branches: project
+agent.worktree.cleanup_ignored_files: project
+agent.worktree.cleanup_on_cancel: project
+agent.worktree.cleanup_on_done: project
+agent.worktree.cleanup_on_failure: project
+agent.worktree.cleanup_paths: default
+agent.worktree.dir: default
+agent.worktree.enabled: project
+agent.worktree.max_parallel_jobs: default
+agent.worktree.waiting_run: default
+agents.fix3: project
+agents.shared: project
+attachments.dir: project
+attachments.max_upload_mb: project
+auto.assign-on-status: project
+auto.branch-infer-priority: project
+auto.branch-infer-status: project
+auto.branch-infer-type: project
+auto.codeowners-assign: project
+auto.identity: project
+auto.identity-git: project
+auto.link-mentions: project
+auto.populate-members: project
+auto.reciprocal-relationships: project
+auto.set-reporter: project
+auto.tags-from-path: project
+branch.priority-aliases: project
+branch.status-aliases: project
+branch.type-aliases: project
+custom.field-properties: project
+custom.fields: project
+default.assignee: project
+default.priority: project
+default.project: project
+default.reporter: project
+default.status: project
+default.strict-members: project
+default.tags: project
+issue.done_states: project
+issue.priorities: project
+issue.states: project
+issue.tag-properties: project
+issue.tags: project
+issue.types: project
+members: project
+review.reviewers: project
+scan.enable-mentions: project
+scan.enable-ticket-words: project
+scan.signal-words: project
+scan.strip-attributes: project
+scan.ticket-patterns: project
+server.port: default
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: default
+sprints.defaults.length: default
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: default
+sync.reports_dir: project
+sync.write_reports: project
+ui.custom-fields-from: project
+
+## project labels: project sets a worktree key, two auto keys and tags over global
+agent.anomaly: global
+agent.context-enabled: global
+agent.context-extension: global
+agent.disk_gate: global
+agent.instructions: global
+agent.job_history: global
+agent.memory_gate: global
+agent.models.big1: global
+agent.models.shared: global
+agent.planner: global
+agent.provider_gate: global
+agent.provider_health: global
+agent.stall: global
+agent.worktree.branch_prefix: global
+agent.worktree.build_root: default
+agent.worktree.cleanup_delete_branches: global
+agent.worktree.cleanup_ignored_files: global
+agent.worktree.cleanup_on_cancel: global
+agent.worktree.cleanup_on_done: global
+agent.worktree.cleanup_on_failure: global
+agent.worktree.cleanup_paths: default
+agent.worktree.dir: project
+agent.worktree.enabled: global
+agent.worktree.max_parallel_jobs: default
+agent.worktree.waiting_run: default
+agents.fix1: global
+agents.shared: global
+attachments.dir: global
+attachments.max_upload_mb: global
+auto.assign-on-status: global
+auto.branch-infer-priority: global
+auto.branch-infer-status: global
+auto.branch-infer-type: global
+auto.codeowners-assign: project
+auto.identity: project
+auto.identity-git: global
+auto.link-mentions: global
+auto.populate-members: global
+auto.reciprocal-relationships: global
+auto.set-reporter: global
+auto.tags-from-path: global
+branch.priority-aliases: global
+branch.status-aliases: global
+branch.type-aliases: global
+custom.field-properties: global
+custom.fields: global
+default.assignee: global
+default.priority: global
+default.project: project
+default.reporter: global
+default.status: global
+default.strict-members: global
+default.tags: global
+issue.done_states: global
+issue.priorities: global
+issue.states: global
+issue.tag-properties: global
+issue.tags: project
+issue.types: global
+members: global
+review.reviewers: default
+scan.enable-mentions: global
+scan.enable-ticket-words: global
+scan.signal-words: global
+scan.strip-attributes: global
+scan.ticket-patterns: global
+server.port: global
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: default
+sprints.defaults.length: default
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: global
+sync.reports_dir: global
+sync.write_reports: global
+ui.custom-fields-from: global
+
+## project labels: env over a project that sets every key
+agent.anomaly: global
+agent.context-enabled: env
+agent.context-extension: env
+agent.disk_gate: global
+agent.instructions: project
+agent.job_history: global
+agent.memory_gate: global
+agent.models.big1: global
+agent.models.big4: default
+agent.models.shared: global
+agent.planner: global
+agent.provider_gate: global
+agent.provider_health: global
+agent.stall: global
+agent.worktree.branch_prefix: project
+agent.worktree.build_root: default
+agent.worktree.cleanup_delete_branches: project
+agent.worktree.cleanup_ignored_files: project
+agent.worktree.cleanup_on_cancel: project
+agent.worktree.cleanup_on_done: project
+agent.worktree.cleanup_on_failure: project
+agent.worktree.cleanup_paths: default
+agent.worktree.dir: default
+agent.worktree.enabled: project
+agent.worktree.max_parallel_jobs: default
+agent.worktree.waiting_run: default
+agents.fix1: global
+agents.fix3: project
+agents.fix4: default
+agents.shared: project
+attachments.dir: env
+attachments.max_upload_mb: env
+auto.assign-on-status: env
+auto.branch-infer-priority: env
+auto.branch-infer-status: env
+auto.branch-infer-type: env
+auto.codeowners-assign: env
+auto.identity: env
+auto.identity-git: env
+auto.link-mentions: env
+auto.populate-members: env
+auto.reciprocal-relationships: env
+auto.set-reporter: env
+auto.tags-from-path: env
+branch.priority-aliases: env
+branch.status-aliases: env
+branch.type-aliases: env
+custom.field-properties: project
+custom.fields: env
+default.assignee: env
+default.priority: env
+default.project: project
+default.reporter: env
+default.status: env
+default.strict-members: env
+default.tags: env
+issue.done_states: env
+issue.priorities: env
+issue.states: env
+issue.tag-properties: project
+issue.tags: env
+issue.types: env
+members: env
+review.reviewers: project
+scan.enable-mentions: env
+scan.enable-ticket-words: env
+scan.signal-words: env
+scan.strip-attributes: env
+scan.ticket-patterns: env
+server.port: env
+sprints.defaults.capacity_hours: env
+sprints.defaults.capacity_points: env
+sprints.defaults.length: env
+sprints.defaults.overdue_after: env
+sprints.notifications.enabled: env
+sync.reports_dir: env
+sync.write_reports: env
+ui.custom-fields-from: project

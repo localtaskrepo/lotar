@@ -819,7 +819,7 @@ pub fn get_project_config(_resolved_config: &ResolvedConfig, project_name: &str,
     Ok(resolved)
 }
 
-fn apply_project_config_overrides(resolved: &mut ResolvedConfig, project: ProjectConfig) {
+pub(crate) fn apply_project_config_overrides(resolved: &mut ResolvedConfig, project: ProjectConfig) {
     take_fields!(some resolved <- project:
         issue_states, issue_types, issue_priorities, tags, default_tags, members, strict_members,
         auto_populate_members, auto_set_reporter, auto_reciprocal_relationships, auto_link_mentions,

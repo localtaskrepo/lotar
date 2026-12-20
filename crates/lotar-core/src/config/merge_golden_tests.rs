@@ -60,7 +60,9 @@ fn hand_values(n: u8) -> serde_json::Map<String, Value> {
         "branch_priority_aliases": { tag("Hot"): "High" },
         "agent_logs_dir": tag("logs"),
         "agent_instructions": tag("Be brief "),
-        "agents": { tag("fix"): "claude", "shared": { "runner": "codex", "model": tag("model") } },
+        // A profile keeps its keys' order: name order, which `json!` keeps
+        // with and without serde_json's `preserve_order` (DEV-1510).
+        "agents": { tag("fix"): "claude", "shared": { "model": tag("model"), "runner": "codex" } },
         "agent_merge": { "checks": [tag("npm test ")], "push": true },
         "agent_planner": { tag("claude"): { "window": "5h" }, "shared": { "window": format!("{n}h") } },
         "agent_model_prices": { tag("opus"): { "input": f64::from(n), "output": 2.0 }, "shared": { "input": 1.0, "output": f64::from(n) } },
@@ -93,7 +95,7 @@ fn global_json(config: &GlobalConfig) -> serde_json::Map<String, Value> {
 }
 
 /// A global layer in which every field differs from the built-in default.
-fn global_layer(n: u8) -> GlobalConfig {
+pub(crate) fn global_layer(n: u8) -> GlobalConfig {
     let mut map: serde_json::Map<String, Value> = global_json(&GlobalConfig::default()).iter().map(|(key, value)| (key.clone(), mutate(value, n))).collect();
     map.extend(hand_values(n));
     serde_json::from_value(Value::Object(map)).expect("a valid global layer")

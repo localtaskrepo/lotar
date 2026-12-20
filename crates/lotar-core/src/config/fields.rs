@@ -27,6 +27,9 @@ pub struct ConfigFieldMeta {
     pub aliases: &'static [&'static str],
     /// `config inspect` source label: (dotted label path, label key).
     pub source: Option<(&'static str, &'static str)>,
+    /// `config inspect` credits the file that sets the key, also when it sets
+    /// the built-in value (DEV-1303), not the file whose value matches.
+    pub by_file: bool,
     /// Participates in resolved-config validation, so a global change needs
     /// per-project revalidation.
     pub resolved_relevant: bool,
@@ -45,6 +48,7 @@ const fn field(flat: &'static str) -> ConfigFieldMeta {
         project: false,
         aliases: &[],
         source: None,
+        by_file: false,
         resolved_relevant: false,
         task_conflict: false,
         setter: None,
@@ -77,6 +81,10 @@ impl ConfigFieldMeta {
     }
     const fn source_as(mut self, path: &'static str, label_key: &'static str) -> Self {
         self.source = Some((path, label_key));
+        self
+    }
+    const fn by_file(mut self) -> Self {
+        self.by_file = true;
         self
     }
     const fn resolved(mut self) -> Self {
@@ -495,14 +503,14 @@ pub const CONFIG_FIELDS: &[ConfigFieldMeta] = &[
         .set(&Setter::new(csv).global(|g| &mut g.agent_worktree.waiting_run).project(Unset::Never, non_empty, Slot::Worktree(|w| &mut w.waiting_run))),
     field("agent_worktree").aliases(&["agent.worktree"]),
     field("agent_merge").aliases(&["agent.merge"]),
-    field("agent_memory_gate").aliases(&["agent.memory_gate"]).source("agent.memory_gate"),
-    field("agent_disk_gate").aliases(&["agent.disk_gate"]).source("agent.disk_gate"),
-    field("agent_stall").aliases(&["agent.stall"]).source("agent.stall"),
-    field("agent_provider_gate").aliases(&["agent.provider_gate"]).source("agent.provider_gate"),
-    field("agent_provider_health").aliases(&["agent.provider_health"]).source("agent.provider_health"),
-    field("agent_anomaly").aliases(&["agent.anomaly"]).source("agent.anomaly"),
-    field("agent_planner").aliases(&["agent.planner"]).source("agent.planner"),
-    field("agent_job_history").aliases(&["agent.job_history"]).source("agent.job_history"),
+    field("agent_memory_gate").aliases(&["agent.memory_gate"]).source("agent.memory_gate").by_file(),
+    field("agent_disk_gate").aliases(&["agent.disk_gate"]).source("agent.disk_gate").by_file(),
+    field("agent_stall").aliases(&["agent.stall"]).source("agent.stall").by_file(),
+    field("agent_provider_gate").aliases(&["agent.provider_gate"]).source("agent.provider_gate").by_file(),
+    field("agent_provider_health").aliases(&["agent.provider_health"]).source("agent.provider_health").by_file(),
+    field("agent_anomaly").aliases(&["agent.anomaly"]).source("agent.anomaly").by_file(),
+    field("agent_planner").aliases(&["agent.planner"]).source("agent.planner").by_file(),
+    field("agent_job_history").aliases(&["agent.job_history"]).source("agent.job_history").by_file(),
     field("agent_model_prices").aliases(&["agent.model_prices"]),
     field("agent_providers").aliases(&["agent.providers"]),
     field("agent_models").aliases(&["agent.models"]),
@@ -576,6 +584,32 @@ pub fn flat_for_alias(alias: &str) -> Option<&'static str> {
 
 pub(crate) fn lookup(flat: &str) -> Option<&'static ConfigFieldMeta> {
     CONFIG_FIELDS.iter().find(|meta| meta.flat == flat)
+}
+
+/// The value at a dotted YAML `path` in a serialized config (DEV-1510): the
+/// field the path names, a key inside a field (`agent.worktree.dir`), else
+/// the nested path itself (`sprints.defaults.length`). Null is absent.
+pub(crate) fn value_at<'a>(config: &'a serde_yaml_ng::Value, path: &str) -> Option<&'a serde_yaml_ng::Value> {
+    let walk = |level: &'a serde_yaml_ng::Value, rest: &str| rest.split('.').try_fold(level, |level, key| level.get(key));
+    let named = flat_for_alias(path).or_else(|| lookup(path).map(|meta| meta.flat)).and_then(|flat| config.get(flat));
+    let found = named.or_else(|| {
+        path.match_indices('.')
+            .rev()
+            .find_map(|(dot, _)| flat_for_alias(&path[..dot]).and_then(|flat| config.get(flat)).map(|field| walk(field, &path[dot + 1..])))
+            .unwrap_or_else(|| walk(config, path))
+    });
+    found.filter(|value| !value.is_null())
+}
+
+impl ConfigFieldMeta {
+    /// This field's value in a serialized config: its flat key, else its
+    /// source path. Null is absent.
+    pub(crate) fn value_in<'a>(&self, config: &'a serde_yaml_ng::Value) -> Option<&'a serde_yaml_ng::Value> {
+        match config.get(self.flat) {
+            Some(value) => Some(value).filter(|value| !value.is_null()),
+            None => self.source.and_then(|(path, _)| value_at(config, path)),
+        }
+    }
 }
 
 pub fn is_resolved_relevant(flat: &str) -> bool {
