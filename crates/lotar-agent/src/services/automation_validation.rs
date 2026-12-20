@@ -63,6 +63,7 @@ pub(crate) fn validate_rules(file: &AutomationFile, config: &ResolvedConfig) -> 
         validate_action(rule.on.plan_drift.as_ref(), (&name, "plan_drift"), config, &mut result);
         validate_action(rule.on.queue_stall.as_ref(), (&name, "queue_stall"), config, &mut result);
         validate_action(rule.on.queue_moving.as_ref(), (&name, "queue_moving"), config, &mut result);
+        validate_action(rule.on.agent_anomaly.as_ref(), (&name, "agent_anomaly"), config, &mut result);
         // Before an update is saved (DEV-955): `refuse` there and only there.
         validate_action(rule.on.updating.as_ref(), (&name, "updating"), config, &mut result);
         let updating = rule.on.updating.as_ref();

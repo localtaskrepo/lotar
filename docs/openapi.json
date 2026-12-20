@@ -3883,7 +3883,7 @@
     "/api/status": {
       "get": {
         "summary": "Status feed of this instance",
-        "description": "A read-only snapshot of this instance's running jobs, queue, waiting tickets, configured hosts and 24-hour job and question counts. All links are absolute. See docs/help/serve.md#status-feed.",
+        "description": "A read-only snapshot of this instance's running jobs, queue, waiting tickets, configured hosts, 24-hour job and question counts and runaway agent work. All links are absolute. See docs/help/serve.md#status-feed.",
         "responses": {
           "200": {
             "description": "The status feed",
@@ -10914,7 +10914,7 @@
           },
           "event": {
             "type": "string",
-            "description": "Event to simulate. Canonical events: created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked, plan_drift, queue_stall, queue_moving. Matching is case-insensitive and legacy aliases are accepted (job_start, complete, success, error, failure, cancel, pause).",
+            "description": "Event to simulate. Canonical events: created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked, plan_drift, queue_stall, queue_moving, agent_anomaly. Matching is case-insensitive and legacy aliases are accepted (job_start, complete, success, error, failure, cancel, pause).",
             "examples": [
               "created",
               "updated",
@@ -12515,9 +12515,10 @@
           "stall": {
             "description": "The agent queues' stall (version 3): set once work that could start has waited, with fewer jobs running than the threshold, for agent.stall.minutes; null otherwise.",
             "anyOf": [{ "$ref": "#/components/schemas/QueueStall" }, { "type": "null" }]
-          }
+          },
+          "odd": {"type": "array", "description": "Runaway agent work (DEV-1478): looping profiles, most runs first, then tickets with many jobs in 24 hours, most jobs first.", "items": {"$ref": "#/components/schemas/StatusOdd"}}
         },
-        "required": ["version", "instance", "generated_at", "running", "queue", "waiting", "jobs_24h", "hosts", "questions_24h", "stall"]
+        "required": ["version", "instance", "generated_at", "running", "queue", "waiting", "jobs_24h", "hosts", "questions_24h", "stall", "odd"]
       },
       "QueueStall": {
         "type": "object",
@@ -12543,6 +12544,19 @@
         "type": "object",
         "properties": {"provider": {"type": "string"}, "until": {"type": "string", "format": "date-time"}},
         "required": ["provider", "until"]
+      },
+      "StatusOdd": {
+        "type": "object",
+        "properties": {
+          "kind": {"type": "string", "enum": ["profile_loop", "ticket_jobs"]},
+          "profile": {"type": "string", "description": "The looping profile (profile_loop)."},
+          "ticket_id": {"type": "string", "description": "The ticket (ticket_jobs)."},
+          "count": {"type": "integer", "minimum": 1, "description": "Runs in the last hour (profile_loop), jobs in 24 hours (ticket_jobs)."},
+          "usual": {"type": "number", "minimum": 0, "description": "The profile's usual runs per hour over the 23 hours before (profile_loop)."},
+          "text": {"type": "string"},
+          "url": {"type": "string", "format": "uri", "description": "The Agents page filtered to the profile or the ticket."}
+        },
+        "required": ["kind", "count", "text", "url"]
       },
       "StatusJobActivity": {
         "type": "object",

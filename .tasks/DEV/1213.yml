@@ -1,13 +1,16 @@
 title: 'Refactor 10: a runner backend trait; the T3 Code runner moves into its own module behind a cargo feature'
-status: Todo
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:26:39.640983+00:00
-modified: 2026-12-19T15:13:25.883250+00:00
+modified: 2026-12-20T02:14:02.877132+00:00
 due_date: 2027-02-15
 relationships:
+  depends_on:
+  - DEV-1208
+  - DEV-1212
   blocks:
   - DEV-1214
   related:
@@ -18,6 +21,7 @@ relationships:
   - DEV-1208
   - DEV-1212
   - DEV-1215
+  - DEV-1489
 comments:
 - date: 2026-12-08T16:29:08.171242+00:00
   author: claude
@@ -73,7 +77,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7d4a2197ce470576edca002c55631b8cb6ae057046e8340ab99cca447afecac
 description: |-
-  Step 10 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 1, 5, 9. Waits for the owner's go-ahead (tag proposal).
+  Step 10 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 5 and 9 (DEV-1208, DEV-1212); step 1 is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
   ## What (verified)
   112 T3 references in `crates/lotar-agent/src/services/agent_job_service.rs` (e.g. 307, 1835, 3309-3402, 4865-4949, 6488-6624, 7045, 7725, 8323, 8527, 9134, 9275), more in `agent_runner.rs:216,452,529`, `agent_queue_service.rs:239,275,1673,1956`, `agent_active_jobs.rs:454`, `provider_usage.rs:51`. T3-only modules: `agent_job_service/{resumed,kept,t3_state}.rs`, `t3_thread_api.rs` (blocking tungstenite), `t3_claude_settings.rs`. Routes `/api/jobs/t3-thread` (`crates/lotar-lib/src/routes/jobs.rs:126`), UI `view/components/AgentT3Thread.vue`. Check: `grep -c 'AgentRunnerKind::T3\|"t3"' crates/lotar-agent/src/services/agent_job_service.rs`.
@@ -82,9 +86,14 @@ description: |-
   `RunnerBackend` trait: launch, resume in the same thread, settle, after-limit, provider instance, thread holds. The harnessmux runners implement the default; T3 goes into a `t3` module (later crate `lotar-agent-t3`) behind feature `t3`, on in the owner's build. ~40 process-global statics (`JOB_REGISTRY`, `WAITING_ON_HOST`, `T3_THREAD_ANSWERS`, `PROBES`, `HOST_JOBS`...) move into the backend or an injectable job service where touched.
 
   Size: L. Risk: high (T3 jobs are the owner's main path: run the T3 job tests and one live T3 job).
+
+  ## Note (2026-12-19): paths moved
+  Step 1 (DEV-1191) split `agent_job_service.rs` into `agent_job_service/*.rs`; the file now has 98 lines, so its line numbers above are stale. Find each item by name with `grep -rn`. T3 references are now spread over 23 files in `agent_job_service/` (e.g. `profile.rs`, `resumed.rs`, `run.rs`, `session.rs`, `t3.rs`, `t3_state.rs`). Check instead: `grep -c 'AgentRunnerKind::T3\|"t3"' crates/lotar-agent/src/services/agent_job_service/*.rs`.
 tags:
 - backend
 - agent
+- spare
+- waits
 history:
 - at: 2026-12-08T16:29:08.966851+00:00
   actor: claude
@@ -154,3 +163,35 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1214"]}'
+- at: 2026-12-20T02:12:55.781663+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1489"]}'
+- at: 2026-12-20T02:13:20.141471+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-20T02:13:30.445018+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1208"]}'
+- at: 2026-12-20T02:13:30.815+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1212"]}'
+- at: 2026-12-20T02:14:02.877132+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+  - field: description
+    new: +4 -1 lines
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare, waits

@@ -1,13 +1,18 @@
 title: 'Refactor 4: lotar add uses TaskService::create_with and FindingService::report instead of its own 450-line create path'
-status: Todo
-priority: High
-type: Bug
+status: Blocked
+priority: Medium
+type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:25:38.816358+00:00
-modified: 2026-12-09T08:35:54.424974+00:00
-due_date: 2026-12-22
+modified: 2026-12-20T02:13:42.250608+00:00
 relationships:
+  depends_on:
+  - DEV-1205
+  blocks:
+  - DEV-1208
+  - DEV-1216
+  - DEV-1218
   related:
   - DEV-1174
   - DEV-1171
@@ -19,6 +24,7 @@ relationships:
   - DEV-1211
   - DEV-1216
   - DEV-1218
+  - DEV-1489
 comments:
 - date: 2026-12-08T16:28:29.062560+00:00
   author: claude
@@ -72,7 +78,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9028846f39ff49daccbf2b5489b9186040aee194fcabc76b89430791fe940a1
 description: |-
-  Step 4 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Waits for the owner's go-ahead (tag proposal). Prerequisite for DEV-1171 (writes through the instance).
+  Step 4 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 3 (DEV-1205). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
   ## What (verified by reading)
   - `crates/lotar-lib/src/cli/handlers/mod.rs:107-555` repeats defaults, branch inference, reporter rules and automation that `TaskService::create_with` has (`crates/lotar-tasks/src/services/task_service.rs:358-440`), and the finding flow inline (`mod.rs:458-527`) that REST (`routes/tasks.rs:29`) and MCP (`mcp/server/handlers/tasks.rs:397`) get from `FindingService::report`.
@@ -86,8 +92,13 @@ description: |-
   `lotar add` output and side effects unchanged (CLI tests, smoke), `--bundle` and similar-ticket warning work through REST and MCP too, no `RUST_TEST_THREADS` check in the handler.
 
   Size: L. Risk: medium-high (the most used command; owner and agents file tickets with it all day).
+
+  ## Note (2026-12-19): after DEV-1171
+  DEV-1171 (Done 2026-12-17) shipped without this step: the CLI now hands plain creates to the running instance and keeps only bundle reports and new projects inline (`crates/lotar-lib/src/cli/handlers/mod.rs:433-435`; the file is 945 lines). Still open: the bundle and similar-ticket flow is CLI-only (`mod.rs:518-545`, no `bundle` in REST or MCP), and `created` rules skip under `RUST_TEST_THREADS` (`mod.rs:568`). Line numbers above predate that change.
 tags:
 - backend
+- spare
+- waits
 history:
 - at: 2026-12-08T16:28:29.496316+00:00
   actor: claude
@@ -167,3 +178,56 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1218"]}'
+- at: 2026-12-20T02:12:55.780522+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1489"]}'
+- at: 2026-12-20T02:13:12.457945+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-20T02:13:26.994773+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1205"]}'
+- at: 2026-12-20T02:13:27.311425+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1208"]}'
+- at: 2026-12-20T02:13:31.548628+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1216"]}'
+- at: 2026-12-20T02:13:32.249094+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1218"]}'
+- at: 2026-12-20T02:13:40.343052+00:00
+  actor: claude
+  changes:
+  - field: priority
+    old: High
+    new: Medium
+  - field: task_type
+    old: Bug
+    new: Chore
+  - field: assignee
+    old: mallox
+    new: '@fix'
+  - field: description
+    new: +4 -1 lines
+  - field: tags
+    old: backend
+    new: backend, spare, waits
+- at: 2026-12-20T02:13:42.250608+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-22

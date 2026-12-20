@@ -1,11 +1,10 @@
 title: 'Queue stall detection in lotar: status field, on.queue_stall events, Agents page'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-19T21:24:33.679637+00:00
-modified: 2026-12-20T01:24:27.537687+00:00
+modified: 2026-12-20T01:42:51.214322+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -17,6 +16,8 @@ relationships:
   - DEV-1480
   - DEV-1478
   - DEV-1476
+  - DEV-1410
+  - DEV-1477
 comments:
 - date: 2026-12-20T01:13:31.442883+00:00
   author: claude
@@ -109,6 +110,40 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20261220T011356.724Z-173
+- date: 2026-12-20T01:38:17.103560+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1479` is in `main`.
+
+    - Rebased `agent/DEV-1479` onto `main` (`ca1eb737cdfa`): `f46f6b0b24f8`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `f46f6b0b24f8`: https://github.com/localtaskrepo/lotar/actions/runs/50564724020
+    - Fast-forwarded `main` to `f46f6b0b24f8`
+    - Amended the pending `.tasks` changes into the merged commit: `0c653241f445`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 0c653241f
+      what: 'DEV-1479 Queue stall detection in lotar: status field, on.queue_stall events, Agents page'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50564724020'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50564724020'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50564724020'
+- date: 2026-12-20T01:42:02.036618+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 0c653241f4450045812245f851264f491da2954e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac56a4200ff8c43393fa0c31df0f400496f42b4bdcd165e2e3986d74014de0f99
 - attachment: agents-after-dark-1440.b4cbe1586ac5850b03600f80d6e3887d.png
@@ -124,6 +159,8 @@ references:
 - attachment: agents-before-light-1920.f769f7aa2e1c3b39f45e8f827e806f7d.png
 - attachment: agents-before-light-390.6b112fcf64923f86cefa5d3d19b40130.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4e1dbd71101ab667482e9d0381355d90eff4167c0ab1995ce5f5b058e0a767c
+releases:
+- 21
 description: |-
   Queue stalls (work queued that could start, but the machine runs fewer than 2 jobs) ran unnoticed until the owner looked, every time from 11-22 on. staff now detects them (staff src/stall.rs, STAF-134 and STAF-136): it reads every lotar status feed every 5 minutes, and a stall that holds for 30 minutes pushes the owner and wakes the chief of staff. The condition is about lotar's own queue, so lotar should work it out, and staff should only deliver the alarm.
 
@@ -320,4 +357,48 @@ history:
   - field: tags
     old: agent, backend, spare, ui, review-passed
     new: agent, backend, spare, ui
+- at: 2026-12-20T01:38:17.773401+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, backend, spare, ui
+    new: agent, backend, spare, ui, live-pending
+- at: 2026-12-20T01:42:01.531535+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T01:42:02.207396+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T01:42:02.669934+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, spare, ui, live-pending
+    new: agent, backend, spare, ui, live-closing
+- at: 2026-12-20T01:42:03.366414+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T01:42:10.389881+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T01:42:10.785938+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, spare, ui, live-closing
+    new: agent, backend, spare, ui
+- at: 2026-12-20T01:42:51.214322+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1477"]}'
 fix_provider: claude

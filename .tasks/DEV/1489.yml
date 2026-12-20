@@ -1,0 +1,62 @@
+title: Architecture refactor (DEV-1174 plan)
+status: Todo
+priority: Medium
+type: Epic
+reporter: claude
+assignee: mallox
+created: 2026-12-20T02:12:55.238488+00:00
+modified: 2026-12-20T02:12:55.782862+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1191
+  - DEV-1193
+  - DEV-1205
+  - DEV-1206
+  - DEV-1208
+  - DEV-1209
+  - DEV-1210
+  - DEV-1211
+  - DEV-1212
+  - DEV-1213
+  - DEV-1214
+  - DEV-1215
+  - DEV-1216
+  - DEV-1217
+  - DEV-1218
+  - DEV-1219
+description: |-
+  The refactor plan from the architecture review (DEV-1174, `docs/research/architecture-review.md`): separate general lotar from the owner's agent setup, remove duplicates, split oversized modules. The owner approved every step on 2026-12-08/09 ("later: start after the earlier steps").
+
+  ## How it runs
+  - Steps run one after another, since parallel ones conflict in the same files. Each waits Blocked on `@fix` (tags `spare`, `waits`) with depends-on links to the steps before it and continues when they are Done.
+  - Step 1 (DEV-1191) is Done. Step 2 (DEV-1193) and step 16 (DEV-1219, tests only) can start now.
+
+  ## Order
+  1. DEV-1191 split `agent_job_service.rs` (Done)
+  2. DEV-1193 lotar-agent helpers
+  3. DEV-1205 core and tasks helpers, sprint services into lotar-tasks
+  4. DEV-1206 `lotar add` on `TaskService::create_with`
+  5. DEV-1208 workflow roles and provider registry
+  6. DEV-1209 generic hooks in lotar-tasks
+  7. DEV-1210 agent config, DTOs and trust out of lotar-core
+  8. DEV-1211 config fields from one table
+  9. DEV-1212 launch gates and check lock behind traits
+  10. DEV-1213 `RunnerBackend` trait, T3 behind a feature
+  11. DEV-1214 agent features register themselves, `/api/capabilities`
+  12. DEV-1215 UI agent feature module
+  13. DEV-1216 split oversized Rust modules
+  14. DEV-1217 split oversized UI components
+  15. DEV-1218 one error type per layer
+  16. DEV-1219 test helpers into `tests/common`
+
+  ## Done when
+  - [ ] All child tickets are Done or WontDo (lotar closes the epic then).
+tags:
+- backend
+history:
+- at: 2026-12-20T02:12:55.782862+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1191","DEV-1193","DEV-1205","DEV-1206","DEV-1208","DEV-1209","DEV-1210","DEV-1211","DEV-1212","DEV-1213","DEV-1214","DEV-1215","DEV-1216","DEV-1217","DEV-1218","DEV-1219"]}'

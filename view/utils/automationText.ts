@@ -33,6 +33,7 @@ const TRIGGER_TEXT: Record<AutomationEventKey, string> = {
     plan_drift: "the budget planner's forecast leaves a provider's budget",
     queue_stall: 'the agent queue has stalled',
     queue_moving: 'the stalled agent queue moves again',
+    agent_anomaly: "a task's job start makes its agent profile loop or the task run many jobs",
 }
 
 const FIELD_NAMES: Record<string, string> = {
@@ -292,6 +293,7 @@ export interface TemplateVariable {
         | 'Release'
         | 'Budget plan'
         | 'Queue stall'
+        | 'Runaway work'
 }
 
 const TASK_VARIABLES: Array<[string, string]> = [
@@ -356,6 +358,18 @@ export function templateVariables(events: AutomationEventKey[], customFields: st
         variables.push({ key: 'release.version', label: 'Version', group: 'Release' })
         variables.push({ key: 'release.label', label: 'Release name', group: 'Release' })
         variables.push({ key: 'release.released_at', label: 'Released at', group: 'Release' })
+    }
+    if (events.includes('agent_anomaly')) {
+        const anomalyVariables: [string, string][] = [
+            ['kind', 'profile_loop or ticket_jobs'],
+            ['subject', 'Looping profile or ticket'],
+            ['count', 'Runs in the hour / jobs in 24 h'],
+            ['usual', 'Usual runs per hour'],
+            ['text', 'What runs away'],
+        ]
+        for (const [key, label] of anomalyVariables) {
+            variables.push({ key: `anomaly.${key}`, label, group: 'Runaway work' })
+        }
     }
     if (events.includes('plan_drift')) {
         const planVariables: [string, string][] = [

@@ -61,6 +61,10 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
     let (waiting, questions_24h) = ticket_activity(tasks_dir, now);
     let waiting = waiting.into_iter().map(|ticket| StatusWaitingTicket { ticket_url: ticket_url(&ticket.ticket_id), ..ticket }).collect();
 
+    let jobs_24h = agent_job_service::job_activity(tasks_dir, &base, now);
+    let anomaly = config.as_ref().map(|config| config.agent_anomaly.clone()).unwrap_or_default();
+    let odd = crate::services::agent_anomaly::odd(&jobs_24h, &anomaly, &base);
+
     StatusFeed {
         version: VERSION,
         instance: StatusInstance { name, url: base.clone() },
@@ -68,10 +72,11 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
         running,
         queue: queue(tasks_dir, &ticket_url),
         waiting,
-        jobs_24h: agent_job_service::job_activity(tasks_dir, &base, now),
+        jobs_24h,
         hosts,
         questions_24h,
         stall: crate::services::queue_stall::current(tasks_dir),
+        odd,
     }
 }
 

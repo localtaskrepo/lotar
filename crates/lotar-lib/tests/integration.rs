@@ -95,6 +95,7 @@ mod dev1237_session_agent_ends_with_lotar_test;
 mod dev1338_feed_limit_test;
 mod dev138_verify_test;
 mod dev1457_budget_planner_test;
+mod dev1478_agent_anomaly_test;
 mod dev152_retired_agent_automation_test;
 mod dev153_worktree_settings_test;
 mod dev15_relationship_transport_test;

@@ -1,13 +1,15 @@
 title: 'Refactor 14: split the oversized web UI components and load data the same way everywhere'
-status: Todo
+status: Blocked
 priority: Low
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:27:08.240241+00:00
-modified: 2026-12-10T17:07:03.441148+00:00
+modified: 2026-12-20T02:13:31.887047+00:00
 due_date: 2027-02-15
 relationships:
+  depends_on:
+  - DEV-1215
   related:
   - DEV-1174
   - DEV-1191
@@ -19,6 +21,7 @@ relationships:
   - DEV-1219
   - DEV-1218
   - DEV-1313
+  - DEV-1489
 comments:
 - date: 2026-12-08T16:29:31.632788+00:00
   author: claude
@@ -148,3 +151,19 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1313"]}'
+- at: 2026-12-20T02:12:55.782414+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1489"]}'
+- at: 2026-12-20T02:13:22.077286+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-20T02:13:31.887047+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1215"]}'

@@ -1,13 +1,20 @@
 title: 'Refactor 5: workflow roles and a provider registry in config instead of hard-coded merge, review, HelpNeeded and provider names'
-status: Todo
-priority: High
+status: Blocked
+priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
 created: 2026-12-08T10:25:56.267146+00:00
-modified: 2026-12-19T01:25:22.979496+00:00
-due_date: 2027-01-15
+modified: 2026-12-20T02:13:47.069669+00:00
 relationships:
+  depends_on:
+  - DEV-1206
+  - DEV-1193
+  - DEV-1205
+  blocks:
+  - DEV-1209
+  - DEV-1210
+  - DEV-1212
+  - DEV-1213
   related:
   - DEV-1174
   - DEV-1209
@@ -26,6 +33,7 @@ relationships:
   - DEV-1368
   - DEV-1369
   - DEV-1462
+  - DEV-1489
 comments:
 - date: 2026-12-08T16:28:34.772956+00:00
   author: claude
@@ -70,10 +78,20 @@ comments:
     - Your answer `later` approves step 5. Start it once steps 1–4 have landed, by 2027-01-15. `proposal` tag removed, due date set to 2027-01-15.
     - None of steps 1–4 has landed yet (DEV-1191, DEV-1193, DEV-1205, DEV-1206); running steps side by side would conflict.
     - Set back to `Todo` and assigned to mallox, so no merge follows this turn. Queue it for @fix once the earlier steps are `Done`.
+- date: 2026-12-20T02:13:33.481414+00:00
+  author: triage
+  text: |-
+    Approved already; waits for refactor steps 2 to 4, so no question for the owner.
+
+    - Owner 2026-12-08: answer `later` (INBOX-3170, comment #2): start once steps 1–4 landed, by 2027-01-15.
+    - Step 1 DEV-1191 is Done. DEV-1193 (Todo), DEV-1205 and DEV-1206 (Blocked) are not.
+    - Made those three prerequisites; this ticket is Blocked and continues when they are done.
+  job: job-20261220T021316.897Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3826a883bd0b22df5e58fa9a99b00902722ddb82c9152a3ba37ec2890af594bb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd423314e0a9bc6056d8cc96dcdd2548b2294d02a6c6cfc2ccc6235406ca1519
 description: |-
-  Step 5 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174): the first step that lets another user swap the owner's pipeline. Waits for the owner's go-ahead (tag proposal).
+  Step 5 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174): the first step that lets another user swap the owner's pipeline. After step 4 (DEV-1206). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
   ## Hard-coded workflow (verified, `crates/lotar-agent/src/services/agent_job_service.rs` unless named)
   - Profile `merge` (9451), status `Merging` (9374), review = status `review`/`reviewing` or any profile containing "review" (9122), `@review`/`@merge` phases and author `automation` (2140-2141), `HelpNeeded`/`Blocked` (4543, 6113, 8580), tag `review-blocked` (9439).
@@ -89,9 +107,16 @@ description: |-
   - A structured review result field instead of parsing comment prose (keep reading old comments).
 
   Size: M. Risk: medium (every agent ticket passes these checks; defaults must equal today's behaviour: the automation tests and the owner's `.tasks/DEV/automation.yml` must pass unchanged).
+
+  ## Note (2026-12-19): paths moved
+  Step 1 (DEV-1191) split `agent_job_service.rs` into `agent_job_service/*.rs`; the file now has 98 lines, so its line numbers above are stale. Find each item by name with `grep -rn`. Now: `canonical_provider` `profile.rs:360`, `model_maker` `profile.rs:568`, `t3_provider_instance` `profile.rs:256`, `t3_provider_agent` `process.rs:283`, `turn_usage` `session.rs:600`, `write_t3_claude_settings` `t3.rs:28`, `round_kind` `saved.rs:62,130`, `is_merge_profile` `api.rs:1176`, `Merging` `dispatch.rs:317`.
+
+  Build on the profile work that landed since: named models and `avoid_author` (DEV-1368), `extends:` (DEV-1369), research DEV-1361.
 tags:
 - backend
 - agent
+- spare
+- waits
 history:
 - at: 2026-12-08T16:28:35.256896+00:00
   actor: claude
@@ -203,3 +228,114 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1462"]}'
+- at: 2026-12-20T02:12:55.780700+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1489"]}'
+- at: 2026-12-20T02:13:13.045393+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-20T02:13:13.167936+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-20T02:13:13.553887+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, triage-start
+- at: 2026-12-20T02:13:13.830493+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: backend, agent, triage-start
+    new: backend, agent
+- at: 2026-12-20T02:13:22.591234+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, triaged
+- at: 2026-12-20T02:13:23.213389+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd423314e0a9bc6056d8cc96dcdd2548b2294d02a6c6cfc2ccc6235406ca1519
+- at: 2026-12-20T02:13:27.311656+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1206"]}'
+- at: 2026-12-20T02:13:28.004907+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1209"]}'
+- at: 2026-12-20T02:13:28.683237+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1210"]}'
+- at: 2026-12-20T02:13:30.126293+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1212"]}'
+- at: 2026-12-20T02:13:30.444697+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1213"]}'
+- at: 2026-12-20T02:13:32.523908+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1193"]}'
+- at: 2026-12-20T02:13:32.891069+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1205"]}'
+- at: 2026-12-20T02:13:42.579334+00:00
+  actor: claude
+  changes:
+  - field: priority
+    old: High
+    new: Medium
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+  - field: description
+    new: +6 -1 lines
+  - field: tags
+    old: backend, agent, triaged
+    new: backend, agent, triaged, spare, waits
+- at: 2026-12-20T02:13:42.744174+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-20T02:13:43.767269+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, triaged, spare, waits
+    new: backend, agent, spare, waits
+- at: 2026-12-20T02:13:47.069669+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-01-15

@@ -1,15 +1,19 @@
 title: 'Refactor 3: shared helpers in core and tasks (is_agent, runner list, test mode, due parsing) and the sprint services moved into lotar-tasks'
-status: Todo
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:25:37.296772+00:00
-modified: 2026-12-17T17:08:16.269139+00:00
-due_date: 2026-12-15
+modified: 2026-12-20T02:13:40.152890+00:00
 relationships:
   depends_on:
   - DEV-1193
+  blocks:
+  - DEV-1206
+  - DEV-1209
+  - DEV-1210
+  - DEV-1208
   related:
   - DEV-1174
   - DEV-1173
@@ -21,6 +25,7 @@ relationships:
   - DEV-1218
   - DEV-1210
   - DEV-1430
+  - DEV-1489
 comments:
 - date: 2026-12-08T16:28:24.572274+00:00
   author: claude
@@ -75,7 +80,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12c6122506b209d670f102febb0358cd4ad645d59c5589cd37c2a77861695c81
 description: |-
-  Step 3 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Waits for the owner's go-ahead (tag proposal).
+  Step 3 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 2 (DEV-1193). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
   ## Duplicates (verified by grep)
   - `|n| config.agent_profiles.contains_key(n)` 21x: `crates/lotar-tasks/src/services/task_service.rs` 7x, `task_move.rs:299`, `task_list.rs:343`, `automation_service` 7x, lotar-lib 4x. Fix: `ResolvedConfig::is_agent(name)`; this is also the seam step 6 needs.
@@ -89,6 +94,8 @@ description: |-
   Size: M. Risk: low.
 tags:
 - backend
+- spare
+- waits
 history:
 - at: 2026-12-08T16:28:24.984395+00:00
   actor: claude
@@ -183,3 +190,50 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1430"]}'
+- at: 2026-12-20T02:12:55.780324+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1489"]}'
+- at: 2026-12-20T02:13:11.895727+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-20T02:13:26.994532+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1206"]}'
+- at: 2026-12-20T02:13:27.637373+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1209"]}'
+- at: 2026-12-20T02:13:28.352481+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1210"]}'
+- at: 2026-12-20T02:13:32.890804+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1208"]}'
+- at: 2026-12-20T02:13:39.024386+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: backend
+    new: backend, spare, waits
+- at: 2026-12-20T02:13:40.152890+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-15

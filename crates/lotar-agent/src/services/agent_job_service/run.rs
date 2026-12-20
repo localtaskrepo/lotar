@@ -610,6 +610,9 @@ pub(super) fn start_job(
             record_and_emit(state, "agent_job_progress", Some(format!("The start rules for {ticket_id} failed: {err}")));
         }
     });
+    // This start may make the profile loop or the ticket run away (DEV-1478).
+    let agent_profile = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).and_then(|state| state.record.agent_profile.clone()));
+    crate::services::agent_anomaly::check_job_start(tasks_dir, ticket_id, agent_profile.as_deref());
 
     if merge::is_merge_job(job_id)
         && let Some(head) = resolve_repo_root(tasks_dir).and_then(|root| rev_parse(&root, "HEAD"))

@@ -1550,7 +1550,7 @@ pub struct AutomationSimulateRequest {
     /// "unarchived", "deleted", "restored", "moved", "sprint_started",
     /// "sprint_closed", "released", "job_started",
     /// "job_completed", "job_failed", "job_cancelled", "job_paused", "manual",
-    /// "unblocked", "plan_drift", "queue_stall", "queue_moving". Matching
+    /// "unblocked", "plan_drift", "queue_stall", "queue_moving", "agent_anomaly". Matching
     /// is case-insensitive and legacy aliases are accepted ("job_start",
     /// "complete", "success", "error", "failure", "cancel", "pause").
     pub event: String,
@@ -1642,6 +1642,10 @@ pub struct StatusFeed {
     /// The agent queue's stall once it lasted `agent.stall.minutes` (DEV-1479, version 3); null while it moves.
     #[serde(default)]
     pub stall: Option<QueueStall>,
+    /// Runaway agent work (DEV-1478): profiles that loop, then tickets with
+    /// many jobs, most jobs first.
+    #[serde(default)]
+    pub odd: Vec<StatusOdd>,
 }
 
 /// Work that could start waits while fewer jobs run than `agent.stall.running`
@@ -1679,6 +1683,28 @@ pub struct QueueStallHold {
     pub provider: String,
     /// When the hold ends (RFC 3339).
     pub until: String,
+}
+
+/// One sign of runaway agent work in `GET /api/status` (DEV-1478).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct StatusOdd {
+    /// `profile_loop` or `ticket_jobs`.
+    pub kind: String,
+    /// The looping profile (`profile_loop`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+    /// The ticket (`ticket_jobs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ticket_id: Option<String>,
+    /// Runs in the last hour (`profile_loop`), jobs in 24 hours (`ticket_jobs`).
+    pub count: usize,
+    /// The profile's usual runs per hour over the 23 hours before (`profile_loop`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usual: Option<f64>,
+    /// One line for a person: `fix: 12 runs in the last hour, usually 0.5`.
+    pub text: String,
+    /// The Agents page filtered to the profile or the ticket.
+    pub url: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]

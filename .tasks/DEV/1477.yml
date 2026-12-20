@@ -1,11 +1,11 @@
 title: 'Agents page: a hosts panel (reachable, within hours, running jobs, load/memory/disk gates)'
-status: Merging
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: '@review-shots'
 created: 2026-12-19T21:24:32.318550+00:00
-modified: 2026-12-20T01:26:35.114169+00:00
+modified: 2026-12-20T01:56:31.051365+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -16,6 +16,8 @@ relationships:
   - DEV-1475
   - DEV-1476
   - DEV-1485
+  - DEV-1479
+  - DEV-1480
 comments:
 - date: 2026-12-20T00:26:11.267529+00:00
   author: claude
@@ -182,6 +184,64 @@ comments:
       - No sideways scroll at any width. Text labels carry every state. The card sits below Queue, as the mockup shows.
     - **Minor, filed:** [DEV-1485](https://lotar.pyxzl.net/task/DEV-1485). The gate readings refresh only on the page's refresh and after job or queue events, not with the 15-second poll, so Load goes stale on an idle page. DEV-1485 depends on DEV-1477, so it starts after the merge.
   job: job-20261220T012202.966Z-179
+- date: 2026-12-20T01:38:57.258914+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1477` onto `main` conflicts in `crates/lotar-lib/tests/dev881_status_feed_test.rs`, `docs/help/api-quick-reference.md`, `docs/help/serve.md`, `docs/openapi.json`, `view/pages/AgentJobs.vue`; lotar aborted the rebase, `agent/DEV-1477` is unchanged.
+
+    - Rebase onto `main` changed nothing (`879d0223ded5`)
+    - Waited 4 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `879d0223ded5`: https://github.com/localtaskrepo/lotar/actions/runs/50564913928
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50564913928'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50564913928'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50564913928'
+    next: The merge agent takes over in a new session
+- date: 2026-12-20T01:39:53.070585+00:00
+  author: automation
+  text: The merge agent's job job-20261220T012635.270Z-181 failed (lotar agent logs job-20261220T012635.270Z-181); the fix agent retries it on branch agent/DEV-1477.
+- date: 2026-12-20T01:42:50.843948+00:00
+  author: claude
+  text: |-
+    Rebase onto main is finished and checked; one type fix amended in. Ready to merge again.
+
+    - The earlier merge agent resolved the conflicts with DEV-1479 (`0c653241f`). The status feed `version` is now 4: DEV-1479 had already taken 3.
+    - Lint failed after the rebase: DEV-1479 made `StatusFeed.stall` required. I added `stall: null` to the fixture in `view/__tests__/AgentHostsCard.spec.ts`.
+    - `git log HEAD..main` is empty, so there's no overlap left to rebase.
+    - No UI change, so the screenshots on the ticket still apply.
+  report:
+    commits:
+    - hash: 3af572da9
+      what: DEV-1477 hosts panel, rebased onto main (0c653241f)
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/dev881/) | test(/status_feed/) | test(/memory_gate/) | test(/disk_gate/) | test(/agent_hosts/)'
+      result: passed
+      reason: 75 tests
+    - command: npx vitest run --config view/vitest.config.ts AgentHostsCard.spec.ts AgentJobs.spec.ts
+      result: passed
+      reason: 65 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run build:smoke
+      result: passed
+    - command: npx vitest run --config smoke/vitest.config.ts smoke/tests/ui.agent-jobs.smoke.spec.ts -t DEV-1477
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'Merge: rerun the CI checks on 3af572da9 and fast-forward'
+  job: job-20261220T013950.925Z-189
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29f56197b71c29560cc4cd500384390a8d14c417f58255c37db121600c953646
 - attachment: agents-hosts-mockup-light-1440.af0cd6382a447e3e19a52e4a028830ac.png
@@ -200,6 +260,8 @@ references:
 - attachment: agents-before-light-1920.4f158ca05ed3574e600eb8824b5cee9b.png
 - attachment: agents-before-light-390.c6bf7393db915977bd71c17894ec5e17.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad70c73d2e82709942abc5235ecfac70f04bd8e5ad85d54b125473d17285ada1b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5b7a73a621ea21c618f2435c50d0d3abff1dca44c360039b72c4bae8bbda4fd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6246ffbdf5fdcb49d90969c122e808444b6c45d252354ef0aa95cb270b02bf19
 description: |-
   `/api/status` lists agent hosts (their hours, timezone, whether they're within hours and reachable, and the jobs running there), but the web UI only shows a job's host. The staff status page fills the gap with a Machines tile: this Mac's load against its cores, and the T3 environments that are off (staff src/health.rs, `hosts`).
 
@@ -224,6 +286,7 @@ tags:
 - ui
 - agent
 - spare
+- merge-retried
 history:
 - at: 2026-12-19T21:24:33.086761+00:00
   actor: claude
@@ -488,4 +551,48 @@ history:
   - field: tags
     old: ui, agent, spare, review-passed
     new: ui, agent, spare
+- at: 2026-12-20T01:38:57.847994+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5b7a73a621ea21c618f2435c50d0d3abff1dca44c360039b72c4bae8bbda4fd
+- at: 2026-12-20T01:39:50.518817+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, merge-retried
+- at: 2026-12-20T01:39:54.973734+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-20T01:39:56.049291+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6246ffbdf5fdcb49d90969c122e808444b6c45d252354ef0aa95cb270b02bf19
+- at: 2026-12-20T01:42:51.213647+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1479"]}'
+- at: 2026-12-20T01:43:01.000759+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T01:56:31.051365+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
 fix_provider: claude

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-19T21:24:32.947090+00:00
-modified: 2026-12-20T01:29:00.304194+00:00
+modified: 2026-12-20T02:13:56.712948+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -15,6 +15,7 @@ relationships:
   - DEV-1477
   - DEV-1479
   - DEV-1486
+  - DEV-1480
 comments:
 - date: 2026-12-20T00:47:53.190348+00:00
   author: claude
@@ -89,6 +90,103 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1478` onto `main` conflicts in `docs/help/agent.md`, `smoke/helpers/perf-pages.ts`, `view/__tests__/AgentJobs.spec.ts`, `view/pages/AgentJobs.vue`; lotar aborted the rebase, `agent/DEV-1478` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-20T01:39:51.245473+00:00
+  author: automation
+  text: The merge agent's job job-20261220T012855.130Z-3 failed (lotar agent logs job-20261220T012855.130Z-3); the fix agent retries it on branch agent/DEV-1478.
+- date: 2026-12-20T01:41:19.240264+00:00
+  author: claude
+  text: |-
+    Merge agent stopped: its job was cut off by a server error and the fix agent's retry now works in this worktree; notes for it
+
+    - First rebase (onto `ca1eb737c`) resolved as `83b3fca73`: Needs attention is `computed` from the "Last 24 hours" `statusFeed` (one `/api/status` read, perf budget stays 9); spec mocks return a minimal feed
+    - CI on `83b3fca73` failed `lint:frontend` ([run 50565213092](https://github.com/localtaskrepo/lotar/actions/runs/50565213092)): both sides added `api.status()` and the `StatusFeed` import in `view/api/client.ts`
+    - I removed that duplicate in the working tree (uncommitted, `view/api/client.ts`) before seeing the retry's rebase onto `0c653241f` (DEV-1479) in progress; keep it
+    - `merge/DEV-1478` deleted; nothing landed in main
+- date: 2026-12-20T01:57:32.236082+00:00
+  author: claude
+  text: |-
+    Rebased onto main after DEV-1479 (queue stall) landed; both features kept, branch is one signed commit `681d93ba4`.
+
+    - The merge job had rebased onto `ca1eb737c`, then main moved to `0c653241f` (DEV-1479); its CI run on the old commit was cancelled and `merge/DEV-1478` deleted
+    - Conflicts: new event lists (`queue_stall`, `queue_moving`, `agent_anomaly` all kept), `StatusFeed` holds both `stall` and `odd`, docs (`agent.md`, `automation.md`, `serve.md`, `api-quick-reference.md`) and `openapi.json` describe both
+    - `/api/status` stays `version` 3: DEV-1479's bump is not released yet (latest tag `v0.17.0-next.4` predates it), so both fields join version 3
+    - Agents page: Needs attention card and DEV-1479's stall line coexist, no visual change to the card since the review's screenshots; no new shots taken
+  report:
+    commits:
+    - hash: 681d93ba4
+      what: DEV-1478 rebased onto main with DEV-1479 (queue stall)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'binary(integration) & (test(dev1478)|test(dev1479)|test(dev881)|test(config_validation)|test(automation))'
+      result: passed
+      reason: 200 tests
+    - command: cargo nextest run -p lotar-agent -E 'test(agent_anomaly)|test(queue_stall)|test(automation)'
+      result: passed
+      reason: 123 tests
+    - command: npx vitest run --config view/vitest.config.ts AgentJobs AgentQueueState automation
+      result: passed
+      reason: 119 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 127 tests
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: npm run -s smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge agent: land 681d93ba4 after CI on merge/DEV-1478'
+  job: job-20261220T013954.067Z-4
+- date: 2026-12-20T01:57:44.638458+00:00
+  author: automation
+  text: 'The queued @review-shots job waits: T3 Code still runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca37d8e10683c2de15c9d5a8ea4968fcc639f1528a9a86055bcbab3858526baf of the job job-20261220T013954.067Z-4. The job starts once the thread ends.'
+- date: 2026-12-20T01:58:18.475476+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261220T015815.747Z-8
+- date: 2026-12-20T02:01:14.441529+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed the rebased `681d93ba4` (only commit over main `0c653241f`), compared with the earlier passed `84596decc` (`git range-diff`): only the conflict areas changed. The new events sit next to each other (`queue_stall`, `queue_moving`, `agent_anomaly`), `StatusFeed` has both `stall` and `odd`, and `api_types.rs`, `types.ts`, `openapi.json`, `serve.md` and `api-quick-reference.md` agree at version 3
+    - Reran: `cargo nextest run -p lotar-agent agent_anomaly` (6 passed), `cargo nextest run -p lotar-lib --test integration -E 'test(dev1478)|test(dev1479)|test(dev881)|test(config_validation)'` (30 passed), the `stall` tests in lotar-lib (13) and the `stall|automation` tests in lotar-agent (125), all passed; `vitest` AgentJobs + automation specs (104 passed); `npm run lint` passed. `worktree.ts create` ok
+    - Live run: built the branch, scratch workspace, `loop_runs: 5`, 7 `command` jobs on one ticket. The `agent_anomaly` rule commented once per condition: the loop at the 5th start, the ticket at the 6th. `/api/status` returns `stall: null` and `odd` with `profile_loop fix 7`, then `ticket_jobs DEMO-1 7`
+    - UI: my own after shots in light and dark at 1920/1440/390 px. The Needs attention card is above Last 24 hours and Running now, and **Show jobs** opens `/agents?ticket=DEMO-1`. No visible problem
+    - Already filed: [DEV-1486](https://lotar.pyxzl.net/task/DEV-1486) (a stale card after a failed `/api/status` read). No new findings
+    - Not run: `npm run test:changed`, full suites (the merge runs them)
+  job: job-20261220T015820.177Z-9
+- date: 2026-12-20T02:13:55.180621+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1209.yml
+     M .tasks/DEV/1210.yml
+     M .tasks/DEV/1211.yml
+     M .tasks/DEV/1212.yml
+    ```.
+
+    - Rebase onto `main` changed nothing (`681d93ba419c`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `681d93ba419c`: https://github.com/localtaskrepo/lotar/actions/runs/50568036965
+    - Fast-forwarded `main` to `681d93ba419c`
+    - Amended the pending `.tasks` changes into the merged commit: `529dc7b091c7`
+  report:
+    commits:
+    - hash: 681d93ba4
+      what: 'DEV-1478 Detect runaway agent work: a profile looping, a ticket with 6+ jobs in 24 h (status, Agents page, event)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50568036965'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50568036965'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50568036965'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b148c59ae0dacdd6d2f76c6ba2dd72397abbdf6f5194c5d16bc7ed38667c62e
 - attachment: agents-after-dark-1440.eaeaba45254a75d44709f15d6ac73312.png
@@ -117,6 +215,9 @@ references:
 - attachment: automations-simulator-before-light-390.b8ad433d5b685d8ba8861dbc49f31d79.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6cdbfccd85fcb656bf23542620049fa28106551f8ab9a666f1ee4944e778643a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26c504871ab99406b3c7c758fc90b24e8b20fd90f6acea1d1ceaf9a897cff2d2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca37d8e10683c2de15c9d5a8ea4968fcc639f1528a9a86055bcbab3858526baf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecc12428c1ee6877bc251ab32e43c4a0f0df917a8cfda8ddb6c4722561016171
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5672f99241b5c2260e09142428d5432baeaac7f437148cf4b2fb4a3a2138c72
 description: |-
   lotar doesn't notice its own jobs running away. Today the staff status page does it (staff src/health.rs, `odd`):
   - A profile (worker group) loops: at least 10 runs in the last hour, and over 3 times its usual hourly rate.
@@ -145,6 +246,7 @@ tags:
 - backend
 - spare
 - ui
+- merge-retried
 history:
 - at: 2026-12-19T21:24:33.732934+00:00
   actor: claude
@@ -395,4 +497,72 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26c504871ab99406b3c7c758fc90b24e8b20fd90f6acea1d1ceaf9a897cff2d2
+- at: 2026-12-20T01:39:50.899889+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: agent, backend, spare, ui
+    new: agent, backend, spare, ui, merge-retried
+- at: 2026-12-20T01:39:57.687998+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-20T01:39:58.738735+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca37d8e10683c2de15c9d5a8ea4968fcc639f1528a9a86055bcbab3858526baf
+- at: 2026-12-20T01:56:31.052507+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-20T01:57:43.577041+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T01:58:19.423944+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T01:58:22.457860+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecc12428c1ee6877bc251ab32e43c4a0f0df917a8cfda8ddb6c4722561016171
+- at: 2026-12-20T02:01:24.307668+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend, spare, ui, merge-retried
+    new: agent, backend, spare, ui, merge-retried, review-passed
+- at: 2026-12-20T02:01:24.523223+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, backend, spare, ui, merge-retried, review-passed
+    new: agent, backend, spare, ui, merge-retried
+- at: 2026-12-20T02:13:56.712948+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5672f99241b5c2260e09142428d5432baeaac7f437148cf4b2fb4a3a2138c72
 fix_provider: claude

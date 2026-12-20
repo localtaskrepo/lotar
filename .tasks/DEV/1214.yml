@@ -5,13 +5,15 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:26:40.993040+00:00
-modified: 2026-12-19T15:13:39.189022+00:00
+modified: 2026-12-20T02:13:31.188646+00:00
 due_date: 2027-02-15
 relationships:
   depends_on:
   - DEV-1210
   - DEV-1212
   - DEV-1213
+  blocks:
+  - DEV-1215
   related:
   - DEV-1174
   - DEV-1145
@@ -22,6 +24,7 @@ relationships:
   - DEV-1213
   - DEV-1215
   - DEV-1292
+  - DEV-1489
 comments:
 - date: 2026-12-08T16:29:14.440948+00:00
   author: claude
@@ -228,4 +231,14 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-20T02:12:55.781843+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1489"]}'
+- at: 2026-12-20T02:13:31.188646+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1215"]}'
 fix_provider: claude

@@ -148,6 +148,7 @@
                 <option value="plan_drift">Budget plan drifts</option>
                 <option value="queue_stall">Queue stalled</option>
                 <option value="queue_moving">Queue moving again</option>
+                <option value="agent_anomaly">Agent work runs away</option>
               </UiSelect>
             </div>
             <div class="col sim-field" style="gap: 4px">

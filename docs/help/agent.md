@@ -566,6 +566,23 @@ agent:
 - **Shown.** Once stalled for `minutes`, the [status feed](serve.md#status-feed) and `GET /api/jobs` carry `stall` (since when, how long, running, queued, what the entries wait for, the provider holds among them), and the Agents page shows a red line above **Why work waits**. A look older than 5 minutes (the server stopped) shows nothing.
 - **Rules.** Once per stall, `queue_stall` [rules](automation.md#actions-on) fire on the first waiting ticket that could start, with `${{stall.*}}`; the first look without a stall after that fires `queue_moving` on the same ticket. A stall whose waiting entries all wait for provider usage holds the last fired stall already named (same provider, not extended) stays shown but fires nothing; a new provider, a later end, or any other wait fires as usual. A failing rule is logged to the server's output, not tried again.
 - The state lives in `stall-<hash>.json` next to the queue file, so a restarted server keeps counting.
+### Runaway agent work
+
+A profile that keeps starting jobs, or a ticket that keeps getting them, costs usage without moving work. LoTaR counts the job starts of the last 24 hours (queued, else created; the same numbers as `jobs_24h` in `GET /api/status`) and flags two conditions:
+
+- **A profile loops**: it started `agent.anomaly.loop_runs` jobs or more in the last hour (default 10) and more than `loop_factor` times (default 3) its usual hourly rate, the mean of the 23 hours before. A busy profile at its usual rate doesn't loop. Jobs run without a profile (a bare runner) aren't checked.
+- **A ticket runs away**: it got `agent.anomaly.ticket_jobs` jobs or more in 24 hours (default 6).
+
+Each condition shows in `GET /api/status` under `odd` with the profile or ticket, the count, the usual rate (loops), a line of text and a link to its jobs on the Agents page (`/agents?agent=<profile>`, `/agents?ticket=<ID>`), loops first, more jobs first; and in **Needs attention** on the [Agents page](#web-ui). When a job starts and makes its profile loop or its ticket run away, `agent_anomaly` rules run on the job's ticket with `${{anomaly.kind}}` (`profile_loop` or `ticket_jobs`), `${{anomaly.subject}}` (the profile or ticket), `${{anomaly.count}}`, `${{anomaly.usual}}` (loops) and `${{anomaly.text}}` ([automation](automation.md#actions-on)), once per profile or ticket per window (an hour for a loop, 24 hours for a ticket), also across restarts: the sent events are kept in `anomalies-<hash>.json` next to the queue file. A rule that fails is reported (`automation_failed`) and the job starts anyway; nothing is stopped or held. A threshold of `0` turns its check off. Set them in the global config:
+
+```yaml
+# .tasks/config.yml
+agent:
+  anomaly:
+    loop_runs: 10
+    loop_factor: 3
+    ticket_jobs: 6
+```
 
 ### Usage limits
 
@@ -681,6 +698,7 @@ Without any agent profile, the Agents page shows a setup panel: pick a name and 
 
 The Agents page updates live over SSE. From the top:
 
+- **Needs attention** shows only while agent work runs away ([Runaway agent work](#runaway-agent-work)): each looping profile and ticket with many jobs in a day, with its count, the ticket (opens it) and **Show jobs**, which filters History to its jobs. It comes from the same `GET /api/status` read as **Last 24 hours**; when that read fails the card stays as it was.
 - **Last 24 hours** has one row per agent profile that ran in the last 24 hours, `@merge` first, then the others by their count: 24 hourly bars (oldest left, the last hour right) and "N in the last hour, M in 24 h". A run counts in the hour it was queued, whatever its outcome, as `GET /api/status` `jobs_24h.profiles.<profile>.runs_per_hour` does. Below the rows: the failed runs of the last 24 hours, each linked to its job, and how many merge entries wait in the queue. Fewer than 2 merge runs in the last hour while a merge waits shows "Merges slow" with a warning icon. Without runs the card says "No runs in the last 24 hours"; when `/api/status` can't be read it shows the error with **Retry**. It is read again with the page's refresh and when a job starts or ends or the queue changes.
 - **Running now** lists the running jobs of every process for the tasks directory, oldest first: the ticket and its title, the agent, how long it has run, its last message (or the question it asks) and its cost.
 - **Queue** lists the tickets waiting in the queue in the order they start ([Queue order](#queue-order)), each with its place, kind, priority, agent, when it was queued and what it waits for (a free slot, its ticket's running job, memory, a paused queue, a queue worker), then this process's queued jobs. The arrows move an entry to the top, up, down or to the bottom; a ticket whose job is starting can't move, and a failed move shows its error. Below them are the jobs waiting for prerequisites. The page reads the queue again every 15 seconds while it is visible, and soon after a job starts or ends or the queue changes (`agent_queue_changed`).

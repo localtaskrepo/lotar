@@ -568,6 +568,9 @@ pub fn to_canonical_global_yaml_with(cfg: &GlobalConfig, options: GlobalYamlOpti
     if cfg.agent_provider_health != defaults.agent_provider_health {
         agent.insert(Y::String("provider_health".into()), serde_yaml_ng::to_value(&cfg.agent_provider_health).unwrap_or(Y::Null));
     }
+    if cfg.agent_anomaly != defaults.agent_anomaly {
+        agent.insert(Y::String("anomaly".into()), serde_yaml_ng::to_value(&cfg.agent_anomaly).unwrap_or(Y::Null));
+    }
     if !cfg.agent_planner.is_empty() {
         agent.insert(Y::String("planner".into()), serde_yaml_ng::to_value(&cfg.agent_planner).unwrap_or(Y::Null));
     }

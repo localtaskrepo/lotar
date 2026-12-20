@@ -303,6 +303,7 @@ Actions define what happens at different points in the automation lifecycle:
 - `plan_drift`: on the next ticket the [budget planner](agent.md#budget-planner) would start (else its first ticket in flight) when its forecast leaves a provider's budget: `ahead` uses the window up before the reset, `behind` leaves more than 10% of it unspent with tickets waiting; once per window and direction, with `${{plan.*}}`
 - `queue_stall`: when the agent queues [stall](agent.md#queue-stalls): work that could start has waited, with fewer jobs running than `agent.stall.running`, at every look for `agent.stall.minutes`. Once per stall, on the first waiting ticket that could start, with `${{stall.*}}`
 - `queue_moving`: at the first look without a stall after a stall fired `queue_stall`, on the same ticket, with `${{stall.*}}` from that look
+- `agent_anomaly`: on the ticket of a job whose start makes its agent profile loop or the ticket run away ([runaway agent work](agent.md#runaway-agent-work)); once per profile or ticket per window, with `${{anomaly.*}}`
 - `start`: legacy catch-all that fires on every matching task change, after the specific hook
 
 Older files may use `job_start`, `complete`/`success`, `error`/`failure` and `cancel` for the job hooks; they still work.
@@ -573,6 +574,7 @@ Available variables:
 | `release.*` | `id`, `version`, `label`, `released_at`, on `released` events |
 | `plan.*` | `provider`, `drift` (`ahead` or `behind`), `projected` (percent at the reset at the current pace), `used`, `end` (where the budget ends), `reset`, `waiting` (tickets waiting), on `plan_drift` events |
 | `stall.*` | `since` (when the stall began), `minutes` (how long it lasted), `running`, `queued` (entries that could start), `waits` (what they wait for, with counts: `2 for the claude usage hold, 1 starting`), on `queue_stall` and `queue_moving` events |
+| `anomaly.*` | `kind` (`profile_loop` or `ticket_jobs`), `subject` (the profile or ticket), `count` (runs in the last hour, or jobs in 24 hours), `usual` (the profile's usual hourly runs; empty for a ticket), `text`, on `agent_anomaly` events |
 
 Lists take a selector in square brackets. `[*]` joins every item with ", ", a number picks one item (`[0]` is the first, `[-1]` the last), and `.field` reads a field of each item:
 

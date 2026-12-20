@@ -37,6 +37,7 @@ vi.mock('../api/client', () => ({
         getAgentJob: vi.fn(),
         agentUsage: vi.fn(),
         providerUsage: vi.fn(async () => ({ readings: [] })),
+        status: vi.fn(),
     },
 }))
 
@@ -263,6 +264,13 @@ async function pressEscape(wrapper: ReturnType<typeof mount>) {
     await flushPromises()
 }
 
+// The fields of `/api/status` the page reads: "Last 24 hours" (DEV-1476) and Needs attention (DEV-1478).
+const statusFeed = (odd: unknown[] = []) => ({
+    jobs_24h: { profiles: {}, runs_by_ticket: {}, failed_jobs: [] },
+    queue: { entries: [] },
+    odd,
+})
+
 beforeEach(() => {
     sseCalls.splice(0)
     vi.clearAllMocks()
@@ -272,6 +280,7 @@ beforeEach(() => {
         tickets: { 'DEV-1': { title: 'Ship the parser', status: 'InProgress', assignee: '@reviewer' } },
     })
     ;(api.agentUsage as any).mockResolvedValue({ rows: [] })
+    ;(api.status as any).mockResolvedValue(statusFeed())
     ;(api.getAgentJobInputs as any).mockReturnValue(new Promise(() => {}))
     ;(api.getAgentJobLogs as any).mockResolvedValue({ job: runningJob, events: [] })
     ;(api.listAgentProfiles as any).mockResolvedValue({
@@ -2145,6 +2154,86 @@ describe('AgentJobs queue order and moves (DEV-786)', () => {
                 "Couldn't move DEV-13: DEV-13's job is starting",
             )
             expect(order(wrapper)).toEqual(['DEV-14', 'DEV-15', 'DEV-13', 'DEV-11'])
+        } finally {
+            wrapper.unmount()
+        }
+    })
+})
+
+describe('AgentJobs runaway work (DEV-1478)', () => {
+    const odd = [
+        {
+            kind: 'profile_loop',
+            profile: 'fix',
+            count: 12,
+            usual: 1.5,
+            text: 'fix: 12 runs in the last hour, usually 1.5',
+            url: 'http://localhost/agents?agent=fix',
+        },
+        {
+            kind: 'ticket_jobs',
+            ticket_id: 'DEV-7',
+            count: 6,
+            text: 'DEV-7: 6 jobs in 24\u00a0h',
+            url: 'http://localhost/agents?ticket=DEV-7',
+        },
+    ]
+
+    it('shows no card while nothing runs away', async () => {
+        const wrapper = await mountAgentJobs()
+        try {
+            expect(api.status).toHaveBeenCalled()
+            expect(wrapper.find('[data-testid="agent-attention"]').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('lists a looping profile and a runaway ticket above Running now, each opening its jobs', async () => {
+        ;(api.status as any).mockResolvedValue(statusFeed(odd))
+        const wrapper = await mountAgentJobs()
+        try {
+            const card = wrapper.get('[data-testid="agent-attention"]')
+            expect(card.text()).toContain('Needs attention')
+            const sections = wrapper.findAll('section').map((section) => section.attributes('data-testid'))
+            expect(sections.indexOf('agent-attention')).toBeLessThan(sections.indexOf('agent-running'))
+            const entries = card.findAll('[data-testid="agent-attention-entry"]')
+            expect(entries.map((entry) => entry.attributes('data-kind'))).toEqual(['profile_loop', 'ticket_jobs'])
+            expect(entries[0]!.text()).toContain('fix: 12 runs in the last hour, usually 1.5')
+            // The ticket's chip names it; the line doesn't repeat it.
+            expect(entries[1]!.get('.chip').text()).toBe('DEV-7')
+            expect(entries[1]!.get('.attention-row__text').text()).toBe('6 jobs in 24\u00a0h')
+
+            ;(api.listAgentJobs as any).mockClear()
+            await entries[1]!.get('[data-testid="agent-attention-show"]').trigger('click')
+            await flushPromises()
+            expect(
+                (api.listAgentJobs as any).mock.calls.some(
+                    ([query]: [AgentJobListQuery]) => query.ticket_id === 'DEV-7',
+                ),
+            ).toBe(true)
+
+            ;(api.listAgentJobs as any).mockClear()
+            await entries[0]!.get('[data-testid="agent-attention-show"]').trigger('click')
+            await flushPromises()
+            expect(
+                (api.listAgentJobs as any).mock.calls.some(
+                    ([query]: [AgentJobListQuery]) => query.agent === 'fix' && !query.ticket_id,
+                ),
+            ).toBe(true)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('keeps the page when the status read fails', async () => {
+        ;(api.status as any).mockRejectedValue(new Error('GET /api/status failed: 500'))
+        const wrapper = await mountAgentJobs()
+        try {
+            expect(wrapper.find('[data-testid="agent-attention"]').exists()).toBe(false)
+            expect(wrapper.find('[data-testid="agent-running"]').exists()).toBe(true)
+            // Only the "Last 24 hours" card shows the error (DEV-1476), not the page.
+            expect(wrapper.find('div.error[role="alert"]').exists()).toBe(false)
         } finally {
             wrapper.unmount()
         }

@@ -3,6 +3,7 @@
 pub use lotar_tasks::services::*;
 
 pub mod agent_active_jobs;
+pub mod agent_anomaly;
 pub mod agent_context_service;
 pub mod agent_hosts;
 pub mod agent_job_service;

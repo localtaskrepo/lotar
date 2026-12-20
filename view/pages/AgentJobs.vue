@@ -33,6 +33,35 @@
     <template v-if="profiles.length || jobs.length || activeJobs.length || !profilesLoaded">
       <div v-if="error" class="error" role="alert">{{ error }}</div>
 
+      <UiCard
+        v-if="odd.length"
+        class="agents-section agents-attention"
+        data-testid="agent-attention"
+        aria-label="Needs attention"
+      >
+        <div class="agents-section__header">
+          <h2 class="section-title">Needs attention</h2>
+          <span class="section-note">Agent work that runs away</span>
+        </div>
+        <ul class="attention-rows">
+          <li
+            v-for="entry in odd"
+            :key="`${entry.kind}:${entry.profile ?? entry.ticket_id}`"
+            class="attention-row"
+            data-testid="agent-attention-entry"
+            :data-kind="entry.kind"
+          >
+            <button v-if="entry.ticket_id" class="chip" type="button" @click="openTask(entry.ticket_id)">
+              {{ entry.ticket_id }}
+            </button>
+            <span class="attention-row__text">{{ attentionText(entry) }}</span>
+            <button type="button" class="link-button" data-testid="agent-attention-show" @click="showOdd(entry)">
+              Show jobs
+            </button>
+          </li>
+        </ul>
+      </UiCard>
+
       <AgentActivity24h
         :feed="statusFeed"
         :error="statusError"
@@ -457,6 +486,7 @@ import type {
   AgentQueueStats,
   AgentQueuedTicket,
   QueueStall,
+  StatusOdd,
 } from '../api/types'
 import AgentActivity24h from '../components/AgentActivity24h.vue'
 import AgentJobDetail from '../components/AgentJobDetail.vue'
@@ -891,6 +921,27 @@ function withRecentEvents(listed: AgentJob[], seqAtRequest: number, belongs: (jo
 }
 
 const isActiveStatus = (job: AgentJob) => ACTIVE_STATUSES.includes(job.status)
+
+// Runaway agent work (DEV-1478): a looping profile, a ticket with many jobs in a day, from the "Last 24 hours" read.
+const odd = computed<StatusOdd[]>(() => statusFeed.value?.odd ?? [])
+
+// The ticket's chip names it already, so its line drops the leading "ID: ".
+function attentionText(entry: StatusOdd) {
+  const prefix = entry.ticket_id ? `${entry.ticket_id}: ` : ''
+  return prefix && entry.text.startsWith(prefix) ? entry.text.slice(prefix.length) : entry.text
+}
+
+// Like following the entry's link: only its profile's or ticket's jobs, read at once.
+async function showOdd(entry: StatusOdd) {
+  const filters: Record<string, string> = entry.ticket_id ? { ticket: entry.ticket_id } : { agent: entry.profile ?? '' }
+  followingUrl = true
+  if (typingTimer) clearTimeout(typingTimer)
+  typingTimer = null
+  applyFilters((key) => filters[key] ?? '')
+  await nextTick()
+  followingUrl = false
+  void refresh()
+}
 
 /** The running and queued jobs and the queue, without the history's filters. */
 async function refreshActive() {
@@ -1524,6 +1575,32 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.attention-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attention-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+}
+
+.agents-attention {
+  border-left: 3px solid var(--color-warning);
+}
+
+.attention-row__text {
+  flex: 1 1 16rem;
+  min-width: 0;
 }
 
 .agents-section__header {

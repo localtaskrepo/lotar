@@ -1,15 +1,18 @@
 title: 'Refactor 9: launch gates and the check lock behind traits, as optional machine features'
-status: Todo
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:26:36.977771+00:00
-modified: 2026-12-19T15:13:25.559391+00:00
-due_date: 2027-01-15
+modified: 2026-12-20T02:14:01.748124+00:00
 relationships:
+  depends_on:
+  - DEV-1193
+  - DEV-1208
   blocks:
   - DEV-1214
+  - DEV-1213
   related:
   - DEV-1174
   - DEV-1173
@@ -19,6 +22,7 @@ relationships:
   - DEV-1208
   - DEV-1214
   - DEV-1213
+  - DEV-1489
 comments:
 - date: 2026-12-08T16:29:01.559178+00:00
   author: claude
@@ -63,10 +67,20 @@ comments:
     - Your answer `later` approves step 9. Start it once steps 1, 2 and 5 have landed, by 2027-01-15. The `proposal` tag is off and the due date is set.
     - None has landed yet: step 1 (DEV-1191) and step 5 (DEV-1208) are `InProgress`, step 2 (DEV-1193) is `Todo`. Running this step beside them would conflict in `agent_job_service.rs`.
     - Set back to `Todo` and assigned to mallox, so no merge follows this turn. Queue it for @fix once DEV-1191, DEV-1193 and DEV-1208 are `Done`.
+- date: 2026-12-20T02:13:35.671098+00:00
+  author: triage
+  text: |-
+    Waits for its earlier refactor steps: blocked on DEV-1193 and DEV-1208.
+
+    - Owner 2026-12-08 (INBOX-3175): `later`, start by 2027-01-15 once steps 1, 2 and 5 landed.
+    - Step 1 DEV-1191 is Done. Step 2 DEV-1193 is Todo; step 5 DEV-1208 is HelpNeeded. Running now would conflict in `agent_job_service`.
+    - Added both as prerequisites (depends-on); the ticket continues when they are done. No question for him.
+  job: job-20261220T021320.068Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5b0855f3db18c4997fef92d4d8bf52d78f758286ed9c7a60db82ccb8ba4f76e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58f86dbd58365143fa4020b76c18a65902c6c2d5883bda92ed409ee652d7a2e5
 description: |-
-  Step 9 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 1, 2, 5. Waits for the owner's go-ahead (tag proposal).
+  Step 9 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 2 and 5 (DEV-1193, DEV-1208); step 1 is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
   ## What (verified)
   - `claim_mac_slot` (`crates/lotar-agent/src/services/agent_job_service.rs:5686`, gates at 5690-5706) calls the memory gate (macOS memory pressure), disk gate (CoreFoundation) and provider gate directly; `dequeue_startable(memory_held, disk_held)` takes them as fixed arguments (`agent_queue_service.rs:2197`).
@@ -78,9 +92,14 @@ description: |-
   A `LaunchGate` trait (`check(tasks_dir) -> Option<Hold>`) with a configured list; a `CheckGate` trait for merge checks, no-op by default. Memory, disk, provider gates, provider usage, check lock and agent hosts go behind a cargo feature (`machine`) or a `lotar-swarm` crate, on in the owner's build. "Local machine" wording; host notes as a config template. Coordinate the crate cut with DEV-1173 (a smaller lotar-agent rebuilds faster).
 
   Size: M-L. Risk: medium (holds and the check lock protect the owner's Mac: defaults must keep them on for him).
+
+  ## Note (2026-12-19): paths moved
+  Step 1 (DEV-1191) split `agent_job_service.rs` into `agent_job_service/*.rs`; the file now has 98 lines, so its line numbers above are stale. Find each item by name with `grep -rn`. Now: `claim_mac_slot` `agent_job_service/placement.rs:551`, `dequeue_startable(tasks_dir, memory_hold, disk_held)` `agent_queue_service.rs:2602`, `lock_mac_slots` `agent_active_jobs.rs:973`.
 tags:
 - backend
 - agent
+- spare
+- waits
 history:
 - at: 2026-12-08T16:29:02.151006+00:00
   actor: claude
@@ -152,3 +171,90 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1214"]}'
+- at: 2026-12-20T02:12:55.781471+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1489"]}'
+- at: 2026-12-20T02:13:18.271419+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-20T02:13:18.407676+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-20T02:13:18.819594+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, triage-start
+- at: 2026-12-20T02:13:19.045061+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: backend, agent, triage-start
+    new: backend, agent
+- at: 2026-12-20T02:13:23.782958+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, triaged
+- at: 2026-12-20T02:13:24.330173+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58f86dbd58365143fa4020b76c18a65902c6c2d5883bda92ed409ee652d7a2e5
+- at: 2026-12-20T02:13:29.787182+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1193"]}'
+- at: 2026-12-20T02:13:30.126613+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1208"]}'
+- at: 2026-12-20T02:13:30.814688+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1213"]}'
+- at: 2026-12-20T02:13:50.028571+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-20T02:13:51.447970+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, triaged
+    new: backend, agent
+- at: 2026-12-20T02:13:57.354884+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+  - field: description
+    new: +4 -1 lines
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare, waits
+- at: 2026-12-20T02:14:01.748124+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-01-15

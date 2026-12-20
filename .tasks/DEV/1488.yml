@@ -1,0 +1,43 @@
+title: 'Waiting-for-you board: per-project waiting statuses, so the board shows exactly the counted tickets'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-20T02:05:19.190571+00:00
+modified: 2026-12-20T02:05:35.691927+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-1480
+  related:
+  - DEV-1480
+description: 'Found in the DEV-1480 review (the fix agent named it as a limit): the badge links to `/boards?assignee=@me&status=<union of every project''s issue.waiting_states>` (`crates/lotar-lib/src/services/status_feed.rs` `all_waiting_states`). When projects configure different lists, the board also shows tickets whose status waits only in another project, so it shows more than the count. Fix: a filter that applies each project''s own list, or a board query the server resolves per project. Check: smoke with two projects and different waiting_states; board cards equal the count.'
+tags:
+- ui
+- backend
+history:
+- at: 2026-12-20T02:05:19.528560+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-20T02:05:20.108476+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-20T02:05:20.835452+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1480"]}'
+- at: 2026-12-20T02:05:35.336101+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"blocks":["DEV-1480"]}'
+- at: 2026-12-20T02:05:35.691927+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1480"]}'

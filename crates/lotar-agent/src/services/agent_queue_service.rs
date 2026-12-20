@@ -3527,6 +3527,12 @@ fn queue_file_path(tasks_dir: &Path) -> PathBuf {
     queue_dir().join(format!("queue-{hash}.json"))
 }
 
+/// The runaway-work events sent for `tasks_dir` (DEV-1478), beside its queue.
+pub(crate) fn anomaly_state_path(tasks_dir: &Path) -> PathBuf {
+    let hash = queue_hash(&canonical_tasks_dir(tasks_dir));
+    queue_dir().join(format!("anomalies-{hash}.json"))
+}
+
 /// Why the last worker of `tasks_dir` stopped, beside its lock (DEV-1074).
 fn worker_error_path(tasks_dir: &Path) -> PathBuf {
     let hash = queue_hash(&canonical_tasks_dir(tasks_dir));

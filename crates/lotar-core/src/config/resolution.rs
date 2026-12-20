@@ -783,6 +783,9 @@ pub fn merge_global_config_with(base: &mut GlobalConfig, override_config: Global
     if keys.has("agent_provider_health") || override_config.agent_provider_health != defaults.agent_provider_health {
         base.agent_provider_health = override_config.agent_provider_health;
     }
+    if keys.has("agent_anomaly") || override_config.agent_anomaly != defaults.agent_anomaly {
+        base.agent_anomaly = override_config.agent_anomaly;
+    }
     if keys.has("agent_planner") || override_config.agent_planner != defaults.agent_planner {
         base.agent_planner = override_config.agent_planner;
     }
@@ -999,6 +1002,9 @@ pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, override
     }
     if keys.has("agent_provider_health") || override_config.agent_provider_health != defaults.agent_provider_health {
         resolved.agent_provider_health = override_config.agent_provider_health;
+    }
+    if keys.has("agent_anomaly") || override_config.agent_anomaly != defaults.agent_anomaly {
+        resolved.agent_anomaly = override_config.agent_anomaly;
     }
     if keys.has("agent_planner") || override_config.agent_planner != defaults.agent_planner {
         resolved.agent_planner = override_config.agent_planner;
@@ -1416,6 +1422,7 @@ impl ResolvedConfig {
             agent_stall: global.agent_stall,
             agent_provider_gate: global.agent_provider_gate,
             agent_provider_health: global.agent_provider_health,
+            agent_anomaly: global.agent_anomaly,
             agent_planner: global.agent_planner,
             agent_job_history: global.agent_job_history,
             agent_model_prices: global.agent_model_prices,

@@ -41,6 +41,7 @@ export type AutomationEventKey =
     | 'plan_drift'
     | 'queue_stall'
     | 'queue_moving'
+    | 'agent_anomaly'
 
 export type AutomationConditionOperator =
     | 'equals'
@@ -207,6 +208,7 @@ const EVENT_LABELS: Record<AutomationEventKey, string> = {
     plan_drift: 'Budget plan drifts',
     queue_stall: 'Queue stalled',
     queue_moving: 'Queue moving again',
+    agent_anomaly: 'Agent work runs away',
 }
 
 /** Every hook name a rule may use, aliases included, to its event. */
@@ -248,6 +250,7 @@ export const EVENT_ALIAS_TO_KEY: Record<string, AutomationEventKey> = {
     plan_drift: 'plan_drift',
     queue_stall: 'queue_stall',
     queue_moving: 'queue_moving',
+    agent_anomaly: 'agent_anomaly',
 }
 
 const YAML_EVENT_KEYS: Record<AutomationEventKey, string> = {
@@ -277,6 +280,7 @@ const YAML_EVENT_KEYS: Record<AutomationEventKey, string> = {
     plan_drift: 'plan_drift',
     queue_stall: 'queue_stall',
     queue_moving: 'queue_moving',
+    agent_anomaly: 'agent_anomaly',
 }
 
 const CONDITION_OPERATORS: AutomationConditionOperator[] = [
@@ -1217,6 +1221,7 @@ function denormalizeEventKey(event: AutomationEventKey): string {
         case 'plan_drift':
         case 'queue_stall':
         case 'queue_moving':
+        case 'agent_anomaly':
         case 'start':
             return event
     }

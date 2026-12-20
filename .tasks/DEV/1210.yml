@@ -1,15 +1,19 @@
 title: 'Refactor 7: the agent config schema, agent REST types and workspace trust move out of lotar-core into lotar-agent'
-status: Todo
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:26:12.365798+00:00
-modified: 2026-12-19T15:13:25.208959+00:00
-due_date: 2027-01-15
+modified: 2026-12-20T02:13:53.444882+00:00
 relationships:
+  depends_on:
+  - DEV-1205
+  - DEV-1208
+  - DEV-1209
   blocks:
   - DEV-1214
+  - DEV-1211
   related:
   - DEV-1174
   - DEV-1173
@@ -21,6 +25,7 @@ relationships:
   - DEV-1205
   - DEV-1208
   - DEV-1209
+  - DEV-1489
 comments:
 - date: 2026-12-08T16:28:47.881107+00:00
   author: claude
@@ -77,7 +82,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9647ac0fdd3ad311d528ef50b86eb5dea124dc11b220ac52bb706ba932a68ae7
 description: |-
-  Step 7 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 3, 5, 6 and DEV-1183. Waits for the owner's go-ahead (tag proposal).
+  Step 7 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 3, 5 and 6 (DEV-1205, DEV-1208, DEV-1209); DEV-1183 is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
   ## What (verified)
   - `crates/lotar-core/src/config/types.rs:136-912` is agent-only (profiles, runners, worktree, merge, memory/disk/provider gates, hosts, model prices, job history) plus 12 `agent_*` fields on each of Global, Project and Resolved config (~1227-1250, 1382-1395, 1595-1610). `AgentRunnerKind` (206-270) names 12 harnesses incl. Claude, Codex, T3. No `Agent*` config type is used in lotar-tasks.
@@ -95,6 +100,8 @@ description: |-
 tags:
 - backend
 - agent
+- spare
+- waits
 history:
 - at: 2026-12-08T10:26:13.763781+00:00
   actor: claude
@@ -179,3 +186,50 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1214"]}'
+- at: 2026-12-20T02:12:55.781105+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1489"]}'
+- at: 2026-12-20T02:13:17.106271+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-20T02:13:28.352746+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1205"]}'
+- at: 2026-12-20T02:13:28.683588+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1208"]}'
+- at: 2026-12-20T02:13:29.061692+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1209"]}'
+- at: 2026-12-20T02:13:29.423618+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1211"]}'
+- at: 2026-12-20T02:13:50.305925+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare, waits
+- at: 2026-12-20T02:13:53.444882+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-01-15

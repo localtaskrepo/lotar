@@ -241,6 +241,8 @@ pub enum AutomationEvent {
     // The agent queue stalled, and moves again (DEV-1479)
     QueueStall,
     QueueMoving,
+    // A job start makes agent work run away: a profile loops, a ticket runs many jobs (DEV-1478)
+    AgentAnomaly,
 }
 
 impl std::fmt::Display for AutomationEvent {
@@ -270,6 +272,7 @@ impl std::fmt::Display for AutomationEvent {
             Self::PlanDrift => "plan_drift",
             Self::QueueStall => "queue_stall",
             Self::QueueMoving => "queue_moving",
+            Self::AgentAnomaly => "agent_anomaly",
         })
     }
 }
@@ -302,8 +305,9 @@ impl std::str::FromStr for AutomationEvent {
             "plan_drift" => Ok(Self::PlanDrift),
             "queue_stall" => Ok(Self::QueueStall),
             "queue_moving" => Ok(Self::QueueMoving),
+            "agent_anomaly" => Ok(Self::AgentAnomaly),
             _ => Err(format!(
-                "Unknown event: '{}'. Expected: created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked, plan_drift, queue_stall, queue_moving",
+                "Unknown event: '{}'. Expected: created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked, plan_drift, queue_stall, queue_moving, agent_anomaly",
                 s
             )),
         }
@@ -1826,6 +1830,7 @@ fn resolve_action_for_event(on: &crate::automation::types::AutomationRuleActions
         AutomationEvent::PlanDrift => on.plan_drift.as_ref(),
         AutomationEvent::QueueStall => on.queue_stall.as_ref(),
         AutomationEvent::QueueMoving => on.queue_moving.as_ref(),
+        AutomationEvent::AgentAnomaly => on.agent_anomaly.as_ref(),
     }
 }
 

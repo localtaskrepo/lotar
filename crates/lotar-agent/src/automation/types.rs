@@ -225,6 +225,11 @@ pub struct AutomationRuleActions {
     /// Runs on the ticket `queue_stall` ran on when that stall ends (DEV-1479).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub queue_moving: Option<AutomationAction>,
+    /// Runs on the ticket of a job whose start makes agent work run away
+    /// (DEV-1478): its profile loops, or the ticket ran many jobs in 24 h.
+    /// Once per profile and hour, or ticket and day. `${{anomaly.*}}` says which.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_anomaly: Option<AutomationAction>,
 
     /// Checks an update before it is saved (DEV-955): a matching rule's
     /// `refuse` turns the update down, from every surface alike. Its
@@ -267,6 +272,7 @@ impl AutomationRuleActions {
             &self.plan_drift,
             &self.queue_stall,
             &self.queue_moving,
+            &self.agent_anomaly,
             &self.updating,
         ]
         .into_iter()

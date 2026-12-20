@@ -1,20 +1,26 @@
 title: 'Navigation badge: tickets waiting for me (configured waiting statuses), with a count in /api/status'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-retry'
 created: 2026-12-19T21:24:34.588260+00:00
-modified: 2026-12-20T01:24:58.407291+00:00
+modified: 2026-12-20T02:10:32.745131+00:00
 effort: 3.88pt
 relationships:
   blocks:
   - DEV-1482
+  - DEV-1487
+  - DEV-1488
   related:
   - staff:STAF-155
   - DEV-1479
   - DEV-1482
   - DEV-1475
+  - DEV-1477
+  - DEV-1478
+  - DEV-1487
+  - DEV-1488
 comments:
 - date: 2026-12-20T00:30:20.519623+00:00
   author: claude
@@ -86,6 +92,460 @@ comments:
     - The badge link and `/api/status` `waiting_count` use the configured list. Tests may set HelpNeeded as sample config.
     - The existing hardcoded HelpNeeded/Blocked spots (status_feed.rs `WAITING_STATUSES`, finalize.rs, run.rs, worktree.rs, insights.rs) are a separate ticket. Change only what the count needs here.
     - The description's "Done when" is updated. The mockup comment above still says `status=HelpNeeded`; the configured list replaces that.
+- date: 2026-12-20T01:39:53.216952+00:00
+  author: automation
+  text: The fix agent's job job-20261220T005821.075Z-164 failed (lotar agent logs job-20261220T005821.075Z-164); @fix-retry retries it on branch agent/DEV-1480.
+- date: 2026-12-20T01:56:30.565263+00:00
+  author: claude
+  text: |-
+    Done on agent/DEV-1480 (one signed commit on top of DEV-1479, rebased onto DEV-1475/1479; main has not moved since).
+
+    What changed:
+    - New config key `issue.waiting_states`, modeled on `issue.done_states`. A project list overrides the global one; values must be among the effective `issue.states`; env `LOTAR_ISSUE_WAITING_STATES`; documented in config.md (Waiting States) and config-reference.md. Unset means no count and no badge, with no guessing from status names. No status name is hardcoded for the count.
+    - `/api/status` `waiting_count` `{ "<assignee>": n }`: unassigned under `""`, zero left out, version 3 (one bump shared with DEV-1479). api_types.rs, view/api/types.ts, openapi.json, serve.md, sse.md and api-quick-reference.md agree.
+    - Header badge (next to + Task, also on phones): it counts tickets in a configured waiting status assigned to `@me` across all projects, and links to `/boards?assignee=@me&status=<configured, comma-separated>`. It updates live through a new SSE event, `waiting_for_you` `{assignee, count, statuses}`, so it makes no extra requests. At zero it shows no number and keeps the control. With unknown identity or a failure it shows no number and no toast. Accessible name: "Waiting for you: N tickets".
+
+    Screenshots (demo data, `waiting_states: [HelpNeeded]`):
+    - ![board-after-light-1440-linked](attachment:board-after-light-1440-linked.864cd5a84c19bf267a12ce255f746144.png)
+    - ![tasks-after-dark-1440](attachment:tasks-after-dark-1440.02e6b5e27e965a8db31341956440445d.png)
+    - ![tasks-after-dark-1920](attachment:tasks-after-dark-1920.685fc8ad2e827cd37d814831977e09a6.png)
+    - ![tasks-after-dark-390](attachment:tasks-after-dark-390.ce80e5e91531253270dbaf1302f9e00f.png)
+    - ![tasks-after-light-1440-collapsed](attachment:tasks-after-light-1440-collapsed.371a0dbc7f0b2b911a31d19120c7248a.png)
+    - ![tasks-after-light-1440-topbar](attachment:tasks-after-light-1440-topbar.543eefab8ff84e666d86661c376c38b2.png)
+    - ![tasks-after-light-1440](attachment:tasks-after-light-1440.895332061aa13ab04cfac7ead45571a5.png)
+    - ![tasks-after-light-1920](attachment:tasks-after-light-1920.39abf724e4bc21a3996e4e1d9b1f8b16.png)
+    - ![tasks-after-light-390](attachment:tasks-after-light-390.38b8e15e46620d7a792b9299ac7a146f.png)
+    - ![tasks-before-dark-1440](attachment:tasks-before-dark-1440.9ccba6f2713b52309307d5e8abb20dc5.png)
+    - ![tasks-before-dark-1920](attachment:tasks-before-dark-1920.ea626ce05bc815195eb31c2649bccbef.png)
+    - ![tasks-before-dark-390](attachment:tasks-before-dark-390.bc83eac39d0f09be0998665e3d04e25e.png)
+    - ![tasks-before-light-1440](attachment:tasks-before-light-1440.c5daf1580dc45889a2549d6b03582f00.png)
+    - ![tasks-before-light-1920](attachment:tasks-before-light-1920.402982296c45d3e66be909c3c1a0b670.png)
+    - ![tasks-before-light-390](attachment:tasks-before-light-390.acd6b06c6a3c8e8360db6adab34dee36.png)
+
+    Limits:
+    - When projects list different statuses, the link filters by the union of all lists, so the board can show a ticket whose status waits only in another project.
+    - The badge stays hidden until the first event arrives, because the link needs the statuses.
+    - There is no Config page editor for `issue.waiting_states` yet (CLI/YAML only).
+    - The other hardcoded HelpNeeded/Blocked spots (status_feed.rs `WAITING_STATUSES`, finalize.rs, run.rs, worktree.rs, insights.rs) are unchanged, as the scope says.
+
+    I told the DEV-1478 and DEV-1477 threads about the StatusFeed field, the SSE kind, the config key and App.vue.
+  job: job-20261220T013950.925Z-188
+  deleted_at: 2026-12-20T01:56:40.780920+00:00
+- date: 2026-12-20T01:56:40.864568+00:00
+  author: claude
+  text: |-
+    Done on agent/DEV-1480 (one signed commit on top of DEV-1479, rebased onto DEV-1475/1479; main has not moved since).
+
+    What changed:
+    - New config key `issue.waiting_states`, modeled on `issue.done_states`. A project list overrides the global one; values must be among the effective `issue.states`; env `LOTAR_ISSUE_WAITING_STATES`; documented in config.md (Waiting States) and config-reference.md. Unset means no count and no badge, with no guessing from status names. No status name is hardcoded for the count.
+    - `/api/status` `waiting_count` `{ "<assignee>": n }`: unassigned under `""`, zero left out, version 3 (one bump shared with DEV-1479). api_types.rs, view/api/types.ts, openapi.json, serve.md, sse.md and api-quick-reference.md agree.
+    - Header badge (next to + Task, also on phones): it counts tickets in a configured waiting status assigned to `@me` across all projects, and links to `/boards?assignee=@me&status=<configured, comma-separated>`. It updates live through a new SSE event, `waiting_for_you` `{assignee, count, statuses}`, so it makes no extra requests. At zero it shows no number and keeps the control. With unknown identity or a failure it shows no number and no toast. Accessible name: "Waiting for you: N tickets".
+
+    Screenshots (demo data, `waiting_states: [HelpNeeded]`):
+    - ![board-after-light-1440-linked](attachment:board-after-light-1440-linked.864cd5a84c19bf267a12ce255f746144.png)
+    - ![tasks-after-dark-1440](attachment:tasks-after-dark-1440.02e6b5e27e965a8db31341956440445d.png)
+    - ![tasks-after-dark-1920](attachment:tasks-after-dark-1920.685fc8ad2e827cd37d814831977e09a6.png)
+    - ![tasks-after-dark-390](attachment:tasks-after-dark-390.ce80e5e91531253270dbaf1302f9e00f.png)
+    - ![tasks-after-light-1440-collapsed](attachment:tasks-after-light-1440-collapsed.371a0dbc7f0b2b911a31d19120c7248a.png)
+    - ![tasks-after-light-1440-topbar](attachment:tasks-after-light-1440-topbar.543eefab8ff84e666d86661c376c38b2.png)
+    - ![tasks-after-light-1440](attachment:tasks-after-light-1440.895332061aa13ab04cfac7ead45571a5.png)
+    - ![tasks-after-light-1920](attachment:tasks-after-light-1920.39abf724e4bc21a3996e4e1d9b1f8b16.png)
+    - ![tasks-after-light-390](attachment:tasks-after-light-390.38b8e15e46620d7a792b9299ac7a146f.png)
+    - ![tasks-before-dark-1440](attachment:tasks-before-dark-1440.9ccba6f2713b52309307d5e8abb20dc5.png)
+    - ![tasks-before-dark-1920](attachment:tasks-before-dark-1920.ea626ce05bc815195eb31c2649bccbef.png)
+    - ![tasks-before-dark-390](attachment:tasks-before-dark-390.bc83eac39d0f09be0998665e3d04e25e.png)
+    - ![tasks-before-light-1440](attachment:tasks-before-light-1440.c5daf1580dc45889a2549d6b03582f00.png)
+    - ![tasks-before-light-1920](attachment:tasks-before-light-1920.402982296c45d3e66be909c3c1a0b670.png)
+    - ![tasks-before-light-390](attachment:tasks-before-light-390.acd6b06c6a3c8e8360db6adab34dee36.png)
+
+    Limits:
+    - When projects list different statuses, the link filters by the union of all lists, so the board can show a ticket whose status waits only in another project.
+    - The badge stays hidden until the first event arrives, because the link needs the statuses.
+    - There is no Config page editor for `issue.waiting_states` yet (CLI/YAML only).
+    - The other hardcoded HelpNeeded/Blocked spots (status_feed.rs `WAITING_STATUSES`, finalize.rs, run.rs, worktree.rs, insights.rs) are unchanged, as the scope says.
+
+    I told the DEV-1478 and DEV-1477 threads about the StatusFeed field, the SSE kind, the config key and App.vue.
+  report:
+    commits:
+    - hash: 30846e5c8
+      what: issue.waiting_states config key, /api/status waiting_count, waiting_for_you SSE event, header badge linking to the filtered all-projects board
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: UI 144 files/1768 tests, smoke 7 files/13 tests incl. perf.budgets, live-update-requests, ui.waiting-for-you
+    - command: cargo nextest run --workspace (config, field, openapi, schema, status_feed, api_types, sse, serve_ filters + lotar-core)
+      result: passed
+      reason: 865 tests
+    - command: npx playwright test smoke/tests/ui.waiting-for-you.smoke.spec.ts
+      result: passed
+    - command: browser check on demo data (badge, link from /, /boards?project=ATLS and /boards, live config change and unset)
+      result: passed
+    - command: npm test (full)
+      result: not_run
+      reason: agent job runs targeted checks; the merge runs the full suites
+    next: Review and merge; after merge, file the STAF ticket for staff's header button; separate ticket for the remaining hardcoded HelpNeeded/Blocked spots (status_feed WAITING_STATUSES, finalize.rs, run.rs, worktree.rs, insights.rs); optional Config page editor for issue.waiting_states
+  job: job-20261220T013950.925Z-188
+- date: 2026-12-20T01:56:57.609044+00:00
+  author: automation
+  text: |-
+    Screenshot check: 72 missing, 8 views (STD-1041)
+
+    - `mock-sidebar-before-light-1920`
+    - `mock-sidebar-before-dark-1920`
+    - `mock-sidebar-before-dark-1440`
+    - `mock-sidebar-before-dark-390`
+    - `mock-sidebar-after-light-1920`
+    - `mock-sidebar-after-light-1440`
+    - `mock-sidebar-after-light-390`
+    - `mock-sidebar-after-dark-1920`
+    - `mock-sidebar-after-dark-1440`
+    - `mock-sidebar-after-dark-390`
+    - `mock-header-sidebar-before-light-1920`
+    - `mock-header-sidebar-before-light-1440`
+    - `mock-header-sidebar-before-light-390`
+    - `mock-header-sidebar-before-dark-1920`
+    - `mock-header-sidebar-before-dark-1440`
+    - `mock-header-sidebar-before-dark-390`
+    - `mock-header-sidebar-after-light-1920`
+    - `mock-header-sidebar-after-dark-1920`
+    - `mock-header-sidebar-after-dark-390`
+    - `mock-nav-sidebar-before-light-1920`
+    - `mock-nav-sidebar-before-light-1440`
+    - `mock-nav-sidebar-before-light-390`
+    - `mock-nav-sidebar-before-dark-1920`
+    - `mock-nav-sidebar-before-dark-1440`
+    - `mock-nav-sidebar-before-dark-390`
+    - `mock-nav-sidebar-after-light-1920`
+    - `mock-nav-sidebar-after-dark-1920`
+    - `mock-nav-sidebar-after-dark-390`
+    - `mock-nav-collapsed-before-light-1920`
+    - `mock-nav-collapsed-before-light-1440`
+    - `mock-nav-collapsed-before-light-390`
+    - `mock-nav-collapsed-before-dark-1920`
+    - `mock-nav-collapsed-before-dark-1440`
+    - `mock-nav-collapsed-before-dark-390`
+    - `mock-nav-collapsed-after-light-1920`
+    - `mock-nav-collapsed-after-light-390`
+    - `mock-nav-collapsed-after-dark-1920`
+    - `mock-nav-collapsed-after-dark-1440`
+    - `mock-nav-collapsed-after-dark-390`
+    - `board-linked-before-light-1920`
+    - `board-linked-before-light-1440`
+    - `board-linked-before-light-390`
+    - `board-linked-before-dark-1920`
+    - `board-linked-before-dark-1440`
+    - `board-linked-before-dark-390`
+    - `board-linked-after-light-1920`
+    - `board-linked-after-light-390`
+    - `board-linked-after-dark-1920`
+    - `board-linked-after-dark-1440`
+    - `board-linked-after-dark-390`
+    - `tasks-collapsed-before-light-1920`
+    - `tasks-collapsed-before-light-1440`
+    - `tasks-collapsed-before-light-390`
+    - `tasks-collapsed-before-dark-1920`
+    - `tasks-collapsed-before-dark-1440`
+    - `tasks-collapsed-before-dark-390`
+    - `tasks-collapsed-after-light-1920`
+    - `tasks-collapsed-after-light-390`
+    - `tasks-collapsed-after-dark-1920`
+    - `tasks-collapsed-after-dark-1440`
+    - `tasks-collapsed-after-dark-390`
+    - `tasks-topbar-before-light-1920`
+    - `tasks-topbar-before-light-1440`
+    - `tasks-topbar-before-light-390`
+    - `tasks-topbar-before-dark-1920`
+    - `tasks-topbar-before-dark-1440`
+    - `tasks-topbar-before-dark-390`
+    - `tasks-topbar-after-light-1920`
+    - `tasks-topbar-after-light-390`
+    - `tasks-topbar-after-dark-1920`
+    - `tasks-topbar-after-dark-1440`
+    - `tasks-topbar-after-dark-390`
+    - Names: `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width
+  job: job-20261220T015655.153Z-195
+- date: 2026-12-20T02:00:06.122575+00:00
+  author: claude
+  text: |-
+    Screenshot set completed: `tasks-collapsed`, `tasks-topbar` and `board-linked` now have before and after, light and dark, at 1920, 1440 and 390 (demo data, `waiting_states: [HelpNeeded]`). No code changed.
+
+    - The three earlier shots were renamed with `--replace` to the view names: `tasks-after-light-1440-collapsed` became `tasks-collapsed-after-light-1440`, `tasks-after-light-1440-topbar` became `tasks-topbar-after-light-1440`, and `board-after-light-1440-linked` became `board-linked-after-light-1440`.
+    - Before is main's build (0.17.0-next.3); after is this branch. In every after shot the badge reads "Waiting for you: 4 tickets". The after board was reached by clicking the badge, the before board by opening the same URL `/boards?assignee=%40me&status=HelpNeeded`. Both show ATLS-31, OPS-1, ATLS-29 and ATLS-30. `scrollWidth` equals the viewport width at every size.
+    - At 390 the collapsed sidebar and the top bar fall back to the phone header, so those shots match the phone layout. The badge shows there.
+    - The `mock-sidebar`, `mock-header-sidebar` and `mock-nav-*` sets can't exist. They are triage's design mockups for the placement question, not pages of the app, so they have no before or after. The owner picked header; the nav and sidebar options were never built. The built header placement is covered by `tasks-*`, `tasks-collapsed-*` and `tasks-topbar-*`. I kept the mockups because they record the decision.
+
+    **tasks-collapsed**
+    - ![tasks-collapsed-after-dark-1440](attachment:tasks-collapsed-after-dark-1440.7f8e86c79a0385700ee907d17d180275.png)
+    - ![tasks-collapsed-after-dark-1920](attachment:tasks-collapsed-after-dark-1920.2e52a78032e6b075cf62cd60c1527843.png)
+    - ![tasks-collapsed-after-dark-390](attachment:tasks-collapsed-after-dark-390.d153a086c5225c90e7568b2708d5b0a1.png)
+    - ![tasks-collapsed-after-light-1440](attachment:tasks-collapsed-after-light-1440.371a0dbc7f0b2b911a31d19120c7248a.png)
+    - ![tasks-collapsed-after-light-1920](attachment:tasks-collapsed-after-light-1920.cd89fd3655a07a28753c3a79c9864b34.png)
+    - ![tasks-collapsed-after-light-390](attachment:tasks-collapsed-after-light-390.6aebba10e1640d3be7b7eb73a2820307.png)
+    - ![tasks-collapsed-before-dark-1440](attachment:tasks-collapsed-before-dark-1440.6ea92347a768c6db836049082f93c1fc.png)
+    - ![tasks-collapsed-before-dark-1920](attachment:tasks-collapsed-before-dark-1920.e58f515fb86016e0365458187c29bbf6.png)
+    - ![tasks-collapsed-before-dark-390](attachment:tasks-collapsed-before-dark-390.36a14e4cf4904fec2fd843d02f455ecf.png)
+    - ![tasks-collapsed-before-light-1440](attachment:tasks-collapsed-before-light-1440.fa66aa7ff8773960838a80afc9172c77.png)
+    - ![tasks-collapsed-before-light-1920](attachment:tasks-collapsed-before-light-1920.c0dbe82d68721151bf61127fe51b5b00.png)
+    - ![tasks-collapsed-before-light-390](attachment:tasks-collapsed-before-light-390.51c142b2b4f4a1873f93d9d864d33afb.png)
+
+    **tasks-topbar**
+    - ![tasks-topbar-after-dark-1440](attachment:tasks-topbar-after-dark-1440.7bfbd6ca5484cac797cc0bea5ec0b70a.png)
+    - ![tasks-topbar-after-dark-1920](attachment:tasks-topbar-after-dark-1920.b9530172cecd80355e764d00594153d2.png)
+    - ![tasks-topbar-after-dark-390](attachment:tasks-topbar-after-dark-390.5a81e67e4d2e3522d1ff532b1985da96.png)
+    - ![tasks-topbar-after-light-1440](attachment:tasks-topbar-after-light-1440.543eefab8ff84e666d86661c376c38b2.png)
+    - ![tasks-topbar-after-light-1920](attachment:tasks-topbar-after-light-1920.5ce5fe0d69fca0d64f2e823d4d4ee80b.png)
+    - ![tasks-topbar-after-light-390](attachment:tasks-topbar-after-light-390.2a1db8cece63b54bc097ef520aed8089.png)
+    - ![tasks-topbar-before-dark-1440](attachment:tasks-topbar-before-dark-1440.201d232f14b01ad2ad890a47da315c82.png)
+    - ![tasks-topbar-before-dark-1920](attachment:tasks-topbar-before-dark-1920.465f84b1fe393120c5350c65add957c6.png)
+    - ![tasks-topbar-before-dark-390](attachment:tasks-topbar-before-dark-390.6fa637bb7c479a0da5d43baa920d3453.png)
+    - ![tasks-topbar-before-light-1440](attachment:tasks-topbar-before-light-1440.8b3e5a1c58cd376aa3177b064a9a7324.png)
+    - ![tasks-topbar-before-light-1920](attachment:tasks-topbar-before-light-1920.2323f28a612d760372dd96fbc0b826c1.png)
+    - ![tasks-topbar-before-light-390](attachment:tasks-topbar-before-light-390.ed08b4d08eb4bba55de37983b57734d9.png)
+
+    **board-linked**
+    - ![board-linked-after-dark-1440](attachment:board-linked-after-dark-1440.ddcdef3135341e4298ddde2361297f2b.png)
+    - ![board-linked-after-dark-1920](attachment:board-linked-after-dark-1920.ebd6607d0e539d63bc37c20de23e1c2a.png)
+    - ![board-linked-after-dark-390](attachment:board-linked-after-dark-390.be6db2e18680c308388867c1c63dd34d.png)
+    - ![board-linked-after-light-1440](attachment:board-linked-after-light-1440.864cd5a84c19bf267a12ce255f746144.png)
+    - ![board-linked-after-light-1920](attachment:board-linked-after-light-1920.cc8f4919e912baf17a2422cb64ed6149.png)
+    - ![board-linked-after-light-390](attachment:board-linked-after-light-390.4dc5771cdc8498d93c0f893b12f43e93.png)
+    - ![board-linked-before-dark-1440](attachment:board-linked-before-dark-1440.aa1b064da8a0005e849761c8fdc2a068.png)
+    - ![board-linked-before-dark-1920](attachment:board-linked-before-dark-1920.e01593621020e1f6765e2368aeb9739c.png)
+    - ![board-linked-before-dark-390](attachment:board-linked-before-dark-390.74adf7d7f66458b8d1f6ed86c9b8e9ae.png)
+    - ![board-linked-before-light-1440](attachment:board-linked-before-light-1440.99c3733ffca7b638cbe132de129551a7.png)
+    - ![board-linked-before-light-1920](attachment:board-linked-before-light-1920.0e16d233c19b54cb9e515cbf47f12f16.png)
+    - ![board-linked-before-light-390](attachment:board-linked-before-light-390.dcc440e4f6bcdb159585b3aeca786df6.png)
+  job: job-20261220T015658.804Z-196
+- date: 2026-12-20T02:00:19.444619+00:00
+  author: automation
+  text: |-
+    Screenshot check: 39 missing, 8 views (STD-1041)
+
+    - `mock-sidebar-before-light-1920`
+    - `mock-sidebar-before-dark-1920`
+    - `mock-sidebar-before-dark-1440`
+    - `mock-sidebar-before-dark-390`
+    - `mock-sidebar-after-light-1920`
+    - `mock-sidebar-after-light-1440`
+    - `mock-sidebar-after-light-390`
+    - `mock-sidebar-after-dark-1920`
+    - `mock-sidebar-after-dark-1440`
+    - `mock-sidebar-after-dark-390`
+    - `mock-header-sidebar-before-light-1920`
+    - `mock-header-sidebar-before-light-1440`
+    - `mock-header-sidebar-before-light-390`
+    - `mock-header-sidebar-before-dark-1920`
+    - `mock-header-sidebar-before-dark-1440`
+    - `mock-header-sidebar-before-dark-390`
+    - `mock-header-sidebar-after-light-1920`
+    - `mock-header-sidebar-after-dark-1920`
+    - `mock-header-sidebar-after-dark-390`
+    - `mock-nav-sidebar-before-light-1920`
+    - `mock-nav-sidebar-before-light-1440`
+    - `mock-nav-sidebar-before-light-390`
+    - `mock-nav-sidebar-before-dark-1920`
+    - `mock-nav-sidebar-before-dark-1440`
+    - `mock-nav-sidebar-before-dark-390`
+    - `mock-nav-sidebar-after-light-1920`
+    - `mock-nav-sidebar-after-dark-1920`
+    - `mock-nav-sidebar-after-dark-390`
+    - `mock-nav-collapsed-before-light-1920`
+    - `mock-nav-collapsed-before-light-1440`
+    - `mock-nav-collapsed-before-light-390`
+    - `mock-nav-collapsed-before-dark-1920`
+    - `mock-nav-collapsed-before-dark-1440`
+    - `mock-nav-collapsed-before-dark-390`
+    - `mock-nav-collapsed-after-light-1920`
+    - `mock-nav-collapsed-after-light-390`
+    - `mock-nav-collapsed-after-dark-1920`
+    - `mock-nav-collapsed-after-dark-1440`
+    - `mock-nav-collapsed-after-dark-390`
+    - Names: `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width
+  job: job-20261220T020016.850Z-198
+- date: 2026-12-20T02:05:52.022858+00:00
+  author: claude
+  text: |-
+    Review: blocking. The button now crowds the sidebar's header row: the row overflows the sidebar at desktop widths. Everything else works.
+
+    **Blocking**
+    - `view/App.vue:39` (`<WaitingForYou />` in `.topbar-actions`, styles from `view/App.vue:836`): in the expanded sidebar (208 px wide) the row now runs from 12 to 216 px, past its container (ends at 195) and past the sidebar edge (208). The ⌘K hint touches the sidebar border, and the search button's click area reaches into the page. Main's row ends at about 165 px. Measured the same at 1920, 1440 and 1024. The fix agent's `tasks-after-light-1440` shows it too.
+    - Fix: make the row fit the sidebar. For example, use a tighter gap or padding in the sidebar row, or drop the `⌘K` hint there when the button shows. Then take the 1920/1440 sidebar shots again.
+
+    **What holds** (`30846e5c8`, the only commit on `main..HEAD`)
+    - `issue.waiting_states` works like `done_states`: a project list overrides the global one, values are checked against `issue.states`, the env override is there, and both docs describe it. No status name is hardcoded for the count.
+    - `/api/status` has `waiting_count` and `version` 3. `api_types.rs`, `types.ts`, `openapi.json`, `serve.md`, `sse.md` and `api-quick-reference.md` agree.
+    - The identity is the same as `/api/whoami` (`resolve_current_user`).
+    - Tested in the app on demo data with ATLS and OPS and `waiting_states: [HelpNeeded]`:
+      - The badge read "Waiting for you: 4 tickets".
+      - Clicking it from `/`, `/boards` and `/boards?project=ATLS` opened the all-projects board with exactly OPS-1, ATLS-13, ATLS-14 and ATLS-15. jun's ticket was left out.
+      - Live updates: reassigning a ticket made it 3, answering one made it 2, restoring both made it 4, all without a reload.
+      - No page scrolls sideways at 1920, 1440 or 390.
+    - The collapsed sidebar, the top bar and 390 px look right.
+    - The 39 mockup shots the screenshot check reports missing are triage's placement mockups, not app pages. I agree with comment #11 that they can't have before and after.
+
+    **Reran**
+    - `npm run test:ui:agent -- view/__tests__/WaitingForYou.spec.ts`: 5 passed
+    - `cargo nextest run -p lotar-lib --test integration -E 'test(/status_feed|waiting|serve_features|config_validation/)'`: 82 passed
+    - `cargo nextest run -p lotar-core`: 248 passed
+    - `npm run lint`: passed
+    - `node ~/Development/standards/scripts/worktree.ts create`: ok
+    - Not rerun: the smoke spec (the app check above covers its path) and the full suites (they run at merge).
+
+    **Minor, filed** (each depends on DEV-1480)
+    - DEV-1487: the control shows only after the first stream event. On each page load the row shifts when it appears, and with the stream down there is no board link, although Done when asks for one.
+    - DEV-1488: the link filters by the union of every project's waiting statuses, so with different lists per project the board shows more than the count. The fix agent named this as a limit.
+  job: job-20261220T020021.028Z-199
+- date: 2026-12-20T02:09:38.954347+00:00
+  author: claude
+  text: |-
+    Fixed the review's finding: the sidebar's button row fits again. Commit `9fe2ea914` (amended from `30846e5c8`).
+
+    - Cause: the new button, + Task and the search button with its `⌘K` hint needed 204 px. The sidebar's column has 183 px.
+    - Fix in `view/App.vue`: in the expanded sidebar, when the waiting-for-you button shows, the search button shows only its icon. Its tooltip and accessible name still name the shortcut. Without waiting statuses configured, the sidebar is unchanged. The top bar, the collapsed sidebar and phones are unchanged too.
+    - Measured: the row now ends at 180 px, inside its column (195 px) and the sidebar (208 px), at 1920, 1440 and 1024.
+    - Test first: `smoke/tests/ui.waiting-for-you.smoke.spec.ts` now checks that the row fits its column. It failed on `30846e5c8` (21 px over) and passes now.
+    - Screenshots retaken on demo data and replaced with `--replace`: `tasks-after` and `board-linked-after`, light and dark, at 1920 and 1440. The 390 shots don't change, because the phone header already hid the hint.
+  report:
+    commits:
+    - hash: 9fe2ea914
+      what: header button for tickets waiting for you, issue.waiting_states, /api/status waiting_count; the sidebar's button row now fits
+    dropped:
+    - hash: 30846e5c8
+      what: amended into 9fe2ea914 (the review found the sidebar row too wide)
+    checks:
+    - command: npx vitest smoke/tests/ui.waiting-for-you.smoke.spec.ts (new row-fit check)
+      result: passed
+      reason: failed before the fix with 21 px overflow
+    - command: npm run test:ui:agent -- WaitingForYou + App specs
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: UI 144 files/1768 tests, smoke 7 files/13 tests
+    - command: npm test (full)
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
+  job: job-20261220T020608.285Z-203
+- date: 2026-12-20T02:09:53.885459+00:00
+  author: automation
+  text: |-
+    Screenshot check: 39 missing, 8 views (STD-1041)
+
+    - `mock-sidebar-before-light-1920`
+    - `mock-sidebar-before-dark-1920`
+    - `mock-sidebar-before-dark-1440`
+    - `mock-sidebar-before-dark-390`
+    - `mock-sidebar-after-light-1920`
+    - `mock-sidebar-after-light-1440`
+    - `mock-sidebar-after-light-390`
+    - `mock-sidebar-after-dark-1920`
+    - `mock-sidebar-after-dark-1440`
+    - `mock-sidebar-after-dark-390`
+    - `mock-header-sidebar-before-light-1920`
+    - `mock-header-sidebar-before-light-1440`
+    - `mock-header-sidebar-before-light-390`
+    - `mock-header-sidebar-before-dark-1920`
+    - `mock-header-sidebar-before-dark-1440`
+    - `mock-header-sidebar-before-dark-390`
+    - `mock-header-sidebar-after-light-1920`
+    - `mock-header-sidebar-after-dark-1920`
+    - `mock-header-sidebar-after-dark-390`
+    - `mock-nav-sidebar-before-light-1920`
+    - `mock-nav-sidebar-before-light-1440`
+    - `mock-nav-sidebar-before-light-390`
+    - `mock-nav-sidebar-before-dark-1920`
+    - `mock-nav-sidebar-before-dark-1440`
+    - `mock-nav-sidebar-before-dark-390`
+    - `mock-nav-sidebar-after-light-1920`
+    - `mock-nav-sidebar-after-dark-1920`
+    - `mock-nav-sidebar-after-dark-390`
+    - `mock-nav-collapsed-before-light-1920`
+    - `mock-nav-collapsed-before-light-1440`
+    - `mock-nav-collapsed-before-light-390`
+    - `mock-nav-collapsed-before-dark-1920`
+    - `mock-nav-collapsed-before-dark-1440`
+    - `mock-nav-collapsed-before-dark-390`
+    - `mock-nav-collapsed-after-light-1920`
+    - `mock-nav-collapsed-after-light-390`
+    - `mock-nav-collapsed-after-dark-1920`
+    - `mock-nav-collapsed-after-dark-1440`
+    - `mock-nav-collapsed-after-dark-390`
+    - Names: `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width
+  job: job-20261220T020951.459Z-205
+- date: 2026-12-20T02:10:19.948106+00:00
+  author: claude
+  text: |-
+    Screenshot check: none of the 39 missing shots can exist, so I added no shots. No code changed.
+
+    - All 39 belong to `mock-sidebar`, `mock-header-sidebar`, `mock-nav-sidebar` and `mock-nav-collapsed`.
+    - These are triage's design mockups for the placement question (comments #1–#4), not pages of the app. They have no before or after.
+    - You picked header (#5). The nav and sidebar options were never built.
+    - The built header placement already has before and after, light and dark, at 1920, 1440 and 390, under `tasks`, `tasks-collapsed`, `tasks-topbar` and `board-linked`.
+    - I kept the mockups because they record the decision.
+
+    The after shots retaken for the sidebar fix (`9fe2ea914`):
+    - ![tasks-after-light-1440](attachment:tasks-after-light-1440.0ae75c18b9d37c093a888c8ec2a40236.png)
+    - ![tasks-after-dark-1440](attachment:tasks-after-dark-1440.08c1ded66d18b2a4a905a88cea60877b.png)
+    - ![tasks-after-light-1920](attachment:tasks-after-light-1920.dc81b121b7949582c21da8dfc1bbc9a8.png)
+    - ![tasks-after-dark-1920](attachment:tasks-after-dark-1920.fef08469f22148ee32cdc611b499e477.png)
+    - ![board-linked-after-light-1440](attachment:board-linked-after-light-1440.68b6ae86d40b5718b494d3ab04bd9421.png)
+    - ![board-linked-after-dark-1440](attachment:board-linked-after-dark-1440.ea465e234acc938ce45166420c53e03d.png)
+    - ![board-linked-after-light-1920](attachment:board-linked-after-light-1920.3d9d80bf404b960a2d45df28d97d9340.png)
+    - ![board-linked-after-dark-1920](attachment:board-linked-after-dark-1920.3ba33a1cb9d8eb31b496356b4d1d0ed4.png)
+  job: job-20261220T020955.176Z-206
+- date: 2026-12-20T02:10:31.384031+00:00
+  author: automation
+  text: |-
+    Screenshot check: 39 missing, 8 views (STD-1041)
+
+    - `mock-sidebar-before-light-1920`
+    - `mock-sidebar-before-dark-1920`
+    - `mock-sidebar-before-dark-1440`
+    - `mock-sidebar-before-dark-390`
+    - `mock-sidebar-after-light-1920`
+    - `mock-sidebar-after-light-1440`
+    - `mock-sidebar-after-light-390`
+    - `mock-sidebar-after-dark-1920`
+    - `mock-sidebar-after-dark-1440`
+    - `mock-sidebar-after-dark-390`
+    - `mock-header-sidebar-before-light-1920`
+    - `mock-header-sidebar-before-light-1440`
+    - `mock-header-sidebar-before-light-390`
+    - `mock-header-sidebar-before-dark-1920`
+    - `mock-header-sidebar-before-dark-1440`
+    - `mock-header-sidebar-before-dark-390`
+    - `mock-header-sidebar-after-light-1920`
+    - `mock-header-sidebar-after-dark-1920`
+    - `mock-header-sidebar-after-dark-390`
+    - `mock-nav-sidebar-before-light-1920`
+    - `mock-nav-sidebar-before-light-1440`
+    - `mock-nav-sidebar-before-light-390`
+    - `mock-nav-sidebar-before-dark-1920`
+    - `mock-nav-sidebar-before-dark-1440`
+    - `mock-nav-sidebar-before-dark-390`
+    - `mock-nav-sidebar-after-light-1920`
+    - `mock-nav-sidebar-after-dark-1920`
+    - `mock-nav-sidebar-after-dark-390`
+    - `mock-nav-collapsed-before-light-1920`
+    - `mock-nav-collapsed-before-light-1440`
+    - `mock-nav-collapsed-before-light-390`
+    - `mock-nav-collapsed-before-dark-1920`
+    - `mock-nav-collapsed-before-dark-1440`
+    - `mock-nav-collapsed-before-dark-390`
+    - `mock-nav-collapsed-after-light-1920`
+    - `mock-nav-collapsed-after-light-390`
+    - `mock-nav-collapsed-after-dark-1920`
+    - `mock-nav-collapsed-after-dark-1440`
+    - `mock-nav-collapsed-after-dark-390`
+    - Names: `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width
+  job: job-20261220T021028.941Z-207
+- date: 2026-12-20T02:10:32.745131+00:00
+  author: automation
+  text: 'No @review-retry job on DEV-1480: 10 agent jobs ended on it in the last 24 hours since the last answer to a question, the limit (max_iterations) is 10. The next start is possible from 2026-12-21 01:39 UTC, or at once after an answer to a question on the ticket; then assign the agent again. Tagged automation-limit-reached'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A81ce1c68de5c0ff7dc92a5fcebc39e382278f725ba7b684b15c8beb1dd4a0241
 - attachment: mock-before-sidebar-light-1440.a0aacd8fee2d9dea99447466a81ba2c7.png
@@ -98,6 +558,55 @@ references:
 - attachment: mock-nav-collapsed-light-1440.21e3590ccd2f65bcce592e14fc4cb4f6.png
 - attachment: mock-nav-sidebar-light-390.2fbb1900fda0a5541dcbfacded6e975c.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec3915ee21a18c994c05991a600c168e036a96d38aa5361e0a45df8d5cce2f23
+- attachment: board-linked-after-light-1440.68b6ae86d40b5718b494d3ab04bd9421.png
+- attachment: tasks-after-dark-1440.08c1ded66d18b2a4a905a88cea60877b.png
+- attachment: tasks-after-dark-1920.fef08469f22148ee32cdc611b499e477.png
+- attachment: tasks-after-dark-390.ce80e5e91531253270dbaf1302f9e00f.png
+- attachment: tasks-collapsed-after-light-1440.371a0dbc7f0b2b911a31d19120c7248a.png
+- attachment: tasks-topbar-after-light-1440.543eefab8ff84e666d86661c376c38b2.png
+- attachment: tasks-after-light-1440.0ae75c18b9d37c093a888c8ec2a40236.png
+- attachment: tasks-after-light-1920.dc81b121b7949582c21da8dfc1bbc9a8.png
+- attachment: tasks-after-light-390.38b8e15e46620d7a792b9299ac7a146f.png
+- attachment: tasks-before-dark-1440.9ccba6f2713b52309307d5e8abb20dc5.png
+- attachment: tasks-before-dark-1920.ea626ce05bc815195eb31c2649bccbef.png
+- attachment: tasks-before-dark-390.bc83eac39d0f09be0998665e3d04e25e.png
+- attachment: tasks-before-light-1440.c5daf1580dc45889a2549d6b03582f00.png
+- attachment: tasks-before-light-1920.402982296c45d3e66be909c3c1a0b670.png
+- attachment: tasks-before-light-390.acd6b06c6a3c8e8360db6adab34dee36.png
+- attachment: board-linked-after-dark-1440.ea465e234acc938ce45166420c53e03d.png
+- attachment: board-linked-after-dark-1920.3ba33a1cb9d8eb31b496356b4d1d0ed4.png
+- attachment: board-linked-after-dark-390.be6db2e18680c308388867c1c63dd34d.png
+- attachment: board-linked-after-light-1920.3d9d80bf404b960a2d45df28d97d9340.png
+- attachment: board-linked-after-light-390.4dc5771cdc8498d93c0f893b12f43e93.png
+- attachment: board-linked-before-dark-1440.aa1b064da8a0005e849761c8fdc2a068.png
+- attachment: board-linked-before-dark-1920.e01593621020e1f6765e2368aeb9739c.png
+- attachment: board-linked-before-dark-390.74adf7d7f66458b8d1f6ed86c9b8e9ae.png
+- attachment: board-linked-before-light-1440.99c3733ffca7b638cbe132de129551a7.png
+- attachment: board-linked-before-light-1920.0e16d233c19b54cb9e515cbf47f12f16.png
+- attachment: board-linked-before-light-390.dcc440e4f6bcdb159585b3aeca786df6.png
+- attachment: tasks-collapsed-after-dark-1440.7f8e86c79a0385700ee907d17d180275.png
+- attachment: tasks-collapsed-after-dark-1920.2e52a78032e6b075cf62cd60c1527843.png
+- attachment: tasks-collapsed-after-dark-390.d153a086c5225c90e7568b2708d5b0a1.png
+- attachment: tasks-collapsed-after-light-1920.cd89fd3655a07a28753c3a79c9864b34.png
+- attachment: tasks-collapsed-after-light-390.6aebba10e1640d3be7b7eb73a2820307.png
+- attachment: tasks-collapsed-before-dark-1440.6ea92347a768c6db836049082f93c1fc.png
+- attachment: tasks-collapsed-before-dark-1920.e58f515fb86016e0365458187c29bbf6.png
+- attachment: tasks-collapsed-before-dark-390.36a14e4cf4904fec2fd843d02f455ecf.png
+- attachment: tasks-collapsed-before-light-1440.fa66aa7ff8773960838a80afc9172c77.png
+- attachment: tasks-collapsed-before-light-1920.c0dbe82d68721151bf61127fe51b5b00.png
+- attachment: tasks-collapsed-before-light-390.51c142b2b4f4a1873f93d9d864d33afb.png
+- attachment: tasks-topbar-after-dark-1440.7bfbd6ca5484cac797cc0bea5ec0b70a.png
+- attachment: tasks-topbar-after-dark-1920.b9530172cecd80355e764d00594153d2.png
+- attachment: tasks-topbar-after-dark-390.5a81e67e4d2e3522d1ff532b1985da96.png
+- attachment: tasks-topbar-after-light-1920.5ce5fe0d69fca0d64f2e823d4d4ee80b.png
+- attachment: tasks-topbar-after-light-390.2a1db8cece63b54bc097ef520aed8089.png
+- attachment: tasks-topbar-before-dark-1440.201d232f14b01ad2ad890a47da315c82.png
+- attachment: tasks-topbar-before-dark-1920.465f84b1fe393120c5350c65add957c6.png
+- attachment: tasks-topbar-before-dark-390.6fa637bb7c479a0da5d43baa920d3453.png
+- attachment: tasks-topbar-before-light-1440.8b3e5a1c58cd376aa3177b064a9a7324.png
+- attachment: tasks-topbar-before-light-1920.2323f28a612d760372dd96fbc0b826c1.png
+- attachment: tasks-topbar-before-light-390.ed08b4d08eb4bba55de37983b57734d9.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae38bb1435036e7c73ff5863d761f7dfd405c211b0920fb56318c007b3d446294
 description: |-
   The owner's questions are HelpNeeded tickets assigned to him. The staff status page counts them in its header button, read from the board query (staff src/overview.rs, `inbox`, STAF-140, STAF-152). lotar's web UI has the board but shows no count, and `/api/status` `waiting` lists the tickets without one.
 
@@ -124,6 +633,9 @@ tags:
 - ui
 - backend
 - spare
+- fix-retried
+- review-returned
+- automation-limit-reached
 history:
 - at: 2026-12-19T21:24:35.240887+00:00
   actor: claude
@@ -286,4 +798,553 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1482"]}'
+- at: 2026-12-20T01:39:50.418781+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: ui, backend, spare
+    new: ui, backend, spare, fix-retried
+- at: 2026-12-20T01:56:15.004473+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1440-linked.864cd5a84c19bf267a12ce255f746144.png
+- at: 2026-12-20T01:56:15.128515+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.02e6b5e27e965a8db31341956440445d.png
+- at: 2026-12-20T01:56:15.249458+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.685fc8ad2e827cd37d814831977e09a6.png
+- at: 2026-12-20T01:56:15.372424+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.ce80e5e91531253270dbaf1302f9e00f.png
+- at: 2026-12-20T01:56:15.493722+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440-collapsed.371a0dbc7f0b2b911a31d19120c7248a.png
+- at: 2026-12-20T01:56:15.615994+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440-topbar.543eefab8ff84e666d86661c376c38b2.png
+- at: 2026-12-20T01:56:15.736401+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.895332061aa13ab04cfac7ead45571a5.png
+- at: 2026-12-20T01:56:15.861964+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.39abf724e4bc21a3996e4e1d9b1f8b16.png
+- at: 2026-12-20T01:56:15.999065+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.38b8e15e46620d7a792b9299ac7a146f.png
+- at: 2026-12-20T01:56:16.127789+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.9ccba6f2713b52309307d5e8abb20dc5.png
+- at: 2026-12-20T01:56:16.258986+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.ea626ce05bc815195eb31c2649bccbef.png
+- at: 2026-12-20T01:56:16.407891+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.bc83eac39d0f09be0998665e3d04e25e.png
+- at: 2026-12-20T01:56:16.576720+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.c5daf1580dc45889a2549d6b03582f00.png
+- at: 2026-12-20T01:56:16.726907+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.402982296c45d3e66be909c3c1a0b670.png
+- at: 2026-12-20T01:56:16.864701+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.acd6b06c6a3c8e8360db6adab34dee36.png
+- at: 2026-12-20T01:56:31.053078+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1477","DEV-1478"]}'
+- at: 2026-12-20T01:56:40.780920+00:00
+  actor: claude
+  changes:
+  - field: comment#8.deleted_at
+    new: 2026-12-20T01:56:40.780920+00:00
+- at: 2026-12-20T01:56:54.940246+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-shots-retry'
+- at: 2026-12-20T01:56:57.972745+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, backend, spare, fix-retried
+    new: ui, backend, spare, fix-retried, shots-missing
+- at: 2026-12-20T01:56:58.608865+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots-retry'
+    new: '@fix-retry'
+  - field: tags
+    old: ui, backend, spare, fix-retried, shots-missing
+    new: ui, backend, spare, fix-retried, shots-returned
+- at: 2026-12-20T01:57:03.895050+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-20T01:59:43.768421+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-after-dark-1440.ddcdef3135341e4298ddde2361297f2b.png
+- at: 2026-12-20T01:59:43.920219+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-after-dark-1920.ebd6607d0e539d63bc37c20de23e1c2a.png
+- at: 2026-12-20T01:59:44.054403+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-after-dark-390.be6db2e18680c308388867c1c63dd34d.png
+- at: 2026-12-20T01:59:44.188889+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-after-light-1440.864cd5a84c19bf267a12ce255f746144.png
+- at: 2026-12-20T01:59:44.257437+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:board-after-light-1440-linked.864cd5a84c19bf267a12ce255f746144.png
+- at: 2026-12-20T01:59:44.380431+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-after-light-1920.cc8f4919e912baf17a2422cb64ed6149.png
+- at: 2026-12-20T01:59:44.521049+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-after-light-390.4dc5771cdc8498d93c0f893b12f43e93.png
+- at: 2026-12-20T01:59:44.646684+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-before-dark-1440.aa1b064da8a0005e849761c8fdc2a068.png
+- at: 2026-12-20T01:59:44.755321+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-before-dark-1920.e01593621020e1f6765e2368aeb9739c.png
+- at: 2026-12-20T01:59:44.863462+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-before-dark-390.74adf7d7f66458b8d1f6ed86c9b8e9ae.png
+- at: 2026-12-20T01:59:44.975125+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-before-light-1440.99c3733ffca7b638cbe132de129551a7.png
+- at: 2026-12-20T01:59:45.077756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-before-light-1920.0e16d233c19b54cb9e515cbf47f12f16.png
+- at: 2026-12-20T01:59:45.182026+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-before-light-390.dcc440e4f6bcdb159585b3aeca786df6.png
+- at: 2026-12-20T01:59:45.283441+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-collapsed-after-dark-1440.7f8e86c79a0385700ee907d17d180275.png
+- at: 2026-12-20T01:59:45.402679+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-collapsed-after-dark-1920.2e52a78032e6b075cf62cd60c1527843.png
+- at: 2026-12-20T01:59:45.533030+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-collapsed-after-dark-390.d153a086c5225c90e7568b2708d5b0a1.png
+- at: 2026-12-20T01:59:45.651978+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-collapsed-after-light-1440.371a0dbc7f0b2b911a31d19120c7248a.png
+- at: 2026-12-20T01:59:45.718968+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:tasks-after-light-1440-collapsed.371a0dbc7f0b2b911a31d19120c7248a.png
+- at: 2026-12-20T01:59:45.832040+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-collapsed-after-light-1920.cd89fd3655a07a28753c3a79c9864b34.png
+- at: 2026-12-20T01:59:45.943851+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-collapsed-after-light-390.6aebba10e1640d3be7b7eb73a2820307.png
+- at: 2026-12-20T01:59:46.059717+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-collapsed-before-dark-1440.6ea92347a768c6db836049082f93c1fc.png
+- at: 2026-12-20T01:59:46.173710+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-collapsed-before-dark-1920.e58f515fb86016e0365458187c29bbf6.png
+- at: 2026-12-20T01:59:46.282200+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-collapsed-before-dark-390.36a14e4cf4904fec2fd843d02f455ecf.png
+- at: 2026-12-20T01:59:46.397715+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-collapsed-before-light-1440.fa66aa7ff8773960838a80afc9172c77.png
+- at: 2026-12-20T01:59:46.529684+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-collapsed-before-light-1920.c0dbe82d68721151bf61127fe51b5b00.png
+- at: 2026-12-20T01:59:46.651191+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-collapsed-before-light-390.51c142b2b4f4a1873f93d9d864d33afb.png
+- at: 2026-12-20T01:59:46.759672+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-topbar-after-dark-1440.7bfbd6ca5484cac797cc0bea5ec0b70a.png
+- at: 2026-12-20T01:59:46.865341+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-topbar-after-dark-1920.b9530172cecd80355e764d00594153d2.png
+- at: 2026-12-20T01:59:46.968640+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-topbar-after-dark-390.5a81e67e4d2e3522d1ff532b1985da96.png
+- at: 2026-12-20T01:59:47.074282+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-topbar-after-light-1440.543eefab8ff84e666d86661c376c38b2.png
+- at: 2026-12-20T01:59:47.136946+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:tasks-after-light-1440-topbar.543eefab8ff84e666d86661c376c38b2.png
+- at: 2026-12-20T01:59:47.244091+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-topbar-after-light-1920.5ce5fe0d69fca0d64f2e823d4d4ee80b.png
+- at: 2026-12-20T01:59:47.365927+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-topbar-after-light-390.2a1db8cece63b54bc097ef520aed8089.png
+- at: 2026-12-20T01:59:47.499297+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-topbar-before-dark-1440.201d232f14b01ad2ad890a47da315c82.png
+- at: 2026-12-20T01:59:47.620086+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-topbar-before-dark-1920.465f84b1fe393120c5350c65add957c6.png
+- at: 2026-12-20T01:59:47.727346+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-topbar-before-dark-390.6fa637bb7c479a0da5d43baa920d3453.png
+- at: 2026-12-20T01:59:47.835874+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-topbar-before-light-1440.8b3e5a1c58cd376aa3177b064a9a7324.png
+- at: 2026-12-20T01:59:47.943791+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-topbar-before-light-1920.2323f28a612d760372dd96fbc0b826c1.png
+- at: 2026-12-20T01:59:48.056362+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-topbar-before-light-390.ed08b4d08eb4bba55de37983b57734d9.png
+- at: 2026-12-20T02:00:16.542953+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-shots-retry'
+- at: 2026-12-20T02:00:19.876859+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, backend, spare, fix-retried, shots-returned
+    new: ui, backend, spare, fix-retried, shots-returned, shots-missing
+- at: 2026-12-20T02:00:20.753592+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots-retry'
+    new: '@review-retry'
+  - field: tags
+    old: ui, backend, spare, fix-retried, shots-returned, shots-missing
+    new: ui, backend, spare, fix-retried
+- at: 2026-12-20T02:00:25.881910+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae38bb1435036e7c73ff5863d761f7dfd405c211b0920fb56318c007b3d446294
+- at: 2026-12-20T02:05:18.760604+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1487"]}'
+- at: 2026-12-20T02:05:19.527458+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1488"]}'
+- at: 2026-12-20T02:05:20.256944+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1487"]}'
+- at: 2026-12-20T02:05:20.834379+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1488"]}'
+- at: 2026-12-20T02:05:34.587168+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-1487"]}'
+- at: 2026-12-20T02:05:34.967200+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1487"]}'
+- at: 2026-12-20T02:05:35.334944+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-1488"]}'
+- at: 2026-12-20T02:05:35.690829+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1488"]}'
+- at: 2026-12-20T02:05:52.499793+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, backend, spare, fix-retried
+    new: ui, backend, spare, fix-retried, review-blocked
+- at: 2026-12-20T02:06:08.079457+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-retry'
+    new: '@fix-retry'
+  - field: tags
+    old: ui, backend, spare, fix-retried, review-blocked
+    new: ui, backend, spare, fix-retried, review-returned
+- at: 2026-12-20T02:06:14.023827+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-20T02:07:28.104362+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.dc81b121b7949582c21da8dfc1bbc9a8.png
+- at: 2026-12-20T02:07:28.198619+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:tasks-after-light-1920.39abf724e4bc21a3996e4e1d9b1f8b16.png
+- at: 2026-12-20T02:07:28.356738+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.0ae75c18b9d37c093a888c8ec2a40236.png
+- at: 2026-12-20T02:07:28.446398+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:tasks-after-light-1440.895332061aa13ab04cfac7ead45571a5.png
+- at: 2026-12-20T02:07:28.597759+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.fef08469f22148ee32cdc611b499e477.png
+- at: 2026-12-20T02:07:28.672286+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:tasks-after-dark-1920.685fc8ad2e827cd37d814831977e09a6.png
+- at: 2026-12-20T02:07:28.831516+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.08c1ded66d18b2a4a905a88cea60877b.png
+- at: 2026-12-20T02:07:28.937039+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:tasks-after-dark-1440.02e6b5e27e965a8db31341956440445d.png
+- at: 2026-12-20T02:07:29.095271+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-after-light-1920.3d9d80bf404b960a2d45df28d97d9340.png
+- at: 2026-12-20T02:07:29.162934+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:board-linked-after-light-1920.cc8f4919e912baf17a2422cb64ed6149.png
+- at: 2026-12-20T02:07:29.290370+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-after-light-1440.68b6ae86d40b5718b494d3ab04bd9421.png
+- at: 2026-12-20T02:07:29.363274+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:board-linked-after-light-1440.864cd5a84c19bf267a12ce255f746144.png
+- at: 2026-12-20T02:07:29.496378+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-after-dark-1920.3ba33a1cb9d8eb31b496356b4d1d0ed4.png
+- at: 2026-12-20T02:07:29.568+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:board-linked-after-dark-1920.ebd6607d0e539d63bc37c20de23e1c2a.png
+- at: 2026-12-20T02:07:29.707897+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-linked-after-dark-1440.ea465e234acc938ce45166420c53e03d.png
+- at: 2026-12-20T02:07:29.803559+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:board-linked-after-dark-1440.ddcdef3135341e4298ddde2361297f2b.png
+- at: 2026-12-20T02:09:51.064383+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-shots-retry'
+- at: 2026-12-20T02:09:54.256597+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, backend, spare, fix-retried, review-returned
+    new: ui, backend, spare, fix-retried, review-returned, shots-missing
+- at: 2026-12-20T02:09:54.997083+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots-retry'
+    new: '@fix-retry'
+  - field: tags
+    old: ui, backend, spare, fix-retried, review-returned, shots-missing
+    new: ui, backend, spare, fix-retried, review-returned, shots-returned
+- at: 2026-12-20T02:09:58.231080+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-20T02:10:28.733257+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-shots-retry'
+- at: 2026-12-20T02:10:31.824330+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, backend, spare, fix-retried, review-returned, shots-returned
+    new: ui, backend, spare, fix-retried, review-returned, shots-returned, shots-missing
+- at: 2026-12-20T02:10:32.555679+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots-retry'
+    new: '@review-retry'
+  - field: tags
+    old: ui, backend, spare, fix-retried, review-returned, shots-returned, shots-missing
+    new: ui, backend, spare, fix-retried, review-returned
+- at: 2026-12-20T02:10:32.676829+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, backend, spare, fix-retried, review-returned
+    new: ui, backend, spare, fix-retried, review-returned, automation-limit-reached
 fix_provider: claude

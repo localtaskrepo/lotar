@@ -323,6 +323,7 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
     agent_written |= write_nested(&mut agent_body, 2, "stall", &resolved.agent_stall, sources.get("agent.stall"), options);
     agent_written |= write_nested(&mut agent_body, 2, "provider_gate", &resolved.agent_provider_gate, sources.get("agent.provider_gate"), options);
     agent_written |= write_nested(&mut agent_body, 2, "provider_health", &resolved.agent_provider_health, sources.get("agent.provider_health"), options);
+    agent_written |= write_nested(&mut agent_body, 2, "anomaly", &resolved.agent_anomaly, sources.get("agent.anomaly"), options);
     if !resolved.agent_planner.is_empty() {
         agent_written |= write_nested(&mut agent_body, 2, "planner", &resolved.agent_planner, sources.get("agent.planner"), options);
     }

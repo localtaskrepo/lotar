@@ -2348,6 +2348,8 @@ export interface StatusFeed {
     questions_24h: Record<string, number>
     /** The agent queues' stall, once it lasted `agent.stall.minutes` (version 3, DEV-1479). */
     stall: QueueStall | null
+    /** Runaway agent work (DEV-1478): looping profiles, then tickets with many jobs */
+    odd: StatusOdd[]
 }
 
 /** A stall of the agent queues (DEV-1479): work that could start waits while fewer jobs run than `threshold`. */
@@ -2360,6 +2362,19 @@ export interface QueueStall {
     waits: { waits_for: string; count: number }[]
     holds: { provider: string; until: string }[]
     checked_at: string
+}
+
+export interface StatusOdd {
+    kind: 'profile_loop' | 'ticket_jobs'
+    profile?: string
+    ticket_id?: string
+    /** Runs in the last hour (profile_loop), jobs in 24 h (ticket_jobs) */
+    count: number
+    /** Usual runs per hour over the 23 hours before (profile_loop) */
+    usual?: number
+    text: string
+    /** The Agents page filtered to the profile or ticket */
+    url: string
 }
 
 export interface StatusJobActivity {

@@ -1,0 +1,42 @@
+title: 'Waiting-for-you button: show the control before the first count arrives and when the event stream fails'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-20T02:05:18.294419+00:00
+modified: 2026-12-20T02:05:34.968276+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-1480
+  related:
+  - DEV-1480
+description: 'Found in the DEV-1480 review: `view/components/WaitingForYou.vue:5` renders the control only after the first `waiting_for_you` SSE event (`v-if="waiting.statuses.length"`). On every page load the header row shifts when it appears, and with the event stream down there is no control and no board link. DEV-1480''s Done when asks: zero or a failed count shows no number, but the control stays and the board link still works. Fix: get the configured waiting statuses without the stream (e.g. resolved config) and keep the control in place; only the number waits for the event. Check: UI unit test with no event and with a stream error; the link is present.'
+tags:
+- ui
+history:
+- at: 2026-12-20T02:05:18.761659+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-20T02:05:19.417603+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-20T02:05:20.258107+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1480"]}'
+- at: 2026-12-20T02:05:34.588171+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"blocks":["DEV-1480"]}'
+- at: 2026-12-20T02:05:34.968276+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1480"]}'

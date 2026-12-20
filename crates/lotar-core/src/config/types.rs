@@ -935,6 +935,38 @@ impl Default for AgentProviderHealthConfig {
     }
 }
 
+/// When agent work runs away (DEV-1478): `agent.anomaly` in the global
+/// config. A profile loops when its runs in the last hour reach `loop_runs`
+/// and exceed `loop_factor` times its usual hourly rate; a ticket runs away
+/// at `ticket_jobs` jobs in 24 hours. `0` turns a check off.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AgentAnomalyConfig {
+    #[serde(default = "default_anomaly_loop_runs")]
+    pub loop_runs: usize,
+    #[serde(default = "default_anomaly_loop_factor")]
+    pub loop_factor: f64,
+    #[serde(default = "default_anomaly_ticket_jobs")]
+    pub ticket_jobs: usize,
+}
+
+impl Default for AgentAnomalyConfig {
+    fn default() -> Self {
+        Self { loop_runs: default_anomaly_loop_runs(), loop_factor: default_anomaly_loop_factor(), ticket_jobs: default_anomaly_ticket_jobs() }
+    }
+}
+
+const fn default_anomaly_loop_runs() -> usize {
+    10
+}
+
+const fn default_anomaly_loop_factor() -> f64 {
+    3.0
+}
+
+const fn default_anomaly_ticket_jobs() -> usize {
+    6
+}
+
 /// `agent.planner.<provider>` (DEV-1457): the budget planner starts the
 /// provider's waiting tickets at the pace its usage window allows.
 ///
@@ -1952,6 +1984,9 @@ pub struct GlobalConfig {
     pub agent_provider_gate: AgentProviderGateConfig,
     #[serde(default)]
     pub agent_provider_health: AgentProviderHealthConfig,
+    /// `agent.anomaly` (DEV-1478): when agent work runs away.
+    #[serde(default)]
+    pub agent_anomaly: AgentAnomalyConfig,
     /// `agent.planner` (DEV-1457): budget-paced starts per provider.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_planner: BTreeMap<String, AgentPlannerConfig>,
@@ -2100,6 +2135,9 @@ pub struct ResolvedConfig {
     pub agent_provider_gate: AgentProviderGateConfig,
     #[serde(default)]
     pub agent_provider_health: AgentProviderHealthConfig,
+    /// `agent.anomaly` (DEV-1478): when agent work runs away.
+    #[serde(default)]
+    pub agent_anomaly: AgentAnomalyConfig,
     /// `agent.planner` (DEV-1457): budget-paced starts per provider.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_planner: BTreeMap<String, AgentPlannerConfig>,
@@ -2378,6 +2416,7 @@ impl Default for GlobalConfig {
             agent_stall: AgentStallConfig::default(),
             agent_provider_gate: AgentProviderGateConfig::default(),
             agent_provider_health: AgentProviderHealthConfig::default(),
+            agent_anomaly: AgentAnomalyConfig::default(),
             agent_planner: BTreeMap::new(),
             agent_job_history: AgentJobHistoryConfig::default(),
             agent_model_prices: BTreeMap::new(),
