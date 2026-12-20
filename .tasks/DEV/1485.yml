@@ -1,17 +1,17 @@
 title: 'Agents page: the Hosts card''s gate readings go stale on an idle page'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T01:26:08.988237+00:00
-modified: 2026-12-20T09:19:39.799879+00:00
+modified: 2026-12-20T09:37:07.273254+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1477
   related:
   - DEV-1477
+  - DEV-1410
 comments:
 - date: 2026-12-20T09:14:28.974031+00:00
   author: claude
@@ -63,6 +63,45 @@ comments:
     - Screenshots: I read the attached before/after shots. My own after shots (light and dark, 1920/1440/390) show the Hosts card the same as before, with no layout problems.
     - The help text matches the behavior; nothing outside the ticket's scope changed. `worktree.ts create` ran fine. No minor findings, no tickets filed.
   job: job-20261220T091449.548Z-351
+- date: 2026-12-20T09:32:58.614532+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1485` is in `main`.
+
+    - Rebased `agent/DEV-1485` onto `main` (`d6e6c6f3191a`): `4fe498dae586`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `4fe498dae586`: https://github.com/localtaskrepo/lotar/actions/runs/50606810949
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1485` onto `main` (`76488b2d2e7e`): `92288638761f`
+    - The CI run passed on `4fe498dae586`, and the rebase onto `main` was clean: `92288638761f` landed without a new run
+    - Fast-forwarded `main` to `92288638761f`
+    - Amended the pending `.tasks` changes into the merged commit: `d7f3d76ae60e`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 76488b2d2
+      what: 'DEV-1484 Queue stall: a stall clock from before a server stop counts the downtime, so the first look after a restart can fire at once'
+    - hash: d7f3d76ae
+      what: 'DEV-1485 Agents page: the Hosts card''s gate readings go stale on an idle page'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50606810949, on `4fe498dae586` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50606810949, on `4fe498dae586` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50606810949, on `4fe498dae586` before a clean rebase'
+- date: 2026-12-20T09:36:47.729241+00:00
+  author: automation
+  text: DEV-1485 is on main (`@localtaskrepo/lotar` at `d7f3d76ae`, `step lotar` at `d7f3d76ae`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: d7f3d76ae60e38a1c9d3d5dd0b6e6d60136e7602
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc1c09a67eb313dd36b738dd9917d453d8f5f2bceb09c057e91f4a7a14943e77
 - attachment: agents-after-dark-1440.8cac2cd51015be1b8e16dcd1cb0c0266.jpg
@@ -78,6 +117,8 @@ references:
 - attachment: agents-before-light-1920.05bd264f0fe3db108bbbe6c68cf0248e.jpg
 - attachment: agents-before-light-390.c52994affa450ad43343253e52c220e4.jpg
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4eb0eb0f05d1fd097f3688a64a6b773487d8992ace803df1721724c4b31da42d
+releases:
+- 21
 description: |-
   Found in the DEV-1477 review: `view/pages/AgentJobs.vue` reads `/api/status` (and so This Mac's load, memory and disk in `AgentHostsCard.vue`) only on the page's refresh and after job or queue events; the 15 s queue poll calls `refreshActive()` only. On an open page with nothing happening, Load shows the value from when the page loaded. Fix: read the status feed with the 15 s poll while the page is visible (silent, as `scheduleQueueRefresh` does).
 
@@ -231,5 +272,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, agent, spare, review-passed
+    new: ui, agent, spare
+- at: 2026-12-20T09:32:59.771871+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, live-pending
+- at: 2026-12-20T09:36:47.255914+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T09:36:47.961410+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T09:36:48.517044+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-pending
+    new: ui, agent, spare, live-closing
+- at: 2026-12-20T09:36:49.597914+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T09:37:06.778851+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T09:37:07.273254+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-closing
     new: ui, agent, spare
 fix_provider: claude

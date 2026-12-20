@@ -1,6 +1,6 @@
 # SSE Events
 
-`lotar serve` exposes a Server-Sent Events stream at `/api/events` (alias: `/api/tasks/stream`). The handler lives in `crates/lotar-lib/src/web_server/sse.rs` and forwards everything emitted through `crate::api_events`, plus project-change signals from the filesystem watcher.
+`lotar serve` exposes a Server-Sent Events stream at `/api/events`. The handler lives in `crates/lotar-lib/src/web_server/sse.rs` and forwards everything emitted through `crate::api_events`, plus project-change signals from the filesystem watcher.
 
 ## Connect
 

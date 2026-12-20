@@ -21,14 +21,12 @@ use std::path::Path;
 /// declared 200 schema is still required, the live call is covered elsewhere.
 const SERVED_OUTSIDE_HANDLER_MAP: &[(&str, &str)] = &[
     ("/api/events", "SSE stream held open by the connection loop (smoke: webserver.socket)"),
-    ("/api/tasks/stream", "alias of /api/events (SSE)"),
     ("/api/openapi.json", "serves docs/openapi.json, validated below against its declared schema"),
 ];
 
 /// What the fixture created, for the requests that name it.
 struct Fixture {
     task: String,
-    commit: String,
     sprint: String,
     release: String,
     stored_path: String,
@@ -94,8 +92,7 @@ fn seed(api: &ApiServer, root: &Path, tasks_dir: &Path) -> Fixture {
 
     git(root, &["add", "-A"]);
     git(root, &["commit", "-q", "-m", "seed"]);
-    let commit = git(root, &["rev-parse", "HEAD"]);
-    Fixture { task, commit, sprint, release, stored_path, hash }
+    Fixture { task, sprint, release, stored_path, hash }
 }
 
 /// The request for a documented GET path: (request path, query).
@@ -112,7 +109,6 @@ fn recipe(path: &str, fx: &Fixture) -> Option<(String, Vec<(&'static str, String
         "/api/tasks/get" | "/api/tasks/history" | "/api/tasks/timeline" => Some((path.into(), q(&[("id", &fx.task)]))),
         "/api/tasks/values" => Some((path.into(), q(&[("project", "TEST")]))),
         "/api/tasks/suggest" => Some((path.into(), q(&[("q", "Conformance")]))),
-        "/api/tasks/commit_diff" => Some((path.into(), q(&[("id", &fx.task), ("commit", &fx.commit)]))),
         "/api/tasks/export" => Some((path.into(), q(&[("project", "TEST")]))),
         "/api/references/snippet" => Some((path.into(), q(&[("code", "src/lib.rs#L1-L2")]))),
         "/api/references/files" => Some((path.into(), q(&[("q", "lib")]))),
@@ -126,7 +122,7 @@ fn recipe(path: &str, fx: &Fixture) -> Option<(String, Vec<(&'static str, String
         "/api/agent-usage" => Some((path.into(), q(&[("group", "project"), ("split", "outcome")]))),
         "/api/insights" => Some((path.into(), q(&[("project", "TEST"), ("period", "all"), ("tz", "UTC")]))),
         "/api/sprints/velocity" => Some((path.into(), q(&[("include_active", "true")]))),
-        "/api/activity/feed" | "/api/activity/series" | "/api/activity/authors" | "/api/activity/changed_tasks" => plain(path),
+        "/api/activity/feed" | "/api/activity/series" => plain(path),
         "/api/status" | "/api/whoami" | "/api/agents/profiles" | "/api/config/inspect" | "/api/branding" | "/api/usage" => plain(path),
         "/api/sprints/backlog/order" | "/api/sprints/backlog" => plain(path),
         "/api/attachments/get" => Some((path.into(), q(&[("path", &fx.stored_path)]))),
@@ -179,7 +175,7 @@ fn conforms(spec: &SpecValidator, content: &serde_json::Map<String, Value>, resp
     if declared { Ok(()) } else { Err(format!("Content-Type {actual:?} is none of the declared {:?}", content.keys().collect::<Vec<_>>())) }
 }
 
-/// Needs git for history, activity and commit diffs; the `git_required`
+/// Needs git for history and activity; the `git_required`
 /// path lets the gitless nextest profile skip it (DEV-79).
 mod git_required {
     use super::*;
@@ -202,7 +198,7 @@ mod git_required {
         let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", &tmp.path().join("queue").to_string_lossy());
         let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
 
-        // The commit diff finds its repository from the working directory, as
+        // History and activity find the repository from the working directory, as
         // `lotar serve` runs in the repository; nextest runs each test in its own process.
         let previous_dir = std::env::current_dir().unwrap();
         std::env::set_current_dir(&root).unwrap();

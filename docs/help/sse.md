@@ -1,6 +1,6 @@
 # SSE Events
 
-`lotar serve` exposes a Server-Sent Events stream at `/api/events` (alias: `/api/tasks/stream`). It forwards everything emitted by the task/config event bus plus project-change signals from the filesystem watcher.
+`lotar serve` exposes a Server-Sent Events stream at `/api/events`. It forwards everything emitted by the task/config event bus plus project-change signals from the filesystem watcher.
 
 
 ## Connect

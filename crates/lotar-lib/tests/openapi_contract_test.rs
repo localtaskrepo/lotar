@@ -18,7 +18,7 @@ const UNDOCUMENTED_BY_DESIGN: &[&str] = &[];
 /// Routes served outside the ApiServer handler map (SSE streams handled in
 /// the connection loop, the spec document itself) that are documented and
 /// therefore legitimate parts of the surface.
-const SERVED_OUTSIDE_HANDLER_MAP: &[&str] = &["GET /api/events", "GET /api/tasks/stream", "GET /api/openapi.json"];
+const SERVED_OUTSIDE_HANDLER_MAP: &[&str] = &["GET /api/events", "GET /api/openapi.json"];
 
 fn server_routes() -> BTreeSet<String> {
     let mut server = ApiServer::new();

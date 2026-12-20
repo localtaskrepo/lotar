@@ -48,41 +48,6 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(e) => internal_error(e),
         }
     });
-
-    // GET /api/activity/authors[?since=ISO][&until=ISO][&project=PREFIX]
-
-    api_server.register_handler("GET", "/api/activity/authors", |req: &HttpRequest| {
-        let (repo_root, tasks_rel) = try_response!(resolve_repo_tasks_paths());
-        let (since, until) = match activity_window(req) {
-            Ok(window) => window,
-            Err(response) => return response,
-        };
-        let project = req.query.get("project").map(|s| s.as_str());
-        match crate::services::git_history::GitHistory::list_authors_activity(&repo_root, &tasks_rel, since, until, project) {
-            Ok(items) => ok_json(200, json!({"data": items})),
-            Err(e) if e.starts_with("Unknown project") || e.starts_with("Invalid project filter") => bad_request(e),
-            Err(e) => internal_error(e),
-        }
-    });
-
-    // GET /api/activity/changed_tasks[?since=ISO][&until=ISO][&author=str][&project=PREFIX]
-
-    api_server.register_handler("GET", "/api/activity/changed_tasks", |req: &HttpRequest| {
-        let (repo_root, tasks_rel) = try_response!(resolve_repo_tasks_paths());
-        let (since, until) = match activity_window(req) {
-            Ok(window) => window,
-            Err(response) => return response,
-        };
-        let author = req.query.get("author").map(|s| s.as_str());
-        let project = req.query.get("project").map(|s| s.as_str());
-        match crate::services::git_history::GitHistory::list_changed_tasks(&repo_root, &tasks_rel, since, until, author, project) {
-            Ok(items) => ok_json(200, json!({"data": items})),
-            Err(e) if e.starts_with("Unknown project") || e.starts_with("Invalid project filter") => bad_request(e),
-            Err(e) => internal_error(e),
-        }
-    });
-
-    // GET /api/tasks/commit_diff?id=ID&commit=SHA
 }
 
 /// Feed items a request gets without `limit`, and the most it may ask for

@@ -73,7 +73,7 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 - `LOTAR_WEB_UI_PATH` - Path to custom web UI assets directory (same as `--web-ui-path`)
 - `LOTAR_WEB_UI_EMBEDDED` - When set to `1`, force embedded UI only (same as `--web-ui-embedded`)
 - `LOTAR_SERVE_EXIT_ON_UPGRADE` - When set to `1`, same as `--exit-on-upgrade`
-- `LOTAR_SSE_DEBOUNCE_MS` - Default debounce window for `/api/events` and `/api/tasks/stream` (overridden by the `debounce_ms` query parameter).
+- `LOTAR_SSE_DEBOUNCE_MS` - Default debounce window for `/api/events` (overridden by the `debounce_ms` query parameter).
 - `LOTAR_SSE_READY` / `LOTAR_TEST_FAST_IO` - Testing hooks that control synthetic readiness events and heartbeat cadence.
 - `LOTAR_ENABLE_POLL_WATCH=1` - Also check the tasks folder for changes on a timer (every 200 ms; change it with `LOTAR_POLL_WATCH_INTERVAL_MS`). Use it when the browser misses changes made outside the server, for example in Docker or on a network drive.
 
@@ -139,7 +139,6 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 ### Real-time Updates
 - Server-Sent Events (SSE)
 	- `GET /api/events` — stream of task, sprint, release, config, project, sync, automation and agent job events; the full list of kinds is in [SSE Events](./sse.md).
-	- Alias: `GET /api/tasks/stream`
 	- Optional query params:
 		- `debounce_ms` — debounce window in ms (default 100; env fallback `LOTAR_SSE_DEBOUNCE_MS`)
 		- `kinds` — CSV list of event kinds to include

@@ -1,4 +1,4 @@
-//! Task history, timeline and commit diff endpoints.
+//! Task history and timeline endpoints.
 
 use super::*;
 
@@ -55,35 +55,6 @@ pub(super) fn register(api_server: &mut ApiServer) {
         match crate::services::task_timeline::TaskTimelineService::build(&resolver.path, &id, project, threads) {
             Ok(timeline) => ok_json(200, json!({"data": timeline})),
             Err(e) => map_lotar_error(e),
-        }
-    });
-
-    api_server.register_handler("GET", "/api/tasks/commit_diff", |req: &HttpRequest| {
-        let id = match req.query.get("id") {
-            Some(v) if !v.is_empty() => v.clone(),
-            _ => return bad_request("Missing id".into()),
-        };
-        let commit = match req.query.get("commit") {
-            Some(v) if !v.is_empty() => v.clone(),
-            _ => return bad_request("Missing commit".into()),
-        };
-        let (repo_root, tasks_rel) = try_response!(resolve_repo_tasks_paths());
-        let tasks_abs = repo_root.join(&tasks_rel);
-        let id = crate::storage::moves::current_id(&tasks_abs, &id);
-        let parsed = match crate::storage::TaskId::parse(&id) {
-            Ok(parsed) => parsed,
-            Err(_) => return bad_request("Invalid task id".into()),
-        };
-        let file_rel = task_file_rel(&repo_root, &tasks_rel, &parsed);
-        let commits = crate::services::git_history::GitHistory::list_commits_for_task(&repo_root, &tasks_abs, &file_rel).unwrap_or_default();
-        let at_commit = crate::services::git_history::GitHistory::path_at_commit(&commits, &commit, &file_rel);
-        match crate::services::git_history::GitHistory::show_file_diff(&repo_root, &commit, at_commit) {
-            Ok(diff) => ok_json(200, json!({"data": diff})),
-            // A commit git does not know is the caller's mistake (DEV-276).
-            Err(e) if e.contains("bad revision") || e.contains("unknown revision") || e.contains("Invalid commit reference") || e.contains("bad object") => {
-                bad_request(e)
-            }
-            Err(e) => internal_error(e),
         }
     });
 }

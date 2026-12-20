@@ -245,8 +245,8 @@ fn handle_connection(
         return;
     }
 
-    // SSE endpoints
-    if path == "/api/events" || path == "/api/tasks/stream" {
+    // SSE endpoint
+    if path == "/api/events" {
         handle_sse_connection(stream, &query, config.hub.clone());
     } else if path == "/__test/stop" && std::env::var("LOTAR_ALLOW_TEST_STOP").as_deref() == Ok("1") {
         if let Ok(mut map) = STOP_FLAGS.lock() {

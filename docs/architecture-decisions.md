@@ -220,7 +220,7 @@ End dates prefer `plan.ends_at`; otherwise the planner adds `plan.length` to the
 - Proper error handling for failures
 **Web Server (`web_server/`, `api_server.rs`)**
 - Embedded Vue frontend built (Vite) into the binary (`target/web`)
-- Server-Sent Events (SSE) for realtime updates on `/api/events` and list streaming on `/api/tasks/stream`
+- Server-Sent Events (SSE) for realtime updates on `/api/events`
 Tasks support arbitrary custom fields via `custom_fields` HashMap:
 - Sprint numbers, story points, team assignments
 ### Test Coverage

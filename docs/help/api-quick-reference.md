@@ -90,12 +90,10 @@ Tasks
 - POST /api/tasks/comment/restore ({ id, index }) -> { data: TaskDTO }; clears `deleted_at`, with a history entry
 - GET  /api/tasks/history?id=ID[&limit=N] -> { data: commits }; recent git commits that changed the task file
 - GET  /api/tasks/timeline?id=ID[&project=PREFIX][&threads=true] -> { data: TaskTimeline }; changes, comments, commits of the task file or naming its ID and agent jobs, oldest first, each entry with a `kind` (`change`, `comment`, `commit`, `job`); `threads=true` adds each job's whole `thread`
-- GET  /api/tasks/commit_diff?id=ID&commit=SHA -> { data }; the task file's diff at that commit
 - GET  /api/tasks/suggest?q=TEXT[&project=PREFIX][&limit=N] -> { data: suggestions }; tasks whose ID or title match, for pickers
 - GET  /api/tasks/values[?project=PREFIX] -> { data: TaskValuesDTO }; the distinct people, tags and custom field values of the project's active tasks (all projects without `project`), for suggestions without loading whole tasks
 - GET  /api/tasks/export -> the filtered task list as a file; takes the same filters as `/api/tasks/list`
 - POST /api/tasks/references/link/add | /link/remove and /code/add | /code/remove -> add or remove a link or code reference
-- GET  /api/tasks/stream -> alias of `/api/events`
 
 Projects, people and config
 - GET  /api/projects/list[?limit=N&offset=N] -> { data: projects }
@@ -114,7 +112,7 @@ Sprints
 
 Activity and references
 - GET  /api/insights?[task list filters]&period=7d|30d|90d|180d|365d|all&from=YYYY-MM-DD&to=YYYY-MM-DD&tz=ZONE -> { data: InsightsResponse }; the Insights page's numbers for the matching tasks, computed on the server from their history: open tasks as slim rows, tasks completed in the range, counts and durations for the range and the one before it, per-bucket series (days up to 14 days, weeks up to 120, months beyond), the cycle-time histogram, completions by type, priority, assignee, project and closer (`closed_by`: who made the last move into done), won't-do closures apart from completions (`wont_do`), time in status averaged over the tasks that passed through it, activity per actor, `actor_kinds` (`human`, `agent`, `automation` or `queue` for each named actor and assignee), open tasks' `waiting` flag (a status named like Blocked, HelpNeeded or Waiting) and `waiting_since`, `flow_efficiency` per period (active time of the completed tasks over their lead time), open tasks' `due_bucket` from today in `tz`, `created` null when the stored time doesn't parse, and `day_end` (when today ends in `tz` and the due buckets move). `deletion` works as on the task list. A project's starting status (from history) and its first configured status are "not started"; work starts at its first move into a status that is neither that, nor waiting, nor done. `from` and `to` together (inclusive `YYYY-MM-DD` days) replace `period`; `tz` sets the days and weeks (default the server's zone). 400 for an unknown or empty period, a date not written `YYYY-MM-DD`, only one of `from`/`to`, `from` after `to`, or an unknown or empty time zone
-- GET  /api/activity/feed, /api/activity/series, /api/activity/authors, /api/activity/changed_tasks[?since&until&project...] -> { data }; activity for the Insights pages
+- GET  /api/activity/feed, /api/activity/series[?since&until&project...] -> { data }; activity for the Insights pages
 - GET  /api/references/files?q=TEXT[&limit=N][&project=PREFIX] -> { data }; repository file paths for reference pickers, from the repository of `project` (the server's own when unset)
 - GET  /api/references/snippet?code=PATH#LINES[&context=N][&project=PREFIX] -> { data }; the lines a code reference points to, from the repository of `project` (the server's own when unset)
 - POST /api/files/resolve ({ base?, project?, references: [names] }) -> { data: { items: [{ reference, path }] } }; repository files that names in ticket text refer to; none while git doesn't name its global excludes file within 5 s. Both look in the repository of `project` (the server's own when unset), so a hub opens an external ticket's files from its repo

@@ -986,7 +986,7 @@ fn sse_headers_do_not_allow_cross_origin() {
 }
 
 #[test]
-fn commit_diff_rejects_option_style_commit() {
+fn show_file_diff_rejects_option_style_commit() {
     use lotar::services::git_history::GitHistory;
     use std::path::Path;
 
@@ -1000,28 +1000,19 @@ fn commit_diff_rejects_option_style_commit() {
         Err(message) => assert!(message.contains("Invalid commit reference"), "expected explicit rejection, got: {message}"),
     }
     assert!(!evil_file.exists(), "git wrote attacker-controlled output file");
-
-    let mut server = start_server();
-    let port = server.port();
-    let path = format!("/api/tasks/commit_diff?id=DEV-1&commit={}", url_encode(&commit_arg));
-    let (status, _headers, body) = http_get_bytes(port, &path);
-    server.stop();
-
-    let text = String::from_utf8_lossy(&body);
-    assert_ne!(status, 200, "route must not serve option-style commits");
-    assert!(!evil_file.exists(), "no output file may be created via the API");
-    assert!(!text.contains("[package]"));
 }
 
-fn url_encode(value: &str) -> String {
-    let mut out = String::new();
-    for byte in value.bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(byte as char),
-            _ => out.push_str(&format!("%{byte:02X}")),
-        }
+/// The owner removed these unused routes on 2026-12-20 (DEV-1216): they
+/// answer like any unknown API route.
+#[test]
+fn removed_routes_answer_not_found() {
+    let mut server = start_server();
+    let port = server.port();
+    for path in ["/api/activity/authors", "/api/activity/changed_tasks", "/api/tasks/commit_diff?id=DEV-1&commit=HEAD", "/api/tasks/stream"] {
+        let (status, _headers, body) = http_get_bytes(port, path);
+        assert_eq!(status, 404, "{path} must be gone, got {status}: {}", String::from_utf8_lossy(&body));
     }
-    out
+    server.stop();
 }
 
 #[test]

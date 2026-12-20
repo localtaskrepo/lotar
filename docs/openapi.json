@@ -3689,121 +3689,6 @@
         }
       }
     },
-    "/api/activity/authors": {
-      "get": {
-        "summary": "Top authors within a period",
-        "description": "Returns contribution counts per author based on commits touching task files.",
-        "parameters": [
-          {
-            "name": "since",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            }
-          },
-          {
-            "name": "until",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            }
-          },
-          {
-            "name": "project",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Filter activity to a single project prefix. Must be an existing project; invalid or unknown values return 400."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnvelopeActivityAuthors"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          }
-        }
-      }
-    },
-    "/api/activity/changed_tasks": {
-      "get": {
-        "summary": "Tasks changed during a period",
-        "description": "Lists tasks with change counts and most recent commit touching them within the given window.",
-        "parameters": [
-          {
-            "name": "since",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            }
-          },
-          {
-            "name": "until",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            }
-          },
-          {
-            "name": "author",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Filter by commit author name or email substring."
-          },
-          {
-            "name": "project",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Filter activity to a single project prefix. Must be an existing project; invalid or unknown values return 400."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnvelopeActivityChangedTasks"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          }
-        }
-      }
-    },
     "/api/events": {
       "get": {
         "summary": "Realtime events (SSE)",
@@ -3856,11 +3741,6 @@
             }
           }
         }
-      }
-    },
-    "/api/tasks/stream": {
-      "get": {
-        "$ref": "#/paths/~1api~1events/get"
       }
     },
     "/api/openapi.json": {
@@ -4293,47 +4173,6 @@
             "$ref": "#/components/responses/InternalError"
           }
         }
-      }
-    },
-    "/api/tasks/commit_diff": {
-      "get": {
-        "summary": "Diff a task against a git commit",
-        "responses": {
-          "200": {
-            "description": "The task file's diff in that commit, as `git show` prints it",
-            "content": {
-              "application/json": {
-                "schema": { "type": "object", "properties": { "data": { "type": "string" } }, "required": ["data"] }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Task id"
-          },
-          {
-            "name": "commit",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Commitish (rev syntax, not option style)"
-          }
-        ]
       }
     },
     "/api/tasks/export": {
@@ -9554,68 +9393,6 @@
           "last_date"
         ]
       },
-      "AuthorActivity": {
-        "type": "object",
-        "properties": {
-          "author": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "commits": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "last_date": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "author",
-          "email",
-          "commits",
-          "last_date"
-        ]
-      },
-      "ChangedTaskSummary": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "project": {
-            "type": "string"
-          },
-          "file": {
-            "type": "string"
-          },
-          "last_commit": {
-            "type": "string"
-          },
-          "last_author": {
-            "type": "string"
-          },
-          "last_date": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "commits": {
-            "type": "integer",
-            "format": "int32"
-          }
-        },
-        "required": [
-          "id",
-          "project",
-          "file",
-          "last_commit",
-          "last_author",
-          "last_date",
-          "commits"
-        ]
-      },
       "EnvelopeSprintAssignment": {
         "type": "object",
         "properties": {
@@ -10702,34 +10479,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ActivityItem"
-            }
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "EnvelopeActivityAuthors": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AuthorActivity"
-            }
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "EnvelopeActivityChangedTasks": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChangedTaskSummary"
             }
           }
         },

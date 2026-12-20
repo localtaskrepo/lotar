@@ -1,11 +1,11 @@
 title: 'Refactor 10: a runner backend trait; the T3 Code runner moves into its own module behind a cargo feature'
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:26:39.640983+00:00
-modified: 2026-12-20T09:32:28.259938+00:00
+modified: 2026-12-20T09:42:52.360967+00:00
 relationships:
   depends_on:
   - DEV-1208
@@ -24,6 +24,7 @@ relationships:
   - DEV-1212
   - DEV-1215
   - DEV-1489
+  - DEV-1210
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:08.171242+00:00
@@ -126,10 +127,53 @@ comments:
 - date: 2026-12-20T09:32:20.584568+00:00
   author: claude
   text: 'Stalled since 2026-12-20T08:28Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-20T09:38:05.342674+00:00
+  author: claude
+  text: |-
+    Still done after the stall: no new code; `cf15ef551` builds and passes merged with today's main.
+
+    - The earlier job finished its work at 08:28Z; it went idle before the ticket moved on, which looked like a stall
+    - main gained 14 commits since then (DEV-1210 among them); `git merge-tree` has no conflicts; I checked the merged tree (`1b2eab52b`) in a scratch copy
+    - Clippy is clean on the whole workspace and on lotar-agent without `t3`; lotar-agent tests pass with and without `t3`
+    - Already failing on main, not caused by this branch: with `--no-default-features` (`machine` off too), 12 lotar-agent held-job and host tests fail on main `d7f3d76ae` as well. That is [DEV-1498](https://lotar.pyxzl.net/task/DEV-1498)'s ground (machine modules only with feature `machine`)
+    - Not run: a live T3 job on this branch's build; the fake-server tests cover launch, resume, settle and holds
+  report:
+    commits:
+    - hash: cf15ef551
+      what: RunnerBackend trait, T3 runner in agent_job_service/t3/ behind feature t3
+    checks:
+    - command: cargo clippy --workspace --all-targets -D warnings (branch merged with main)
+      result: passed
+    - command: cargo clippy -p lotar-agent --no-default-features --features machine -D warnings (merged)
+      result: passed
+    - command: cargo nextest run -p lotar-agent (merged)
+      result: passed
+      reason: 775/775
+    - command: cargo nextest run -p lotar-agent --no-default-features --features machine (merged)
+      result: passed
+      reason: 724/724
+    - command: live T3 job on this branch's build
+      result: not_run
+      reason: needs a server built from this branch next to the owner's
+    next: 'Merge: rebase agent/DEV-1213 onto main and run the agent.merge checks'
+  job: job-20261220T093220.586Z-9
+- date: 2026-12-20T09:42:42.834183+00:00
+  author: claude
+  text: |-
+    Review: passed. `cf15ef551` does what step 10 asks, and the checks I reran pass.
+
+    - **Read:** the ticket, comments #5 to #7, DEV-1505 and the diff (33 files). `RunnerBackend` in `agent_job_service/runner_backend.rs` covers launch, resume in the same thread (`runs_on`), settle and kept threads, after-limit (`paused_thread`/`settle_paused`), provider instance and thread holds. The harnessmux runners use `Harness`; T3 is in `agent_job_service/t3/` behind feature `t3` (on by default). Its statics (`T3_THREAD_ANSWERS` and others) moved with it
+    - **Behaviour:** the T3 code moved as it was. Call sites that only ran for T3 jobs now go through the backend, whose defaults do nothing. One example: `settle_t3_thread` still filters on runner T3, and the cancel and orphan checks have no-op defaults
+    - **Left for later:** the crate cut and the T3 paths still in `run.rs`/`prompt.rs`/`profile.rs` are filed as [DEV-1505](https://lotar.pyxzl.net/task/DEV-1505). Grep count is 33, as claimed
+    - **Reran:** clippy with `-D warnings` on the workspace and on lotar-agent, with and without `t3`; lotar-agent nextest with `t3` 754/754 and without `t3` (`--features machine`) 703/703; lotar-lib T3/dev503/510/626/944 tests 204/204. All passed. My first try with `-p lotar-lib` failed only because the `lotar` binary wasn't built
+    - **Not run:** a live T3 job on this branch's build (the ticket's risk note asks for one). The fake-server tests cover it, and the first T3 job after the merge exercises it
+    - No stray files; worktree clean
+  job: job-20261220T093818.471Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7d4a2197ce470576edca002c55631b8cb6ae057046e8340ab99cca447afecac
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa83468dd235b69b206b98889c1d426e35db34ef9c06b4f57ec4e214278b78732
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75b8ad330c458c91d7dc8a229947f9751c1fa2e720fa336066e9beeacd804739
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf4c20fdcf72b14f42df73a0b184a7a072e825d2916ebeca4f85c66cef9c5a02
 description: |-
   Step 10 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 5 and 9 (DEV-1208, DEV-1212); step 1 is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -307,4 +351,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75b8ad330c458c91d7dc8a229947f9751c1fa2e720fa336066e9beeacd804739
+- at: 2026-12-20T09:38:05.510864+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1210"]}'
+- at: 2026-12-20T09:38:17.744447+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T09:38:22.826980+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf4c20fdcf72b14f42df73a0b184a7a072e825d2916ebeca4f85c66cef9c5a02
+- at: 2026-12-20T09:42:43.196105+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, review-passed
+- at: 2026-12-20T09:42:52.360967+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, review-passed
+    new: backend, agent, spare
 fix_provider: claude
