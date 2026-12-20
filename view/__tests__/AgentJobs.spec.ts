@@ -2226,6 +2226,59 @@ describe('AgentJobs runaway work (DEV-1478)', () => {
         }
     })
 
+    // DEV-1485: the 15 s queue poll rereads the status feed, so This Mac's gates stay current on an idle page.
+    it("rereads the Hosts card's gates with the queue poll while the page is visible", async () => {
+        const load = (value: number) => ({
+            ...statusFeed(),
+            machine: {
+                load: { enabled: true, holds: false, value, limit: 8 },
+                memory: { enabled: false, holds: false },
+                disk: { enabled: false, holds: false },
+            },
+        })
+        const loadText = () =>
+            wrapper
+                .get('[data-testid="agent-host-gate"][data-gate="load"] [data-testid="agent-host-gate-value"]')
+                .text()
+        const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+        ;(api.status as any).mockResolvedValue(load(2))
+        const wrapper = await mountAgentJobs()
+        try {
+            expect(loadText()).toBe('2 of 8')
+
+            ;(api.status as any).mockResolvedValue(load(5))
+            vi.advanceTimersByTime(15_000)
+            await flushPromises()
+            expect(loadText()).toBe('5 of 8')
+
+            // A failed poll read keeps the last reading and shows no error; the next tick reads again.
+            ;(api.status as any).mockRejectedValueOnce(new Error('GET /api/status failed: 500'))
+            vi.advanceTimersByTime(15_000)
+            await flushPromises()
+            expect(loadText()).toBe('5 of 8')
+            expect(wrapper.find('[data-testid="agent-hosts-error"]').exists()).toBe(false)
+
+            // A hidden page reads nothing.
+            visibility.mockReturnValue('hidden')
+            ;(api.status as any).mockClear()
+            vi.advanceTimersByTime(15_000)
+            await flushPromises()
+            expect(api.status).not.toHaveBeenCalled()
+
+            visibility.mockReturnValue('visible')
+            ;(api.status as any).mockResolvedValue(load(3))
+            vi.advanceTimersByTime(15_000)
+            await flushPromises()
+            expect(api.status).toHaveBeenCalledTimes(1)
+            expect(loadText()).toBe('3 of 8')
+        } finally {
+            wrapper.unmount()
+            vi.useRealTimers()
+            visibility.mockRestore()
+        }
+    })
+
     it('keeps the page when the status read fails', async () => {
         ;(api.status as any).mockRejectedValue(new Error('GET /api/status failed: 500'))
         const wrapper = await mountAgentJobs()

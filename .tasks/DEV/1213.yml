@@ -1,11 +1,11 @@
 title: 'Refactor 10: a runner backend trait; the T3 Code runner moves into its own module behind a cargo feature'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:26:39.640983+00:00
-modified: 2026-12-20T08:28:32.147128+00:00
+modified: 2026-12-20T09:32:28.259938+00:00
 relationships:
   depends_on:
   - DEV-1208
@@ -123,9 +123,13 @@ comments:
       reason: merge-tree is clean, main's DEV-1209/DEV-1219 touch none of these files; the merge's CI builds it
     next: Review and merge cf15ef551; then DEV-1505 (10b) and DEV-1214.
   job: job-20261220T070322.298Z-1
+- date: 2026-12-20T09:32:20.584568+00:00
+  author: claude
+  text: 'Stalled since 2026-12-20T08:28Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7d4a2197ce470576edca002c55631b8cb6ae057046e8340ab99cca447afecac
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa83468dd235b69b206b98889c1d426e35db34ef9c06b4f57ec4e214278b78732
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75b8ad330c458c91d7dc8a229947f9751c1fa2e720fa336066e9beeacd804739
 description: |-
   Step 10 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 5 and 9 (DEV-1208, DEV-1212); step 1 is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -143,7 +147,6 @@ tags:
 - backend
 - agent
 - spare
-- waits
 history:
 - at: 2026-12-08T16:29:08.966851+00:00
   actor: claude
@@ -287,4 +290,21 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-20T09:32:04.019431+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T09:32:05.247232+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, waits
+    new: backend, agent, spare
+- at: 2026-12-20T09:32:28.259938+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75b8ad330c458c91d7dc8a229947f9751c1fa2e720fa336066e9beeacd804739
 fix_provider: claude

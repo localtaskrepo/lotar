@@ -633,7 +633,7 @@ const pageLimit = () => (traceTicket.value ? TRACE_LIMIT : PAGE_SIZE)
 
 // Job events come in bursts; read the running jobs and the queue once they settle.
 let queueTimer: ReturnType<typeof setTimeout> | null = null
-// The "Last 24 hours" card (DEV-1476): read with the page and again when jobs start, end or the queue changes.
+// The "Last 24 hours" and Hosts cards (DEV-1476): read with the page, when jobs start, end or the queue changes, and with the queue poll.
 const statusFeed = ref<StatusFeed | null>(null)
 const statusError = ref('')
 const statusLoading = ref(false)
@@ -1469,8 +1469,11 @@ onMounted(async () => {
   clock = setInterval(() => {
     if (activeJobs.value.length) now.value = Date.now()
   }, 1000)
+  // The poll also rereads the status feed, so This Mac's load, memory and disk stay current on an idle page (DEV-1485).
   queuePoll = setInterval(() => {
-    if (document.visibilityState === 'visible' && movingKey.value === null) void refreshActive()
+    if (document.visibilityState !== 'visible') return
+    if (movingKey.value === null) void refreshActive()
+    void loadStatus({ silent: true })
   }, QUEUE_POLL_MS)
   void loadProfiles()
   await waitForStreamOpen()

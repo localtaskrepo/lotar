@@ -1,15 +1,16 @@
 title: 'Queue stall: a stall clock from before a server stop counts the downtime, so the first look after a restart can fire at once'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T01:24:02.806274+00:00
-modified: 2026-12-20T09:09:51.908217+00:00
+modified: 2026-12-20T09:27:34.372395+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1479
+  related:
+  - DEV-1410
 comments:
 - date: 2026-12-20T09:08:18.362144+00:00
   author: claude
@@ -47,9 +48,50 @@ comments:
     - `cargo clippy -p lotar-agent --all-targets -D warnings`, `rustfmt --check`, `prettier --check docs/help/agent.md`: clean. Docs in `docs/help/agent.md` match the behaviour.
     - Main has no newer commits on these files; no stray files. No findings, no tickets filed.
   job: job-20261220T090829.050Z-342
+- date: 2026-12-20T09:23:30.402332+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1484` is in `main`.
+
+    - Rebase onto `main` changed nothing (`1f61ee4c4e64`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `1f61ee4c4e64`: https://github.com/localtaskrepo/lotar/actions/runs/50605855681
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1484` onto `main` (`d6e6c6f3191a`): `19225101ea61`
+    - The CI run passed on `1f61ee4c4e64`, and the rebase onto `main` was clean: `19225101ea61` landed without a new run
+    - Fast-forwarded `main` to `19225101ea61`
+    - Amended the pending `.tasks` changes into the merged commit: `76488b2d2e7e`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: d6e6c6f31
+      what: 'DEV-1483 Queue stall: a hub sums the global max_parallel_jobs once per folder, so a full queue can count as stalled'
+    - hash: 76488b2d2
+      what: 'DEV-1484 Queue stall: a stall clock from before a server stop counts the downtime, so the first look after a restart can fire at once'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50605855681, on `1f61ee4c4e64` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50605855681, on `1f61ee4c4e64` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50605855681, on `1f61ee4c4e64` before a clean rebase'
+- date: 2026-12-20T09:27:27.776326+00:00
+  author: automation
+  text: DEV-1484 is on main (`@localtaskrepo/lotar` at `76488b2d2`, `step lotar` at `76488b2d2`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 76488b2d2e7e4fe9edfbd63f1cc14f08d6315be2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87393cdc4bf72bce812f1f3ff8946731fa74b9bca88b069a3de6a1b568ee0c8f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85c47c90db78c20bba38d492be199efb1a2b4256a7c52ba63e2e0b5f967983d9
+releases:
+- 21
 description: |-
   Found in the DEV-1479 review.
 
@@ -132,5 +174,44 @@ history:
     new: '@merge'
   - field: tags
     old: agent, backend, spare, review-passed
+    new: agent, backend, spare
+- at: 2026-12-20T09:23:31.563808+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, backend, spare
+    new: agent, backend, spare, live-pending
+- at: 2026-12-20T09:27:27.216080+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T09:27:27.936161+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T09:27:28.364148+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, spare, live-pending
+    new: agent, backend, spare, live-closing
+- at: 2026-12-20T09:27:29.370010+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T09:27:34.059970+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T09:27:34.372395+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, spare, live-closing
     new: agent, backend, spare
 fix_provider: claude
