@@ -1,0 +1,35 @@
+title: 'Refactor 7b: the agent config schema moves out of lotar-core; core keeps an opaque agent: section'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-20T08:29:35.126297+00:00
+relationships:
+  depends_on:
+  - DEV-1210
+  - DEV-1211
+  related:
+  - DEV-1210
+  - DEV-1173
+  parent: DEV-1489
+description: |-
+  The rest of step 7 (DEV-1210) of the refactor plan in `docs/research/architecture-review.md`. DEV-1210 moved the agent REST types (`lotar_agent::api_types`), the agent events and workspace trust (`lotar_agent::trust`, through `lotar_core::config::write_hook`) out of lotar-core. The config schema stayed: it is the large, high-risk part and is easier once DEV-1211 drives config fields from one table.
+
+  ## What (verified 2026-12-20 at `2e608d60f`)
+  - `crates/lotar-core/src/config/types.rs:122-1520` is agent-only (profiles, `AgentRunnerKind` with the harness names, worktree, merge, gates, stall, planner, hosts, model prices, providers, job history), plus the `agent_*` fields on Global, Project and Resolved config.
+  - Agent keys are spelled out in `resolution.rs` (layer merge "key set or differs from default", project overrides, `merge_agent_worktree`), `normalization.rs`, `operations.rs`, `source_labels.rs`, `fields.rs`, `instance.rs`, `env_overrides.rs`.
+  - Readers: lotar-agent (~230 field uses), lotar-lib (~50), lotar-tasks (2, `task_service.rs`).
+
+  ## Fix
+  Core keeps an opaque `agent:` subtree (`serde_yaml_ng::Value`) per layer plus the profile names `@name` assignees need (`is_agent`). lotar-agent registers its section (parse, layer merge, validation, source labels, `config show` fields) and owns the types. Afterwards lotar-core has no harness names; agent config edits stop rebuilding core (DEV-1173).
+
+  ## Done when
+  Existing config files load and save byte-identical, `lotar config show` and source labels unchanged, REST/openapi/types.ts unchanged, no `Agent*` config type in lotar-core.
+
+  Size: L. Risk: high (config compatibility, source labels).
+tags:
+- backend
+- agent
+- spare
+- waits

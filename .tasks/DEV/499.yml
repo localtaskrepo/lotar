@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-11-13T22:21:43.785907+00:00
-modified: 2026-11-17T20:53:13.671035+00:00
+modified: 2026-12-20T08:22:22.191874+00:00
 relationships:
   depends_on:
   - DEV-498
@@ -22,6 +22,7 @@ relationships:
   - DEV-579
   - DEV-634
   - DEV-662
+  - DEV-1502
 comments:
 - date: 2026-11-15T01:15:04.158766+00:00
   author: claude
@@ -378,3 +379,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-662"]}'
+- at: 2026-12-20T08:22:22.191874+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1502"]}'

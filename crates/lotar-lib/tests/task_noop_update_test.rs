@@ -999,21 +999,18 @@ fn an_announced_write_is_known_as_own_before_the_file_changes() {
     // DEV-1492: the stamp was remembered only when the event went out, after
     // the DTO was built. A file watcher reading the file in between sent an
     // id-only echo, and open pages fetched the task again.
+    // The check runs where the file has just been published and the
+    // update has not yet built or emitted its DTO.
     let (_tmp, tasks_dir) = workspace("");
     let task_path = seed_task(&tasks_dir, "1.yml", RAW_TASK);
-    let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let watcher = std::thread::spawn({
-        let done = done.clone();
-        move || {
-            while !done.load(std::sync::atomic::Ordering::SeqCst) {
-                let Ok(raw) = std::fs::read_to_string(&task_path) else { continue };
-                if !raw.contains("Renamed") {
-                    continue;
-                }
-                let task = parse_task_yaml_tolerant(&raw).expect("written task parses");
-                return api_events::is_own_task_write("TEST-1", &task.modified);
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let observer = lotar::storage::transaction::fault::on_publish({
+        let seen = seen.clone();
+        move |path| {
+            if path.file_name() == task_path.file_name() {
+                let task = parse_task_yaml_tolerant(&std::fs::read_to_string(path).expect("published task reads")).expect("published task parses");
+                seen.borrow_mut().push(api_events::is_own_task_write("TEST-1", &task.modified));
             }
-            true
         }
     });
 
@@ -1024,6 +1021,6 @@ fn an_announced_write_is_known_as_own_before_the_file_changes() {
         emitting(),
     )
     .expect("update must succeed");
-    done.store(true, std::sync::atomic::Ordering::SeqCst);
-    assert!(watcher.join().unwrap(), "the watcher saw the write before it was known as this process's own");
+    drop(observer);
+    assert_eq!(*seen.borrow(), [true], "the task was published before it was known as this process's own");
 }

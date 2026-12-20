@@ -1,11 +1,11 @@
 title: 'Refactor 7: the agent config schema, agent REST types and workspace trust move out of lotar-core into lotar-agent'
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:26:12.365798+00:00
-modified: 2026-12-20T08:17:15.678190+00:00
+modified: 2026-12-20T08:32:16.455819+00:00
 relationships:
   depends_on:
   - DEV-1205
@@ -16,6 +16,7 @@ relationships:
   - DEV-1211
   - DEV-1218
   - DEV-1496
+  - DEV-1506
   related:
   - DEV-1174
   - DEV-1173
@@ -30,6 +31,8 @@ relationships:
   - DEV-1489
   - DEV-1495
   - DEV-1503
+  - DEV-1506
+  - DEV-1219
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:47.881107+00:00
@@ -87,9 +90,71 @@ comments:
 - date: 2026-12-20T02:15:35.478729+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1205, DEV-1208, DEV-1209, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
+- date: 2026-12-20T08:29:49.975063+00:00
+  author: claude
+  text: |-
+    Agent REST types, agent events and workspace trust moved out of lotar-core; the config schema move is split off to [DEV-1506](https://lotar.pyxzl.net/task/DEV-1506).
+
+    - **REST types:** about 1,480 lines of agent job, queue, automation and status DTOs (and their tests) moved from `crates/lotar-core/src/api_types.rs` to `crates/lotar-agent/src/api_types.rs`. That module re-exports core's types, so `crate::api_types::X` paths don't change. `JobOutcome` stays in core because `lotar_tasks::hooks` uses it. JSON shapes are unchanged: `openapi.json` and `types.ts` are written by hand and need no edit.
+    - **Events:** `emit_agent_queue_changed` and `emit_usage_changed` moved to `crates/lotar-agent/src/api_events.rs`, which uses core's generic `emit`.
+    - **Trust:** `config/trust.rs` moved to `crates/lotar-agent/src/trust.rs`. Core's config writes now go through a new `crates/lotar-core/src/config/write_hook.rs`, and `install_hooks()` connects trust to it, like `install_finder`. New check in `dev259_workspace_trust_test`: a config write keeps a trusted workspace trusted. It fails with the hook removed and passes with it.
+    - **Paths:** `lotar::config::trust` is now `lotar::trust`.
+    - **Split:** the config schema (`types.rs:122-1520`, plus the agent keys in resolution, normalization, source labels and fields) is still in core. It needs a per-layer opaque section and is easier once [DEV-1211](https://lotar.pyxzl.net/task/DEV-1211) drives fields from one table. So DEV-1506 depends on DEV-1211, set up like the other steps: Blocked on `@fix`, child of DEV-1489. Reordering is the owner's call.
+    - **Overlap:** DEV-1219 (`660379e23`) landed on main and touched `dev605_merge_without_agent_test.rs`. I rebased onto it with no conflict and reran the checks.
+    - **Instructions:** `AGENTS.md`, backend/frontend instructions, the api-contract skill, CONTRIBUTING and the developer docs now name both `api_types.rs` files.
+    - Predicts: a REST change to agent types goes to `crates/lotar-agent/src/api_types.rs`, and no review finds a stale core path.
+    - Must not change: the rule that REST changes keep the Rust types, `types.ts`, `openapi.json` and help docs in agreement.
+    - Check on: the next ticket that changes an agent REST shape.
+    - `waits` tag removed so the review can start.
+  report:
+    commits:
+    - hash: 2e608d60f
+      what: agent REST types, agent events and workspace trust move to lotar-agent; core gets a config-write hook
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest (trust, api_types, instance, config set/show, storage, dev259, dev605: 189 tests after rebase onto 660379e23)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 77 UI tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; the config schema move continues in DEV-1506
+  job: job-20261220T081710.321Z-6
+- date: 2026-12-20T08:31:58.801228+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `2e608d60f` (only commit in `main..HEAD`), the ticket, comment #5, DEV-1506, DEV-1211, the plan in `docs/research/architecture-review.md`, AGENTS.md.
+    - **REST types:** a pure move. The lines removed from `crates/lotar-core/src/api_types.rs` match the lines added to `crates/lotar-agent/src/api_types.rs` exactly; only the module header, the `pub use lotar_core::api_types::*` re-export and the test-module wrapper are new. JSON shapes, `openapi.json` and `types.ts` are unchanged, as "Done when" asks.
+    - **Trust:** `config/trust.rs` moved to `crates/lotar-agent/src/trust.rs`. Core's two config writes (`operations.rs:450,486`) now go through `config/write_hook.rs`. Every entry point installs that hook: `src/main.rs:36`, the unit-test ctors in lotar-lib and lotar-agent, and `tests/common/mod.rs:169`. The instance trust test moved with the module.
+    - **Config:** the schema, normalization, resolution and source labels are untouched, so the YAML, `config show` and source-label clauses hold.
+    - **Leftovers:** no `config::trust` path is left outside the dated research doc.
+    - **Instructions:** the edits to AGENTS.md, the instruction files and the skill keep what "Must not change" names: REST changes still keep the Rust types, `types.ts`, `openapi.json` and help docs in agreement. The Predicts, Must not change and Check on lines are all present.
+    - **For the owner, not blocking:** the config-schema half was split off to DEV-1506, and DEV-1506 now depends on DEV-1211. That puts it after step 8, against the approved plan order. The fix agent said reordering is the owner's call. If you want step 8 to start only after the schema is out of core, drop that link instead.
+    - No stray files, no second branch, no UI changes (tags `backend, agent, spare`).
+    - No new tickets filed.
+  job: job-20261220T083006.679Z-7
+- date: 2026-12-20T08:32:05.260643+00:00
+  author: claude
+  text: |-
+    Review: passed (the checks behind the review above)
+
+    - `node ~/Development/standards/scripts/worktree.ts create`: ran, no output, worktree clean
+    - `cargo nextest run --workspace -E 'test(trust) | test(api_types) | test(dev259) | test(dev605) | test(instance) | test(an_untrusted_repository)'`: 152 passed, including `lotar_writes_keep_a_trusted_workspace_trusted` and `trust::tests::commands_need_the_instance_trusted_too`
+    - `npm run lint`: passed
+    - Not rerun: `npm test` and `npm run smoke`; the merge runs them
+  job: job-20261220T083006.679Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9647ac0fdd3ad311d528ef50b86eb5dea124dc11b220ac52bb706ba932a68ae7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb58c42161da70b9e7c88788469286721e48e85f1193aa97fe1691d999c6162a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6017808fb5e993fdabca48c75b13e8ef79e5a24a764409d17f94c5b6d681c09f
 description: |-
   Step 7 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 3, 5 and 6 (DEV-1205, DEV-1208, DEV-1209); DEV-1183 is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -110,7 +175,6 @@ tags:
 - backend
 - agent
 - spare
-- waits
 history:
 - at: 2026-12-08T10:26:13.763781+00:00
   actor: claude
@@ -278,3 +342,52 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb58c42161da70b9e7c88788469286721e48e85f1193aa97fe1691d999c6162a
+- at: 2026-12-20T08:29:35.385263+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1506"],"related":["DEV-1506"]}'
+- at: 2026-12-20T08:29:49.792697+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, waits
+    new: backend, agent, spare
+- at: 2026-12-20T08:29:50.137316+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1219"]}'
+- at: 2026-12-20T08:30:05.868111+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T08:30:10.723229+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6017808fb5e993fdabca48c75b13e8ef79e5a24a764409d17f94c5b6d681c09f
+- at: 2026-12-20T08:32:16.074593+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, review-passed
+- at: 2026-12-20T08:32:16.455819+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, review-passed
+    new: backend, agent, spare
+fix_provider: claude

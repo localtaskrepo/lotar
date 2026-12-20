@@ -1,11 +1,11 @@
 title: 'Refactor 10: a runner backend trait; the T3 Code runner moves into its own module behind a cargo feature'
-status: InProgress
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:26:39.640983+00:00
-modified: 2026-12-20T07:03:31.723384+00:00
+modified: 2026-12-20T08:28:32.147128+00:00
 relationships:
   depends_on:
   - DEV-1208
@@ -14,6 +14,7 @@ relationships:
   - DEV-1214
   - DEV-1218
   - DEV-1498
+  - DEV-1505
   related:
   - DEV-1174
   - DEV-1173
@@ -79,6 +80,49 @@ comments:
 - date: 2026-12-20T02:15:36.951462+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1208, DEV-1212, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
+- date: 2026-12-20T08:28:17.197870+00:00
+  author: claude
+  text: |-
+    Done: `RunnerBackend` trait in, the T3 Code runner moved into `agent_job_service/t3/` behind cargo feature `t3` (on by default).
+
+    - **Trait** (`runner_backend.rs`): launch (title, Claude settings, effort, rename), resume in the same thread (`runs_on`), settle and kept threads, after-limit pause (`paused_thread`/`settle_paused`), provider instance, default model, thread holds, host thread stop and host check. The harnessmux runners use the defaults (`Harness`).
+    - **Moved into `t3/`**: `t3.rs`, `kept`, `resumed`, `t3_state`, `t3_thread_api`, plus the T3 code from finalize, session, pause and profile; the T3 statics went with it. `claude_settings.rs` stays shared (host jobs use it).
+    - **Without `t3`**: a `t3` job fails at its start with a clear message; `tungstenite` is not built; the T3-thread tests sit behind the feature.
+    - Ticket grep in `agent_job_service/*.rs`: 54 → 33, 11 of them `feature = "t3"` cfgs.
+    - Docs: `docs/help/agent.md` (T3 Code threads) names the feature.
+    - Follow-up [DEV-1505](https://lotar.pyxzl.net/task/DEV-1505): the crate cut, T3 paths left in run/prompt/profile, and lotar-lib still needs `t3` (DEV-1214).
+    - No guidance correction; no durable finding.
+  report:
+    commits:
+    - hash: cf15ef551
+      what: RunnerBackend trait, T3 runner in agent_job_service/t3 behind feature t3
+    checks:
+    - command: cargo clippy --workspace --all-targets -- -D warnings
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets --no-default-features [--features machine] -- -D warnings
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 754/754
+    - command: cargo nextest run -p lotar-agent --lib --no-default-features --features machine
+      result: passed
+      reason: 663/663
+    - command: cargo nextest run (lotar-lib dev503/dev510/dev626/dev944/t3 tests)
+      result: passed
+      reason: 137/137
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 9 smoke files, 76 tests
+    - command: live T3 job
+      result: not_run
+      reason: needs the owner's T3 Code server; the fake-server T3 tests cover launch, resume, settle and holds
+    - command: build of the merge with main
+      result: not_run
+      reason: merge-tree is clean, main's DEV-1209/DEV-1219 touch none of these files; the merge's CI builds it
+    next: Review and merge cf15ef551; then DEV-1505 (10b) and DEV-1214.
+  job: job-20261220T070322.298Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7d4a2197ce470576edca002c55631b8cb6ae057046e8340ab99cca447afecac
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa83468dd235b69b206b98889c1d426e35db34ef9c06b4f57ec4e214278b78732
@@ -232,3 +276,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa83468dd235b69b206b98889c1d426e35db34ef9c06b4f57ec4e214278b78732
+- at: 2026-12-20T08:27:42.429261+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1505"]}'
+- at: 2026-12-20T08:28:32.147128+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

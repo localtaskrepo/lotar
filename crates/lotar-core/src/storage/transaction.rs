@@ -65,6 +65,39 @@ pub mod fault {
         FAIL_PUBLISH_AT.with(|cell| cell.take())
     }
 
+    type Observer = Box<dyn FnMut(&std::path::Path)>;
+
+    thread_local! {
+        static ON_PUBLISH: std::cell::RefCell<Option<Observer>> = const { std::cell::RefCell::new(None) };
+    }
+
+    /// Calls `observer` with each file this thread's commits publish, right
+    /// after it reaches the disk and before the commit returns, until the
+    /// returned guard drops: a test sees what a file watcher could see then.
+    pub fn on_publish(observer: impl FnMut(&std::path::Path) + 'static) -> PublishObserver {
+        ON_PUBLISH.with(|cell| *cell.borrow_mut() = Some(Box::new(observer)));
+        PublishObserver(())
+    }
+
+    /// Stops the observer [`on_publish`] set when dropped.
+    pub struct PublishObserver(());
+
+    impl Drop for PublishObserver {
+        fn drop(&mut self) {
+            ON_PUBLISH.with(|cell| cell.borrow_mut().take());
+        }
+    }
+
+    pub(crate) fn published(path: &std::path::Path) {
+        let observer = ON_PUBLISH.with(|cell| cell.borrow_mut().take());
+        if let Some(mut observer) = observer {
+            observer(path);
+            ON_PUBLISH.with(|cell| {
+                cell.borrow_mut().get_or_insert(observer);
+            });
+        }
+    }
+
     // The fsync hooks are read on Unix only and set by this crate's tests.
     thread_local! {
         #[cfg(any(test, unix))]
@@ -366,6 +399,7 @@ impl MultiFileTransaction {
                 }
                 atomic_write_file(&write.path, &write.contents)?;
                 crate::storage::write_log::record_path(&write.relative);
+                fault::published(&write.path);
                 // Persist the directory entry of every completed rename before
                 // continuing; an fsync failure here is a publish failure and
                 // triggers rollback (review L2).

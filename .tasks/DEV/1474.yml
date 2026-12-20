@@ -1,25 +1,33 @@
 title: 'Insights: Planning''s "Due in the next 7 days" starts tomorrow, My Work''s same tile starts today'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-19T21:12:43.867603+00:00
-modified: 2026-12-19T21:12:48.742379+00:00
+modified: 2026-12-20T08:34:11.249001+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1467
   related:
   - DEV-1467
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae993c673215236265d687d10c869c2ee2e4a796c816d1810cfdfb7aa9ed49782
 description: |-
   Found in the DEV-1467 review on 2026-12-19.
 
   - DEV-1467 made My Work's "Due in the next 7 days" count today (caption "From today", `view/components/insights/lenses/MyWorkLens.vue:62-65`).
   - Planning's tile with the same label still counts `dueSoon` only, tomorrow on (caption "From tomorrow, open work", `view/components/insights/lenses/PlanningLens.vue`). Atlas demo: Planning shows Due today 0 / Next 7 days 6 in the outlook, so it adds up there, but one label means two ranges.
 
-  Done when: both tiles count the same range (or carry different labels); UI unit test.
+  ## Done when
+  - [ ] Planning's "Due in the next 7 days" counts open work due today through 7 days out, as My Work's does (DEV-1467 settled "From today"); caption "From today, open work". Both tiles use one shared list from the insights context.
+  - [ ] Clicking Planning's tile opens the Tasks list with `due_within=7` (today through 7 days out, open statuses), not `due=soon`, so the list matches the count.
+  - [ ] The "Due date outlook" chart keeps its separate Due today / Next 7 days (tomorrow on) bars: they partition open work.
+  - [ ] UI unit test: a task due today counts in Planning's tile, and its click goes to `due_within=7`.
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-19T21:12:44.328436+00:00
   actor: claude
@@ -36,3 +44,30 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1467"]}'
+- at: 2026-12-20T08:33:29.913137+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-20T08:33:30.026262+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T08:33:36.143146+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T08:33:37.186885+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae993c673215236265d687d10c869c2ee2e4a796c816d1810cfdfb7aa9ed49782
+- at: 2026-12-20T08:34:11.249001+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -1 lines

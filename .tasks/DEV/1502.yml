@@ -1,19 +1,66 @@
 title: Make the task write echo regression test observe publication deterministically
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-20T07:32:59.665254+00:00
-modified: 2026-12-20T08:16:33.130441+00:00
+modified: 2026-12-20T08:22:32.064670+00:00
 effort: 3.96pt
 relationships:
   depends_on:
   - DEV-1492
   related:
   - DEV-1492
+  - DEV-499
+comments:
+- date: 2026-12-20T08:20:55.295355+00:00
+  author: claude
+  text: |-
+    The echo regression test now checks at the moment of publication, with no thread or timing.
+
+    - New `fault::on_publish(observer)` in `crates/lotar-core/src/storage/transaction.rs`: called with each file right after `atomic_write_file`, before the commit returns (so before the DTO is built or emitted); a guard clears it on drop
+    - `an_announced_write_is_known_as_own_before_the_file_changes` reads the published task in the observer and asserts `is_own_task_write` was already true
+    - Removing the early `expect_own_task_write` in `task_service.rs` fails it every run (`left: [false]`); restored, it passes
+    - No overlap with main on the changed files (`git log HEAD..main`, `git merge-tree` clean)
+  report:
+    commits:
+    - hash: b81d03cb6
+      what: test observes the publish through a transaction hook instead of a racing thread
+    checks:
+    - command: cargo nextest run --workspace -E "test(an_announced_write)"
+      result: passed
+      reason: 3 of 3 runs fail with the early expect_own_task_write removed, pass with it
+    - command: cargo nextest run --workspace -E "test(transaction) | test(task_noop_update_test::)"
+      result: passed
+      reason: 86 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    next: Review, then merge
+  job: job-20261220T081625.020Z-312
+- date: 2026-12-20T08:22:22.035609+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `b81d03cb6` (only commit on `main..HEAD`; ticket branch has nothing newer)
+    - `fault::on_publish` in `crates/lotar-core/src/storage/transaction.rs` fires right after `atomic_write_file`, before `commit_checked` returns, so before the DTO is built: the deterministic point the ticket asks for. No thread, no sleep
+    - Test asserts `seen == [true]`, so it also fails if the hook never fires (no vacuous pass)
+    - Production cost: one thread-local check per published file; it sits in the existing `#[doc(hidden)]` `fault` module, matching its DEV-499 note
+    - Done-when: `cargo nextest run --workspace -E "test(an_announced_write)"` passes; with `expect_own_task_write` at `task_service.rs:1602` commented out it failed 3/3 (`left: [false]`); file restored, `git status` clean
+    - Also ran: transaction tests + this test (57 passed), `rustfmt --check` on both files, `cargo clippy -p lotar-core -p lotar --tests` clean
+    - Not rerun: full `npm run lint`, `npm test`, smoke (the merge runs them)
+    - No minor findings filed
+  job: job-20261220T082109.759Z-313
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad826f2f7d0b7f2e3d49de781a726920c66a188821dcdc60a6a9abf64b7b8af77
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b0d72d708dcba007f3c1259941a2ee47321b29c00cd0bb29e6ae6694e7e8cf9
 description: In `crates/lotar-lib/tests/task_noop_update_test.rs:1008-1016` the watcher returns true if the update finishes before the thread reads the renamed task. That bypasses the assertion on a busy runner. Use a deterministic observation point at publication before DTO emission. Done when `cargo nextest run --workspace -E "test(an_announced_write)"` reliably fails with the early registration removed and passes with it in place, without a sleep or scheduler dependency.
 tags:
 - health
@@ -48,3 +95,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad826f2f7d0b7f2e3d49de781a726920c66a188821dcdc60a6a9abf64b7b8af77
+- at: 2026-12-20T08:21:09.386121+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T08:21:14.286988+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b0d72d708dcba007f3c1259941a2ee47321b29c00cd0bb29e6ae6694e7e8cf9
+- at: 2026-12-20T08:22:22.191699+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-499"]}'
+- at: 2026-12-20T08:22:31.832238+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-20T08:22:32.064670+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

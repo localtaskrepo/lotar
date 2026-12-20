@@ -1,0 +1,30 @@
+title: 'Refactor 10b: the T3 Code runner as crate lotar-agent-t3, and the T3 paths left in shared job code behind RunnerBackend'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-20T08:27:41.958231+00:00
+modified: 2026-12-20T08:27:50.198022+00:00
+relationships:
+  depends_on:
+  - DEV-1213
+  related:
+  - DEV-1214
+  - DEV-1498
+  parent: DEV-1489
+comments:
+- date: 2026-12-20T08:27:50.198022+00:00
+  author: claude
+  text: 'Correction to the check: the grep counts **33** after DEV-1213 (not 42); 11 of them are `feature = "t3"` cfgs in `runner_backend.rs`, which stay.'
+description: |-
+  DEV-1213 added the `RunnerBackend` trait (`agent_job_service/runner_backend.rs`) and moved the T3 Code runner into `agent_job_service/t3/` behind cargo feature `t3`. Left for this step:
+
+  - **Crate cut**: `agent_job_service/t3/` becomes crate `lotar-agent-t3`, as the ticket planned ("later the crate"). It still reaches into agent_job_service internals (`update_job`, `saved_job`, `JOB_REGISTRY`, session helpers); those need a small public surface first.
+  - **T3 paths still in shared code** (compile without the feature, but are T3 behaviour): `run.rs` (provider switch of a continued thread ~217, pre-DEV-652 migration ~253, effort from the job log ~301), `prompt.rs` (`t3_thread_notes`), `profile.rs` (usage_fallback validation, `headless_runner`), `load_pause.rs`.
+  - **agent_hosts**: `LocalT3`, `Check::T3` and the thread routes stay in agent_hosts (it carries an `expect(dead_code)` without `t3`); move with DEV-1498's machine split.
+  - **lotar-lib** needs `t3` on: it calls `AgentJobService::t3_thread_in` / `t3_thread_link_in` (route `/api/jobs/t3-thread`, MCP) and the facades `adopt_resumed_t3_threads` / `t3_thread_holding`, which now route through the backends. Registering those with the feature is DEV-1214.
+
+  Check: `cargo clippy -p lotar-agent --all-targets --no-default-features --features machine -- -D warnings` and the lotar-agent tests with the same flags stay green; `grep -c 'AgentRunnerKind::T3\|"t3"' crates/lotar-agent/src/services/agent_job_service/*.rs` falls (42 after DEV-1213, 11 of them in runner_backend.rs and tests).
+tags:
+- backend
+- agent
