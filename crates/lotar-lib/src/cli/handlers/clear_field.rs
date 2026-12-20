@@ -49,7 +49,7 @@ pub fn clear_task_field(
     // serving instance, which this process can't see (DEV-1296).
     let mut to_job = field == ClearableField::Assignee && !dry_run && crate::services::instance_writes::served(&ctx.tasks_dir.path);
     if field == ClearableField::Assignee
-        && let Some(job) = crate::cli::handlers::agent::running_job_for_ticket(&ctx.tasks_dir.path, &full_id)
+        && let Some(job) = crate::services::running_jobs::running_job_for_ticket(&ctx.tasks_dir.path, &full_id)
     {
         if !job.takes_ticket_changes(&ctx.tasks_dir.path, &full_id) {
             return Err(format!("Ticket '{full_id}' has an active agent job (pid {}). Cancel it before changing assignee.", job.pid));

@@ -3,7 +3,7 @@
 //! untracked.
 #![cfg(unix)]
 use jiff::Timestamp;
-use lotar::services::audit_service::AuditService;
+use lotar::services::git_history::GitHistory;
 use lotar::utils::time;
 
 use crate::common;
@@ -17,10 +17,10 @@ fn lotar(root: &std::path::Path) -> assert_cmd::Command {
     cmd
 }
 
-fn comment_items(root: &std::path::Path) -> Vec<lotar::services::audit_service::ActivityFeedItem> {
+fn comment_items(root: &std::path::Path) -> Vec<lotar::services::git_history::ActivityFeedItem> {
     let since = Timestamp::now() - time::days(1);
     let until = Timestamp::now() + time::days(1);
-    let feed = AuditService::list_activity_feed(root, std::path::Path::new(".tasks"), since, until, None, 200).unwrap();
+    let feed = GitHistory::list_activity_feed(root, std::path::Path::new(".tasks"), since, until, None, 200).unwrap();
     feed.into_iter().filter(|item| item.history.iter().any(|entry| entry.changes.iter().any(|change| change.kind == "comment"))).collect()
 }
 

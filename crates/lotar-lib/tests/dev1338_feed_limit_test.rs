@@ -3,7 +3,7 @@
 //! cut.
 #![cfg(unix)]
 use jiff::Timestamp;
-use lotar::services::audit_service::{ActivityFeedItem, AuditService};
+use lotar::services::git_history::{ActivityFeedItem, GitHistory};
 use lotar::utils::time;
 
 use crate::common;
@@ -20,7 +20,7 @@ fn lotar(root: &std::path::Path) -> assert_cmd::Command {
 fn feed(root: &std::path::Path, limit: usize) -> Vec<ActivityFeedItem> {
     let since = Timestamp::now() - time::days(1);
     let until = Timestamp::now() + time::days(1);
-    AuditService::list_activity_feed(root, std::path::Path::new(".tasks"), since, until, None, limit).unwrap()
+    GitHistory::list_activity_feed(root, std::path::Path::new(".tasks"), since, until, None, limit).unwrap()
 }
 
 fn key(item: &ActivityFeedItem) -> (String, String) {

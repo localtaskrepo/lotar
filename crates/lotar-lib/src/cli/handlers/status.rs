@@ -1,6 +1,5 @@
 use crate::api_types::TaskUpdate;
 use crate::cli::handlers::CommandHandler;
-use crate::cli::handlers::agent::running_job_for_ticket;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::errors::TaskStorageAction;
 use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
@@ -11,6 +10,7 @@ use crate::cli::handlers::task::render::{
 use crate::cli::validation::CliValidator;
 use crate::config::types::ResolvedConfig;
 use crate::output::OutputRenderer;
+use crate::services::running_jobs::running_job_for_ticket;
 use crate::types::TaskStatus;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::Value;

@@ -1,6 +1,5 @@
 use crate::api_types::TaskUpdate;
 use crate::cli::handlers::CommandHandler;
-use crate::cli::handlers::agent::running_job_for_ticket;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
 use crate::cli::handlers::task::render::{
@@ -9,6 +8,7 @@ use crate::cli::handlers::task::render::{
 };
 use crate::cli::validation::CliValidator;
 use crate::output::OutputRenderer;
+use crate::services::running_jobs::running_job_for_ticket;
 use crate::workspace::TasksDirectoryResolver;
 
 /// Handler for assignee get/set

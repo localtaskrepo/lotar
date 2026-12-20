@@ -5,7 +5,7 @@
 use crate::api_types::{TaskTimeline, TaskTimelineEntry};
 use crate::errors::LoTaRResult;
 use crate::services::agent_job_service::AgentJobService;
-use crate::services::audit_service::AuditService;
+use crate::services::git_history::GitHistory;
 use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;
 use crate::utils::time;
@@ -65,7 +65,7 @@ fn sort_key(at: &str) -> Option<Timestamp> {
 
 /// The commits of the task's file and those whose message names the task's ID or an ID it had before a move
 /// (DEV-297), each once; none outside a git repository.
-fn task_commits(tasks_dir: &Path, id: &str, moved_from: &[String]) -> Vec<crate::services::audit_service::FileCommitEvent> {
+fn task_commits(tasks_dir: &Path, id: &str, moved_from: &[String]) -> Vec<crate::services::git_history::FileCommitEvent> {
     let Ok(parsed) = crate::storage::TaskId::parse(id) else {
         return Vec::new();
     };
@@ -75,11 +75,11 @@ fn task_commits(tasks_dir: &Path, id: &str, moved_from: &[String]) -> Vec<crate:
     let file = crate::storage::operations::StorageOperations::get_file_path_for_id(&tasks_dir.join(&parsed.project), &parsed.canonical());
     let mut commits = file
         .and_then(|file| crate::utils::git::repo_relative_path(&repo_root, &file))
-        .map(|file_rel| AuditService::list_commits_for_task(&repo_root, tasks_dir, &file_rel).unwrap_or_default())
+        .map(|file_rel| GitHistory::list_commits_for_task(&repo_root, tasks_dir, &file_rel).unwrap_or_default())
         .unwrap_or_default();
     let ids: Vec<String> = std::iter::once(parsed.canonical()).chain(moved_from.iter().cloned()).collect();
     let mut seen: std::collections::HashSet<String> = commits.iter().map(|commit| commit.commit.clone()).collect();
-    for commit in AuditService::list_commits_mentioning(&repo_root, &ids).unwrap_or_default() {
+    for commit in GitHistory::list_commits_mentioning(&repo_root, &ids).unwrap_or_default() {
         if seen.insert(commit.commit.clone()) {
             commits.push(commit);
         }

@@ -15,6 +15,7 @@ use std::collections::HashSet;
 pub mod agent;
 pub mod assignee;
 pub mod automation;
+pub mod changelog;
 pub mod clear_field;
 pub mod comment;
 pub mod completions;

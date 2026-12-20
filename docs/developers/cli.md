@@ -108,7 +108,7 @@ Each section links to relevant source files and tests. Additions should follow t
 
 - **User help:** [../help/stats.md](../help/stats.md)
 - **Implementation:** `StatsArgs` in `crates/lotar-lib/src/cli/args/stats.rs`; handlers under `crates/lotar-lib/src/cli/handlers/stats/` (per-metric modules such as `age`, `authors`, `effort`, `status`); burndown, calendar, and velocity views live with sprint reporting in `crates/lotar-lib/src/cli/handlers/sprint/reporting/`.
-- **Data flow:** Stats aggregate via `services::audit_service` (git history), `services::task_list`, `services::task_query` and `TaskService`.
+- **Data flow:** Stats aggregate via `services::git_history` , `services::task_list`, `services::task_query` and `TaskService`.
 - **Tests:** `crates/lotar-lib/tests/stats_snapshot_test.rs`, `crates/lotar-lib/tests/stats_git_test.rs`, `crates/lotar-lib/tests/cli_sprint_velocity_test.rs` (shared helpers).
 
 ### lotar sprint
@@ -129,7 +129,7 @@ Each section links to relevant source files and tests. Additions should follow t
 
 - **User help:** [../help/serve.md](../help/serve.md)
 - **Implementation:** Args in `crates/lotar-lib/src/cli/args/serve.rs`; handler in `crates/lotar-lib/src/cli/handlers/serve_handler.rs` binds with `web_server::bind_host` and runs `web_server::serve_listeners`.
-- **Server stack:** HTTP over `TcpListener` in `crates/lotar-lib/src/web_server.rs` (also SSE), request dispatch in `api_server.rs`, handlers in `crates/lotar-lib/src/routes/`; static assets embedded from `target/web-embed` (or `web_ui_path`). Watches `.tasks/**` to broadcast `project_changed` events.
+- **Server stack:** HTTP over `TcpListener` in `crates/lotar-lib/src/web_server/` (`http.rs`; SSE in `sse.rs`, host and origin checks in `security.rs`, watchers in `watch.rs`), request dispatch in `api_server.rs`, handlers in `crates/lotar-lib/src/routes/`; static assets embedded from `target/web-embed` (or `web_ui_path`). Watches `.tasks/**` to broadcast `project_changed` events.
 - **Tests:** `crates/lotar-lib/tests/cli_serve_features_test.rs`, `crates/lotar-lib/tests/cli_serve_port_parsing_test.rs`, smoke suites under `smoke/tests/ui.*` and `smoke/tests/api.*`.
 
 ### lotar git
@@ -161,7 +161,7 @@ Each section links to relevant source files and tests. Additions should follow t
 ### lotar mcp
 
 - **User help:** [../help/mcp.md](../help/mcp.md)
-- **Implementation:** CLI arm spawns the JSON-RPC stdio server defined in `crates/lotar-lib/src/mcp/server.rs`. Tool schemas come from `mcp/server/tools.rs` (see also `mcp-tools.md`).
+- **Implementation:** CLI arm spawns the JSON-RPC stdio server defined in `crates/lotar-lib/src/mcp/server.rs`. Tool schemas come from `mcp/server/tools/` (see also `mcp-tools.md`).
 - **Notes:** Shares the same project/config resolution and services as the CLI. When the binary is replaced, lotar exits (status 0) so the host relaunches it; `LOTAR_MCP_AUTORELOAD=0` turns this off.
 - **Tests:** `crates/lotar-lib/tests/mcp_server_unit_test.rs`, `smoke/tests/mcp.*.smoke.spec.ts`.
 

@@ -3,10 +3,10 @@
 // `lotar::services::agent_job_service` in tests and binaries keep working.
 pub use lotar_agent::services::*;
 
-pub mod audit_service;
 pub mod branding_service;
 pub mod config_service;
 pub mod finding_service;
+pub mod git_history;
 pub mod insights;
 pub mod instance_writes;
 pub mod project_service;

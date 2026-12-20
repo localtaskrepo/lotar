@@ -16,7 +16,7 @@ LoTaR is a Rust workspace with a Vue front-end bundle. The CLI, REST server, MCP
 | `crates/lotar-lib/src/services` | Business logic above automation (config, projects, scans, sync, audit, sprint analytics). It re-exports the services of lotar-tasks and lotar-agent, so `crate::services::task_service` and `lotar::services::automation_service` keep working. |
 | `crates/lotar-core/src/storage` | YAML persistence plus higher-level managers. `storage/manager::Storage` handles reads/writes under `.tasks`. |
 | `crates/lotar-core/src/workspace.rs` | Tasks directory resolution, search heuristics, and config loading. |
-| `crates/lotar-lib/src/web_server.rs`, `crates/lotar-lib/src/api_server.rs`, `crates/lotar-lib/src/routes/` | HTTP transport, request routing, REST handlers, SSE, and static asset serving. |
+| `crates/lotar-lib/src/web_server/`, `crates/lotar-lib/src/api_server.rs`, `crates/lotar-lib/src/routes/` | HTTP transport, request routing, REST handlers, SSE, and static asset serving. |
 | `crates/lotar-lib/src/mcp` | JSON-RPC server shared with IDEs or agents. |
 | `view/` | SPA source consumed by Vite. Built assets land in `target/web/` via `npm run build:web`. |
 | `docs/help/` | End-user guidance. `docs/developers/` (this folder) now focuses on internals only. |
@@ -26,8 +26,8 @@ LoTaR is a Rust workspace with a Vue front-end bundle. The CLI, REST server, MCP
 1. **CLI entry (`src/main.rs`)** – Normalizes arguments with `cli::preprocess::normalize_args`, parses them with Clap, and dispatches to `cli::handlers`. `output::OutputRenderer` produces text or JSON; table/Markdown options currently alias text.
 2. **Project + config resolution** – `workspace::TasksDirectoryResolver` locates `.tasks`; `config::resolution` is the shared configuration merge engine (see `precedence.md`). Identity-based automation uses `utils::identity*`.
 3. **Services + storage** – Handlers call `services::*` and `storage::manager::Storage`. Persisted tasks live in `storage::task`; API DTOs live in `api_types.rs`. Task mutations use `task_service.rs`, though some reference and attachment paths still mutate storage directly.
-4. **API + SSE** – `web_server.rs` implements HTTP over `TcpListener`, with request dispatch in `api_server.rs` and handlers under `routes/`; it does not use Axum. Services and `api_events.rs` supply events for SSE, alongside filesystem watchers.
-5. **MCP + tooling** – `mcp/server.rs` exposes the same mutations over JSON-RPC/stdio. Tool definitions live in `mcp/server/tools.rs` and map directly to service calls.
+4. **API + SSE** – `web_server/` implements HTTP over `TcpListener`, with request dispatch in `api_server.rs` and handlers under `routes/`; it does not use Axum. Services and `api_events.rs` supply events for SSE, alongside filesystem watchers.
+5. **MCP + tooling** – `mcp/server.rs` exposes the same mutations over JSON-RPC/stdio. Tool definitions live in `mcp/server/tools/` and map directly to service calls.
 6. **Front-end** – Vite compiles `view/`. `lotar serve` serves embedded assets by default or a configured external UI directory, and handles `/api/*` requests in the same server.
 
 ## Data flow cheatsheet
@@ -35,19 +35,19 @@ LoTaR is a Rust workspace with a Vue front-end bundle. The CLI, REST server, MCP
 1. CLI parses args → `cli::handlers::<command>` builds a context (project, renderer, validator).
 2. Handler calls a service (`task_service`, `sprint_service`, etc.).
 3. Service loads YAML via `Storage`, mutates it, and persists using `serde_yaml_ng`.
-4. Changes emit structured events (`api_events`) that feed SSE and the status feed (`services::status_feed`); MCP list-changed notifications come from the tasks watcher (`mcp/server/watchers.rs`) and the audit log reads git history (`services::audit_service`).
+4. Changes emit structured events (`api_events`) that feed SSE and the status feed (`services::status_feed`); MCP list-changed notifications come from the tasks watcher (`mcp/server/watchers.rs`) and the task history and activity feed read git (`services::git_history`).
 5. `output::OutputRenderer` converts CLI results into text or JSON using `output::{text,json}`.
 
 ## Build & release
 
 - Front-end: `npm ci && npm run build:web` compiles the SPA into `target/web`. Smoke tests (`npm run smoke`) depend on this build.
 - Backend: `npm run lint` runs typechecking, oxlint, ESLint (Vue templates), Clippy, and Rust/Prettier formatting checks; `npm test` runs Nextest with Cargo profile `dev`, then Vitest, the release-page tests, the git hook tests and the seeder tests (CI runs Nextest with profile `ci`).
-- Release: `npm run build` builds and compresses the SPA, then runs `cargo build --release`. The binary embeds `target/web-embed` with `include_dir!` in `crates/lotar-web-assets`; `crates/lotar-lib/src/web_server.rs` reads it through `web_server::set_embedded_assets`, which `main` calls.
+- Release: `npm run build` builds and compresses the SPA, then runs `cargo build --release`. The binary embeds `target/web-embed` with `include_dir!` in `crates/lotar-web-assets`; `crates/lotar-lib/src/web_server/` reads it through `web_server::set_embedded_assets`, which `main` calls.
 - Smoke: `npm run smoke` rebuilds via `npm run build:smoke`, producing `target/debug/lotar` (`cargo build --bins --tests`, the same build as `npm test`, so after `npm test` it builds nothing), then executes the smoke suite. No separate release build is needed.
 
 ## Watchers & automation
 
-- Filesystem watchers (notify-based) live in `web_server.rs` and `mcp/server/watchers.rs`. They monitor `.tasks/*/*.yml` for change broadcasts.
+- Filesystem watchers (notify-based) live in `web_server/watch.rs` and `mcp/server/watchers.rs`. They monitor `.tasks/*/*.yml` for change broadcasts.
 - Scan automation (`scanner.rs`) rewrites references and applies inline metadata. CLI flags configure it via `ScanHandler`.
 - Branch/tag inference utilities live under `utils::task_intel`. They’re invoked during add/status flows and wired through config toggles under `auto.*`.
 

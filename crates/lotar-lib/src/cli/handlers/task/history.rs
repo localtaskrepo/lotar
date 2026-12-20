@@ -8,7 +8,7 @@ use std::path::PathBuf;
 pub fn handle_history(id: &str, limit: usize, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
     let context = resolve_task_file(id, project, resolver)?;
 
-    let commits = crate::services::audit_service::AuditService::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
+    let commits = crate::services::git_history::GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
     let limited = commits.into_iter().take(limit).collect::<Vec<_>>();
     match renderer.format {
         crate::output::OutputFormat::Json => {
@@ -60,7 +60,7 @@ pub fn handle_history_by_field(
 ) -> Result<(), String> {
     let context = resolve_task_file(id, project, resolver)?;
 
-    let commits = crate::services::audit_service::AuditService::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
+    let commits = crate::services::git_history::GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
 
     #[derive(Clone)]
     struct TaskSnapshot {
@@ -72,7 +72,7 @@ pub fn handle_history_by_field(
 
     let mut snapshots: Vec<(String, TaskSnapshot)> = Vec::with_capacity(commits.len());
     for c in &commits {
-        if let Ok(content) = crate::services::audit_service::AuditService::show_file_at(&context.repo_root, &c.commit, &c.path)
+        if let Ok(content) = crate::services::git_history::GitHistory::show_file_at(&context.repo_root, &c.commit, &c.path)
             && let Ok(task) = serde_yaml_ng::from_str::<crate::storage::task::Task>(&content)
         {
             snapshots
@@ -170,16 +170,16 @@ pub fn handle_diff(
 ) -> Result<(), String> {
     let context = resolve_task_file(id, project, resolver)?;
 
-    use crate::services::audit_service::AuditService;
-    let commits = AuditService::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
+    use crate::services::git_history::GitHistory;
+    let commits = GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
     let commit_sha =
         if let Some(c) = commit { c } else { commits.first().map(|c| c.commit.clone()).ok_or_else(|| "No commits for this task file".to_string())? };
-    let path_at = |sha: &str| AuditService::path_at_commit(&commits, sha, &context.file_repo_path).to_path_buf();
+    let path_at = |sha: &str| GitHistory::path_at_commit(&commits, sha, &context.file_repo_path).to_path_buf();
 
     if fields {
         let parent_commit = commits.get(1).map(|c| c.commit.clone());
-        let current = AuditService::show_file_at(&context.repo_root, &commit_sha, &path_at(&commit_sha))?;
-        let prev = if let Some(pc) = parent_commit { AuditService::show_file_at(&context.repo_root, &pc, &path_at(&pc)).ok() } else { None };
+        let current = GitHistory::show_file_at(&context.repo_root, &commit_sha, &path_at(&commit_sha))?;
+        let prev = if let Some(pc) = parent_commit { GitHistory::show_file_at(&context.repo_root, &pc, &path_at(&pc)).ok() } else { None };
 
         let cur_task: Option<crate::storage::task::Task> = serde_yaml_ng::from_str(&current).ok();
         let prev_task: Option<crate::storage::task::Task> = prev.as_deref().and_then(|s| serde_yaml_ng::from_str(s).ok());
@@ -252,7 +252,7 @@ pub fn handle_diff(
             }
         }
     } else {
-        let patch = AuditService::show_file_diff(&context.repo_root, &commit_sha, &path_at(&commit_sha))?;
+        let patch = GitHistory::show_file_diff(&context.repo_root, &commit_sha, &path_at(&commit_sha))?;
         match renderer.format {
             crate::output::OutputFormat::Json => {
                 let obj = serde_json::json!({
@@ -305,9 +305,9 @@ fn format_diff_value(value: &serde_json::Value) -> String {
 pub fn handle_at(id: &str, commit: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
     let context = resolve_task_file(id, project, resolver)?;
 
-    use crate::services::audit_service::AuditService;
-    let commits = AuditService::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path).unwrap_or_default();
-    let content = AuditService::show_file_at(&context.repo_root, commit, AuditService::path_at_commit(&commits, commit, &context.file_repo_path))?;
+    use crate::services::git_history::GitHistory;
+    let commits = GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path).unwrap_or_default();
+    let content = GitHistory::show_file_at(&context.repo_root, commit, GitHistory::path_at_commit(&commits, commit, &context.file_repo_path))?;
     match renderer.format {
         crate::output::OutputFormat::Json => {
             let obj = serde_json::json!({

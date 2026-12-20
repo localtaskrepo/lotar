@@ -104,7 +104,7 @@ All rows below are defined in `crates/lotar-core/src/config/env_overrides.rs`. E
 
 | Variable | Values | Effect |
 | --- | --- | --- |
-| `LOTAR_SSE_DEBOUNCE_MS` | Integer milliseconds | Default debounce for `/api/events` when clients omit `?debounce_ms=` (`crates/lotar-lib/src/web_server.rs`). |
+| `LOTAR_SSE_DEBOUNCE_MS` | Integer milliseconds | Default debounce for `/api/events` when clients omit `?debounce_ms=` (`crates/lotar-lib/src/web_server/sse.rs`, watchers in `web_server/watch.rs`). |
 | `LOTAR_SSE_READY` | `1` | Allows clients to request an immediate `ready` SSE event; primarily used by integration tests. |
 | `LOTAR_STATS_EFFORT_CAP` | Integer | Caps the rolling window size used by `lotar stats effort` (`crates/lotar-lib/src/cli/handlers/stats/effort.rs`). |
 | `LOTAR_MCP_AUTORELOAD` | `0`/`1` (default `1`) | Controls whether the MCP stdio server exits (status 0, for the host to relaunch it) when the binary changes (`crates/lotar-lib/src/mcp/server.rs`). |
@@ -118,7 +118,7 @@ All rows below are defined in `crates/lotar-core/src/config/env_overrides.rs`. E
 | `LOTAR_TEST_SILENT` | `1` | Suppresses most warnings during automated tests (`crates/lotar-core/src/output/mod.rs`, CLI handlers). |
 | `LOTAR_VERBOSE` | `1` | Re-enables informational logs (such as config creation) even when tests are silenced. |
 | `LOTAR_DEBUG` | Any non-empty | Prints mention-linking failures to stderr (`crates/lotar-tasks/src/services/task_service.rs`). `stats effort --transitions` internals go to the renderer's debug output instead (`--log-level debug`, `crates/lotar-lib/src/cli/handlers/stats/effort.rs`). |
-| `LOTAR_TEST_FAST_IO` | `1` | Shortens SSE debounce timers and heartbeats for local tests (`crates/lotar-lib/src/web_server.rs`). |
+| `LOTAR_TEST_FAST_IO` | `1` | Shortens SSE debounce timers and heartbeats for local tests (`crates/lotar-lib/src/web_server/sse.rs`, watchers in `web_server/watch.rs`). |
 | `LOTAR_TEST_MOVED_ON_GRACE_MS` | Integer milliseconds | Shortens the 120 s an agent job may still run after its ticket went Done or to a person, and looks at the ticket that often when it is under 5 s (`crates/lotar-agent/src/services/agent_job_service/watch.rs`). |
 | `LOTAR_TEST_T3_THREAD_LOOKUP_MS` | Integer milliseconds | Shortens the 30 s a resumed T3 Code job waits for harnessmux to find the thread its last turn may have made (`crates/lotar-agent/src/services/agent_runner.rs`). |
 | `LOTAR_TEST_FAST_NET` | `1` | Integration-test helper that shrinks HTTP client timeouts (`crates/lotar-lib/tests/web_api_integration_test.rs`). |

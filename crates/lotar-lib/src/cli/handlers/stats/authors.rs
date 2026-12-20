@@ -19,7 +19,7 @@ pub(crate) fn run(
     let repo_root = &git.repo_root;
     let tasks_rel = git.tasks_rel();
 
-    let items = crate::services::audit_service::AuditService::list_authors_activity(repo_root, &tasks_rel, since_dt, until_dt, scope_project.as_deref())?;
+    let items = crate::services::git_history::GitHistory::list_authors_activity(repo_root, &tasks_rel, since_dt, until_dt, scope_project.as_deref())?;
     let limited: Vec<_> = items.into_iter().take(limit).collect();
 
     super::common::emit_items(

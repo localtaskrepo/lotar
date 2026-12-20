@@ -51,7 +51,6 @@ base64.workspace = true
 ureq = { version = "3.4.2", features = ["json"] }
 flate2 = { version = "1.1.10", default-features = false, features = ["rust_backend"] }
 libc.workspace = true
-sysinfo = { version = "0.40.1", default-features = false, features = ["system"] }
 fs2.workspace = true
 # Not used directly: enables the features assert_cmd turns on, so test targets
 # reuse the library `cargo build` made instead of compiling it again (DEV-495).

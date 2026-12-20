@@ -10,7 +10,7 @@ Make API changes once, but keep all consumers consistent (CLI/server, UI, docs).
 ## Checklist
 
 1. Locate the endpoint
-- Routing/handlers: `crates/lotar-lib/src/routes/`, `crates/lotar-lib/src/api_server.rs`, `crates/lotar-lib/src/web_server.rs`
+- Routing/handlers: `crates/lotar-lib/src/routes/`, `crates/lotar-lib/src/api_server.rs`, `crates/lotar-lib/src/web_server/`
 
 2. Update Rust contract types
 - DTOs: `crates/lotar-core/src/api_types.rs`; agent jobs, queue, automation and status: `crates/lotar-agent/src/api_types.rs`

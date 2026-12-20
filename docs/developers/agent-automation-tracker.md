@@ -58,7 +58,7 @@ All planned features are implemented. See `docs/help/agent.md` and `docs/help/au
 - **Config format**: Custom statuses must use `issue: states: [...]`, not `statuses: [...]` at the top level. Same for `issue: priorities:` and `issue: types:`. See `crates/lotar-core/src/config/normalization.rs`.
 - **`MatchMode::OnChange`**: For `updated` events, each field in `when` conditions must have actually changed in the update. Single-field CLI commands only include that one field in the changeset. For `created` events, all fields count as "new".
 - **`default: project:`**: The config's default project is only used in certain code paths. `detect_project_name()` returns a value first (from env → project files → git repo → directory name → "default"). Use `-p <project>` to force prefix.
-- **Wrapper process discovery is per tasks directory**: `running_job_for_ticket()` scans system processes for `lotar-agent-wrapper` (wrapper-based discovery lets `list-running` work without persistence; see `crates/lotar-lib/src/cli/handlers/agent.rs`) and counts only wrappers whose `--tasks-dir` is this tasks directory (DEV-349). A wrapper from an older build has no `--tasks-dir` and is not counted; its job's record still is (DEV-367). Ticket matching is alias-aware (DEV-56).
+- **Wrapper process discovery is per tasks directory**: `running_job_for_ticket()` scans system processes for `lotar-agent-wrapper` (wrapper-based discovery lets `list-running` work without persistence; see `crates/lotar-agent/src/services/running_jobs.rs`) and counts only wrappers whose `--tasks-dir` is this tasks directory (DEV-349). A wrapper from an older build has no `--tasks-dir` and is not counted; its job's record still is (DEV-367). Ticket matching is alias-aware (DEV-56).
 
 ---
 
@@ -220,7 +220,7 @@ The following test scenarios are NOT yet covered. Most require complex setup (sp
 | Automation types | `crates/lotar-agent/src/automation/types.rs`, `crates/lotar-agent/src/automation/persistence.rs`, `crates/lotar-agent/src/automation/template.rs` |
 | Config types | `crates/lotar-core/src/config/types.rs` (agent profiles, automation config, worktree config) |
 | Config normalization | `crates/lotar-core/src/config/normalization.rs` (parses dotted aliases such as `issue.states/types/priorities` listed in `crates/lotar-core/src/config/fields.rs`) |
-| CLI args/handlers | `crates/lotar-lib/src/cli/args/agent.rs`, `crates/lotar-lib/src/cli/handlers/agent.rs`, `crates/lotar-lib/src/cli/handlers/mod.rs` |
+| CLI args/handlers | `crates/lotar-lib/src/cli/args/agent.rs`, `crates/lotar-lib/src/cli/handlers/agent/`, `crates/lotar-lib/src/cli/handlers/mod.rs` |
 | REST routes | `crates/lotar-lib/src/routes/jobs.rs` (job endpoints), `crates/lotar-lib/src/routes/automation.rs` (automation endpoints) |
 | API DTOs | `crates/lotar-agent/src/api_types.rs` (over the task types in `crates/lotar-core/src/api_types.rs`) |
 | MCP handlers | `crates/lotar-lib/src/mcp/server/handlers/agent.rs` |
@@ -244,7 +244,7 @@ The following test scenarios are NOT yet covered. Most require complex setup (sp
 
 | Bug | Severity | Details |
 |-----|----------|---------|
-| Cross-test visibility of wrapper processes | Low | `running_job_for_ticket()` scans system processes for `lotar-agent-wrapper` (`crates/lotar-lib/src/cli/handlers/agent.rs`) but counts only wrappers of its own tasks directory (DEV-349); wrappers from older builds without `--tasks-dir` are not counted (DEV-367). Ticket matching is alias-aware (DEV-56). |
+| Cross-test visibility of wrapper processes | Low | `running_job_for_ticket()` scans system processes for `lotar-agent-wrapper` (`crates/lotar-agent/src/services/running_jobs.rs`) but counts only wrappers of its own tasks directory (DEV-349); wrappers from older builds without `--tasks-dir` are not counted (DEV-367). Ticket matching is alias-aware (DEV-56). |
 
 ## Fixed (formerly tracked here)
 

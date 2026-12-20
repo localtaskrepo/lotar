@@ -28,6 +28,7 @@ pub mod provider_gate;
 pub mod provider_registry;
 pub mod provider_usage;
 pub mod queue_stall;
+pub mod running_jobs;
 pub mod state_dir;
 pub mod t3_claude_settings;
 pub mod t3_thread_api;

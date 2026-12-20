@@ -6,7 +6,7 @@ This page focuses on where the tool surface is defined and how it is tested.
 
 ## Where things live
 
-- Tool definitions/schemas: `crates/lotar-lib/src/mcp/server/tools.rs`
+- Tool definitions/schemas: `crates/lotar-lib/src/mcp/server/tools/` (one file per domain)
 - Request dispatcher + MCP framing: `crates/lotar-lib/src/mcp/server.rs`
 - Tool handlers: `crates/lotar-lib/src/mcp/server/handlers/*`
 - Smoke coverage: `smoke/tests/mcp.*.smoke.spec.ts`

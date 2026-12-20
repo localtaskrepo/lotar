@@ -14,7 +14,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         };
         let project = req.query.get("project").map(|s| s.as_str());
         let (repo_root, tasks_rel) = try_response!(resolve_repo_tasks_paths());
-        match crate::services::audit_service::AuditService::list_activity_feed(&repo_root, &tasks_rel, since, until, project, limit) {
+        match crate::services::git_history::GitHistory::list_activity_feed(&repo_root, &tasks_rel, since, until, project, limit) {
             Ok(items) => ok_json(200, json!({"data": items})),
             Err(e) if e.starts_with("Unknown project") || e.starts_with("Invalid project filter") => bad_request(e),
             Err(e) => internal_error(e),
@@ -27,11 +27,11 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let (repo_root, tasks_rel) = try_response!(resolve_repo_tasks_paths());
         // Parse group
         let gb = match req.query.get("group").map(|s| s.as_str()) {
-            Some("author") => crate::services::audit_service::GroupBy::Author,
-            Some("day") => crate::services::audit_service::GroupBy::Day,
-            Some("week") => crate::services::audit_service::GroupBy::Week,
-            Some("project") => crate::services::audit_service::GroupBy::Project,
-            None => crate::services::audit_service::GroupBy::Day,
+            Some("author") => crate::services::git_history::GroupBy::Author,
+            Some("day") => crate::services::git_history::GroupBy::Day,
+            Some("week") => crate::services::git_history::GroupBy::Week,
+            Some("project") => crate::services::git_history::GroupBy::Project,
+            None => crate::services::git_history::GroupBy::Day,
             Some(other) => {
                 return bad_request(format!("Invalid group '{other}': use author, day, week or project"));
             }
@@ -42,7 +42,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(response) => return response,
         };
         let project = req.query.get("project").map(|s| s.as_str());
-        match crate::services::audit_service::AuditService::list_activity(&repo_root, &tasks_rel, since, until, gb, project) {
+        match crate::services::git_history::GitHistory::list_activity(&repo_root, &tasks_rel, since, until, gb, project) {
             Ok(items) => ok_json(200, json!({"data": items})),
             Err(e) if e.starts_with("Unknown project") || e.starts_with("Invalid project filter") => bad_request(e),
             Err(e) => internal_error(e),
@@ -58,7 +58,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(response) => return response,
         };
         let project = req.query.get("project").map(|s| s.as_str());
-        match crate::services::audit_service::AuditService::list_authors_activity(&repo_root, &tasks_rel, since, until, project) {
+        match crate::services::git_history::GitHistory::list_authors_activity(&repo_root, &tasks_rel, since, until, project) {
             Ok(items) => ok_json(200, json!({"data": items})),
             Err(e) if e.starts_with("Unknown project") || e.starts_with("Invalid project filter") => bad_request(e),
             Err(e) => internal_error(e),
@@ -75,7 +75,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         };
         let author = req.query.get("author").map(|s| s.as_str());
         let project = req.query.get("project").map(|s| s.as_str());
-        match crate::services::audit_service::AuditService::list_changed_tasks(&repo_root, &tasks_rel, since, until, author, project) {
+        match crate::services::git_history::GitHistory::list_changed_tasks(&repo_root, &tasks_rel, since, until, author, project) {
             Ok(items) => ok_json(200, json!({"data": items})),
             Err(e) if e.starts_with("Unknown project") || e.starts_with("Invalid project filter") => bad_request(e),
             Err(e) => internal_error(e),

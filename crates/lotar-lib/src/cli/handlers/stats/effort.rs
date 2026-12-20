@@ -64,7 +64,7 @@ pub(crate) fn run(
                 return false;
             };
             let file_rel = tasks_rel.join(file_abs.strip_prefix(&tasks_abs_real).unwrap_or(&file_abs));
-            let mut commits = match crate::services::audit_service::AuditService::list_commits_for_task(&repo_root_real, &tasks_abs_real, &file_rel) {
+            let mut commits = match crate::services::git_history::GitHistory::list_commits_for_task(&repo_root_real, &tasks_abs_real, &file_rel) {
                 Ok(c) => c,
                 Err(_) => return false,
             };
@@ -79,7 +79,7 @@ pub(crate) fn run(
                 if c.date > until_dt {
                     break;
                 }
-                if let Ok(content) = crate::services::audit_service::AuditService::show_file_at(&repo_root_real, &c.commit, &c.path)
+                if let Ok(content) = crate::services::git_history::GitHistory::show_file_at(&repo_root_real, &c.commit, &c.path)
                     && let Some(ts) = parse_status_from_yaml(&content)
                 {
                     let curr_status = ts.to_string();
@@ -125,8 +125,8 @@ pub(crate) fn run(
                         let id = format!("{}-{}", project_folder, num);
                         let abs_file = file.path;
                         let file_rel = tasks_rel.join(abs_file.strip_prefix(&tasks_abs_real).unwrap_or(&abs_file));
-                        let mut commits = crate::services::audit_service::AuditService::list_commits_for_task(&repo_root_real, &tasks_abs_real, &file_rel)
-                            .unwrap_or_default();
+                        let mut commits =
+                            crate::services::git_history::GitHistory::list_commits_for_task(&repo_root_real, &tasks_abs_real, &file_rel).unwrap_or_default();
                         if commits.is_empty() {
                             continue;
                         }
@@ -137,7 +137,7 @@ pub(crate) fn run(
                             if c.date > until_dt {
                                 break;
                             }
-                            if let Ok(content) = crate::services::audit_service::AuditService::show_file_at(&repo_root_real, &c.commit, &c.path)
+                            if let Ok(content) = crate::services::git_history::GitHistory::show_file_at(&repo_root_real, &c.commit, &c.path)
                                 && let Some(ts) = parse_status_from_yaml(&content)
                             {
                                 let curr_status = ts.to_string();

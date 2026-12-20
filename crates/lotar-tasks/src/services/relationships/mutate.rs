@@ -1,0 +1,498 @@
+//! Relationship edits: one task's links changed, mirrored and validated.
+
+use super::*;
+
+fn change_assertion(rel: &mut TaskRelationships, field: &str, target: &str, add: bool, inventory: &Inventory) {
+    let scalar = match field {
+        "parent" => Some(&mut rel.parent),
+        "duplicate_of" => Some(&mut rel.duplicate_of),
+        _ => None,
+    };
+    if let Some(scalar) = scalar {
+        if add {
+            *scalar = Some(target.into());
+        } else if scalar.as_deref().is_some_and(|raw| inventory.key(raw) == target) {
+            *scalar = None;
+        }
+        return;
+    }
+    let values = match field {
+        "blocks" => &mut rel.blocks,
+        "depends_on" => &mut rel.depends_on,
+        "children" => &mut rel.children,
+        "related" => &mut rel.related,
+        "fixes" => &mut rel.fixes,
+        _ => unreachable!(),
+    };
+    if add {
+        if !values.iter().any(|raw| inventory.key(raw) == target) {
+            values.push(target.into());
+        }
+    } else {
+        values.retain(|raw| inventory.key(raw) != target);
+    }
+}
+
+pub(super) fn repair_assertion(rel: &mut TaskRelationships, field: &str, target: &str, inventory: &Inventory) {
+    match field {
+        "parent" => {
+            rel.parent = Some(target.into());
+            return;
+        }
+        "duplicate_of" => {
+            rel.duplicate_of = Some(target.into());
+            return;
+        }
+        _ => {}
+    }
+    let values = match field {
+        "blocks" => &mut rel.blocks,
+        "depends_on" => &mut rel.depends_on,
+        "children" => &mut rel.children,
+        "related" => &mut rel.related,
+        "fixes" => &mut rel.fixes,
+        _ => unreachable!(),
+    };
+    let mut found = false;
+    values.retain_mut(|raw| {
+        if inventory.key(raw) != target {
+            return true;
+        }
+        if found {
+            return false;
+        }
+        found = true;
+        *raw = target.into();
+        true
+    });
+    if !found {
+        values.push(target.into());
+    }
+}
+
+/// Whether `id` is archived and no force guard is open (DEV-4).
+pub(super) fn read_only(inventory: &Inventory, id: &str) -> bool {
+    inventory.unique(id).is_some_and(|record| {
+        TaskId::parse(id).is_ok_and(|parsed| crate::storage::operations::ensure_writable(&record.root.join(&parsed.project), &record.path, id).is_err())
+    })
+}
+
+/// Write `e` to the tasks that list it: added when `focus` names the task
+/// being edited, removed when it is `None`.
+pub(super) fn apply_edge(inventory: &Inventory, root: &Path, tasks: &mut BTreeMap<String, Task>, e: &Edge, focus: Option<&str>) -> LoTaRResult<()> {
+    let add = focus.is_some();
+    let mut sides = mirrors(e);
+    if let Some(focus) = focus
+        && sides.iter().any(|(side, _, _)| side == focus)
+    {
+        // DEV-16: with reciprocal links off, an added link is written only to
+        // the task being edited. Removing still clears both sides, because a
+        // link stays in place while either task lists it.
+        if !reciprocal_links(root, focus) {
+            sides.retain(|(side, _, _)| side == focus);
+        }
+        // DEV-1405: an archived task is read-only, so the other side of a
+        // link to it is not written; the edited task's side holds the link.
+        sides.retain(|(side, _, _)| side == focus || !read_only(inventory, side));
+    }
+    for (owner, field, target) in sides {
+        // Missing/corrupt targets can be detached from the surviving task,
+        // but are never guessed, rewritten, or resurrected.
+        if !add {
+            let Some(record) = inventory.unique(&owner) else {
+                if inventory.state(&owner) == "ambiguous" {
+                    return Err(invalid(format!("Cannot completely remove relationship from ambiguous task '{owner}'")));
+                }
+                continue;
+            };
+            let Some(task) = &record.task else {
+                continue;
+            };
+            if !assertions(&owner, &task.relationships, inventory).iter().any(|(old, old_field, _)| old == e && *old_field == field) {
+                continue;
+            }
+            if task.deleted_at.is_some() {
+                return Err(invalid(format!("Cannot completely remove relationship asserted by deleted task '{owner}'; restore it first")));
+            }
+        }
+        inventory.active_local(root, &owner)?;
+        let task = edited_task(tasks, inventory, &owner)?;
+        change_assertion(&mut task.relationships, field, &target, add, inventory);
+    }
+    Ok(())
+}
+
+pub(super) fn validate_additions(inventory: &Inventory, root: &Path, before: &BTreeSet<Edge>, after: &BTreeSet<Edge>) -> LoTaRResult<()> {
+    let conflicting = conflicting_edges(after);
+    for e in after.difference(before) {
+        inventory.active_local(root, &e.0)?;
+        inventory.active_local(root, &e.1)?;
+        if conflicting.contains(e) {
+            return Err(invalid(format!("Relationship {:?} {} -> {} creates a self-link, cycle, or parent conflict", e.2, e.0, e.1)));
+        }
+    }
+    // Unknown local tasks could conceal a cycle or a second parent. Removal
+    // and unrelated metadata edits remain possible despite legacy corruption.
+    if after.difference(before).next().is_some() && inventory.records.keys().any(|id| matches!(inventory.state(id), "ambiguous" | "unreadable")) {
+        return Err(invalid("Relationship additions require a complete, unambiguous task inventory"));
+    }
+    Ok(())
+}
+
+/// Stage reciprocal differences in an existing task transaction. The primary
+/// task is staged by its caller, preserving its ordinary history/automation.
+/// Returns counterpart IDs whose events must be emitted after commit.
+pub(crate) fn stage_task_change(
+    txn: &mut MultiFileTransaction,
+    storage: &Storage,
+    id: &str,
+    previous: &TaskRelationships,
+    candidate: &TaskRelationships,
+    external: Option<&ExternalSnapshot>,
+) -> LoTaRResult<Vec<String>> {
+    if previous == candidate {
+        return Ok(Vec::new());
+    }
+    let (inventory, old, new) = plan_task_change(storage, id, previous, candidate, external)?;
+    let mut tasks = BTreeMap::new();
+    for e in old.difference(&new) {
+        apply_edge(&inventory, &storage.root_path, &mut tasks, e, None)?;
+    }
+    for e in new.difference(&old) {
+        apply_edge(&inventory, &storage.root_path, &mut tasks, e, Some(id))?;
+    }
+    tasks.remove(id);
+    stage_tasks(txn, storage, &inventory, tasks)
+}
+
+/// Check a new task's links the way creating it does, without writing:
+/// `lotar add --dry-run` fails where `lotar add` would (DEV-494).
+pub fn check_new_task(storage: &Storage, id: &str, candidate: &TaskRelationships) -> LoTaRResult<()> {
+    plan_task_change(storage, id, &TaskRelationships::default(), candidate, None).map(|_| ())
+}
+
+/// The inventory and the old and new edges of a task's relationship
+/// change, after checking the additions.
+type EdgePlan = (Inventory, BTreeSet<Edge>, BTreeSet<Edge>);
+
+fn plan_task_change(
+    storage: &Storage,
+    id: &str,
+    previous: &TaskRelationships,
+    candidate: &TaskRelationships,
+    external: Option<&ExternalSnapshot>,
+) -> LoTaRResult<EdgePlan> {
+    let resolver = external.map_or(Resolver::Direct, ExternalSnapshot::resolver);
+    validate_cross_repo(&storage.root_path, previous, candidate, resolver)?;
+    let mut inventory = if let Some(external) = external { external.load(storage)? } else { Inventory::load(storage)? };
+    // A newly allocated task does not exist physically until the transaction
+    // commits; include only its identity in the candidate graph.
+    if !inventory.records.contains_key(id) {
+        let parsed = TaskId::parse(id).map_err(|e| invalid(e.to_string()))?;
+        inventory.records.insert(
+            id.into(),
+            vec![Record {
+                root: canonical_root(&storage.root_path),
+                path: storage.root_path.join(&parsed.project).join(format!("{}.yml", parsed.number)),
+                task: Some(Arc::default()),
+            }],
+        );
+    }
+    let before: BTreeSet<_> = inventory.assertions().keys().cloned().collect();
+    let old: BTreeSet<_> = assertions(id, previous, &inventory).into_iter().map(|a| a.0).collect();
+    let new: BTreeSet<_> = assertions(id, candidate, &inventory).into_iter().map(|a| a.0).collect();
+    let mut after = before.clone();
+    for e in old.difference(&new) {
+        after.remove(e);
+    }
+    after.extend(new.iter().cloned());
+    validate_additions(&inventory, &storage.root_path, &before, &after)?;
+    Ok((inventory, old, new))
+}
+
+/// The fields that may name a task in another repo: `depends_on` and
+/// `related` (DEV-386), `parent` and `children` for epics across repos
+/// (DEV-1063).
+pub(super) const CROSS_REPO_FIELDS: [&str; 4] = ["depends_on", "related", "parent", "children"];
+
+pub(super) const CROSS_REPO_FIELD_NAMES: &str = "depends_on, related, parent or children";
+
+/// Cross-repo references (DEV-386) go only in [`CROSS_REPO_FIELDS`],
+/// and a new one must name a task that resolves. Existing ones stay as
+/// they are, resolved or not, so they never block unrelated edits. Under
+/// the storage locks they come from what was resolved before (DEV-815).
+fn validate_cross_repo(local_root: &Path, previous: &TaskRelationships, candidate: &TaskRelationships, resolver: Resolver<'_>) -> LoTaRResult<()> {
+    let external = |values: Vec<&String>| values.into_iter().filter_map(|raw| crate::services::external_tasks::canonical(raw)).collect::<BTreeSet<_>>();
+    // Every reference the cache misses is recorded before the write tries
+    // again, so it needs one more attempt, not one per reference.
+    let mut missed = None;
+    for ((field, old), (_, new)) in field_values(previous).into_iter().zip(field_values(candidate)) {
+        let old = external(old);
+        for reference in external(new).difference(&old) {
+            if !CROSS_REPO_FIELDS.contains(&field) {
+                return Err(invalid(format!("Task '{reference}' in another repo can only be in {CROSS_REPO_FIELD_NAMES}, not {field}")));
+            }
+            match resolver.resolve(local_root, reference) {
+                Ok(found) => found.map_err(|reason| invalid(format!("Cross-repo task '{reference}' is unresolved: {reason}")))?,
+                Err(error) => missed = Some(error),
+            }
+        }
+    }
+    missed.map_or(Ok(()), Err)
+}
+
+/// Add, remove or move a reference to a task in another repo (DEV-386):
+/// only the source task changes; the other repo is never written.
+fn mutate_cross_repo(storage: &Storage, request: &RelationshipMutationRequest, reference: &str) -> LoTaRResult<RelationshipMutationResponse> {
+    let field_name = |field: RelationshipField| match field {
+        RelationshipField::DependsOn => Ok("depends_on"),
+        RelationshipField::Related => Ok("related"),
+        RelationshipField::Parent => Ok("parent"),
+        RelationshipField::Children => Ok("children"),
+        _ => Err(invalid(format!("Task '{reference}' in another repo can only be in {CROSS_REPO_FIELD_NAMES}"))),
+    };
+    let field = field_name(request.kind)?;
+    let from = match (request.operation, request.from_kind) {
+        (RelationshipOperation::ChangeKind, Some(from)) if from == request.kind => return Err(invalid("change_kind requires a different kind")),
+        (RelationshipOperation::ChangeKind, Some(from)) => Some(field_name(from)?),
+        (RelationshipOperation::ChangeKind, None) => return Err(invalid("change_kind requires from_kind")),
+        (_, Some(_)) => return Err(invalid("from_kind is only valid for change_kind")),
+        (_, None) => None,
+    };
+    if request.expected_current.is_some() && field != "parent" {
+        return Err(invalid("expected_current is only valid for parent, children, or duplicate_of"));
+    }
+    if request.operation != RelationshipOperation::Remove {
+        crate::services::external_tasks::resolve(&storage.root_path, reference)
+            .map_err(|reason| invalid(format!("Cross-repo task '{reference}' is unresolved: {reason}")))?;
+    }
+    let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
+    with_cache(&cache, |cache| {
+        let external = external_locks(storage, cache)?;
+        let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
+        let inventory = external.load(storage)?;
+        let source = inventory.active_local(&storage.root_path, &request.source)?;
+        let mut tasks = BTreeMap::new();
+        let same = |raw: &String| crate::services::external_tasks::canonical(raw).as_deref() == Some(reference);
+        if field == "parent" && request.operation != RelationshipOperation::Remove {
+            let current = inventory.active_task(&source)?.relationships.parent.filter(|current| !same(current));
+            if let Some(current) = current {
+                let local = crate::services::external_tasks::canonical(&current).is_none();
+                let current_key = crate::services::external_tasks::canonical(&current).unwrap_or_else(|| inventory.key(&current));
+                let expected =
+                    request.expected_current.as_deref().map(|raw| crate::services::external_tasks::canonical(raw).unwrap_or_else(|| inventory.key(raw)));
+                match expected {
+                    None => return Err(invalid("Scalar relationship replacement requires expected_current")),
+                    Some(expected) if expected != current_key => return Err(invalid("Expected current relationship is stale or conflicting")),
+                    Some(_) => {}
+                }
+                // A parent in this repo also loses the child from its
+                // `children`, as when one local parent replaces another.
+                if local {
+                    apply_edge(&inventory, &storage.root_path, &mut tasks, &field_edge(source.clone(), current_key, RelationshipField::Parent), None)?;
+                }
+            }
+        }
+        let task = edited_task(&mut tasks, &inventory, &source)?;
+        if let Some(from) = from
+            && !cross_repo_remove(&mut task.relationships, from, &same)
+        {
+            return Err(invalid("The relationship to change no longer exists"));
+        }
+        if request.operation == RelationshipOperation::Remove {
+            cross_repo_remove(&mut task.relationships, field, &same);
+        } else if field == "parent" {
+            task.relationships.parent = Some(reference.to_string());
+        } else {
+            let list = cross_repo_values(&mut task.relationships, field);
+            if !list.iter().any(same) {
+                list.push(reference.to_string());
+            }
+        }
+        let changed_tasks = stage_tasks(&mut txn, storage, &inventory, tasks)?;
+        let changed = !changed_tasks.is_empty();
+        let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
+        let revision = external.scan(storage)?.inventory.revision;
+        drop(locks);
+        drop(external);
+        emit_counterparts(storage, &changed_tasks);
+        Ok(RelationshipMutationResponse { changed, changed_tasks, revision })
+    })
+}
+
+fn cross_repo_values<'a>(rel: &'a mut TaskRelationships, field: &str) -> &'a mut Vec<String> {
+    match field {
+        "depends_on" => &mut rel.depends_on,
+        "children" => &mut rel.children,
+        _ => &mut rel.related,
+    }
+}
+
+/// Drop the cross-repo reference `same` matches from `field`; whether it was there.
+fn cross_repo_remove(rel: &mut TaskRelationships, field: &str, same: &dyn Fn(&String) -> bool) -> bool {
+    if field == "parent" {
+        let found = rel.parent.as_ref().is_some_and(same);
+        if found {
+            rel.parent = None;
+        }
+        return found;
+    }
+    let list = cross_repo_values(rel, field);
+    let before = list.len();
+    list.retain(|raw| !same(raw));
+    list.len() != before
+}
+
+pub(super) fn stage_tasks(txn: &mut MultiFileTransaction, storage: &Storage, inventory: &Inventory, tasks: BTreeMap<String, Task>) -> LoTaRResult<Vec<String>> {
+    txn.ensure_no_unexpected_projects()?;
+    let mut changed = Vec::new();
+    for (id, mut task) in tasks {
+        let record = inventory.unique(&id).ok_or_else(|| invalid(format!("Ambiguous task '{id}'")))?;
+        let previous = record.task.as_ref().ok_or_else(|| invalid(format!("Relationship task '{id}' is unreadable")))?;
+        let relationships_changed = previous.relationships != task.relationships;
+        if !relationships_changed && previous.history == task.history {
+            continue;
+        }
+        let parsed = TaskId::parse(&id).map_err(|e| invalid(format!("Invalid relationship task '{id}': {e}")))?;
+        txn.ensure_covers(std::slice::from_ref(&parsed.project))?;
+        // Reciprocal links write both tasks; an archived one stays read-only.
+        crate::storage::operations::ensure_writable(&record.root.join(&parsed.project), &record.path, &id)?;
+        if relationships_changed {
+            task.modified = time::now_rfc3339();
+            if let Some(change) = crate::services::relationship_history::change(&previous.relationships, &task.relationships) {
+                task.history.push(TaskChangeLogEntry {
+                    extra: Default::default(),
+                    at: task.modified.clone(),
+                    actor: crate::utils::identity::resolve_current_user_for_project(Some(&storage.root_path), Some(&parsed.project)),
+                    changes: vec![change],
+                });
+            }
+        }
+        let relative = record.path.strip_prefix(canonical_root(&storage.root_path)).map_err(|_| invalid("Cross-root relationship staging refused"))?;
+        txn.stage(&storage.root_path.join(relative), serde_yaml_ng::to_string(&task)?)?;
+        changed.push(id);
+    }
+    Ok(changed)
+}
+
+/// Counterparts are API events only: reciprocal maintenance must not recurse
+/// through automation (and events must never be sent before commit).
+pub(crate) fn emit_counterparts(storage: &Storage, ids: &[String]) {
+    if ids.is_empty() {
+        return;
+    }
+    let Ok(inventory) = Inventory::load(storage) else {
+        return;
+    };
+    let sprint_lookup = crate::services::task_service::TaskService::load_sprint_lookup(storage);
+    for id in ids {
+        if let Some(record) = inventory.unique(id)
+            && let Some(mut task) = record.task.as_deref().cloned()
+            && let Ok(TaskId { project, .. }) = TaskId::parse(id)
+        {
+            let config = crate::services::task_service::TaskService::resolve_config_for_project(&record.root, &project);
+            crate::services::task_service::TaskService::ensure_task_defaults(&mut task, &config, false);
+            let dto = crate::services::task_service::TaskService::to_dto(id, task, Some(&sprint_lookup), &config, Timestamp::now());
+            let actor = crate::utils::identity::resolve_current_user_for_project(Some(&storage.root_path), Some(&project));
+            crate::api_events::emit_task_updated(&dto, actor.as_deref());
+        }
+    }
+}
+
+pub fn mutate(storage: &Storage, request: &RelationshipMutationRequest) -> LoTaRResult<RelationshipMutationResponse> {
+    let cross_repo =
+        crate::services::external_tasks::canonical(&request.target).or_else(|| crate::services::external_tasks::qualify(&storage.root_path, &request.target));
+    if let Some(reference) = cross_repo {
+        return mutate_cross_repo(storage, request, &reference);
+    }
+    let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
+    with_cache(&cache, |cache| {
+        let external = external_locks(storage, cache)?;
+        let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
+        let inventory = external.load(storage)?;
+        let source = if request.operation == RelationshipOperation::Remove {
+            inventory.key(&request.source)
+        } else {
+            inventory.active_local(&storage.root_path, &request.source)?
+        };
+        let target = if request.operation == RelationshipOperation::Remove {
+            inventory.key(&request.target)
+        } else {
+            inventory.active_local(&storage.root_path, &request.target)?
+        };
+        let request_source = source.clone();
+        let e = field_edge(source.clone(), target.clone(), request.kind);
+        let before: BTreeSet<_> = inventory.assertions().keys().cloned().collect();
+        let mut after = before.clone();
+        let mut removals = Vec::new();
+        if request.operation == RelationshipOperation::ChangeKind {
+            let from = request.from_kind.ok_or_else(|| invalid("change_kind requires from_kind"))?;
+            if from == request.kind {
+                return Err(invalid("change_kind requires a different kind"));
+            }
+            let old = field_edge(source, target, from);
+            if !after.remove(&old) {
+                return Err(invalid("The relationship to change no longer exists"));
+            }
+            removals.push(old);
+        } else if request.from_kind.is_some() {
+            return Err(invalid("from_kind is only valid for change_kind"));
+        }
+        if request.operation == RelationshipOperation::Remove {
+            after.remove(&e);
+            removals.push(e.clone());
+        } else {
+            // The graph leaves out a parent in another repo (DEV-1063), so
+            // it would be overwritten unseen: it is removed first instead.
+            if e.2 == RelationshipKind::Hierarchy
+                && let Some(external) = inventory
+                    .unique(&e.1)
+                    .and_then(|record| record.task.as_ref())
+                    .and_then(|task| task.relationships.parent.as_deref())
+                    .and_then(crate::services::external_tasks::canonical)
+            {
+                return Err(invalid(format!("{} has the parent {external} in another repo; remove it first", e.1)));
+            }
+            if matches!(e.2, RelationshipKind::Hierarchy | RelationshipKind::Duplicate) {
+                let current: Vec<_> = after
+                    .iter()
+                    .filter(|other| other.2 == e.2 && if e.2 == RelationshipKind::Hierarchy { other.1 == e.1 } else { other.0 == e.0 })
+                    .cloned()
+                    .collect();
+                let expected = request.expected_current.as_deref().map(|p| inventory.key(p));
+                let current_target = current.first().map(|old| if e.2 == RelationshipKind::Hierarchy { old.0.clone() } else { old.1.clone() });
+                if current.len() > 1 || (expected.is_some() && expected != current_target) {
+                    return Err(invalid("Expected current relationship is stale or conflicting"));
+                }
+                if current.first().is_some_and(|old| *old != e) {
+                    if expected.is_none() {
+                        return Err(invalid("Scalar relationship replacement requires expected_current"));
+                    }
+                    for old in current {
+                        after.remove(&old);
+                        removals.push(old);
+                    }
+                }
+            } else if request.expected_current.is_some() {
+                return Err(invalid("expected_current is only valid for parent, children, or duplicate_of"));
+            }
+            after.insert(e.clone());
+        }
+        validate_additions(&inventory, &storage.root_path, &before, &after)?;
+        let mut tasks = BTreeMap::new();
+        for old in removals {
+            apply_edge(&inventory, &storage.root_path, &mut tasks, &old, None)?;
+        }
+        if request.operation != RelationshipOperation::Remove && !before.contains(&e) {
+            apply_edge(&inventory, &storage.root_path, &mut tasks, &e, Some(request_source.as_str()))?;
+        }
+        let changed_tasks = stage_tasks(&mut txn, storage, &inventory, tasks)?;
+        let changed = !changed_tasks.is_empty();
+        let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
+        let revision = external.scan(storage)?.inventory.revision;
+        drop(locks);
+        drop(external);
+        emit_counterparts(storage, &changed_tasks);
+        Ok(RelationshipMutationResponse { changed, changed_tasks, revision })
+    })
+}

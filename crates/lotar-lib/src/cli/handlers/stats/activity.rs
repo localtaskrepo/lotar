@@ -23,14 +23,14 @@ pub(crate) fn run(
     let tasks_rel = git.tasks_rel();
 
     let gb = match group_by {
-        "author" => crate::services::audit_service::GroupBy::Author,
-        "day" => crate::services::audit_service::GroupBy::Day,
-        "week" => crate::services::audit_service::GroupBy::Week,
-        "project" => crate::services::audit_service::GroupBy::Project,
-        _ => crate::services::audit_service::GroupBy::Day,
+        "author" => crate::services::git_history::GroupBy::Author,
+        "day" => crate::services::git_history::GroupBy::Day,
+        "week" => crate::services::git_history::GroupBy::Week,
+        "project" => crate::services::git_history::GroupBy::Project,
+        _ => crate::services::git_history::GroupBy::Day,
     };
 
-    let items = crate::services::audit_service::AuditService::list_activity(repo_root, &tasks_rel, since_dt, until_dt, gb, scope_project.as_deref())?;
+    let items = crate::services::git_history::GitHistory::list_activity(repo_root, &tasks_rel, since_dt, until_dt, gb, scope_project.as_deref())?;
     let limited: Vec<_> = items.into_iter().take(limit).collect();
 
     super::common::emit_items(

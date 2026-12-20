@@ -9,7 +9,7 @@ use crate::common;
 use common::TestFixtures;
 use common::cli::{Run, lotar_in};
 use common::git::{git, init_repo};
-use lotar::services::audit_service::AuditService;
+use lotar::services::git_history::GitHistory;
 
 fn lotar(dir: &std::path::Path) -> assert_cmd::Command {
     let mut cmd = lotar_in(dir);
@@ -43,7 +43,7 @@ fn feed_reports_every_task_of_a_bulk_commit() {
 
     let since = Timestamp::now() - time::days(1);
     let until = Timestamp::now() + time::days(1);
-    let feed = AuditService::list_activity_feed(root, std::path::Path::new(".tasks"), since, until, None, 200).unwrap();
+    let feed = GitHistory::list_activity_feed(root, std::path::Path::new(".tasks"), since, until, None, 200).unwrap();
 
     let bulk: Vec<_> = feed.iter().filter(|i| i.message == "bulk status").collect();
     assert_eq!(bulk.len(), 12, "{feed:#?}");

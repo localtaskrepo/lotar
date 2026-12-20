@@ -11,7 +11,7 @@
 - `crates/lotar-lib/src/mcp/server/registry.rs` – the single tool registry governing all dispatch: resolves direct methods and `tools/call` names (control-plane names never resolve), validates arguments against advertised schemas (fail-closed on unenforceable schemas), and converts recoverable domain failures into `isError` tool results. A test enforces registry parity with the 60 `tools/list` entries.
 - `crates/lotar-lib/src/mcp/server/schema.rs` – the fail-closed schema validator (required, types, nullability, enum, oneOf, nested arrays/maps, numeric bounds); any keyword outside the enforced set rejects the schema rather than running unvalidated.
 - `crates/lotar-lib/src/mcp/server/watchers.rs` – best-effort kernel file watcher plus a 2-second polling fallback; diffs enum hints and emits `notifications/tools/list_changed` whenever `.tasks/**` updates change enum hint categories (projects, statuses, priorities, types, members, tags, custom fields).
-- `crates/lotar-lib/src/mcp/server/tools.rs` – tool definition/schema builder that feeds `tools/list`, `schema_discover`, and the registry's argument validation.
+- `crates/lotar-lib/src/mcp/server/tools/` – tool definition/schema builder, one file per domain like `handlers/`, that feeds `tools/list`, `schema_discover`, and the registry's argument validation.
 - `crates/lotar-lib/src/mcp/server/hints.rs` – gathers the current enum hints from the resolved workspace configuration.
 - `crates/lotar-lib/src/mcp/server/handlers/*` – business logic layers that call into `services::*` and emit pretty-printed payloads for MCP hosts.
 

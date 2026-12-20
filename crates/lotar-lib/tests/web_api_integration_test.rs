@@ -987,14 +987,14 @@ fn sse_headers_do_not_allow_cross_origin() {
 
 #[test]
 fn commit_diff_rejects_option_style_commit() {
-    use lotar::services::audit_service::AuditService;
+    use lotar::services::git_history::GitHistory;
     use std::path::Path;
 
     let evil_file = std::env::temp_dir().join(format!("lotar-git-pwn-{}", std::process::id()));
     let _ = std::fs::remove_file(&evil_file);
     let commit_arg = format!("--output={}", evil_file.display());
 
-    let result = AuditService::show_file_diff(Path::new("."), &commit_arg, Path::new(".tasks/DEV/1.yml"));
+    let result = GitHistory::show_file_diff(Path::new("."), &commit_arg, Path::new(".tasks/DEV/1.yml"));
     match result {
         Ok(diff) => panic!("option-style commit must not succeed: {diff}"),
         Err(message) => assert!(message.contains("Invalid commit reference"), "expected explicit rejection, got: {message}"),
@@ -1025,14 +1025,14 @@ fn url_encode(value: &str) -> String {
 }
 
 #[test]
-fn audit_service_rejects_unsafe_git_revs() {
-    use lotar::services::audit_service::AuditService;
-    assert!(AuditService::ensure_safe_git_rev("abc123").is_ok());
-    assert!(AuditService::ensure_safe_git_rev("HEAD~1").is_ok());
-    assert!(AuditService::ensure_safe_git_rev("--output=/tmp/x").is_err());
-    assert!(AuditService::ensure_safe_git_rev("-c core.pager=cat").is_err());
-    assert!(AuditService::ensure_safe_git_rev("").is_err());
-    assert!(AuditService::ensure_safe_git_rev("main\nNUL").is_err());
+fn git_history_rejects_unsafe_git_revs() {
+    use lotar::services::git_history::GitHistory;
+    assert!(GitHistory::ensure_safe_git_rev("abc123").is_ok());
+    assert!(GitHistory::ensure_safe_git_rev("HEAD~1").is_ok());
+    assert!(GitHistory::ensure_safe_git_rev("--output=/tmp/x").is_err());
+    assert!(GitHistory::ensure_safe_git_rev("-c core.pager=cat").is_err());
+    assert!(GitHistory::ensure_safe_git_rev("").is_err());
+    assert!(GitHistory::ensure_safe_git_rev("main\nNUL").is_err());
 }
 
 #[test]

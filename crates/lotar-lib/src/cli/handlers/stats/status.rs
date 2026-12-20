@@ -223,15 +223,15 @@ fn status_durations(
     since_dt: Timestamp,
     until_dt: Timestamp,
 ) -> Result<Option<std::collections::BTreeMap<String, i64>>, String> {
-    use crate::services::audit_service::AuditService;
+    use crate::services::git_history::GitHistory;
 
     // A moved task's history includes its time under earlier IDs (DEV-183).
-    let commits = AuditService::list_commits_for_task(repo_root, tasks_root, file_rel)?;
+    let commits = GitHistory::list_commits_for_task(repo_root, tasks_root, file_rel)?;
     // Unparseable snapshots are kept as `None` so they still advance time.
     let mut snaps: Vec<StatusSnapshot> = commits
         .iter()
         .filter(|c| c.date <= until_dt)
-        .filter_map(|c| AuditService::show_file_at(repo_root, &c.commit, &c.path).ok().map(|content| (c.date, parse_status_from_yaml(&content))))
+        .filter_map(|c| GitHistory::show_file_at(repo_root, &c.commit, &c.path).ok().map(|content| (c.date, parse_status_from_yaml(&content))))
         .collect();
     if snaps.is_empty() {
         return Ok(None);

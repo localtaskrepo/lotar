@@ -1,7 +1,7 @@
 //! DEV-56 review regression: concurrent attachment uploads of identical
 //! content must be coordinated so a request that fails and rolls its blob
 //! back can never break a concurrent request that deduped the same blob.
-//! Included from `routes/tasks.rs` via `#[path]` so `#[cfg(test)]`-only
+//! Included from `routes/tasks/attachments.rs` via `#[path]` so `#[cfg(test)]`-only
 //! fault hooks stay unreachable from production code paths.
 
 use super::*;

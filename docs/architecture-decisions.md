@@ -40,7 +40,7 @@ LoTaR follows a clean, modular architecture built around Rust's type safety and 
 - Custom error types with proper propagation
 - Automatic project context detection
 
-**Web Server (`web_server.rs`, `api_server.rs`)**
+**Web Server (`web_server/`, `api_server.rs`)**
 - Embedded Vue frontend built via Vite into `target/web`
 - REST API with JSON endpoints
 - Static file serving with proper MIME types
@@ -218,7 +218,7 @@ End dates prefer `plan.ends_at`; otherwise the planner adds `plan.length` to the
 - Security boundaries enforced at storage layer
 - Atomic file operations where possible
 - Proper error handling for failures
-**Web Server (`web_server.rs`, `api_server.rs`)**
+**Web Server (`web_server/`, `api_server.rs`)**
 - Embedded Vue frontend built (Vite) into the binary (`target/web`)
 - Server-Sent Events (SSE) for realtime updates on `/api/events` and list streaming on `/api/tasks/stream`
 Tasks support arbitrary custom fields via `custom_fields` HashMap:
