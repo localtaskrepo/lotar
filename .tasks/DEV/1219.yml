@@ -1,12 +1,14 @@
 title: 'Refactor 16: integration test helpers copied into dozens of files move to tests/common'
-status: Reviewing
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-08T10:27:22.821972+00:00
-modified: 2026-12-20T08:01:50.373456+00:00
+modified: 2026-12-20T08:05:38.075596+00:00
 relationships:
+  blocks:
+  - DEV-1504
   related:
   - DEV-1174
   - DEV-1173
@@ -15,6 +17,7 @@ relationships:
   - DEV-1191
   - DEV-1216
   - DEV-1480
+  - DEV-1504
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:41.021608+00:00
@@ -95,6 +98,18 @@ comments:
       reason: the merge runs them
     next: Review, then merge; DEV-1216 has a one-line import conflict in dev292_performance_test.rs
   job: job-20261220T074654.401Z-303
+- date: 2026-12-20T08:05:28.199571+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `d9a63c4c8` on `agent/DEV-1219` (114 files, tests only), based on `ead3c63c5`; main's one newer commit `1f771810f` doesn't touch tests.
+    - `common/cli.rs`, `common/git.rs`, `common/mcp.rs`, `write_minimal_config` and `process_runs` match "Done when". `grep -cE '^fn (run|run_ok|…|mcp_call)\('` is 0 in every file.
+    - Env check: I compared each file's removed `.env`/`env_remove` calls with what replaced them. No variable was dropped: they moved into `silent_in`, `queue_lotar` or the old `cargo_bin_silent`, or into `common::git` (`GIT_DIR`, `GIT_WORK_TREE`). `dev604` keeps its own `GIT_CONFIG_GLOBAL` through `git_with`, and `dev183` keeps its identity and hooks path through `init_repo` plus a config line. Assertions are unchanged.
+    - `cargo nextest run -p lotar-lib --test integration` on the 112 changed modules: 862 passed, 0 failed.
+    - `npm run lint`: passed. `worktree.ts create`: ok.
+    - Minor, filed as [DEV-1504](https://lotar.pyxzl.net/task/DEV-1504), which depends on DEV-1219: some copies under other names remain. These are the `mcp`/`call` copies of the MCP helpers in `dev1185`, `dev236`, `dev280` and `dev393`, the git copies `git_at` (`agent_safety_test.rs:17`) and `init_git_repository`, the struct-method `run`/`run_ok` wrappers in `cli_noop_mutations_test.rs:45` and `cli_single_field_automation_test.rs:107`, and `Harness::run` in `dev503`.
+  job: job-20261220T080141.451Z-308
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A906c40a01f31ca5e2813163356be3087cdd41e81626c68125d3337781cc64667
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A347a9d7198268a4082c136926a5b927cdf9a77be02191f78aebb639d45c843ba
@@ -233,4 +248,32 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A347a9d7198268a4082c136926a5b927cdf9a77be02191f78aebb639d45c843ba
+- at: 2026-12-20T08:05:16.241976+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1504"]}'
+- at: 2026-12-20T08:05:21.084063+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1504"]}'
+- at: 2026-12-20T08:05:37.858184+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-20T08:05:38.075596+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
 fix_provider: claude

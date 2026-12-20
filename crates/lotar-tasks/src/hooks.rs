@@ -1,11 +1,17 @@
-//! The task services' calls into automation and agent jobs (DEV-634).
+//! The task services' calls into the layers above them (DEV-634).
 //!
-//! Those live in crates/lotar-agent, above this crate, which installs its
-//! [`TaskHooks`] once at startup (`lotar_agent::install_hooks`, called by the
-//! `lotar` binary and by the test setups). Until then every hook but one
-//! does nothing: tasks save, but no automation runs and no job is
-//! consulted. Answering a question whose option sets fields fails instead,
-//! so the answer isn't recorded without its changes.
+//! Automation and whatever works on tickets (crates/lotar-agent) live above
+//! this crate and install their [`TaskHooks`] once at startup
+//! (`lotar_agent::install_hooks`, called by the `lotar` binary and by the
+//! test setups). Until then every hook but one does nothing: tasks save, but
+//! no automation runs and no ticket has a work lease. Answering a question
+//! whose option sets fields fails instead, so the answer isn't recorded
+//! without its changes.
+//!
+//! A ticket's *work lease* (DEV-1209) is held by whoever works on it now:
+//! while it is held, a status or assignee change from anyone but the holder
+//! is held back for it ([`TaskHooks::hold_changes`]) and applied when it lets
+//! go. Other fields stay editable.
 
 use crate::api_types::{JobOutcome, TaskDTO, TaskUpdate};
 use crate::config::types::ResolvedConfig;
@@ -101,21 +107,31 @@ pub trait TaskHooks: Sync {
     /// A ticket was archived, deleted, moved, ..., or its sprint or release
     /// started, closed or shipped: fire `on.<event>` (DEV-1038).
     fn task_event(&self, storage: &mut Storage, event: TaskEvent, task: &TaskDTO, previous: Option<&TaskDTO>, vars: &[(&str, String)]);
-    /// A task changed; when it closed, drop the job it held back for its
-    /// prerequisites and fire `on.unblocked` for its dependents.
+    /// A task changed; when it closed, release what waited for it as a
+    /// prerequisite and fire `on.unblocked` for its dependents.
     fn dependents_unblocked(&self, storage: &mut Storage, previous: &TaskDTO, task: &TaskDTO);
-    /// The ticket's status changed: remove its job worktree once it is done.
+    /// The ticket's status changed: tidy up what lives outside the task
+    /// for its new status.
     fn status_changed(&self, tasks_dir: &Path, ticket_id: &str);
-    /// Hold a status or assignee change back for the running job; `None`
-    /// when no job runs any more, so the caller applies it directly.
-    fn defer_job_outcome(&self, tasks_dir: &Path, outcome: &JobOutcome) -> std::io::Result<Option<JobOutcome>>;
-    /// The agent job running or queued for the ticket, in any process.
-    fn running_job_id(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String>;
-    /// The T3 Code thread a running `t3` job works in (DEV-1356).
-    fn job_thread(&self, tasks_dir: &Path, job_id: &str) -> Option<String>;
-    /// Whether a job of this process runs on the ticket or one waits for it
-    /// in the queue (moving it would split the work).
-    fn agent_work_pending(&self, tasks_dir: &Path, ticket_id: &str) -> bool;
+    /// The ticket moved from `from` to `to` (its file is already written):
+    /// carry along what is kept under its ID outside the task file. Fires
+    /// also while [`TaskEventsPaused`] holds.
+    fn ticket_moved(&self, tasks_dir: &Path, from: &str, to: &str, source: &ResolvedConfig, target: &ResolvedConfig);
+    /// Who holds the ticket's work lease now, in any process.
+    fn work_lease(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String>;
+    /// Whether this caller acts for `holder` on the ticket, so its status
+    /// and assignee changes apply directly.
+    fn caller_holds_lease(&self, holder: &str, ticket_id: &str) -> bool;
+    /// Hold status and assignee changes back for the lease holder (the
+    /// changes recorded so far); `None` when it no longer holds the lease,
+    /// so the caller applies them directly.
+    fn hold_changes(&self, tasks_dir: &Path, changes: &JobOutcome) -> std::io::Result<Option<JobOutcome>>;
+    /// The lease holder a comment the caller writes on the ticket comes
+    /// from, recorded on the comment (DEV-1356).
+    fn comment_lease(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String>;
+    /// What works on the ticket or waits to, said for an error ("an agent
+    /// job running or queued"): moving it now would split that work.
+    fn work_pending(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String>;
     /// The update an answered option's `set:` makes, as an automation
     /// `set:` would (DEV-488).
     fn option_set_patch(&self, storage: &Storage, task: &TaskDTO, config: &ResolvedConfig, set: &OptionSet) -> LoTaRResult<TaskUpdate>;
@@ -138,17 +154,21 @@ impl TaskHooks for NoHooks {
     fn task_event(&self, _: &mut Storage, _: TaskEvent, _: &TaskDTO, _: Option<&TaskDTO>, _: &[(&str, String)]) {}
     fn dependents_unblocked(&self, _: &mut Storage, _: &TaskDTO, _: &TaskDTO) {}
     fn status_changed(&self, _: &Path, _: &str) {}
-    fn defer_job_outcome(&self, _: &Path, _: &JobOutcome) -> std::io::Result<Option<JobOutcome>> {
+    fn ticket_moved(&self, _: &Path, _: &str, _: &str, _: &ResolvedConfig, _: &ResolvedConfig) {}
+    fn work_lease(&self, _: &Path, _: &str) -> Option<String> {
+        None
+    }
+    fn caller_holds_lease(&self, _: &str, _: &str) -> bool {
+        false
+    }
+    fn hold_changes(&self, _: &Path, _: &JobOutcome) -> std::io::Result<Option<JobOutcome>> {
         Ok(None)
     }
-    fn running_job_id(&self, _: &Path, _: &str) -> Option<String> {
+    fn comment_lease(&self, _: &Path, _: &str) -> Option<String> {
         None
     }
-    fn job_thread(&self, _: &Path, _: &str) -> Option<String> {
+    fn work_pending(&self, _: &Path, _: &str) -> Option<String> {
         None
-    }
-    fn agent_work_pending(&self, _: &Path, _: &str) -> bool {
-        false
     }
     fn option_set_patch(&self, _: &Storage, _: &TaskDTO, _: &ResolvedConfig, _: &OptionSet) -> LoTaRResult<TaskUpdate> {
         Err(LoTaRError::ValidationError("an answer that sets fields needs automation (lotar_agent::install_hooks)".to_string()))

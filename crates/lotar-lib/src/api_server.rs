@@ -5,7 +5,7 @@ use std::collections::HashMap;
 pub const CALLER_HEADER: &str = "x-lotar-actor";
 
 /// The request header that carries one of the sender's agent-job variables
-/// ([`crate::utils::identity::JOB_VARS`]), so the instance knows a write is
+/// ([`crate::job_env::JOB_VARS`]), so the instance knows a write is
 /// part of a job's lifecycle (DEV-1030): `LOTAR_AGENT_JOB_ID` travels as
 /// `x-lotar-agent-job-id`.
 pub fn job_header(var: &str) -> String {
@@ -96,11 +96,9 @@ impl ApiServer {
         let _caller = crate::utils::identity::act_as_caller(req.headers.get(CALLER_HEADER).map(String::as_str));
         // A forwarded write is part of its sender's job, if any, not of this
         // process's: the job variables come from the request only.
-        let job: HashMap<String, String> = crate::utils::identity::JOB_VARS
-            .iter()
-            .filter_map(|var| req.headers.get(&job_header(var)).map(|value| ((*var).to_string(), value.clone())))
-            .collect();
-        let _job = (req.headers.contains_key(CALLER_HEADER) || !job.is_empty()).then(|| crate::utils::identity::act_in_caller_job(job));
+        let job: HashMap<String, String> =
+            crate::job_env::JOB_VARS.iter().filter_map(|var| req.headers.get(&job_header(var)).map(|value| ((*var).to_string(), value.clone()))).collect();
+        let _job = (req.headers.contains_key(CALLER_HEADER) || !job.is_empty()).then(|| crate::job_env::act_in_caller_job(job));
         // The sender inferred status, type and tags from its own branch and
         // folder; the instance's checkout says nothing about them (DEV-1171).
         let _inference = req.headers.contains_key(CALLER_HEADER).then(crate::utils::task_intel::InferencePaused::new);

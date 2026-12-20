@@ -103,42 +103,6 @@ pub fn act_as_caller(actor: Option<&str>) -> CallerGuard {
     CallerGuard { previous }
 }
 
-/// The variables an agent job's processes carry (DEV-320, DEV-525, DEV-531):
-/// its id, its ticket and, in an automation `run` command, the event; a `t3`
-/// job's agent only its T3 Code thread (DEV-1356).
-pub const JOB_VARS: [&str; 4] = ["LOTAR_AGENT_JOB_ID", "LOTAR_TICKET_ID", "LOTAR_AUTOMATION_EVENT", "T3CODE_THREAD_ID"];
-
-thread_local! {
-    static CALLER_JOB: RefCell<Option<HashMap<String, String>>> = const { RefCell::new(None) };
-}
-
-/// While alive, this thread reads the agent-job variables of the process
-/// that sent the request, not its own: a write the CLI or MCP sends to the
-/// running instance stays part of its job's lifecycle (DEV-1030).
-pub struct CallerJobGuard {
-    previous: Option<HashMap<String, String>>,
-}
-
-impl Drop for CallerJobGuard {
-    fn drop(&mut self) {
-        let previous = self.previous.take();
-        CALLER_JOB.with(|job| job.replace(previous));
-    }
-}
-
-/// Read [`JOB_VARS`] from `vars` on this thread until the guard drops; a
-/// variable `vars` leaves out is unset.
-pub fn act_in_caller_job(vars: HashMap<String, String>) -> CallerJobGuard {
-    CallerJobGuard { previous: CALLER_JOB.with(|job| job.replace(Some(vars))) }
-}
-
-/// One of [`JOB_VARS`], trimmed and not empty: the caller's while
-/// [`act_in_caller_job`] holds, else this process's environment.
-pub fn job_var(name: &str) -> Option<String> {
-    let value = CALLER_JOB.with(|job| job.borrow().as_ref().map(|vars| vars.get(name).cloned())).unwrap_or_else(|| std::env::var(name).ok());
-    value.map(|value| value.trim().to_string()).filter(|value| !value.is_empty())
-}
-
 /// Explain identity using the same effective project and cache as ordinary resolution.
 pub fn resolve_current_user_explain_for_project(tasks_root: Option<&Path>, project: Option<&str>) -> Option<IdentityDetection> {
     if let Some(user) = CALLER.with(|caller| caller.borrow().clone()) {
@@ -203,22 +167,6 @@ mod tests {
             }
         }
         assert_eq!(super::resolve_current_user(Some(&tasks)), detected);
-    }
-
-    #[test]
-    fn a_caller_job_replaces_the_process_job_until_its_guard_drops() {
-        let outside = super::job_var("LOTAR_AGENT_JOB_ID");
-        {
-            let _job = super::act_in_caller_job(std::collections::HashMap::from([("LOTAR_AGENT_JOB_ID".to_string(), " job-1 ".to_string())]));
-            assert_eq!(super::job_var("LOTAR_AGENT_JOB_ID").as_deref(), Some("job-1"));
-            assert_eq!(super::job_var("LOTAR_TICKET_ID"), None, "a variable the caller left out is unset");
-            {
-                let _none = super::act_in_caller_job(std::collections::HashMap::new());
-                assert_eq!(super::job_var("LOTAR_AGENT_JOB_ID"), None);
-            }
-            assert_eq!(super::job_var("LOTAR_AGENT_JOB_ID").as_deref(), Some("job-1"));
-        }
-        assert_eq!(super::job_var("LOTAR_AGENT_JOB_ID"), outside);
     }
 
     #[test]

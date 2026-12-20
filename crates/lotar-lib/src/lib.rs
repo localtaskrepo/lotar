@@ -19,7 +19,7 @@ pub use lotar_core::{VERSION, api_events, api_types, config, env, errors, output
 // Automation and agent jobs are crates/lotar-agent, the task services below
 // them crates/lotar-tasks (DEV-634). The task services reach automation
 // through hooks, which every entry point installs with `install_hooks()`.
-pub use lotar_agent::{automation, hooks, install_hooks};
+pub use lotar_agent::{automation, hooks, install_hooks, job_env};
 
 pub mod api_server;
 pub mod cli;

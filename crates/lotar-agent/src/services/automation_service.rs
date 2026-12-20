@@ -2148,7 +2148,7 @@ fn build_automation_env(task: &TaskDTO, config: &ResolvedConfig, tasks_dir: &Pat
     // id, also when the instance runs it for a forwarded write, whose own
     // environment has none (DEV-1172).
     if context.job.is_none()
-        && let Some(job_id) = crate::utils::identity::job_var("LOTAR_AGENT_JOB_ID")
+        && let Some(job_id) = crate::job_env::job_var("LOTAR_AGENT_JOB_ID")
     {
         env.insert("LOTAR_AGENT_JOB_ID".to_string(), job_id);
     }
@@ -4038,7 +4038,7 @@ fn tell_agent(
     let running = crate::services::agent_active_jobs::for_ticket(&tasks_dir, &task.id);
     drop(watch);
     if let Some(job) = running {
-        if crate::utils::identity::job_var("LOTAR_AGENT_JOB_ID").is_some_and(|own| own == job.job_id) {
+        if crate::job_env::job_var("LOTAR_AGENT_JOB_ID").is_some_and(|own| own == job.job_id) {
             return Ok(None);
         }
         let watch = step(&task.id, &format!("its running job {} to take the message", job.job_id));

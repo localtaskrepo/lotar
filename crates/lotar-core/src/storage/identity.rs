@@ -277,6 +277,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn padded_aliases_match_their_canonical_ticket() {
+        assert!(aliases_match("TP-1", "TP-1"));
+        assert!(aliases_match("TP-001", "TP-1"));
+        assert!(aliases_match("TP-1", "TP-001"));
+        assert!(aliases_match("ABC-OPS-012", "ABC-OPS-12"));
+    }
+
+    #[test]
+    fn different_tickets_and_malformed_values_never_match() {
+        assert!(!aliases_match("TP-1", "TP-2"));
+        assert!(!aliases_match("TP-1", "DEV-1"));
+        assert!(!aliases_match("abc", "TP-1"));
+        assert!(!aliases_match("", "TP-1"));
+        assert!(!aliases_match("TP-+1", "TP-1"));
+        assert!(!aliases_match("TP-1-extra", "TP-1"));
+    }
+
+    #[test]
     fn parse_simple_uppercase_id() {
         let id = TaskId::parse("TP-1").unwrap();
         assert_eq!(id.project, "TP");

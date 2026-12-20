@@ -285,6 +285,47 @@ struct BeforeLocks<'a> {
     update_check: Option<&'a dyn crate::hooks::UpdateCheck>,
 }
 
+/// An update's enum and custom-field values, checked against the task's
+/// project config and canonicalized before anything changes.
+struct ParsedFields {
+    status: Option<TaskStatus>,
+    priority: Option<Priority>,
+    task_type: Option<TaskType>,
+    custom_fields: Option<crate::types::CustomFields>,
+}
+
+impl ParsedFields {
+    fn parse(patch: &TaskUpdate, config: &ResolvedConfig, existing: &Task) -> LoTaRResult<Self> {
+        Ok(Self {
+            status: patch.status.as_deref().map(|raw| validation::parse_status(raw, config)).transpose()?,
+            priority: patch.priority.as_deref().map(|raw| validation::parse_priority(raw, config)).transpose()?,
+            task_type: patch.task_type.as_deref().map(|raw| validation::parse_task_type(raw, config)).transpose()?,
+            custom_fields: patch
+                .custom_fields
+                .as_ref()
+                .map(|fields| validation::resolve_custom_fields(fields, config, Some(&existing.custom_fields)))
+                .transpose()?,
+        })
+    }
+}
+
+/// [`TaskService::apply_fields`]' result.
+struct AppliedFields {
+    task: Task,
+    changes: Vec<TaskChange>,
+    explicit_reporter: bool,
+    /// A caller that sets the assignee in the same patch decides it.
+    explicit_assignee: bool,
+    explicit_tags: bool,
+}
+
+/// Record a field's change in the history, unless it stays the same.
+fn record_change(changes: &mut Vec<TaskChange>, field: &str, old: Option<String>, new: Option<String>) {
+    if old != new {
+        changes.push(TaskChange { field: field.to_string(), old, new });
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct TaskUpdateContext {
     /// Answer to validate and publish with its option fields in the same transaction.
@@ -293,11 +334,12 @@ pub struct TaskUpdateContext {
     /// `modified`, as task responses show it, equals this (an optimistic
     /// precondition, DEV-301).
     pub expected_modified: Option<String>,
-    pub allow_agent_automation: bool,
-    /// Internal bypass used by automation/job lifecycle handlers so they can
-    /// mutate assignee/status while a job is active. Without it such
-    /// changes are recorded as the job's outcome (DEV-320).
-    pub bypass_active_job_lock: bool,
+    /// Run automation on the saved task.
+    pub run_automation: bool,
+    /// Apply status and assignee changes also while someone holds the
+    /// ticket's work lease (automation's own updates). Without it they are
+    /// held for the holder (DEV-320).
+    pub bypass_work_lease: bool,
     /// External callers must respect review ownership checks.
     pub enforce_review_owner: bool,
     /// Internal automation updates can emit API task events for live UI refresh.
@@ -309,8 +351,8 @@ impl TaskUpdateContext {
         Self {
             question_answer: None,
             expected_modified: None,
-            allow_agent_automation: false,
-            bypass_active_job_lock: true,
+            run_automation: false,
+            bypass_work_lease: true,
             enforce_review_owner: false,
             emit_api_event: true,
         }
@@ -322,8 +364,8 @@ impl Default for TaskUpdateContext {
         Self {
             question_answer: None,
             expected_modified: None,
-            allow_agent_automation: true,
-            bypass_active_job_lock: false,
+            run_automation: true,
+            bypass_work_lease: false,
             enforce_review_owner: true,
             emit_api_event: false,
         }
@@ -340,8 +382,8 @@ impl Default for TaskUpdateContext {
 pub struct TaskUpdateReceipt {
     pub dto: TaskDTO,
     pub changed: bool,
-    /// Status/assignee changes recorded for the end of the ticket's running
-    /// agent job instead of applied (DEV-320).
+    /// Status/assignee changes held for the ticket's work lease holder
+    /// instead of applied (DEV-320).
     pub deferred: Option<crate::api_types::JobOutcome>,
 }
 
@@ -980,7 +1022,7 @@ impl TaskService {
         let identity_project = parsed.project.clone();
         let actor_override = context.actor_override;
         // Outside the task lock: finding a T3 job's thread reads its records.
-        let posting = if actor_override.is_some() { None } else { posting_job(&root_path, &canonical) };
+        let posting = if actor_override.is_some() { None } else { crate::hooks::get().comment_lease(&root_path, &canonical) };
         let skip_repeat = context.skip_repeat;
         let mut repeated = None;
         let outcome = storage.mutate_task(&canonical, |task| {
@@ -1060,7 +1102,7 @@ impl TaskService {
         let canonical_guard = canonical.clone();
         let identity_project = parsed.project.clone();
         // Outside the task lock, as for a new comment (DEV-1356).
-        let editing = posting_job(&root_path, &canonical);
+        let editing = crate::hooks::get().comment_lease(&root_path, &canonical);
         let outcome = storage.mutate_task(&canonical, move |task| {
             // Lifecycle guard (DEV-92): tombstones are read-only.
             Self::ensure_not_deleted(task, &canonical_guard)?;
@@ -1246,7 +1288,7 @@ impl TaskService {
     ) -> LoTaRResult<TaskUpdateReceipt> {
         let mut held = TaskUpdate { status: patch.status.clone(), assignee: patch.assignee.clone(), ..TaskUpdate::default() };
         let answering = context.question_answer.is_some();
-        let retry_context = TaskUpdateContext { question_answer: None, expected_modified: None, bypass_active_job_lock: true, ..context.clone() };
+        let retry_context = TaskUpdateContext { question_answer: None, expected_modified: None, bypass_work_lease: true, ..context.clone() };
         let mut deferred = None;
         // Tasks parsed and other repos' tickets resolved before the locks;
         // the update tries again when they changed meanwhile (DEV-815).
@@ -1285,7 +1327,7 @@ impl TaskService {
                     storage,
                     id,
                     patch.clone(),
-                    context.clone(),
+                    &context,
                     relationship_delta.as_ref(),
                     deferred,
                     BeforeLocks { cache, update_check: check },
@@ -1303,7 +1345,7 @@ impl TaskService {
                 held.status.clone_from(&outcome.status);
                 held.assignee.clone_from(&outcome.assignee);
             }
-            match crate::hooks::get().defer_job_outcome(&storage.root_path, &outcome)? {
+            match crate::hooks::get().hold_changes(&storage.root_path, &outcome)? {
                 Some(recorded) => receipt.deferred = Some(recorded).filter(|recorded| !recorded.is_empty()),
                 None => {
                     let applied = Self::update_composed(
@@ -1324,13 +1366,13 @@ impl TaskService {
         storage: &mut Storage,
         id: &str,
         mut patch: TaskUpdate,
-        context: TaskUpdateContext,
+        context: &TaskUpdateContext,
         relationship_delta: Option<F>,
         deferred: &mut Option<crate::api_types::JobOutcome>,
         before_locks: BeforeLocks<'_>,
     ) -> LoTaRResult<TaskUpdateReceipt> {
         let BeforeLocks { cache, update_check } = before_locks;
-        let expected_modified = context.expected_modified;
+        let expected_modified = context.expected_modified.as_deref();
         let (id, _) = Self::follow_moves(storage, id, None)?;
         let id = id.as_str();
         // Derive the project prefix from the canonical ID parse (final numeric
@@ -1370,10 +1412,10 @@ impl TaskService {
         if changes_relationships && let Ok(location) = &location {
             cache.preload_task(&location.file);
         }
-        // Looked up before the locks: the job registry can be busy for
-        // seconds (worktree cleanup holds it through git), and waiting for
-        // it under the locks turns other writers away (DEV-643).
-        let running_job = Self::running_job_id(storage.root_path.as_path(), &canonical);
+        // Looked up before the locks: the holder's records can be busy for
+        // seconds (worktree cleanup holds the job registry through git), and
+        // waiting for them under the locks turns other writers away (DEV-643).
+        let lease = crate::hooks::get().work_lease(storage.root_path.as_path(), &canonical);
         let relationship_context = if changes_relationships { Some(crate::services::relationships::external_locks(storage, cache)?) } else { None };
         let mut txn = if changes_relationships {
             MultiFileTransaction::begin_all(&storage.root_path, std::slice::from_ref(&derived))?
@@ -1386,7 +1428,7 @@ impl TaskService {
         Self::ensure_not_deleted(&existing, id)?;
         // Optimistic precondition (DEV-301), checked under the transaction's
         // locks so no write can slip in between the check and this update.
-        if let Some(expected) = expected_modified.as_deref()
+        if let Some(expected) = expected_modified
             && !same_modified(&Self::shown_modified(&existing), expected)
         {
             return Err(LoTaRError::Conflict(format!(
@@ -1413,251 +1455,29 @@ impl TaskService {
             None
         };
 
-        // Shared project-aware enum validation: raw patch strings are checked
-        // against this task's project configuration and canonicalized before
-        // any mutation is applied.
-        let mut parsed_status = match patch.status.as_deref() {
-            Some(raw) => Some(validation::parse_status(raw, &config)?),
-            None => None,
-        };
-        let parsed_priority = match patch.priority.as_deref() {
-            Some(raw) => Some(validation::parse_priority(raw, &config)?),
-            None => None,
-        };
-        let parsed_task_type = match patch.task_type.as_deref() {
-            Some(raw) => Some(validation::parse_task_type(raw, &config)?),
-            None => None,
-        };
-        let resolved_custom_fields = match patch.custom_fields.as_ref() {
-            Some(cf) => Some(validation::resolve_custom_fields(cf, &config, Some(&existing.custom_fields))?),
-            None => None,
-        };
+        let mut parsed = ParsedFields::parse(&patch, &config, &existing)?;
 
         if context.enforce_review_owner {
-            Self::enforce_review_owner_transition(storage, &derived, id, &existing, parsed_status.as_ref(), patch.assignee.as_deref(), &config)?;
+            Self::enforce_review_owner_transition(storage, &derived, id, &existing, parsed.status.as_ref(), patch.assignee.as_deref(), &config)?;
         }
 
-        // A running agent job owns the ticket's status and assignee
-        // (DEV-320): a change from anyone but its lifecycle (automation, run
-        // actions carrying the job's id) is held back and recorded as the
-        // job's outcome, applied when the job ends. Other fields stay
-        // editable so people can still talk to the agent.
-        if let Some(job_id) = running_job.filter(|job_id| !context.bypass_active_job_lock && !Self::is_job_lifecycle(job_id, &canonical)) {
-            let mut outcome = crate::api_types::JobOutcome { job_id, ..Default::default() };
-            if let Some(next) = patch.assignee.take() {
-                let trimmed = next.trim();
-                let next_value = if trimmed.is_empty() { None } else { resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(&derived)) };
-                // Assignment-aware identity (DEV-102): a registered agent
-                // directive ("@copilot") and the bare human spelling
-                // ("copilot") are DIFFERENT assignees.
-                // Setting the current assignee back drops a recorded one
-                // (DEV-340); clearing always records a cleared assignee.
-                let is_agent = |name: &str| config.is_agent(name);
-                let same = match (&existing.assignee, &next_value) {
-                    (Some(a), Some(b)) => {
-                        crate::utils::member::member_for_assignment_comparison(a, is_agent)
-                            == crate::utils::member::member_for_assignment_comparison(b, is_agent)
-                    }
-                    _ => false,
-                };
-                if same {
-                    outcome.cleared.push(crate::api_types::JobOutcomeField::Assignee);
-                } else {
-                    outcome.assignee = Some(next_value.unwrap_or_default());
-                }
-            }
-            if let Some(next_status) = parsed_status.take() {
-                patch.status = None;
-                if existing.status == next_status {
-                    outcome.cleared.push(crate::api_types::JobOutcomeField::Status);
-                } else {
-                    outcome.status = Some(next_status.to_string());
-                }
-            }
-            if !outcome.is_empty() {
-                *deferred = Some(outcome);
-            }
+        // Whoever holds the ticket's work lease owns its status and assignee
+        // (DEV-320): a change from anyone else is held back for the holder
+        // and applied when it lets go. Other fields stay editable so people
+        // can still talk to whoever works on it.
+        if let Some(holder) = lease.filter(|holder| !context.bypass_work_lease && !crate::hooks::get().caller_holds_lease(holder, &canonical)) {
+            *deferred = Self::hold_for_lease(storage, &derived, &existing, &config, holder, &mut patch, &mut parsed.status);
         }
-        let explicit_reporter = patch.reporter.is_some();
-        // A caller that sets the assignee in the same patch decides it; the
-        // status auto-assign must not record a phantom intermediate
-        // assignment first (DEV-287).
-        let explicit_assignee = patch.assignee.is_some();
-        let mut t = existing.clone();
-        if let Some(comment) = answer_comment {
-            t.comments.push(comment);
-        }
-        let mut changes: Vec<TaskChange> = Vec::new();
-        let mut record_change = |field: &str, old: Option<String>, new: Option<String>| {
-            if old != new {
-                changes.push(TaskChange { field: field.to_string(), old, new });
-            }
-        };
-
-        if let Some(v) = patch.title {
-            if v.trim().is_empty() {
-                return Err(LoTaRError::ValidationError("Title cannot be empty.".to_string()));
-            }
-            let previous = t.title.clone();
-            if previous != v {
-                record_change("title", Some(previous), Some(v.clone()));
-                t.title = v;
-            }
-        }
-        if let Some(v) = parsed_status {
-            let old_status = t.status.clone();
-            let new_status = v;
-            if old_status != new_status {
-                record_change("status", Some(old_status.to_string()), Some(new_status.to_string()));
-            }
-            t.status = new_status.clone();
-            let auto = config.auto_assign_on_status;
-            // DEV-102: only a genuine EFFECTIVE status transition
-            // auto-assigns. A legacy absent status compares as its
-            // DTO-projection default and spelling-only differences
-            // (todo vs Todo) are not transitions, so a no-op status
-            // patch cannot gain an assignee as a side effect.
-            let effective_old_status =
-                if old_status.is_empty() { config.effective_default_status().unwrap_or_else(|| old_status.clone()) } else { old_status.clone() };
-            let effective_transition = !crate::types::enum_token_eq(effective_old_status.as_str(), new_status.as_str());
-            let is_first_change = effective_transition && t.assignee.is_none();
-            if auto
-                && is_first_change
-                && !explicit_assignee
-                && let Some(me) = resolve_current_user_for_project(Some(&storage.root_path), Some(&derived))
-            {
-                let previous_assignee = t.assignee.clone();
-                if previous_assignee.as_deref() != Some(me.as_str()) {
-                    record_change("assignee", previous_assignee, Some(me.clone()));
-                }
-                t.assignee = Some(me);
-            }
-        }
-        if let Some(v) = parsed_priority {
-            let previous = t.priority.clone();
-            if previous != v {
-                record_change("priority", Some(previous.to_string()), Some(v.to_string()));
-                t.priority = v;
-            }
-        }
-        if let Some(v) = parsed_task_type {
-            let previous = t.task_type.clone();
-            if previous != v {
-                record_change("task_type", Some(previous.to_string()), Some(v.to_string()));
-                t.task_type = v;
-            }
-        }
-        if let Some(v) = patch.reporter {
-            let trimmed = v.trim();
-            let new_value = if trimmed.is_empty() {
-                None
-            } else {
-                resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(&derived))
-                    .map(|resolved| crate::utils::member::normalize_member_value(&resolved, |name| config.is_agent(name)))
-            };
-            let previous = t.reporter.clone();
-            if previous != new_value {
-                record_change("reporter", previous, new_value.clone());
-                t.reporter = new_value;
-            }
-        }
-        if let Some(v) = patch.assignee {
-            let trimmed = v.trim();
-            let new_value = if trimmed.is_empty() {
-                None
-            } else {
-                resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(&derived))
-                    .map(|resolved| crate::utils::member::normalize_member_value(&resolved, |name| config.is_agent(name)))
-            };
-            let previous = t.assignee.clone();
-            if previous != new_value {
-                record_change("assignee", previous, new_value.clone());
-                t.assignee = new_value;
-            }
-        }
-        if let Some(v) = patch.due_date {
-            let trimmed = v.trim();
-            let new_value = if trimmed.is_empty() { None } else { Some(v.clone()) };
-            let previous = t.due_date.clone();
-            if previous != new_value {
-                record_change("due_date", previous, new_value.clone());
-                t.due_date = new_value;
-            }
-        }
-        if let Some(v) = patch.effort {
-            let parsed = if v.is_empty() {
-                None // empty string means "clear effort"
-            } else {
-                match crate::utils::effort::parse_effort(&v) {
-                    Ok(parsed) => Some(parsed.canonical),
-                    Err(_) => Some(v),
-                }
-            };
-            let previous = t.effort.clone();
-            if previous != parsed {
-                record_change("effort", previous, parsed.clone());
-                t.effort = parsed;
-            }
-        }
-        if let Some(v) = patch.description {
-            let new_value = if v.is_empty() { None } else { Some(v.clone()) };
-            let previous = t.description.clone();
-            if previous != new_value {
-                let change = super::history_compaction::description_change(previous.as_deref(), new_value.as_deref());
-                record_change(&change.field, change.old, change.new);
-                t.description = new_value;
-            }
-        }
-        if let Some(v) = patch.acceptance_criteria {
-            let new_criteria: Vec<String> = v.into_iter().map(|item| item.trim().to_string()).filter(|item| !item.is_empty()).collect();
-            let previous = t.acceptance_criteria.clone();
-            if previous != new_criteria {
-                record_change("acceptance_criteria", Some(previous.join("\n")), Some(new_criteria.join("\n")));
-                t.acceptance_criteria = new_criteria;
-            }
-        }
-        let explicit_tags = patch.tags.is_some();
-        if let Some(v) = patch.tags {
-            let new_tags = normalize_tags(v);
-            let previous = t.tags.clone();
-            if previous != new_tags {
-                record_change("tags", Some(previous.join(", ")), Some(new_tags.join(", ")));
-                t.tags = new_tags;
-            }
-        }
-        if let Some(v) = patch.relationships
-            && t.relationships != v
-        {
-            if let Some(change) = super::relationship_history::change(&t.relationships, &v) {
-                record_change(&change.field, change.old, change.new);
-            }
-            t.relationships = v;
-        }
-        if let Some(v) = resolved_custom_fields
-            && t.custom_fields != v
-        {
-            let old_yaml = serde_yaml_ng::to_string(&t.custom_fields).ok();
-            let new_yaml = serde_yaml_ng::to_string(&v).ok();
-            record_change("custom_fields", old_yaml, new_yaml.clone());
-            t.custom_fields = v;
-        }
-
-        if let Some(ids) = patch.releases.clone() {
-            let new_releases = Self::normalize_sprint_ids(&ids);
-            if new_releases != t.releases {
-                crate::services::release_service::ReleaseService::ensure_exist(&storage.root_path, &new_releases)?;
-                let format = |ids: &[u32]| (!ids.is_empty()).then(|| ids.iter().map(|id| format!("#{id}")).collect::<Vec<_>>().join(", "));
-                record_change("releases", format(&t.releases), format(&new_releases));
-                t.releases = new_releases;
-            }
-        }
+        let sprints = patch.sprints.take();
+        let AppliedFields { task: mut t, mut changes, explicit_reporter, explicit_assignee, explicit_tags } =
+            Self::apply_fields(storage, &derived, &config, &existing, patch, parsed, answer_comment)?;
 
         // Sprint members' moves come from the cache, looked up before the
         // locks: no move stub is read under them (DEV-815).
         let root = storage.root_path.clone();
         let current = |raw: &str| cache.current_id(&root, raw);
         let mut sprint_change: Option<(Vec<SprintRecord>, BTreeSet<u32>)> = None;
-        if let Some(sprint_ids) = patch.sprints.clone() {
+        if let Some(sprint_ids) = sprints {
             let desired_set: BTreeSet<u32> = Self::normalize_sprint_ids(&sprint_ids).into_iter().collect();
             let records = SprintService::list(storage)?;
             let current_set: BTreeSet<u32> = records
@@ -1674,7 +1494,7 @@ impl TaskService {
             if current_set != desired_set {
                 let old_display = Self::format_sprint_change(&current_set);
                 let new_display = Self::format_sprint_change(&desired_set);
-                record_change("sprints", old_display, new_display);
+                record_change(&mut changes, "sprints", old_display, new_display);
                 sprint_change = Some((records, desired_set));
             }
         }
@@ -1788,35 +1608,278 @@ impl TaskService {
             Self::invalidate_config_caches(storage.root_path.as_path());
         }
 
-        let linked = Self::link_mentions(storage, &canonical, t.description.as_deref(), existing.description.as_deref());
+        let dto = Self::after_update(storage, context, &canonical, &derived, (existing, t), &config, fields_changed);
+        Ok(TaskUpdateReceipt { dto, changed: true, deferred: None })
+    }
+
+    /// The status and assignee changes the update makes, held back for
+    /// `holder`, the ticket's lease holder (DEV-320), and taken out of the
+    /// update. Setting the current assignee or status back drops a held
+    /// one (DEV-340). `None` when the update changes neither.
+    fn hold_for_lease(
+        storage: &Storage,
+        derived: &str,
+        existing: &Task,
+        config: &ResolvedConfig,
+        holder: String,
+        patch: &mut TaskUpdate,
+        status: &mut Option<TaskStatus>,
+    ) -> Option<crate::api_types::JobOutcome> {
+        let mut outcome = crate::api_types::JobOutcome { job_id: holder, ..Default::default() };
+        if let Some(next) = patch.assignee.take() {
+            let trimmed = next.trim();
+            let next_value = if trimmed.is_empty() { None } else { resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(derived)) };
+            // Assignment-aware identity (DEV-102): a registered agent
+            // directive ("@copilot") and the bare human spelling
+            // ("copilot") are DIFFERENT assignees.
+            // Setting the current assignee back drops a recorded one
+            // (DEV-340); clearing always records a cleared assignee.
+            let is_agent = |name: &str| config.is_agent(name);
+            let same = match (&existing.assignee, &next_value) {
+                (Some(a), Some(b)) => {
+                    crate::utils::member::member_for_assignment_comparison(a, is_agent) == crate::utils::member::member_for_assignment_comparison(b, is_agent)
+                }
+                _ => false,
+            };
+            if same {
+                outcome.cleared.push(crate::api_types::JobOutcomeField::Assignee);
+            } else {
+                outcome.assignee = Some(next_value.unwrap_or_default());
+            }
+        }
+        if let Some(next_status) = status.take() {
+            patch.status = None;
+            if existing.status == next_status {
+                outcome.cleared.push(crate::api_types::JobOutcomeField::Status);
+            } else {
+                outcome.status = Some(next_status.to_string());
+            }
+        }
+        (!outcome.is_empty()).then_some(outcome)
+    }
+
+    /// `patch` applied to a copy of `existing` (with `answer_comment` added),
+    /// and the history changes it makes; its sprints apart.
+    fn apply_fields(
+        storage: &Storage,
+        derived: &str,
+        config: &ResolvedConfig,
+        existing: &Task,
+        patch: TaskUpdate,
+        parsed: ParsedFields,
+        answer_comment: Option<crate::types::TaskComment>,
+    ) -> LoTaRResult<AppliedFields> {
+        let explicit_reporter = patch.reporter.is_some();
+        // A caller that sets the assignee in the same patch decides it; the
+        // status auto-assign must not record a phantom intermediate
+        // assignment first (DEV-287).
+        let explicit_assignee = patch.assignee.is_some();
+        let mut t = existing.clone();
+        if let Some(comment) = answer_comment {
+            t.comments.push(comment);
+        }
+        let mut changes: Vec<TaskChange> = Vec::new();
+
+        if let Some(v) = patch.title {
+            if v.trim().is_empty() {
+                return Err(LoTaRError::ValidationError("Title cannot be empty.".to_string()));
+            }
+            let previous = t.title.clone();
+            if previous != v {
+                record_change(&mut changes, "title", Some(previous), Some(v.clone()));
+                t.title = v;
+            }
+        }
+        if let Some(v) = parsed.status {
+            let old_status = t.status.clone();
+            let new_status = v;
+            if old_status != new_status {
+                record_change(&mut changes, "status", Some(old_status.to_string()), Some(new_status.to_string()));
+            }
+            t.status = new_status.clone();
+            let auto = config.auto_assign_on_status;
+            // DEV-102: only a genuine EFFECTIVE status transition
+            // auto-assigns. A legacy absent status compares as its
+            // DTO-projection default and spelling-only differences
+            // (todo vs Todo) are not transitions, so a no-op status
+            // patch cannot gain an assignee as a side effect.
+            let effective_old_status =
+                if old_status.is_empty() { config.effective_default_status().unwrap_or_else(|| old_status.clone()) } else { old_status.clone() };
+            let effective_transition = !crate::types::enum_token_eq(effective_old_status.as_str(), new_status.as_str());
+            let is_first_change = effective_transition && t.assignee.is_none();
+            if auto
+                && is_first_change
+                && !explicit_assignee
+                && let Some(me) = resolve_current_user_for_project(Some(&storage.root_path), Some(derived))
+            {
+                let previous_assignee = t.assignee.clone();
+                if previous_assignee.as_deref() != Some(me.as_str()) {
+                    record_change(&mut changes, "assignee", previous_assignee, Some(me.clone()));
+                }
+                t.assignee = Some(me);
+            }
+        }
+        if let Some(v) = parsed.priority {
+            let previous = t.priority.clone();
+            if previous != v {
+                record_change(&mut changes, "priority", Some(previous.to_string()), Some(v.to_string()));
+                t.priority = v;
+            }
+        }
+        if let Some(v) = parsed.task_type {
+            let previous = t.task_type.clone();
+            if previous != v {
+                record_change(&mut changes, "task_type", Some(previous.to_string()), Some(v.to_string()));
+                t.task_type = v;
+            }
+        }
+        if let Some(v) = patch.reporter {
+            let trimmed = v.trim();
+            let new_value = if trimmed.is_empty() {
+                None
+            } else {
+                resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(derived))
+                    .map(|resolved| crate::utils::member::normalize_member_value(&resolved, |name| config.is_agent(name)))
+            };
+            let previous = t.reporter.clone();
+            if previous != new_value {
+                record_change(&mut changes, "reporter", previous, new_value.clone());
+                t.reporter = new_value;
+            }
+        }
+        if let Some(v) = patch.assignee {
+            let trimmed = v.trim();
+            let new_value = if trimmed.is_empty() {
+                None
+            } else {
+                resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(derived))
+                    .map(|resolved| crate::utils::member::normalize_member_value(&resolved, |name| config.is_agent(name)))
+            };
+            let previous = t.assignee.clone();
+            if previous != new_value {
+                record_change(&mut changes, "assignee", previous, new_value.clone());
+                t.assignee = new_value;
+            }
+        }
+        if let Some(v) = patch.due_date {
+            let trimmed = v.trim();
+            let new_value = if trimmed.is_empty() { None } else { Some(v.clone()) };
+            let previous = t.due_date.clone();
+            if previous != new_value {
+                record_change(&mut changes, "due_date", previous, new_value.clone());
+                t.due_date = new_value;
+            }
+        }
+        if let Some(v) = patch.effort {
+            let parsed = if v.is_empty() {
+                None // empty string means "clear effort"
+            } else {
+                match crate::utils::effort::parse_effort(&v) {
+                    Ok(parsed) => Some(parsed.canonical),
+                    Err(_) => Some(v),
+                }
+            };
+            let previous = t.effort.clone();
+            if previous != parsed {
+                record_change(&mut changes, "effort", previous, parsed.clone());
+                t.effort = parsed;
+            }
+        }
+        if let Some(v) = patch.description {
+            let new_value = if v.is_empty() { None } else { Some(v.clone()) };
+            let previous = t.description.clone();
+            if previous != new_value {
+                let change = super::history_compaction::description_change(previous.as_deref(), new_value.as_deref());
+                record_change(&mut changes, &change.field, change.old, change.new);
+                t.description = new_value;
+            }
+        }
+        if let Some(v) = patch.acceptance_criteria {
+            let new_criteria: Vec<String> = v.into_iter().map(|item| item.trim().to_string()).filter(|item| !item.is_empty()).collect();
+            let previous = t.acceptance_criteria.clone();
+            if previous != new_criteria {
+                record_change(&mut changes, "acceptance_criteria", Some(previous.join("\n")), Some(new_criteria.join("\n")));
+                t.acceptance_criteria = new_criteria;
+            }
+        }
+        let explicit_tags = patch.tags.is_some();
+        if let Some(v) = patch.tags {
+            let new_tags = normalize_tags(v);
+            let previous = t.tags.clone();
+            if previous != new_tags {
+                record_change(&mut changes, "tags", Some(previous.join(", ")), Some(new_tags.join(", ")));
+                t.tags = new_tags;
+            }
+        }
+        if let Some(v) = patch.relationships
+            && t.relationships != v
+        {
+            if let Some(change) = super::relationship_history::change(&t.relationships, &v) {
+                record_change(&mut changes, &change.field, change.old, change.new);
+            }
+            t.relationships = v;
+        }
+        if let Some(v) = parsed.custom_fields
+            && t.custom_fields != v
+        {
+            let old_yaml = serde_yaml_ng::to_string(&t.custom_fields).ok();
+            let new_yaml = serde_yaml_ng::to_string(&v).ok();
+            record_change(&mut changes, "custom_fields", old_yaml, new_yaml.clone());
+            t.custom_fields = v;
+        }
+
+        if let Some(ids) = patch.releases {
+            let new_releases = Self::normalize_sprint_ids(&ids);
+            if new_releases != t.releases {
+                crate::services::release_service::ReleaseService::ensure_exist(&storage.root_path, &new_releases)?;
+                let format = |ids: &[u32]| (!ids.is_empty()).then(|| ids.iter().map(|id| format!("#{id}")).collect::<Vec<_>>().join(", "));
+                record_change(&mut changes, "releases", format(&t.releases), format(&new_releases));
+                t.releases = new_releases;
+            }
+        }
+        Ok(AppliedFields { task: t, changes, explicit_reporter, explicit_assignee, explicit_tags })
+    }
+
+    /// After a committed update: link the mentions, emit the API event, run
+    /// automation and the hooks (DEV-385, DEV-1061); the updated DTO.
+    fn after_update(
+        storage: &mut Storage,
+        context: &TaskUpdateContext,
+        canonical: &str,
+        derived: &str,
+        (existing, t): (Task, Task),
+        config: &ResolvedConfig,
+        fields_changed: bool,
+    ) -> TaskDTO {
+        let linked = Self::link_mentions(storage, canonical, t.description.as_deref(), existing.description.as_deref());
         let sprint_lookup = Self::load_sprint_lookup(storage);
         let now = Timestamp::now();
-        let previous_dto = Self::to_dto(&canonical, existing, Some(&sprint_lookup), &config, now);
-        let mut dto = Self::to_dto(&canonical, t, Some(&sprint_lookup), &config, now);
+        let previous_dto = Self::to_dto(canonical, existing, Some(&sprint_lookup), config, now);
+        let mut dto = Self::to_dto(canonical, t, Some(&sprint_lookup), config, now);
         if linked {
-            dto = Self::get(storage, &canonical, Some(&derived)).unwrap_or(dto);
+            dto = Self::get(storage, canonical, Some(derived)).unwrap_or(dto);
         } else {
             crate::services::epic::attach_progress(storage, [&mut dto]);
         }
 
         if context.emit_api_event {
-            let actor = resolve_current_user_for_project(Some(storage.root_path.as_path()), Some(&derived));
+            let actor = resolve_current_user_for_project(Some(storage.root_path.as_path()), Some(derived));
             crate::api_events::emit_task_updated(&dto, actor.as_deref());
         }
 
-        if context.allow_agent_automation && (context.question_answer.is_none() || fields_changed) {
-            crate::hooks::get().task_saved(storage, Some(&previous_dto), &dto, &config);
+        if context.run_automation && (context.question_answer.is_none() || fields_changed) {
+            crate::hooks::get().task_saved(storage, Some(&previous_dto), &dto, config);
         }
 
         if previous_dto.status != dto.status {
-            crate::hooks::get().status_changed(storage.root_path.as_path(), &canonical);
+            crate::hooks::get().status_changed(storage.root_path.as_path(), canonical);
         }
         // Every close, automation's own included, can unblock dependents (DEV-385).
         crate::hooks::get().dependents_unblocked(storage, &previous_dto, &dto);
         // The last child to finish closes its Epic (DEV-1061).
         crate::services::epic::close_finished_parents(storage, &previous_dto, &dto);
 
-        Ok(TaskUpdateReceipt { dto, changed: true, deferred: None })
+        dto
     }
 
     /// DEV-102 effective-equality between the projected existing state and
@@ -1913,28 +1976,6 @@ impl TaskService {
     fn criteria_effectively_equal(a: &[String], b: &[String]) -> bool {
         let norm = |values: &[String]| -> Vec<String> { values.iter().map(|item| item.trim().to_string()).filter(|item| !item.is_empty()).collect() };
         norm(a) == norm(b)
-    }
-
-    /// The agent job running (or queued) for the ticket: in this process,
-    /// or in another one for the same tasks directory (DEV-279).
-    fn running_job_id(tasks_root: &Path, id: &str) -> Option<String> {
-        crate::hooks::get().running_job_id(tasks_root, id)
-    }
-
-    /// Whether this process, or the CLI or MCP process whose write the
-    /// instance handles (DEV-1030), is part of the job's lifecycle: an
-    /// automation `run` command started for that job carries its id and
-    /// ticket in `LOTAR_AGENT_JOB_ID` and `LOTAR_TICKET_ID`, and its event in
-    /// `LOTAR_AUTOMATION_EVENT`. The job's agent carries the first two but
-    /// no event (DEV-531), and T3 threads none, so their changes become the
-    /// job's outcome.
-    pub fn is_job_lifecycle(job_id: &str, id: &str) -> bool {
-        let env = crate::utils::identity::job_var;
-        // Canonical alias comparison: padded aliases of the ticket match;
-        // unparseable values never do.
-        env("LOTAR_AUTOMATION_EVENT").is_some()
-            && env("LOTAR_AGENT_JOB_ID").is_some_and(|env_job| env_job == job_id)
-            && env("LOTAR_TICKET_ID").is_some_and(|ticket| ticket_alias_matches(&ticket, id))
     }
 
     fn enforce_review_owner_transition(
@@ -2920,58 +2961,9 @@ fn entry_matches_task(current: &dyn Fn(&str) -> String, entry_id: &str, task_id:
     }
 }
 
-/// The job whose agent posts a comment on `ticket` (DEV-1356): the agent of
-/// a harnessmux or command job carries `LOTAR_AGENT_JOB_ID` and
-/// `LOTAR_TICKET_ID` with an empty `LOTAR_AUTOMATION_EVENT`; a `t3` job's
-/// agent carries only its T3 Code thread (`T3CODE_THREAD_ID`), which names
-/// the ticket's running job when that job runs in the thread. A rule's `run`
-/// command (an event) and other processes post no job's comment.
-fn posting_job(tasks_root: &Path, ticket: &str) -> Option<String> {
-    let env = crate::utils::identity::job_var;
-    if env("LOTAR_AUTOMATION_EVENT").is_some() {
-        return None;
-    }
-    if let Some(job) = env("LOTAR_AGENT_JOB_ID") {
-        return env("LOTAR_TICKET_ID").is_some_and(|id| ticket_alias_matches(&id, ticket)).then_some(job);
-    }
-    let thread = env("T3CODE_THREAD_ID")?;
-    let hooks = crate::hooks::get();
-    let job = hooks.running_job_id(tasks_root, ticket)?;
-    (hooks.job_thread(tasks_root, &job).as_deref() == Some(thread.as_str())).then_some(job)
-}
-
-/// Canonical alias equality for ticket identifiers (TP-1 == TP-001);
-/// unparseable values match nothing (fail closed).
-fn ticket_alias_matches(a: &str, b: &str) -> bool {
-    crate::storage::identity::aliases_match(a, b)
-}
-
 fn matches_review_state(status: &TaskStatus) -> bool {
     let value = status.as_str();
     value.eq_ignore_ascii_case("NeedsReview") || value.eq_ignore_ascii_case("Review")
-}
-
-#[cfg(test)]
-mod ticket_alias_tests {
-    use super::ticket_alias_matches;
-
-    #[test]
-    fn padded_aliases_match_their_canonical_ticket() {
-        assert!(ticket_alias_matches("TP-1", "TP-1"));
-        assert!(ticket_alias_matches("TP-001", "TP-1"));
-        assert!(ticket_alias_matches("TP-1", "TP-001"));
-        assert!(ticket_alias_matches("ABC-OPS-012", "ABC-OPS-12"));
-    }
-
-    #[test]
-    fn different_tickets_and_malformed_values_never_match() {
-        assert!(!ticket_alias_matches("TP-1", "TP-2"));
-        assert!(!ticket_alias_matches("TP-1", "DEV-1"));
-        assert!(!ticket_alias_matches("abc", "TP-1"));
-        assert!(!ticket_alias_matches("", "TP-1"));
-        assert!(!ticket_alias_matches("TP-+1", "TP-1"));
-        assert!(!ticket_alias_matches("TP-1-extra", "TP-1"));
-    }
 }
 
 #[cfg(test)]

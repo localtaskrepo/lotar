@@ -5,7 +5,9 @@ use crate::api_types::{JobOutcome, TaskDTO, TaskUpdate};
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::hooks::{TaskEvent, TaskHooks};
+use crate::job_env;
 use crate::services::agent_active_jobs;
+use crate::services::agent_context_service::AgentContextService;
 use crate::services::agent_job_service::{AgentJobService, cleanup_done_ticket_worktree, running_jobs_in_memory};
 use crate::services::agent_queue_service::AgentQueueService;
 use crate::services::automation_service::{AutomationEvent, AutomationService, option_set_patch};
@@ -67,20 +69,33 @@ impl TaskHooks for AgentHooks {
         cleanup_done_ticket_worktree(tasks_dir, ticket_id);
     }
 
-    fn defer_job_outcome(&self, tasks_dir: &Path, outcome: &JobOutcome) -> std::io::Result<Option<JobOutcome>> {
-        agent_active_jobs::record_outcome(tasks_dir, outcome)
+    fn ticket_moved(&self, tasks_dir: &Path, from: &str, to: &str, source: &ResolvedConfig, target: &ResolvedConfig) {
+        AgentContextService::carry_on_move(tasks_dir, from, to, source, target);
     }
 
-    fn running_job_id(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String> {
-        AgentJobService::active_job_id(ticket_id).or_else(|| agent_active_jobs::for_ticket_elsewhere(tasks_dir, ticket_id).map(|job| job.job_id))
+    /// The agent job running or queued for the ticket holds its lease
+    /// (DEV-320): in this process, or another for the same tasks folder.
+    fn work_lease(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String> {
+        running_job_id(tasks_dir, ticket_id)
     }
 
-    fn job_thread(&self, tasks_dir: &Path, job_id: &str) -> Option<String> {
-        AgentJobService::job_thread(tasks_dir, job_id)
+    fn caller_holds_lease(&self, holder: &str, ticket_id: &str) -> bool {
+        job_env::is_job_lifecycle(holder, ticket_id)
     }
 
-    fn agent_work_pending(&self, tasks_dir: &Path, ticket_id: &str) -> bool {
-        AgentJobService::has_active_job(ticket_id)
+    /// Recorded as the job's outcome, applied when it ends.
+    fn hold_changes(&self, tasks_dir: &Path, changes: &JobOutcome) -> std::io::Result<Option<JobOutcome>> {
+        agent_active_jobs::record_outcome(tasks_dir, changes)
+    }
+
+    fn comment_lease(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String> {
+        job_env::posting_job(tasks_dir, ticket_id, || running_job_id(tasks_dir, ticket_id))
+    }
+
+    /// A job of this process on the ticket, or one waiting for it in the
+    /// queue.
+    fn work_pending(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String> {
+        let pending = AgentJobService::has_active_job(ticket_id)
             || AgentQueueService::list_pending(tasks_dir)
                 .unwrap_or_default()
                 .iter()
@@ -88,7 +103,8 @@ impl TaskHooks for AgentHooks {
             || AgentQueueService::list_parked(tasks_dir)
                 .unwrap_or_default()
                 .iter()
-                .any(|item| crate::storage::identity::aliases_match(&item.entry.ticket_id, ticket_id))
+                .any(|item| crate::storage::identity::aliases_match(&item.entry.ticket_id, ticket_id));
+        pending.then(|| "an agent job running or queued".to_string())
     }
 
     fn option_set_patch(&self, storage: &Storage, task: &TaskDTO, config: &ResolvedConfig, set: &OptionSet) -> LoTaRResult<TaskUpdate> {
@@ -98,6 +114,10 @@ impl TaskHooks for AgentHooks {
     fn agent_job_states(&self, tasks_dir: &Path) -> Vec<(String, AgentJobState)> {
         agent_job_states(tasks_dir)
     }
+}
+
+fn running_job_id(tasks_dir: &Path, ticket_id: &str) -> Option<String> {
+    AgentJobService::active_job_id(ticket_id).or_else(|| agent_active_jobs::for_ticket_elsewhere(tasks_dir, ticket_id).map(|job| job.job_id))
 }
 
 /// What each ticket's agent jobs do now (DEV-1292): the running jobs of

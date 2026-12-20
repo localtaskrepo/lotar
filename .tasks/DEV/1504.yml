@@ -1,0 +1,43 @@
+title: 'Test helpers: renamed copies of the git and MCP helpers and run/run_ok wrappers left after DEV-1219'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-20T08:05:15.836534+00:00
+modified: 2026-12-20T08:05:21.084363+00:00
+effort: 1.38pt
+relationships:
+  depends_on:
+  - DEV-1219
+  related:
+  - DEV-1219
+description: |-
+  Found in the DEV-1219 review (2026-12-20). DEV-1219 moved the helpers named in its grep into `crates/lotar-lib/tests/common`, but some copies remain under other names, so its 'no test file keeps its own copy' is not fully met:
+
+  - MCP: `mcp(tool, args)` in `dev1185_task_body_parsing_test.rs:39` and `dev393_releases_test.rs:264`, `mcp(method, params)` in `dev236_backlog_and_selection_query_test.rs:73`, `call` in `dev280_mcp_docs_test.rs:6`: copies of `common::mcp::request` / `tool_result`.
+  - git: `git_at` in `agent_safety_test.rs:17` (`common::git::git_with` with `GIT_COMMITTER_DATE`), `init_git_repository` in `agent_automation_integration_test.rs:52` (`init_repo` plus a first commit); `changelog_integration_test.rs` spawns git 12 times by hand.
+  - lotar wrappers kept as struct methods: `run`/`run_ok` in `cli_noop_mutations_test.rs:45`, `run_ok`/`stdout_ok` in `cli_single_field_automation_test.rs:107` (both could be `common::cli::Run`); `Harness::run` in `dev503_harness_jobs_test.rs:163` runs one agent job and keeps the name `run`.
+
+  ## Done when
+  - [ ] Those helpers call `common::mcp`, `common::git` and `common::cli::Run`; each keeps the env and identity it had; assertions unchanged.
+  - [ ] `Harness::run` in dev503 gets a name that says it runs one agent job.
+  - [ ] `npm run lint` passes; the changed modules of the `integration` binary pass under nextest.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-20T08:05:16.242271+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1219"]}'
+- at: 2026-12-20T08:05:16.736359+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.38pt
+- at: 2026-12-20T08:05:21.084363+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1219"]}'

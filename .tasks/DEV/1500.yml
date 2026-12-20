@@ -1,17 +1,17 @@
 title: Sync pull gives a new task the alphabetically first status that maps to the issue's state
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T07:09:17.409214+00:00
-modified: 2026-12-20T07:52:05.615199+00:00
+modified: 2026-12-20T08:07:00.778847+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-182
   - DEV-1501
   - DEV-1480
+  - DEV-1410
 comments:
 - date: 2026-12-20T07:49:42.861736+00:00
   author: claude
@@ -51,9 +51,53 @@ comments:
     - Note: first run had 3 `dev300_cli_sync_followups_test` failures from a stale `target/debug/lotar` cloned from the main checkout (`tests/common/mod.rs:46`); passed after rebuilding it. Environment only, not the change
     - No findings, no tickets filed
   job: job-20261220T074957.952Z-306
+- date: 2026-12-20T08:04:59.680525+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1500` is in `main`.
+
+    - Rebase onto `main` changed nothing (`54fb90dc643f`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `54fb90dc643f`: https://github.com/localtaskrepo/lotar/actions/runs/50598629045
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1500` onto `main` (`1f771810f8a5`): `56c289014513`
+    - The CI run passed on `54fb90dc643f`, and the rebase onto `main` was clean: `56c289014513` landed without a new run
+    - Fast-forwarded `main` to `56c289014513`
+    - Amended the pending `.tasks` changes into the merged commit: `bb5630eaf5e7`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[sync-pull:new-task-status]`
+  report:
+    commits:
+    - hash: 1f771810f
+      what: DEV-1501 Clarify when GitHub labels can opt pulled tasks into push
+    - hash: bb5630eaf
+      what: DEV-1500 Sync pull gives a new task the alphabetically first status that maps to the issue's state
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50598629045, on `54fb90dc643f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50598629045, on `54fb90dc643f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50598629045, on `54fb90dc643f` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-20T08:06:52.440731+00:00
+  author: automation
+  text: DEV-1500 is on main (`@localtaskrepo/lotar` at `bb5630eaf`, `step lotar` at `bb5630eaf`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: bb5630eaf5e7dfec16c73013331e016d4c153239
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abaddcca402ee889ef50c89c602995df25b6c763206d08133179f862a8e7635f8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef1ca68d151a6a60dd84ad1a14694711295b1fb0f8670c93b6a3c9383488eda
+releases:
+- 21
 description: 'Found 2026-12-19 in DEV-182: `map_remote_value_for_pull` (`crates/lotar-lib/src/services/sync_service/mapping.rs`) picks `candidates.first()` when several local values map to one remote value and the task is new. `values` is a BTreeMap, so with the documented GitHub mapping (Todo/InProgress/Blocked...: open) a pulled open issue becomes a `Blocked` task. Check: a unit test pulling a new open issue with that mapping. Done when a new task gets the project''s default status when it is among the candidates (else the first listed in `issue.states`), with a test.'
 tags:
 - health
@@ -129,5 +173,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-20T08:05:00.795734+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-20T08:06:51.901991+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T08:06:52.585318+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T08:06:53.055468+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-20T08:06:54.232262+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T08:07:00.293271+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T08:07:00.778847+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude

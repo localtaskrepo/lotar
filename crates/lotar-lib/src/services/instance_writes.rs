@@ -79,8 +79,8 @@ impl Instance {
         }
         // The rules the write fires run in the instance, as part of this
         // process's agent job, if any (DEV-320, DEV-525).
-        for var in crate::utils::identity::JOB_VARS {
-            if let Some(value) = crate::utils::identity::job_var(var) {
+        for var in crate::job_env::JOB_VARS {
+            if let Some(value) = crate::job_env::job_var(var) {
                 request = request.header(crate::api_server::job_header(var), value);
             }
         }

@@ -12,6 +12,7 @@ pub use lotar_tasks::{LoTaRError, LoTaRResult, Storage, Task, TaskFilter, TaskSt
 pub use lotar_tasks::{api_events, api_types, config, errors, hooks, output, project, scanner, storage, types, utils, workspace};
 
 pub mod automation;
+pub mod job_env;
 pub mod services;
 mod task_hooks;
 

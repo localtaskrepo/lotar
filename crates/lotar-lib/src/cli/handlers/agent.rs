@@ -1329,10 +1329,9 @@ impl RunningAgentJob {
     /// its end (DEV-320) or is part of its lifecycle. Only a
     /// lotar-agent-wrapper process without a job record can do neither.
     pub(crate) fn takes_ticket_changes(&self, tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
-        self.job_id.as_deref().is_some_and(|job_id| {
-            crate::services::agent_active_jobs::find(tasks_dir, job_id).is_some()
-                || crate::services::task_service::TaskService::is_job_lifecycle(job_id, ticket_id)
-        })
+        self.job_id
+            .as_deref()
+            .is_some_and(|job_id| crate::services::agent_active_jobs::find(tasks_dir, job_id).is_some() || crate::job_env::is_job_lifecycle(job_id, ticket_id))
     }
 }
 

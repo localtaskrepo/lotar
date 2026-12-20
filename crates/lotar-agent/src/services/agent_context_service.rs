@@ -94,6 +94,25 @@ impl AgentContextService {
     }
 }
 
+impl AgentContextService {
+    /// A ticket moved from `from` to `to` (DEV-1209): its context file is
+    /// named after the ID, so it is renamed and the agent's conversation
+    /// stays with the ticket. A failure leaves the move done and warns.
+    pub fn carry_on_move(tasks_dir: &Path, from: &str, to: &str, source: &ResolvedConfig, target: &ResolvedConfig) {
+        let (Ok(src), Ok(dst)) =
+            (resolve_context_path(tasks_dir, from, &source.agent_context_extension), resolve_context_path(tasks_dir, to, &target.agent_context_extension))
+        else {
+            return;
+        };
+        if src.is_file()
+            && !dst.exists()
+            && let Err(err) = fs::rename(&src, &dst)
+        {
+            eprintln!("Warning: could not move agent context {} to {}: {err}", src.display(), dst.display());
+        }
+    }
+}
+
 pub fn build_user_message(content: &str) -> AgentContextMessage {
     AgentContextMessage { role: "user".to_string(), content: content.to_string(), at: time::now_rfc3339() }
 }

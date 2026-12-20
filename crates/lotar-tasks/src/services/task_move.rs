@@ -55,7 +55,7 @@ impl TaskService {
             Err(TaskLookupError::NotFound(_)) => return Err(LoTaRError::TaskNotFound(from)),
             Err(err) => return Err(LoTaRError::ValidationError(err.to_string())),
         }
-        Self::ensure_no_agent_work(&root, &from)?;
+        Self::ensure_no_work_pending(&root, &from)?;
 
         let target_config = Self::restore_config(&root, &target)?;
         let source_config = Self::resolve_config_for_project(&root, &source.project);
@@ -141,7 +141,7 @@ impl TaskService {
         // Files kept beside the task follow it; failures here leave a usable
         // move behind, so they are reported as warnings by the copy helpers.
         Self::carry_attachments(&root, &task.references, &source_config, &target_config);
-        Self::carry_agent_context(&root, &from, &to, &source_config, &target_config);
+        crate::hooks::get().ticket_moved(&root, &from, &to, &source_config, &target_config);
 
         let previous = Self::dto_from_task(storage, &from, original);
         let dto = Self::dto_from_task(storage, &to, task);
@@ -217,13 +217,11 @@ impl TaskService {
         Ok(true)
     }
 
-    /// A job running on the task, or waiting in the queue, works on its old
-    /// ID and files; moving underneath it would split the work.
-    fn ensure_no_agent_work(root: &Path, id: &str) -> LoTaRResult<()> {
-        if crate::hooks::get().agent_work_pending(root, id) {
-            return Err(LoTaRError::ValidationError(format!(
-                "Task '{id}' has an agent job running or queued; wait for it to finish or stop it before moving the task"
-            )));
+    /// Work running on the task, or waiting to, works on its old ID and
+    /// files; moving underneath it would split the work.
+    fn ensure_no_work_pending(root: &Path, id: &str) -> LoTaRResult<()> {
+        if let Some(pending) = crate::hooks::get().work_pending(root, id) {
+            return Err(LoTaRError::ValidationError(format!("Task '{id}' has {pending}; wait for it to finish or stop it before moving the task")));
         }
         Ok(())
     }
@@ -373,22 +371,6 @@ impl TaskService {
             {
                 eprintln!("Warning: could not copy attachment {} to {}: {err}", src.display(), dst.display());
             }
-        }
-    }
-
-    /// Agent context files are named after the task ID; rename the file so
-    /// the agent's conversation history stays with the task.
-    fn carry_agent_context(root: &Path, from: &str, to: &str, source: &ResolvedConfig, target: &ResolvedConfig) {
-        let (Ok(from_id), Ok(to_id)) = (TaskId::parse(from), TaskId::parse(to)) else {
-            return;
-        };
-        let src = root.join(&from_id.project).join(format!("{from}{}", source.agent_context_extension));
-        let dst = root.join(&to_id.project).join(format!("{to}{}", target.agent_context_extension));
-        if src.is_file()
-            && !dst.exists()
-            && let Err(err) = fs::rename(&src, &dst)
-        {
-            eprintln!("Warning: could not move agent context {} to {}: {err}", src.display(), dst.display());
         }
     }
 }

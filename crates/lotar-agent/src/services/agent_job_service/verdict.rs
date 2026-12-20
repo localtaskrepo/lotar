@@ -314,7 +314,7 @@ mod tests {
 
         let post = |storage: &mut Storage, thread: Option<&str>, text: &str| {
             let vars = thread.map(|thread| ("T3CODE_THREAD_ID".to_string(), thread.to_string())).into_iter().collect();
-            let _caller = crate::utils::identity::act_in_caller_job(vars);
+            let _caller = crate::job_env::act_in_caller_job(vars);
             TaskService::add_comment(storage, &created.id, text).unwrap()
         };
         post(&mut storage, Some("thread-other"), "Review: blocking");
