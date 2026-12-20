@@ -4,9 +4,11 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-20T01:01:50.188678+00:00
-modified: 2026-12-20T01:01:54.018510+00:00
+modified: 2026-12-20T01:24:58.407653+00:00
 effort: 1.28pt
 relationships:
+  depends_on:
+  - DEV-1480
   related:
   - DEV-1466
   - DEV-1480
@@ -38,3 +40,8 @@ history:
   changes:
   - field: effort
     new: 1.28pt
+- at: 2026-12-20T01:24:58.407653+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1480"]}'

@@ -45,6 +45,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
         let roots: Vec<&Path> = resolver.iter().map(|resolver| resolver.path.as_path()).collect();
         let mut response = query.page(jobs, &roots);
+        response.stall = resolver.as_ref().and_then(|resolver| crate::services::queue_stall::current(&resolver.path));
         if query.threads
             && let Some(resolver) = &resolver
         {
@@ -347,6 +348,7 @@ fn list_hub_jobs(hub: &hub::Hub, query: &JobQuery) -> HttpResponse {
     response.queue_stats = Some(stats);
     response.queue = Some(queue);
     response.queues = queues;
+    response.stall = crate::services::queue_stall::current(hub.primary());
     let root_of = |id: &str| {
         let project = crate::storage::TaskId::parse(id).ok()?.project;
         Some(hub.project_owner(&project).unwrap_or_else(|| hub.primary()).to_path_buf())
@@ -558,6 +560,7 @@ impl JobQuery {
             models,
             tickets: Default::default(),
             thread_links: Default::default(),
+            stall: None,
         }
     }
 }

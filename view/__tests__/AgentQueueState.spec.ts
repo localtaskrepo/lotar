@@ -277,4 +277,29 @@ describe('AgentQueueState', () => {
         expect(stopped!.get('[data-kind="worker"] code').text()).toBe('lotar agent queue resume')
         expect(stopped!.text()).not.toContain('`')
     })
+
+    // DEV-1479: a stall `lotar serve` sees is a red line above the card's state line.
+    it('shows a stall as a red line only while one is set', () => {
+        const stall = {
+            since: '2026-12-10T09:20:00Z',
+            minutes: 75,
+            running: 0,
+            threshold: 2,
+            queued: 3,
+            waits: [
+                { waits_for: 'the claude usage hold', count: 2 },
+                { waits_for: 'starting', count: 1 },
+            ],
+            holds: [{ provider: 'claude', until: '2026-12-10T12:00:00+00:00' }],
+            checked_at: '2026-12-10T10:35:00Z',
+        }
+        const wrapper = mount(AgentQueueState, { props: { queue: idle(), stats: null, stall } })
+        const line = wrapper.get('[data-testid="agent-queue-stall"]')
+        expect(line.attributes('role')).toBe('alert')
+        expect(line.text().replace(/\s+/g, ' ')).toBe(
+            'Queues stalled for 1 h 15 min: 3 jobs could start, 0 running (fewer than 2). Waiting: 2 for the claude usage hold, 1 starting.',
+        )
+        const clear = mount(AgentQueueState, { props: { queue: idle(), stats: null, stall: null } })
+        expect(clear.find('[data-testid="agent-queue-stall"]').exists()).toBe(false)
+    })
 })

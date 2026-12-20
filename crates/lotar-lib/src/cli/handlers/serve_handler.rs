@@ -372,6 +372,15 @@ impl CommandHandler for ServeHandler {
                 }
             }
         });
+        // Queue stalls (DEV-1479): one look over the served folders a minute.
+        let looked = folders.clone();
+        std::thread::spawn(move || {
+            use crate::services::queue_stall;
+            loop {
+                queue_stall::check(&looked);
+                std::thread::sleep(queue_stall::LOOK_EVERY);
+            }
+        });
         // Memory and disk holds and the disk gate's cleanups, whichever
         // process decided them, in this server's log (DEV-827, DEV-837): the
         // worker's stderr goes nowhere.

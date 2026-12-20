@@ -551,6 +551,22 @@ agent:
 - **Drift.** At the current pace the window ends at the projected percent: over 100 is `ahead`, more than 10 below the budget's end with tickets waiting is `behind`. Once per window and direction the planner fires `plan_drift` rules on the next waiting ticket (else the first in flight) with `${{plan.provider}}`, `${{plan.drift}}`, `${{plan.projected}}`, `${{plan.used}}`, `${{plan.end}}`, `${{plan.reset}}` and `${{plan.waiting}}` ([automation](automation.md#actions-on)). Drift stops nothing.
 - It keeps the tickets it started (for 14 days), its fits and the alarms sent in `planner.json` next to the queue file.
 
+### Queue stalls
+
+`lotar serve` looks at its served folders' agent queues every minute, a hub's together. Work waits that could start (entries waiting for their ticket's running job or its earlier job's T3 Code thread don't count) while fewer jobs run than the threshold: that look is stalled. Any look that isn't ends the stall.
+
+```yaml
+agent:
+  stall:
+    running: 2     # fewer running than this, with work waiting, is a stall; 0 turns it off
+    minutes: 30    # how long every look must be stalled
+```
+
+- **Threshold.** `running`, or `max_parallel_jobs` (summed over a hub's folders) when that is lower: a queue that may run one job isn't stalled while it runs one.
+- **Shown.** Once stalled for `minutes`, the [status feed](serve.md#status-feed) and `GET /api/jobs` carry `stall` (since when, how long, running, queued, what the entries wait for, the provider holds among them), and the Agents page shows a red line above **Why work waits**. A look older than 5 minutes (the server stopped) shows nothing.
+- **Rules.** Once per stall, `queue_stall` [rules](automation.md#actions-on) fire on the first waiting ticket that could start, with `${{stall.*}}`; the first look without a stall after that fires `queue_moving` on the same ticket. A stall whose waiting entries all wait for provider usage holds the last fired stall already named (same provider, not extended) stays shown but fires nothing; a new provider, a later end, or any other wait fires as usual. A failing rule is logged to the server's output, not tried again.
+- The state lives in `stall-<hash>.json` next to the queue file, so a restarted server keeps counting.
+
 ### Usage limits
 
 A job that stops on its provider's usage limit doesn't fail either: it pauses until the limit resets, and only that job waits.

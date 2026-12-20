@@ -1,16 +1,21 @@
 title: 'Agents page: a hosts panel (reachable, within hours, running jobs, load/memory/disk gates)'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-19T21:24:32.318550+00:00
-modified: 2026-12-20T01:00:45.474296+00:00
+modified: 2026-12-20T01:26:35.114169+00:00
 effort: 3.88pt
 relationships:
+  blocks:
+  - DEV-1485
   related:
   - staff:STAF-155
   - DEV-1478
+  - DEV-1475
+  - DEV-1476
+  - DEV-1485
 comments:
 - date: 2026-12-20T00:26:11.267529+00:00
   author: claude
@@ -53,11 +58,148 @@ comments:
     to: 2026-12-20T00:26:11.885928+00:00
     choice:
     - ok
+- date: 2026-12-20T01:20:55.133369+00:00
+  author: claude
+  text: |-
+    Built as the mockup shows and committed on `agent/DEV-1477` (not pushed or merged).
+
+    **What changed**
+    - The Agents page has a **Hosts** card below Queue. This Mac comes first: "Runs jobs", or "Holds new jobs" with a warning icon while a gate holds. It lists the jobs running here and reads Load, Memory and Disk against their limits ("off" when a gate is off, "can't be read" with the reason when a reading fails). Below that, how many jobs the load supervisor allows now.
+    - Each agent host follows, sorted by name. It shows Reachable, Unreachable (with "Last seen …" or "Not seen since the server started") or Not checked yet; whether it is within its hours; its hours; and its jobs. A job opens in the drawer. When `/api/status` fails, the card shows the error with Retry.
+    - `GET /api/status` is now version 3, with `machine` (load, memory and disk gates plus the allowance) and `hosts[].last_seen_at`. Last seen is kept in memory and resets when the server restarts. `api_types.rs`, `types.ts`, `openapi.json`, serve.md, api-quick-reference.md and agent.md all match.
+    - Tests:
+      - Rust unit tests for the gate readings and last seen; the dev881 feed test checks `machine`.
+      - A new UI unit spec, `AgentHostsCard.spec.ts`.
+      - A new smoke test in `ui.agent-jobs.smoke.spec.ts`: hosts, gates, the job link, no sideways scroll at 390, and the error with Retry.
+    - After checking the screenshots I switched the grid from `auto-fill` to `auto-fit`. At 1920 it had left an empty fourth column and squeezed This Mac's bars.
+
+    **Overlap:** DEV-1475 (provider usage panel) landed on main during the work and conflicted in `smoke/tests/ui.agent-jobs.smoke.spec.ts`: both added a test in the same place. I rebased onto main, kept both tests and reran every check below. DEV-1478 and DEV-1476 had used the feed without bumping its version, so it moved from 2 to 3 here, once.
+
+    **Screenshots** (Agents page; before = main's UI, after = this branch, same seeded workspace). Two scratch agent hosts are configured: one outside its hours, one within. Both show "Not checked yet" because reading the feed never contacts a host. The reachable and unreachable states are covered by the unit and smoke tests.
+    - Before: [light 1920](attachment:agents-before-light-1920.4f158ca05ed3574e600eb8824b5cee9b.png), [light 1440](attachment:agents-before-light-1440.4fe6cd3a3da56f13332792d118f4c61d.png), [light 390](attachment:agents-before-light-390.c6bf7393db915977bd71c17894ec5e17.png), [dark 1920](attachment:agents-before-dark-1920.362a00ad10fee3cdd7d25b43bdd81787.png), [dark 1440](attachment:agents-before-dark-1440.60fc70e5e90d6af2048b2fb3d3a4090d.png), [dark 390](attachment:agents-before-dark-390.b188acf7441227cf3b13418361de9ccd.png)
+    - After: [light 1920](attachment:agents-after-light-1920.7f3c1a3626aa6d5867781bd53f86d9b5.png), [light 1440](attachment:agents-after-light-1440.2ab5d692457e4180958e6cc13ac490dc.png), [light 390](attachment:agents-after-light-390.702ed576879702a8cffe949fa1d66513.png), [dark 1920](attachment:agents-after-dark-1920.c1e5531016db97416f4a679ea1f01365.png), [dark 1440](attachment:agents-after-dark-1440.5b564d411363d8a5e44d6267f36f730a.png), [dark 390](attachment:agents-after-dark-390.69db72486d0905eb238bde10dcdbd62b.png)
+
+    None of the 12 widths scrolls sideways. No guidance correction; no durable finding.
+  report:
+    commits:
+    - hash: 879d0223d
+      what: 'DEV-1477 Agents page: a hosts panel (reachable, within hours, running jobs, load/memory/disk gates)'
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/dev881/) | test(/dev82_get/) | test(/memory_gate/) | test(/agent_hosts/) | test(/disk_gate/) | test(/status_feed/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: vitest view/__tests__/AgentHostsCard.spec.ts view/__tests__/AgentJobs.spec.ts
+      result: passed
+    - command: vitest smoke/tests/ui.agent-jobs.smoke.spec.ts
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review the UI against the screenshots, then merge
+  job: job-20261220T010041.295Z-168
+- date: 2026-12-20T01:21:17.549447+00:00
+  author: automation
+  text: |-
+    Screenshot check: 10 missing, 2 views (STD-1041)
+
+    - `agents-hosts-mockup-before-light-1920`
+    - `agents-hosts-mockup-before-light-1440`
+    - `agents-hosts-mockup-before-light-390`
+    - `agents-hosts-mockup-before-dark-1920`
+    - `agents-hosts-mockup-before-dark-1440`
+    - `agents-hosts-mockup-before-dark-390`
+    - `agents-hosts-mockup-after-light-1920`
+    - `agents-hosts-mockup-after-dark-1920`
+    - `agents-hosts-mockup-after-dark-1440`
+    - `agents-hosts-mockup-after-dark-390`
+    - Names: `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width
+  job: job-20261220T012114.881Z-176
+- date: 2026-12-20T01:21:49.713244+00:00
+  author: claude
+  text: |-
+    No new shots: the 10 the screenshot check lists can't exist, and the full set is already on the ticket.
+
+    - **Why the check flagged them:** it read the two mockups you approved before the build (`agents-hosts-mockup-light-1440`, `agents-hosts-mockup-light-390`) as a second view called `agents-hosts-mockup`. A mockup is a static HTML drawing, not a page of the app, so it has no before/after and no dark or 1920 version. The check counting mockups is filed as [STD-1180](https://standards.pyxzl.net/task/STD-1180).
+    - **The real view is complete:** all 12 Agents page shots are uploaded (before = main, after = this branch).
+      - Before: [light 1920](attachment:agents-before-light-1920.4f158ca05ed3574e600eb8824b5cee9b.png), [light 1440](attachment:agents-before-light-1440.4fe6cd3a3da56f13332792d118f4c61d.png), [light 390](attachment:agents-before-light-390.c6bf7393db915977bd71c17894ec5e17.png), [dark 1920](attachment:agents-before-dark-1920.362a00ad10fee3cdd7d25b43bdd81787.png), [dark 1440](attachment:agents-before-dark-1440.60fc70e5e90d6af2048b2fb3d3a4090d.png), [dark 390](attachment:agents-before-dark-390.b188acf7441227cf3b13418361de9ccd.png)
+      - After: [light 1920](attachment:agents-after-light-1920.7f3c1a3626aa6d5867781bd53f86d9b5.png), [light 1440](attachment:agents-after-light-1440.2ab5d692457e4180958e6cc13ac490dc.png), [light 390](attachment:agents-after-light-390.702ed576879702a8cffe949fa1d66513.png), [dark 1920](attachment:agents-after-dark-1920.c1e5531016db97416f4a679ea1f01365.png), [dark 1440](attachment:agents-after-dark-1440.5b564d411363d8a5e44d6267f36f730a.png), [dark 390](attachment:agents-after-dark-390.69db72486d0905eb238bde10dcdbd62b.png)
+    - No code changed this round; the branch keeps `879d0223d`.
+  report:
+    checks:
+    - command: screenshot set agents-*
+      result: passed
+      reason: all 12 uploaded on 2026-12-20
+    next: review the UI against the 12 agents shots
+  job: job-20261220T012119.010Z-177
+- date: 2026-12-20T01:22:01.709132+00:00
+  author: automation
+  text: |-
+    Screenshot check: 10 missing, 2 views (STD-1041)
+
+    - `agents-hosts-mockup-before-light-1920`
+    - `agents-hosts-mockup-before-light-1440`
+    - `agents-hosts-mockup-before-light-390`
+    - `agents-hosts-mockup-before-dark-1920`
+    - `agents-hosts-mockup-before-dark-1440`
+    - `agents-hosts-mockup-before-dark-390`
+    - `agents-hosts-mockup-after-light-1920`
+    - `agents-hosts-mockup-after-dark-1920`
+    - `agents-hosts-mockup-after-dark-1440`
+    - `agents-hosts-mockup-after-dark-390`
+    - Names: `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width
+  job: job-20261220T012158.830Z-178
+- date: 2026-12-20T01:26:24.522889+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Reviewed commit `879d0223d` (the only commit on `agent/DEV-1477` past main). Every "Done when" item holds.
+
+    - **Contract:** `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `serve.md`, `api-quick-reference.md` and `agent.md` all describe `machine` and `hosts[].last_seen_at` the same way. The feed version goes from 2 to 3, once.
+    - **Behaviour:**
+      - Last seen is stored only when a host answers ready.
+      - A gate that is switched off shows "off". A failed reading shows its error and no value, so it can't read as zero.
+      - Remote hosts show "Gates are read on this Mac only". Without `agent.hosts`, the card shows This Mac only.
+      - When `/api/status` fails, the card shows Retry and the rest of the page still works.
+      - `/api/status` answers in 7–15 ms with the gates read.
+    - **Checks I reran (all passed):**
+      - `cargo nextest run --workspace -E 'test(/dev881/) | … | test(/status_feed/)'`: 76 tests
+      - `vitest --config view/vitest.config.ts AgentHostsCard.spec.ts AgentJobs.spec.ts`: 65 tests
+      - `npm run lint`
+      - `npm run build:smoke`, then the DEV-1477 smoke test in `ui.agent-jobs.smoke.spec.ts`
+      - Not run: `npm test` and `npm run smoke` (the merge runs the full suites).
+      - `worktree.ts create` ran cleanly.
+    - **UI:**
+      - All 12 screenshots on the ticket are present (before and after, light and dark, 1920/1440/390), and I read them.
+      - I took my own after shots from a scratch server with two fake agent hosts: light and dark at 1920/1440/390.
+      - I also forced the warning states: This Mac holding (load over its limit, disk "can't be read"), and hosts reachable/outside hours and unreachable with "Last seen 1 hour ago".
+      - No sideways scroll at any width. Text labels carry every state. The card sits below Queue, as the mockup shows.
+    - **Minor, filed:** [DEV-1485](https://lotar.pyxzl.net/task/DEV-1485). The gate readings refresh only on the page's refresh and after job or queue events, not with the 15-second poll, so Load goes stale on an idle page. DEV-1485 depends on DEV-1477, so it starts after the merge.
+  job: job-20261220T012202.966Z-179
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29f56197b71c29560cc4cd500384390a8d14c417f58255c37db121600c953646
 - attachment: agents-hosts-mockup-light-1440.af0cd6382a447e3e19a52e4a028830ac.png
 - attachment: agents-hosts-mockup-light-390.fc0b3ef4440e10467b505bbeff092d51.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A159d92cbc6989ba4c26ab0fe5ab3753f74192be066a37818d49dda747fb22a43
+- attachment: agents-after-dark-1440.5b564d411363d8a5e44d6267f36f730a.png
+- attachment: agents-after-dark-1920.c1e5531016db97416f4a679ea1f01365.png
+- attachment: agents-after-dark-390.69db72486d0905eb238bde10dcdbd62b.png
+- attachment: agents-after-light-1440.2ab5d692457e4180958e6cc13ac490dc.png
+- attachment: agents-after-light-1920.7f3c1a3626aa6d5867781bd53f86d9b5.png
+- attachment: agents-after-light-390.702ed576879702a8cffe949fa1d66513.png
+- attachment: agents-before-dark-1440.60fc70e5e90d6af2048b2fb3d3a4090d.png
+- attachment: agents-before-dark-1920.362a00ad10fee3cdd7d25b43bdd81787.png
+- attachment: agents-before-dark-390.b188acf7441227cf3b13418361de9ccd.png
+- attachment: agents-before-light-1440.4fe6cd3a3da56f13332792d118f4c61d.png
+- attachment: agents-before-light-1920.4f158ca05ed3574e600eb8824b5cee9b.png
+- attachment: agents-before-light-390.c6bf7393db915977bd71c17894ec5e17.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad70c73d2e82709942abc5235ecfac70f04bd8e5ad85d54b125473d17285ada1b
 description: |-
   `/api/status` lists agent hosts (their hours, timezone, whether they're within hours and reachable, and the jobs running there), but the web UI only shows a job's host. The staff status page fills the gap with a Machines tile: this Mac's load against its cores, and the T3 environments that are off (staff src/health.rs, `hosts`).
 
@@ -193,5 +335,157 @@ history:
   changes:
   - field: tags
     old: ui, agent, spare, triaged
+    new: ui, agent, spare
+- at: 2026-12-20T01:20:20.195213+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.5b564d411363d8a5e44d6267f36f730a.png
+- at: 2026-12-20T01:20:20.305740+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.c1e5531016db97416f4a679ea1f01365.png
+- at: 2026-12-20T01:20:20.416773+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.69db72486d0905eb238bde10dcdbd62b.png
+- at: 2026-12-20T01:20:20.531697+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.2ab5d692457e4180958e6cc13ac490dc.png
+- at: 2026-12-20T01:20:20.645502+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.7f3c1a3626aa6d5867781bd53f86d9b5.png
+- at: 2026-12-20T01:20:20.755403+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.702ed576879702a8cffe949fa1d66513.png
+- at: 2026-12-20T01:20:20.870144+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.60fc70e5e90d6af2048b2fb3d3a4090d.png
+- at: 2026-12-20T01:20:20.982927+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.362a00ad10fee3cdd7d25b43bdd81787.png
+- at: 2026-12-20T01:20:21.088050+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.b188acf7441227cf3b13418361de9ccd.png
+- at: 2026-12-20T01:20:21.187678+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.4fe6cd3a3da56f13332792d118f4c61d.png
+- at: 2026-12-20T01:20:21.291052+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.4f158ca05ed3574e600eb8824b5cee9b.png
+- at: 2026-12-20T01:20:21.407394+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.c6bf7393db915977bd71c17894ec5e17.png
+- at: 2026-12-20T01:20:55.303554+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1475","DEV-1476"]}'
+- at: 2026-12-20T01:21:14.672328+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T01:21:18.004441+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, shots-missing
+- at: 2026-12-20T01:21:18.810324+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@fix'
+  - field: tags
+    old: ui, agent, spare, shots-missing
+    new: ui, agent, spare, shots-returned
+- at: 2026-12-20T01:21:22.901231+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-20T01:21:58.650414+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T01:22:02.040385+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, shots-returned
+    new: ui, agent, spare, shots-returned, shots-missing
+- at: 2026-12-20T01:22:02.796221+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+  - field: tags
+    old: ui, agent, spare, shots-returned, shots-missing
+    new: ui, agent, spare
+- at: 2026-12-20T01:22:07.050935+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad70c73d2e82709942abc5235ecfac70f04bd8e5ad85d54b125473d17285ada1b
+- at: 2026-12-20T01:26:09.345418+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1485"]}'
+- at: 2026-12-20T01:26:14.929914+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1485"]}'
+- at: 2026-12-20T01:26:34.942641+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, review-passed
+- at: 2026-12-20T01:26:35.114169+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, spare, review-passed
     new: ui, agent, spare
 fix_provider: claude

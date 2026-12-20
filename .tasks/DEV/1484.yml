@@ -1,0 +1,29 @@
+title: 'Queue stall: a stall clock from before a server stop counts the downtime, so the first look after a restart can fire at once'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-20T01:24:02.806274+00:00
+modified: 2026-12-20T01:24:03.616424+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-1479
+description: |-
+  Found in the DEV-1479 review.
+
+  - `crates/lotar-agent/src/services/queue_stall.rs` `next()` keeps `since_ms` from the state file however old the last look is; only `view()` checks `FRESH_MS`.
+  - `lotar serve` runs its first look right at start, before the worker launches anything: queued entries, 0 running, a stalled look.
+  - So a server stopped during a stall (even one a few minutes old) and started more than `agent.stall.minutes` later fires `on.queue_stall` at its first look, though no look saw the queue stalled for that long. DEV-1479 says the stall starts at the first stalled look.
+  - Restarts are common here (each release install restarts the server).
+
+  Done when: a last look older than `FRESH_MS` (or a gap in looks) starts the stall clock over, keeping `fired` so a fired stall still fires once; a test covers it.
+tags:
+- agent
+- backend
+history:
+- at: 2026-12-20T01:24:03.616424+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

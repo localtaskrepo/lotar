@@ -1,0 +1,49 @@
+title: 'Agents page: a failed /api/status read keeps a stale Needs attention card'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-20T01:28:20.687227+00:00
+modified: 2026-12-20T01:28:33.746624+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-1478
+  related:
+  - DEV-1478
+description: |-
+  Found in the DEV-1478 review. DEV-1478's Done when says a failed `/api/status` read leaves the Needs attention card out; `refreshOdd` in `view/pages/AgentJobs.vue` (around line 888) keeps the last list on an error instead, and `docs/help/agent.md` (Web UI) documents that. Only reachable after an earlier read succeeded.
+
+  ## Done when
+  - [ ] A failed `/api/status` read clears the card (`odd` empty), the rest of the page unchanged, as DEV-1478 asked; or the owner keeps the current behaviour and DEV-1478's wording is corrected.
+  - [ ] `view/__tests__/AgentJobs.spec.ts` covers a read that fails after one that listed entries.
+  - [ ] `docs/help/agent.md` says what happens.
+tags:
+- ui
+- agent
+history:
+- at: 2026-12-20T01:28:20.936743+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1478"]}'
+- at: 2026-12-20T01:28:21.401905+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-20T01:28:24.599338+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1478"]}'
+- at: 2026-12-20T01:28:33.441119+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"blocks":["DEV-1478"]}'
+- at: 2026-12-20T01:28:33.746624+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1478"]}'

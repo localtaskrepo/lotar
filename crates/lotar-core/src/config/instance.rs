@@ -364,6 +364,7 @@ pub const INSTANCE_SETTINGS: &[&str] = &[
     "agent.planner",
     "agent.memory_gate",
     "agent.disk_gate",
+    "agent.stall",
     "agent.job_history",
 ];
 

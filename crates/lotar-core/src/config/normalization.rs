@@ -559,6 +559,9 @@ pub fn to_canonical_global_yaml_with(cfg: &GlobalConfig, options: GlobalYamlOpti
     if cfg.agent_disk_gate != defaults.agent_disk_gate {
         agent.insert(Y::String("disk_gate".into()), serde_yaml_ng::to_value(&cfg.agent_disk_gate).unwrap_or(Y::Null));
     }
+    if cfg.agent_stall != defaults.agent_stall {
+        agent.insert(Y::String("stall".into()), serde_yaml_ng::to_value(&cfg.agent_stall).unwrap_or(Y::Null));
+    }
     if cfg.agent_provider_gate != defaults.agent_provider_gate {
         agent.insert(Y::String("provider_gate".into()), serde_yaml_ng::to_value(&cfg.agent_provider_gate).unwrap_or(Y::Null));
     }
@@ -1161,5 +1164,22 @@ mod profile_inheritance_tests {
             parse_global_from_yaml_str("agents:\n  base:\n    abstract: true\n    runner: claude\n  fix:\n    extends: base\n    model: opus\n").unwrap();
         let written = serde_yaml_ng::to_string(&config.agents).unwrap();
         assert_eq!(written, "base:\n  abstract: true\n  runner: claude\nfix:\n  extends: base\n  model: opus\n");
+    }
+}
+
+#[cfg(test)]
+mod stall_config_tests {
+    use super::{parse_global_from_yaml_str, to_canonical_global_yaml};
+
+    /// DEV-1479: `agent.stall` reads and writes back; defaults stay unwritten.
+    #[test]
+    fn agent_stall_round_trips_and_defaults_stay_unwritten() {
+        let config = parse_global_from_yaml_str("agent:\n  stall:\n    running: 0\n    minutes: 45\n").unwrap();
+        assert_eq!((config.agent_stall.running, config.agent_stall.minutes), (0, 45));
+        let written = to_canonical_global_yaml(&config);
+        assert!(written.contains("stall:\n    running: 0\n    minutes: 45"), "{written}");
+        let defaults = parse_global_from_yaml_str("agent:\n  stall:\n    minutes: 30\n").unwrap();
+        assert_eq!(defaults.agent_stall.running, 2);
+        assert!(!to_canonical_global_yaml(&defaults).contains("stall:"));
     }
 }

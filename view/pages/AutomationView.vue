@@ -146,6 +146,8 @@
                 <option value="sprint_closed">Sprint closed</option>
                 <option value="released">Release shipped</option>
                 <option value="plan_drift">Budget plan drifts</option>
+                <option value="queue_stall">Queue stalled</option>
+                <option value="queue_moving">Queue moving again</option>
               </UiSelect>
             </div>
             <div class="col sim-field" style="gap: 4px">

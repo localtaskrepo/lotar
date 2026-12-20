@@ -1,17 +1,20 @@
 title: 'Detect runaway agent work: a profile looping, a ticket with 6+ jobs in 24 h (status, Agents page, event)'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-shots'
+assignee: '@merge'
 created: 2026-12-19T21:24:32.947090+00:00
-modified: 2026-12-20T00:50:10.923969+00:00
+modified: 2026-12-20T01:29:00.304194+00:00
 effort: 3.88pt
 relationships:
+  blocks:
+  - DEV-1486
   related:
   - staff:STAF-155
   - DEV-1477
   - DEV-1479
+  - DEV-1486
 comments:
 - date: 2026-12-20T00:47:53.190348+00:00
   author: claude
@@ -64,6 +67,28 @@ comments:
     - `AutomationEvent`: keep `agent_anomaly` beside `queue_stall`/`queue_moving` in the enum, `on` fields, validation, CLI list, `automation.md`, `view/utils/automationRules.ts`
     - Config: `agent.anomaly` beside `agent.stall` in `types.rs`, `fields.rs`, `resolution.rs`, `normalization.rs`, `render.rs`, `config-reference.md`
     - `docs/openapi.json` and `view/api/types.ts`: both schemas
+- date: 2026-12-20T01:21:45.119086+00:00
+  author: claude
+  text: 'Stalled since 2026-12-20T00:50Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-20T01:28:41.720650+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `84596decc` (only commit over main) against Done when, DEV-1479's overlap note and the contract files; `api_types.rs`, `types.ts`, `openapi.json`, `serve.md` agree on `odd` and version 3
+    - Thresholds, factor (strict `>`), bare runner skipped, `0` off, once-per-window with a locked state file: `crates/lotar-agent/src/services/agent_anomaly.rs`, hooked in `run.rs` after the start rules; a failure is reported, the job runs on
+    - Reran: `cargo nextest run -p lotar-agent agent_anomaly` (6 passed), `cargo nextest run -p lotar-lib --test integration -E 'test(dev1478)|test(dev881)|test(config_validation)'` (30 passed), `vitest --config view/vitest.config.ts AgentJobs + automation specs` (104 passed), `npm run lint` passed; `worktree.ts create` ok
+    - Live run: branch build, scratch workspace, `loop_runs: 5`, 7 `command` jobs: `/api/status` lists `profile_loop fix 7` then `ticket_jobs DEMO-1 6`; `anomalies-<hash>.json` holds one event each (loop at the 5th start, ticket at the 6th)
+    - UI: read the fix agent's before/after shots and took my own (light/dark, 1920/1440/390): card above Running now, **Show jobs** filters History; no visible problem
+    - Minor, filed: [DEV-1486](https://lotar.pyxzl.net/task/DEV-1486): a failed `/api/status` read keeps a stale card, where Done when says it leaves it out (`view/pages/AgentJobs.vue:888`); depends on this ticket
+    - Not run: `npm run test:changed`, full suites (merge runs them)
+  job: job-20261220T012144.764Z-2
+- date: 2026-12-20T01:28:59.463292+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1478` onto `main` conflicts in `docs/help/agent.md`, `smoke/helpers/perf-pages.ts`, `view/__tests__/AgentJobs.spec.ts`, `view/pages/AgentJobs.vue`; lotar aborted the rebase, `agent/DEV-1478` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b148c59ae0dacdd6d2f76c6ba2dd72397abbdf6f5194c5d16bc7ed38667c62e
 - attachment: agents-after-dark-1440.eaeaba45254a75d44709f15d6ac73312.png
@@ -90,6 +115,8 @@ references:
 - attachment: automations-simulator-before-light-1440.e2658877f394e6e4c5fdecfd61cae573.png
 - attachment: automations-simulator-before-light-1920.e296969402f0210466c1970b171c4edc.png
 - attachment: automations-simulator-before-light-390.b8ad433d5b685d8ba8861dbc49f31d79.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6cdbfccd85fcb656bf23542620049fa28106551f8ab9a666f1ee4944e778643a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26c504871ab99406b3c7c758fc90b24e8b20fd90f6acea1d1ceaf9a897cff2d2
 description: |-
   lotar doesn't notice its own jobs running away. Today the staff status page does it (staff src/health.rs, `odd`):
   - A profile (worker group) loops: at least 10 runs in the last hour, and over 3 times its usual hourly rate.
@@ -301,4 +328,71 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1479"]}'
+- at: 2026-12-20T01:21:37.379968+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-20T01:21:37.958210+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+- at: 2026-12-20T01:21:39.543093+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-20T01:21:48.324745+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6cdbfccd85fcb656bf23542620049fa28106551f8ab9a666f1ee4944e778643a
+- at: 2026-12-20T01:28:20.936311+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1486"]}'
+- at: 2026-12-20T01:28:24.598932+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1486"]}'
+- at: 2026-12-20T01:28:33.440663+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-1486"]}'
+- at: 2026-12-20T01:28:33.746187+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1486"]}'
+- at: 2026-12-20T01:28:42.085542+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend, spare, ui
+    new: agent, backend, spare, ui, review-passed
+- at: 2026-12-20T01:28:54.531196+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, backend, spare, ui, review-passed
+    new: agent, backend, spare, ui
+- at: 2026-12-20T01:29:00.304194+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26c504871ab99406b3c7c758fc90b24e8b20fd90f6acea1d1ceaf9a897cff2d2
 fix_provider: claude

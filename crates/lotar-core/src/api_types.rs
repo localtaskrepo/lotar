@@ -1200,6 +1200,9 @@ pub struct AgentJobListResponse {
     /// With `threads=true`: the T3 Code link each listed t3 job's log records, by job ID (DEV-1360)
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub thread_links: std::collections::BTreeMap<String, String>,
+    /// The agent queue's stall, as `GET /api/status` has it (DEV-1479); absent while it moves
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stall: Option<QueueStall>,
 }
 
 /// A job's ticket as `GET /api/jobs?tickets=true` lists it (DEV-1325).
@@ -1547,7 +1550,7 @@ pub struct AutomationSimulateRequest {
     /// "unarchived", "deleted", "restored", "moved", "sprint_started",
     /// "sprint_closed", "released", "job_started",
     /// "job_completed", "job_failed", "job_cancelled", "job_paused", "manual",
-    /// "unblocked", "plan_drift". Matching
+    /// "unblocked", "plan_drift", "queue_stall", "queue_moving". Matching
     /// is case-insensitive and legacy aliases are accepted ("job_start",
     /// "complete", "success", "error", "failure", "cancel", "pause").
     pub event: String,
@@ -1636,6 +1639,46 @@ pub struct StatusFeed {
     pub hosts: Vec<StatusAgentHost>,
     /// Structured question comments by ticket in the last 24 hours.
     pub questions_24h: std::collections::BTreeMap<String, usize>,
+    /// The agent queue's stall once it lasted `agent.stall.minutes` (DEV-1479, version 3); null while it moves.
+    #[serde(default)]
+    pub stall: Option<QueueStall>,
+}
+
+/// Work that could start waits while fewer jobs run than `agent.stall.running`
+/// (or a lower `agent.worktree.max_parallel_jobs`), for `agent.stall.minutes`
+/// or longer (DEV-1479). A hub counts all the folders it serves.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct QueueStall {
+    /// When the stall began: the first look that saw it (RFC 3339).
+    pub since: String,
+    /// Whole minutes since then, at the last look.
+    pub minutes: u64,
+    /// Jobs running at the last look.
+    pub running: usize,
+    /// Fewer running jobs than this while work could start is a stall.
+    pub threshold: usize,
+    /// Queued jobs that could start: not those that wait for their own ticket's running job.
+    pub queued: usize,
+    /// What those jobs wait for, most first.
+    pub waits: Vec<QueueStallWait>,
+    /// The provider holds those jobs wait for.
+    pub holds: Vec<QueueStallHold>,
+    /// When the last look was (RFC 3339): `lotar serve` looks every minute.
+    pub checked_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QueueStallWait {
+    /// The first clause of the entries' `waits_for`: "starting", "a free slot", "the claude usage hold".
+    pub waits_for: String,
+    pub count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QueueStallHold {
+    pub provider: String,
+    /// When the hold ends (RFC 3339).
+    pub until: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]

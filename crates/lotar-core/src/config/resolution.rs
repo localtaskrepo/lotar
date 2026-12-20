@@ -774,6 +774,9 @@ pub fn merge_global_config_with(base: &mut GlobalConfig, override_config: Global
     if keys.has("agent_disk_gate") || override_config.agent_disk_gate != defaults.agent_disk_gate {
         base.agent_disk_gate = override_config.agent_disk_gate;
     }
+    if keys.has("agent_stall") || override_config.agent_stall != defaults.agent_stall {
+        base.agent_stall = override_config.agent_stall;
+    }
     if keys.has("agent_provider_gate") || override_config.agent_provider_gate != defaults.agent_provider_gate {
         base.agent_provider_gate = override_config.agent_provider_gate;
     }
@@ -987,6 +990,9 @@ pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, override
     }
     if keys.has("agent_disk_gate") || override_config.agent_disk_gate != defaults.agent_disk_gate {
         resolved.agent_disk_gate = override_config.agent_disk_gate;
+    }
+    if keys.has("agent_stall") || override_config.agent_stall != defaults.agent_stall {
+        resolved.agent_stall = override_config.agent_stall;
     }
     if keys.has("agent_provider_gate") || override_config.agent_provider_gate != defaults.agent_provider_gate {
         resolved.agent_provider_gate = override_config.agent_provider_gate;
@@ -1407,6 +1413,7 @@ impl ResolvedConfig {
             agent_merge: global.agent_merge,
             agent_memory_gate: global.agent_memory_gate,
             agent_disk_gate: global.agent_disk_gate,
+            agent_stall: global.agent_stall,
             agent_provider_gate: global.agent_provider_gate,
             agent_provider_health: global.agent_provider_health,
             agent_planner: global.agent_planner,

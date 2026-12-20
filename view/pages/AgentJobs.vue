@@ -181,7 +181,7 @@
         </details>
       </UiCard>
 
-      <AgentQueueState v-if="queue" :queue="queue" :stats="queueStats" :queues="queues" />
+      <AgentQueueState v-if="queue" :queue="queue" :stats="queueStats" :queues="queues" :stall="stall" />
 
       <UiCard class="agents-section" data-testid="agent-history" aria-label="History">
         <div class="agents-section__header">
@@ -456,6 +456,7 @@ import type {
   StatusFeed,
   AgentQueueStats,
   AgentQueuedTicket,
+  QueueStall,
 } from '../api/types'
 import AgentActivity24h from '../components/AgentActivity24h.vue'
 import AgentJobDetail from '../components/AgentJobDetail.vue'
@@ -488,6 +489,8 @@ const queueStats = ref<AgentQueueStats | null>(null)
 const queue = ref<AgentQueueOverview | null>(null)
 // Each served folder's queue on a hub, for the state strip (DEV-1326).
 const queues = ref<Record<string, AgentFolderQueue> | null>(null)
+// The queues' stall, while `lotar serve` sees one (DEV-1479).
+const stall = ref<QueueStall | null>(null)
 const loading = ref(true)
 const error = ref('')
 // A failed read of the history shows in its card with a retry, never as an empty list.
@@ -555,6 +558,7 @@ function applyQueue(response: AgentJobListResponse) {
   queueStats.value = response.queue_stats || null
   queue.value = response.queue || null
   queues.value = response.queues ?? null
+  stall.value = response.stall ?? null
   applyTickets(response)
 }
 

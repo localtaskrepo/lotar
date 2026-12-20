@@ -132,7 +132,7 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 - `GET /api/projects/list` - List projects
 - `GET /api/projects/stats?project=PREFIX` - Project stats
 - `GET /api/whoami` - Resolve the identity that auto-populates reporter/assignee fields.
-- `GET /api/status` - This instance's [status feed](#status-feed): running jobs, agent queue, waiting tickets, configured hosts, and 24-hour job and question counts.
+- `GET /api/status` - This instance's [status feed](#status-feed): running jobs, agent queue, waiting tickets, configured hosts, 24-hour job and question counts, and a queue stall.
 - Sprint endpoints (`/api/sprints/*`) expose creation, listing, metrics, and cleanup flows (see `docs/help/sprints.md` for the full matrix).
 - Release endpoints (`/api/releases/*`) create, list, fill and release releases (see [Releases](./releases.md)).
 
@@ -164,7 +164,7 @@ server:
 
 Paths follow the [repo registry rules](config-reference.md). `serve: all` selects every registered repo. The server always includes its own tasks folder. The server folder's value takes precedence over the home value, and `serve: []` disables the hub. Restart after changing the selection.
 
-The server folder is the instance: its `.tasks/config.yml` holds the instance's settings (`server.*`, `repos`, `agents`, `agent.*`) and the defaults its repositories share, and its `.tasks/automation.yml` holds the [shared rules](automation.md#shared-rules-of-a-hub). Keep them there rather than in `~/.lotar`; `lotar config validate` warns about each instance setting it finds in the home config (`server.serve`, `server.port`, `server.public_url`, `agents`, `agent.merge`, `agent.worktree.max_parallel_jobs`, `agent.provider_gate`, `agent.provider_health`, `agent.memory_gate`, `agent.disk_gate`, `agent.job_history`). A served repository, and the server folder itself, resolve the instance's config below their own [global config](precedence.md#configuration-precedence) and above home, and `lotar config show --explain` labels those values `instance`. Repos the instance registers are known to every served repository, with a relative path counted from the server folder's repository.
+The server folder is the instance: its `.tasks/config.yml` holds the instance's settings (`server.*`, `repos`, `agents`, `agent.*`) and the defaults its repositories share, and its `.tasks/automation.yml` holds the [shared rules](automation.md#shared-rules-of-a-hub). Keep them there rather than in `~/.lotar`; `lotar config validate` warns about each instance setting it finds in the home config (`server.serve`, `server.port`, `server.public_url`, `agents`, `agent.merge`, `agent.worktree.max_parallel_jobs`, `agent.provider_gate`, `agent.provider_health`, `agent.memory_gate`, `agent.disk_gate`, `agent.stall`, `agent.job_history`). A served repository, and the server folder itself, resolve the instance's config below their own [global config](precedence.md#configuration-precedence) and above home, and `lotar config show --explain` labels those values `instance`. Repos the instance registers are known to every served repository, with a relative path counted from the server folder's repository.
 
 The server, its queue workers, agent jobs and `run` actions find the instance through `LOTAR_INSTANCE_DIR`, which the server sets for the processes it starts. A `lotar` command in a shell, or `lotar mcp`, finds it the same way when the variable is set, else from the record the server leaves for each folder it serves (`instance-<hash>.json` beside the [agent queue](agent.md), see [Writes through the instance](#writes-through-the-instance)). The record stays after the server stops, so a served folder's config, `lotar config show --explain`, `lotar automation simulate` and `lotar automation run` use the instance's settings and [shared rules](automation.md#shared-rules-of-a-hub) also while it is down. The record only names the server folder: its `server.serve` must still list the folder, else the folder resolves alone. A hub's own `server.serve` names repos its own config or the home config registers, and those of a hub that serves it when `LOTAR_INSTANCE_DIR` names that hub at start (never one found only from a record); the record keeps that hub, so a shell checking the record later resolves the same names against the current configs. A folder no hub has served since the queue directory was last cleared (a fresh machine, a cleared cache) has no record: start the hub once, or set `LOTAR_INSTANCE_DIR=<server folder>/.tasks`.
 
@@ -214,7 +214,7 @@ These still write the files directly: `sprint cleanup-refs` and `normalize`, whi
 
 ```json
 { "data": {
-  "version": 2,
+  "version": 3,
   "instance": { "name": "lotar", "url": "https://lotar.example.com" },
   "generated_at": "2026-11-25T22:00:00Z",
   "running": [ { "job_id": "job-1", "ticket_id": "DEV-12", "title": "Fix the login", "profile": "fix", "runner": "t3",
@@ -234,7 +234,11 @@ These still write the files directly: `sprint cleanup-refs` and `normalize`, whi
   },
   "hosts": [ { "name": "worker", "hours": "09:00-21:00", "timezone": "America/Los_Angeles",
                "within_hours": true, "reachable": null, "running_job_ids": ["job-1"] } ],
-  "questions_24h": { "DEV-9": 2 }
+  "questions_24h": { "DEV-9": 2 },
+  "stall": { "since": "2026-11-25T21:20:00Z", "minutes": 40, "running": 0, "threshold": 2, "queued": 3,
+             "waits": [ { "waits_for": "the claude usage hold", "count": 2 }, { "waits_for": "starting", "count": 1 } ],
+             "holds": [ { "provider": "claude", "until": "2026-11-26T02:00:00+00:00" } ],
+             "checked_at": "2026-11-25T22:00:00Z" }
 } }
 ```
 
@@ -246,6 +250,7 @@ These still write the files directly: `sprint cleanup-refs` and `normalize`, whi
 - `jobs_24h`: activity in the 24 hours ending at `generated_at`. `profiles` is keyed by agent profile (empty string for a bare runner). `finished` counts successful jobs. `failed`, `cancelled` and `cost_usd` also use the recorded end time. The cost sums known USD amounts across those outcomes. `runs_per_hour` is a 24-item array, most recent hour first, by the time each job was queued, else created, so a run counts the same before and after a restart. `runs_by_ticket` counts those same runs by ticket ID. `failed_jobs` is newest first. In-memory records take precedence over saved logs for the same job ID. A missing recorded end contributes no outcome or cost. A saved job counts by its recorded dates, not the log file's; one without a valid date is skipped, a status line with an unknown status or a malformed date leaves the last valid one in place, and a replaced log is read again. Logging turned off or a pruned or unreadable log can leave history incomplete.
 - `hosts`: each configured agent host, with its schedule, effective IANA timezone when known, and the IDs of jobs running there. `hours: null` means always scheduled. An omitted timezone in the config uses the machine's timezone. `within_hours` follows the same schedule as job placement. `reachable` comes from the server process's latest usable placement check within the last minute and is `null` when that process has no recent observation. Reading the feed never contacts or wakes a host.
 - `questions_24h`: count of structured question comments by ticket ID, using comment creation time. Both open and answered questions count. Deleted questions and deleted tickets are excluded. Tickets with zero questions are omitted.
+- `stall` (version 3): `null`, or the agent queues' [stall](agent.md#queue-stalls) once it has lasted `agent.stall.minutes`: `since` when, `minutes` how long, `running` and `threshold` (fewer running than this is the stall), `queued` entries that could start, `waits` what they wait for in a few words with counts, `holds` the provider usage holds among them, and `checked_at` the last look.
 
 Access is as for the other endpoints (see [Host checks](#host-checks)): a program on the same machine reads `http://localhost:<port>/api/status`; through a reverse proxy, the proxy's domain. A web page on another origin can't read it from the browser: fetch it from the page's server.
 

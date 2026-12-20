@@ -10914,7 +10914,7 @@
           },
           "event": {
             "type": "string",
-            "description": "Event to simulate. Canonical events: created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked, plan_drift. Matching is case-insensitive and legacy aliases are accepted (job_start, complete, success, error, failure, cancel, pause).",
+            "description": "Event to simulate. Canonical events: created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked, plan_drift, queue_stall, queue_moving. Matching is case-insensitive and legacy aliases are accepted (job_start, complete, success, error, failure, cancel, pause).",
             "examples": [
               "created",
               "updated",
@@ -12189,6 +12189,7 @@
       "AgentJobListResponse": {
         "type": "object",
         "properties": {
+          "stall": {"$ref": "#/components/schemas/QueueStall", "description": "The agent queues' stall, as /api/status reports it; absent when there is none."},
           "queue_stats": {
             "anyOf": [{ "$ref": "#/components/schemas/AgentQueueStats" }, { "type": "null" }]
           },
@@ -12498,7 +12499,7 @@
         "type": "object",
         "description": "GET /api/status. Fields are only added, never change meaning; `version` grows with them.",
         "properties": {
-          "version": {"type": "integer", "description": "Format version, 2."},
+          "version": {"type": "integer", "description": "Format version, 3."},
           "instance": {"$ref": "#/components/schemas/StatusInstance"},
           "generated_at": {"type": "string", "format": "date-time"},
           "running": {"type": "array", "description": "Jobs running now, oldest first.", "items": {"$ref": "#/components/schemas/StatusRunningJob"}},
@@ -12510,9 +12511,38 @@
             "type": "object",
             "description": "Open and answered structured question comments by ticket in the last 24 hours, excluding deleted questions and tickets.",
             "additionalProperties": {"type": "integer", "minimum": 1}
+          },
+          "stall": {
+            "description": "The agent queues' stall (version 3): set once work that could start has waited, with fewer jobs running than the threshold, for agent.stall.minutes; null otherwise.",
+            "anyOf": [{ "$ref": "#/components/schemas/QueueStall" }, { "type": "null" }]
           }
         },
-        "required": ["version", "instance", "generated_at", "running", "queue", "waiting", "jobs_24h", "hosts", "questions_24h"]
+        "required": ["version", "instance", "generated_at", "running", "queue", "waiting", "jobs_24h", "hosts", "questions_24h", "stall"]
+      },
+      "QueueStall": {
+        "type": "object",
+        "description": "A stall of the agent queues (DEV-1479), from lotar serve's last look over its served folders, taken every minute.",
+        "properties": {
+          "since": {"type": "string", "format": "date-time", "description": "Since when every look was stalled."},
+          "minutes": {"type": "integer", "minimum": 0, "description": "How long it has lasted, in whole minutes."},
+          "running": {"type": "integer", "minimum": 0, "description": "Jobs running at the last look."},
+          "threshold": {"type": "integer", "minimum": 1, "description": "Fewer jobs running than this, with work waiting, is a stall: agent.stall.running, or a lower max_parallel_jobs."},
+          "queued": {"type": "integer", "minimum": 1, "description": "Waiting entries that could start; those waiting for their ticket's running or earlier job don't count."},
+          "waits": {"type": "array", "description": "What they wait for, in a few words, most first.", "items": {"$ref": "#/components/schemas/QueueStallWait"}},
+          "holds": {"type": "array", "description": "The provider usage holds they wait for.", "items": {"$ref": "#/components/schemas/QueueStallHold"}},
+          "checked_at": {"type": "string", "format": "date-time", "description": "When the last look was taken."}
+        },
+        "required": ["since", "minutes", "running", "threshold", "queued", "waits", "holds", "checked_at"]
+      },
+      "QueueStallWait": {
+        "type": "object",
+        "properties": {"waits_for": {"type": "string"}, "count": {"type": "integer", "minimum": 1}},
+        "required": ["waits_for", "count"]
+      },
+      "QueueStallHold": {
+        "type": "object",
+        "properties": {"provider": {"type": "string"}, "until": {"type": "string", "format": "date-time"}},
+        "required": ["provider", "until"]
       },
       "StatusJobActivity": {
         "type": "object",

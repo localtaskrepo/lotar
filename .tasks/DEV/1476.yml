@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-19T21:24:31.743518+00:00
-modified: 2026-12-20T00:57:22.598207+00:00
+modified: 2026-12-20T01:20:55.302939+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -13,6 +13,9 @@ relationships:
   - staff:STAF-155
   - DEV-1481
   - DEV-1410
+  - DEV-1479
+  - DEV-1475
+  - DEV-1477
 comments:
 - date: 2026-12-19T21:29:56.115092+00:00
   author: claude
@@ -552,4 +555,19 @@ history:
   - field: tags
     old: ui, agent, spare, live-closing
     new: ui, agent, spare
+- at: 2026-12-20T01:13:31.724679+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1479"]}'
+- at: 2026-12-20T01:13:50.968075+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1475"]}'
+- at: 2026-12-20T01:20:55.302939+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1477"]}'
 fix_provider: claude

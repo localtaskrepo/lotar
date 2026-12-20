@@ -1,0 +1,29 @@
+title: 'Queue stall: a hub sums the global max_parallel_jobs once per folder, so a full queue can count as stalled'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-20T01:23:54.165921+00:00
+modified: 2026-12-20T01:23:55.028856+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-1479
+description: |-
+  Found in the DEV-1479 review.
+
+  - `crates/lotar-agent/src/services/queue_stall.rs` `look()` caps `agent.stall.running` by the sum of each folder's `stats.max_parallel`.
+  - On a hub one worker runs every folder's queue, and `folder_queue_stats` reads each folder's limit from `instance::worker_folder()`, the hub's primary: the same global `agent.worktree.max_parallel_jobs` is added once per served folder.
+  - Example: global limit 3, `agent.stall.running: 5`, hub of 2 folders: threshold min(5, 6) = 5; 3 jobs running at the limit with work queued counts as a stall. DEV-1479's Done when says the limit wins there.
+  - Also: `filter_map(..).reduce(+)` sums only folders with a limit, where `/api/jobs` (`zip`) gives none.
+
+  Done when: the cap uses the machine's global limit once (and no cap when unlimited), with a hub test.
+tags:
+- agent
+- backend
+history:
+- at: 2026-12-20T01:23:55.028856+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

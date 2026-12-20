@@ -1,18 +1,114 @@
 title: 'Queue stall detection in lotar: status field, on.queue_stall events, Agents page'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-19T21:24:33.679637+00:00
-modified: 2026-12-20T01:08:40.015891+00:00
+modified: 2026-12-20T01:24:27.537687+00:00
 effort: 3.88pt
 relationships:
+  blocks:
+  - DEV-1483
+  - DEV-1484
   related:
   - DEV-1457
   - staff:STAF-155
   - DEV-1480
   - DEV-1478
+  - DEV-1476
+comments:
+- date: 2026-12-20T01:13:31.442883+00:00
+  author: claude
+  text: |-
+    Queue stall detection is done and committed: `lotar serve` looks at its queues every minute, `stall` is in `/api/status` (version 3) and `/api/jobs`, it fires `on.queue_stall`/`on.queue_moving`, and the Agents page shows a red line.
+
+    - New `crates/lotar-agent/src/services/queue_stall.rs`: a port of staff `src/stall.rs` (STAF-134/136). It keeps its state in `stall-<hash>.json` beside the queue and has 8 unit tests that follow staff's cases.
+    - New settings `agent.stall.running` (default 2, `0` turns detection off) and `agent.stall.minutes` (default 30). The threshold is capped by the served folders' summed `max_parallel`.
+    - REST: `QueueStall`/`QueueStallWait`/`QueueStallHold` agree across `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/{serve,api-quick-reference,agent,automation,config-reference}.md`.
+    - Side fix: with 2 more events, `AutomationRuleActions` reached 31 KB and overflowed the debug stack in `unblocked_starts_the_waiting_ticket_agent_when_its_last_prerequisite_is_done` (it failed alone, every time). I boxed `AutomationAction.set/add/remove`, and a new size test keeps the struct under 16 KB.
+    - Overlap: main has `682c769f4` (DEV-1476), which touches `docs/help/agent.md` and `view/pages/AgentJobs.vue`. `git merge-tree --write-tree main HEAD` is clean, so no rebase was needed.
+    - STAF follow-up: STAF-160 already covers it (`src/stall.rs` reads lotar's `stall`; push and wake-up stay in staff), so I filed no new ticket.
+    - Screenshots: `agents-before|after-light|dark-1920|1440|390.png`, 12 files, none byte-identical.
+      - The before shots use the base commit's web build; the after shots use a crafted stall state (47 min, 3 could start, 0 running) on seeded scratch data.
+      - At 390 px the page has no sideways scroll (scrollWidth 390).
+      - "Check lock 1" in after-light is the machine's live check lock at the time of the shot, not part of this change.
+    - Predicts: with work that could start waiting, fewer than 2 jobs running for 30 min, a `queue_stall` rule runs once on the first startable ticket; `queue_moving` runs at the first clear look after it.
+    - Must not change: existing automation events and rules (the boxing only changes the in-memory layout, and YAML stays the same); status feed fields besides `version`/`stall`.
+    - Check on: the next real stall: one `queue_stall` run, `stall` in `/api/status`, red line on `/agents`.
+  report:
+    commits:
+    - hash: 5fd5af159
+      what: DEV-1479 queue stall detection, stall field, events, Agents page
+    checks:
+    - command: RUSTC_WRAPPER= npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent queue_stall
+      result: passed
+      reason: 8 tests
+    - command: cargo nextest run -p lotar-core stall_config_tests fields
+      result: passed
+      reason: 15 tests
+    - command: cargo nextest run -p lotar-core -p lotar-agent
+      result: passed
+      reason: 978 tests, before the boxing change; size_tests passed after
+    - command: cargo nextest run -E binary(integration) and (status_feed|openapi|automation|contract|config|jobs|dev881|instance)
+      result: passed
+      reason: 676 of 684 passed; the 8 that failed panicked on a stale binary (build:web ran mid-run) and passed on a rerun after cargo build
+    - command: npx vitest run AgentQueueState and automation specs
+      result: passed
+      reason: 49 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 95 tests in 27 files
+    - command: npm test
+      result: not_run
+      reason: agent pipeline, the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: agent pipeline, the merge runs smoke
+    - command: agent-browser snapshot -i /agents
+      result: not_run
+      reason: no new controls, the stall line is a role=alert paragraph
+    next: review agent checks the code and the 12 Agents page screenshots
+  job: job-20261220T002309.744Z-137
+- date: 2026-12-20T01:13:55.601842+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T011352.351Z-172
+- date: 2026-12-20T01:24:12.488697+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Read the diff (`5fd5af159`), the ticket, AGENTS.md and the queue/hub code it relies on. It does what "Done when" asks; two minor findings filed.
+
+    - Settings `agent.stall.running`/`minutes` (instance/global), the per-minute look in `serve_handler.rs`, `stall` in `/api/status` (version 3) and `/api/jobs`, `queue_stall`/`queue_moving` with `${{stall.*}}`, reported holds not re-firing: all as asked. Contract agrees across `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, help docs.
+    - Boxing `AutomationAction.set/add/remove` keeps the YAML the same; the 240 automation/contract integration tests pass.
+    - Ran a scratch `lotar serve` with a crafted stall state: `/api/status` showed `stall`, the red line showed at all widths and in both themes, and the next real look (empty queue) cleared it.
+    - Fix agent's 12 screenshots read: fine (stall state crafted on an empty queue, as it says).
+    - Predicts / Must not change / Check on lines present.
+    - Minor, filed (depend on this ticket): DEV-1483 (hub sums the global `max_parallel_jobs` once per folder, so the cap can be too high), DEV-1484 (a stall clock from before a server stop counts the downtime; the first look after a restart can fire at once).
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-core queue_stall|stall_config_tests|size_tests|fields
+      result: passed
+      reason: 26 tests
+    - command: cargo nextest run -p lotar-lib binary(integration) status_feed|openapi|automation|dev881|contract|config_validation|unblocked
+      result: passed
+      reason: 240 tests
+    - command: vitest AgentQueueState + automation specs
+      result: passed
+      reason: 49 tests
+    - command: Agents page screenshots light/dark 1920/1440/390
+      result: passed
+      reason: own shots, red line shown, no sideways scroll
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them
+  job: job-20261220T011356.724Z-173
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac56a4200ff8c43393fa0c31df0f400496f42b4bdcd165e2e3986d74014de0f99
 - attachment: agents-after-dark-1440.b4cbe1586ac5850b03600f80d6e3887d.png
@@ -27,6 +123,7 @@ references:
 - attachment: agents-before-light-1440.04819785d84f25b92c8fd9c13d6d20f8.png
 - attachment: agents-before-light-1920.f769f7aa2e1c3b39f45e8f827e806f7d.png
 - attachment: agents-before-light-390.6b112fcf64923f86cefa5d3d19b40130.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4e1dbd71101ab667482e9d0381355d90eff4167c0ab1995ce5f5b058e0a767c
 description: |-
   Queue stalls (work queued that could start, but the machine runs fewer than 2 jobs) ran unnoticed until the owner looked, every time from 11-22 on. staff now detects them (staff src/stall.rs, STAF-134 and STAF-136): it reads every lotar status feed every 5 minutes, and a stall that holds for 30 minutes pushes the owner and wakes the chief of staff. The condition is about lotar's own queue, so lotar should work it out, and staff should only deliver the alarm.
 
@@ -170,3 +267,57 @@ history:
   changes:
   - field: reference_added
     new: attachment:agents-before-light-390.6b112fcf64923f86cefa5d3d19b40130.png
+- at: 2026-12-20T01:13:31.725321+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1476"]}'
+- at: 2026-12-20T01:13:52.162219+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T01:13:56.540403+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T01:14:01.078458+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4e1dbd71101ab667482e9d0381355d90eff4167c0ab1995ce5f5b058e0a767c
+- at: 2026-12-20T01:23:54.472686+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1483"]}'
+- at: 2026-12-20T01:24:03.001633+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1484"]}'
+- at: 2026-12-20T01:24:12.870864+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend, spare, ui
+    new: agent, backend, spare, ui, review-passed
+- at: 2026-12-20T01:24:27.537687+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, backend, spare, ui, review-passed
+    new: agent, backend, spare, ui
+fix_provider: claude

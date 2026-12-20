@@ -216,6 +216,16 @@ pub struct AutomationRuleActions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan_drift: Option<AutomationAction>,
 
+    /// Runs on the first ticket that could start when the agent queue has
+    /// stalled for `agent.stall.minutes` (DEV-1479), once per stall.
+    /// `${{stall.*}}` says since when, what runs and what waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_stall: Option<AutomationAction>,
+
+    /// Runs on the ticket `queue_stall` ran on when that stall ends (DEV-1479).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_moving: Option<AutomationAction>,
+
     /// Checks an update before it is saved (DEV-955): a matching rule's
     /// `refuse` turns the update down, from every surface alike. Its
     /// conditions see the task as the update would leave it.
@@ -255,6 +265,8 @@ impl AutomationRuleActions {
             &self.manual,
             &self.unblocked,
             &self.plan_drift,
+            &self.queue_stall,
+            &self.queue_moving,
             &self.updating,
         ]
         .into_iter()
@@ -500,12 +512,15 @@ pub struct AutomationFieldConditionMap {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct AutomationAction {
+    // `set`, `add` and `remove` are boxed: a rule holds an action per event,
+    // and inline they made a rule's actions 31 KB, enough to overflow a debug
+    // build's thread stack where several are copied (DEV-1479).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub set: Option<AutomationActionSet>,
+    pub set: Option<Box<AutomationActionSet>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub add: Option<AutomationTagAction>,
+    pub add: Option<Box<AutomationTagAction>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub remove: Option<AutomationTagAction>,
+    pub remove: Option<Box<AutomationTagAction>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<AutomationRunAction>,
     /// A plain comment, or a question with options (DEV-852).
@@ -716,5 +731,13 @@ impl StringOrVec {
             StringOrVec::Scalar(value) => vec![value.clone()],
             StringOrVec::List(values) => values.clone(),
         }
+    }
+}
+#[cfg(test)]
+mod size_tests {
+    /// DEV-1479: a rule's actions stay small enough to copy on a debug build's stack.
+    #[test]
+    fn a_rules_actions_stay_under_16_kb() {
+        assert!(std::mem::size_of::<super::AutomationRuleActions>() < 16 * 1024, "{}", std::mem::size_of::<super::AutomationRuleActions>());
     }
 }

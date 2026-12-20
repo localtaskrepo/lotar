@@ -17,7 +17,7 @@ use std::sync::{LazyLock, Mutex, Once};
 use std::time::{Duration, Instant};
 
 /// The format's version: it grows when fields are added.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// The statuses of a ticket that waits for someone.
 const WAITING_STATUSES: [&str; 2] = ["HelpNeeded", "Blocked"];
@@ -71,6 +71,7 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
         jobs_24h: agent_job_service::job_activity(tasks_dir, &base, now),
         hosts,
         questions_24h,
+        stall: crate::services::queue_stall::current(tasks_dir),
     }
 }
 

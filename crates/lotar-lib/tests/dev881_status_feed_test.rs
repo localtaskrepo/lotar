@@ -142,7 +142,8 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     let feed = status(&api);
 
     common::openapi_semantics::SpecValidator::load_published().validate_component("StatusFeed", &feed).unwrap();
-    assert_eq!(feed["version"], 2, "{feed}");
+    assert_eq!(feed["version"], 3, "{feed}");
+    assert_eq!(feed["stall"], serde_json::Value::Null, "no look yet: no stall");
     assert_eq!(feed["instance"], serde_json::json!({"name": "Scenario", "url": "http://127.0.0.1:4242"}), "{feed}");
 
     let running = feed["running"].as_array().unwrap();

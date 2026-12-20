@@ -1,0 +1,33 @@
+title: 'Agents page: the Hosts card''s gate readings go stale on an idle page'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-20T01:26:08.988237+00:00
+modified: 2026-12-20T01:26:14.930455+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-1477
+  related:
+  - DEV-1477
+description: 'Found in the DEV-1477 review: `view/pages/AgentJobs.vue` reads `/api/status` (and so This Mac''s load, memory and disk in `AgentHostsCard.vue`) only on the page''s refresh and after job or queue events; the 15 s queue poll calls `refreshActive()` only. On an open page with nothing happening, Load shows the value from when the page loaded. Fix: read the status feed with the 15 s poll while the page is visible (silent, as `scheduleQueueRefresh` does). Done when a UI unit test shows the poll reading the feed again.'
+tags:
+- ui
+- agent
+history:
+- at: 2026-12-20T01:26:09.345891+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1477"]}'
+- at: 2026-12-20T01:26:09.794063+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-20T01:26:14.930455+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1477"]}'

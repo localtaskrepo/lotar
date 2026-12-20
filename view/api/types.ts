@@ -1556,6 +1556,13 @@ export interface AgentDiskGateConfig {
     clean_below_gb: number
 }
 
+/** `agent.stall` (DEV-1479, global only): when the queue counts as stalled. */
+export interface AgentStallConfig {
+    /** Fewer running jobs than this while work could start is a stall; 0: off. */
+    running: number
+    minutes: number
+}
+
 /** `agent.provider_gate` (DEV-987, global only): paces each provider's jobs. */
 export interface AgentProviderGateConfig {
     /** Jobs on one provider at once, machine-wide; 0: off. */
@@ -1703,6 +1710,7 @@ export interface ResolvedConfigDTO {
     agent_merge?: AgentMergeConfig | null
     agent_memory_gate?: AgentMemoryGateConfig
     agent_disk_gate?: AgentDiskGateConfig
+    agent_stall?: AgentStallConfig
     agent_provider_gate?: AgentProviderGateConfig
     agent_job_history?: AgentJobHistoryConfig
     agent_model_prices?: Record<string, { input?: number; cache_read?: number; cache_write?: number; output?: number }>
@@ -2338,6 +2346,20 @@ export interface StatusFeed {
     jobs_24h: StatusJobActivity
     hosts: StatusAgentHost[]
     questions_24h: Record<string, number>
+    /** The agent queues' stall, once it lasted `agent.stall.minutes` (version 3, DEV-1479). */
+    stall: QueueStall | null
+}
+
+/** A stall of the agent queues (DEV-1479): work that could start waits while fewer jobs run than `threshold`. */
+export interface QueueStall {
+    since: string
+    minutes: number
+    running: number
+    threshold: number
+    queued: number
+    waits: { waits_for: string; count: number }[]
+    holds: { provider: string; until: string }[]
+    checked_at: string
 }
 
 export interface StatusJobActivity {
@@ -2469,6 +2491,8 @@ export interface AgentJobListResponse {
     queue?: AgentQueueOverview | null
     /** Per-repository snapshots in hub mode. "." is the server's own queue. */
     queues?: Record<string, AgentFolderQueue>
+    /** The agent queues' stall, as `/api/status` reports it; absent when there is none (DEV-1479). */
+    stall?: QueueStall
     /** Jobs per status among those the filters match, before paging; only with `limit` (DEV-1325). */
     status_counts?: Record<string, number>
     /** The `before` cursor of the next page; absent on the last one. */

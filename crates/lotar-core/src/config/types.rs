@@ -844,6 +844,34 @@ const fn default_disk_gate_idle_hours() -> u64 {
     6
 }
 
+/// When the agent queue counts as stalled (DEV-1479): `agent.stall` in the
+/// global config. Work that could start waits while fewer than `running`
+/// jobs run, for `minutes`: `lotar serve` fires `queue_stall`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AgentStallConfig {
+    /// Fewer jobs than this running while work could start is a stall; 0
+    /// turns detection off. A lower `agent.worktree.max_parallel_jobs` wins.
+    #[serde(default = "default_stall_running")]
+    pub running: usize,
+    /// How long the condition holds before it is a stall.
+    #[serde(default = "default_stall_minutes")]
+    pub minutes: u64,
+}
+
+impl Default for AgentStallConfig {
+    fn default() -> Self {
+        Self { running: default_stall_running(), minutes: default_stall_minutes() }
+    }
+}
+
+const fn default_stall_running() -> usize {
+    2
+}
+
+const fn default_stall_minutes() -> u64 {
+    30
+}
+
 /// How the agent queue paces each provider's jobs (DEV-987):
 /// `agent.provider_gate` in the global config. A provider is `claude`,
 /// `codex`, or the runner's name for the others.
@@ -1919,6 +1947,8 @@ pub struct GlobalConfig {
     #[serde(default)]
     pub agent_disk_gate: AgentDiskGateConfig,
     #[serde(default)]
+    pub agent_stall: AgentStallConfig,
+    #[serde(default)]
     pub agent_provider_gate: AgentProviderGateConfig,
     #[serde(default)]
     pub agent_provider_health: AgentProviderHealthConfig,
@@ -2064,6 +2094,8 @@ pub struct ResolvedConfig {
     pub agent_memory_gate: AgentMemoryGateConfig,
     #[serde(default)]
     pub agent_disk_gate: AgentDiskGateConfig,
+    #[serde(default)]
+    pub agent_stall: AgentStallConfig,
     #[serde(default)]
     pub agent_provider_gate: AgentProviderGateConfig,
     #[serde(default)]
@@ -2343,6 +2375,7 @@ impl Default for GlobalConfig {
             agent_merge: None,
             agent_memory_gate: AgentMemoryGateConfig::default(),
             agent_disk_gate: AgentDiskGateConfig::default(),
+            agent_stall: AgentStallConfig::default(),
             agent_provider_gate: AgentProviderGateConfig::default(),
             agent_provider_health: AgentProviderHealthConfig::default(),
             agent_planner: BTreeMap::new(),

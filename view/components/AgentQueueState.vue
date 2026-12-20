@@ -1,5 +1,9 @@
 <template>
   <UiCard class="queue-state" data-testid="agent-queue-state" aria-label="Why work waits">
+    <p v-if="stall" class="queue-state__stall" role="alert" data-testid="agent-queue-stall" :title="stallTitle">
+      <strong>{{ phone ? `Stalled ${stallFor}:` : `Queues stalled for ${stallFor}:` }}</strong>
+      {{ phone ? `${stall.queued} wait, ${stall.running} run` : stallText }}
+    </p>
     <details class="queue-state__details">
       <summary class="queue-state__line" data-testid="agent-queue-state-line">
         <h2 class="queue-state__title" aria-label="Why work waits">{{ phone ? 'Waits' : 'Why work waits' }}</h2>
@@ -66,7 +70,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { AgentFolderQueue, AgentProviderHold, AgentQueueOverview, AgentQueueStats } from '../api/types'
+import type { AgentFolderQueue, AgentProviderHold, AgentQueueOverview, AgentQueueStats, QueueStall } from '../api/types'
 import { NARROW_QUERY } from '../composables/useCompactLayout'
 import { formatDateTime, formatRelativeTime } from '../utils/date'
 import MarkdownContent from './MarkdownContent.vue'
@@ -78,7 +82,28 @@ const props = defineProps<{
   queue: AgentQueueOverview
   stats: AgentQueueStats | null
   queues?: Record<string, AgentFolderQueue> | null
+  stall?: QueueStall | null
 }>()
+
+// A stall `lotar serve` sees (DEV-1479): work that could start waits while too few jobs run.
+const stallFor = computed(() => {
+  const minutes = props.stall?.minutes ?? 0
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+})
+const stallText = computed(() => {
+  const stall = props.stall
+  if (!stall) return ''
+  const waits = stall.waits
+    .map((wait) => (wait.waits_for === 'starting' ? `${wait.count} starting` : `${wait.count} for ${wait.waits_for}`))
+    .join(', ')
+  const jobs = (count: number) => (count === 1 ? '1 job' : `${count} jobs`)
+  return `${jobs(stall.queued)} could start, ${stall.running} running (fewer than ${stall.threshold})${waits ? `. Waiting: ${waits}` : ''}.`
+})
+const stallTitle = computed(() =>
+  props.stall
+    ? `Since ${formatDateTime(props.stall.since)}, last looked ${formatDateTime(props.stall.checked_at)}`
+    : undefined,
+)
 
 interface Folder {
   repo: string
@@ -355,6 +380,20 @@ function items({ queue }: Folder): Item[] {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.queue-state__stall {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--color-danger);
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--color-danger) 12%, transparent);
+  color: var(--color-fg);
+  font-size: 13px;
+}
+
+.queue-state__stall strong {
+  color: var(--color-danger);
 }
 
 .queue-state__title {

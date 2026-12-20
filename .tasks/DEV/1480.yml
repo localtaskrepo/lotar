@@ -5,13 +5,16 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-19T21:24:34.588260+00:00
-modified: 2026-12-20T01:01:53.123709+00:00
+modified: 2026-12-20T01:24:58.407291+00:00
 effort: 3.88pt
 relationships:
+  blocks:
+  - DEV-1482
   related:
   - staff:STAF-155
   - DEV-1479
   - DEV-1482
+  - DEV-1475
 comments:
 - date: 2026-12-20T00:30:20.519623+00:00
   author: claude
@@ -273,4 +276,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1482"]}'
+- at: 2026-12-20T01:13:50.968702+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1475"]}'
+- at: 2026-12-20T01:24:58.407291+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1482"]}'
 fix_provider: claude

@@ -237,6 +237,10 @@ pub enum AutomationEvent {
 
     // The budget planner's forecast leaves the provider's budget (DEV-1457)
     PlanDrift,
+
+    // The agent queue stalled, and moves again (DEV-1479)
+    QueueStall,
+    QueueMoving,
 }
 
 impl std::fmt::Display for AutomationEvent {
@@ -264,6 +268,8 @@ impl std::fmt::Display for AutomationEvent {
             Self::Manual => "manual",
             Self::Unblocked => "unblocked",
             Self::PlanDrift => "plan_drift",
+            Self::QueueStall => "queue_stall",
+            Self::QueueMoving => "queue_moving",
         })
     }
 }
@@ -294,8 +300,10 @@ impl std::str::FromStr for AutomationEvent {
             "manual" => Ok(Self::Manual),
             "unblocked" => Ok(Self::Unblocked),
             "plan_drift" => Ok(Self::PlanDrift),
+            "queue_stall" => Ok(Self::QueueStall),
+            "queue_moving" => Ok(Self::QueueMoving),
             _ => Err(format!(
-                "Unknown event: '{}'. Expected: created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked, plan_drift",
+                "Unknown event: '{}'. Expected: created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked, plan_drift, queue_stall, queue_moving",
                 s
             )),
         }
@@ -1816,6 +1824,8 @@ fn resolve_action_for_event(on: &crate::automation::types::AutomationRuleActions
         AutomationEvent::Manual => on.manual.as_ref(),
         AutomationEvent::Unblocked => on.unblocked.as_ref(),
         AutomationEvent::PlanDrift => on.plan_drift.as_ref(),
+        AutomationEvent::QueueStall => on.queue_stall.as_ref(),
+        AutomationEvent::QueueMoving => on.queue_moving.as_ref(),
     }
 }
 
@@ -3088,10 +3098,10 @@ fn end_action_steps(actions: &[(String, AutomationAction)]) -> Vec<(String, Auto
         patch.tell_agent = None;
         patch.archive = None;
         if let Some(sprint) = patch.add.as_mut().and_then(|add| add.sprint.take()) {
-            push(AutomationAction { add: Some(AutomationTagAction { sprint: Some(sprint), ..Default::default() }), ..Default::default() });
+            push(AutomationAction { add: Some(Box::new(AutomationTagAction { sprint: Some(sprint), ..Default::default() })), ..Default::default() });
         }
         if let Some(sprint) = patch.remove.as_mut().and_then(|remove| remove.sprint.take()) {
-            push(AutomationAction { remove: Some(AutomationTagAction { sprint: Some(sprint), ..Default::default() }), ..Default::default() });
+            push(AutomationAction { remove: Some(Box::new(AutomationTagAction { sprint: Some(sprint), ..Default::default() })), ..Default::default() });
         }
         push(patch);
         if let Some(comment) = &action.comment {

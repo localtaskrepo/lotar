@@ -1,16 +1,19 @@
 title: 'Agents page: provider usage windows (left %, status, reset), as lotar usage has them'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-19T21:24:30.914146+00:00
-modified: 2026-12-20T00:59:57.260082+00:00
+modified: 2026-12-20T01:20:55.302154+00:00
 effort: 3.88pt
 relationships:
   related:
   - DEV-1456
   - staff:STAF-155
+  - DEV-1476
+  - DEV-1480
+  - DEV-1410
+  - DEV-1477
 comments:
 - date: 2026-12-19T21:28:56.301558+00:00
   author: claude
@@ -196,6 +199,48 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1475` onto `main` conflicts in `smoke/helpers/perf-pages.ts`, `smoke/tests/ui.agent-jobs.smoke.spec.ts`, `view/api/client.ts`; lotar aborted the rebase, `agent/DEV-1475` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-20T01:13:50.629921+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `ca1eb737c` is on `main` and `origin/main`.
+
+    - Rebase conflicts were resolved with both sides kept. Each side added something separate:
+      - `view/api/client.ts`: `status()` (DEV-1476) and `providerUsage()` now sit side by side.
+      - `smoke/tests/ui.agent-jobs.smoke.spec.ts`: both new tests are kept.
+      - `smoke/helpers/perf-pages.ts`: the Agents page budget went from 8 to **9** requests, since `/api/status` (DEV-1476) and `/api/usage` each add one.
+    - CI passed on GitHub Actions: lint, UI unit, Rust, smoke and release builds, run `50562440020` on `bd685df7f`.
+    - Main then moved on by one commit, `985e08be6`, which changes only `AGENTS.md`. After rebasing onto it, the code is identical to `bd685df7f`, so CI didn't run again.
+    - `node worktree.ts create` passed after both rebases.
+    - The `.tasks` changes are amended into the merge commit, as the steps say.
+    - Pushed together with `985e08be6`: that commit is a finished guidance edit, even though DEV-1480 itself is still InProgress.
+    - No rules or profiles changed, so `lotar trust` wasn't needed.
+    - The staff Usage tile removal is already tracked in STAF-160.
+  report:
+    commits:
+    - hash: ca1eb737c
+      what: DEV-1475 usage panel, rebased onto main (with .tasks changes)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/50562440020 on bd685df7f; main then gained only AGENTS.md (DEV-1480)
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/50562440020 on bd685df7f; main then gained only AGENTS.md (DEV-1480)
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/50562440020 on bd685df7f; main then gained only AGENTS.md (DEV-1480)
+    next: 'Staff drops its Usage tile: STAF-160 (already open)'
+  job: job-20261220T005948.505Z-167
+- date: 2026-12-20T01:17:35.770756+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: ca1eb737cdfa6f4fc774ef0aaed77d7a1d3e5455
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03cbc4ac3177bcadf11f23bf592438e37ac8ee3698ee69239124d98e1a021ede
 - attachment: usage-panel-mockup.6f5ada45b6c39b5e66cea46f5e9674d8.png
@@ -216,6 +261,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade793fa28a819eb3e6368fd78a01c28625d654256110034205928cbfad0485bd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa6074d054f7996d18517552f21386752114a5c3612bc0b37fdee8e1cc494bdb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7cca752d23cc2f452aaa04781a0d103725e0247b583cc75c3bfdeb30ec9be4b
+releases:
+- 21
 description: |-
   The Agents page doesn't show the providers' usage windows, so the owner reads them on the staff status page (staff src/health.rs, the Usage tile). lotar already has the data: `lotar usage` lists each provider's newest reading per window (used %, status, reset), and `--history` its changes (DEV-1456). Only the web UI lacks it.
 
@@ -244,7 +291,6 @@ tags:
 - ui
 - agent
 - spare
-- review-returned
 history:
 - at: 2026-12-19T21:24:31.339542+00:00
   actor: claude
@@ -561,4 +607,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7cca752d23cc2f452aaa04781a0d103725e0247b583cc75c3bfdeb30ec9be4b
+- at: 2026-12-20T01:13:50.967330+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1476","DEV-1480"]}'
+- at: 2026-12-20T01:14:03.455458+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare, review-returned
+    new: ui, agent, spare, live-pending
+- at: 2026-12-20T01:17:35.023507+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T01:17:36.047612+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T01:17:36.801238+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-pending
+    new: ui, agent, spare, live-closing
+- at: 2026-12-20T01:17:38.079789+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T01:17:44.088884+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T01:17:44.472524+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-closing
+    new: ui, agent, spare
+- at: 2026-12-20T01:20:55.302154+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1477"]}'
 fix_provider: claude

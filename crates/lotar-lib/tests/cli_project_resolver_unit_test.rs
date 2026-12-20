@@ -64,6 +64,7 @@ fn make_resolver() -> ProjectResolver {
         agent_merge: None,
         agent_memory_gate: Default::default(),
         agent_disk_gate: Default::default(),
+        agent_stall: Default::default(),
         agent_provider_gate: Default::default(),
         agent_provider_health: Default::default(),
         agent_planner: Default::default(),
