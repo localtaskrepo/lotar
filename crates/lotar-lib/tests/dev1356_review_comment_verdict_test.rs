@@ -158,13 +158,24 @@ fn a_review_jobs_own_verdict_comment_counts_as_its_tag() {
 /// review job too, on a stage not named review: its pass tags the ticket.
 #[test]
 fn a_profile_named_light_review_gets_its_verdict_on_a_custom_stage() {
+    review_profile_gets_its_verdict_on_a_custom_stage("light-review");
+}
+
+/// DEV-1497: also one whose kind is another (`merge` here): its name still
+/// contains `review`.
+#[test]
+fn a_profile_named_pre_merge_review_gets_its_verdict_on_a_custom_stage() {
+    review_profile_gets_its_verdict_on_a_custom_stage("pre-merge-review");
+}
+
+fn review_profile_gets_its_verdict_on_a_custom_stage(profile: &str) {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path().to_path_buf();
     let lotar = common::lotar_bin();
     std::fs::write(
         fixtures.tasks_root.join("config.yml"),
         format!(
-            "default:\n  project: REV\nissue:\n  states: [Todo, QA, Done]\nagents:\n  light-review:\n    runner: command\n    command: sh\n    args: ['-c', '\"{}\" comment \"$LOTAR_TICKET_ID\" \"Review: passed\"']\n    env:\n      LOTAR_DEFAULT_REPORTER: reviewer\n",
+            "default:\n  project: REV\nissue:\n  states: [Todo, QA, Done]\nagents:\n  {profile}:\n    runner: command\n    command: sh\n    args: ['-c', '\"{}\" comment \"$LOTAR_TICKET_ID\" \"Review: passed\"']\n    env:\n      LOTAR_DEFAULT_REPORTER: reviewer\n",
             lotar.display()
         ),
     )
@@ -189,7 +200,7 @@ fn a_profile_named_light_review_gets_its_verdict_on_a_custom_stage() {
     };
     let ok = |out: std::process::Output| assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     ok(cmd().args(["add", "checked in QA", "--status", "QA"]).output().unwrap());
-    ok(cmd().args(["agent", "run", "REV-1", "review", "--agent", "light-review", "--wait"]).output().unwrap());
+    ok(cmd().args(["agent", "run", "REV-1", "review", "--agent", profile, "--wait"]).output().unwrap());
     let out = cmd().args(["--format", "json", "list", "REV-1"]).output().unwrap();
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let task = &json["tasks"][0];
