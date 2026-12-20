@@ -133,6 +133,20 @@ impl UsageReading {
         }
     }
 
+    /// The reading as `GET /api/usage` returns it.
+    pub fn to_api(&self) -> crate::api_types::ProviderUsageReading {
+        crate::api_types::ProviderUsageReading {
+            provider: self.provider.clone(),
+            account: self.account.clone(),
+            window: self.window.clone(),
+            status: self.status.clone(),
+            used_percent: self.used_percent,
+            resets_at: self.resets_at.clone(),
+            read_at: self.read_at.clone(),
+            job_id: self.job_id.clone(),
+        }
+    }
+
     fn key(&self) -> Key {
         (self.provider.clone(), self.account.clone(), self.window.clone())
     }

@@ -2431,6 +2431,31 @@ export interface AgentFolderQueue {
     queue: AgentQueueOverview
 }
 
+/** One provider window's newest usage reading, as `lotar usage` lists it (DEV-862, DEV-1475). */
+export interface ProviderUsageReading {
+    /** `claude`, `codex`, `antigravity`, `antigravity-3p` or the runner's name. */
+    provider: string
+    /** The login (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`); null for the default one. */
+    account: string | null
+    /** `five_hour`, `seven_day`, …; null when a paused job's text names none. */
+    window: string | null
+    /** `allowed`, `allowed_warning` or `rejected`. */
+    status: string
+    /** How much of the window is used, 0 to 100; null when only the status is known. */
+    used_percent: number | null
+    /** RFC 3339 UTC time when the window resets. */
+    resets_at: string | null
+    /** RFC 3339 UTC time when lotar got the reading. */
+    read_at: string
+    /** The job whose agent reported it. */
+    job_id: string | null
+}
+
+/** `GET /api/usage` (DEV-1475): each provider window's newest reading. A `usage_changed` SSE event makes it stale. */
+export interface ProviderUsageResponse {
+    readings: ProviderUsageReading[]
+}
+
 /** The `agent_queue_changed` SSE event (DEV-1005): a served folder's queue changed, so the `GET /api/jobs` snapshot is stale. */
 export interface AgentQueueChangedEvent {
     /** The queue's key in `GET /api/jobs` `queues`: `.` for the server's own folder. */

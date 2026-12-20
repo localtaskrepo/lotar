@@ -20,6 +20,9 @@
       </template>
     </PageHeader>
 
+    <!-- Outside the block below, which unmounts while profiles load: one usage read per visit. -->
+    <AgentUsagePanel />
+
     <AgentSetupPanel
       v-if="profilesLoaded && !profiles.length"
       :installed="installedRunners"
@@ -458,6 +461,7 @@ import AgentActivity24h from '../components/AgentActivity24h.vue'
 import AgentJobDetail from '../components/AgentJobDetail.vue'
 import AgentProfilesTable from '../components/AgentProfilesTable.vue'
 import AgentQueueState from '../components/AgentQueueState.vue'
+import AgentUsagePanel from '../components/AgentUsagePanel.vue'
 import AgentRunDialog from '../components/AgentRunDialog.vue'
 import IconGlyph from '../components/IconGlyph.vue'
 import AgentSetupPanel from '../components/AgentSetupPanel.vue'

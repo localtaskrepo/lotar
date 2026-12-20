@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-19T21:24:33.679637+00:00
-modified: 2026-12-20T00:50:10.924383+00:00
+modified: 2026-12-20T01:08:40.015891+00:00
 effort: 3.88pt
 relationships:
   related:
@@ -15,6 +15,18 @@ relationships:
   - DEV-1478
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac56a4200ff8c43393fa0c31df0f400496f42b4bdcd165e2e3986d74014de0f99
+- attachment: agents-after-dark-1440.b4cbe1586ac5850b03600f80d6e3887d.png
+- attachment: agents-after-dark-1920.9c12176e10637d1e4e5e60798c4989aa.png
+- attachment: agents-after-dark-390.8f7f794acf64af8b2812192ab2111750.png
+- attachment: agents-after-light-1440.dd40b6f30c7118fd28951454422c01cd.png
+- attachment: agents-after-light-1920.b2d8b0a6be1599bdd994c43782e35878.png
+- attachment: agents-after-light-390.24838f4382b6f9f36269d776807b7535.png
+- attachment: agents-before-dark-1440.d211598ea54a3b3871b344aefbece3f5.png
+- attachment: agents-before-dark-1920.a0fdf626566f863570fcb4d19e731b66.png
+- attachment: agents-before-dark-390.b61c0745d2630f7ff83893195a3e89b9.png
+- attachment: agents-before-light-1440.04819785d84f25b92c8fd9c13d6d20f8.png
+- attachment: agents-before-light-1920.f769f7aa2e1c3b39f45e8f827e806f7d.png
+- attachment: agents-before-light-390.6b112fcf64923f86cefa5d3d19b40130.png
 description: |-
   Queue stalls (work queued that could start, but the machine runs fewer than 2 jobs) ran unnoticed until the owner looked, every time from 11-22 on. staff now detects them (staff src/stall.rs, STAF-134 and STAF-136): it reads every lotar status feed every 5 minutes, and a stall that holds for 30 minutes pushes the owner and wakes the chief of staff. The condition is about lotar's own queue, so lotar should work it out, and staff should only deliver the alarm.
 
@@ -27,17 +39,18 @@ description: |-
   - The Agents page shows a stall in red.
 
   ## Done when
-  - [ ] Settings `agent.stall.running` (default 2) and `agent.stall.minutes` (default 30), instance/global config; `running: 0` turns detection off. With `agent.worktree.max_parallel_jobs` set lower than `running`, the limit wins: a queue full at its limit is not stalled.
-  - [ ] `lotar serve` looks at its served folders' queues every minute (a hub: all of them together). A look is stalled when at least one queued entry could start (entries that wait for their own ticket's running job or its earlier job's T3 Code thread don't count) and fewer jobs run than the threshold. The stall starts at the first stalled look; any clear look ends it. State survives a server restart (a file beside the queue), so a stall fires once, not once per restart.
-  - [ ] `GET /api/status` has `stall`: `null`, or once stalled for `minutes`: `since`, `minutes`, `running`, `queued` (could start), `waits` (what they wait for, with counts) and `holds` (provider holds they wait for). The feed version goes to 3. `GET /api/jobs` carries the same `stall` for the Agents page. api_types.rs, view/api/types.ts, docs/openapi.json and docs/help agree.
-  - [ ] `on.queue_stall` fires once per stall when it has lasted `minutes`, on the ticket of the first entry that could start, with `${{stall.*}}` variables; `on.queue_moving` fires at the first clear look after a fired stall, on the same ticket. A stall whose waiting entries all wait for provider holds the last fired stall named (same provider, until not later) doesn't fire (still shown in `stall`); a new provider, a later until, or any other wait fires as usual. A rule that fails is logged to the server's stderr and not retried.
-  - [ ] The Agents page shows a red line while `stall` is set: for how long, running, could start, what they wait for.
-  - [ ] Tests follow staff's `src/stall.rs` cases: fires once after M minutes; a clear look restarts the clock; moving after a fired stall; reported hold doesn't re-fire, new/longer/other wait does; the look counts what could start and skips running-job waits; threshold capped by max_parallel_jobs.
-  - [ ] A STAF follow-up switches staff's alarm to read lotar's `stall`; the push and the wake-up stay in staff.
+  - [x] Settings `agent.stall.running` (default 2) and `agent.stall.minutes` (default 30), instance/global config; `running: 0` turns detection off. With `agent.worktree.max_parallel_jobs` set lower than `running`, the limit wins: a queue full at its limit is not stalled.
+  - [x] `lotar serve` looks at its served folders' queues every minute (a hub: all of them together). A look is stalled when at least one queued entry could start (entries that wait for their own ticket's running job or its earlier job's T3 Code thread don't count) and fewer jobs run than the threshold. The stall starts at the first stalled look; any clear look ends it. State survives a server restart (a file beside the queue), so a stall fires once, not once per restart.
+  - [x] `GET /api/status` has `stall`: `null`, or once stalled for `minutes`: `since`, `minutes`, `running`, `queued` (could start), `waits` (what they wait for, with counts) and `holds` (provider holds they wait for). The feed version goes to 3. `GET /api/jobs` carries the same `stall` for the Agents page. api_types.rs, view/api/types.ts, docs/openapi.json and docs/help agree.
+  - [x] `on.queue_stall` fires once per stall when it has lasted `minutes`, on the ticket of the first entry that could start, with `${{stall.*}}` variables; `on.queue_moving` fires at the first clear look after a fired stall, on the same ticket. A stall whose waiting entries all wait for provider holds the last fired stall named (same provider, until not later) doesn't fire (still shown in `stall`); a new provider, a later until, or any other wait fires as usual. A rule that fails is logged to the server's stderr and not retried.
+  - [x] The Agents page shows a red line while `stall` is set: for how long, running, could start, what they wait for.
+  - [x] Tests follow staff's `src/stall.rs` cases: fires once after M minutes; a clear look restarts the clock; moving after a fired stall; reported hold doesn't re-fire, new/longer/other wait does; the look counts what could start and skips running-job waits; threshold capped by max_parallel_jobs.
+  - [x] A STAF follow-up switches staff's alarm to read lotar's `stall`; the push and the wake-up stay in staff.
 tags:
 - agent
 - backend
 - spare
+- ui
 history:
 - at: 2026-12-19T21:24:34.756603+00:00
   actor: claude
@@ -91,3 +104,69 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1478"]}'
+- at: 2026-12-20T01:08:38.526849+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend, spare
+    new: agent, backend, spare, ui
+- at: 2026-12-20T01:08:38.722365+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.b4cbe1586ac5850b03600f80d6e3887d.png
+- at: 2026-12-20T01:08:38.837208+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.9c12176e10637d1e4e5e60798c4989aa.png
+- at: 2026-12-20T01:08:38.954743+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.8f7f794acf64af8b2812192ab2111750.png
+- at: 2026-12-20T01:08:39.077452+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.dd40b6f30c7118fd28951454422c01cd.png
+- at: 2026-12-20T01:08:39.176981+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.b2d8b0a6be1599bdd994c43782e35878.png
+- at: 2026-12-20T01:08:39.297855+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.24838f4382b6f9f36269d776807b7535.png
+- at: 2026-12-20T01:08:39.407283+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.d211598ea54a3b3871b344aefbece3f5.png
+- at: 2026-12-20T01:08:39.533472+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.a0fdf626566f863570fcb4d19e731b66.png
+- at: 2026-12-20T01:08:39.651219+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.b61c0745d2630f7ff83893195a3e89b9.png
+- at: 2026-12-20T01:08:39.778214+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.04819785d84f25b92c8fd9c13d6d20f8.png
+- at: 2026-12-20T01:08:39.893680+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.f769f7aa2e1c3b39f45e8f827e806f7d.png
+- at: 2026-12-20T01:08:40.015891+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.6b112fcf64923f86cefa5d3d19b40130.png

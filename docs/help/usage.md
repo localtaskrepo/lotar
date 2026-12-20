@@ -55,6 +55,10 @@ Each saved reading that differs from its window's previous one is also appended 
 
 Both need `--history`. The history grows only when a job, `--refresh` or a Codex session brings a new reading: Antigravity's are read after its jobs and on `lotar usage --refresh`, so a planner that wants them hourly runs that hourly. A line that isn't a reading (a write cut short) is skipped. No file yet lists no readings.
 
+## On the Agents page
+
+The **Usage** card, first on the Agents page, shows the same readings (`GET /api/usage`, DEV-1475): a row per provider and window with a meter of what is **left** (100 − used %), the status (`ok` for `allowed`, `warning` for `allowed_warning`, `out` for `rejected`) and when the window resets, in the browser's time zone (only the time when that is today). A window with no used % that isn't out, or whose reset has passed, shows **not read** with a hatched bar, never a full one, and "last reading before <day> reset". A provider with a `rejected` reading whose reset is still ahead (also a paused job's reading without a window) gets one line on top, "<Provider> out until <reset>", the latest reset winning. Readings without a window feed only that line. A login other than the default shows its folder's name after the provider. The card is hidden while there are no readings. The server watches `usage.json` about once a second and sends `usage_changed` on `/api/events` when it changes, so the card updates as jobs report.
+
 ## Where
 
 `usage.json` in lotar's state directory, next to the agent queue: `$LOTAR_AGENT_QUEUE_DIR`, else `$XDG_RUNTIME_DIR/lotar`, else the user cache directory (`~/Library/Caches/lotar` on macOS, `~/.cache/lotar` on Linux). Every repository's `lotar serve` and every CLI job write the same file. `lotar usage --format json` names it under `file`. The history, `usage-readings.jsonl`, is in the same directory.

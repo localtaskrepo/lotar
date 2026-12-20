@@ -1,11 +1,10 @@
 title: 'Agents page: finished runs per hour over 24 h per profile, merges first'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-19T21:24:31.743518+00:00
-modified: 2026-12-20T00:42:14.673997+00:00
+modified: 2026-12-20T00:57:22.598207+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -13,6 +12,7 @@ relationships:
   related:
   - staff:STAF-155
   - DEV-1481
+  - DEV-1410
 comments:
 - date: 2026-12-19T21:29:56.115092+00:00
   author: claude
@@ -154,6 +154,40 @@ comments:
     - **Screenshots:** the fix agent's 12 agents before/after shots are fine. I took my own with `target/debug/lotar serve` on a scratch workspace with `/api/status` mocked: empty state, plus 4 profiles, 7 failed runs and 2 merges waiting, light and dark, at 1920/1440/390. No sideways scroll at any width. The automation's 8 "missing" `agents-mockup-*` shots are a bug in the check itself (STD-1180), not missing work.
     - **Minor, filed:** [DEV-1481](https://lotar.pyxzl.net/task/DEV-1481). At 390 px a very long profile name (33 characters) squeezes every row's bars, and the axis labels run together. It depends on DEV-1476.
   job: job-20261220T003717.778Z-147
+- date: 2026-12-20T00:55:33.278185+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1476` is in `main`.
+
+    - Rebased `agent/DEV-1476` onto `main` (`c638847dcdcd`): `42e452a501fe`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `42e452a501fe`: https://github.com/localtaskrepo/lotar/actions/runs/50560965595
+    - Fast-forwarded `main` to `42e452a501fe`
+    - Amended the pending `.tasks` changes into the merged commit: `682c769f4e35`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 682c769f4
+      what: 'DEV-1476 Agents page: finished runs per hour over 24 h per profile, merges first'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50560965595'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50560965595'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50560965595'
+- date: 2026-12-20T00:57:14.644861+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 682c769f4e35bcefd471ed23c99ee7225e49fb11
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73122eee5ad58604e56867c0111dbdfbc728a525debd1d8d70365017373949a0
 - attachment: agents-mockup-dark-1440.0eb3d65e112433d505565ff90e43631a.png
@@ -175,6 +209,8 @@ references:
 - attachment: agents-after-light-1920.3088744bdc17646a9e22f0b5117b6b39.png
 - attachment: agents-after-light-390.2fd259e1b9121b3cd279ad4850704848.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05d5b1aa95279fe8eb7667b8859018df60cd338792fc05ce803d02e9968f7211
+releases:
+- 21
 description: |-
   The staff status page charts merges per hour for the last 24 hours (staff src/health.rs, `merges`): the owner's quickest sign that work flows. lotar's `/api/status` already has `runs_per_hour` per profile, but the web UI has no chart.
 
@@ -476,5 +512,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, agent, spare, review-passed
+    new: ui, agent, spare
+- at: 2026-12-20T00:55:34.359421+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, live-pending
+- at: 2026-12-20T00:57:13.921492+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T00:57:14.839852+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T00:57:15.376180+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-pending
+    new: ui, agent, spare, live-closing
+- at: 2026-12-20T00:57:16.477893+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T00:57:21.962508+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T00:57:22.598207+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-closing
     new: ui, agent, spare
 fix_provider: claude

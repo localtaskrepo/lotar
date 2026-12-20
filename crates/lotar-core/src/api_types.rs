@@ -1225,6 +1225,34 @@ pub struct AgentQueueChangedEvent {
     pub repo: String,
 }
 
+/// One provider window's newest usage reading, as `lotar usage` lists it
+/// (DEV-862, DEV-1475).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProviderUsageReading {
+    /// `claude`, `codex`, `antigravity`, `antigravity-3p` or the runner's name.
+    pub provider: String,
+    /// The login (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`); `None` for the default one.
+    pub account: Option<String>,
+    /// `five_hour`, `seven_day`, …; `None` when a paused job's text names none.
+    pub window: Option<String>,
+    /// `allowed`, `allowed_warning` or `rejected`.
+    pub status: String,
+    /// How much of the window is used, 0 to 100; `None` when only the status is known.
+    pub used_percent: Option<f64>,
+    /// RFC 3339 UTC time when the window resets.
+    pub resets_at: Option<String>,
+    /// RFC 3339 UTC time when lotar got the reading.
+    pub read_at: String,
+    /// The job whose agent reported it.
+    pub job_id: Option<String>,
+}
+
+/// `GET /api/usage` (DEV-1475): each provider window's newest reading.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProviderUsageResponse {
+    pub readings: Vec<ProviderUsageReading>,
+}
+
 /// The agent queue as `lotar agent queue` shows it (DEV-771).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentQueueOverview {

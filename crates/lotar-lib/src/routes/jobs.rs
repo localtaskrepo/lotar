@@ -88,6 +88,21 @@ pub(super) fn register(api_server: &mut ApiServer) {
         data_json(200, &crate::services::agent_usage_history::usage_report(&resolver.path, &query))
     });
 
+    // GET /api/usage -> each provider window's newest usage reading, as `lotar usage` lists it (DEV-1475)
+
+    api_server.register_handler("GET", "/api/usage", |req: &HttpRequest| {
+        if let Some(other) = req.query.keys().next() {
+            return bad_request(format!("Unknown parameter '{other}': GET /api/usage takes none"));
+        }
+        match crate::services::provider_usage::readings() {
+            Ok(readings) => data_json(
+                200,
+                &crate::api_types::ProviderUsageResponse { readings: readings.iter().map(crate::services::provider_usage::UsageReading::to_api).collect() },
+            ),
+            Err(err) => internal_error(err),
+        }
+    });
+
     // GET /api/jobs/get -> fetch agent job status
 
     api_server.register_handler("GET", "/api/jobs/get", |req: &HttpRequest| {

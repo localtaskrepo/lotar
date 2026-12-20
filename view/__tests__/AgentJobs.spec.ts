@@ -36,6 +36,7 @@ vi.mock('../api/client', () => ({
         getAgentJobInputs: vi.fn(),
         getAgentJob: vi.fn(),
         agentUsage: vi.fn(),
+        providerUsage: vi.fn(async () => ({ readings: [] })),
     },
 }))
 

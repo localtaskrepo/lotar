@@ -429,6 +429,55 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
+    it("shows what's left of each provider window and updates it live when a reading changes (DEV-1475)", async () => {
+        const agents = await createFixtureAgents({ mock: {} }, 'lotar-smoke-agents-usage-');
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: { '.tasks/config.yml': configWithAgents(agents.yaml) },
+        });
+        try {
+            // The machine-wide readings `lotar usage` shows, next to the queue files.
+            const usageFile = path.join(workspace.root, '.agent-queue', 'usage.json');
+            const reading = (window: string, status: string, used: number | null, resets: string) => ({
+                provider: 'claude',
+                account: null,
+                window,
+                status,
+                used_percent: used,
+                resets_at: resets,
+                read_at: new Date().toISOString(),
+                job_id: 'job-usage-1',
+            });
+            const week = reading('seven_day', 'allowed', 40, '2099-12-22T16:00:00Z');
+            await fs.outputJson(usageFile, {
+                readings: [reading('five_hour', 'allowed_warning', 81, '2099-12-20T15:00:00Z'), week],
+            });
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/agents`, async (page) => {
+                    const rows = page.getByTestId('agent-usage-row');
+                    await rows.nth(1).waitFor({ timeout: 15_000 });
+                    expect(await rows.count()).toBe(2);
+                    expect(await rows.nth(0).textContent()).toMatch(/Claude\s*5 hours.*19% left.*warning/);
+                    expect(await rows.nth(1).textContent()).toMatch(/week.*60% left.*ok/);
+                    expect(await page.getByTestId('agent-usage-out').count()).toBe(0);
+
+                    // A job that hits the limit rewrites the file; the page follows without reload.
+                    await fs.outputJson(usageFile, {
+                        readings: [reading('five_hour', 'rejected', null, '2099-12-20T15:00:00Z'), week],
+                    });
+                    await page.getByTestId('agent-usage-out').waitFor({ timeout: 15_000 });
+                    expect(await page.getByTestId('agent-usage-out').textContent()).toContain('Claude out until');
+                    expect(await rows.nth(0).textContent()).toMatch(/0% left.*out/);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+            await agents.dispose();
+        }
+    });
+
     it('lists the queue by priority with kinds and moves an entry to the top', async () => {
         const agents = await createFixtureAgents({ fix: {}, review: {} }, 'lotar-smoke-agents-queue-');
 

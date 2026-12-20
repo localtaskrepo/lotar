@@ -1605,3 +1605,38 @@ fn hub_announces_a_queue_change_in_a_secondary_folder() {
     drop(reader);
     assert!(serve.stop().success());
 }
+
+#[test]
+fn serve_reads_provider_usage_and_announces_its_changes() {
+    let temp = tempfile::tempdir().unwrap();
+    let repo = temp.path().join("repo");
+    std::fs::create_dir_all(repo.join(".tasks/FIRST")).unwrap();
+    let queue = temp.path().join("queue");
+    let configure = queue_env(queue.clone());
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&repo, HUB_ARGS, |cmd| {
+        configure(cmd);
+        cmd.env_remove("CODEX_HOME");
+    }) else {
+        panic!("serve did not start");
+    };
+    // No reading yet is an empty list, not an error.
+    assert_eq!(hub_json(&serve, "GET", "/api/usage", None, 200)["data"], serde_json::json!({ "readings": [] }));
+    assert_eq!(hub_json(&serve, "GET", "/api/usage?provider=claude", None, 400)["error"]["code"], "INVALID_ARGUMENT");
+
+    // The usage file is machine-wide, so the project filter keeps its event.
+    let mut socket = serve.connect();
+    socket.set_read_timeout(Some(RESPONSE_TIMEOUT)).unwrap();
+    write!(socket, "GET /api/events?ready=1&project=FIRST&kinds=usage_changed HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+    let mut reader = BufReader::new(socket);
+    await_event(&mut reader, "ready");
+    let reading = serde_json::json!({
+        "provider": "claude", "account": null, "window": "five_hour", "status": "allowed_warning",
+        "used_percent": 81.0, "resets_at": "2099-12-02T15:00:00Z", "read_at": AT, "job_id": "job-1"
+    });
+    std::fs::create_dir_all(&queue).unwrap();
+    std::fs::write(queue.join("usage.json"), serde_json::json!({ "readings": [reading.clone()] }).to_string()).unwrap();
+    assert_eq!(await_event(&mut reader, "usage_changed"), serde_json::json!({}));
+    assert_eq!(hub_json(&serve, "GET", "/api/usage", None, 200)["data"]["readings"], serde_json::json!([reading]));
+    drop(reader);
+    assert!(serve.stop().success());
+}

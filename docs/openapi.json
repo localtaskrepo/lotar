@@ -312,6 +312,30 @@
         }
       }
     },
+    "/api/usage": {
+      "get": {
+        "summary": "Provider usage windows",
+        "description": "Each provider window's newest usage reading, the same readings `lotar usage --format json` lists (DEV-862, DEV-1475): how much of the window is used and when it resets. Machine-wide: every server and job on the machine writes the same `usage.json`. No readings yet is an empty list. A `usage_changed` event on `/api/events` says the answer is stale. It takes no parameters: any is a 400.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeProviderUsageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/api/agent-usage": {
       "get": {
         "summary": "Agent usage report",
@@ -3800,7 +3824,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of kinds: task_created, task_updated, task_deleted, task_error, task_order_changed, sprint_changed, release_changed, automation_failed, automation_skipped, config_updated, project_changed, sync_started, sync_progress, sync_completed, sync_failed, agent_queue_changed, agent_job_started, agent_job_progress, agent_job_message, agent_job_thought, agent_job_tool, agent_job_plan, agent_job_input, agent_job_completed, agent_job_failed, agent_job_stalled, agent_job_orphaned, agent_job_cancelled, agent_job_paused, agent_job_transcript (payloads in docs/help/sse.md). agent_queue_changed carries an AgentQueueChangedEvent."
+            "description": "CSV of kinds: task_created, task_updated, task_deleted, task_error, task_order_changed, sprint_changed, release_changed, automation_failed, automation_skipped, config_updated, project_changed, sync_started, sync_progress, sync_completed, sync_failed, agent_queue_changed, agent_job_started, agent_job_progress, agent_job_message, agent_job_thought, agent_job_tool, agent_job_plan, agent_job_input, agent_job_completed, agent_job_failed, agent_job_stalled, agent_job_orphaned, agent_job_cancelled, agent_job_paused, agent_job_transcript, usage_changed (payloads in docs/help/sse.md). agent_queue_changed carries an AgentQueueChangedEvent; usage_changed (DEV-1475) carries {} and says GET /api/usage is stale."
           },
           {
             "name": "project",
@@ -3808,7 +3832,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Project prefix filter. task_order_changed, sprint_changed, release_changed and agent_queue_changed span projects and always pass."
+            "description": "Project prefix filter. task_order_changed, sprint_changed, release_changed, agent_queue_changed and usage_changed span projects and always pass."
           },
           {
             "name": "ready",
@@ -11969,6 +11993,15 @@
           "rows"
         ]
       },
+      "EnvelopeProviderUsageResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProviderUsageResponse"
+          }
+        },
+        "required": ["data"]
+      },
       "EnvelopeAgentUsageReport": {
         "type": "object",
         "properties": {
@@ -12262,6 +12295,67 @@
           "until": { "type": "string", "format": "date-time" }
         },
         "required": ["provider", "since", "until"]
+      },
+      "ProviderUsageReading": {
+        "type": "object",
+        "description": "One provider window's newest usage reading, as lotar usage lists it.",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "claude, codex, antigravity, antigravity-3p or the runner's name."
+          },
+          "account": {
+            "type": ["string", "null"],
+            "description": "The login (CLAUDE_CONFIG_DIR or CODEX_HOME); null for the default one."
+          },
+          "window": {
+            "type": ["string", "null"],
+            "description": "five_hour, seven_day, …; null when a paused job's text names none."
+          },
+          "status": {
+            "type": "string",
+            "description": "allowed, allowed_warning or rejected."
+          },
+          "used_percent": {
+            "type": ["number", "null"],
+            "description": "How much of the window is used, 0 to 100; null when only the status is known."
+          },
+          "resets_at": {
+            "type": ["string", "null"],
+            "description": "RFC 3339 UTC time when the window resets."
+          },
+          "read_at": {
+            "type": "string",
+            "description": "RFC 3339 UTC time when lotar got the reading."
+          },
+          "job_id": {
+            "type": ["string", "null"],
+            "description": "The job whose agent reported it."
+          }
+        },
+        "required": [
+          "provider",
+          "account",
+          "window",
+          "status",
+          "used_percent",
+          "resets_at",
+          "read_at",
+          "job_id"
+        ]
+      },
+      "ProviderUsageResponse": {
+        "type": "object",
+        "description": "GET /api/usage (DEV-1475): each provider window's newest reading.",
+        "properties": {
+          "readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderUsageReading"
+            }
+          }
+        },
+        "required": ["readings"]
       },
       "AgentQueueChangedEvent": {
         "type": "object",

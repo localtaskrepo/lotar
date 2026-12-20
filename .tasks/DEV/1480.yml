@@ -1,16 +1,17 @@
-title: 'Navigation badge: tickets waiting for me (HelpNeeded), with a count in /api/status'
-status: HelpNeeded
+title: 'Navigation badge: tickets waiting for me (configured waiting statuses), with a count in /api/status'
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-19T21:24:34.588260+00:00
-modified: 2026-12-20T00:31:09.151491+00:00
+modified: 2026-12-20T01:01:53.123709+00:00
 effort: 3.88pt
 relationships:
   related:
   - staff:STAF-155
   - DEV-1479
+  - DEV-1482
 comments:
 - date: 2026-12-20T00:30:20.519623+00:00
   author: claude
@@ -65,6 +66,23 @@ comments:
     - No decision of yours covers this, no job failed, and no other ticket asks the same.
     - `both` combines the two sets above.
   job: job-20261220T003047.245Z-1
+- date: 2026-12-20T00:58:20.110760+00:00
+  author: mallox
+  text: 'Answer: header (Header icon next to + Task, visible on phones too)'
+  answer:
+    to: 2026-12-20T00:30:20.883336+00:00
+    choice:
+    - header
+- date: 2026-12-20T01:01:38.939951+00:00
+  author: claude
+  text: |-
+    Scope change (owner 2026-12-19): the badge must not use the status name HelpNeeded as its signal. lotar hardcodes no project values, and all statuses are configurable.
+
+    - Which statuses count as "waiting for the assignee" comes from a config key modeled on `issue.done_states` (e.g. `issue.waiting_states`: project overrides global, validated against the effective `issue.states`), documented in config-reference.md and config.md.
+    - Unset: no count and no badge. Don't guess from status names (the block/help/wait heuristic in insights.rs is the same kind of hardcoding).
+    - The badge link and `/api/status` `waiting_count` use the configured list. Tests may set HelpNeeded as sample config.
+    - The existing hardcoded HelpNeeded/Blocked spots (status_feed.rs `WAITING_STATUSES`, finalize.rs, run.rs, worktree.rs, insights.rs) are a separate ticket. Change only what the count needs here.
+    - The description's "Done when" is updated. The mockup comment above still says `status=HelpNeeded`; the configured list replaces that.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A81ce1c68de5c0ff7dc92a5fcebc39e382278f725ba7b684b15c8beb1dd4a0241
 - attachment: mock-before-sidebar-light-1440.a0aacd8fee2d9dea99447466a81ba2c7.png
@@ -82,25 +100,27 @@ description: |-
 
   Owner 2026-12-19 (staff thread, STAF-155): "The status page we're running right now shows a lot of info that is now centralized in lotar. Rather than duplicate we should retire this page for what's actually not there and useful to understand the status. And then if it's not in lotar we should think about whether it's something that belongs in there or is specific to our use case only." Picker, same day: "All three" (retire what lotar shows now, file lotar tickets for the generic rest, keep what is ours).
 
+  Owner 2026-12-19: "this needs to be configurable. Make sure that any jobs know that we don't hardcode any project values in the tool and that all statuses are configurable, so we can't use \"help needed\" status as the signal for this feature".
+
   ## Want
-  - In lotar's navigation, a badge with the number of tickets waiting for the signed-in person (HelpNeeded, assigned to them, in every project of the instance). It links to the board filtered to them and updates live.
+  - In lotar's navigation, a badge with the number of tickets waiting for the signed-in person (in a configured waiting status, assigned to them, in every project of the instance). It links to the board filtered to them and updates live.
   - `/api/status` gets a count next to `waiting`, so other tools stop counting by themselves.
 
   ## Done when
   - [ ] Mockup shown and the placement OKed by the owner before any UI code (skill ui-review gotcha).
-  - [ ] The badge counts tickets with status HelpNeeded whose assignee is the signed-in person (`/api/whoami`, the same identity `@me` resolves to), across every project; Blocked and tickets assigned to others don't count.
-  - [ ] It links to the all-projects board filtered to `assignee:@me` and status HelpNeeded, and that board shows exactly the counted tickets.
-  - [ ] It updates live: a ticket that becomes HelpNeeded for me, is answered (status changes) or is reassigned changes the number without a reload (task events).
+  - [ ] The waiting statuses come from a config key modeled on `issue.done_states` (e.g. `issue.waiting_states`: project overrides global, values validated against the effective `issue.states`), documented in config-reference.md and config.md. Unset: no count, no badge, no guessing from status names. No status name is hardcoded in the code.
+  - [ ] The badge counts tickets in a configured waiting status whose assignee is the signed-in person (`/api/whoami`, the same identity `@me` resolves to), across every project; other statuses and tickets assigned to others don't count.
+  - [ ] It links to the all-projects board filtered to `assignee:@me` and the configured waiting statuses, and that board shows exactly the counted tickets.
+  - [ ] It updates live: a ticket that enters a waiting status for me, is answered (status changes) or is reassigned changes the number without a reload (task events).
   - [ ] Zero: no number shown (the control stays, without a badge, so the layout doesn't shift). Unknown identity or a failed count request: no number, no error toast; the board link still works.
   - [ ] The control has an accessible name with the count ("Waiting for you: 3 tickets"), works in the sidebar, the collapsed sidebar, the top bar and at 390 px.
-  - [ ] `/api/status` gets `waiting_count`: HelpNeeded tickets by assignee, `{ "<assignee>": <n> }`, unassigned under `""`, zero omitted; `version` goes to 3. `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/serve.md` and `api-quick-reference.md` agree.
+  - [ ] `/api/status` gets `waiting_count`: tickets in a configured waiting status, by assignee, `{ "<assignee>": <n> }`, unassigned under `""`, zero omitted; `version` goes to 3. `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/serve.md` and `api-quick-reference.md` agree.
   - [ ] Tests: Rust for the feed count, UI unit for the badge (count, zero, failure, live update), a smoke check of the link; before and after screenshots (skill ui-review).
   - [ ] Then staff's header button links to the badge's board and drops its own count (a STAF ticket, after this one is merged).
 tags:
 - ui
 - backend
 - spare
-- triaged
 history:
 - at: 2026-12-19T21:24:35.240887+00:00
   actor: claude
@@ -230,4 +250,27 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2026-12-20T00:58:20.665992+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-20T00:58:26.149141+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-20T00:58:26.515952+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, backend, spare, triaged
+    new: ui, backend, spare
+- at: 2026-12-20T01:01:53.123709+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1482"]}'
 fix_provider: claude

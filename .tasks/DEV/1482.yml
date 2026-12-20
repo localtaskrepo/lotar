@@ -1,0 +1,40 @@
+title: 'Hardcoded status names: HelpNeeded/Blocked as waiting signal in status feed, job finalize, worktree and insights'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-20T01:01:50.188678+00:00
+modified: 2026-12-20T01:01:54.018510+00:00
+effort: 1.28pt
+relationships:
+  related:
+  - DEV-1466
+  - DEV-1480
+description: |-
+  Found 2026-12-19 while scoping DEV-1480. Owner 2026-12-19: "we don't hardcode any project values in the tool and that all statuses are configurable".
+
+  Hardcoded today:
+  - crates/lotar-lib/src/services/status_feed.rs: const WAITING_STATUSES = ["HelpNeeded", "Blocked"] (the /api/status `waiting` list)
+  - crates/lotar-agent/src/services/agent_job_service/finalize.rs: `status == "HelpNeeded"` decides a ticket waits for a person
+  - crates/lotar-agent/src/services/agent_job_service/run.rs: hands a ticket back to its reporter as HelpNeeded where the project has it
+  - crates/lotar-agent/src/services/agent_job_service/worktree.rs: ["HelpNeeded", "Blocked"] for tickets left waiting
+  - crates/lotar-lib/src/services/insights.rs (DEV-1466): guesses waiting statuses from the words block/help/wait in the name
+
+  Done when: all of these read the waiting statuses from the config key DEV-1480 adds (or a role key next to it, e.g. a separate one for the status a job hands back with); no status name left in non-test code (rg '"HelpNeeded"|"Blocked"' crates/*/src outside tests); docs updated; existing behaviour kept for this repo through .tasks/config.yml.
+
+  Depends on DEV-1480 (it introduces the key).
+tags:
+- health
+custom_fields:
+  finding: no-hardcoded-statuses:waiting-statuses
+history:
+- at: 2026-12-20T01:01:53.124599+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1466","DEV-1480"]}'
+- at: 2026-12-20T01:01:54.018510+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.28pt

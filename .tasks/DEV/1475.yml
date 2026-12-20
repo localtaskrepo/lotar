@@ -1,11 +1,11 @@
 title: 'Agents page: provider usage windows (left %, status, reset), as lotar usage has them'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-19T21:24:30.914146+00:00
-modified: 2026-12-20T00:54:56.539238+00:00
+modified: 2026-12-20T00:59:57.260082+00:00
 effort: 3.88pt
 relationships:
   related:
@@ -174,6 +174,28 @@ comments:
       reason: the merge runs them
     next: Review again; after merge a STAF follow-up drops the staff Usage tile
   job: job-20261220T004921.314Z-158
+- date: 2026-12-20T00:55:15.817592+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T005512.205Z-160
+- date: 2026-12-20T00:59:36.547207+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `0a93899ee` against `main` (merge-base diff, 21 files): `GET /api/usage`, `usage_changed` watcher and SSE filter, `AgentUsagePanel.vue`, `providerUsage.ts`, types, OpenAPI, help docs. All "Done when" items hold; the STAF tile removal is the follow-up after merge.
+    - All three findings from the last review are fixed: no clipping at 1920/1440/641/390, light and dark, `scrollWidth` equals the viewport; `work/.claude` and `home/.claude` get their own rows and out lines; resets earlier today show only the time.
+    - My own data: a reset that passed and a missing % show "not read"; an unknown status and window show as their own text; "reset not given" shows; the window-less paused reading with the later reset wins the out line. Malformed `usage.json` gives 500 with its message, `?x=1` gives 400, and writing the file sent `usage_changed` through `project=DEMO`.
+    - The 390 px layout uses three lines per window (head, meter, reset), as in the mockup the owner approved, not the ticket's "two lines". I don't count it as a finding.
+    - Reran: `npm run lint` passed; vitest `providerUsage`, `AgentUsagePanel`, `AgentJobs` (73) passed; nextest `serve_reads_provider_usage` + dev82 conformance (16) passed; smoke `ui.agent-jobs` (21) passed; `perf.page-gate` + `perf.budgets` passed on rerun (the first run crashed Chromium on the Config page, an unrelated page).
+    - Read the mockup and the after shots on the ticket; `worktree.ts create` passed. No new tickets filed.
+  job: job-20261220T005516.779Z-161
+- date: 2026-12-20T00:59:56.327796+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1475` onto `main` conflicts in `smoke/helpers/perf-pages.ts`, `smoke/tests/ui.agent-jobs.smoke.spec.ts`, `view/api/client.ts`; lotar aborted the rebase, `agent/DEV-1475` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03cbc4ac3177bcadf11f23bf592438e37ac8ee3698ee69239124d98e1a021ede
 - attachment: usage-panel-mockup.6f5ada45b6c39b5e66cea46f5e9674d8.png
@@ -192,6 +214,8 @@ references:
 - attachment: agents-before-light-1920.89a05b36911fa1d83a815ac202b3571b.png
 - attachment: agents-before-light-390.033970eee164e7b772ce786573b32167.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade793fa28a819eb3e6368fd78a01c28625d654256110034205928cbfad0485bd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa6074d054f7996d18517552f21386752114a5c3612bc0b37fdee8e1cc494bdb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7cca752d23cc2f452aaa04781a0d103725e0247b583cc75c3bfdeb30ec9be4b
 description: |-
   The Agents page doesn't show the providers' usage windows, so the owner reads them on the staff status page (staff src/health.rs, the Usage tile). lotar already has the data: `lotar usage` lists each provider's newest reading per window (used %, status, reset), and `--history` its changes (DEV-1456). Only the web UI lacks it.
 
@@ -494,4 +518,47 @@ history:
   changes:
   - field: reference_removed
     old: attachment:agents-after-light-390.3c95cb0e56b5f351bc783dba5eeb6f0c.png
+- at: 2026-12-20T00:55:11.846073+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T00:55:16.583957+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T00:55:24.125033+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa6074d054f7996d18517552f21386752114a5c3612bc0b37fdee8e1cc494bdb
+- at: 2026-12-20T00:59:36.928686+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare, review-returned
+    new: ui, agent, spare, review-returned, review-passed
+- at: 2026-12-20T00:59:47.732543+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, spare, review-returned, review-passed
+    new: ui, agent, spare, review-returned
+- at: 2026-12-20T00:59:57.260082+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7cca752d23cc2f452aaa04781a0d103725e0247b583cc75c3bfdeb30ec9be4b
 fix_provider: claude

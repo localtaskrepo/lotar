@@ -854,7 +854,7 @@ fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<String, String>
                             // workspace-wide config, which concerns every
                             // project. Order and sprint changes span projects.
                             "config_updated" => evt.data.get("project").and_then(|v| v.as_str()).is_none_or(|name| name == pf),
-                            "task_order_changed" | "sprint_changed" | "release_changed" | "agent_queue_changed" => true,
+                            "task_order_changed" | "sprint_changed" | "release_changed" | "agent_queue_changed" | "usage_changed" => true,
                             // Task events include { id: "PREFIX-N" }; compare
                             // against the canonical ID prefix (final numeric
                             // suffix split) so hyphenated prefixes match.
@@ -1090,6 +1090,7 @@ fn start_tasks_watchers(hub: Option<&Arc<crate::routes::hub::Hub>>) {
         None => resolve_server_tasks_dir().filter(|root| root.exists()).map(|root| (".".to_string(), root)).into_iter().collect(),
     };
     start_queue_watcher(queues);
+    start_usage_watcher();
     if let Some(hub) = hub {
         for (index, root) in hub.roots().enumerate() {
             start_tasks_watcher(root.to_path_buf(), Arc::clone(&settled), Some(Arc::clone(hub)), index != 0);
@@ -1283,6 +1284,28 @@ fn start_queue_watcher(queues: Vec<(String, PathBuf)>) {
                 if queue_changed(last, AgentQueueService::observe(root)) {
                     crate::api_events::emit_agent_queue_changed(repo);
                 }
+            }
+        }
+    });
+}
+
+/// Announce `usage_changed` when the machine-wide `usage.json` changes
+/// (DEV-1475): any server or job on this machine writes it, so it is read
+/// again on an interval. Its size and modification time stand for its
+/// content; a missing file reads as none.
+fn start_usage_watcher() {
+    let fast = matches!(std::env::var("LOTAR_TEST_FAST_IO"), Ok(ref v) if v == "1");
+    let interval = Duration::from_millis(if fast { 100 } else { 1000 });
+    let path = crate::services::provider_usage::file_path();
+    std::thread::spawn(move || {
+        let stamp = || std::fs::metadata(&path).ok().map(|meta| (meta.len(), meta.modified().ok()));
+        let mut last = stamp();
+        loop {
+            std::thread::sleep(interval);
+            let now = stamp();
+            if now != last {
+                last = now;
+                crate::api_events::emit_usage_changed();
             }
         }
     });

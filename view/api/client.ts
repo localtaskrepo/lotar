@@ -8,6 +8,7 @@ import type {
     AgentJobCancelAllResponse,
     AgentUsageQuery,
     AgentUsageReport,
+    ProviderUsageResponse,
     InsightsQuery,
     InsightsResponse,
     StatusFeed,
@@ -512,6 +513,10 @@ export const api = {
     /** This instance's jobs, queue and 24-hour activity (DEV-881); the Agents page's "Last 24 hours" (DEV-1476). */
     status(): Promise<StatusFeed> {
         return get('/api/status')
+    },
+    /** Each provider window's newest usage reading, as `lotar usage` lists it (DEV-1475). */
+    providerUsage(): Promise<ProviderUsageResponse> {
+        return get('/api/usage')
     },
     /** The Insights page's numbers for the filters and period (DEV-1364). */
     insights(params: InsightsQuery): Promise<InsightsResponse> {

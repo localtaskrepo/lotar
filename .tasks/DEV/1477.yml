@@ -1,11 +1,11 @@
 title: 'Agents page: a hosts panel (reachable, within hours, running jobs, load/memory/disk gates)'
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-19T21:24:32.318550+00:00
-modified: 2026-12-20T00:26:49.044190+00:00
+modified: 2026-12-20T01:00:45.474296+00:00
 effort: 3.88pt
 relationships:
   related:
@@ -46,6 +46,13 @@ comments:
       label: Change the design first (say what)
     recommended: ok
   job: job-20261220T002129.877Z-132
+- date: 2026-12-20T01:00:40.652837+00:00
+  author: mallox
+  text: 'Answer: ok (Build it as shown)'
+  answer:
+    to: 2026-12-20T00:26:11.885928+00:00
+    choice:
+    - ok
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29f56197b71c29560cc4cd500384390a8d14c417f58255c37db121600c953646
 - attachment: agents-hosts-mockup-light-1440.af0cd6382a447e3e19a52e4a028830ac.png
@@ -75,7 +82,6 @@ tags:
 - ui
 - agent
 - spare
-- triaged
 history:
 - at: 2026-12-19T21:24:33.086761+00:00
   actor: claude
@@ -170,4 +176,22 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2026-12-20T01:00:41.097680+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-20T01:00:44.907680+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-20T01:00:45.474296+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare, triaged
+    new: ui, agent, spare
 fix_provider: claude
