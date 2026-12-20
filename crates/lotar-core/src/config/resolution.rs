@@ -982,4 +982,4 @@ impl ResolvedConfig {
 
 #[cfg(test)]
 #[path = "merge_golden_tests.rs"]
-mod merge_golden_tests;
+pub(crate) mod merge_golden_tests;

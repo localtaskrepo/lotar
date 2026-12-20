@@ -1,6 +1,6 @@
 # Configuration Reference
 
-Canonical configuration groups by scope, with types and effective built-in defaults. Canonical YAML only emits non-default values; a comment-only `.tasks/config.yml` still uses defaults. Inspect `lotar config show --full --format=json` for resolved flat fields under `.config`; this CLI envelope is not REST's `.data`. YAML/dotted names below are input names, not JSON response paths. Typed fields are defined in `crates/lotar-core/src/config/types.rs`; accepted dotted aliases, settable scopes and inspect labels are cataloged in `crates/lotar-core/src/config/fields.rs`.
+Canonical configuration groups by scope, with types and effective built-in defaults. Canonical YAML only emits non-default values; a comment-only `.tasks/config.yml` still uses defaults. Inspect `lotar config show --full --format=json` for resolved flat fields under `.config`; this CLI envelope is not REST's `.data`. YAML/dotted names below are input names, not JSON response paths. Typed fields are defined in `crates/lotar-core/src/config/types.rs`; accepted dotted aliases, settable scopes, inspect labels and the value kind `config set` parses are cataloged in `crates/lotar-core/src/config/fields.rs` (parsers in `crates/lotar-core/src/config/field_kinds.rs`).
 
 ## Precedence
 CLI > env > project > home > global > defaults (commands without a project skip the project step). In a folder a hub serves, or one that names an `instance`: CLI > env > project > global > instance > home > defaults. See [Resolution & Precedence](./precedence.md).

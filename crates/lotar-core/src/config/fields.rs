@@ -2,17 +2,19 @@
 //!
 //! Each entry describes one canonical flat field: where `config set` may
 //! write it, which dotted spellings are accepted for it, how `config inspect`
-//! labels its source, and which validation passes it affects. The typed
-//! setters in `operations.rs` stay the only place that interprets values;
-//! this table only answers "which names exist and where".
+//! labels its source, which validation passes it affects, and which kind of
+//! value it takes (DEV-1509): `config set` parses, checks and clears a field
+//! through the setter its row names (see [`crate::config::field_kinds`]).
 //!
 //! Adding a dotted alias here makes it accepted both when loading config
 //! files and by `config set`, so new spellings are an explicit, reviewed
 //! change rather than a side effect of merging lists.
 
+use crate::config::field_kinds::ValueCheck::{Parse, With};
+use crate::config::field_kinds::*;
 use std::sync::LazyLock;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub struct ConfigFieldMeta {
     /// Canonical flat name (the typed schema key).
     pub flat: &'static str,
@@ -30,10 +32,24 @@ pub struct ConfigFieldMeta {
     pub resolved_relevant: bool,
     /// Changing it can invalidate existing tasks.
     pub task_conflict: bool,
+    /// Parses, stores and clears the value for `config set`.
+    pub setter: Option<&'static dyn FieldSetter>,
+    /// Checks a raw `config set` value before the setter runs.
+    pub check: ValueCheck,
 }
 
 const fn field(flat: &'static str) -> ConfigFieldMeta {
-    ConfigFieldMeta { flat, global: false, project: false, aliases: &[], source: None, resolved_relevant: false, task_conflict: false }
+    ConfigFieldMeta {
+        flat,
+        global: false,
+        project: false,
+        aliases: &[],
+        source: None,
+        resolved_relevant: false,
+        task_conflict: false,
+        setter: None,
+        check: ValueCheck::None,
+    }
 }
 
 impl ConfigFieldMeta {
@@ -71,74 +87,412 @@ impl ConfigFieldMeta {
         self.task_conflict = true;
         self
     }
+    const fn set(mut self, setter: &'static dyn FieldSetter) -> Self {
+        self.setter = Some(setter);
+        self
+    }
+    const fn check(mut self, check: ValueCheck) -> Self {
+        self.check = check;
+        self
+    }
 }
 
 /// The catalog. Order is the order of the global settable-field listing.
 /// Fields with neither scope are load-only (aliases) or inspect-only.
 pub const CONFIG_FIELDS: &[ConfigFieldMeta] = &[
-    field("project_name").project().aliases(&["config.project_name", "project.id", "project.name"]),
-    field("review_reviewers").project().aliases(&["review.reviewers"]).source("review.reviewers"),
-    field("server_port").global().aliases(&["server.port"]).source("server.port"),
-    field("server_public_url").global().aliases(&["server.public_url"]),
-    field("server_serve").global().aliases(&["server.serve"]),
-    field("default_project").global().aliases(&["default.project"]).source("default.project"),
-    field("default_assignee").both().aliases(&["default.assignee"]).source("default.assignee"),
-    field("default_reporter").both().aliases(&["default.reporter"]).source("default.reporter"),
-    field("default_tags").both().aliases(&["default.tags"]).source("default.tags").resolved(),
-    field("members").both().aliases(&["default.members", "members"]).source("members").resolved(),
-    field("strict_members").both().aliases(&["default.strict_members"]).source("default.strict-members").resolved(),
-    field("auto_populate_members").both().aliases(&["auto.populate_members"]).source("auto.populate-members"),
-    field("default_priority").both().aliases(&["default.priority"]).source("default.priority").resolved(),
-    field("default_status").both().aliases(&["default.status"]).source("default.status").resolved(),
-    field("tags").both().aliases(&["taxonomy.tags", "issue.tags"]).source_as("issue.tags", "issue_tags").resolved(),
-    field("tag_properties").both().aliases(&["issue.tag_properties"]).source("issue.tag-properties"),
-    field("custom_fields").both().aliases(&["custom.fields"]).source("custom.fields"),
-    field("custom_field_properties").both().aliases(&["custom.field_properties"]).source("custom.field-properties"),
-    field("ui_custom_fields_from").both().aliases(&["ui.custom_fields_from"]).source("ui.custom-fields-from"),
-    field("issue_states").both().aliases(&["issue.states"]).source("issue.states").resolved().task_conflict(),
-    field("issue_done_states").both().aliases(&["issue.done_states"]).source("issue.done_states").resolved(),
-    field("issue_types").both().aliases(&["issue.types"]).source("issue.types").resolved().task_conflict(),
-    field("issue_priorities").both().aliases(&["issue.priorities"]).source("issue.priorities").resolved().task_conflict(),
-    field("auto_set_reporter").both().aliases(&["auto.set_reporter"]).source("auto.set-reporter"),
-    field("auto_reciprocal_relationships").both().aliases(&["auto.reciprocal_relationships"]).source("auto.reciprocal-relationships"),
-    field("auto_link_mentions").both().aliases(&["auto.link_mentions"]).source("auto.link-mentions"),
-    field("auto_assign_on_status").both().aliases(&["auto.assign_on_status"]).source("auto.assign-on-status"),
-    field("auto_codeowners_assign").both().aliases(&["auto.codeowners_assign"]).source("auto.codeowners-assign"),
-    field("auto_tags_from_path").both().aliases(&["auto.tags_from_path"]).source("auto.tags-from-path"),
-    field("auto_branch_infer_type").both().aliases(&["auto.branch_infer_type"]).source("auto.branch-infer-type"),
-    field("auto_branch_infer_status").both().aliases(&["auto.branch_infer_status"]).source("auto.branch-infer-status"),
-    field("auto_branch_infer_priority").both().aliases(&["auto.branch_infer_priority"]).source("auto.branch-infer-priority"),
-    field("auto_identity").both().aliases(&["auto.identity"]).source("auto.identity"),
-    field("auto_identity_git").both().aliases(&["auto.identity_git"]).source("auto.identity-git"),
-    field("scan_signal_words").both().aliases(&["scan.signal_words"]).source("scan.signal-words"),
-    field("scan_ticket_patterns").both().aliases(&["scan.ticket_patterns"]).source("scan.ticket-patterns"),
-    field("scan_enable_ticket_words").both().aliases(&["scan.enable_ticket_words"]).source("scan.enable-ticket-words"),
-    field("scan_enable_mentions").both().aliases(&["scan.enable_mentions"]).source("scan.enable-mentions"),
-    field("scan_strip_attributes").both().aliases(&["scan.strip_attributes"]).source("scan.strip-attributes"),
-    field("branch_type_aliases").both().aliases(&["branch.type_aliases"]).source("branch.type-aliases").resolved(),
-    field("branch_status_aliases").both().aliases(&["branch.status_aliases"]).source("branch.status-aliases").resolved(),
-    field("branch_priority_aliases").both().aliases(&["branch.priority_aliases"]).source("branch.priority-aliases").resolved(),
-    field("attachments_dir").both().aliases(&["attachments.dir"]).source("attachments.dir"),
-    field("attachments_max_upload_mb").both().aliases(&["attachments.max_upload_mb"]).source("attachments.max_upload_mb"),
-    field("sync_reports_dir").both().aliases(&["sync.reports_dir"]).source("sync.reports_dir"),
-    field("sync_write_reports").both().aliases(&["sync.write_reports"]).source("sync.write_reports"),
-    field("agent_context_enabled").both().aliases(&["agent.context_enabled"]).source("agent.context-enabled"),
-    field("agent_context_extension").both().aliases(&["agent.context_extension"]).source("agent.context-extension"),
-    field("agent_logs_dir").both().aliases(&["agent.logs_dir"]),
-    field("agent_instructions").both().aliases(&["agent.instructions"]).source("agent.instructions"),
-    field("agent_instructions_file").both(),
-    field("agent_worktree_enabled").both().source("agent.worktree.enabled"),
-    field("agent_worktree_dir").both().source("agent.worktree.dir"),
-    field("agent_worktree_build_root").both().source("agent.worktree.build_root"),
-    field("agent_worktree_branch_prefix").both().source("agent.worktree.branch_prefix"),
-    field("agent_worktree_max_parallel_jobs").both().source("agent.worktree.max_parallel_jobs"),
-    field("agent_worktree_cleanup_on_done").both().source("agent.worktree.cleanup_on_done"),
-    field("agent_worktree_cleanup_on_failure").both().source("agent.worktree.cleanup_on_failure"),
-    field("agent_worktree_cleanup_on_cancel").both().source("agent.worktree.cleanup_on_cancel"),
-    field("agent_worktree_cleanup_delete_branches").both().source("agent.worktree.cleanup_delete_branches"),
-    field("agent_worktree_cleanup_ignored_files").both().source("agent.worktree.cleanup_ignored_files"),
-    field("agent_worktree_cleanup_paths").both().source("agent.worktree.cleanup_paths"),
-    field("agent_worktree_waiting_run").both().source("agent.worktree.waiting_run"),
+    field("project_name")
+        .project()
+        .aliases(&["config.project_name", "project.id", "project.name"])
+        .set(&Setter::new(raw_text).project(Unset::Never, Some, Slot::Plain(|p| &mut p.project_name)))
+        .check(With(check_name_length)),
+    field("review_reviewers")
+        .project()
+        .aliases(&["review.reviewers"])
+        .source("review.reviewers")
+        .set(&Setter::new(reviewers).project(Unset::Blank, Some, Slot::Top(|p| &mut p.review_reviewers)))
+        .check(With(check_reviewers)),
+    field("server_port")
+        .global()
+        .aliases(&["server.port"])
+        .source("server.port")
+        .set(&Setter::global_only(port, |g| &mut g.server_port))
+        .check(With(check_port)),
+    field("server_public_url").global().aliases(&["server.public_url"]).set(&Setter::global_only(public_url, |g| &mut g.server_public_url)).check(Parse),
+    field("server_serve").global().aliases(&["server.serve"]).set(&Setter::global_only(serve_folders, |g| &mut g.server_serve)).check(Parse),
+    field("default_project")
+        .global()
+        .aliases(&["default.project"])
+        .source("default.project")
+        .set(&Setter::global_only(project_prefix, |g| &mut g.default_project))
+        .check(With(check_project_prefix)),
+    field("default_assignee")
+        .both()
+        .aliases(&["default.assignee"])
+        .source("default.assignee")
+        .set(&Setter::new(raw_optional_text).global(|g| &mut g.default_assignee).project(Unset::Never, same, Slot::Top(|p| &mut p.default_assignee)))
+        .check(With(check_name_length)),
+    field("default_reporter")
+        .both()
+        .aliases(&["default.reporter"])
+        .source("default.reporter")
+        .set(&Setter::new(raw_optional_text).global(|g| &mut g.default_reporter).project(Unset::Never, same, Slot::Top(|p| &mut p.default_reporter)))
+        .check(With(check_name_length)),
+    field("default_tags")
+        .both()
+        .aliases(&["default.tags"])
+        .source("default.tags")
+        .resolved()
+        .set(&list(|g| &mut g.default_tags, |p| &mut p.default_tags))
+        .check(With(check_values_within::<50>)),
+    field("members")
+        .both()
+        .aliases(&["default.members", "members"])
+        .source("members")
+        .resolved()
+        .set(&list(|g| &mut g.members, |p| &mut p.members))
+        .check(With(check_members)),
+    field("strict_members")
+        .both()
+        .aliases(&["default.strict_members"])
+        .source("default.strict-members")
+        .resolved()
+        .set(&flag(|g| &mut g.strict_members, |p| &mut p.strict_members))
+        .check(With(check_bool_unless_blank)),
+    field("auto_populate_members")
+        .both()
+        .aliases(&["auto.populate_members"])
+        .source("auto.populate-members")
+        .set(&flag(|g| &mut g.auto_populate_members, |p| &mut p.auto_populate_members))
+        .check(With(check_bool_unless_blank)),
+    field("default_priority")
+        .both()
+        .aliases(&["default.priority"])
+        .source("default.priority")
+        .resolved()
+        .set(&Setter::new(priority).global(|g| &mut g.default_priority).project(Unset::Blank, Some, Slot::Top(|p| &mut p.default_priority)))
+        .check(With(check_priority)),
+    field("default_status")
+        .both()
+        .aliases(&["default.status"])
+        .source("default.status")
+        .resolved()
+        .set(&Setter::new(optional_status).global(|g| &mut g.default_status).project(Unset::Never, same, Slot::Top(|p| &mut p.default_status)))
+        .check(Parse),
+    field("tags")
+        .both()
+        .aliases(&["taxonomy.tags", "issue.tags"])
+        .source_as("issue.tags", "issue_tags")
+        .resolved()
+        .set(&Setter::new(string_list).global(|g| &mut g.tags).project(Unset::Never, Some, Slot::Top(|p| &mut p.tags)))
+        .check(With(check_values_within::<50>)),
+    field("tag_properties")
+        .both()
+        .aliases(&["issue.tag_properties"])
+        .source("issue.tag-properties")
+        .set(&Setter::new(tag_properties).global(|g| &mut g.tag_properties).project(Unset::Never, non_empty, Slot::Top(|p| &mut p.tag_properties)))
+        .check(Parse),
+    field("custom_fields")
+        .both()
+        .aliases(&["custom.fields"])
+        .source("custom.fields")
+        .set(&Setter::new(custom_field_names).global(|g| &mut g.custom_fields).project(Unset::Never, Some, Slot::Top(|p| &mut p.custom_fields)))
+        .check(With(check_values_within::<50>)),
+    field("custom_field_properties")
+        .both()
+        .aliases(&["custom.field_properties"])
+        .source("custom.field-properties")
+        .set(&Setter::new(custom_field_properties).global(|g| &mut g.custom_field_properties).project(
+            Unset::Never,
+            non_empty,
+            Slot::Top(|p| &mut p.custom_field_properties),
+        ))
+        .check(Parse),
+    field("ui_custom_fields_from")
+        .both()
+        .aliases(&["ui.custom_fields_from"])
+        .source("ui.custom-fields-from")
+        .set(&Setter::new(custom_fields_from).global(|g| &mut g.ui_custom_fields_from).project(
+            Unset::BlankOrInherit,
+            Some,
+            Slot::Top(|p| &mut p.ui_custom_fields_from),
+        ))
+        .check(With(check_custom_fields_from)),
+    field("issue_states")
+        .both()
+        .aliases(&["issue.states"])
+        .source("issue.states")
+        .resolved()
+        .task_conflict()
+        .set(&token_list(statuses, |g| &mut g.issue_states, |p| &mut p.issue_states))
+        .check(Parse),
+    field("issue_done_states")
+        .both()
+        .aliases(&["issue.done_states"])
+        .source("issue.done_states")
+        .resolved()
+        .set(&Setter::new(done_states).global(|g| &mut g.issue_done_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_done_states)))
+        .check(Parse),
+    field("issue_types")
+        .both()
+        .aliases(&["issue.types"])
+        .source("issue.types")
+        .resolved()
+        .task_conflict()
+        .set(&token_list(types, |g| &mut g.issue_types, |p| &mut p.issue_types))
+        .check(Parse),
+    field("issue_priorities")
+        .both()
+        .aliases(&["issue.priorities"])
+        .source("issue.priorities")
+        .resolved()
+        .task_conflict()
+        .set(&token_list(priorities, |g| &mut g.issue_priorities, |p| &mut p.issue_priorities))
+        .check(Parse),
+    field("auto_set_reporter")
+        .both()
+        .aliases(&["auto.set_reporter"])
+        .source("auto.set-reporter")
+        .set(&flag(|g| &mut g.auto_set_reporter, |p| &mut p.auto_set_reporter))
+        .check(With(check_bool_unless_blank)),
+    field("auto_reciprocal_relationships")
+        .both()
+        .aliases(&["auto.reciprocal_relationships"])
+        .source("auto.reciprocal-relationships")
+        .set(&flag(|g| &mut g.auto_reciprocal_relationships, |p| &mut p.auto_reciprocal_relationships))
+        .check(With(check_bool_unless_blank)),
+    field("auto_link_mentions")
+        .both()
+        .aliases(&["auto.link_mentions"])
+        .source("auto.link-mentions")
+        .set(&flag(|g| &mut g.auto_link_mentions, |p| &mut p.auto_link_mentions))
+        .check(With(check_bool_unless_blank)),
+    field("auto_assign_on_status")
+        .both()
+        .aliases(&["auto.assign_on_status"])
+        .source("auto.assign-on-status")
+        .set(&flag(|g| &mut g.auto_assign_on_status, |p| &mut p.auto_assign_on_status))
+        .check(With(check_bool_unless_blank)),
+    field("auto_codeowners_assign")
+        .both()
+        .aliases(&["auto.codeowners_assign"])
+        .source("auto.codeowners-assign")
+        .set(&flag(|g| &mut g.auto_codeowners_assign, |p| &mut p.auto_codeowners_assign))
+        .check(With(check_bool_unless_blank)),
+    field("auto_tags_from_path")
+        .both()
+        .aliases(&["auto.tags_from_path"])
+        .source("auto.tags-from-path")
+        .set(&flag(|g| &mut g.auto_tags_from_path, |p| &mut p.auto_tags_from_path))
+        .check(With(check_bool_unless_blank)),
+    field("auto_branch_infer_type")
+        .both()
+        .aliases(&["auto.branch_infer_type"])
+        .source("auto.branch-infer-type")
+        .set(&flag(|g| &mut g.auto_branch_infer_type, |p| &mut p.auto_branch_infer_type))
+        .check(With(check_bool_unless_blank)),
+    field("auto_branch_infer_status")
+        .both()
+        .aliases(&["auto.branch_infer_status"])
+        .source("auto.branch-infer-status")
+        .set(&flag(|g| &mut g.auto_branch_infer_status, |p| &mut p.auto_branch_infer_status))
+        .check(With(check_bool_unless_blank)),
+    field("auto_branch_infer_priority")
+        .both()
+        .aliases(&["auto.branch_infer_priority"])
+        .source("auto.branch-infer-priority")
+        .set(&flag(|g| &mut g.auto_branch_infer_priority, |p| &mut p.auto_branch_infer_priority))
+        .check(With(check_bool_unless_blank)),
+    field("auto_identity")
+        .both()
+        .aliases(&["auto.identity"])
+        .source("auto.identity")
+        .set(&flag(|g| &mut g.auto_identity, |p| &mut p.auto_identity))
+        .check(With(check_bool_unless_blank)),
+    field("auto_identity_git")
+        .both()
+        .aliases(&["auto.identity_git"])
+        .source("auto.identity-git")
+        .set(&flag(|g| &mut g.auto_identity_git, |p| &mut p.auto_identity_git))
+        .check(With(check_bool_unless_blank)),
+    field("scan_signal_words")
+        .both()
+        .aliases(&["scan.signal_words"])
+        .source("scan.signal-words")
+        .set(&list(|g| &mut g.scan_signal_words, |p| &mut p.scan_signal_words))
+        .check(With(check_values_within::<100>)),
+    field("scan_ticket_patterns")
+        .both()
+        .aliases(&["scan.ticket_patterns"])
+        .source("scan.ticket-patterns")
+        .set(&Setter::new(csv_optional).global(|g| &mut g.scan_ticket_patterns).project(Unset::Never, same, Slot::Top(|p| &mut p.scan_ticket_patterns)))
+        .check(With(check_values_within::<100>)),
+    field("scan_enable_ticket_words")
+        .both()
+        .aliases(&["scan.enable_ticket_words"])
+        .source("scan.enable-ticket-words")
+        .set(&flag(|g| &mut g.scan_enable_ticket_words, |p| &mut p.scan_enable_ticket_words))
+        .check(With(check_bool_unless_blank)),
+    field("scan_enable_mentions")
+        .both()
+        .aliases(&["scan.enable_mentions"])
+        .source("scan.enable-mentions")
+        .set(&flag(|g| &mut g.scan_enable_mentions, |p| &mut p.scan_enable_mentions))
+        .check(With(check_bool_unless_blank)),
+    field("scan_strip_attributes")
+        .both()
+        .aliases(&["scan.strip_attributes"])
+        .source("scan.strip-attributes")
+        .set(&flag(|g| &mut g.scan_strip_attributes, |p| &mut p.scan_strip_attributes))
+        .check(With(check_bool_unless_blank)),
+    field("branch_type_aliases")
+        .both()
+        .aliases(&["branch.type_aliases"])
+        .source("branch.type-aliases")
+        .resolved()
+        .set(&alias_map(type_aliases, |g| &mut g.branch_type_aliases, |p| &mut p.branch_type_aliases))
+        .check(Parse),
+    field("branch_status_aliases")
+        .both()
+        .aliases(&["branch.status_aliases"])
+        .source("branch.status-aliases")
+        .resolved()
+        .set(&alias_map(status_aliases, |g| &mut g.branch_status_aliases, |p| &mut p.branch_status_aliases))
+        .check(Parse),
+    field("branch_priority_aliases")
+        .both()
+        .aliases(&["branch.priority_aliases"])
+        .source("branch.priority-aliases")
+        .resolved()
+        .set(&alias_map(priority_aliases, |g| &mut g.branch_priority_aliases, |p| &mut p.branch_priority_aliases))
+        .check(Parse),
+    field("attachments_dir")
+        .both()
+        .aliases(&["attachments.dir"])
+        .source("attachments.dir")
+        .set(&Setter::new(trimmed_text).global(|g| &mut g.attachments_dir).project(Unset::Blank, Some, Slot::Top(|p| &mut p.attachments_dir)))
+        .check(With(check_dir_within::<512>)),
+    field("attachments_max_upload_mb")
+        .both()
+        .aliases(&["attachments.max_upload_mb"])
+        .source("attachments.max_upload_mb")
+        .set(&Setter::new(upload_limit_mb).global(|g| &mut g.attachments_max_upload_mb).project(
+            Unset::Blank,
+            Some,
+            Slot::Top(|p| &mut p.attachments_max_upload_mb),
+        ))
+        .check(With(check_upload_limit)),
+    field("sync_reports_dir")
+        .both()
+        .aliases(&["sync.reports_dir"])
+        .source("sync.reports_dir")
+        .set(&Setter::new(trimmed_text).global(|g| &mut g.sync_reports_dir).project(Unset::Blank, Some, Slot::Top(|p| &mut p.sync_reports_dir)))
+        .check(With(check_dir_within::<200>)),
+    field("sync_write_reports")
+        .both()
+        .aliases(&["sync.write_reports"])
+        .source("sync.write_reports")
+        .set(&flag(|g| &mut g.sync_write_reports, |p| &mut p.sync_write_reports))
+        .check(With(check_bool)),
+    field("agent_context_enabled")
+        .both()
+        .aliases(&["agent.context_enabled"])
+        .source("agent.context-enabled")
+        .set(&flag(|g| &mut g.agent_context_enabled, |p| &mut p.agent_context_enabled))
+        .check(With(check_bool)),
+    field("agent_context_extension")
+        .both()
+        .aliases(&["agent.context_extension"])
+        .source("agent.context-extension")
+        .set(&Setter::new(required_text).global(|g| &mut g.agent_context_extension).project(
+            Unset::BlankOrInherit,
+            Some,
+            Slot::Top(|p| &mut p.agent_context_extension),
+        ))
+        .check(With(check_not_blank)),
+    field("agent_logs_dir").both().aliases(&["agent.logs_dir"]).set(&Setter::new(trimmed_optional_text).global(|g| &mut g.agent_logs_dir).project(
+        Unset::BlankOrInherit,
+        same,
+        Slot::Top(|p| &mut p.agent_logs_dir),
+    )),
+    field("agent_instructions").both().aliases(&["agent.instructions"]).source("agent.instructions").set(
+        &Setter::new(inline_instructions).global(|g| &mut g.agent_instructions).project(Unset::BlankOrInherit, same, Slot::Top(|p| &mut p.agent_instructions)),
+    ),
+    field("agent_instructions_file").both().set(&Setter::new(instructions_file).global(|g| &mut g.agent_instructions).project(
+        Unset::BlankOrInherit,
+        same,
+        Slot::Top(|p| &mut p.agent_instructions),
+    )),
+    field("agent_worktree_enabled")
+        .both()
+        .source("agent.worktree.enabled")
+        .set(&worktree_flag(|g| &mut g.agent_worktree.enabled, |w| &mut w.enabled))
+        .check(With(check_optional_bool)),
+    field("agent_worktree_dir").both().source("agent.worktree.dir").set(&Setter::new(trimmed_optional_text).global(|g| &mut g.agent_worktree.dir).project(
+        Unset::BlankOrInherit,
+        same,
+        Slot::Worktree(|w| &mut w.dir),
+    )),
+    field("agent_worktree_build_root").both().source("agent.worktree.build_root").set(
+        &Setter::new(trimmed_optional_text).global(|g| &mut g.agent_worktree.build_root).project(
+            Unset::BlankOrInherit,
+            same,
+            Slot::Worktree(|w| &mut w.build_root),
+        ),
+    ),
+    field("agent_worktree_branch_prefix").both().source("agent.worktree.branch_prefix").set(
+        &Setter::new(required_text).global(|g| &mut g.agent_worktree.branch_prefix).project(
+            Unset::BlankOrInherit,
+            Some,
+            Slot::Worktree(|w| &mut w.branch_prefix),
+        ),
+    ),
+    field("agent_worktree_max_parallel_jobs")
+        .both()
+        .source("agent.worktree.max_parallel_jobs")
+        .set(&Setter::new(max_parallel_jobs).global(|g| &mut g.agent_worktree.max_parallel_jobs).project(
+            Unset::Never,
+            same,
+            Slot::Worktree(|w| &mut w.max_parallel_jobs),
+        ))
+        .check(Parse),
+    field("agent_worktree_cleanup_on_done")
+        .both()
+        .source("agent.worktree.cleanup_on_done")
+        .set(&worktree_flag(|g| &mut g.agent_worktree.cleanup_on_done, |w| &mut w.cleanup_on_done))
+        .check(With(check_optional_bool)),
+    field("agent_worktree_cleanup_on_failure")
+        .both()
+        .source("agent.worktree.cleanup_on_failure")
+        .set(&worktree_flag(|g| &mut g.agent_worktree.cleanup_on_failure, |w| &mut w.cleanup_on_failure))
+        .check(With(check_optional_bool)),
+    field("agent_worktree_cleanup_on_cancel")
+        .both()
+        .source("agent.worktree.cleanup_on_cancel")
+        .set(&worktree_flag(|g| &mut g.agent_worktree.cleanup_on_cancel, |w| &mut w.cleanup_on_cancel))
+        .check(With(check_optional_bool)),
+    field("agent_worktree_cleanup_delete_branches")
+        .both()
+        .source("agent.worktree.cleanup_delete_branches")
+        .set(&worktree_flag(|g| &mut g.agent_worktree.cleanup_delete_branches, |w| &mut w.cleanup_delete_branches))
+        .check(With(check_optional_bool)),
+    field("agent_worktree_cleanup_ignored_files")
+        .both()
+        .source("agent.worktree.cleanup_ignored_files")
+        .set(&worktree_flag(|g| &mut g.agent_worktree.cleanup_ignored_files, |w| &mut w.cleanup_ignored_files))
+        .check(With(check_optional_bool)),
+    field("agent_worktree_cleanup_paths")
+        .both()
+        .source("agent.worktree.cleanup_paths")
+        .set(&Setter::new(cleanup_paths).global(|g| &mut g.agent_worktree.cleanup_paths).project(
+            Unset::Never,
+            non_empty,
+            Slot::Worktree(|w| &mut w.cleanup_paths),
+        ))
+        .check(Parse),
+    field("agent_worktree_waiting_run")
+        .both()
+        .source("agent.worktree.waiting_run")
+        .set(&Setter::new(csv).global(|g| &mut g.agent_worktree.waiting_run).project(Unset::Never, non_empty, Slot::Worktree(|w| &mut w.waiting_run))),
     field("agent_worktree").aliases(&["agent.worktree"]),
     field("agent_merge").aliases(&["agent.merge"]),
     field("agent_memory_gate").aliases(&["agent.memory_gate"]).source("agent.memory_gate"),
@@ -153,24 +507,52 @@ pub const CONFIG_FIELDS: &[ConfigFieldMeta] = &[
     field("agent_providers").aliases(&["agent.providers"]),
     field("agent_models").aliases(&["agent.models"]),
     field("agent_hosts").aliases(&["agent.hosts"]),
-    field("remotes").both().aliases(&["sync.remotes"]),
+    field("remotes")
+        .both()
+        .aliases(&["sync.remotes"])
+        .set(&Setter::new(remotes).global(|g| &mut g.remotes).project(Unset::Never, Some, Slot::Plain(|p| &mut p.remotes)).not_clearable())
+        .check(Parse),
     // A project profile may extend a global one (DEV-1369).
-    field("agents").both().resolved(),
+    field("agents")
+        .both()
+        .resolved()
+        .set(&Setter::new(agents).global(|g| &mut g.agents).project(Unset::Never, non_empty, Slot::Top(|p| &mut p.agents)).not_clearable())
+        .check(Parse),
     field("auth_profiles").aliases(&["sync.auth_profiles"]),
-    field("sprints_defaults_capacity_points").global().source("sprints.defaults.capacity_points"),
-    field("sprints_defaults_capacity_hours").global().source("sprints.defaults.capacity_hours"),
-    field("sprints_defaults_length").global().source("sprints.defaults.length"),
-    field("sprints_defaults_overdue_after").global().source("sprints.defaults.overdue_after"),
-    field("sprints_notifications_enabled").global().source("sprints.notifications.enabled"),
-    field("web_ui_path").global(),
-    field("instance").global(),
-    field("repos").global(),
-    field("ui_theme").global().aliases(&["ui.theme"]),
-    field("ui_name").global().aliases(&["ui.name"]),
-    field("ui_logo").global().aliases(&["ui.logo"]),
-    field("ui_logo_dark").global().aliases(&["ui.logo_dark"]),
-    field("ui_icon").global().aliases(&["ui.icon"]),
-    field("ui_theme_file").global().aliases(&["ui.theme_file"]),
+    field("sprints_defaults_capacity_points")
+        .global()
+        .source("sprints.defaults.capacity_points")
+        .set(&Setter::global_only(capacity_points, |g| &mut g.sprints.defaults.capacity_points))
+        .check(With(check_sprint_capacity)),
+    field("sprints_defaults_capacity_hours")
+        .global()
+        .source("sprints.defaults.capacity_hours")
+        .set(&Setter::global_only(capacity_hours, |g| &mut g.sprints.defaults.capacity_hours))
+        .check(With(check_sprint_capacity)),
+    field("sprints_defaults_length")
+        .global()
+        .source("sprints.defaults.length")
+        .set(&Setter::global_only(trimmed_optional_text, |g| &mut g.sprints.defaults.length))
+        .check(With(check_sprint_length)),
+    field("sprints_defaults_overdue_after")
+        .global()
+        .source("sprints.defaults.overdue_after")
+        .set(&Setter::global_only(trimmed_optional_text, |g| &mut g.sprints.defaults.overdue_after))
+        .check(With(check_sprint_overdue_after)),
+    field("sprints_notifications_enabled")
+        .global()
+        .source("sprints.notifications.enabled")
+        .set(&global_flag(|g| &mut g.sprints.notifications.enabled))
+        .check(With(check_bool_unless_blank)),
+    field("web_ui_path").global().set(&Setter::global_only(trimmed_optional_text, |g| &mut g.web_ui_path)),
+    field("instance").global().set(&global_text(|g| &mut g.instance)),
+    field("repos").global().set(&Setter::global_only(repos, |g| &mut g.repos)).check(Parse),
+    field("ui_theme").global().aliases(&["ui.theme"]).set(&branding(|g| &mut g.ui_theme)).check(Parse),
+    field("ui_name").global().aliases(&["ui.name"]).set(&branding(|g| &mut g.ui_name)).check(Parse),
+    field("ui_logo").global().aliases(&["ui.logo"]).set(&branding(|g| &mut g.ui_logo)).check(Parse),
+    field("ui_logo_dark").global().aliases(&["ui.logo_dark"]).set(&branding(|g| &mut g.ui_logo_dark)).check(Parse),
+    field("ui_icon").global().aliases(&["ui.icon"]).set(&branding(|g| &mut g.ui_icon)).check(Parse),
+    field("ui_theme_file").global().aliases(&["ui.theme_file"]).set(&Setter::global_only(theme_file, |g| &mut g.ui_theme_file)).check(Parse),
 ];
 
 static GLOBAL_SETTABLE: LazyLock<Vec<&'static str>> = LazyLock::new(|| CONFIG_FIELDS.iter().filter(|meta| meta.global).map(|meta| meta.flat).collect());
@@ -192,7 +574,7 @@ pub fn flat_for_alias(alias: &str) -> Option<&'static str> {
     alias_paths().find(|(dotted, _)| *dotted == alias).map(|(_, flat)| flat)
 }
 
-fn lookup(flat: &str) -> Option<&'static ConfigFieldMeta> {
+pub(crate) fn lookup(flat: &str) -> Option<&'static ConfigFieldMeta> {
     CONFIG_FIELDS.iter().find(|meta| meta.flat == flat)
 }
 
@@ -623,6 +1005,21 @@ mod tests {
             assert!(!meta.task_conflict || meta.resolved_relevant);
             // Every field is reachable somehow.
             assert!(meta.global || meta.project || !meta.aliases.is_empty() || meta.source.is_some(), "{} has no role", meta.flat);
+        }
+    }
+
+    /// A field's setter writes exactly the scopes its row makes settable.
+    #[test]
+    fn setters_match_the_settable_scopes() {
+        use crate::config::types::{GlobalConfig, ProjectConfig};
+        for meta in CONFIG_FIELDS {
+            let Some(setter) = meta.setter else {
+                assert!(!meta.global && !meta.project, "{} is settable but has no setter", meta.flat);
+                continue;
+            };
+            let global = setter.set_global(&mut GlobalConfig::default(), meta.flat, "").is_some();
+            let project = setter.set_project(&mut ProjectConfig::new("PRJ".into()), meta.flat, "").is_some();
+            assert_eq!((global, project), (meta.global, meta.project), "{}: setter scopes differ from the row", meta.flat);
         }
     }
 }

@@ -20,6 +20,7 @@ pub mod bootstrap;
 pub mod branding;
 pub mod candidate;
 pub mod env_overrides;
+pub mod field_kinds;
 pub mod fields;
 pub mod instance;
 pub mod manager;

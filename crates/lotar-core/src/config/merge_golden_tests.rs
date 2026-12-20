@@ -100,7 +100,7 @@ fn global_layer(n: u8) -> GlobalConfig {
 }
 
 /// A project layer that sets every field it has.
-fn project_layer(n: u8) -> ProjectConfig {
+pub(crate) fn project_layer(n: u8) -> ProjectConfig {
     let mut map = global_json(&global_layer(n));
     map.insert("project_name".into(), json!(format!("PRJ{n}")));
     map.insert("review_reviewers".into(), json!([format!("reviewer{n}")]));
