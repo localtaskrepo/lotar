@@ -1,11 +1,10 @@
 title: 'Refactor 7b: the agent config schema moves out of lotar-core; core keeps an opaque agent: section'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T08:29:35.126297+00:00
-modified: 2026-12-20T16:25:28.002542+00:00
+modified: 2026-12-20T16:42:56.023641+00:00
 relationships:
   depends_on:
   - DEV-1210
@@ -18,6 +17,7 @@ relationships:
   - DEV-1512
   - DEV-1515
   - DEV-1505
+  - DEV-1410
   parent: DEV-1489
 comments:
 - date: 2026-12-20T13:26:14.899910+00:00
@@ -145,11 +145,47 @@ comments:
     - Not run: the full suites, which run at merge. I didn't rerun `npm run test:changed` because the fix changed only Rust; the previous review ran it (89 passed).
     - No new findings, no tickets filed.
   job: job-20261220T162150.166Z-7
+- date: 2026-12-20T16:39:45.771926+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1506` is in `main`.
+
+    - Rebase onto `main` changed nothing (`38d68fff8b94`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `38d68fff8b94`: https://github.com/localtaskrepo/lotar/actions/runs/50650138215
+    - Fast-forwarded `main` to `38d68fff8b94`
+    - Amended the pending `.tasks` changes into the merged commit: `b8fbf2963ffb`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b8fbf2963
+      what: 'DEV-1506 Refactor 7b: the agent config schema moves out of lotar-core; core keeps an opaque agent: section'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50650138215'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50650138215'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50650138215'
+- date: 2026-12-20T16:42:49.108621+00:00
+  author: automation
+  text: DEV-1506 is on main (`@localtaskrepo/lotar` at `b8fbf2963`, `step lotar` at `b8fbf2963`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: b8fbf2963ffb4ed7c8d8b145e0bc233c13a8482f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab72443cde72e7dd23c709a967ec68cfbb8384b4a98a0708cb3329382e4f7ed99
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A017091aebc62887f5a554fcb86327c913028373c512432f1fba8d768c2bd2d84
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34bf3496223de20bf804c4ecd66f77ca7c54730275fcb97a1dbea6f0e24e9e84
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0e8c0c9613567f9dc0fec83c790097fa9c99eeafe48cb0cacdb98ac02ac4272
+releases:
+- 21
 description: |-
   The rest of step 7 (DEV-1210) of the refactor plan in `docs/research/architecture-review.md`. DEV-1210 moved the agent REST types (`lotar_agent::api_types`), the agent events and workspace trust (`lotar_agent::trust`, through `lotar_core::config::write_hook`) out of lotar-core. The config schema stayed: it is the large, high-risk part and is easier once DEV-1211 drives config fields from one table.
 
@@ -169,7 +205,6 @@ tags:
 - backend
 - agent
 - spare
-- review-returned
 history:
 - at: 2026-12-20T09:01:13.256180+00:00
   actor: claude
@@ -297,4 +332,43 @@ history:
   - field: tags
     old: backend, agent, spare, review-returned, review-passed
     new: backend, agent, spare, review-returned
+- at: 2026-12-20T16:39:49.594257+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, review-returned
+    new: backend, agent, spare, live-pending
+- at: 2026-12-20T16:42:48.415992+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T16:42:49.263547+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T16:42:50.141829+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-pending
+    new: backend, agent, spare, live-closing
+- at: 2026-12-20T16:42:52.139457+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T16:42:55.361488+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T16:42:56.023641+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-closing
+    new: backend, agent, spare
 fix_provider: claude

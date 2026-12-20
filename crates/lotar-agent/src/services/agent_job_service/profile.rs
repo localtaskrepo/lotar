@@ -286,7 +286,7 @@ pub(super) fn switch_headless_runner(providers: &ProviderRegistry, profile: &mut
 
 /// Whether a job commits, so a signing pause holds it: it runs in an agent
 /// worktree, and its agent may write there.
-pub(super) fn job_commits_with(config: &ResolvedConfig, profile: &AgentProfileDetail) -> bool {
+pub fn job_commits_with(config: &ResolvedConfig, profile: &AgentProfileDetail) -> bool {
     let read_only = profile.permissions == Some(crate::config::types::AgentPermissions::ReadOnly);
     config.agent().agent_worktree.enabled && !read_only
 }
@@ -294,14 +294,14 @@ pub(super) fn job_commits_with(config: &ResolvedConfig, profile: &AgentProfileDe
 /// The provider a login pause names for a job: its profile's, else its
 /// runner, the one that signs in (DEV-835). T3 Code's `claudeAgent` signs
 /// in with Claude Code's login, so it is `claude`, as the runner is.
-pub(super) fn job_provider(providers: &ProviderRegistry, profile: &AgentProfileDetail) -> String {
+pub fn job_provider(providers: &ProviderRegistry, profile: &AgentProfileDetail) -> String {
     let provider = providers.canonical(profile.provider.as_deref().unwrap_or(&profile.runner));
     if providers.find(provider).is_some() { providers.usage_provider(provider, profile.model.as_deref()) } else { provider.to_string() }
 }
 
 /// The quota function a job is classified under (DEV-1010): its request's,
 /// kept from when it was queued or started, else its profile's.
-pub(super) fn job_function(req: Option<&AgentJobCreateRequest>, profile: &AgentProfileDetail) -> Option<String> {
+pub fn job_function(req: Option<&AgentJobCreateRequest>, profile: &AgentProfileDetail) -> Option<String> {
     use crate::services::agent_queue_service::quota_function_of;
     quota_function_of(req.and_then(|req| req.quota_function.as_deref())).or_else(|| quota_function_of(profile.quota_function.as_deref()))
 }

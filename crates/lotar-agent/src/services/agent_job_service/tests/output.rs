@@ -623,12 +623,30 @@ fn resolve_profile_uses_agent_map() {
     assert_eq!(profile.runner, "codex");
 }
 
+/// A runner whose threads run on, which takes a usage fallback and names
+/// providers as T3 Code does, as crate lotar-agent-t3's.
+struct ProviderInstances;
+
+impl RunnerBackend for ProviderInstances {
+    fn runs_on(&self) -> bool {
+        true
+    }
+
+    fn takes_usage_fallback(&self) -> bool {
+        true
+    }
+
+    fn provider_instance(&self, providers: &crate::services::provider_registry::ProviderRegistry, provider: String) -> String {
+        providers.t3_instance(provider)
+    }
+}
+
 /// DEV-966: T3 Code knows Claude only as `claudeAgent`, so a t3 job's
 /// `--provider claude` (and a fallback's) launches there; other runners
 /// keep the name.
-#[cfg(feature = "t3")]
 #[test]
 fn a_t3_jobs_claude_provider_is_t3s_claude_agent() {
+    register_runner_backend(AgentRunnerKind::T3, &ProviderInstances);
     let mut config = ResolvedConfig::from_global(GlobalConfig::default());
     let mut t3 = AgentProfileConfig::Runner("t3".to_string()).to_detail();
     t3.provider = Some("codex".to_string());
@@ -763,19 +781,6 @@ fn a_runs_thread_name_wins_over_the_profiles() {
     };
     assert_eq!(resolve_profile(&config, &req("${{ticket.id}} merge")).unwrap().thread_name.as_deref(), Some("${{ticket.id}} merge"));
     assert_eq!(resolve_profile(&config, &req("  ")).unwrap().thread_name.as_deref(), Some("${{ticket.id}} fix"));
-}
-
-/// DEV-619: the thread name fills in the ticket's templates once (a title that holds `${{` stays as written);
-/// unset or empty, it is `<ID> <title>`.
-#[cfg(feature = "t3")]
-#[test]
-fn a_t3_threads_title_comes_from_thread_name_or_the_ticket() {
-    use super::t3::t3_thread_title;
-    let task = crate::api_types::TaskDTO { title: "Fix ${{ticket.id}}".to_string(), ..sample_task() };
-    assert_eq!(t3_thread_title("TEST-1", Some(&task), Some("${{ticket.id}} fix: ${{ticket.title}}")), "TEST-1 fix: Fix ${{ticket.id}}");
-    assert_eq!(t3_thread_title("TEST-1", Some(&task), None), "TEST-1 Fix ${{ticket.id}}");
-    assert_eq!(t3_thread_title("TEST-1", Some(&task), Some("${{ticket.field:missing}}")), "TEST-1 Fix ${{ticket.id}}");
-    assert_eq!(t3_thread_title("TEST-1", None, Some("${{ticket.id}} fix")), "TEST-1");
 }
 
 /// DEV-1079: a merge job that waits for its CI run frees the merge slot,

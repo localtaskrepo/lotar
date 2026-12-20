@@ -34,7 +34,9 @@ flate2 = { version = "1.1.10", default-features = false, features = ["rust_backe
 
 [dependencies]
 lotar-core.workspace = true
-lotar-agent.workspace = true
+lotar-agent = { workspace = true, features = ["machine"] }
+# The T3 Code runner (DEV-1516), registered by `install_hooks`.
+lotar-agent-t3 = { workspace = true, optional = true }
 harnessmux.workspace = true
 jiff.workspace = true
 serde.workspace = true
@@ -70,10 +72,14 @@ dtor.workspace = true
 tungstenite = "0.30.0"
 
 [features]
-default = ["parallel"]
+default = ["parallel", "t3"]
 
 # Optional features
 parallel = ["lotar-core/parallel"]
+# The T3 Code runner (crates/lotar-agent-t3). Without it a `t3` job fails at
+# its start, and /api/jobs/t3-thread answers that this lotar runs no T3 Code
+# threads.
+t3 = ["dep:lotar-agent-t3"]
 
 # DEV-302: one binary for the integration tests (each tests/*.rs file is a
 # module of tests/integration.rs); the guard, the performance budgets and the

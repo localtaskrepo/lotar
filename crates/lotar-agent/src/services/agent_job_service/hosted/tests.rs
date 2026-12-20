@@ -1,3 +1,4 @@
+use super::super::RunnerBackend;
 use super::*;
 use crate::config::AgentConfigExt;
 use crate::services::agent_hosts::ThreadHost;
@@ -14,21 +15,50 @@ use std::sync::Arc;
 struct Fixture {
     _dir: tempfile::TempDir,
     root: PathBuf,
-    /// This machine's T3 Code, which the host's must match: the t3 runner's
-    /// check, or without feature `t3` one that takes every host.
+    /// This machine's check of the host: here one that takes every host.
     local: Arc<dyn ThreadHost>,
 }
 
-/// A host check that takes every host, where the t3 runner isn't built.
-#[cfg(not(feature = "t3"))]
+/// A host check that takes every host: the t3 runner's own check is crate
+/// lotar-agent-t3's (DEV-1516).
 #[derive(Debug)]
 struct AnyHost;
 
-#[cfg(not(feature = "t3"))]
 impl ThreadHost for AnyHost {
     fn probe(&self, _host: &AgentHostConfig) -> crate::services::agent_hosts::Probe {
         crate::services::agent_hosts::Probe::Ready
     }
+}
+
+/// The runner of host threads in these tests, in place of crate
+/// lotar-agent-t3's: it stops a routed thread by asking the host for its
+/// T3 Code server state over ssh, so a host without `<root>/host-t3`'s
+/// runtime state refuses the stop, and notes each thread it stopped.
+struct HostThreads;
+
+static THREAD_ROUTES: std::sync::LazyLock<Mutex<std::collections::HashMap<String, agent_hosts::Ssh>>> = std::sync::LazyLock::new(Default::default);
+static STOPPED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+impl RunnerBackend for HostThreads {
+    fn runs_on(&self) -> bool {
+        true
+    }
+
+    fn route_thread(&self, thread: &str, ssh: &agent_hosts::Ssh) {
+        THREAD_ROUTES.lock().expect("routes").insert(thread.to_string(), ssh.clone());
+    }
+
+    fn stop_host_thread(&self, thread: &str, _why: &str) -> Result<(), String> {
+        let ssh = THREAD_ROUTES.lock().expect("routes").get(thread).cloned().ok_or_else(|| format!("{thread} runs on no host"))?;
+        ssh.run(r#"cat "$T3CODE_HOME/userdata/server-runtime.json""#).map_err(|err| format!("T3 Code's server on {} isn't running: {err}", ssh.target))?;
+        STOPPED.lock().expect("stopped").push(thread.to_string());
+        Ok(())
+    }
+}
+
+/// The threads stopped so far.
+fn stopped() -> Vec<String> {
+    STOPPED.lock().expect("stopped").clone()
 }
 
 fn script(path: &Path, text: &str) {
@@ -129,9 +159,7 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
     run_git(&repo, &["config", "commit.gpgsign", "true"]);
     run_git(&repo, &["config", "gpg.program", &root.join("bin/gpg").to_string_lossy()]);
     run_git(&repo, &["worktree", "add", "-q", "-b", "agent/DEV-1", &root.join("mac/wt").to_string_lossy()]);
-    #[cfg(feature = "t3")]
-    let local: Arc<dyn ThreadHost> = Arc::new(super::super::t3::host::LocalT3 { program: root.join("bin/t3"), args: Vec::new(), env: Vec::new() });
-    #[cfg(not(feature = "t3"))]
+    super::super::register_runner_backend(crate::config::types::AgentRunnerKind::T3, &HostThreads);
     let local: Arc<dyn ThreadHost> = Arc::new(AnyHost);
     Fixture { _dir: dir, root, local }
 }
@@ -433,16 +461,6 @@ fn a_new_job_after_a_waiting_thread_takes_the_hosts_worktree_over() {
 }
 
 #[test]
-#[cfg(feature = "t3")]
-fn a_host_with_another_t3_keeps_the_job_on_the_mac() {
-    let fixture = fixture();
-    std::fs::write(fixture.root.join("host-version"), "0.1.12\n").expect("version");
-    let Err(err) = set_up(&fixture) else { panic!("refused") };
-    assert_eq!(err, "it runs t3 0.1.12, this machine 0.1.13");
-    assert!(!fixture.root.join("host/wt").exists(), "nothing is set up there");
-}
-
-#[test]
 fn commits_that_cant_come_back_keep_the_hosts_worktree() {
     let fixture = fixture();
     let (mut hosted, _) = set_up(&fixture).expect("set up");
@@ -555,37 +573,12 @@ fn tasks(fixture: &Fixture) -> PathBuf {
     tasks_dir
 }
 
-/// T3 Code's server on the host: it answers one command with success
-/// and hands it to the test.
-#[cfg(feature = "t3")]
-fn t3_server_on_host(fixture: &Fixture) -> std::thread::JoinHandle<serde_json::Value> {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen");
-    let origin = format!("http://{}", listener.local_addr().expect("address"));
+/// T3 Code's server on the host, so a stop of a thread there goes through.
+fn t3_server_on_host(fixture: &Fixture) {
     std::fs::create_dir_all(fixture.root.join("host-t3/userdata")).expect("t3 home");
-    std::fs::write(fixture.root.join("host-t3/userdata/server-runtime.json"), serde_json::json!({ "origin": origin }).to_string()).expect("runtime");
-    std::thread::spawn(move || {
-        // The forward's own check connects first and sends nothing.
-        let mut socket = loop {
-            let (stream, _) = listener.accept().expect("accept");
-            if let Ok(socket) = tungstenite::accept(stream) {
-                break socket;
-            }
-        };
-        let request: serde_json::Value = loop {
-            if let tungstenite::Message::Text(text) = socket.read().expect("read")
-                && text.contains("Request")
-            {
-                break serde_json::from_str(text.as_str()).expect("json");
-            }
-        };
-        let answer = serde_json::json!({"_tag": "Exit", "requestId": request["id"], "exit": {"_tag": "Success", "value": {}}});
-        socket.send(tungstenite::Message::text(answer.to_string())).expect("answer");
-        let _ = socket.read();
-        request
-    })
+    std::fs::write(fixture.root.join("host-t3/userdata/server-runtime.json"), r#"{"origin":"http://127.0.0.1:3773"}"#).expect("runtime");
 }
 
-#[cfg(feature = "t3")]
 fn comments(tasks_dir: &Path) -> Vec<String> {
     let storage = crate::storage::manager::Storage::new(tasks_dir);
     let task = crate::services::task_service::TaskService::get(&storage, "DEV-1", None).expect("ticket");
@@ -594,7 +587,6 @@ fn comments(tasks_dir: &Path) -> Vec<String> {
 
 /// DEV-929: a new job of the ticket brings the waiting thread's commits
 /// back, closes its MCP connection, then stops the thread on the host.
-#[cfg(feature = "t3")]
 #[test]
 fn a_new_job_stops_the_thread_that_waits_on_the_host() {
     use crate::services::agent_job_service::{WAITING_ON_HOST, collect_waiting_on_host, wait_on_host};
@@ -606,11 +598,10 @@ fn a_new_job_stops_the_thread_that_waits_on_the_host() {
     crate::services::agent_job_service::host_thread_backend().route_thread("thread-asked", &hosted.ssh);
     wait_on_host("DEV-1", "job-dev929-asked", Some("thread-asked".to_string()), hosted);
     commit_on_host(&fixture, "after.txt");
-    let server = t3_server_on_host(&fixture);
+    t3_server_on_host(&fixture);
 
     collect_waiting_on_host("job-dev929-new", "DEV-1", &tasks_dir);
-    let request = server.join().expect("the stop reached T3 Code on the host");
-    assert_eq!((request["payload"]["type"].as_str(), request["payload"]["threadId"].as_str()), (Some("thread.stop"), Some("thread-asked")));
+    assert_eq!(stopped(), ["thread-asked"], "the stop reached T3 Code on the host");
     assert!(fixture.root.join("mac/wt/after.txt").is_file(), "its commits came back");
     assert!(!fixture.root.join("host/wt").exists(), "the host's worktree went");
     assert!(!local.exists() && !remote.exists(), "the MCP connection closed");
@@ -623,7 +614,6 @@ fn a_new_job_stops_the_thread_that_waits_on_the_host() {
 
 /// DEV-929: a stop that fails leaves the new job to run, says why on the
 /// ticket, and the MCP connection still closes.
-#[cfg(feature = "t3")]
 #[test]
 fn a_thread_that_cant_be_stopped_is_named_on_the_ticket() {
     use crate::services::agent_job_service::{WAITING_ON_HOST, collect_waiting_on_host, wait_on_host};
@@ -644,7 +634,6 @@ fn a_thread_that_cant_be_stopped_is_named_on_the_ticket() {
 /// host ends the wait at the next look: the commits come back, the MCP
 /// connection closes and the thread stops. A job that comes later finds
 /// nothing left to stop.
-#[cfg(feature = "t3")]
 fn a_dropped_question_ends_the_wait(patch: crate::api_types::TaskUpdate, job_id: &str, thread: &str) {
     use crate::services::agent_job_service::{WAITING_ON_HOST, close_dropped_waits_on_host, collect_waiting_on_host, note_question_on_host, wait_on_host};
     let fixture = fixture();
@@ -659,11 +648,10 @@ fn a_dropped_question_ends_the_wait(patch: crate::api_types::TaskUpdate, job_id:
     assert!(local.exists() && remote.exists(), "the question still waits");
 
     commit_on_host(&fixture, "after.txt");
-    let server = t3_server_on_host(&fixture);
+    t3_server_on_host(&fixture);
     crate::services::task_service::TaskService::update(&mut crate::storage::manager::Storage::new(&tasks_dir), "DEV-1", patch).expect("drop");
     close_dropped_waits_on_host(&tasks_dir);
-    let request = server.join().expect("the stop reached T3 Code on the host");
-    assert_eq!((request["payload"]["type"].as_str(), request["payload"]["threadId"].as_str()), (Some("thread.stop"), Some(thread)));
+    assert_eq!(stopped(), [thread], "the stop reached T3 Code on the host");
     assert!(!local.exists() && !remote.exists(), "the MCP connection closed");
     assert!(fixture.root.join("mac/wt/after.txt").is_file(), "its commits came back");
     assert!(WAITING_ON_HOST.lock().expect("lock").is_empty());
@@ -699,14 +687,12 @@ fn a_thread_taken_over_keeps_its_wait_while_its_job_runs() {
     entry.hosted.close();
 }
 
-#[cfg(feature = "t3")]
 #[test]
 fn a_ticket_closed_while_its_thread_waits_ends_the_wait() {
     let patch = crate::api_types::TaskUpdate { status: Some("Done".to_string()), ..Default::default() };
     a_dropped_question_ends_the_wait(patch, "job-dev929-closed", "thread-closed");
 }
 
-#[cfg(feature = "t3")]
 #[test]
 fn a_ticket_reassigned_while_its_thread_waits_ends_the_wait_before_a_later_job() {
     let patch = crate::api_types::TaskUpdate { assignee: Some("sam".to_string()), ..Default::default() };
@@ -716,7 +702,6 @@ fn a_ticket_reassigned_while_its_thread_waits_ends_the_wait_before_a_later_job()
 /// DEV-1198: a second wait for the ticket in the same worktree ends the
 /// first: its thread stops and its MCP connection closes; the worktree
 /// stays for the second, whose bring-back covers the same branch.
-#[cfg(feature = "t3")]
 #[test]
 fn a_second_wait_for_the_ticket_stops_the_first_thread() {
     use crate::services::agent_job_service::{WAITING_ON_HOST, wait_on_host};
@@ -725,11 +710,10 @@ fn a_second_wait_for_the_ticket_stops_the_first_thread() {
     crate::services::agent_job_service::host_thread_backend().route_thread("thread-first", &first.ssh);
     wait_on_host("DEV-1", "job-dev1198-first", Some("thread-first".to_string()), first);
     let (second, second_local, second_remote) = set_up_with_mcp(&fixture, "job-dev1198-second");
-    let server = t3_server_on_host(&fixture);
+    t3_server_on_host(&fixture);
 
     wait_on_host("DEV-1", "job-dev1198-second", Some("thread-second".to_string()), second);
-    let request = server.join().expect("the stop reached T3 Code on the host");
-    assert_eq!((request["payload"]["type"].as_str(), request["payload"]["threadId"].as_str()), (Some("thread.stop"), Some("thread-first")));
+    assert_eq!(stopped(), ["thread-first"], "the stop reached T3 Code on the host");
     assert!(!first_local.exists() && !first_remote.exists(), "the first MCP connection closed");
     assert!(second_local.exists() && second_remote.exists(), "the second MCP connection stays open");
     assert!(fixture.root.join("host/wt").is_dir(), "the shared worktree stays on the host");
@@ -1307,7 +1291,6 @@ fn a_taken_over_job_whose_host_work_cant_be_attached_goes_back() {
 /// job waits for the next day's hours and wakes dyson; its thread's run
 /// doesn't go on there, so the thread stops, its commits come back and
 /// the job runs again in a new session.
-#[cfg(feature = "t3")]
 #[test]
 fn a_t3_job_cut_off_at_the_end_of_its_hosts_hours_brings_its_work_back_the_next_day_and_runs_again() {
     use crate::services::agent_job_service::AgentJobService;
@@ -1329,7 +1312,6 @@ fn a_t3_job_cut_off_at_the_end_of_its_hosts_hours_brings_its_work_back_the_next_
 /// DEV-998: as above, but dyson is back half an hour after it went,
 /// before T3 Code reports the loss. The job still waits for the next
 /// day's hours, and only then goes on there.
-#[cfg(feature = "t3")]
 #[test]
 fn a_t3_job_whose_host_comes_back_early_still_waits_for_its_hours() {
     use crate::services::agent_job_service::AgentJobService;
@@ -1345,7 +1327,6 @@ fn a_t3_job_whose_host_comes_back_early_still_waits_for_its_hours() {
 /// the wake, and its thread's run there ended on a usage limit. The job
 /// doesn't run again without them, neither in a new session nor as a
 /// failure's or the limit's retry: it hands the ticket back.
-#[cfg(feature = "t3")]
 #[test]
 fn a_t3_job_cut_off_whose_commits_cant_come_back_runs_no_retry() {
     use crate::services::agent_job_service::AgentJobService;
@@ -1361,7 +1342,6 @@ fn a_t3_job_cut_off_whose_commits_cant_come_back_runs_no_retry() {
 }
 
 /// What happens to dyson in the night after it cut a t3 job off.
-#[cfg(feature = "t3")]
 #[derive(Clone, Copy, PartialEq)]
 enum Night {
     /// It stays off until lotar wakes it.
@@ -1375,7 +1355,6 @@ enum Night {
 
 /// A t3 job on dyson cut off at the end of its hours, through the next
 /// day's wake and the stop of its thread there. Returns the tasks directory.
-#[cfg(feature = "t3")]
 fn t3_job_cut_off_until_the_next_day(fixture: &Fixture, job_id: &'static str, night: Night) -> PathBuf {
     use crate::config::types::AgentRunnerKind;
     use crate::services::agent_job_service::{AgentJobService, JobRun, end_on_host, watch_host};
@@ -1492,15 +1471,13 @@ fn t3_job_cut_off_until_the_next_day(fixture: &Fixture, job_id: &'static str, ni
 
     // The next day, within its hours: lotar wakes dyson, and its T3 Code
     // takes the stop of the old thread.
-    let server = t3_server_on_host(fixture);
+    t3_server_on_host(fixture);
     agent_hosts::CLOCK_AHEAD.store(23 * 3600, SeqCst);
     assert!(job.join().expect("job thread").is_none(), "the job went on with the resume");
 
     let notes = progress(job_id);
     assert_eq!(notes.iter().any(|note| note.starts_with("Woke dyson at")), night != Night::BackEarly, "{notes:?}");
-    assert!(server.is_finished(), "the stop reached T3 Code on dyson: {notes:?} {:?}", AgentJobService::get_job(job_id));
-    let request = server.join().expect("the stop reached T3 Code on dyson");
-    assert_eq!((request["payload"]["type"].as_str(), request["payload"]["threadId"].as_str()), (Some("thread.stop"), Some("thread-1")));
+    assert_eq!(stopped(), ["thread-1"], "the stop reached T3 Code on the host");
     assert_eq!(agent_hosts::job_host(job_id), None, "its slot on dyson is free");
     assert!(!agent_hosts::was_cut_off(job_id), "its cut-off mark went with the resume");
     tasks_dir

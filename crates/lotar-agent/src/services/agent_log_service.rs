@@ -451,7 +451,7 @@ impl AgentLogService {
 
     /// Every job log in the folder, newest first; logs without a header are skipped.
     pub fn load_jobs(workspace_root: &Path, logs_dir: &str) -> Vec<SavedJob> {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         WHOLE_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = resolve_logs_dir(workspace_root, logs_dir);
         let Ok(entries) = fs::read_dir(&dir) else {
@@ -533,8 +533,8 @@ impl AgentLogService {
 }
 
 /// How often [`AgentLogService::load_jobs`] read a folder's logs in full, for tests of what reads them (DEV-1340).
-#[cfg(test)]
-pub(crate) static WHOLE_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+#[cfg(any(test, feature = "test-support"))]
+pub static WHOLE_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// A job as its log saved it.
 #[derive(Debug, Clone)]

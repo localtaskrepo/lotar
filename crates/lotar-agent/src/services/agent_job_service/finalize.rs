@@ -534,7 +534,7 @@ pub(super) fn finalize_job(
 /// Record the paused job's status and assignee change for its retry, which
 /// applies it when it ends like its own (DEV-604). A field the ticket
 /// changed in during the pause (the owner set it meanwhile) is left out.
-pub(super) fn carry_outcome(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, carried: CarriedOutcome) {
+pub fn carry_outcome(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, carried: CarriedOutcome) {
     let Some((status, assignee)) = ticket_state(tasks_dir, ticket_id) else {
         return;
     };
@@ -577,8 +577,7 @@ pub(super) fn carry_outcome(job_id: &str, tasks_dir: &std::path::Path, ticket_id
 /// Why the ticket waits for a person, if it does: it is HelpNeeded, or open
 /// and assigned to someone other than an agent profile. A done ticket that
 /// keeps its owner as assignee waits for nobody.
-#[cfg(feature = "t3")]
-pub(super) fn ticket_waits_for_a_person(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<String> {
+pub fn ticket_waits_for_a_person(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<String> {
     let (status, assignee) = ticket_state(tasks_dir, ticket_id)?;
     if status.eq_ignore_ascii_case("HelpNeeded") {
         return Some("is HelpNeeded".to_string());
@@ -595,7 +594,7 @@ pub(super) fn exit_description(exit_code: Option<i32>) -> String {
     }
 }
 
-pub(super) fn update_job_failure(job_id: &str, ticket_id: &str, message: String, tasks_dir: &std::path::Path) {
+pub fn update_job_failure(job_id: &str, ticket_id: &str, message: String, tasks_dir: &std::path::Path) {
     let active = JOB_REGISTRY
         .lock()
         .ok()
@@ -757,12 +756,7 @@ pub(super) fn setup_record(registry: &JobRegistry, job_id: &str, ticket_id: &str
 }
 
 /// The record other processes see of a job this process runs (DEV-279).
-pub(super) fn active_record_of(
-    state: &AgentJobState,
-    ticket_id: &str,
-    started_at: &str,
-    session_id: Option<String>,
-) -> crate::services::agent_active_jobs::ActiveJob {
+pub fn active_record_of(state: &AgentJobState, ticket_id: &str, started_at: &str, session_id: Option<String>) -> crate::services::agent_active_jobs::ActiveJob {
     crate::services::agent_active_jobs::ActiveJob {
         job_id: state.record.id.clone(),
         ticket_id: ticket_id.to_string(),
@@ -794,7 +788,7 @@ pub(super) fn restored_assignee(recorded: Option<String>) -> Option<Option<Strin
 }
 
 /// The ticket's status and assignee.
-pub(super) fn ticket_state(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<(String, Option<String>)> {
+pub fn ticket_state(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<(String, Option<String>)> {
     TaskService::get(&Storage::new(tasks_dir), ticket_id, None).ok().map(|task| (task.status.to_string(), task.assignee))
 }
 
@@ -808,7 +802,7 @@ pub(super) fn ticket_move_note(ticket_id: &str, before: &(String, Option<String>
     Some(format!("{ticket_id} is now {}, {assignee}", after.0))
 }
 
-pub(super) fn update_job<F>(job_id: &str, mut updater: F)
+pub fn update_job<F>(job_id: &str, mut updater: F)
 where
     F: FnMut(&mut AgentJobState),
 {

@@ -11,12 +11,12 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 /// How long a change waits for another process's hold of a state file.
-pub(crate) const STATE_LOCK_WAIT: Duration = Duration::from_secs(30);
+pub const STATE_LOCK_WAIT: Duration = Duration::from_secs(30);
 
 /// `path`, created with its folder when missing, opened and locked
 /// exclusively until the file is dropped. Waits up to `wait` (`None`:
 /// without a limit) for another holder, then fails with `TimedOut`.
-pub(crate) fn lock_file(path: &Path, wait: Option<Duration>) -> std::io::Result<File> {
+pub fn lock_file(path: &Path, wait: Option<Duration>) -> std::io::Result<File> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }

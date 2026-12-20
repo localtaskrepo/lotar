@@ -640,7 +640,7 @@ impl AgentQueueEntry {
         self.takes_check_lock(tasks_dir) && AgentJobService::merge_checks_here_first(tasks_dir, &self.ticket_id)
     }
 
-    pub(crate) fn request(&self) -> AgentJobCreateRequest {
+    pub fn request(&self) -> AgentJobCreateRequest {
         AgentJobCreateRequest {
             ticket_id: self.ticket_id.clone(),
             prompt: self.prompt.clone(),
@@ -3638,7 +3638,7 @@ fn worker_lock_path(tasks_dir: &Path) -> Option<PathBuf> {
     Some(queue_dir().join(format!("worker-{hash}.lock")))
 }
 
-pub(crate) fn queue_dir() -> PathBuf {
+pub fn queue_dir() -> PathBuf {
     crate::services::state_dir::machine().join("agent-queue")
 }
 
@@ -3646,11 +3646,11 @@ pub(crate) fn queue_dir() -> PathBuf {
 /// through symlinks, or made absolute when it doesn't exist yet, so every
 /// spelling of one folder (`.tasks`, its absolute path) shares one queue and a
 /// relative path never joins another repo's queue (DEV-887).
-pub(crate) fn canonical_tasks_dir(tasks_dir: &Path) -> PathBuf {
+pub fn canonical_tasks_dir(tasks_dir: &Path) -> PathBuf {
     tasks_dir.canonicalize().or_else(|_| std::path::absolute(tasks_dir)).unwrap_or_else(|_| tasks_dir.to_path_buf())
 }
 
-pub(crate) fn queue_hash(tasks_dir: &Path) -> String {
+pub fn queue_hash(tasks_dir: &Path) -> String {
     let raw = tasks_dir.to_string_lossy();
     let hash = blake3::hash(raw.as_bytes());
     hash.to_hex().to_string()

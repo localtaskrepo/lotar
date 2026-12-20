@@ -1,3 +1,4 @@
+pub(super) use super::test_support::{sample_task, unit_job_state};
 use super::*;
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentUsageFallback, AgentUsageFallbacks};
@@ -93,19 +94,6 @@ fn sweep_leftovers_stops_what_a_runner_left_but_spares_sccache() {
     assert!(pid_alive(server), "the sccache server kept running");
     // SAFETY: ends the test's own stand-in server.
     unsafe { libc::kill(server as i32, libc::SIGKILL) };
-}
-
-/// DEV-1021: an agent command with arguments (`env t3`) keeps them
-/// before the subcommand when lotar reads a thread.
-#[cfg(all(unix, feature = "t3"))]
-#[test]
-fn thread_show_runs_the_t3_command_with_its_arguments() {
-    use super::t3::{t3_thread_show, thread_api::T3Cli};
-    let dir = tempfile::tempdir().unwrap();
-    let t3 = dir.path().join("t3.sh");
-    fs::write(&t3, "[ \"$1 $2 $3\" = 'thread show mcp:abc' ] || exit 1\necho '{\"thread\":{\"status\":\"running\"}}'\n").unwrap();
-    let cli = T3Cli { program: "/bin/sh".into(), args: vec![t3.to_string_lossy().to_string()], env: Vec::new(), cwd: dir.path().to_path_buf() };
-    assert_eq!(t3_thread_show(&cli, "mcp:abc"), Some(json!({"status": "running"})));
 }
 
 /// DEV-1021: the worktree check reads only `t3` jobs' threads: another
@@ -238,40 +226,6 @@ use std::fs;
 #[cfg(unix)]
 use std::io::Write;
 use tempfile::tempdir;
-
-fn sample_task() -> crate::api_types::TaskDTO {
-    crate::api_types::TaskDTO {
-        url: None,
-        task_state: None,
-        deleted_at: None,
-        archived: false,
-        moved_from: Vec::new(),
-        id: "TEST-1".to_string(),
-        title: "Test task".to_string(),
-        status: crate::types::TaskStatus::from("Todo"),
-        priority: crate::types::Priority::from("High"),
-        task_type: crate::types::TaskType::from("Feature"),
-        reporter: None,
-        assignee: None,
-        created: "now".to_string(),
-        modified: "now".to_string(),
-        due_date: None,
-        effort: None,
-        subtitle: None,
-        description: Some("Do the thing".to_string()),
-        tags: vec!["infra".to_string()],
-        relationships: Default::default(),
-        comments: vec![],
-        references: vec![],
-        acceptance_criteria: vec![],
-        sprints: vec![],
-        sprint_order: Default::default(),
-        releases: Vec::new(),
-        history: vec![],
-        custom_fields: Default::default(),
-        child_progress: None,
-    }
-}
 
 const BRIEF: PromptHistory = PromptHistory { full: false, entries: DEFAULT_CONTEXT_ENTRIES };
 
@@ -933,65 +887,6 @@ fn dev56_job_request(ticket: &str) -> AgentJobCreateRequest {
         runner: Some("command".to_string()),
         agent: None,
         ..Default::default()
-    }
-}
-
-pub(super) fn unit_job_state(id: &str) -> AgentJobState {
-    let tasks_dir = std::env::temp_dir().join("dev108-no-logs").join(".tasks");
-    AgentJobState {
-        record: AgentJobRecord {
-            id: id.to_string(),
-            ticket_id: "TEST-1".to_string(),
-            tasks_dir,
-            workspace_root: std::env::temp_dir().join("dev108-no-logs"),
-            // None keeps AgentLogService::append_event a no-op.
-            agent_logs_dir: None,
-            runner: "command".to_string(),
-            agent_profile: None,
-            status: AgentJobStatus::Running,
-            created_at: time::now_rfc3339(),
-            queued_at: None,
-            started_at: None,
-            finished_at: None,
-            exit_code: None,
-            last_message: None,
-            summary: None,
-            session_id: None,
-            worktree_path: None,
-            worktree_branch: None,
-            model: None,
-            effort: None,
-            usage: None,
-            incomplete_token_usage: false,
-            question: None,
-            stalled_since: None,
-            last_message_at: None,
-            is_merge_job: false,
-        },
-        events: Vec::new(),
-        next_sequence: 0,
-        agent_signs: 0,
-        runtime: None,
-        cancellation_finalized: false,
-        runner_failed: false,
-        runner_errors: Vec::new(),
-        worker_running: false,
-        checks_since: None,
-        main_head_at_start: None,
-        assignee_at_start: None,
-        request: None,
-        unrouted_request: None,
-        fallback_not_before: None,
-        fallback_limited: Vec::new(),
-        fallback_note: None,
-        commit_retry: None,
-        carried_outcome: None,
-        after_limit: false,
-        scope: JobScope { commits: true, provider: String::new(), function: None },
-        antigravity_usage: None,
-        handed_back: false,
-        queue_entry: None,
-        waits_on_ci: false,
     }
 }
 

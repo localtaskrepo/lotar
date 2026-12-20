@@ -19,7 +19,16 @@ pub use lotar_core::{VERSION, env, errors, output, project, scanner, storage, ty
 // Automation and agent jobs are crates/lotar-agent, the task services below
 // them crates/lotar-tasks (DEV-634). The task services reach automation
 // through hooks, which every entry point installs with `install_hooks()`.
-pub use lotar_agent::{api_events, api_types, automation, config, hooks, install_hooks, job_env, trust};
+pub use lotar_agent::{api_events, api_types, automation, config, hooks, job_env, trust};
+
+/// Connect the task services to automation and agent jobs, and register the
+/// runners in crates of their own (the T3 Code runner, feature `t3`,
+/// DEV-1516). Every entry point calls it once at start.
+pub fn install_hooks() {
+    lotar_agent::install_hooks();
+    #[cfg(feature = "t3")]
+    lotar_agent_t3::register();
+}
 
 pub mod api_server;
 pub mod cli;

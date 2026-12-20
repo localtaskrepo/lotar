@@ -201,7 +201,7 @@ pub fn job_log_dirs(tasks_dir: &std::path::Path) -> Vec<String> {
     dirs
 }
 
-pub(super) fn workspace_root_of(tasks_dir: &std::path::Path) -> std::path::PathBuf {
+pub fn workspace_root_of(tasks_dir: &std::path::Path) -> std::path::PathBuf {
     tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.to_path_buf())
 }
 
@@ -219,7 +219,7 @@ pub(super) fn saved_jobs(tasks_dir: &std::path::Path) -> Vec<crate::services::ag
 }
 
 /// [`saved_jobs`] with only the events a job list reads, cached per log (DEV-962).
-pub(super) fn saved_job_summaries(tasks_dir: &std::path::Path) -> Vec<crate::services::agent_log_service::SavedJob> {
+pub fn saved_job_summaries(tasks_dir: &std::path::Path) -> Vec<crate::services::agent_log_service::SavedJob> {
     let root = workspace_root_of(tasks_dir);
     let jobs: Vec<_> = job_log_dirs(tasks_dir).iter().flat_map(|dir| AgentLogService::load_job_summaries(&root, dir)).collect();
     for backend in thread_backends() {
@@ -228,13 +228,13 @@ pub(super) fn saved_job_summaries(tasks_dir: &std::path::Path) -> Vec<crate::ser
     jobs
 }
 
-pub(super) fn saved_job(tasks_dir: &std::path::Path, id: &str) -> Option<crate::services::agent_log_service::SavedJob> {
+pub fn saved_job(tasks_dir: &std::path::Path, id: &str) -> Option<crate::services::agent_log_service::SavedJob> {
     let root = workspace_root_of(tasks_dir);
     job_log_dirs(tasks_dir).iter().find_map(|dir| AgentLogService::load_job(&root, dir, id).ok().flatten())
 }
 
 /// A log's events with the sequence the live stream gave them; events of logs from before DEV-518 count by line.
-pub(super) fn saved_events(saved: &crate::services::agent_log_service::SavedJob) -> Vec<AgentJobEvent> {
+pub fn saved_events(saved: &crate::services::agent_log_service::SavedJob) -> Vec<AgentJobEvent> {
     saved
         .events
         .iter()

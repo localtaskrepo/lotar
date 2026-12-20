@@ -262,7 +262,7 @@ The server only offers the tools a job needs: `task_get`, `task_list`, `task_upd
 
 The `t3` runner is harnessmux's t3 agent: each session is a T3 Code thread on the T3 Code server running on the same machine, so you follow and answer it in T3 Code like any other thread. Its first turn starts the thread in the job's T3 project: through T3 Code's MCP tool `t3_thread_launch` (harnessmux signs in to T3 Code's MCP server once, with a pairing code it makes itself), in the ticket's worktree, or in the project's checkout without worktrees, and in the runtime mode of the profile's permissions (above). Later turns go to the same thread.
 
-The runner comes with the `lotar-agent` cargo feature `t3`, on by default. A build without it (`lotar-agent` with `default-features = false`, and `machine` if you want the launch gates) fails a `t3` job at its start, and an agent host takes no `t3` job.
+The runner is the crate `lotar-agent-t3`, which `lotar-lib` builds in with its cargo feature `t3`, on by default, and registers at start (`lotar::install_hooks`). The `lotar` CLI passes its own feature `t3` on to it. A build without it (`cargo build --no-default-features --features parallel`, or `lotar-lib` with `default-features = false` as a library) fails a `t3` job at its start, and an agent host takes no `t3` job.
 
 ```yaml
 agents:

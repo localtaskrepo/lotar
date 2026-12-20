@@ -4,18 +4,18 @@ use super::*;
 use crate::services::agent_runner::Open;
 
 /// How a job's harnessmux session starts.
-pub(super) struct SessionLaunch<'a> {
-    pub(super) agent: &'a str,
-    pub(super) runner_kind: AgentRunnerKind,
-    pub(super) name: &'a str,
+pub struct SessionLaunch<'a> {
+    pub agent: &'a str,
+    pub runner_kind: AgentRunnerKind,
+    pub name: &'a str,
     /// The ticket's branch, for a handoff.
-    pub(super) ticket_ref: &'a str,
+    pub ticket_ref: &'a str,
     /// Continue the ticket's session instead of starting a new one.
-    pub(super) resume: bool,
-    pub(super) cwd: &'a std::path::Path,
-    pub(super) writable_dirs: Vec<std::path::PathBuf>,
+    pub resume: bool,
+    pub cwd: &'a std::path::Path,
+    pub writable_dirs: Vec<std::path::PathBuf>,
     /// The agent host the thread runs on (DEV-901).
-    pub(super) hosted: Option<&'a hosted::Hosted>,
+    pub hosted: Option<&'a hosted::Hosted>,
 }
 
 /// Run the job as a turn of its harnessmux session (DEV-503).
@@ -1042,10 +1042,10 @@ impl SessionEvents {
 }
 
 /// How a milestone starts in the job log.
-pub(super) const MILESTONE: &str = "T3 Code milestone ";
+pub const MILESTONE: &str = "T3 Code milestone ";
 
 /// The log line of a milestone: `T3 Code milestone <name>: run <run>, outcome <outcome>, request <request>, kind <kind>`.
-pub(super) fn milestone_message(name: &str, run: Option<&str>, outcome: Option<&str>, request: Option<&str>, kind: Option<&str>) -> String {
+pub fn milestone_message(name: &str, run: Option<&str>, outcome: Option<&str>, request: Option<&str>, kind: Option<&str>) -> String {
     let details = [("run", run), ("outcome", outcome), ("request", request), ("kind", kind)]
         .into_iter()
         .filter_map(|(label, value)| value.map(|value| format!("{label} {value}")))

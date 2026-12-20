@@ -25,7 +25,8 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const PERF_BUDGETS = 'smoke/tests/perf.budgets.smoke.spec.ts';
 const HTTP_ROUTES = ['crates/lotar-lib/src/routes/', 'crates/lotar-lib/src/web_server.rs'];
 // Rust code a spec reaches only by running an agent job: the specs that run one of the fake agents.
-const AGENT_JOB_CODE = 'crates/lotar-agent/src/services/agent_job_service/';
+// The T3 Code runner is a crate of its own (DEV-1516).
+const AGENT_JOB_CODE = ['crates/lotar-agent/src/services/agent_job_service/', 'crates/lotar-agent-t3/src/'];
 const AGENT_FIXTURES = 'smoke/helpers/agent-fixtures.ts';
 // A file reached from more pages than this is shared UI: its routes would pick most of the suite.
 const MAX_ROUTES = 3;
@@ -397,7 +398,7 @@ export function selectTests(changes, reader) {
                     }
                 }
             }
-        } else if (file.startsWith(AGENT_JOB_CODE) && file.endsWith('.rs')) {
+        } else if (AGENT_JOB_CODE.some((prefix) => file.startsWith(prefix)) && file.endsWith('.rs')) {
             pickHelperUsers(AGENT_FIXTURES, null, `runs a fake agent; ${file} runs agent jobs`, file);
         }
     }

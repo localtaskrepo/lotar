@@ -174,8 +174,7 @@ pub(super) fn command_inputs(
 /// The `run_inputs` of a job that took over a thread T3 Code ran again
 /// (DEV-932): it sends no turn, so its prompt is the request it asks should
 /// it run again, which the next takeover reads in another process.
-#[cfg(feature = "t3")]
-pub(super) fn takeover_inputs(
+pub fn takeover_inputs(
     runner: AgentRunnerKind,
     request: &str,
     agent_profile: Option<String>,
@@ -238,12 +237,12 @@ fn mcp_server(name: &str, server: &harnessmux::McpServer) -> AgentJobMcpServer {
 }
 
 /// The job's profile name, from the registry.
-pub(super) fn agent_profile_of(job_id: &str) -> Option<String> {
+pub fn agent_profile_of(job_id: &str) -> Option<String> {
     JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).and_then(|state| state.record.agent_profile.clone()))
 }
 
 /// Write the job's `run_inputs` line. A failure leaves the job running: its inputs then read as not recorded.
-pub(super) fn record(job_id: &str, inputs: AgentJobRunInputs) {
+pub fn record(job_id: &str, inputs: AgentJobRunInputs) {
     let target = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id)?;
         Some((state.record.workspace_root.clone(), state.record.agent_logs_dir.clone()))

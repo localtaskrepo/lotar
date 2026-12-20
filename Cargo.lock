@@ -1535,6 +1535,21 @@ dependencies = [
  "sysinfo",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "lotar-agent-t3"
+version = "0.17.0"
+dependencies = [
+ "ctor",
+ "dirs",
+ "dtor",
+ "harnessmux",
+ "jiff 1.1.1",
+ "libc",
+ "lotar-agent",
+ "serde_json",
+ "tempfile",
  "tungstenite",
 ]
 
@@ -1581,6 +1596,7 @@ dependencies = [
  "jiff 1.1.1",
  "libc",
  "lotar-agent",
+ "lotar-agent-t3",
  "lotar-core",
  "notify",
  "predicates",

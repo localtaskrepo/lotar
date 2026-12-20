@@ -31,12 +31,12 @@ pub(super) fn extra_writable_dirs(working_dir: &std::path::Path, tasks_dir: &std
     dirs
 }
 
-pub(super) struct WorktreeContext {
-    pub(super) working_dir: std::path::PathBuf,
-    pub(super) worktree_path: Option<std::path::PathBuf>,
-    pub(super) worktree_branch: Option<String>,
+pub struct WorktreeContext {
+    pub working_dir: std::path::PathBuf,
+    pub worktree_path: Option<std::path::PathBuf>,
+    pub worktree_branch: Option<String>,
     /// Why the job runs in this worktree, for the job log.
-    pub(super) note: Option<String>,
+    pub note: Option<String>,
 }
 
 pub(super) fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, config: &ResolvedConfig) -> LoTaRResult<WorktreeContext> {
@@ -140,7 +140,7 @@ fn join_notes(first: Option<String>, second: Option<String>) -> Option<String> {
     }
 }
 
-pub(crate) fn resolve_repo_root(tasks_dir: &std::path::Path) -> Option<std::path::PathBuf> {
+pub fn resolve_repo_root(tasks_dir: &std::path::Path) -> Option<std::path::PathBuf> {
     crate::utils::git::find_repo_root(tasks_dir)
 }
 
@@ -169,7 +169,7 @@ pub(crate) fn resolve_worktree_root(repo_root: &std::path::Path, configured: Opt
     Ok(base.join(".lotar-worktrees").join(repo_name))
 }
 
-pub(crate) fn sanitize_worktree_token(raw: &str) -> String {
+pub fn sanitize_worktree_token(raw: &str) -> String {
     let mut out = String::new();
     for ch in raw.trim().chars() {
         if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' {
@@ -181,7 +181,7 @@ pub(crate) fn sanitize_worktree_token(raw: &str) -> String {
     if out.is_empty() { "ticket".to_string() } else { out }
 }
 
-pub(crate) fn build_worktree_branch(prefix: &str, suffix: &str) -> String {
+pub fn build_worktree_branch(prefix: &str, suffix: &str) -> String {
     let trimmed = prefix.trim();
     let mut normalized = if trimmed.is_empty() { "agent/".to_string() } else { trimmed.to_string() };
     if !normalized.ends_with('/') {

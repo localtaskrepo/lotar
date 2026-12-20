@@ -43,8 +43,8 @@ lotar-core      types, storage, config (with opaque extension sections), events,
 lotar-tasks     task services incl. all sprint services; generic hooks (work lease, ticket moved)
 lotar-agent     job engine: queue, worktrees, automation, logs; RunnerBackend, LaunchGate and CheckGate
                 traits; ProviderRegistry; agent config, DTOs, trust; supervisor for `serve`
-  feature t3        T3 Code runner, thread API, resumed/kept threads (later crate lotar-agent-t3)
   feature machine   memory, disk and provider gates, usage readers, check lock, agent hosts (later lotar-swarm)
+lotar-agent-t3  T3 Code runner, thread API, resumed/kept threads; registered by lotar-lib feature t3 (DEV-1516)
 lotar-lib       thin CLI, MCP and REST over one service per operation; agent routes, tools and commands
                 registered by feature `agents`; GET /api/capabilities
 view/           core pages with slots; view/features/agents/ registers itself when capabilities say so

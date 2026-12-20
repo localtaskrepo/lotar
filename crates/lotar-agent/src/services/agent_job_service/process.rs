@@ -2,7 +2,7 @@
 
 use super::*;
 
-pub(super) fn make_job_id() -> String {
+pub fn make_job_id() -> String {
     let stamp = Timestamp::now().strftime("%Y%m%dT%H%M%S%.3fZ").to_string();
     let counter = JOB_COUNTER.fetch_add(1, Ordering::Relaxed);
     format!("job-{stamp}-{counter}")
@@ -172,7 +172,7 @@ pub(super) fn pid_alive(pid: u32) -> bool {
 }
 
 /// The identity variable a job's agent records comments and tickets under.
-pub(super) const REPORTER_VAR: &str = "LOTAR_DEFAULT_REPORTER";
+pub const REPORTER_VAR: &str = "LOTAR_DEFAULT_REPORTER";
 
 /// The name a job's lotar commands record as author and reporter (DEV-853):
 /// the profile's own `env` value, else the agent's name, the runner's or, for
@@ -548,13 +548,13 @@ pub(super) fn read_job_output(mut pipe: impl JobOutputPipe, exited: &AtomicBool,
     Ok(())
 }
 
-pub(super) struct RunningJobSlot<'a> {
-    pub(super) job_id: &'a str,
-    pub(super) ticket_id: &'a str,
-    pub(super) tasks_dir: &'a std::path::Path,
+pub struct RunningJobSlot<'a> {
+    pub job_id: &'a str,
+    pub ticket_id: &'a str,
+    pub tasks_dir: &'a std::path::Path,
     /// When the job began to run: its provider slot was taken before, the
     /// slot of the ticket's next job after (DEV-987).
-    pub(super) started: jiff::Timestamp,
+    pub started: jiff::Timestamp,
 }
 
 impl Drop for RunningJobSlot<'_> {

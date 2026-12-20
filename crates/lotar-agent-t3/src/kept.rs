@@ -484,7 +484,7 @@ echo '[{"threadId":"mcp:profile","status":"completed","settled":false}]'
             std::env::set_var("LOTAR_TEST_SILENT", "1");
         }
         let tickets: Vec<String> = (1..=50).map(|n| format!("DEV-{n}")).chain((1..=50).map(|n| format!("STD-{n}"))).collect();
-        let lookups = || super::super::t3::PROFILE_LOOKUPS.load(std::sync::atomic::Ordering::Relaxed);
+        let lookups = || crate::PROFILE_LOOKUPS.load(std::sync::atomic::Ordering::Relaxed);
         let before = lookups();
 
         super::super::t3_clis(&tasks_dir, tickets.iter().map(|ticket| (ticket.as_str(), Some("fix"))).chain([("DEV-1", None)]));

@@ -134,7 +134,7 @@ sys.exit(code if code >= 0 else 128 - code)
 ";
 
 /// A job's run on a host, from its setup until its commits are back.
-pub(super) struct Hosted {
+pub struct Hosted {
     pub name: String,
     pub host: AgentHostConfig,
     pub ssh: Ssh,
@@ -177,7 +177,7 @@ impl Hosted {
     /// this machine, with why. `cancelled` is asked between the steps, each bounded
     /// by the ssh limit: a cancelled job stops there (DEV-1197).
     #[expect(clippy::too_many_arguments, reason = "the job's independent inputs from its single caller")]
-    pub fn set_up(
+    pub(super) fn set_up(
         job_id: &str,
         name: &str,
         host: &AgentHostConfig,
@@ -428,7 +428,7 @@ impl Hosted {
     /// A thread (`thread`) or headless agent (DEV-931) that already runs on
     /// the host in a worktree an earlier job set up, taken over after lotar
     /// restarted: no MCP connection, and its commits come back when it ends.
-    pub fn attach(name: &str, host: &AgentHostConfig, checkout: &Checkout<'_>, thread: bool) -> Result<Self, String> {
+    pub(super) fn attach(name: &str, host: &AgentHostConfig, checkout: &Checkout<'_>, thread: bool) -> Result<Self, String> {
         let Checkout { repo_root, worktree, branch } = *checkout;
         Ok(Self {
             name: name.to_string(),

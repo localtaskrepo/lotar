@@ -1,8 +1,9 @@
 //! What a job's runner does beyond harnessmux's session start, turn and stop
 //! (DEV-1213). The harnessmux runners (ACP agents, Amp, a command) need
 //! nothing more: [`Harness`]. T3 Code runs each session as a thread that goes
-//! on in its server without lotar; that backend is module `t3`, built with
-//! cargo feature `t3` (on by default). Without it a `t3` job fails at its start.
+//! on in its server without lotar; that backend is crate lotar-agent-t3,
+//! which lotar-lib registers at start with [`register_runner_backend`]
+//! (DEV-1516). Without it a `t3` job fails at its start.
 
 use super::*;
 
@@ -10,7 +11,7 @@ use super::*;
 /// default for the project (DEV-987, DEV-1368).
 #[derive(Debug, Clone, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct ModelSelection {
+pub struct ModelSelection {
     pub instance_id: String,
     pub model: String,
     #[serde(default)]
@@ -24,7 +25,7 @@ struct ModelOption {
 }
 
 impl ModelSelection {
-    pub(super) fn apply(&self, profile: &mut AgentProfileDetail) {
+    pub(crate) fn apply(&self, profile: &mut AgentProfileDetail) {
         profile.provider = Some(self.instance_id.clone());
         // A model the job names, a run's resolved `--model` too, stays (DEV-1368).
         profile.model.get_or_insert_with(|| self.model.clone());
@@ -41,7 +42,7 @@ impl ModelSelection {
 
 /// A T3 Code thread of an earlier job that holds later jobs on its ticket.
 #[derive(Debug, Clone)]
-pub(crate) struct ThreadHold {
+pub struct ThreadHold {
     pub thread: String,
     pub job: String,
     /// The thread's link in T3 Code, when `t3 thread show` names one.
@@ -59,21 +60,20 @@ impl ThreadHold {
 
 /// What [`RunnerBackend::prepare_launch`] decided for a session's start.
 #[derive(Debug, Default)]
-pub(super) struct Launch {
+pub struct Launch {
     /// The session starts a new thread rather than continues one.
-    pub(super) new_thread: bool,
+    pub new_thread: bool,
     /// Rename the continued thread to this before its turn (DEV-619).
-    #[cfg(feature = "t3")]
-    pub(super) rename_to: Option<String>,
+    pub rename_to: Option<String>,
     /// For the job log.
-    pub(super) notes: Vec<String>,
+    pub notes: Vec<String>,
 }
 
 /// A job's runner beyond harnessmux: its launch, a session that goes on in
 /// the same thread, settling, a usage limit's pause, the provider instance a
 /// job runs on, and threads that hold a ticket. Each default is what a
 /// harnessmux runner does.
-pub(super) trait RunnerBackend: Sync {
+pub trait RunnerBackend: Sync {
     /// Before the session starts: its title and the settings the runner
     /// reads from the worktree. `Err` fails the job.
     fn prepare_launch(
@@ -279,14 +279,11 @@ pub(super) struct Harness;
 
 impl RunnerBackend for Harness {}
 
-/// A `t3` profile in a lotar built without feature `t3`.
-#[cfg(not(feature = "t3"))]
+/// A `t3` profile in a lotar that registered no T3 Code runner.
 struct Unbuilt;
 
-#[cfg(not(feature = "t3"))]
 const UNBUILT: &str = "this lotar was built without cargo feature `t3`, so it runs no T3 Code threads";
 
-#[cfg(not(feature = "t3"))]
 impl RunnerBackend for Unbuilt {
     fn prepare_launch(
         &self,
@@ -312,14 +309,25 @@ impl RunnerBackend for Unbuilt {
     }
 }
 
+/// The backends registered at start, by the runner they run (DEV-1516).
+static REGISTERED: std::sync::RwLock<Vec<(AgentRunnerKind, &'static dyn RunnerBackend)>> = std::sync::RwLock::new(Vec::new());
+
+/// Run the jobs of the runner `kind` on `backend` from now on: a runner
+/// whose sessions need more than harnessmux, in a crate of its own. A
+/// second registration for `kind` replaces the first.
+pub fn register_runner_backend(kind: AgentRunnerKind, backend: &'static dyn RunnerBackend) {
+    let mut registered = REGISTERED.write().unwrap_or_else(PoisonError::into_inner);
+    registered.retain(|(known, _)| *known != kind);
+    registered.push((kind, backend));
+}
+
 /// The backend of the runner `kind`.
 pub(super) fn runner_backend(kind: AgentRunnerKind) -> &'static dyn RunnerBackend {
-    match kind {
-        #[cfg(feature = "t3")]
-        AgentRunnerKind::T3 => &t3::T3,
-        #[cfg(not(feature = "t3"))]
-        AgentRunnerKind::T3 => &Unbuilt,
-        _ => &Harness,
+    let registered = REGISTERED.read().unwrap_or_else(PoisonError::into_inner);
+    match registered.iter().find(|(known, _)| *known == kind) {
+        Some((_, backend)) => *backend,
+        None if kind == AgentRunnerKind::T3 => &Unbuilt,
+        None => &Harness,
     }
 }
 
@@ -334,12 +342,10 @@ pub(super) fn host_thread_backend() -> &'static dyn RunnerBackend {
 }
 
 /// The backends with threads that outlive their jobs, for the looks that
-/// pass every ticket: none without feature `t3`.
-pub(super) fn thread_backends() -> &'static [&'static dyn RunnerBackend] {
-    #[cfg(feature = "t3")]
-    return &[&t3::T3];
-    #[cfg(not(feature = "t3"))]
-    return &[];
+/// pass every ticket: none while no such runner is registered.
+pub(super) fn thread_backends() -> Vec<&'static dyn RunnerBackend> {
+    let registered = REGISTERED.read().unwrap_or_else(PoisonError::into_inner);
+    registered.iter().map(|(_, backend)| *backend).filter(|backend| backend.runs_on()).collect()
 }
 
 /// An earlier job's thread that holds `ticket_id`, asking each backend.

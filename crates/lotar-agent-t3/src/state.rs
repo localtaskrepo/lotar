@@ -16,10 +16,10 @@
 //! came after its last change. A thread it shows past the run (waiting on
 //! background work, a newer run) keeps its own state.
 
-use super::super::transcript::recorded_thread;
 use super::{AgentJobService, MILESTONE, job_t3_cli, saved_job, t3_thread_waits};
 use crate::api_types::{AgentJobEvent, AgentJobT3Thread};
 use crate::config::types::AgentRunnerKind;
+use lotar_agent::services::agent_job_service::backend::recorded_thread;
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::Command;
@@ -43,50 +43,40 @@ struct Answer {
 /// Per thread: when T3 Code answered and what lotar made of it.
 static ANSWERS: LazyLock<Mutex<HashMap<String, (Instant, Answer)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
-impl AgentJobService {
-    /// The T3 Code thread of the job `id` and its state now. `None` for a job
-    /// neither this process nor a log knows; `Some(Err)` for a job of another
-    /// runner.
-    pub fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<Result<AgentJobT3Thread, String>> {
-        let (job, events) = Self::job_with_events_in(tasks_dir, id)?;
-        if job.runner != AgentRunnerKind::T3.as_str() {
-            return Some(Err(format!("The job {id} runs on {}, not in a T3 Code thread", job.runner)));
-        }
-        let recorded = recorded_thread(&events);
-        let thread = recorded.as_ref().map(|(thread, _)| thread.clone()).or_else(|| saved_job(tasks_dir, id)?.status?.agent_session);
-        let link = recorded.and_then(|(_, link)| link);
-        let milestone = last_milestone(&events);
-        let Some(thread) = thread else {
-            return Some(Ok(unavailable(None, link, "The job recorded no T3 Code thread: it ended before its thread started, or its log has none.")));
-        };
-        if let Some((at, answer)) = ANSWERS.lock().ok().and_then(|answers| answers.get(&thread).cloned())
-            && at.elapsed() < RECHECK
-        {
-            return Some(Ok(with_milestone(answer, milestone)));
-        }
-        // The T3 Code server the job's profile ran it on (DEV-1021).
-        let answer = match job_t3_cli(tasks_dir, &job.ticket_id, job.agent.as_deref()) {
-            None => Answer::from(unavailable(Some(thread.clone()), link, "T3 Code's CLI (t3) isn't installed or harnessmux has no t3 agent.")),
-            Some(cli) => {
-                let mut command = cli.command();
-                command.args(["thread", "show", &thread, "--json", "--messages", "0"]);
-                ask(&mut command, &thread, link)
-            }
-        };
-        if let Ok(mut answers) = ANSWERS.lock() {
-            answers.retain(|_, (at, _)| at.elapsed() < RECHECK);
-            answers.insert(thread, (Instant::now(), answer.clone()));
-        }
-        Some(Ok(with_milestone(answer, milestone)))
+/// The T3 Code thread of the job `id` and its state now. `None` for a job
+/// neither this process nor a log knows; `Some(Err)` for a job of another
+/// runner.
+pub fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<Result<AgentJobT3Thread, String>> {
+    let (job, events) = AgentJobService::job_with_events_in(tasks_dir, id)?;
+    if job.runner != AgentRunnerKind::T3.as_str() {
+        return Some(Err(format!("The job {id} runs on {}, not in a T3 Code thread", job.runner)));
     }
-}
-
-impl AgentJobService {
-    /// The T3 Code link the log of job `id` records, without asking T3 Code: for the ticket trace (DEV-1360).
-    pub fn t3_thread_link_in(tasks_dir: &Path, id: &str) -> Option<String> {
-        let (_, events) = Self::job_with_events_in(tasks_dir, id)?;
-        recorded_thread(&events)?.1
+    let recorded = recorded_thread(&events);
+    let thread = recorded.as_ref().map(|(thread, _)| thread.clone()).or_else(|| saved_job(tasks_dir, id)?.status?.agent_session);
+    let link = recorded.and_then(|(_, link)| link);
+    let milestone = last_milestone(&events);
+    let Some(thread) = thread else {
+        return Some(Ok(unavailable(None, link, "The job recorded no T3 Code thread: it ended before its thread started, or its log has none.")));
+    };
+    if let Some((at, answer)) = ANSWERS.lock().ok().and_then(|answers| answers.get(&thread).cloned())
+        && at.elapsed() < RECHECK
+    {
+        return Some(Ok(with_milestone(answer, milestone)));
     }
+    // The T3 Code server the job's profile ran it on (DEV-1021).
+    let answer = match job_t3_cli(tasks_dir, &job.ticket_id, job.agent.as_deref()) {
+        None => Answer::from(unavailable(Some(thread.clone()), link, "T3 Code's CLI (t3) isn't installed or harnessmux has no t3 agent.")),
+        Some(cli) => {
+            let mut command = cli.command();
+            command.args(["thread", "show", &thread, "--json", "--messages", "0"]);
+            ask(&mut command, &thread, link)
+        }
+    };
+    if let Ok(mut answers) = ANSWERS.lock() {
+        answers.retain(|_, (at, _)| at.elapsed() < RECHECK);
+        answers.insert(thread, (Instant::now(), answer.clone()));
+    }
+    Some(Ok(with_milestone(answer, milestone)))
 }
 
 impl From<AgentJobT3Thread> for Answer {
@@ -258,7 +248,7 @@ fn first_error_line(stderr: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::services::agent_job_service::milestone_message;
+    use lotar_agent::services::agent_job_service::test_support::milestone_message;
 
     fn init(message: &str) -> AgentJobEvent {
         AgentJobEvent { kind: "agent_job_init".to_string(), message: Some(message.to_string()), ..AgentJobEvent::default() }
@@ -472,7 +462,7 @@ mod tests {
             };
             AgentLogService::write_status_with_usage(dir.path(), Some(&logs_dir), job_id, status).unwrap();
             ANSWERS.lock().unwrap().clear();
-            AgentJobService::t3_thread_in(&tasks_dir, job_id).unwrap().unwrap().state
+            super::t3_thread_in(&tasks_dir, job_id).unwrap().unwrap().state
         };
         assert_eq!(job("job-dev1021-profile", Some("other-t3")), "running", "the profile's command reads the thread");
         assert_eq!(job("job-dev1021-global", None), "failed", "a job with no profile reads it through the agent table");

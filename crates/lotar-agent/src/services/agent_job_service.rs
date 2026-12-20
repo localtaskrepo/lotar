@@ -71,8 +71,6 @@ mod run;
 mod runner_backend;
 mod saved;
 mod session;
-#[cfg(feature = "t3")]
-mod t3;
 mod verdict;
 mod worktree;
 pub(crate) use api::*;
@@ -90,13 +88,17 @@ pub(crate) use profile::*;
 use prompt::*;
 pub use registry::*;
 use run::*;
+pub(crate) use runner_backend::recent_thread_hold;
 use runner_backend::*;
-pub(crate) use runner_backend::{ModelSelection, recent_thread_hold};
+pub use runner_backend::{Launch, ModelSelection, RunnerBackend, ThreadHold, register_runner_backend};
+pub mod backend;
 pub use saved::*;
 use session::*;
 pub(crate) use verdict::tag_kept_review_verdict;
 use verdict::*;
 pub use worktree::*;
 
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
 #[cfg(test)]
 mod tests;

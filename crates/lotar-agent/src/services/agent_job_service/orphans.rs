@@ -597,7 +597,7 @@ pub(super) fn finish_orphaned_job(
 /// ask the agent to go on. `why` starts the note when it can't be resumed:
 /// the job then runs again in a new session, else fails (always for `t3`).
 #[expect(clippy::too_many_arguments, reason = "the job's independent inputs from both of its takeovers")]
-pub(super) fn resume_session_to_end(
+pub fn resume_session_to_end(
     job_id: &str,
     runner_kind: AgentRunnerKind,
     agent: &str,

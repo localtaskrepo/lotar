@@ -27,13 +27,14 @@ workspace = true
 # space) and the check lock that merge checks take (DEV-1498), on by
 # default (DEV-1212). Without it jobs start on slots and provider limits
 # alone, and merge checks run at once.
-# `t3`: the T3 Code runner (DEV-1213): its threads, the T3 Code server's
-# API, threads that run on after their job. On by default; without it a
-# `t3` job fails at its start.
+# The T3 Code runner is crate lotar-agent-t3 (DEV-1516), which lotar-lib
+# registers at start.
 [features]
-default = ["machine", "t3"]
+default = ["machine"]
 machine = []
-t3 = ["dep:tungstenite"]
+# The job and ticket fixtures of the job service's tests, for the tests of
+# the runners built on it (crate lotar-agent-t3, DEV-1516).
+test-support = []
 
 [dependencies]
 lotar-core.workspace = true
@@ -50,8 +51,6 @@ serde.workspace = true
 serde_json.workspace = true
 serde_yaml_ng.workspace = true
 sysinfo = { version = "0.40.1", default-features = false, features = ["system"] }
-# Renames T3 Code threads over the T3 Code server's WebSocket API (DEV-619).
-tungstenite = { version = "0.30.0", optional = true }
 tokio.workspace = true
 
 # The CPU time of a check's exited children comes in Mach ticks (DEV-1322).

@@ -24,7 +24,7 @@ pub mod instance;
 pub mod launch_gate;
 #[cfg(feature = "machine")]
 pub mod load_supervisor;
-pub(crate) mod locked_file;
+pub mod locked_file;
 #[cfg(feature = "machine")]
 pub mod memory_gate;
 mod process_runner;

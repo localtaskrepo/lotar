@@ -101,7 +101,7 @@ pub(super) fn job_event_payload(job: &AgentJob, event: &AgentJobEvent) -> serde_
 /// grow without bound (DEV-279). Their logs stay on disk.
 pub(super) const MAX_FINISHED_JOBS: usize = 500;
 
-pub(super) fn prune_finished_jobs(registry: &mut JobRegistry) {
+pub fn prune_finished_jobs(registry: &mut JobRegistry) {
     let cutoff = Timestamp::now() - SignedDuration::from_hours(24);
     let finished_at = |state: &AgentJobState| state.record.finished_at.as_deref().and_then(|at| time::parse_rfc3339(at).ok());
     let mut finished: Vec<(Timestamp, String)> = registry
@@ -125,7 +125,7 @@ pub(super) fn prune_finished_jobs(registry: &mut JobRegistry) {
 
 /// Record an event and stream it to the UI (SSE), as a reload of the job's
 /// log would show it.
-pub(super) fn record_and_emit(state: &mut AgentJobState, kind: &str, message: Option<String>) -> AgentJobEvent {
+pub fn record_and_emit(state: &mut AgentJobState, kind: &str, message: Option<String>) -> AgentJobEvent {
     let event = push_event(state, kind, message);
     emit_job_event(&event, &state.record);
     event

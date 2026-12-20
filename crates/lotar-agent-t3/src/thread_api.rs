@@ -26,9 +26,9 @@ use std::process::{Command, Stdio};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use super::super::runner_backend::ModelSelection;
 use super::host::CLI_TIMEOUT;
 use crate::services::agent_hosts::t3_limit;
+use lotar_agent::services::agent_job_service::ModelSelection;
 use tungstenite::client::IntoClientRequest;
 use tungstenite::{Message, http::HeaderValue};
 

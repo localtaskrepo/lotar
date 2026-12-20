@@ -19,7 +19,7 @@ automation and the manual checks to run after every tag.
     musl binaries (`packaging/nfpm.yaml`), attached to the same release.
   - npm packages: `@localtaskrepo/lotar` (a small Node launcher that installs the `lotar` command) and one `@localtaskrepo/lotar-<platform>`
     package per binary, assembled by `scripts/npm-packages.mjs` from the release archives.
-  - Crates on crates.io: `lotar` (the binary, `cargo install lotar`), `lotar-lib`, `lotar-agent`, `lotar-tasks`, `lotar-core` and `lotar-web-assets`.
+  - Crates on crates.io: `lotar` (the binary, `cargo install lotar`), `lotar-lib`, `lotar-agent-t3`, `lotar-agent`, `lotar-tasks`, `lotar-core` and `lotar-web-assets`.
   - Docker image `mallox/lotar:<version>` built via Buildx, also tagged `latest` (or `next`
     for a prerelease).
   - Homebrew tap update pushed to `localtaskrepo/homebrew-lotar`: `Formula/lotar.rb` for a stable
@@ -183,7 +183,7 @@ version, which the next builds and the next stable tag use ([Release channels](#
 A patch release bumps its `release/X.Y` branch the same way.
 
 1. Update the version under `[workspace.package]` in the root `Cargo.toml`, which every
-   workspace package inherits, and the exact versions of `lotar-core`, `lotar-tasks`, `lotar-agent`, `lotar-lib` and `lotar-web-assets`
+   workspace package inherits, and the exact versions of `lotar-core`, `lotar-tasks`, `lotar-agent`, `lotar-agent-t3`, `lotar-lib` and `lotar-web-assets`
    under `[workspace.dependencies]` (a mismatch fails the build), plus `Cargo.lock`, which the
    next `cargo build` updates, and any docs that mention the release number. The root `package.json` keeps its own workspace
    version; the npm packages take theirs from the tag. After a stable release main moves to the
@@ -367,13 +367,13 @@ publisher matching this repository and `release.yml`, or its configuration expir
    - `publish-npm`: publishes the platform packages, then `@localtaskrepo/lotar`, with npm provenance.
      Versions that are already on npm are skipped, so the job can be re-run. Prerelease
      tags (`v1.0.0-rc.1`) publish under the `next` dist-tag instead of `latest`.
-   - `publish-crates`: publishes `lotar-web-assets`, `lotar-core`, `lotar-tasks`, `lotar-agent`, `lotar-lib` and `lotar` to crates.io
+   - `publish-crates`: publishes `lotar-web-assets`, `lotar-core`, `lotar-tasks`, `lotar-agent`, `lotar-agent-t3`, `lotar-lib` and `lotar` to crates.io
      through trusted publishing in the GitHub `release` environment (restricted to `v*` tags),
      with `id-token: write` and the pinned `rust-lang/crates-io-auth-action`. `lotar-lib`, `lotar-agent` and `lotar-web-assets` read files outside their folder, which
      `cargo package` leaves out, so `node scripts/stage-crates.mjs` first copies `docs/openapi.json`,
      `docs/help/agent-instructions.md`, `target/web-embed` (after `npm run build:web`) and `docs/help` into them. Versions
      already on crates.io are skipped. To check the packages locally:
-     `npm run build:web && node scripts/stage-crates.mjs && cargo package --allow-dirty -p lotar-web-assets -p lotar-core -p lotar-tasks -p lotar-agent -p lotar-lib -p lotar`.
+     `npm run build:web && node scripts/stage-crates.mjs && cargo package --allow-dirty -p lotar-web-assets -p lotar-core -p lotar-tasks -p lotar-agent -p lotar-agent-t3 -p lotar-lib -p lotar`.
    - `update-release-page`: injects quick download links and snapshot-linked
      ticket references in the custom commit list.
    - `publish-docker-image`: builds/pushes the Docker image to Docker Hub as

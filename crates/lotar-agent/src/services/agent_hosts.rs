@@ -42,7 +42,7 @@ const WAKE_EVERY: Duration = Duration::from_secs(600);
 /// How lotar reaches a host: `ssh` (or `LOTAR_SSH`, which tests point at a
 /// fake), batch mode, never a password prompt.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Ssh {
+pub struct Ssh {
     pub target: String,
 }
 
@@ -119,7 +119,7 @@ impl Ssh {
 }
 
 /// SIGTERM, then SIGKILL after ten seconds.
-pub(crate) fn stop_child(child: &mut std::process::Child) {
+pub fn stop_child(child: &mut std::process::Child) {
     if let Ok(Some(_)) = child.try_wait() {
         return;
     }
@@ -142,12 +142,12 @@ pub(crate) fn stop_child(child: &mut std::process::Child) {
 }
 
 /// `text` quoted for a POSIX shell.
-pub(crate) fn quote(text: &str) -> String {
+pub fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
 }
 
 /// The last line of a command's output that isn't Electron's noise.
-pub(crate) fn last_line(text: &str) -> Option<&str> {
+pub fn last_line(text: &str) -> Option<&str> {
     text.lines().map(str::trim).rev().find(|line| !line.is_empty() && !line.contains(":ERROR:") && !line.contains("electron"))
 }
 
@@ -193,7 +193,7 @@ pub(crate) fn window(hours: Option<HostHours>, zone: &TimeZone, now: Timestamp) 
 
 /// What a host last answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Probe {
+pub enum Probe {
     /// Not asked yet, or being asked.
     Unknown,
     Ready,
@@ -415,7 +415,7 @@ impl Drop for HostWatch {
 
 /// `limit`, or for a test the milliseconds `LOTAR_TEST_T3_LIMIT_MS` sets: the
 /// limits on T3 Code calls a job's end work makes (DEV-969).
-pub(crate) fn t3_limit(limit: Duration) -> Duration {
+pub fn t3_limit(limit: Duration) -> Duration {
     crate::services::agent_env::millis(crate::services::agent_env::TEST_T3_LIMIT_MS, limit)
 }
 
@@ -426,10 +426,9 @@ pub(crate) fn host_clock(host: &AgentHostConfig, at: Timestamp) -> String {
 
 /// What a job needs of the host besides ssh.
 #[derive(Debug, Clone)]
-pub(crate) enum Check {
+pub enum Check {
     /// A thread of a runner whose sessions run on in their own server (the
     /// t3 runner's T3 Code): the runner asks the host itself.
-    #[cfg_attr(all(not(feature = "t3"), not(test)), expect(dead_code, reason = "only the t3 runner checks a host for a thread"))]
     Thread(std::sync::Arc<dyn ThreadHost>),
     /// A `claude` or `codex` agent over ssh (DEV-911): these programs are
     /// on the host's login PATH.
@@ -437,7 +436,7 @@ pub(crate) enum Check {
 }
 
 /// A runner's own check of a host for its threads.
-pub(crate) trait ThreadHost: std::fmt::Debug + Send + Sync {
+pub trait ThreadHost: std::fmt::Debug + Send + Sync {
     fn probe(&self, host: &AgentHostConfig) -> Probe;
 }
 
@@ -691,7 +690,7 @@ pub(crate) fn take_reserved(ticket_id: &str) -> Option<Placement> {
 }
 
 /// The jobs on each host, in every process, with the entries placed there.
-pub(crate) fn running_per_host(others: &[crate::services::agent_active_jobs::ActiveJob]) -> HashMap<String, usize> {
+pub fn running_per_host(others: &[crate::services::agent_active_jobs::ActiveJob]) -> HashMap<String, usize> {
     let mut jobs: HashMap<String, String> = others.iter().filter_map(|job| Some((job.job_id.clone(), job.host.clone()?))).collect();
     if let Ok(own) = HOST_JOBS.lock() {
         jobs.extend(own.iter().map(|(job, (host, _))| (job.clone(), host.clone())));

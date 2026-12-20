@@ -181,7 +181,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             _ => return bad_request("Missing job id".into()),
         };
         let resolver = try_response!(job_resolver(&id));
-        match crate::services::agent_job_service::AgentJobService::t3_thread_in(&resolver.path, &id) {
+        match t3_thread_in(&resolver.path, &id) {
             Some(Ok(thread)) => data_json(200, &crate::api_types::AgentJobT3ThreadResponse { thread }),
             Some(Err(err)) => bad_request(err),
             None => not_found(format!("Job '{}' not found", id)),
@@ -570,6 +570,19 @@ impl JobQuery {
 }
 
 /// The provider of a job for the filter: the one its usage names, else its runner.
+/// A `t3` job's T3 Code thread and its state now; `None` for an unknown job.
+#[cfg(feature = "t3")]
+fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<Result<crate::api_types::AgentJobT3Thread, String>> {
+    lotar_agent_t3::t3_thread_in(tasks_dir, id)
+}
+
+/// Without the T3 Code runner no job has a thread to show.
+#[cfg(not(feature = "t3"))]
+fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<Result<crate::api_types::AgentJobT3Thread, String>> {
+    AgentJobService::job_with_events_in(tasks_dir, id)
+        .map(|_| Err("this lotar was built without cargo feature `t3`, so it runs no T3 Code threads".to_string()))
+}
+
 fn job_provider(job: &AgentJob) -> String {
     job.usage.as_ref().and_then(|usage| usage.provider.clone()).unwrap_or_else(|| job.runner.clone()).to_ascii_lowercase()
 }

@@ -495,9 +495,25 @@ mod tests {
     /// agent in the worktree and what it starts, from before the takeover's
     /// `started_at`, and leaves the owner's shell from before the thread's
     /// first job running.
+    /// When the thread a takeover job continues started, as crate
+    /// lotar-agent-t3's runner reads it from the thread's first job.
+    #[cfg(feature = "machine")]
+    static THREAD_SINCE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+    #[cfg(feature = "machine")]
+    struct ThreadSince;
+
+    #[cfg(feature = "machine")]
+    impl super::super::RunnerBackend for ThreadSince {
+        fn thread_since(&self, _tasks_dir: &Path, _session: Option<&str>) -> Option<String> {
+            THREAD_SINCE.get().cloned()
+        }
+    }
+
     #[test]
-    #[cfg(all(feature = "machine", feature = "t3"))]
+    #[cfg(feature = "machine")]
     fn a_pause_of_a_taken_over_thread_stops_its_agent() {
+        super::super::register_runner_backend(crate::config::types::AgentRunnerKind::T3, &ThreadSince);
         let dir = tempfile::tempdir().unwrap();
         // SAFETY: nextest runs each test in its own process; the state stays in the temp dir.
         unsafe {
@@ -518,7 +534,7 @@ mod tests {
             job_id: "job-dev1274-first".to_string(),
             ticket_id: "TEST-1".to_string(),
             runner: "t3".to_string(),
-            created_at: crate::utils::time::now_rfc3339(),
+            created_at: THREAD_SINCE.get_or_init(crate::utils::time::now_rfc3339).clone(),
             queued_at: None,
             worktree_path: Some(worktree.to_string_lossy().into_owned()),
             worktree_branch: None,

@@ -715,32 +715,6 @@ fn a_job_launches_with_the_host_definition_that_admitted_it() {
 }
 
 #[cfg(unix)]
-/// DEV-1197: `t3 thread show` that hangs, on a host or here, ends at its
-/// limit: the queue worker and a job's start and end wait on it.
-#[cfg(feature = "t3")]
-#[test]
-fn a_hung_t3_thread_show_ends_at_its_limit() {
-    use super::t3::{t3_thread_show, thread_api::T3Cli};
-    use std::os::unix::fs::PermissionsExt;
-
-    let dir = tempfile::tempdir().unwrap();
-    let hang = dir.path().join("hang");
-    fs::write(&hang, "#!/bin/sh\nexec sleep 600\n").unwrap();
-    fs::set_permissions(&hang, fs::Permissions::from_mode(0o700)).unwrap();
-    // SAFETY: nextest runs each test in its own process.
-    unsafe {
-        std::env::set_var("LOTAR_SSH", &hang);
-        std::env::set_var("LOTAR_TEST_T3_LIMIT_MS", "300");
-    }
-    let cli = T3Cli { program: hang.clone(), args: Vec::new(), env: Vec::new(), cwd: dir.path().to_path_buf() };
-    host_thread_backend().route_thread("thr-host", &crate::services::agent_hosts::Ssh::new("fakehost"));
-    let started = std::time::Instant::now();
-    assert_eq!(t3_thread_show(&cli, "thr-host"), None);
-    assert_eq!(t3_thread_show(&cli, "thr-here"), None);
-    assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
-}
-
-#[cfg(unix)]
 #[test]
 fn a_paused_direct_job_only_wakes_its_host_when_it_can_take_the_retry() {
     use std::os::unix::fs::PermissionsExt;
@@ -893,28 +867,6 @@ fn a_taken_over_merge_job_keeps_its_starting_assignee() {
     assert_eq!(restored_assignee(started_unassigned), Some(None));
     assert_eq!(restored_assignee(recorded_assignee(Some(Some("@merge".to_string())))), Some(Some("@merge".to_string())));
     assert_eq!(restored_assignee(recorded_assignee(None)), None, "a job that is no merge job, or a record from an older lotar");
-}
-
-/// DEV-710: a t3 job whose thread can't be settled says why in its log instead of ending silently.
-#[cfg(feature = "t3")]
-#[test]
-fn a_t3_job_that_cannot_settle_its_thread_says_why() {
-    use super::t3::settle_t3_thread;
-    let dir = tempdir().unwrap();
-    let config = ResolvedConfig::from_global(GlobalConfig::default());
-    let notes = |id: &str, session: Option<&str>| {
-        let mut state = unit_job_state(id);
-        state.record.runner = AgentRunnerKind::T3.as_str().to_string();
-        state.record.session_id = session.map(str::to_string);
-        JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
-        settle_t3_thread(id, "TEST-1", dir.path(), &config);
-        let state = JOB_REGISTRY.lock().unwrap().jobs.remove(id).unwrap();
-        state.events.into_iter().filter_map(|event| event.message).collect::<Vec<_>>()
-    };
-    assert_eq!(notes("job-dev710-no-session", None), vec!["The T3 Code thread was not settled: the job has no harnessmux session.".to_string()]);
-    let unreadable = notes("job-dev710-bad-session", Some("bad/name"));
-    assert_eq!(unreadable.len(), 1, "{unreadable:?}");
-    assert!(unreadable[0].starts_with("The T3 Code thread was not settled: session bad/name can't be read: "), "{unreadable:?}");
 }
 
 #[test]
@@ -1432,4 +1384,30 @@ fn a_held_job_does_not_start_once_its_ticket_is_an_epic() {
     let (status, summary) = HeldJobTicket::after_a_look(&job);
     assert_eq!(status, "cancelled");
     assert!(summary.unwrap().contains("AJB-1 is an Epic"));
+}
+
+/// DEV-1516: a lotar whose entry point registers no T3 Code runner (crate
+/// lotar-agent-t3) fails a `t3` job at its start and takes no agent host
+/// for one; other runners run on the harness.
+#[test]
+fn a_t3_job_fails_at_its_start_where_no_t3_runner_is_registered() {
+    let dir = tempdir().unwrap();
+    let profile = AgentProfileDetail { runner: "t3".to_string(), ..Default::default() };
+    let mut session = crate::services::agent_runner::session_profile(&profile, HashMap::new()).unwrap();
+    let launch = SessionLaunch {
+        agent: "t3",
+        runner_kind: AgentRunnerKind::T3,
+        name: "lotar-dev1516-t3",
+        ticket_ref: "agent/TEST-1",
+        resume: false,
+        cwd: dir.path(),
+        writable_dirs: Vec::new(),
+        hosted: None,
+    };
+    let unbuilt = "this lotar was built without cargo feature `t3`, so it runs no T3 Code threads".to_string();
+    let backend = runner_backend(AgentRunnerKind::T3);
+    assert_eq!(backend.prepare_launch(&launch, dir.path(), "TEST-1", &profile, &mut session).err(), Some(unbuilt.clone()));
+    assert!(matches!(backend.host_check(), Some(Err(err)) if err == unbuilt));
+    assert!(thread_backends().is_empty(), "no runner's threads to look after");
+    assert!(runner_backend(AgentRunnerKind::Codex).prepare_launch(&launch, dir.path(), "TEST-1", &profile, &mut session).is_ok());
 }

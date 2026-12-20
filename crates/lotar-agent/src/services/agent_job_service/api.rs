@@ -829,6 +829,12 @@ impl AgentJobService {
         thread_hold(tasks_dir, ticket_id).map(|hold| hold.describe())
     }
 
+    /// The T3 Code link the log of job `id` records, without asking T3 Code: for the ticket trace (DEV-1360).
+    pub fn t3_thread_link_in(tasks_dir: &std::path::Path, id: &str) -> Option<String> {
+        let (_, events) = Self::job_with_events_in(tasks_dir, id)?;
+        super::transcript::recorded_thread(&events)?.1
+    }
+
     pub fn get_job(id: &str) -> Option<AgentJob> {
         get_job_dto(id)
     }

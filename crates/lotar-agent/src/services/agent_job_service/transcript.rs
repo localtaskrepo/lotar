@@ -359,7 +359,7 @@ impl Builder {
 
 /// The thread and link of the job's last session start in its log:
 /// `<agent> session <how>, <thread>[: <link>]`.
-pub(super) fn recorded_thread(events: &[AgentJobEvent]) -> Option<(String, Option<String>)> {
+pub fn recorded_thread(events: &[AgentJobEvent]) -> Option<(String, Option<String>)> {
     events.iter().rev().filter(|event| event.kind == "agent_job_init").find_map(|event| {
         let message = event.message.as_deref()?;
         let (_, rest) = message.split_once(" session ")?;

@@ -317,8 +317,7 @@ pub(super) struct WaitingOnHost {
 }
 
 /// The hosts, by name, where a host job's thread waits for an answer (DEV-990).
-#[cfg(feature = "t3")]
-pub(super) fn hosts_waited_on() -> Vec<String> {
+pub fn hosts_waited_on() -> Vec<String> {
     WAITING_ON_HOST.lock().map(|waiting| waiting.values().map(|entry| entry.hosted.name.clone()).collect()).unwrap_or_default()
 }
 
@@ -395,8 +394,7 @@ pub(super) fn collect_waiting_on_host(job_id: &str, ticket_id: &str, tasks_dir: 
 /// left. A new job or takeover that took the entry first wins, also one
 /// that runs but hasn't taken it yet: a takeover moves the ticket to its
 /// agent before its job reaches [`resumed_on_host`].
-#[cfg(any(feature = "t3", test))]
-pub(super) fn close_dropped_waits_on_host(tasks_dir: &std::path::Path) {
+pub fn close_dropped_waits_on_host(tasks_dir: &std::path::Path) {
     let canonical = |path: &std::path::Path| fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let here = canonical(tasks_dir);
     let questions: Vec<(String, String, (String, Option<String>))> = match WAITING_ON_HOST.lock() {

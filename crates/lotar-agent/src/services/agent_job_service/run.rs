@@ -548,7 +548,7 @@ pub(super) struct JobRun<'a> {
 /// header's (path, branch). A job records the ticket's assignee as it
 /// starts, a merge job also the main checkout's commit.
 #[expect(clippy::too_many_arguments, reason = "the job's independent inputs from run_job")]
-pub(super) fn start_job(
+pub fn start_job(
     job_id: &str,
     runner_kind: AgentRunnerKind,
     profile: &AgentProfileDetail,
@@ -827,7 +827,7 @@ pub(super) fn end_job(
 }
 
 /// A job's exit code when its agent waits for an answer.
-pub(super) const WAITS_FOR_ANSWER: i32 = 2;
+pub const WAITS_FOR_ANSWER: i32 = 2;
 
 /// The agent waits for an answer (a T3 Code thread's question): hand the
 /// ticket back to its reporter (status HelpNeeded where the project has it)
@@ -916,7 +916,7 @@ pub(super) fn last_session_link(events: &[harnessmux::Event]) -> Option<&str> {
 
 /// The job's place in `dir`: a continued session's working directory, the
 /// main checkout or one of its worktrees.
-pub(super) fn worktree_context_at(tasks_dir: &std::path::Path, dir: &std::path::Path) -> WorktreeContext {
+pub fn worktree_context_at(tasks_dir: &std::path::Path, dir: &std::path::Path) -> WorktreeContext {
     let canonical = |path: &std::path::Path| fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let in_main = resolve_repo_root(tasks_dir).is_none_or(|root| canonical(&root) == canonical(dir));
     if in_main {

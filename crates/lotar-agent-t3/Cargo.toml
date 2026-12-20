@@ -1,0 +1,40 @@
+# The T3 Code runner (DEV-1213, DEV-1516): each `t3` job's session is a T3
+# Code thread that runs on in T3 Code's server without lotar. It implements
+# lotar-agent's `RunnerBackend`; crates/lotar-lib registers it at start
+# (`lotar::install_hooks`). A lotar built without it fails a `t3` job at its
+# start.
+[package]
+name = "lotar-agent-t3"
+description = "The T3 Code runner of the lotar library's agent jobs, on lotar-agent"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+include = ["/src/**"]
+
+[lints]
+workspace = true
+
+[features]
+default = ["machine"]
+# lotar-agent's local-machine features: launch gates, agent hosts (DEV-1512).
+machine = ["lotar-agent/machine"]
+
+[dependencies]
+lotar-agent.workspace = true
+harnessmux.workspace = true
+dirs.workspace = true
+jiff.workspace = true
+serde_json.workspace = true
+# Renames T3 Code threads over the T3 Code server's WebSocket API (DEV-619).
+tungstenite = "0.30.0"
+
+[dev-dependencies]
+dtor.workspace = true
+libc.workspace = true
+# Its tests take the job service's fixtures.
+lotar-agent = { workspace = true, features = ["test-support"] }
+ctor.workspace = true
+tempfile.workspace = true
