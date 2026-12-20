@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-20T04:58:54.701373+00:00
-modified: 2026-12-20T07:34:49.269054+00:00
+modified: 2026-12-20T07:46:03.598994+00:00
 effort: 1.30pt
 relationships:
   related:
@@ -61,6 +61,38 @@ comments:
       reason: merge only
     next: Merge via automation
   job: job-20261220T073338.943Z-299
+- date: 2026-12-20T07:46:02.220936+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1494` is in `main`.
+
+    - Rebase onto `main` changed nothing (`ad41cc8e612f`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `ad41cc8e612f`: https://github.com/localtaskrepo/lotar/actions/runs/50597127690
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1494` onto `main` (`d766d1152521`): `1c234bbbbc15`
+    - The CI run passed on `ad41cc8e612f`, and the rebase onto `main` was clean: `1c234bbbbc15` landed without a new run
+    - Fast-forwarded `main` to `1c234bbbbc15`
+    - Amended the pending `.tasks` changes into the merged commit: `c664e446ec27`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[flaky-test:dev592-serve-starts-worker]`
+  report:
+    commits:
+    - hash: d766d1152
+      what: DEV-182 Sync tickets with GitHub
+    - hash: c664e446e
+      what: 'DEV-1494 dev592 serve_starts_the_worker_for_a_queue_left_behind fails under load: join the wall-clock group'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50597127690, on `ad41cc8e612f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50597127690, on `ad41cc8e612f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50597127690, on `ad41cc8e612f` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5ae9a0807fc923d718076c776c8aed08dbf19977e772ddd3786a0a1db2921e3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3bef3135d4a9e9058dec139647a126019f800bbae9983b38e750cb79ee935f3
@@ -75,6 +107,7 @@ tags:
 - backend
 - spare
 - small-diff
+- live-pending
 custom_fields:
   finding: flaky-test:dev592-serve-starts-worker
 history:
@@ -148,4 +181,10 @@ history:
   - field: tags
     old: health, backend, spare, small-diff, review-passed
     new: health, backend, spare, small-diff
+- at: 2026-12-20T07:46:03.598994+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, backend, spare, small-diff
+    new: health, backend, spare, small-diff, live-pending
 fix_provider: claude

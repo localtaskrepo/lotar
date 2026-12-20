@@ -993,3 +993,37 @@ fn markdown_description_whitespace_changes_are_genuine() {
     assert!(receipt.changed);
     assert!(receipt.dto.description.is_none());
 }
+
+#[test]
+fn an_announced_write_is_known_as_own_before_the_file_changes() {
+    // DEV-1492: the stamp was remembered only when the event went out, after
+    // the DTO was built. A file watcher reading the file in between sent an
+    // id-only echo, and open pages fetched the task again.
+    let (_tmp, tasks_dir) = workspace("");
+    let task_path = seed_task(&tasks_dir, "1.yml", RAW_TASK);
+    let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let watcher = std::thread::spawn({
+        let done = done.clone();
+        move || {
+            while !done.load(std::sync::atomic::Ordering::SeqCst) {
+                let Ok(raw) = std::fs::read_to_string(&task_path) else { continue };
+                if !raw.contains("Renamed") {
+                    continue;
+                }
+                let task = parse_task_yaml_tolerant(&raw).expect("written task parses");
+                return api_events::is_own_task_write("TEST-1", &task.modified);
+            }
+            true
+        }
+    });
+
+    TaskService::update_with_receipt(
+        &mut Storage::new(&tasks_dir),
+        "TEST-1",
+        TaskUpdate { title: Some("Renamed".to_string()), ..TaskUpdate::default() },
+        emitting(),
+    )
+    .expect("update must succeed");
+    done.store(true, std::sync::atomic::Ordering::SeqCst);
+    assert!(watcher.join().unwrap(), "the watcher saw the write before it was known as this process's own");
+}

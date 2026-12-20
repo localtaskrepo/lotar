@@ -1778,6 +1778,9 @@ impl TaskService {
         let (file_path, file_string) =
             StorageOperations::prepare_task_edit_from(&project_path, &canonical, &existing, &t).map_err(crate::storage::manager::map_storage_error)?;
         txn.stage(&file_path, file_string)?;
+        if context.emit_api_event {
+            crate::api_events::expect_own_task_write(&canonical, &t.modified);
+        }
         txn.commit_checked(|| relationship_context.as_ref().map_or(Ok(()), |guard| guard.verify(storage)))?;
         drop(relationship_context);
         crate::services::relationships::emit_counterparts(storage, &counterparts);

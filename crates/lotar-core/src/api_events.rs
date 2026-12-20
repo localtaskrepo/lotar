@@ -40,11 +40,19 @@ const ECHO_WINDOW: Duration = Duration::from_secs(10);
 const CONFIG_ECHO_WINDOW: Duration = Duration::from_secs(2);
 
 fn remember_task_write(task: &crate::api_types::TaskDTO) {
+    expect_own_task_write(&task.id, &task.modified);
+}
+
+/// Mark the write of task `id` with stamp `modified` as this process's own
+/// before it reaches the disk, when its event goes out only after the file
+/// changed: a watcher reading the file in between sends no id-only echo
+/// (DEV-1492).
+pub fn expect_own_task_write(id: &str, modified: &str) {
     if let Ok(mut writes) = OWN_TASK_WRITES.lock() {
         if writes.len() > 1024 {
             writes.retain(|_, (_, at)| at.elapsed() < ECHO_WINDOW);
         }
-        writes.insert(task.id.clone(), (task.modified.clone(), Instant::now()));
+        writes.insert(id.to_string(), (modified.to_string(), Instant::now()));
     }
 }
 
