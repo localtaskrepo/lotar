@@ -10,17 +10,25 @@ pub struct UsageHandler;
 impl UsageHandler {
     /// `history`: list the stored changes, filtered by provider and the
     /// time they start from, instead of each window's newest reading.
-    pub fn execute(refresh: bool, history: Option<(Option<&str>, Option<&str>)>, renderer: &OutputRenderer) -> Result<(), String> {
+    /// `tasks_dir`: the folder whose `agent.providers` say how each
+    /// provider's usage is read; without one, the global config's.
+    pub fn execute(
+        refresh: bool,
+        history: Option<(Option<&str>, Option<&str>)>,
+        tasks_dir: Option<&std::path::Path>,
+        renderer: &OutputRenderer,
+    ) -> Result<(), String> {
+        let registry = crate::services::provider_registry::ProviderRegistry::for_tasks_dir(tasks_dir);
         let since = match history.and_then(|(_, since)| since) {
             Some(since) => Some(crate::services::agent_usage_history::time_bound(since, false)?),
             None => None,
         };
-        if refresh && let Err(err) = provider_usage::refresh_antigravity() {
+        if refresh && let Err(err) = provider_usage::refresh_agy_usage(&registry) {
             renderer.emit_warning(format!("Could not refresh Antigravity usage: {err}"));
         }
         let (file, readings) = match history {
-            Some((provider, _)) => (provider_usage::history_path(), provider_usage::history(provider, since)?),
-            None => (provider_usage::file_path(), provider_usage::readings()?),
+            Some((provider, _)) => (provider_usage::history_path(), provider_usage::history(&registry, provider, since)?),
+            None => (provider_usage::file_path(), provider_usage::readings(&registry)?),
         };
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&serde_json::json!({ "file": file, "readings": readings }));

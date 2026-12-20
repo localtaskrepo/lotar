@@ -70,7 +70,8 @@ pub(super) fn run_session(
         session_profile.title = Some(title);
         // A new thread's Claude settings (DEV-618), in the worktree lotar made.
         if t3_launches && launch.hosted.is_none() && worktree_context_at(tasks_dir, launch.cwd).worktree_path.is_some() {
-            notes.extend(write_t3_claude_settings(launch.cwd, profile, session_profile.provider.as_deref()));
+            let providers = crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(tasks_dir));
+            notes.extend(write_t3_claude_settings(&providers, launch.cwd, profile, session_profile.provider.as_deref()));
         }
     }
     let mut table = match crate::services::agent_runner::job_agent_table(launch.agent, profile) {
@@ -504,7 +505,8 @@ pub(super) fn drive_session(
         Err(err) => return RunEnd::Failed(format!("Could not send the prompt to the session {}: {err}", session.name())),
     };
     record_transcript(job_id, &transcript_ref(session.name(), &agent, agent_session.as_deref(), first, link));
-    let usage_source = crate::services::provider_usage::Source::of(profile);
+    let providers = crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(tasks_dir));
+    let usage_source = crate::services::provider_usage::Source::of(&providers, profile);
     let settings = TurnSettings {
         first,
         prefixes,
@@ -519,8 +521,8 @@ pub(super) fn drive_session(
         acp: profile.runner.parse().is_ok_and(crate::services::agent_runner::is_acp),
     };
     let end = drive_turns(job_id, tasks_dir, session, &mut events, settings, meter, context_messages);
-    let agy_readings = crate::services::provider_usage::record_antigravity(&usage_source, profile, job_id);
-    if matches!(usage_source.provider.as_str(), "antigravity" | "antigravity-3p") {
+    let agy_readings = crate::services::provider_usage::record_agy_usage(&providers, &usage_source, profile, job_id);
+    if providers.of_usage(&usage_source.provider).is_some_and(|spec| spec.usage_reader == crate::config::types::AgentUsageReader::Agy) {
         update_job(job_id, |state| {
             state.antigravity_usage = Some(agy_readings.clone());
         });
@@ -597,8 +599,13 @@ impl TurnControl for harnessmux::Session {
 /// A finished turn's token counts, with `input_tokens` the whole prompt, cache reads and writes included.
 /// Claude, Codex and Antigravity report uncached input apart from the cache buckets (Antigravity: DEV-1465); other
 /// agents, such as Copilot, report the whole prompt as input already (DEV-1006).
-pub(super) fn turn_usage(agent: &str, usage: &harnessmux::Usage, cache_write_tokens: Option<u64>) -> crate::api_types::AgentJobUsage {
-    let disjoint = matches!(agent, "claude" | "codex" | "antigravity");
+pub(super) fn turn_usage(
+    providers: &crate::services::provider_registry::ProviderRegistry,
+    agent: &str,
+    usage: &harnessmux::Usage,
+    cache_write_tokens: Option<u64>,
+) -> crate::api_types::AgentJobUsage {
+    let disjoint = providers.splits_cache_tokens(agent);
     crate::api_types::AgentJobUsage {
         input_tokens: match (usage.input_tokens, usage.cached_input_tokens, cache_write_tokens) {
             (None, None, None) => None,
@@ -626,6 +633,7 @@ pub(super) fn drive_turns(
     use harnessmux::EventBody;
     let TurnSettings { first, prefixes, budget, stall_timeout_seconds, max_runtime_minutes, agent, agent_session, link, usage_source, asks_result, acp } =
         settings;
+    let providers = crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(tasks_dir));
     // The turn's final reply and the summary its result holds (DEV-877).
     let mut final_reply: Option<String> = None;
     let mut summary: Option<String> = None;
@@ -881,7 +889,10 @@ pub(super) fn drive_turns(
                 let cache_write_tokens = event.raw.as_ref().and_then(|raw| raw.pointer("/usage/cachedWriteTokens")).and_then(serde_json::Value::as_u64);
                 let complete =
                     usage.input_tokens.is_some() && usage.cached_input_tokens.is_some() && cache_write_tokens.is_some() && usage.output_tokens.is_some();
-                let usage = crate::api_types::AgentJobUsage { cost_usd: usage.cost_usd.or(meter.turn.take()), ..turn_usage(agent, &usage, cache_write_tokens) };
+                let usage = crate::api_types::AgentJobUsage {
+                    cost_usd: usage.cost_usd.or(meter.turn.take()),
+                    ..turn_usage(&providers, agent, &usage, cache_write_tokens)
+                };
                 update_job(job_id, |state| {
                     state.record.incomplete_token_usage |= !complete;
                     let recorded = state.record.usage.get_or_insert_with(Default::default);

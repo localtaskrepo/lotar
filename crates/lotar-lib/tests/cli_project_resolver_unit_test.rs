@@ -71,6 +71,7 @@ fn make_resolver() -> ProjectResolver {
         agent_planner: Default::default(),
         agent_job_history: Default::default(),
         agent_model_prices: Default::default(),
+        agent_providers: Default::default(),
         agent_models: Default::default(),
         remotes: Default::default(),
         ui: Default::default(),

@@ -10,6 +10,7 @@ use crate::services::agent_queue_service::{
 use crate::services::agent_runner::{block_on, build_command, harness_agent, session_name};
 use crate::services::automation_service::{AutomationEvent, AutomationJobContext, AutomationService, build_lotar_env};
 use crate::services::completion::effective_done_statuses;
+use crate::services::provider_registry::ProviderRegistry;
 use crate::services::t3_thread_api::T3Cli;
 use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;

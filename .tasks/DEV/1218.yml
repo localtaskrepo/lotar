@@ -5,10 +5,20 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:27:20.835893+00:00
-modified: 2026-12-20T02:15:39.119667+00:00
+modified: 2026-12-20T05:20:06.291358+00:00
 relationships:
   depends_on:
   - DEV-1206
+  - DEV-1208
+  - DEV-1209
+  - DEV-1210
+  - DEV-1211
+  - DEV-1212
+  - DEV-1213
+  - DEV-1214
+  - DEV-1215
+  - DEV-1216
+  - DEV-1217
   related:
   - DEV-1174
   - DEV-1171
@@ -79,8 +89,20 @@ comments:
 - date: 2026-12-20T02:15:38.829616+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1206, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
+- date: 2026-12-20T05:19:57.651100+00:00
+  author: claude
+  text: |-
+    Not started: waits for refactor steps 5–14, which are still open.
+
+    - Your answer (INBOX-3181): "start … after the earlier steps". The ticket depended only on DEV-1206, so it started when that was Done.
+    - Still open: DEV-1208 and DEV-1216 InProgress, DEV-1209–DEV-1215 and DEV-1217 Blocked.
+    - DEV-1216 splits the same Rust modules (CLI handlers, MCP, core) that this ticket changes, and DEV-1214 rewires CLI and MCP. Starting now would conflict with both.
+    - Added depends-on links to DEV-1208–DEV-1217 and kept the tag `waits`. It continues by itself once they are Done.
+    - No code changed, no commit.
+  job: job-20261220T051923.186Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e2a733d49601d87b8090cba7acc684635c60c9cb9ae5475198375456afe08ef
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13e19c9976cd04efef5c1c9f474eed289a9c7eb3f0da8441d4fb7efa506a5fd2
 description: |-
   Step 15 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 4 (DEV-1206), which touches the same CLI handlers. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -202,3 +224,71 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1214"]}'
+- at: 2026-12-20T05:19:27.678350+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T05:19:28.727264+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13e19c9976cd04efef5c1c9f474eed289a9c7eb3f0da8441d4fb7efa506a5fd2
+- at: 2026-12-20T05:19:54.276861+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1208"]}'
+- at: 2026-12-20T05:19:54.630511+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1209"]}'
+- at: 2026-12-20T05:19:54.971718+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1210"]}'
+- at: 2026-12-20T05:19:55.354591+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1211"]}'
+- at: 2026-12-20T05:19:55.668080+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1212"]}'
+- at: 2026-12-20T05:19:56.024070+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1213"]}'
+- at: 2026-12-20T05:19:56.365628+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1214"]}'
+- at: 2026-12-20T05:19:56.649877+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1215"]}'
+- at: 2026-12-20T05:19:56.954030+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1216"]}'
+- at: 2026-12-20T05:19:57.268328+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1217"]}'
+- at: 2026-12-20T05:20:06.291358+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

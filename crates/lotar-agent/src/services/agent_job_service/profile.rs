@@ -37,7 +37,8 @@ pub(super) fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateReque
     if let Some(provider) = non_blank(req.provider.as_deref()) {
         profile.provider = Some(provider);
     }
-    switch_headless_runner(&mut profile);
+    let providers = ProviderRegistry::of(config);
+    switch_headless_runner(&providers, &mut profile);
     if let Some(session) = req.session {
         profile.session = Some(session);
     }
@@ -48,9 +49,9 @@ pub(super) fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateReque
     profile.effort = non_blank(profile.effort.as_deref());
     profile.provider = non_blank(profile.provider.as_deref());
     if profile.runner.parse::<AgentRunnerKind>() == Ok(AgentRunnerKind::T3) {
-        profile.provider = profile.provider.map(t3_provider_instance);
+        profile.provider = profile.provider.map(|provider| providers.t3_instance(provider));
         for fallback in profile.usage_fallback.iter_mut().flat_map(|fallbacks| fallbacks.entries_mut()) {
-            fallback.provider = t3_provider_instance(std::mem::take(&mut fallback.provider));
+            fallback.provider = providers.t3_instance(std::mem::take(&mut fallback.provider));
         }
     }
     resolve_model_names(config, &mut profile);
@@ -75,7 +76,7 @@ pub(super) fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateReque
             return Err(LoTaRError::ValidationError("usage_fallback lists no provider".to_string()));
         }
         for fallback in fallbacks.entries() {
-            if headless.is_some() && headless_runner(canonical_provider(&fallback.provider)).is_none() {
+            if headless.is_some() && headless_runner(providers.canonical(&fallback.provider)).is_none() {
                 return Err(LoTaRError::ValidationError(format!(
                     "usage_fallback on a headless profile names a headless runner such as claude, codex or antigravity, not '{}'",
                     fallback.provider
@@ -114,8 +115,9 @@ pub(super) fn resolve_model_names(config: &ResolvedConfig, profile: &mut AgentPr
         profile.model = Some(config.resolve_model(model, &runner).id);
     }
     let headless = headless_runner(&runner).is_some();
+    let providers = ProviderRegistry::of(config);
     for fallback in profile.usage_fallback.iter_mut().flat_map(|fallbacks| fallbacks.entries_mut()) {
-        let entry_runner = if headless { canonical_provider(&fallback.provider).to_string() } else { runner.clone() };
+        let entry_runner = if headless { providers.canonical(&fallback.provider).to_string() } else { runner.clone() };
         fallback.model = config.resolve_model(&fallback.model, &entry_runner).id;
     }
 }
@@ -125,19 +127,16 @@ pub(super) fn resolve_model_names(config: &ResolvedConfig, profile: &mut AgentPr
 /// profile's `provider` switches. `None` when the profile names no model.
 pub fn profile_model(config: &ResolvedConfig, profile: &AgentProfileDetail) -> Option<crate::config::types::ResolvedModel> {
     let mut profile = profile.clone();
-    switch_headless_runner(&mut profile);
+    switch_headless_runner(&ProviderRegistry::of(config), &mut profile);
     profile.model.as_deref().map(|model| config.resolve_model(model, &profile.runner))
 }
 
 /// A provider as `avoid_author` and `fix_provider` compare it (DEV-1368):
 /// T3 Code's `claudeAgent` is `claude`, `agy` and Antigravity on another
 /// maker's model (`antigravity-3p`) are `antigravity`.
-pub(in crate::services) fn author_provider(provider: &str) -> String {
-    let provider = canonical_provider(provider.trim());
-    match provider {
-        "agy" | "antigravity-3p" => "antigravity".to_string(),
-        other => other.to_ascii_lowercase(),
-    }
+pub(in crate::services) fn author_provider(providers: &ProviderRegistry, provider: &str) -> String {
+    let provider = providers.canonical(provider.trim());
+    providers.find(provider).map_or_else(|| provider.to_ascii_lowercase(), |spec| spec.name.clone())
 }
 
 /// Keep a job on a profile with `avoid_author` off the provider that wrote
@@ -146,18 +145,24 @@ pub(in crate::services) fn author_provider(provider: &str) -> String {
 /// provider is it, the job runs on the first entry left, in a fresh
 /// session. Returns the job log's note when it changed the profile; fails
 /// when no provider is left. A run's own provider (`run_provider`) wins.
-pub(super) fn avoid_author(profile: &mut AgentProfileDetail, agent: Option<&str>, author: Option<&str>, run_provider: bool) -> LoTaRResult<Option<String>> {
-    let Some(author) = author.map(author_provider).filter(|author| !author.is_empty()) else {
+pub(super) fn avoid_author(
+    providers: &ProviderRegistry,
+    profile: &mut AgentProfileDetail,
+    agent: Option<&str>,
+    author: Option<&str>,
+    run_provider: bool,
+) -> LoTaRResult<Option<String>> {
+    let Some(author) = author.map(|author| author_provider(providers, author)).filter(|author| !author.is_empty()) else {
         return Ok(None);
     };
-    if run_provider || !profile.avoid_author.iter().any(|avoided| author_provider(avoided) == author) {
+    if run_provider || !profile.avoid_author.iter().any(|avoided| author_provider(providers, avoided) == author) {
         return Ok(None);
     }
     let name = agent.map_or_else(|| "its profile".to_string(), |agent| format!("@{agent}"));
-    let own = author_provider(&job_provider(profile));
+    let own = author_provider(providers, &job_provider(providers, profile));
     let mut entries: Vec<_> = profile.usage_fallback.as_ref().map(|fallbacks| fallbacks.entries().to_vec()).unwrap_or_default();
     let before = entries.len();
-    entries.retain(|entry| author_provider(&fallback_provider(profile, entry)) != author);
+    entries.retain(|entry| author_provider(providers, &fallback_provider(providers, profile, entry)) != author);
     let dropped = before - entries.len();
     let note = if own == author {
         if entries.is_empty() {
@@ -173,7 +178,7 @@ pub(super) fn avoid_author(profile: &mut AgentProfileDetail, agent: Option<&str>
         profile.provider = Some(entry.provider);
         profile.model = Some(entry.model);
         profile.session = Some(crate::config::types::AgentSession::Fresh);
-        switch_headless_runner(profile);
+        switch_headless_runner(providers, profile);
         note
     } else if dropped > 0 {
         format!("{name}'s usage fallback skips {author}: the ticket's last fix ran there, which {name} doesn't review (avoid_author).")
@@ -200,7 +205,7 @@ pub(super) fn avoid_ticket_author(
         return Ok(None);
     }
     let author = fix_provider(&Storage::new(tasks_dir), ticket_id);
-    avoid_author(profile, agent, author.as_deref(), run_provider)
+    avoid_author(&ProviderRegistry::for_tasks_dir(Some(tasks_dir)), profile, agent, author.as_deref(), run_provider)
 }
 
 /// A t3 job takes T3 Code's default (`t3_default`) first, so
@@ -236,7 +241,7 @@ pub(super) fn fix_provider(storage: &Storage, ticket_id: &str) -> Option<String>
 /// (DEV-1368), before the job's end rules start its review. `provider` is
 /// the job's gate provider; one lotar can't tell (`t3`, empty) clears it.
 pub(super) fn record_fix_provider(tasks_dir: &std::path::Path, ticket_id: &str, provider: &str) -> LoTaRResult<()> {
-    let provider = author_provider(provider);
+    let provider = author_provider(&ProviderRegistry::for_tasks_dir(Some(tasks_dir)), provider);
     let provider = (!provider.is_empty() && provider != "t3").then_some(provider);
     let mut storage = Storage::new(tasks_dir);
     storage
@@ -248,13 +253,6 @@ pub(super) fn record_fix_provider(tasks_dir: &std::path::Path, ticket_id: &str, 
             Ok(true)
         })
         .map(|_| ())
-}
-
-/// The T3 Code provider instance a t3 job's provider names: `claude` is
-/// T3 Code's `claudeAgent`, which T3 Code refuses under the other name
-/// (DEV-966); another name as it is.
-pub(super) fn t3_provider_instance(provider: String) -> String {
-    if provider.eq_ignore_ascii_case("claude") { "claudeAgent".to_string() } else { provider }
 }
 
 /// A headless runner (a harnessmux agent such as `claude`, `codex` or
@@ -269,11 +267,11 @@ pub(super) fn headless_runner(runner: &str) -> Option<AgentRunnerKind> {
 /// that runner (DEV-986); another provider (opencode's `anthropic`) stays. The profile's
 /// `command`, `args` and `options` belong to its own runner's agent: the
 /// other runner starts its own harnessmux agent without them.
-pub(super) fn switch_headless_runner(profile: &mut AgentProfileDetail) {
+pub(super) fn switch_headless_runner(providers: &ProviderRegistry, profile: &mut AgentProfileDetail) {
     let Some(own) = headless_runner(&profile.runner) else {
         return;
     };
-    let Some(runner) = profile.provider.as_deref().map(canonical_provider).and_then(headless_runner) else {
+    let Some(runner) = profile.provider.as_deref().map(|provider| providers.canonical(provider)).and_then(headless_runner) else {
         return;
     };
     profile.provider = None;
@@ -295,15 +293,9 @@ pub(super) fn job_commits_with(config: &ResolvedConfig, profile: &AgentProfileDe
 /// The provider a login pause names for a job: its profile's, else its
 /// runner, the one that signs in (DEV-835). T3 Code's `claudeAgent` signs
 /// in with Claude Code's login, so it is `claude`, as the runner is.
-pub(super) fn job_provider(profile: &AgentProfileDetail) -> String {
-    let provider = canonical_provider(profile.provider.as_deref().unwrap_or(&profile.runner));
-    if (provider == "antigravity" || provider == "agy") && crate::services::provider_usage::is_antigravity_3p_model(profile.model.as_deref()) {
-        "antigravity-3p".to_string()
-    } else if provider == "agy" {
-        "antigravity".to_string()
-    } else {
-        provider.to_string()
-    }
+pub(super) fn job_provider(providers: &ProviderRegistry, profile: &AgentProfileDetail) -> String {
+    let provider = providers.canonical(profile.provider.as_deref().unwrap_or(&profile.runner));
+    if providers.find(provider).is_some() { providers.usage_provider(provider, profile.model.as_deref()) } else { provider.to_string() }
 }
 
 /// The quota function a job is classified under (DEV-1010): its request's,
@@ -325,7 +317,7 @@ pub(crate) fn profile_quota_function(tasks_dir: &std::path::Path, req: &AgentJob
 /// report them (DEV-1362); `None` when its profile can't be resolved.
 pub(crate) fn planned_provider_model(config: &ResolvedConfig, req: &AgentJobCreateRequest) -> Option<(String, Option<String>)> {
     let profile = resolve_profile(config, req).ok()?;
-    Some((job_provider(&profile), profile.model))
+    Some((job_provider(&ProviderRegistry::of(config), &profile), profile.model))
 }
 
 /// Whether the profile `req` runs on is `queue: first` (DEV-1243); `false`
@@ -357,10 +349,6 @@ pub(super) fn profile_first(profile: &AgentProfileDetail) -> bool {
     profile.queue == Some(crate::config::types::AgentQueuePlace::First)
 }
 
-pub(in crate::services) fn canonical_provider(provider: &str) -> &str {
-    if provider == "claudeAgent" { "claude" } else { provider }
-}
-
 /// The usage fallback entry a job moves to, and why (DEV-1085).
 #[derive(Debug, Default)]
 pub(in crate::services) struct FallbackChoice {
@@ -384,13 +372,16 @@ pub(super) struct FallbackWaits<'a> {
 
 /// The provider a job on the usage fallback `entry` runs on, as the gate
 /// counts it.
-pub(super) fn fallback_provider(profile: &AgentProfileDetail, entry: &crate::config::types::AgentUsageFallback) -> String {
-    job_provider(&AgentProfileDetail {
-        runner: profile.runner.clone(),
-        provider: Some(entry.provider.clone()),
-        model: Some(entry.model.clone()),
-        ..AgentProfileDetail::default()
-    })
+pub(super) fn fallback_provider(providers: &ProviderRegistry, profile: &AgentProfileDetail, entry: &crate::config::types::AgentUsageFallback) -> String {
+    job_provider(
+        providers,
+        &AgentProfileDetail {
+            runner: profile.runner.clone(),
+            provider: Some(entry.provider.clone()),
+            model: Some(entry.model.clone()),
+            ..AgentProfileDetail::default()
+        },
+    )
 }
 
 /// The first of the profile's usage fallback entries that can take the job
@@ -404,6 +395,7 @@ pub(super) fn fallback_provider(profile: &AgentProfileDetail, entry: &crate::con
 /// keeps off the fix's provider, which [`avoid_author`] took out of the
 /// entries before.
 pub(super) fn provider_fallback(
+    providers: &ProviderRegistry,
     req: &AgentJobCreateRequest,
     profile: &AgentProfileDetail,
     scope: &JobScope,
@@ -443,7 +435,7 @@ pub(super) fn provider_fallback(
     let mut skipped = Vec::new();
     for entry in fallbacks.entries() {
         // The fallback must pass the gate for its destination.
-        let target = JobScope { provider: fallback_provider(profile, entry), ..scope.clone() };
+        let target = JobScope { provider: fallback_provider(providers, profile, entry), ..scope.clone() };
         let name = format!("{} ({})", entry.provider, entry.model);
         let blocked = if target.provider == scope.provider {
             Some("the profile's own provider".to_string())
@@ -479,9 +471,10 @@ pub(super) fn skipped_fallbacks(registry: &JobRegistry, job_id: &str, pauses: &[
     if let Some(selection) = t3_default_for_holds(&pending.tasks_dir, &profile, pauses, pending.config.agent_provider_gate.max_parallel_jobs > 0) {
         selection.apply(&mut profile);
     }
-    let scope = JobScope { provider: job_provider(&profile), ..pending.scope.clone() };
+    let providers = ProviderRegistry::of(&pending.config);
+    let scope = JobScope { provider: job_provider(&providers, &profile), ..pending.scope.clone() };
     let slots = crate::services::provider_gate::ProviderSlots::read(&pending.tasks_dir, &own_providers(registry));
-    provider_fallback(req, &profile, &scope, pauses, FallbackWaits { own_wait: None, kept_off }, Some(&slots)).skipped
+    provider_fallback(&providers, req, &profile, &scope, pauses, FallbackWaits { own_wait: None, kept_off }, Some(&slots)).skipped
 }
 
 /// The job log's note when the queue moved the job to its profile's usage
@@ -497,7 +490,9 @@ pub(super) fn is_review_job(tasks_dir: &std::path::Path, ticket_id: &str, agent:
 }
 
 pub(super) fn review_stage_or_profile(stage: &str, agent: Option<&str>) -> bool {
-    stage.eq_ignore_ascii_case("review") || stage.eq_ignore_ascii_case("reviewing") || agent.is_some_and(|name| name.to_ascii_lowercase().contains("review"))
+    stage.eq_ignore_ascii_case("review")
+        || stage.eq_ignore_ascii_case("reviewing")
+        || agent.and_then(crate::services::profile_kind::ProfileKind::of) == Some(crate::services::profile_kind::ProfileKind::Review)
 }
 
 /// T3 Code's default provider and model for a T3 job that names none,
@@ -545,8 +540,9 @@ pub(super) fn own_providers(registry: &JobRegistry) -> Vec<crate::services::prov
 /// maker, else its runner.
 pub(crate) fn recorded_provider(tasks_dir: Option<&std::path::Path>, job: &crate::services::agent_active_jobs::ActiveJob) -> String {
     let req = job.request.as_ref();
+    let providers = ProviderRegistry::for_tasks_dir(tasks_dir);
     if let Some(provider) = req.and_then(|req| non_blank(req.provider.as_deref())) {
-        return canonical_provider(&provider).to_string();
+        return providers.canonical(&provider).to_string();
     }
     let profile = tasks_dir.zip(req).and_then(|(tasks_dir, req)| {
         let project = crate::storage::TaskId::parse(req.ticket_id.trim()).ok().map(|id| id.project);
@@ -555,23 +551,11 @@ pub(crate) fn recorded_provider(tasks_dir: Option<&std::path::Path>, job: &crate
         resolve_profile(&config, &req).ok()
     });
     if let Some(provider) = profile.as_ref().and_then(|profile| non_blank(profile.provider.as_deref())) {
-        return canonical_provider(&provider).to_string();
+        return providers.canonical(&provider).to_string();
     }
     let model = req.and_then(|req| non_blank(req.model.as_deref())).or_else(|| profile.as_ref().and_then(|profile| non_blank(profile.model.as_deref())));
-    if let Some(maker) = model.as_deref().and_then(model_maker) {
+    if let Some(maker) = model.as_deref().and_then(|model| providers.model_maker(model)) {
         return maker.to_string();
     }
-    canonical_provider(&job.runner).to_string()
-}
-
-/// The provider whose model this is, by its name.
-pub(super) fn model_maker(model: &str) -> Option<&'static str> {
-    let model = model.to_ascii_lowercase();
-    if model.starts_with("gpt") || model.contains("codex") {
-        Some("codex")
-    } else if ["claude", "opus", "sonnet", "haiku", "fable"].iter().any(|name| model.contains(name)) {
-        Some("claude")
-    } else {
-        None
-    }
+    providers.canonical(&job.runner).to_string()
 }

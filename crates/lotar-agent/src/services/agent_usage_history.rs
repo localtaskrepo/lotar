@@ -144,11 +144,7 @@ pub fn record_from_log(path: &Path) -> Option<UsageRecord> {
         agent_profile: header.agent_profile.clone(),
         round_kind,
         runner: header.runner.clone(),
-        provider: usage
-            .provider
-            .clone()
-            .or_else(|| inputs.as_ref().and_then(|inputs| inputs.settings.provider.clone()))
-            .map(|provider| crate::services::agent_job_service::canonical_provider(&provider).to_string()),
+        provider: usage.provider.clone().or_else(|| inputs.as_ref().and_then(|inputs| inputs.settings.provider.clone())),
         model: header.model.clone(),
         effort: header.effort.clone(),
         host: header.host.clone(),
@@ -663,8 +659,13 @@ pub fn records_in(tasks_dir: &Path) -> Vec<UsageRecord> {
         .flat_map(|dir| load(&crate::services::agent_log_service::resolve_logs_dir(&root, dir)))
         .collect();
     let prices = model_prices(tasks_dir, &records);
+    // A T3 Code instance id (`claudeAgent`) counts as its provider, by the folder's own registry (DEV-1208).
+    let providers = crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(tasks_dir));
     for record in &mut records {
         price(record, &prices);
+        if let Some(provider) = record.provider.as_mut() {
+            *provider = providers.canonical(provider).to_string();
+        }
     }
     records
 }
@@ -848,7 +849,12 @@ mod tests {
         AgentLogService::write_status_with_usage(root, Some("logs"), "job-t", ended("failed", "2026-12-01T10:30:00Z", None)).unwrap();
         let record = &load(&root.join("logs"))[0];
         assert!(record.stalled && record.takeover, "{record:?}");
-        assert_eq!(record.provider.as_deref(), Some("claude"), "T3 Code's claudeAgent is the claude provider");
+        // The folder's provider registry reads the instance id as its provider.
+        let tasks_dir = root.join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "agent_logs_dir: logs\n").unwrap();
+        let read = records_in(&tasks_dir);
+        assert_eq!(read[0].provider.as_deref(), Some("claude"), "T3 Code's claudeAgent is the claude provider");
         assert_eq!(record.running_secs, Some(1800), "no started event: the run counts from the header");
     }
 

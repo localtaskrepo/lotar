@@ -179,27 +179,18 @@ pub(super) const REPORTER_VAR: &str = "LOTAR_DEFAULT_REPORTER";
 /// t3, its provider's (`claudeAgent` is `claude`), so `comment.author`
 /// conditions on `claude` or `codex` match. `None` for a `command` runner,
 /// which can be any program, and a t3 profile without a provider.
-pub(super) fn job_reporter(profile: &AgentProfileDetail, runner_kind: AgentRunnerKind) -> Option<String> {
+pub(super) fn job_reporter(
+    providers: &crate::services::provider_registry::ProviderRegistry,
+    profile: &AgentProfileDetail,
+    runner_kind: AgentRunnerKind,
+) -> Option<String> {
     if let Some(value) = crate::services::agent_runner::expand_env_map(&profile.env).remove(REPORTER_VAR) {
         return Some(value);
     }
     match runner_kind {
         AgentRunnerKind::Command => None,
-        AgentRunnerKind::T3 => profile.provider.as_deref().map(t3_provider_agent).filter(|name| !name.is_empty()),
+        AgentRunnerKind::T3 => profile.provider.as_deref().map(|provider| providers.t3_agent(provider)).filter(|name| !name.is_empty()),
         kind => Some(kind.as_str().to_string()),
-    }
-}
-
-/// The agent a T3 Code provider instance id names: `claude` for Claude's
-/// (`claudeAgent`), `codex` for Codex's, another id lowercased.
-pub(super) fn t3_provider_agent(provider: &str) -> String {
-    let provider = provider.trim().to_ascii_lowercase();
-    if provider.contains("claude") {
-        "claude".to_string()
-    } else if provider.contains("codex") {
-        "codex".to_string()
-    } else {
-        provider
     }
 }
 
@@ -227,7 +218,7 @@ pub(super) fn job_env(
     }
     // The agent's lotar commands record it as author and reporter, not the
     // person whose lotar runs the job (DEV-853).
-    if let Some(reporter) = job_reporter(profile, runner_kind) {
+    if let Some(reporter) = job_reporter(&crate::services::provider_registry::ProviderRegistry::of(config), profile, runner_kind) {
         env.insert(REPORTER_VAR.to_string(), reporter);
     }
     // Not an automation `run` command, also when this lotar was started by

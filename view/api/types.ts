@@ -1725,6 +1725,20 @@ export interface ResolvedConfigDTO {
     agent_provider_gate?: AgentProviderGateConfig
     agent_job_history?: AgentJobHistoryConfig
     agent_model_prices?: Record<string, { input?: number; cache_read?: number; cache_write?: number; output?: number }>
+    /** `agent.providers` (DEV-1208): changes to and additions of the built-in providers. */
+    agent_providers?: Record<
+        string,
+        {
+            aliases?: string[]
+            models?: string[]
+            account_env?: string
+            t3_instance?: string
+            split_cache_tokens?: boolean
+            claude_settings?: boolean
+            usage_groups?: Record<string, string[]>
+            usage_reader?: 'agent' | 'agy' | 'codex_sessions'
+        }
+    >
     /** `agent.models` as jobs resolve it: a `LOTAR_MODEL_<NAME>` override replaces its name's value. */
     agent_models?: Record<string, AgentModelName>
     agent_hosts?: Record<string, AgentHostConfig>

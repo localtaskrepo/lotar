@@ -34,7 +34,7 @@ impl PromptInputs<'_> {
         let lotar_mcp = profile.mcp.as_ref().is_some_and(|mcp| mcp.lotar) && crate::services::agent_runner::takes_mcp_servers(runner_kind);
         let mut notes = job_notes(tasks_dir, config, ticket_id, is_merge_job, read_only, lotar_mcp);
         if runner_kind == AgentRunnerKind::T3 {
-            let reporter = job_reporter(profile, runner_kind);
+            let reporter = job_reporter(&crate::services::provider_registry::ProviderRegistry::of(config), profile, runner_kind);
             notes.push_str(&t3_thread_notes(tasks_dir, config, ticket_id, is_merge_job, reporter.as_deref()));
         }
         let earlier = harness_agent(runner_kind).and_then(|_| earlier_sessions_text(tasks_dir, ticket_id, agent));

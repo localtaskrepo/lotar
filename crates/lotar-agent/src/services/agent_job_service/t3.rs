@@ -25,8 +25,13 @@ with the lotar on {host}'s PATH.\n"
 /// `.claude/settings.local.json`. Only Claude threads read them: provider
 /// `claudeAgent`, or none (the project's default model). The note for the
 /// job log; a failure leaves the thread without them.
-pub(super) fn write_t3_claude_settings(worktree: &std::path::Path, profile: &AgentProfileDetail, provider: Option<&str>) -> Option<String> {
-    if provider.is_some_and(|provider| !provider.to_ascii_lowercase().contains("claude")) {
+pub(super) fn write_t3_claude_settings(
+    providers: &crate::services::provider_registry::ProviderRegistry,
+    worktree: &std::path::Path,
+    profile: &AgentProfileDetail,
+    provider: Option<&str>,
+) -> Option<String> {
+    if provider.is_some_and(|provider| !providers.reads_claude_settings(provider)) {
         return None;
     }
     let deny = profile.tools.as_ref().map(|tools| tools.disallowed.clone()).unwrap_or_default();

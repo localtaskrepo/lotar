@@ -793,6 +793,7 @@ pub fn merge_global_config_with(base: &mut GlobalConfig, override_config: Global
         base.agent_job_history = override_config.agent_job_history;
     }
     base.agent_model_prices.extend(override_config.agent_model_prices);
+    base.agent_providers.extend(override_config.agent_providers);
     base.agent_models.extend(override_config.agent_models);
     if keys.has("agent_hosts") || !override_config.agent_hosts.is_empty() {
         base.agent_hosts = override_config.agent_hosts;
@@ -1013,6 +1014,7 @@ pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, override
         resolved.agent_job_history = override_config.agent_job_history;
     }
     resolved.agent_model_prices.extend(override_config.agent_model_prices);
+    resolved.agent_providers.extend(override_config.agent_providers);
     resolved.agent_models.extend(override_config.agent_models);
     if keys.has("agent_hosts") || !override_config.agent_hosts.is_empty() {
         resolved.agent_hosts = override_config.agent_hosts;
@@ -1426,6 +1428,7 @@ impl ResolvedConfig {
             agent_planner: global.agent_planner,
             agent_job_history: global.agent_job_history,
             agent_model_prices: global.agent_model_prices,
+            agent_providers: global.agent_providers,
             agent_models: global.agent_models,
             agent_hosts: global.agent_hosts,
             remotes: global.remotes,

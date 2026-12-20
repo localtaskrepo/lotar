@@ -793,7 +793,11 @@ fn adopt(
                 commit_retry: None,
                 carried_outcome: None,
                 after_limit: false,
-                scope: super::JobScope { commits: super::job_commits_with(&config, &profile), provider: super::job_provider(&profile), function },
+                scope: super::JobScope {
+                    commits: super::job_commits_with(&config, &profile),
+                    provider: super::job_provider(&crate::services::provider_registry::ProviderRegistry::of(&config), &profile),
+                    function,
+                },
                 antigravity_usage: None,
                 handed_back: false,
                 queue_entry: None,

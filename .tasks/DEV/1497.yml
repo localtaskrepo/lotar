@@ -1,0 +1,44 @@
+title: 'Review verdict: a profile named fix-review or pre-merge-review no longer counts as a review on a custom stage'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-20T06:14:16.573031+00:00
+modified: 2026-12-20T06:14:22.064892+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-1208
+  related:
+  - DEV-1208
+description: |-
+  Found in the review of DEV-1208 (`d368546e3`).
+
+  - `review_stage_or_profile` (`crates/lotar-agent/src/services/agent_job_service/profile.rs:492`) used to treat any profile whose name contains `review` as a review job. It now asks `ProfileKind::of` (`profile_kind.rs`), which takes the first word, else the first of release/merge/review/fix/triage the name contains.
+  - So `fix-review` is `fix` and `pre-merge-review` is `merge`: on a stage not named review/reviewing, their `Review: passed` comment gets no `review-passed` tag and automation waits.
+  - The owner's profiles all start with their kind, so his setup is unaffected; the queue/rounds kind for such names is documented in `docs/help/agent.md`.
+
+  ## Fix
+  Keep the verdict's own check "name contains review" (or have `ProfileKind` expose `is_review_like`), and add a test with `pre-merge-review` on a custom stage next to `a_profile_named_light_review_gets_its_verdict_on_a_custom_stage`.
+
+  ## Done when
+  - [ ] A `pre-merge-review` profile's passing comment tags `review-passed` on a custom stage (test).
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-20T06:14:17.023725+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1208"]}'
+- at: 2026-12-20T06:14:17.515884+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-20T06:14:22.064892+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1208"]}'

@@ -1319,6 +1319,62 @@ impl AgentModelPrice {
     }
 }
 
+/// One provider in `agent.providers` (DEV-1208): how lotar recognizes it
+/// and reads its usage. A name lotar knows (`claude`, `codex`,
+/// `antigravity`) keeps its built-in values for the fields left unset;
+/// another name adds a provider. Name patterns are lowercase with `*` for
+/// any text: `*claude*` contains, `gpt*` starts with, `agy` is exact.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct AgentProviderConfig {
+    /// Runner, T3 Code instance and provider names that mean this provider.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aliases: Option<Vec<String>>,
+    /// Model names this provider makes, for a job whose profile names a
+    /// model but no provider.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub models: Option<Vec<String>>,
+    /// The environment variable a profile sets to run on another login
+    /// (`CLAUDE_CONFIG_DIR`): usage limits count per value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_env: Option<String>,
+    /// The id T3 Code gives this provider's instance (`claudeAgent`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub t3_instance: Option<String>,
+    /// The agent reports uncached input apart from the cache reads and
+    /// writes, so lotar adds them up for the prompt's size.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split_cache_tokens: Option<bool>,
+    /// Its T3 Code threads read the worktree's `.claude/settings.local.json`,
+    /// where lotar writes a profile's `tools.disallowed` and `env`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub claude_settings: Option<bool>,
+    /// Usage limits of their own for some models: the limit's name and the
+    /// model patterns it counts (Antigravity's `antigravity-3p`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage_groups: Option<BTreeMap<String, Vec<String>>>,
+    /// Where lotar reads this provider's usage limits besides the limits its
+    /// jobs' agents report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage_reader: Option<AgentUsageReader>,
+}
+
+/// A source of a provider's usage limits beyond what its jobs' agents report
+/// (DEV-1208).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentUsageReader {
+    /// Only what its jobs' agents report.
+    Agent,
+    /// `agy usage --json` after each job and on `lotar usage --refresh`:
+    /// its Gemini buckets count under the provider, the others under its
+    /// first usage group (`<provider>-3p` when it has none).
+    Agy,
+    /// The `token_count` events in the session files under the provider's
+    /// `account_env` folder (else `~/.<provider>`), on each read.
+    CodexSessions,
+}
+
 /// A model name in `agent.models` (DEV-1368): one model ID, or one per
 /// runner (`claude`, `codex`, `antigravity`, `t3`, ...) with `default` for
 /// the others, where a runner spells the model its own way.
@@ -2023,6 +2079,10 @@ pub struct GlobalConfig {
     pub agent_job_history: AgentJobHistoryConfig,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_model_prices: BTreeMap<String, AgentModelPrice>,
+    /// `agent.providers` (DEV-1208): providers lotar recognizes besides,
+    /// or instead of, its built-in ones.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub agent_providers: BTreeMap<String, AgentProviderConfig>,
     /// `agent.models` (DEV-1368): model names a profile's `model` and its
     /// `usage_fallback` entries may use instead of a model ID.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -2174,6 +2234,10 @@ pub struct ResolvedConfig {
     pub agent_job_history: AgentJobHistoryConfig,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_model_prices: BTreeMap<String, AgentModelPrice>,
+    /// `agent.providers` (DEV-1208): providers lotar recognizes besides,
+    /// or instead of, its built-in ones.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub agent_providers: BTreeMap<String, AgentProviderConfig>,
     /// `agent.models` (DEV-1368): model names a profile's `model` and its
     /// `usage_fallback` entries may use instead of a model ID.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -2454,6 +2518,7 @@ impl Default for GlobalConfig {
             agent_planner: BTreeMap::new(),
             agent_job_history: AgentJobHistoryConfig::default(),
             agent_model_prices: BTreeMap::new(),
+            agent_providers: BTreeMap::new(),
             agent_models: BTreeMap::new(),
             agent_hosts: BTreeMap::new(),
             ui_theme: None,

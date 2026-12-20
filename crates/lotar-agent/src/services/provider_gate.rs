@@ -99,7 +99,12 @@ fn at_limit(reading: &UsageReading, threshold: Reserve, now: Timestamp) -> bool 
 /// waits for (DEV-987): its account, window and time. `None`: no reading
 /// shows the limit, so nothing but its deadline ends the hold.
 pub fn hold_limit(tasks_dir: &Path, provider: &str) -> Option<HoldLimit> {
-    limit_of(&crate::services::provider_usage::readings().unwrap_or_default(), provider, room_reserve(tasks_dir), Timestamp::now())
+    limit_of(
+        &crate::services::provider_usage::readings(&crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(tasks_dir))).unwrap_or_default(),
+        provider,
+        room_reserve(tasks_dir),
+        Timestamp::now(),
+    )
 }
 
 fn limit_of(readings: &[UsageReading], provider: &str, threshold: Reserve, now: Timestamp) -> Option<HoldLimit> {
@@ -127,7 +132,12 @@ pub fn lifted_providers(tasks_dir: &Path, pauses: &[QueuePause]) -> HashSet<Stri
     if !pauses.iter().any(|pause| pause.reason == PauseReason::Usage && !pause.gate && pause.function.is_none()) {
         return HashSet::new();
     }
-    lifted_from(&crate::services::provider_usage::readings().unwrap_or_default(), pauses, room_reserve(tasks_dir), Timestamp::now())
+    lifted_from(
+        &crate::services::provider_usage::readings(&crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(tasks_dir))).unwrap_or_default(),
+        pauses,
+        room_reserve(tasks_dir),
+        Timestamp::now(),
+    )
 }
 
 /// A hold lifts when its account's reading for the window it waits for (any
@@ -182,8 +192,16 @@ fn lifted_from(readings: &[UsageReading], pauses: &[QueuePause], threshold: Rese
 pub fn usage_holds(tasks_dir: &Path) -> Vec<QueuePause> {
     let threshold = Reserve::of(&config(tasks_dir));
     let now = Timestamp::now();
-    let mut holds =
-        if threshold.percent == 0 { Vec::new() } else { holds_from(&crate::services::provider_usage::readings().unwrap_or_default(), threshold, now) };
+    let mut holds = if threshold.percent == 0 {
+        Vec::new()
+    } else {
+        holds_from(
+            &crate::services::provider_usage::readings(&crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(tasks_dir)))
+                .unwrap_or_default(),
+            threshold,
+            now,
+        )
+    };
     if health_config(tasks_dir).failures > 0 {
         holds.extend(health_holds(&health_dir(), &folder(tasks_dir), now));
     }

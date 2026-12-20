@@ -102,14 +102,28 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
         model: request.model.clone(),
         ..AgentProfileDetail::default()
     });
-    let mut source = crate::services::provider_usage::Source::of(&profile);
-    if source.provider == "antigravity" && limit.line.to_ascii_lowercase().contains("third-party quota reached") {
-        source.provider = "antigravity-3p".to_string();
-        update_job(job_id, |state| {
-            state.scope.provider = "antigravity-3p".to_string();
-        });
+    let providers = crate::services::provider_registry::ProviderRegistry::of(config);
+    let mut source = crate::services::provider_usage::Source::of(&providers, &profile);
+    // An `agy` provider's third-party quota counts under its usage group: the
+    // job's model named it already, or the agent's reply says so.
+    let agy = providers.of_usage(&source.provider).filter(|spec| spec.usage_reader == crate::config::types::AgentUsageReader::Agy);
+    let third_party = agy.and_then(|spec| {
+        if !spec.name.eq_ignore_ascii_case(&source.provider) {
+            Some(source.provider.clone())
+        } else if limit.line.to_ascii_lowercase().contains("third-party quota reached") {
+            let group = crate::services::provider_usage::agy_group(spec);
+            update_job(job_id, |state| {
+                state.scope.provider = group.clone();
+            });
+            Some(group)
+        } else {
+            None
+        }
+    });
+    if let Some(group) = &third_party {
+        source.provider = group.clone();
     }
-    let agy_readings = cached_agy_usage.unwrap_or_else(|| crate::services::provider_usage::record_antigravity(&source, &profile, job_id));
+    let agy_readings = cached_agy_usage.unwrap_or_else(|| crate::services::provider_usage::record_agy_usage(&providers, &source, &profile, job_id));
     if limit.resets_at.is_none() {
         // When Antigravity's error omits a reset timestamp, take the latest reset of rejected buckets in the job's own model group.
         limit.resets_at = crate::services::provider_usage::antigravity_rejected_reset(&agy_readings, &source.provider);
@@ -117,7 +131,7 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
     let named_reset = limit.resets_at.filter(|_| limit.ignored_reset(now).is_none());
     crate::services::provider_usage::record(crate::services::provider_usage::UsageReading::rejected(&source, &limit.line, named_reset, job_id, now));
     let resumes_at = limit.resume_at(now).to_rfc3339();
-    let provider = if source.provider == "antigravity-3p" { source.provider.clone() } else { profile.provider.clone().unwrap_or_else(|| runner.clone()) };
+    let provider = third_party.unwrap_or_else(|| profile.provider.clone().unwrap_or_else(|| runner.clone()));
     let record =
         (runner == AgentRunnerKind::T3.as_str()).then(|| session.and_then(|name| crate::services::agent_runner::registry().load(&name).ok())).flatten();
     let thread = record.as_ref().and_then(|record| record.agent_session.clone());
@@ -133,7 +147,7 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
     let (mut request, (fallback_not_before, fallback_limited)) = match unrouted.filter(|_| rerouted) {
         Some(mut unrouted) => {
             unrouted.session = Some(AgentSession::Fresh);
-            let limits = FallbackLimit::add(&fallback_kept_off.1, job_provider(&profile), resumes_at.clone());
+            let limits = FallbackLimit::add(&fallback_kept_off.1, job_provider(&providers, &profile), resumes_at.clone());
             let latest = limits.iter().map(|limit| limit.until.clone()).max_by_key(|at| time::parse_rfc3339(at).ok());
             (unrouted, (latest, limits))
         }

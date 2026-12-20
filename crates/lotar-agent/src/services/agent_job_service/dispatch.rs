@@ -47,7 +47,8 @@ pub(super) fn process_pending_queue() {
                 if let Some(selection) = t3_default_for_holds(&pending.tasks_dir, &profile, &pauses, config.agent_provider_gate.max_parallel_jobs > 0) {
                     selection.apply(&mut profile);
                 }
-                let scope = JobScope { commits: job_commits_with(&config, &profile), provider: job_provider(&profile), ..pending.scope.clone() };
+                let providers = ProviderRegistry::of(&config);
+                let scope = JobScope { commits: job_commits_with(&config, &profile), provider: job_provider(&providers, &profile), ..pending.scope.clone() };
                 // A merge that would wait for the machine's check lock
                 // waits; one placed on an agent host below takes the
                 // host's lock instead, unless lotar's own merge runs
@@ -79,13 +80,13 @@ pub(super) fn process_pending_queue() {
                     .and_then(|state| {
                         let kept_off = FallbackKeptOff::of(state.fallback_not_before.as_deref(), &state.fallback_limited);
                         let req = state.request.as_ref().filter(|_| kept_off != FallbackKeptOff::All)?;
-                        Some(provider_fallback(req, &profile, &scope, &pauses, FallbackWaits { own_wait: None, kept_off }, Some(&slots)))
+                        Some(provider_fallback(&providers, req, &profile, &scope, &pauses, FallbackWaits { own_wait: None, kept_off }, Some(&slots)))
                     })
                     .unwrap_or_default();
                 let fallback = choice.entry.map(|entry| (choice.why.unwrap_or_default(), entry));
                 let scope = fallback
                     .as_ref()
-                    .map_or_else(|| scope.clone(), |(_, fallback)| JobScope { provider: fallback_provider(&profile, fallback), ..scope.clone() });
+                    .map_or_else(|| scope.clone(), |(_, fallback)| JobScope { provider: fallback_provider(&providers, &profile, fallback), ..scope.clone() });
                 // A provider full on the Mac leaves the profile's agent
                 // host, whose jobs count against its `max_jobs` (DEV-1101).
                 let provider_free = slots.reserve(&pending.tasks_dir, &pending.ticket_id, &scope.provider);
@@ -147,7 +148,7 @@ pub(super) fn process_pending_queue() {
                 pending.profile.provider = Some(fallback.provider);
                 pending.profile.model = Some(fallback.model);
                 pending.profile.session = Some(crate::config::types::AgentSession::Fresh);
-                switch_headless_runner(&mut pending.profile);
+                switch_headless_runner(&ProviderRegistry::of(&pending.config), &mut pending.profile);
                 if let Ok(kind) = pending.profile.runner.parse::<AgentRunnerKind>() {
                     pending.runner_kind = kind;
                 }

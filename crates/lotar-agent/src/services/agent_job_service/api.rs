@@ -133,8 +133,10 @@ impl AgentJobService {
         let Some((config, mut profile)) = resolved else {
             let provider = non_blank(req.provider.as_deref()).or_else(|| non_blank(req.runner.as_deref())).unwrap_or_default();
             let function = crate::services::agent_queue_service::quota_function_of(req.quota_function.as_deref());
-            return QueueRoute { scope: JobScope { commits: true, provider: canonical_provider(&provider).to_string(), function }, ..QueueRoute::default() };
+            let providers = ProviderRegistry::for_tasks_dir(Some(tasks_dir));
+            return QueueRoute { scope: JobScope { commits: true, provider: providers.canonical(&provider).to_string(), function }, ..QueueRoute::default() };
         };
+        let providers = ProviderRegistry::of(config);
         let ticket_id = crate::storage::TaskId::parse(req.ticket_id.trim()).map_or_else(|_| req.ticket_id.trim().to_string(), |id| id.canonical());
         let gate_limited = config.agent_provider_gate.max_parallel_jobs > 0 || avoids_ticket_author(tasks_dir, &ticket_id, &profile);
         let t3_default = if ensure_profile_trusted(tasks_dir, req).is_ok() { t3_default_for_holds(tasks_dir, &profile, pauses, gate_limited) } else { None };
@@ -145,16 +147,16 @@ impl AgentJobService {
             profile.usage_fallback = None;
         }
         let commits = profile.runner.parse::<AgentRunnerKind>().is_err() || job_commits_with(config, &profile);
-        let scope = JobScope { commits, provider: job_provider(&profile), function: job_function(Some(req), &profile) };
+        let scope = JobScope { commits, provider: job_provider(&providers, &profile), function: job_function(Some(req), &profile) };
         let resumes_thread = not_before.is_some() && headless_runner(&profile.runner).is_none();
         let own_wait = not_before.and_then(|at| time::parse_rfc3339(at).ok()).filter(|at| *at > Timestamp::now());
         let choice = if allow_fallback && !resumes_thread {
-            provider_fallback(req, &profile, &scope, pauses, FallbackWaits { own_wait, kept_off }, slots)
+            provider_fallback(&providers, req, &profile, &scope, pauses, FallbackWaits { own_wait, kept_off }, slots)
         } else {
             FallbackChoice::default()
         };
         let scope = match &choice.entry {
-            Some(fallback) => JobScope { provider: fallback_provider(&profile, fallback), ..scope },
+            Some(fallback) => JobScope { provider: fallback_provider(&providers, &profile, fallback), ..scope },
             None => scope,
         };
         QueueRoute { scope, fallback: choice.entry, fallback_why: choice.why, skipped: choice.skipped, t3_default }
@@ -267,7 +269,7 @@ impl AgentJobService {
             let fallback = entry.fallback.as_ref()?;
             let why = match &entry.fallback_why {
                 Some(why) => why.clone(),
-                None => format!("{} is held", job_provider(&resolve_profile(&config, &entry.request()).ok()?)),
+                None => format!("{} is held", job_provider(&ProviderRegistry::of(&config), &resolve_profile(&config, &entry.request()).ok()?)),
             };
             Some(usage_fallback_note(req.agent.as_deref(), fallback, &why))
         });
@@ -287,7 +289,11 @@ impl AgentJobService {
 
         let tasks_dir_buf = tasks_dir.to_path_buf();
         let (job_model, job_effort) = (profile.model.clone(), profile.effort.clone());
-        let scope = JobScope { commits: job_commits_with(&config, &profile), provider: job_provider(&profile), function: req.quota_function.clone() };
+        let scope = JobScope {
+            commits: job_commits_with(&config, &profile),
+            provider: job_provider(&ProviderRegistry::of(&config), &profile),
+            function: req.quota_function.clone(),
+        };
         // A paused queue holds the job back until it resumes or the job takes
         // its due try (DEV-604). A job the queue worker starts took it there.
         let held = pauses.iter().any(|pause| pause.holds(&scope));

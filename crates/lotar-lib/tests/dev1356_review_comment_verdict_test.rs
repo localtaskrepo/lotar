@@ -153,3 +153,46 @@ fn a_review_jobs_own_verdict_comment_counts_as_its_tag() {
     assert_eq!(pass_stalled["status"], "Reviewing", "{pass_stalled}");
     assert!(tags(&pass_stalled).is_empty(), "{pass_stalled}");
 }
+
+/// DEV-1208: a profile whose name contains `review` past its first word is a
+/// review job too, on a stage not named review: its pass tags the ticket.
+#[test]
+fn a_profile_named_light_review_gets_its_verdict_on_a_custom_stage() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path().to_path_buf();
+    let lotar = common::lotar_bin();
+    std::fs::write(
+        fixtures.tasks_root.join("config.yml"),
+        format!(
+            "default:\n  project: REV\nissue:\n  states: [Todo, QA, Done]\nagents:\n  light-review:\n    runner: command\n    command: sh\n    args: ['-c', '\"{}\" comment \"$LOTAR_TICKET_ID\" \"Review: passed\"']\n    env:\n      LOTAR_DEFAULT_REPORTER: reviewer\n",
+            lotar.display()
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        fixtures.tasks_root.join("automation.yml"),
+        "automation:\n  rules:\n\
+         \x20   - name: Passed\n      when:\n        tags: { any: [review-passed] }\n      on:\n        job_completed:\n          set:\n            status: Done\n",
+    )
+    .unwrap();
+    let cmd = || {
+        let mut cmd = std::process::Command::new(&lotar);
+        cmd.current_dir(&root)
+            .env_remove("RUST_TEST_THREADS")
+            .env_remove("LOTAR_AGENT_JOB_ID")
+            .env_remove("LOTAR_TICKET_ID")
+            .env_remove("LOTAR_DEFAULT_REPORTER")
+            .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+            .env("LOTAR_AGENT_QUEUE_DIR", root.join("queue"))
+            .env("LOTAR_TEST_SILENT", "1");
+        cmd
+    };
+    let ok = |out: std::process::Output| assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    ok(cmd().args(["add", "checked in QA", "--status", "QA"]).output().unwrap());
+    ok(cmd().args(["agent", "run", "REV-1", "review", "--agent", "light-review", "--wait"]).output().unwrap());
+    let out = cmd().args(["--format", "json", "list", "REV-1"]).output().unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let task = &json["tasks"][0];
+    assert_eq!(task["status"], "Done", "{task}");
+    assert_eq!(task["tags"], serde_json::json!(["review-passed"]), "{task}");
+}

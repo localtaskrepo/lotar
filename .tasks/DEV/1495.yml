@@ -1,0 +1,42 @@
+title: 'Refactor 5b: workflow status roles in config (merging, review, hand-back, parked, waiting) and the merge profile, instead of Merging, review, HelpNeeded and Blocked by name'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-20T05:35:14.097801+00:00
+relationships:
+  depends_on:
+  - DEV-1208
+  - DEV-1480
+  related:
+  - DEV-1210
+  parent: DEV-1489
+description: |-
+  The rest of step 5 (DEV-1208) of the refactor plan in `docs/research/architecture-review.md`. DEV-1208 did the provider registry (`agent.providers`) and one profile kind; this part waits for DEV-1480, which adds `issue.waiting_states` (a project-scoped status key modeled on `issue.done_states`) and replaces `status_feed.rs` `WAITING_STATUSES`.
+
+  ## Rule (AGENTS.md, owner 2026-12-19, DEV-1480)
+  Status names come from config keys, never from names such as `HelpNeeded` or `Blocked`, and never guessed. So, unlike DEV-1208's original plan ("defaults equal today's values"), status roles have no built-in names: unset turns the behaviour off, and the owner's `.tasks/config.yml` sets them so his setup does not change.
+
+  ## Hard-coded today (find by name with `grep -rn`)
+  - `Merging`: `is_merge_job_candidate` (`agent_job_service/dispatch.rs`): a job without a profile on a Merging ticket is a merge job.
+  - `review`/`reviewing`: `review_stage_or_profile` (`agent_job_service/profile.rs`).
+  - `HelpNeeded`: `hand_back_waiting_job` (`run.rs`, the status a waiting T3 job hands back with), `ticket_waits_for_a_person` (`finalize.rs`).
+  - `HelpNeeded`/`Blocked`: `run_waiting_command` (`worktree.rs`): use `issue.waiting_states` from DEV-1480.
+  - `Blocked`: `mark_task_blocked` (`automation_service.rs`, parking a job behind open prerequisites).
+  - `finding_service.rs` `IN_JOB_NAMES` (inprogress/reviewing/merging) and `FIX_JOB_NAME`.
+  - Profile `merge` by name: `is_merge_profile` (`api.rs`) -> a merge-profile role (default `merge` is fine: it names lotar's own profile kind, see `profile_kind.rs`).
+
+  ## Fix
+  - Status keys like `issue.done_states`/`issue.waiting_states` (project overrides global, validated against `issue.states`), e.g. `issue.merging_states`, `issue.review_states`, `issue.question_state`, `issue.parked_state`; unset = off.
+  - Set them in this repo's `.tasks/config.yml` and in the `lotar config init` agent templates that use those statuses, so the owner's pipeline and the templates behave as today; the automation tests that need them set them in their sample config.
+  - `review-blocked`/`review-passed` and author `automation` are lotar's own names (it writes them itself), not the user's setup: proposed to stay constants; decide in this ticket.
+
+  ## Done when
+  - [ ] No status name in non-test code of the places above; `grep -rn '"HelpNeeded"\|"Blocked"\|"Merging"' crates --include=*.rs` finds tests only.
+  - [ ] Owner's `.tasks/DEV/automation.yml` flow unchanged with the config set; help docs (`config-reference.md`, `config.md`, `agent.md`) describe the keys.
+tags:
+- backend
+- agent
+- spare
+- waits

@@ -27,7 +27,9 @@ fn a_job_env_names_the_agent_as_reporter_unless_its_profile_does() {
 
 #[test]
 fn a_t3_job_reporter_is_its_providers_agent() {
-    let reporter = |provider: Option<&str>, env: &[(&str, &str)]| job_reporter(&profile_of("t3", provider, env), AgentRunnerKind::T3);
+    let reporter = |provider: Option<&str>, env: &[(&str, &str)]| {
+        job_reporter(&crate::services::provider_registry::ProviderRegistry::builtin(), &profile_of("t3", provider, env), AgentRunnerKind::T3)
+    };
     assert_eq!(reporter(Some("claudeAgent"), &[]).as_deref(), Some("claude"));
     assert_eq!(reporter(Some("codex"), &[]).as_deref(), Some("codex"));
     assert_eq!(reporter(Some("Cursor"), &[]).as_deref(), Some("cursor"));

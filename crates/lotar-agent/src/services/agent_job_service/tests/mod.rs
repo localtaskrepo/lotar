@@ -188,7 +188,14 @@ fn claude_jobs_on_t3_and_headless_share_a_provider() {
     let t3 = AgentProfileDetail { runner: "t3".into(), provider: Some("claudeAgent".into()), ..Default::default() };
     let headless = AgentProfileDetail { runner: "claude".into(), ..Default::default() };
     let codex = AgentProfileDetail { runner: "t3".into(), provider: Some("codex".into()), ..Default::default() };
-    assert_eq!((job_provider(&t3), job_provider(&headless), job_provider(&codex)), ("claude".into(), "claude".into(), "codex".into()));
+    assert_eq!(
+        (
+            job_provider(&crate::services::provider_registry::ProviderRegistry::builtin(), &t3),
+            job_provider(&crate::services::provider_registry::ProviderRegistry::builtin(), &headless),
+            job_provider(&crate::services::provider_registry::ProviderRegistry::builtin(), &codex)
+        ),
+        ("claude".into(), "claude".into(), "codex".into())
+    );
 }
 
 /// DEV-835: a runner failure typed `auth_required`, or one whose text

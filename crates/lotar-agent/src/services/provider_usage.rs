@@ -5,9 +5,10 @@
 //! writes the same file and scripts read it with `lotar usage`.
 //!
 //! Readings come from claude-agent-acp's `_claude/rateLimit` (harnessmux
-//! `Usage.rate_limit`), from Antigravity's `agy usage --json` (DEV-1032),
-//! from Codex's own session files (its `token_count` events carry its
-//! windows' used percent, DEV-987), and from a job paused on a usage limit.
+//! `Usage.rate_limit`), from a job paused on a usage limit, and from the
+//! usage reader the provider registry names for a provider (DEV-1208):
+//! Antigravity's `agy usage --json` (DEV-1032), or Codex's own session
+//! files (its `token_count` events carry its windows' used percent, DEV-987).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -18,7 +19,8 @@ use std::time::{Duration, Instant};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::config::types::AgentProfileDetail;
+use crate::config::types::{AgentProfileDetail, AgentUsageReader};
+use crate::services::provider_registry::{ProviderRegistry, ProviderSpec};
 
 /// An unchanged reading rewrites the file at most this often: Claude sends
 /// one with every usage update.
@@ -35,37 +37,13 @@ pub struct Source {
     pub account: Option<String>,
 }
 
-/// Whether an Antigravity model slug belongs to its third-party (Claude/GPT) quota group rather than Gemini.
-pub fn is_antigravity_3p_model(model: Option<&str>) -> bool {
-    let Some(model) = model.map(str::trim).filter(|m| !m.is_empty()) else {
-        return false;
-    };
-    let lower = model.to_ascii_lowercase();
-    lower.contains("claude") || lower.starts_with("gpt") || lower.contains("-gpt")
-}
-
 impl Source {
     /// The provider and account a job of `profile` runs on.
-    pub fn of(profile: &AgentProfileDetail) -> Self {
+    pub fn of(registry: &ProviderRegistry, profile: &AgentProfileDetail) -> Self {
         let runner = profile.runner.trim().to_ascii_lowercase();
         let named = if runner == "t3" { profile.provider.as_deref().map(str::to_ascii_lowercase) } else { None };
-        let provider = match named.as_deref().unwrap_or(&runner) {
-            name if name.contains("claude") => "claude".to_string(),
-            name if name.contains("codex") => "codex".to_string(),
-            name if name.contains("antigravity") || name == "agy" => {
-                if is_antigravity_3p_model(profile.model.as_deref()) {
-                    "antigravity-3p".to_string()
-                } else {
-                    "antigravity".to_string()
-                }
-            }
-            name => name.to_string(),
-        };
-        let account_var = match provider.as_str() {
-            "claude" => Some("CLAUDE_CONFIG_DIR"),
-            "codex" => Some("CODEX_HOME"),
-            _ => None,
-        };
+        let provider = registry.usage_provider(named.as_deref().unwrap_or(&runner), profile.model.as_deref());
+        let account_var = registry.account_env(&provider);
         let account = account_var.and_then(|var| profile.env.get(var)).map(|value| value.trim().to_string()).filter(|value| !value.is_empty());
         Self { provider, account }
     }
@@ -169,10 +147,10 @@ pub fn file_path() -> PathBuf {
     crate::services::state_dir::machine().join("usage.json")
 }
 
-/// The saved readings by provider, account and window; none when there is
-/// no file yet.
-pub fn readings() -> Result<Vec<UsageReading>, String> {
-    refresh_codex();
+/// The saved readings by provider, account and window, after the session
+/// readers of `registry`'s providers ran; none when there is no file yet.
+pub fn readings(registry: &ProviderRegistry) -> Result<Vec<UsageReading>, String> {
+    refresh_sessions(registry);
     readings_in(&file_path())
 }
 
@@ -183,16 +161,24 @@ const CODEX_TAIL: u64 = 256 * 1024;
 
 static CODEX_READ: LazyLock<Mutex<HashMap<(PathBuf, PathBuf), Instant>>> = LazyLock::new(Default::default);
 
-/// Record Codex's newest window readings from its session files under
-/// `CODEX_HOME` (else `~/.codex`): every Codex run, in a job or not, writes
-/// its windows' used percent there. With `LOTAR_AGENT_QUEUE_DIR` set (an
-/// isolated state folder) only an explicit `CODEX_HOME` is read.
-pub fn refresh_codex() {
-    let home = match std::env::var_os("CODEX_HOME").filter(|home| !home.is_empty()) {
+/// Record the newest window readings of each provider whose usage reader is
+/// `codex_sessions` (Codex), from its session files under its `account_env`
+/// folder (`CODEX_HOME`, else `~/.<provider>`): every run, in a job or not,
+/// writes its windows' used percent there. With `LOTAR_AGENT_QUEUE_DIR` set
+/// (an isolated state folder) only an explicitly set folder is read.
+pub fn refresh_sessions(registry: &ProviderRegistry) {
+    for spec in registry.providers().iter().filter(|spec| spec.usage_reader == AgentUsageReader::CodexSessions) {
+        refresh_codex_sessions(spec);
+    }
+}
+
+fn refresh_codex_sessions(spec: &ProviderSpec) {
+    let set = spec.account_env.as_deref().and_then(std::env::var_os).filter(|home| !home.is_empty());
+    let home = match set {
         Some(home) => PathBuf::from(home),
         None if crate::services::agent_env::is_set(crate::services::agent_env::QUEUE_DIR) => return,
         None => match dirs::home_dir() {
-            Some(home) => home.join(".codex"),
+            Some(home) => home.join(format!(".{}", spec.name)),
             None => return,
         },
     };
@@ -203,7 +189,7 @@ pub fn refresh_codex() {
         }
         read.insert(key, Instant::now());
     }
-    for reading in codex_readings(&home) {
+    for reading in codex_readings(&home, &spec.name) {
         record(reading);
     }
 }
@@ -212,10 +198,10 @@ pub fn refresh_codex() {
 /// recent session files: a newer event or session without a window (just
 /// started, only its `session_meta`, or one window only) must not hide
 /// another's reading of it (DEV-987).
-fn codex_readings(home: &std::path::Path) -> Vec<UsageReading> {
+fn codex_readings(home: &std::path::Path, provider: &str) -> Vec<UsageReading> {
     let mut newest: HashMap<Option<String>, (Timestamp, UsageReading)> = HashMap::new();
     for tail in recent_sessions(&home.join("sessions")).iter().filter_map(|file| read_tail(file)) {
-        for reading in tail.lines().filter_map(codex_event).flatten() {
+        for reading in tail.lines().filter_map(|line| codex_event(line, provider)).flatten() {
             let Ok(read_at) = reading.read_at.parse::<Timestamp>() else {
                 continue;
             };
@@ -265,7 +251,7 @@ fn read_tail(path: &std::path::Path) -> Option<String> {
 
 /// A session line's window readings, when it is a `token_count` event
 /// with rate limits.
-fn codex_event(line: &str) -> Option<Vec<UsageReading>> {
+fn codex_event(line: &str, provider: &str) -> Option<Vec<UsageReading>> {
     if !line.contains("\"token_count\"") {
         return None;
     }
@@ -276,11 +262,11 @@ fn codex_event(line: &str) -> Option<Vec<UsageReading>> {
     }
     let limits = payload.get("rate_limits").filter(|limits| limits.is_object())?;
     let read_at = event.get("timestamp")?.as_str()?.parse::<Timestamp>().ok()?;
-    let readings: Vec<UsageReading> = ["primary", "secondary"].iter().filter_map(|name| codex_window(limits.get(*name)?, read_at)).collect();
+    let readings: Vec<UsageReading> = ["primary", "secondary"].iter().filter_map(|name| codex_window(limits.get(*name)?, read_at, provider)).collect();
     (!readings.is_empty()).then_some(readings)
 }
 
-fn codex_window(window: &serde_json::Value, read_at: Timestamp) -> Option<UsageReading> {
+fn codex_window(window: &serde_json::Value, read_at: Timestamp, provider: &str) -> Option<UsageReading> {
     let used = window.get("used_percent")?.as_f64()?;
     let minutes = window.get("window_minutes").and_then(serde_json::Value::as_i64);
     let name = match minutes {
@@ -293,7 +279,7 @@ fn codex_window(window: &serde_json::Value, read_at: Timestamp) -> Option<UsageR
         window.get("resets_in_seconds").and_then(serde_json::Value::as_i64).and_then(|secs| read_at.checked_add(jiff::SignedDuration::from_secs(secs)).ok())
     });
     Some(UsageReading {
-        provider: "codex".to_string(),
+        provider: provider.to_string(),
         account: None,
         window: Some(name),
         status: if used >= 100.0 { "rejected" } else { "allowed" }.to_string(),
@@ -420,8 +406,8 @@ fn append_history(path: &std::path::Path, reading: &UsageReading) -> Result<(), 
 /// The stored readings, oldest first: only `provider`'s when given, only
 /// those read at or after `since`. No file yet is no readings; a line that
 /// isn't a reading (a write cut short) is skipped.
-pub fn history(provider: Option<&str>, since: Option<Timestamp>) -> Result<Vec<UsageReading>, String> {
-    refresh_codex();
+pub fn history(registry: &ProviderRegistry, provider: Option<&str>, since: Option<Timestamp>) -> Result<Vec<UsageReading>, String> {
+    refresh_sessions(registry);
     history_in(&history_path(), provider, since)
 }
 
@@ -483,13 +469,13 @@ struct AgyUsageBucket {
 }
 
 /// Parses `agy usage --json` stdout into [`UsageReading`] entries. Gemini buckets are recorded under
-/// `antigravity` and third-party (`3p-*`, Claude/GPT) buckets under `antigravity-3p` so they never hold each other.
-pub fn parse_antigravity_usage(raw: &str, source: &Source, job_id: Option<&str>, now: Timestamp) -> Result<Vec<UsageReading>, String> {
+/// the source's provider (`antigravity`) and third-party (`3p-*`, Claude/GPT) buckets under `third_party`
+/// (`antigravity-3p`) so they never hold each other.
+pub fn parse_antigravity_usage(raw: &str, source: &Source, third_party: &str, job_id: Option<&str>, now: Timestamp) -> Result<Vec<UsageReading>, String> {
     let envelope: AgyUsageEnvelope = serde_json::from_str(raw.trim()).map_err(|err| format!("invalid agy usage JSON: {err}"))?;
     if !envelope.status.is_empty() && !envelope.status.eq_ignore_ascii_case("SUCCESS") {
         return Err(format!("agy usage returned status {}", envelope.status));
     }
-    let base_provider = source.provider.strip_suffix("-3p").unwrap_or(&source.provider);
     let groups = envelope.command.and_then(|cmd| cmd.data).map(|data| data.groups).unwrap_or_default();
     let mut readings = Vec::new();
     for group in groups {
@@ -506,7 +492,7 @@ pub fn parse_antigravity_usage(raw: &str, source: &Source, job_id: Option<&str>,
             if !gemini_bucket && remaining >= 1.0 && resets_at.is_none() {
                 continue;
             }
-            let provider = if gemini_bucket { base_provider.to_string() } else { format!("{base_provider}-3p") };
+            let provider = if gemini_bucket { source.provider.clone() } else { third_party.to_string() };
             let window = match (bucket.window.as_str(), bucket.id.as_str()) {
                 ("5h", _) | (_, "gemini-5h" | "3p-5h") => "five_hour".to_string(),
                 ("weekly", _) | (_, "gemini-weekly" | "3p-weekly") => "seven_day".to_string(),
@@ -565,7 +551,13 @@ fn find_agy_program(profile_command: Option<&str>) -> Option<PathBuf> {
 }
 
 /// Runs `<agy> usage --json` with a bounded timeout and parses the quota buckets.
-pub fn probe_antigravity_usage(program: &std::path::Path, source: &Source, job_id: Option<&str>, now: Timestamp) -> Result<Vec<UsageReading>, String> {
+pub fn probe_antigravity_usage(
+    program: &std::path::Path,
+    source: &Source,
+    third_party: &str,
+    job_id: Option<&str>,
+    now: Timestamp,
+) -> Result<Vec<UsageReading>, String> {
     let mut child = std::process::Command::new(program)
         .args(["usage", "--json"])
         .stdin(std::process::Stdio::null())
@@ -614,19 +606,27 @@ pub fn probe_antigravity_usage(program: &std::path::Path, source: &Source, job_i
         let detail = if stderr.trim().is_empty() { stdout.trim() } else { stderr.trim() };
         return Err(format!("{} usage --json exited with {status}: {detail}", program.display()));
     }
-    parse_antigravity_usage(&stdout, source, job_id, now)
+    parse_antigravity_usage(&stdout, source, third_party, job_id, now)
 }
 
-/// Queries `agy usage --json` for an Antigravity job and records its quota readings in `usage.json`.
+/// The usage limit `agy usage --json`'s third-party buckets count under for
+/// `spec`: its first usage group, else `<provider>-3p`.
+pub fn agy_group(spec: &ProviderSpec) -> String {
+    spec.usage_groups.keys().next().cloned().unwrap_or_else(|| format!("{}-3p", spec.name))
+}
+
+/// Queries `agy usage --json` for a job on a provider whose usage reader is
+/// `agy` (Antigravity) and records its quota readings in `usage.json`.
 /// Failures are ignored so quota probing never breaks a job. Returns the recorded readings.
-pub fn record_antigravity(source: &Source, profile: &AgentProfileDetail, job_id: &str) -> Vec<UsageReading> {
-    if !matches!(source.provider.as_str(), "antigravity" | "antigravity-3p") {
+pub fn record_agy_usage(registry: &ProviderRegistry, source: &Source, profile: &AgentProfileDetail, job_id: &str) -> Vec<UsageReading> {
+    let Some(spec) = registry.of_usage(&source.provider).filter(|spec| spec.usage_reader == AgentUsageReader::Agy) else {
         return Vec::new();
-    }
+    };
     let Some(program) = find_agy_program(profile.command.as_deref()) else {
         return Vec::new();
     };
-    let Ok(readings) = probe_antigravity_usage(&program, source, Some(job_id), Timestamp::now()) else {
+    let source = Source { provider: spec.name.clone(), account: source.account.clone() };
+    let Ok(readings) = probe_antigravity_usage(&program, &source, &agy_group(spec), Some(job_id), Timestamp::now()) else {
         return Vec::new();
     };
     for reading in &readings {
@@ -635,16 +635,21 @@ pub fn record_antigravity(source: &Source, profile: &AgentProfileDetail, job_id:
     readings
 }
 
-/// Refreshes Antigravity's readings on demand (for `lotar usage --refresh`). Returns `Ok(0)` when `agy` is not installed.
-pub fn refresh_antigravity() -> Result<usize, String> {
+/// Refreshes the readings of each provider whose usage reader is `agy`
+/// (Antigravity) on demand (for `lotar usage --refresh`). Returns `Ok(0)`
+/// when `agy` is not installed.
+pub fn refresh_agy_usage(registry: &ProviderRegistry) -> Result<usize, String> {
     let Some(program) = find_agy_program(None) else {
         return Ok(0);
     };
-    let source = Source { provider: "antigravity".to_string(), account: None };
-    let readings = probe_antigravity_usage(&program, &source, None, Timestamp::now())?;
-    let count = readings.len();
-    for reading in readings {
-        save(&file_path(), &reading)?;
+    let mut count = 0;
+    for spec in registry.providers().iter().filter(|spec| spec.usage_reader == AgentUsageReader::Agy) {
+        let source = Source { provider: spec.name.clone(), account: None };
+        let readings = probe_antigravity_usage(&program, &source, &agy_group(spec), None, Timestamp::now())?;
+        count += readings.len();
+        for reading in readings {
+            save(&file_path(), &reading)?;
+        }
     }
     Ok(count)
 }
@@ -662,7 +667,7 @@ mod tests {
         let other = r#"{"timestamp":"2026-12-02T05:51:00.000Z","type":"event_msg","payload":{"type":"agent_message","message":"done"}}"#;
         std::fs::write(day.join("rollout-2026-12-02T05-00-00-a.jsonl"), format!("{event}\n{other}\n")).unwrap();
 
-        let readings = codex_readings(dir.path());
+        let readings = codex_readings(dir.path(), "codex");
         assert_eq!(readings.len(), 2);
         assert_eq!((readings[0].window.as_deref(), readings[0].used_percent, readings[0].status.as_str()), (Some("five_hour"), Some(12.0), "allowed"));
         assert_eq!(readings[0].resets_at.as_deref(), Some("2026-12-02T08:30:00Z"));
@@ -691,7 +696,7 @@ mod tests {
         let meta = r#"{"timestamp":"2026-12-02T05:55:00.000Z","type":"session_meta","payload":{"id":"c"}}"#;
         std::fs::write(today.join("rollout-2026-12-02T05-55-00-c.jsonl"), format!("{meta}\n")).unwrap();
 
-        let readings = codex_readings(dir.path());
+        let readings = codex_readings(dir.path(), "codex");
         assert_eq!(readings.len(), 1, "{readings:?}");
         assert_eq!((readings[0].used_percent, readings[0].read_at.as_str()), (Some(92.0), "2026-12-02T05:50:00Z"));
     }
@@ -713,7 +718,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(20));
         std::fs::write(day.join("rollout-2026-12-02T05-53-00-b.jsonl"), format!("{}\n", event("2026-12-02T05:54:00.000Z", five_hour))).unwrap();
 
-        let readings = codex_readings(dir.path());
+        let readings = codex_readings(dir.path(), "codex");
         let windows: Vec<_> = readings.iter().map(|r| (r.window.as_deref().unwrap_or("-"), r.used_percent, r.read_at.as_str())).collect();
         assert_eq!(windows, [("five_hour", Some(4.0), "2026-12-02T05:54:00Z"), ("seven_day", Some(92.0), "2026-12-02T05:50:00Z")]);
     }
@@ -771,7 +776,7 @@ mod tests {
 
     #[test]
     fn provider_and_account_follow_the_runner_and_profile() {
-        let source = |runner, provider, env: &[(&str, &str)]| Source::of(&profile(runner, provider, env));
+        let source = |runner, provider, env: &[(&str, &str)]| Source::of(&ProviderRegistry::builtin(), &profile(runner, provider, env));
         assert_eq!(source("claude", None, &[]), Source { provider: "claude".into(), account: None });
         assert_eq!(source("codex", None, &[("CODEX_HOME", "/w/codex")]), Source { provider: "codex".into(), account: Some("/w/codex".into()) });
         assert_eq!(source("t3", Some("claudeAgent"), &[("CLAUDE_CONFIG_DIR", "/w/c")]).account.as_deref(), Some("/w/c"));
@@ -782,13 +787,13 @@ mod tests {
         assert_eq!(source("agy", None, &[]).provider, "antigravity");
         let mut agy_claude = profile("antigravity", None, &[]);
         agy_claude.model = Some("claude-opus-5-5-high".into());
-        assert_eq!(Source::of(&agy_claude).provider, "antigravity-3p");
+        assert_eq!(Source::of(&ProviderRegistry::builtin(), &agy_claude).provider, "antigravity-3p");
         let mut agy_gemini = profile("antigravity", None, &[]);
         agy_gemini.model = Some("gemini-4-neon-high".into());
-        assert_eq!(Source::of(&agy_gemini).provider, "antigravity");
+        assert_eq!(Source::of(&ProviderRegistry::builtin(), &agy_gemini).provider, "antigravity");
         let mut t3_agy_claude = profile("t3", Some("antigravity"), &[]);
         t3_agy_claude.model = Some("claude-sonnet-5-5".into());
-        assert_eq!(Source::of(&t3_agy_claude).provider, "antigravity-3p");
+        assert_eq!(Source::of(&ProviderRegistry::builtin(), &t3_agy_claude).provider, "antigravity-3p");
         assert_eq!(source("t3", None, &[]).provider, "t3");
         // Another provider's variable is not this one's account.
         assert_eq!(source("claude", None, &[("CODEX_HOME", "/w/codex")]).account, None);
@@ -891,7 +896,7 @@ mod tests {
         }"#;
         let source = Source { provider: "antigravity".into(), account: None };
         let now: Timestamp = "2026-12-03T20:30:00Z".parse().unwrap();
-        let readings = parse_antigravity_usage(raw, &source, Some("job-9"), now).unwrap();
+        let readings = parse_antigravity_usage(raw, &source, "antigravity-3p", Some("job-9"), now).unwrap();
         assert_eq!(readings.len(), 3, "unused 3p-weekly is skipped, active 3p-5h is kept: {readings:?}");
         assert_eq!(
             (
@@ -952,9 +957,78 @@ mod tests {
         }"#;
         let source = Source { provider: "antigravity".into(), account: None };
         let now: Timestamp = "2026-12-03T20:30:00Z".parse().unwrap();
-        let readings = parse_antigravity_usage(raw, &source, None, now).unwrap();
+        let readings = parse_antigravity_usage(raw, &source, "antigravity-3p", None, now).unwrap();
         assert_eq!(readings.len(), 1, "{readings:?}");
         assert_eq!((readings[0].provider.as_str(), readings[0].window.as_deref(), readings[0].used_percent), ("antigravity", Some("five_hour"), Some(25.0)));
+    }
+
+    /// DEV-1208: a provider in `agent.providers` picks its usage reader;
+    /// the readings carry its name and its usage group's.
+    #[test]
+    fn a_configured_provider_picks_its_usage_reader() {
+        use crate::config::types::AgentProviderConfig;
+        use std::collections::BTreeMap;
+        let overrides = BTreeMap::from([
+            (
+                "opencode".to_string(),
+                AgentProviderConfig { usage_reader: Some(AgentUsageReader::CodexSessions), account_env: Some("OPENCODE_HOME".into()), ..Default::default() },
+            ),
+            (
+                "gravity".to_string(),
+                AgentProviderConfig {
+                    usage_reader: Some(AgentUsageReader::Agy),
+                    usage_groups: Some(BTreeMap::from([("gravity-others".to_string(), vec!["*claude*".to_string()])])),
+                    ..Default::default()
+                },
+            ),
+        ]);
+        let registry = ProviderRegistry::with_overrides(&overrides);
+        let reading = |reader| registry.providers().iter().filter(|spec| spec.usage_reader == reader).map(|spec| spec.name.as_str()).collect::<Vec<_>>();
+        assert_eq!(reading(AgentUsageReader::CodexSessions), ["codex", "opencode"]);
+        assert_eq!(reading(AgentUsageReader::Agy), ["antigravity", "gravity"]);
+        assert_eq!(reading(AgentUsageReader::Agent), ["claude"]);
+
+        let dir = tempfile::tempdir().unwrap();
+        let day = dir.path().join("sessions/2026/12/02");
+        std::fs::create_dir_all(&day).unwrap();
+        let event = r#"{"timestamp":"2026-12-02T05:50:00.000Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":12.0,"window_minutes":300}}}}"#;
+        std::fs::write(day.join("rollout-2026-12-02T05-00-00-a.jsonl"), format!("{event}\n")).unwrap();
+        let readings = codex_readings(dir.path(), "opencode");
+        assert_eq!(readings.iter().map(|reading| reading.provider.as_str()).collect::<Vec<_>>(), ["opencode"]);
+
+        let mut profile = profile("gravity", None, &[]);
+        profile.model = Some("claude-sonnet-5-5".into());
+        let source = Source::of(&registry, &profile);
+        assert_eq!(source.provider, "gravity-others");
+        let spec = registry.of_usage(&source.provider).unwrap();
+        assert_eq!((spec.name.as_str(), agy_group(spec).as_str()), ("gravity", "gravity-others"));
+        let raw = r#"{"status": "SUCCESS", "command": {"name": "usage", "data": {"groups": [
+            {"name": "Gemini Models", "buckets": [{"id": "gemini-5h", "window": "5h", "remaining_fraction": 0.75, "reset_time": "2026-12-04T01:20:12Z"}]},
+            {"name": "Claude and GPT models", "buckets": [{"id": "3p-5h", "window": "5h", "remaining_fraction": 0.5, "reset_time": "2026-12-04T02:00:00Z"}]}
+        ]}}}"#;
+        let named = Source { provider: spec.name.clone(), account: None };
+        let readings = parse_antigravity_usage(raw, &named, &agy_group(spec), None, "2026-12-03T20:30:00Z".parse().unwrap()).unwrap();
+        assert_eq!(readings.iter().map(|reading| reading.provider.as_str()).collect::<Vec<_>>(), ["gravity", "gravity-others"]);
+    }
+
+    /// DEV-1208: a provider T3 Code knows under another instance id keeps its
+    /// name and login from the profile to its usage readings.
+    #[test]
+    fn a_t3_instance_id_round_trips_to_its_provider() {
+        use crate::config::types::AgentProviderConfig;
+        use std::collections::BTreeMap;
+        let overrides = BTreeMap::from([(
+            "opencode".to_string(),
+            AgentProviderConfig { t3_instance: Some("team-east".into()), account_env: Some("OPENCODE_HOME".into()), ..Default::default() },
+        )]);
+        let registry = ProviderRegistry::with_overrides(&overrides);
+        let instance = registry.t3_instance("opencode".to_string());
+        assert_eq!(instance, "team-east");
+        assert_eq!(registry.canonical(&instance), "opencode");
+        assert_eq!(registry.t3_agent(&instance), "opencode");
+        assert_eq!(registry.usage_provider(&instance, None), "opencode");
+        let source = Source::of(&registry, &profile("t3", Some(&instance), &[("OPENCODE_HOME", "/w/east")]));
+        assert_eq!(source, Source { provider: "opencode".into(), account: Some("/w/east".into()) });
     }
 
     #[test]

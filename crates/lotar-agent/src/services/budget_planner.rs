@@ -451,6 +451,7 @@ struct Candidate {
 /// What every provider's plan reads once.
 struct Inputs {
     folders: Vec<PathBuf>,
+    providers: crate::services::provider_registry::ProviderRegistry,
     readings: Vec<UsageReading>,
     history: Vec<UsageReading>,
     records: Vec<UsageRecord>,
@@ -472,13 +473,15 @@ pub fn plan(tasks_dir: &Path, provider: Option<&str>, apply: bool, ended_job: Op
     }
     let now = Timestamp::now();
     let since = now.checked_sub(jiff::SignedDuration::from_hours(24 * 8)).unwrap_or(now);
+    let providers = crate::services::provider_registry::ProviderRegistry::of(&config);
     let mut inputs = Inputs {
-        readings: crate::services::provider_usage::readings()?,
-        history: crate::services::provider_usage::history(None, Some(since))?,
+        readings: crate::services::provider_usage::readings(&providers)?,
+        history: crate::services::provider_usage::history(&providers, None, Some(since))?,
         records: folders.iter().flat_map(|folder| crate::services::agent_usage_history::records_in(folder)).collect(),
         busy: HashSet::new(),
         overviews: Vec::new(),
         folders,
+        providers,
         now,
     };
     for folder in &inputs.folders {
@@ -511,14 +514,10 @@ pub fn plan(tasks_dir: &Path, provider: Option<&str>, apply: bool, ended_job: Op
     Ok(PlanOverview { configured: true, providers })
 }
 
-fn provider_of(record: &UsageRecord) -> String {
-    let name = record.provider.as_deref().unwrap_or(&record.runner).to_ascii_lowercase();
-    match name.as_str() {
-        name if name.contains("claude") => "claude".to_string(),
-        name if name.contains("codex") => "codex".to_string(),
-        "agy" => "antigravity".to_string(),
-        _ => name,
-    }
+/// The provider a usage record ran on, by the name `agent.providers` gives it.
+fn provider_of(providers: &crate::services::provider_registry::ProviderRegistry, record: &UsageRecord) -> String {
+    let name = record.provider.as_deref().unwrap_or(&record.runner);
+    providers.find(name).map_or_else(|| name.to_ascii_lowercase(), |spec| spec.name.to_ascii_lowercase())
 }
 
 fn dollars(record: &UsageRecord) -> f64 {
@@ -667,7 +666,7 @@ fn plan_provider(
     plan.end = Some(end);
     plan.rate = Some(rate);
 
-    let records: Vec<&UsageRecord> = inputs.records.iter().filter(|record| provider_of(record) == name.to_ascii_lowercase()).collect();
+    let records: Vec<&UsageRecord> = inputs.records.iter().filter(|record| provider_of(&inputs.providers, record) == name.to_ascii_lowercase()).collect();
 
     // Calibration: dollars per 1% and per effort unit.
     if state.calibration.as_ref().is_some_and(|calibration| !same_reset(&calibration.reset, reset)) {

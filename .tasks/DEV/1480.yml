@@ -5,13 +5,14 @@ type: Feature
 reporter: claude
 assignee: '@review-retry'
 created: 2026-12-19T21:24:34.588260+00:00
-modified: 2026-12-20T02:10:32.745131+00:00
+modified: 2026-12-20T05:45:13.260675+00:00
 effort: 3.88pt
 relationships:
   blocks:
   - DEV-1482
   - DEV-1487
   - DEV-1488
+  - DEV-1495
   related:
   - staff:STAF-155
   - DEV-1479
@@ -21,6 +22,8 @@ relationships:
   - DEV-1478
   - DEV-1487
   - DEV-1488
+  - DEV-1208
+  - DEV-1216
 comments:
 - date: 2026-12-20T00:30:20.519623+00:00
   author: claude
@@ -546,6 +549,13 @@ comments:
 - date: 2026-12-20T02:10:32.745131+00:00
   author: automation
   text: 'No @review-retry job on DEV-1480: 10 agent jobs ended on it in the last 24 hours since the last answer to a question, the limit (max_iterations) is 10. The next start is possible from 2026-12-21 01:39 UTC, or at once after an answer to a question on the ticket; then assign the agent again. Tagged automation-limit-reached'
+- date: 2026-12-20T05:45:13.113081+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1216 (`agent/DEV-1216`, `daf535611`): it splits `crates/lotar-lib/src/web_server.rs` into `web_server/`.
+
+    - `9fe2ea914` edits `handle_sse_connection`, which now lives in `crates/lotar-lib/src/web_server/sse.rs` (same code, moved).
+    - Whichever lands second reapplies its 29 lines there; `git merge-tree` will show the conflict on `web_server.rs`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A81ce1c68de5c0ff7dc92a5fcebc39e382278f725ba7b684b15c8beb1dd4a0241
 - attachment: mock-before-sidebar-light-1440.a0aacd8fee2d9dea99447466a81ba2c7.png
@@ -1347,4 +1357,19 @@ history:
   - field: tags
     old: ui, backend, spare, fix-retried, review-returned
     new: ui, backend, spare, fix-retried, review-returned, automation-limit-reached
+- at: 2026-12-20T05:35:14.574697+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1495"]}'
+- at: 2026-12-20T05:35:29.141615+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1208"]}'
+- at: 2026-12-20T05:45:13.260675+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1216"]}'
 fix_provider: claude

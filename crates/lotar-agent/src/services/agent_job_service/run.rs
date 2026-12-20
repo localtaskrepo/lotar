@@ -218,7 +218,8 @@ pub(super) fn run_job(
         && let Some(record) = continued.as_ref()
         && let Some(provider) = profile.provider.as_deref()
         && let previous = record.profile.provider.as_deref()
-        && previous.map(canonical_provider) != Some(canonical_provider(provider))
+        && let providers = crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(&tasks_dir))
+        && previous.map(|previous| providers.canonical(previous)) != Some(providers.canonical(provider))
         && (is_review_job(&tasks_dir, &ticket_id, agent_profile.as_deref())
             || (!after_limit
                 && (profile.usage_fallback.is_some() || AgentQueueService::pauses(&tasks_dir).iter().any(|pause| pause.reason == PauseReason::Usage))))

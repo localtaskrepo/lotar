@@ -28,6 +28,8 @@ pub(crate) fn expand_dotted_keys(value: Value) -> Result<Value, ConfigError> {
                         | "field_properties"
                         | "model_prices"
                         | "agent_model_prices"
+                        | "providers"
+                        | "agent_providers"
                         | "models"
                         | "agent_models"
                 ) {
@@ -579,6 +581,9 @@ pub fn to_canonical_global_yaml_with(cfg: &GlobalConfig, options: GlobalYamlOpti
     }
     if !cfg.agent_model_prices.is_empty() {
         agent.insert(Y::String("model_prices".into()), serde_yaml_ng::to_value(&cfg.agent_model_prices).unwrap_or(Y::Null));
+    }
+    if !cfg.agent_providers.is_empty() {
+        agent.insert(Y::String("providers".into()), serde_yaml_ng::to_value(&cfg.agent_providers).unwrap_or(Y::Null));
     }
     if !cfg.agent_models.is_empty() {
         agent.insert(Y::String("models".into()), serde_yaml_ng::to_value(&cfg.agent_models).unwrap_or(Y::Null));
@@ -1184,5 +1189,23 @@ mod stall_config_tests {
         let defaults = parse_global_from_yaml_str("agent:\n  stall:\n    minutes: 30\n").unwrap();
         assert_eq!(defaults.agent_stall.running, 2);
         assert!(!to_canonical_global_yaml(&defaults).contains("stall:"));
+    }
+}
+
+#[cfg(test)]
+mod provider_config_tests {
+    use super::{parse_global_from_yaml_str, to_canonical_global_yaml};
+
+    /// DEV-1208: `agent.providers` reads its user-named entries as they are and writes them back.
+    #[test]
+    fn agent_providers_round_trip() {
+        let yaml = "agent:\n  providers:\n    open.code:\n      aliases: ['*opencode*']\n      account_env: OPENCODE_HOME\n      usage_groups:\n        open.code-3p: ['gpt*']\n";
+        let config = parse_global_from_yaml_str(yaml).unwrap();
+        let entry = &config.agent_providers["open.code"];
+        assert_eq!(entry.aliases.as_deref(), Some(&["*opencode*".to_string()][..]));
+        assert_eq!(entry.account_env.as_deref(), Some("OPENCODE_HOME"));
+        assert!(entry.usage_groups.as_ref().unwrap().contains_key("open.code-3p"));
+        let again = parse_global_from_yaml_str(&to_canonical_global_yaml(&config)).unwrap();
+        assert_eq!(again.agent_providers, config.agent_providers);
     }
 }

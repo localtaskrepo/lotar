@@ -95,7 +95,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
         if let Some(other) = req.query.keys().next() {
             return bad_request(format!("Unknown parameter '{other}': GET /api/usage takes none"));
         }
-        match crate::services::provider_usage::readings() {
+        let resolver = try_response!(resolve_tasks_dir());
+        match crate::services::provider_usage::readings(&crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(&resolver.path))) {
             Ok(readings) => data_json(
                 200,
                 &crate::api_types::ProviderUsageResponse { readings: readings.iter().map(crate::services::provider_usage::UsageReading::to_api).collect() },

@@ -645,7 +645,14 @@ fn a_t3_jobs_claude_provider_is_t3s_claude_agent() {
     assert_eq!(resolve_profile(&config, &req("fix", None)).unwrap().provider.as_deref(), Some("codex"));
     // A headless runner is its own provider (DEV-986): no `claudeAgent`.
     let headless = resolve_profile(&config, &req("headless", Some("claude"))).unwrap();
-    assert_eq!((headless.runner.as_str(), headless.provider.as_deref(), job_provider(&headless).as_str()), ("claude", None, "claude"));
+    assert_eq!(
+        (
+            headless.runner.as_str(),
+            headless.provider.as_deref(),
+            job_provider(&crate::services::provider_registry::ProviderRegistry::builtin(), &headless).as_str()
+        ),
+        ("claude", None, "claude")
+    );
 }
 
 /// DEV-986: a headless profile's usage fallback names another
@@ -699,7 +706,10 @@ fn a_headless_usage_fallback_switches_the_runner() {
     let mut on_agy = req.clone();
     AgentJobService::apply_fallback_request(&mut on_agy, &listed.usage_fallback.as_ref().unwrap().entries()[0]);
     let profile = resolve_profile(&config, &on_agy).unwrap();
-    assert_eq!((profile.runner.as_str(), profile.model.as_deref(), job_provider(&profile).as_str()), ("antigravity", Some("gemini-4-neon"), "antigravity"));
+    assert_eq!(
+        (profile.runner.as_str(), profile.model.as_deref(), job_provider(&crate::services::provider_registry::ProviderRegistry::builtin(), &profile).as_str()),
+        ("antigravity", Some("gemini-4-neon"), "antigravity")
+    );
     let mut agy = AgentProfileConfig::Runner("antigravity".to_string()).to_detail();
     agy.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "codex".to_string(), model: "gpt-6.2-sol".to_string() }));
     config.agent_profiles.insert("review-gemini".to_string(), agy);

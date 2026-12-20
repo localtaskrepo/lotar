@@ -128,13 +128,7 @@ impl AgentJobRecord {
 
 /// Automation's variant profiles (e.g. review-after-claude) count toward their round.
 pub fn round_kind(profile: Option<&str>) -> &'static str {
-    match profile.unwrap_or_default().split('-').next() {
-        Some("fix") => "fix",
-        Some("review") => "review",
-        Some("merge") => "merge",
-        Some("triage") => "triage",
-        _ => "other",
-    }
+    profile.and_then(crate::services::profile_kind::ProfileKind::of).map_or("other", crate::services::profile_kind::ProfileKind::as_str)
 }
 
 #[derive(Default, serde::Serialize)]

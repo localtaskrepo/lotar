@@ -1,14 +1,17 @@
 title: 'Refactor 13: split the oversized Rust modules outside the agent crate'
-status: Blocked
+status: HelpNeeded
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-08T10:27:06.480165+00:00
-modified: 2026-12-20T02:15:38.104161+00:00
+modified: 2026-12-20T05:45:58.167327+00:00
 relationships:
   depends_on:
   - DEV-1206
+  blocks:
+  - DEV-1218
+  - DEV-1496
   related:
   - DEV-1174
   - DEV-1206
@@ -16,6 +19,8 @@ relationships:
   - DEV-1218
   - DEV-1489
   - DEV-1214
+  - DEV-1496
+  - DEV-1480
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:26.387753+00:00
@@ -70,8 +75,72 @@ comments:
 - date: 2026-12-20T02:15:37.830467+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1206, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
+- date: 2026-12-20T05:45:22.844738+00:00
+  author: claude
+  text: |-
+    Module splits done in one signed commit on `agent/DEV-1216`; the `api_types.rs` bullet moved to DEV-1496 and the routes bullet needs the owner.
+
+    - `routes/tasks.rs` → `routes/tasks/` (crud, attachments, references, comments, history)
+    - `services/audit_service.rs` → `services/git_history/`; `AuditService` renamed `GitHistory`
+    - lotar-tasks `relationships.rs` → `relationships/` (cache, locks, inventory, check, repair, graph, mutate, mentions)
+    - `web_server.rs` → `web_server/` (http, static_files, sse, security, watch)
+    - `mcp/server/tools.rs` → `tools/` one file per domain; tool order unchanged; agent-state enum from `AgentJobState::ALL`
+    - `cli/handlers/agent.rs` → `agent/` (run, queue, worktree); `RunningAgentJob` moved to lotar-agent `services/running_jobs.rs`, `sysinfo` dropped from lotar-lib
+    - `main.rs` changelog arm → `cli/handlers/changelog.rs`
+    - Docs and skills point at the new paths
+    - Left: `api_types.rs` split and the relationship-kind MCP enums wait for DEV-1210, filed as DEV-1496
+    - Overlap: DEV-1480 (`9fe2ea914`) edits `web_server.rs`; commented there (its code now in `web_server/sse.rs`). `main` has nothing new since the base.
+  report:
+    commits:
+    - hash: daf535611
+      what: splits the oversized modules outside lotar-agent (moves only)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace
+      result: passed
+      reason: 3488 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 41 files, 169 tests
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: owner answers the REST routes question below; the routes step follows the answer
+  job: job-20261220T051815.800Z-2
+- date: 2026-12-20T05:45:28.859813+00:00
+  author: claude
+  text: |-
+    Last bullet: four REST routes the web UI doesn't call. They are still public API in every other sense.
+
+    - `GET /api/activity/authors`, `GET /api/activity/changed_tasks`, `GET /api/tasks/commit_diff`, and the alias `GET /api/tasks/stream` (same as `/api/events`)
+    - All four are in `docs/openapi.json` and `docs/help/api-quick-reference.md`; stream also in `docs/help/serve.md`, `docs/help/sse.md`, `docs/developers/sse.md`
+    - Tests: `dev82_get_conformance_test.rs` (all four), `openapi_contract_test.rs` (stream), `web_api_integration_test.rs` (commit_diff)
+    - Removing them breaks any script or integration that calls them; keeping costs nothing beyond the code and docs already there
+  job: job-20261220T051815.800Z-2
+- date: 2026-12-20T05:45:29.223028+00:00
+  author: claude
+  text: |-
+    Keep the four REST routes the UI doesn't use (activity/authors, activity/changed_tasks, tasks/commit_diff, the tasks/stream alias) as public API?
+
+    Options:
+    - keep: Keep all four as documented public API (recommended)
+    - remove-alias: Remove only the /api/tasks/stream alias
+    - remove: Remove all four (code, openapi, help docs, tests)
+  question:
+    options:
+    - key: keep
+      label: Keep all four as documented public API
+    - key: remove-alias
+      label: Remove only the /api/tasks/stream alias
+    - key: remove
+      label: Remove all four (code, openapi, help docs, tests)
+    recommended: keep
+  job: job-20261220T051815.800Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f5a19a582b7d30ed476c4e0dd034091ffd6e58997a63be00137e75b12de79d3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae77d3c417e02da715d8f749b775f2c10685c27a07e71c5876dc59c1f6ea3a2de
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee5225580d90378f32304408e76798028c9eae5109103a070ca84a5e061b7549
 description: |-
   Step 13 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 4 (DEV-1206); the `api_types.rs` bullet after step 7 (DEV-1210). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489. Each bullet can be its own commit.
 
@@ -93,6 +162,7 @@ tags:
 - backend
 - spare
 - waits
+- triaged
 history:
 - at: 2026-12-08T16:29:26.875075+00:00
   actor: claude
@@ -189,3 +259,71 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1214"]}'
+- at: 2026-12-20T05:18:21.530792+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T05:18:22.313152+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae77d3c417e02da715d8f749b775f2c10685c27a07e71c5876dc59c1f6ea3a2de
+- at: 2026-12-20T05:19:56.953760+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1218"]}'
+- at: 2026-12-20T05:44:18.334704+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1496"],"related":["DEV-1496"]}'
+- at: 2026-12-20T05:45:13.260436+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-20T05:45:42.767374+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-20T05:45:43.230088+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare, waits
+    new: backend, spare, waits, triage-start
+- at: 2026-12-20T05:45:43.450242+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: backend, spare, waits, triage-start
+    new: backend, spare, waits
+- at: 2026-12-20T05:45:48.757641+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare, waits
+    new: backend, spare, waits, triaged
+- at: 2026-12-20T05:45:49.440435+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee5225580d90378f32304408e76798028c9eae5109103a070ca84a5e061b7549
+- at: 2026-12-20T05:45:58.167327+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+fix_provider: claude

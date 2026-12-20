@@ -519,15 +519,16 @@ impl MovedEntry {
 }
 
 impl AgentQueueEntry {
-    /// What the entry does, from its profile's name: `release`, `merge`,
-    /// `review`, `fix` (also `fix-retry`), the profile's own name for other
-    /// profiles, and `run` for a bare runner (DEV-786).
+    /// What the entry does, from its profile's name (`ProfileKind`):
+    /// `release`, `merge`, `review`, `fix` (also `fix-retry`), `triage`, the
+    /// profile's own name for other profiles, and `run` for a bare runner
+    /// (DEV-786).
     pub fn kind(&self) -> String {
         let name = self.agent.to_ascii_lowercase();
         if name.is_empty() {
             return "run".to_string();
         }
-        ["release", "merge", "review", "fix"].into_iter().find(|kind| name.contains(kind)).map_or(name.clone(), str::to_string)
+        crate::services::profile_kind::ProfileKind::of(&name).map_or(name.clone(), |kind| kind.as_str().to_string())
     }
 
     /// The entry as `lotar agent queue` and the Agents page list it.
@@ -1211,11 +1212,12 @@ impl AgentQueueService {
     /// written unless every update is valid, so a failed update leaves the
     /// holds as they were.
     pub fn set_holds(tasks_dir: &Path, updates: Vec<HoldUpdate>) -> LoTaRResult<()> {
+        let providers = crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(tasks_dir));
         let mut deadlines = BTreeMap::new();
         for update in updates {
             let provider = update.provider.trim();
             crate::services::agent_runner::validate_run_setting("provider", provider)?;
-            let provider = crate::services::agent_job_service::canonical_provider(provider).to_string();
+            let provider = providers.canonical(provider).to_string();
             let function = update.function.as_deref().map(validate_quota_function).transpose()?;
             let until = time::parse_rfc3339(update.until.trim())
                 .map_err(|_| LoTaRError::ValidationError("The hold deadline must be an RFC 3339 timestamp".to_string()))?;
@@ -5346,7 +5348,7 @@ mod tests {
         let later = jiff::Timestamp::now().checked_add(jiff::SignedDuration::from_mins(5)).unwrap().to_string();
         record(seven_day("codex", 4.0, later.clone()));
         record(seven_day("claude", 4.0, later));
-        let readings = crate::services::provider_usage::readings().unwrap();
+        let readings = crate::services::provider_usage::readings(&crate::services::provider_registry::ProviderRegistry::builtin()).unwrap();
         assert!(readings.iter().all(|reading| reading.status != "rejected"), "the newer reading replaced the one at the limit: {readings:?}");
         assert!(!held("codex"), "{:?}", AgentQueueService::pauses(&tasks_dir));
         assert!(held("claude"), "a deliberate hold stays until its deadline");

@@ -289,7 +289,7 @@ fn a_usage_window_the_agent_reports_is_saved() {
     };
     let usage = EventBody::Usage(Usage { rate_limit: Some(limit), ..Usage::default() });
     assert!(matches!(ends_idle_after(vec![usage, finished()], dir.path()), RunEnd::Exited(Some(0))));
-    let readings = crate::services::provider_usage::readings().unwrap();
+    let readings = crate::services::provider_usage::readings(&crate::services::provider_registry::ProviderRegistry::builtin()).unwrap();
     let [reading] = readings.as_slice() else { panic!("one reading: {readings:?}") };
     assert_eq!((reading.provider.as_str(), reading.window.as_deref(), reading.used_percent), ("fake", Some("seven_day"), Some(89.0)));
     assert_eq!((reading.resets_at.as_deref(), reading.job_id.as_deref()), (Some("2026-12-01T16:00:00.000Z"), Some("dev644-test")));

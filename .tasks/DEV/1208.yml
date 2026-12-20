@@ -1,11 +1,11 @@
 title: 'Refactor 5: workflow roles and a provider registry in config instead of hard-coded merge, review, HelpNeeded and provider names'
-status: Blocked
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:25:56.267146+00:00
-modified: 2026-12-20T02:15:52.954298+00:00
+modified: 2026-12-20T06:14:41.864524+00:00
 relationships:
   depends_on:
   - DEV-1206
@@ -16,6 +16,9 @@ relationships:
   - DEV-1210
   - DEV-1212
   - DEV-1213
+  - DEV-1218
+  - DEV-1495
+  - DEV-1497
   related:
   - DEV-1174
   - DEV-1209
@@ -36,6 +39,9 @@ relationships:
   - DEV-1462
   - DEV-1489
   - DEV-1214
+  - DEV-1480
+  - DEV-489
+  - DEV-1497
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:34.772956+00:00
@@ -93,9 +99,96 @@ comments:
 - date: 2026-12-20T02:15:34.275157+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1193, DEV-1205, DEV-1206, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed). Priority High→Medium, like the other steps.'
+- date: 2026-12-20T05:35:28.831887+00:00
+  author: claude
+  text: |-
+    Provider registry and one profile kind done (`7247e86f5`); the status roles moved to DEV-1495, which waits for DEV-1480.
+
+    - **Provider registry:** `crates/lotar-agent/src/services/provider_registry.rs`. The 8 name checks now read it: `canonical_provider`, `t3_provider_instance`, `t3_provider_agent`, `model_maker`, `turn_usage`, `write_t3_claude_settings`, `provider_usage::Source::of`, and `job_provider`/`author_provider`. `is_antigravity_3p_model` became the built-in `usage_groups` entry. Claude, Codex and Antigravity are built in with today's names. A unit test checks each old answer.
+    - **Config:** `agent.providers` changes or adds providers (aliases, models, account_env, t3_instance, split_cache_tokens, claude_settings, usage_groups). lotar reads it once at start. Docs: `docs/help/agent.md#providers`, `config-reference.md`. `view/api/types.ts` has the field too.
+    - **One profile kind:** `profile_kind.rs`. The kind is the first word of the profile name. The queue (`AgentQueueEntry::kind`), the job rounds (`round_kind`) and the review check all use it, and the UI gets `kind` from the server. All of the owner's profiles keep their kind. Two edge cases change: `light-review` was a review in the queue and isn't now, and release jobs now count as `release` in the rounds instead of `other`.
+    - **Structured review result:** nothing to do. `comment.review` (`lotar comment --review`, DEV-489) exists, and the UI reads it.
+    - **Status roles split off:** this ticket's plan said role defaults equal today's names (`Merging`, `HelpNeeded`, `Blocked`), but AGENTS.md (owner 2026-12-19) now forbids status names in code. DEV-1480 (Reviewing) adds `issue.waiting_states`, which these roles should be built like. So I filed [DEV-1495](https://lotar.pyxzl.net/task/DEV-1495): Blocked, `@fix`, depends on DEV-1208 and DEV-1480, child of DEV-1489.
+    - **Overlap:** none with main (`git merge-tree` clean). DEV-1480's branch touches the same config files, but none of the lines I changed.
+  report:
+    commits:
+    - hash: 7247e86f5
+      what: provider registry (agent.providers) and one profile kind
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-core
+      result: passed
+      reason: 1001 tests
+    - command: cargo nextest run -p lotar-lib (config, provider, usage, queue, kind, t3, agent, review, merge, cost tests)
+      result: passed
+      reason: 798 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 77 tests
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge; the status roles continue in DEV-1495 once DEV-1480 lands
+  job: job-20261220T051710.213Z-1
+- date: 2026-12-20T05:44:26.693532+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `7247e86f5`, `agent_job_service/profile.rs:493–496` and `verdict.rs:140` — On a custom status like `QA`, `light-review` now skips verdict tagging. A passing comment can leave automation waiting. Preserve existing review recognition in the shared classifier and test the verdict end to end.
+    - `provider_registry.rs:123–128` — One process-wide registry loads from the working directory. Two served folders with different provider settings get the same mappings, even though `agent_job_service/api.rs:47` resolves each folder’s config. Build the registry from that config and test both folders in one process.
+    - `provider_registry.rs:62–65`, `provider_usage.rs:40–46` — With `opencode.t3_instance: team-east`, profile resolution substitutes `team-east`. Usage then looks up only names and aliases, losing `opencode` and its account variable. Match configured instance IDs throughout and test this round trip.
+    - `provider_registry.rs:13–22`, `provider_usage.rs:401,600` — The requested usage reader is still hard-coded. A custom provider can name a quota group but cannot select a reader to populate its limits. Route reader selection through the registry and verify a custom mapping.
+    - Checked the diff against `main`, related tickets, automation and history. DEV-1495 tracks the role split. DEV-489 already supplies structured reviews. No page, component or style diff.
+    - Passed setup, `git diff --check`, `npm run lint`, `npm run test:changed` (77 smoke), `cargo nextest run -p lotar-agent -p lotar-core` (1,001) and targeted `lotar-lib` (798 across two filters). Slow `a_failed_dependency_check_queues_the_job_and_the_queue_checks_again` passed alone too. Full suites left to merge.
+  job: job-20261220T053547.190Z-4
+- date: 2026-12-20T06:05:32.837324+00:00
+  author: claude
+  text: |-
+    Review fixes: all 4 findings addressed, amended into `d368546e3`.
+
+    - **1, light-review verdict:** `ProfileKind::of` takes the first word, else the first kind word the name contains, so `light-review` is a review and `fix-review` a fix. New end-to-end test `a_profile_named_light_review_gets_its_verdict_on_a_custom_stage` (stage `QA`, verdict tag, rule moves it to Done).
+    - **2, registry per folder:** the process-wide `OnceLock` is gone. `ProviderRegistry::of(config)` / `for_tasks_dir(dir)` are passed through dispatch, pause, session, usage, gate, planner, `lotar usage` and `/api/usage`. Test `each_folder_reads_its_own_providers` checks two folders in one process.
+    - **3, t3_instance ids:** instance ids match in any case in `find`/`canonical`/`of_usage`, so `team-east` keeps `opencode` and its `account_env`. Test `a_t3_instance_id_round_trips_to_its_provider`.
+    - **4, usage reader:** new `agent.providers.<name>.usage_reader` (`agent` | `agy` | `codex_sessions`). Codex session files and `agy usage` are read per provider by it, including the third-party pause in `pause.rs`. The budget planner's provider names also go through the registry. Test `a_configured_provider_picks_its_usage_reader`.
+    - Docs: `docs/help/agent.md` Providers, `config-reference.md`, `view/api/types.ts`.
+  report:
+    commits:
+    - hash: d368546e3
+      what: DEV-1208 Refactor 5 (review fixes amended)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-core
+      result: passed
+    - command: cargo nextest run -p lotar-lib -p lotar -E 'test(/dev1356|provider|usage|review|verdict|config|cost|queue/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: git merge-tree main HEAD
+      result: passed
+    next: review agent re-checks d368546e3
+  job: job-20261220T054435.704Z-5
+- date: 2026-12-20T06:14:30.936110+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read HEAD `d368546e3` (the only commit on `main..HEAD`; the ticket branch holds nothing newer), the ticket, comments #6–#8, DEV-1495, DEV-1489 and AGENTS.md.
+    - All 4 findings from the last review are fixed: `light-review` gets its verdict (`ProfileKind::of` falls back to "contains"), the registry is built per folder (`ProviderRegistry::of` / `for_tasks_dir`, no `OnceLock`), `t3_instance` ids round-trip to their provider and `account_env`, and `usage_reader` (`agent` | `agy` | `codex_sessions`) picks the reader.
+    - Defaults match the old name checks: `canonical_provider`, `t3_provider_agent`, `model_maker`, `Source::of`, `job_provider`, `author_provider`, `turn_usage` and the Claude settings check all answer as before for claude, codex, agy and antigravity(-3p). None of the old substring checks is left outside the registry.
+    - Profile kind: every profile the owner has (`fix*`, `review*`, `triage*`, `merge`, `research`) keeps its kind in the queue, the rounds and the verdict.
+    - Scope: the status roles (`Merging`, `HelpNeeded`, `Blocked`, review stages, `IN_JOB_NAMES`) are split off to DEV-1495, as AGENTS.md (owner 2026-12-19) requires. The structured review result already exists (`comment.review`, DEV-489). There are no UI page or style changes, so no screenshots are needed.
+    - Reran, all passed: `worktree.ts create`, `git diff --check`, `npm run lint`, `cargo nextest run -p lotar-agent -p lotar-core` (1004), `cargo nextest run -p lotar-lib -p lotar -E 'test(/dev1356|provider|usage|review|verdict|config|cost|queue/)'` (483), `npm run test:changed` (78). The worktree is unchanged afterwards. The full suites are left to the merge.
+    - One minor finding, filed as [DEV-1497](https://lotar.pyxzl.net/task/DEV-1497) (depends on DEV-1208): the verdict check used to match any profile name containing "review"; now `fix-review` and `pre-merge-review` count as fix and merge, so on a custom stage they get no verdict tag. None of the owner's profiles is named like that.
+  job: job-20261220T060552.580Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3826a883bd0b22df5e58fa9a99b00902722ddb82c9152a3ba37ec2890af594bb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd423314e0a9bc6056d8cc96dcdd2548b2294d02a6c6cfc2ccc6235406ca1519
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9679a2c127a0fbfa541f81d4542cff0187c78bfc61c41d490dd0402b4f20afed
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d7eb2b95d93591200b0a22adfcc938a4d7ba5dd7f49b8f2047aa20e3a60d292
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dd711506cd8e2f55f5b78d481b92a6a2d67232b2ab2dc27698c0c13def3b9bf
 description: |-
   Step 5 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174): the first step that lets another user swap the owner's pipeline. After step 4 (DEV-1206). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -122,7 +215,7 @@ tags:
 - backend
 - agent
 - spare
-- waits
+- review-returned
 history:
 - at: 2026-12-08T16:28:35.256896+00:00
   actor: claude
@@ -360,3 +453,119 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-20T05:17:02.760186+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-20T05:17:14.311550+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-20T05:17:15.200738+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9679a2c127a0fbfa541f81d4542cff0187c78bfc61c41d490dd0402b4f20afed
+- at: 2026-12-20T05:19:54.276472+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1218"]}'
+- at: 2026-12-20T05:35:14.574005+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1495"]}'
+- at: 2026-12-20T05:35:28.632276+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, waits
+    new: backend, agent, spare
+- at: 2026-12-20T05:35:29.141070+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480","DEV-489"]}'
+- at: 2026-12-20T05:35:46.353013+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T05:35:53.654555+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d7eb2b95d93591200b0a22adfcc938a4d7ba5dd7f49b8f2047aa20e3a60d292
+- at: 2026-12-20T05:44:27.005275+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, review-blocked
+- at: 2026-12-20T05:44:34.903676+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, spare, review-blocked
+    new: backend, agent, spare, review-returned
+- at: 2026-12-20T05:44:42.579543+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-20T06:05:51.640565+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T06:05:56.574055+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dd711506cd8e2f55f5b78d481b92a6a2d67232b2ab2dc27698c0c13def3b9bf
+- at: 2026-12-20T06:14:17.023151+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1497"]}'
+- at: 2026-12-20T06:14:22.064343+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1497"]}'
+- at: 2026-12-20T06:14:41.689045+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare, review-returned
+    new: backend, agent, spare, review-returned, review-passed
+- at: 2026-12-20T06:14:41.864524+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, review-returned, review-passed
+    new: backend, agent, spare, review-returned
+fix_provider: claude

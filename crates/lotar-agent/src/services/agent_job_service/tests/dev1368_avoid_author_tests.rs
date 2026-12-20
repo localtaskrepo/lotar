@@ -26,7 +26,8 @@ fn fallback_providers(profile: &AgentProfileDetail) -> Vec<String> {
 #[test]
 fn a_fix_on_the_review_profiles_own_provider_moves_the_review_to_its_first_other_entry() {
     let mut profile = review_profile();
-    let note = avoid_author(&mut profile, Some("review"), Some("antigravity"), false).unwrap();
+    let note =
+        avoid_author(&crate::services::provider_registry::ProviderRegistry::builtin(), &mut profile, Some("review"), Some("antigravity"), false).unwrap();
     assert_eq!(profile.runner, "codex");
     assert_eq!(profile.model.as_deref(), Some("gpt-6.2-sol"));
     assert_eq!(profile.session, Some(AgentSession::Fresh));
@@ -38,7 +39,7 @@ fn a_fix_on_the_review_profiles_own_provider_moves_the_review_to_its_first_other
 fn a_fix_on_a_fallback_provider_drops_only_that_entry() {
     for (author, left) in [("codex", "claude"), ("claudeAgent", "codex")] {
         let mut profile = review_profile();
-        let note = avoid_author(&mut profile, Some("review"), Some(author), false).unwrap();
+        let note = avoid_author(&crate::services::provider_registry::ProviderRegistry::builtin(), &mut profile, Some("review"), Some(author), false).unwrap();
         assert_eq!(profile.runner, "antigravity", "{author}");
         assert_eq!(profile.model.as_deref(), Some("gemini-3.5-pro"));
         assert_eq!(fallback_providers(&profile), [left], "{author}");
@@ -50,7 +51,7 @@ fn a_fix_on_a_fallback_provider_drops_only_that_entry() {
 fn an_agy_or_third_party_antigravity_fix_counts_as_antigravity() {
     for author in ["agy", "antigravity-3p"] {
         let mut profile = review_profile();
-        avoid_author(&mut profile, Some("review"), Some(author), false).unwrap();
+        avoid_author(&crate::services::provider_registry::ProviderRegistry::builtin(), &mut profile, Some("review"), Some(author), false).unwrap();
         assert_eq!(profile.runner, "codex", "{author}");
     }
 }
@@ -60,7 +61,10 @@ fn nothing_changes_without_a_fix_provider_a_listed_author_or_with_a_runs_own_pro
     let unchanged = |author: Option<&str>, run_provider: bool, avoid: Vec<String>| {
         let mut profile = AgentProfileDetail { avoid_author: avoid, ..review_profile() };
         let before = profile.clone();
-        assert_eq!(avoid_author(&mut profile, Some("review"), author, run_provider).unwrap(), None);
+        assert_eq!(
+            avoid_author(&crate::services::provider_registry::ProviderRegistry::builtin(), &mut profile, Some("review"), author, run_provider).unwrap(),
+            None
+        );
         assert_eq!(profile, before);
     };
     unchanged(None, false, review_profile().avoid_author);
@@ -72,7 +76,9 @@ fn nothing_changes_without_a_fix_provider_a_listed_author_or_with_a_runs_own_pro
 #[test]
 fn a_profile_left_with_no_other_provider_refuses_the_job() {
     let mut profile = AgentProfileDetail { usage_fallback: Some(AgentUsageFallbacks::One(entry("agy", "gemini-3.5-flash"))), ..review_profile() };
-    let err = avoid_author(&mut profile, Some("review"), Some("antigravity"), false).unwrap_err().to_string();
+    let err = avoid_author(&crate::services::provider_registry::ProviderRegistry::builtin(), &mut profile, Some("review"), Some("antigravity"), false)
+        .unwrap_err()
+        .to_string();
     assert!(err.contains("@review doesn't review a fix written on antigravity"), "{err}");
 }
 

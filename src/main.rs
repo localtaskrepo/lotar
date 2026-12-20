@@ -842,8 +842,15 @@ fn main() {
             lotar::cli::handlers::trust::TrustHandler::execute(status, revoke, &resolver, &renderer).inspect_err(|e| renderer.emit_error(e))
         }
         Commands::Usage { refresh, history, provider, since } => {
-            lotar::cli::handlers::usage::UsageHandler::execute(refresh, history.then_some((provider.as_deref(), since.as_deref())), &renderer)
-                .inspect_err(|e| renderer.emit_error(e))
+            // The folder's provider settings when there is one; usage itself is machine-wide.
+            let tasks_dir = TasksDirectoryResolver::resolve_read_only(cli.tasks_dir.as_deref(), None).ok().map(|resolver| resolver.path);
+            lotar::cli::handlers::usage::UsageHandler::execute(
+                refresh,
+                history.then_some((provider.as_deref(), since.as_deref())),
+                tasks_dir.as_deref(),
+                &renderer,
+            )
+            .inspect_err(|e| renderer.emit_error(e))
         }
         Commands::Verify(args) => {
             // Its own exit codes: 1 blocking findings, 2 could not verify (DEV-138).
