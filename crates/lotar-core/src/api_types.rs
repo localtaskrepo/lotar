@@ -1329,7 +1329,7 @@ pub struct AgentLoadPaused {
 }
 
 /// The load supervisor's allowance (DEV-1233).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AgentLoadAllowance {
     /// How many jobs this Mac may run now, `light` profiles' not counted.
     pub jobs: usize,
@@ -1637,6 +1637,8 @@ pub struct StatusFeed {
     pub waiting: Vec<StatusWaitingTicket>,
     pub jobs_24h: StatusJobActivity,
     pub hosts: Vec<StatusAgentHost>,
+    /// This machine's gates that hold new jobs (DEV-1477).
+    pub machine: StatusMachine,
     /// Structured question comments by ticket in the last 24 hours.
     pub questions_24h: std::collections::BTreeMap<String, usize>,
     /// The agent queue's stall once it lasted `agent.stall.minutes` (DEV-1479, version 3); null while it moves.
@@ -1741,7 +1743,45 @@ pub struct StatusAgentHost {
     pub timezone: Option<String>,
     pub within_hours: bool,
     pub reachable: Option<bool>,
+    /// When the server last found the host ready (RFC 3339); unset when it hasn't since it started (DEV-1477).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_seen_at: Option<String>,
     pub running_job_ids: Vec<String>,
+}
+
+/// This machine's gates (DEV-1477): each reading against the limit that holds new jobs here.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct StatusMachine {
+    /// The 1-minute load average; over `limit` (`max_load_per_core` times the cores) with the CPU busy, new jobs wait.
+    pub load: StatusGate,
+    /// Free memory in percent of RAM; under `limit` (`warn_min_free_percent`) with memory pressure warn, new jobs wait.
+    pub memory: StatusGate,
+    /// Free GB on the fullest volume of the job worktrees and the build root; under `limit` (`min_free_gb`), new jobs wait.
+    pub disk: StatusGate,
+    /// How many jobs the load supervisor lets this machine run now; unset while it doesn't read the load.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowance: Option<AgentLoadAllowance>,
+}
+
+/// One gate's reading (DEV-1477).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct StatusGate {
+    /// False while the gate is switched off.
+    pub enabled: bool,
+    /// The reading; unset when off or unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    /// The limit the reading is held against; unset when off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<f64>,
+    /// Whether the gate holds new jobs now.
+    pub holds: bool,
+    /// More of the reading: the CPU use, swap, or why it holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    /// Why the reading failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

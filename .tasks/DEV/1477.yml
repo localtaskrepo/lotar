@@ -1,15 +1,16 @@
 title: 'Agents page: a hosts panel (reachable, within hours, running jobs, load/memory/disk gates)'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-shots'
+assignee: '@merge'
 created: 2026-12-19T21:24:32.318550+00:00
-modified: 2026-12-20T01:56:31.051365+00:00
+modified: 2026-12-20T02:32:51.874251+00:00
 effort: 3.88pt
 relationships:
   blocks:
   - DEV-1485
+  - DEV-1491
   related:
   - staff:STAF-155
   - DEV-1478
@@ -18,6 +19,7 @@ relationships:
   - DEV-1485
   - DEV-1479
   - DEV-1480
+  - DEV-1491
 comments:
 - date: 2026-12-20T00:26:11.267529+00:00
   author: claude
@@ -242,6 +244,56 @@ comments:
       reason: the merge runs the full suites
     next: 'Merge: rerun the CI checks on 3af572da9 and fast-forward'
   job: job-20261220T013950.925Z-189
+- date: 2026-12-20T02:27:42.520628+00:00
+  author: claude
+  text: 'Stalled since 2026-12-20T01:56Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-20T02:31:47.505480+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Reviewed `3af572da9`, the one commit on `agent/DEV-1477` past main. Every "Done when" item holds.
+
+    - **Contract:** `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `serve.md`, `api-quick-reference.md` and `agent.md` agree on `machine` and `hosts[].last_seen_at`. The feed version is now 4, bumped once.
+    - **DEV-1478 landed on main since then (`40d019fb8`):** it left the version at 3, so 4 is still right. `git merge-tree` shows conflicts only in `serve.md`, `api-quick-reference.md` and `openapi.json`. The merge's rebase has to resolve them.
+    - **Behaviour (read in the code):**
+      - Last seen is stored only when a host answers ready (`agent_hosts.rs` `record`).
+      - A gate that is off shows "off". A failed reading shows its error and no value.
+      - Remote hosts show "Gates are read on this Mac only". The card sits below Queue.
+    - **Checks I reran:** all passed (listed below). `worktree.ts create` ran cleanly. No files changed.
+    - **UI:**
+      - I read the 12 screenshots on the ticket.
+      - I took my own shots in light and dark at 1920, 1440 and 390, from a scratch server with two fake agent hosts and a forced reading over the limits. Load showed `70 of 56` and memory `12% free`, and the bars turned to the warning colour.
+      - No sideways scroll at any width. Every state has a text label.
+    - **Minor, filed:** [DEV-1491](https://lotar.pyxzl.net/task/DEV-1491). This Mac can still say "Runs jobs" while load and memory are past their limits. The reason: `holds` is the gates' last saved check, and that check runs only when a job tries to start. DEV-1491 depends on DEV-1477. [DEV-1485](https://lotar.pyxzl.net/task/DEV-1485) (stale readings) stays as filed.
+  report:
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/dev881/) | test(/status_feed/) | test(/memory_gate/) | test(/disk_gate/) | test(/agent_hosts/)'
+      result: passed
+      reason: 75 tests
+    - command: npx vitest run --config view/vitest.config.ts AgentHostsCard.spec.ts AgentJobs.spec.ts
+      result: passed
+      reason: 65 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run build:smoke
+      result: passed
+    - command: npx vitest run --config smoke/vitest.config.ts smoke/tests/ui.agent-jobs.smoke.spec.ts -t DEV-1477
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'Merge: rebase onto main (DEV-1478 landed; docs conflicts only), rerun the CI checks, fast-forward'
+  job: job-20261220T022759.887Z-1
+- date: 2026-12-20T02:32:50.027714+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1477` onto `main` conflicts in `docs/help/api-quick-reference.md`, `docs/help/serve.md`, `docs/openapi.json`; lotar aborted the rebase, `agent/DEV-1477` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29f56197b71c29560cc4cd500384390a8d14c417f58255c37db121600c953646
 - attachment: agents-hosts-mockup-light-1440.af0cd6382a447e3e19a52e4a028830ac.png
@@ -262,6 +314,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad70c73d2e82709942abc5235ecfac70f04bd8e5ad85d54b125473d17285ada1b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5b7a73a621ea21c618f2435c50d0d3abff1dca44c360039b72c4bae8bbda4fd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6246ffbdf5fdcb49d90969c122e808444b6c45d252354ef0aa95cb270b02bf19
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72b8b9aa06862e5324144afe6ae6962eed6efebdc4c21481896e686c94bbd226
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1546b1785bd8f2333dad8b4a089fa9cb56ece280b524c9408994632e9d62706
 description: |-
   `/api/status` lists agent hosts (their hours, timezone, whether they're within hours and reachable, and the jobs running there), but the web UI only shows a job's host. The staff status page fills the gap with a Machines tile: this Mac's load against its cores, and the T3 environments that are off (staff src/health.rs, `hosts`).
 
@@ -595,4 +649,61 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-20T02:27:35.617991+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-20T02:27:36.140851+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+- at: 2026-12-20T02:27:37.291150+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-20T02:28:19.462075+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72b8b9aa06862e5324144afe6ae6962eed6efebdc4c21481896e686c94bbd226
+- at: 2026-12-20T02:31:32.150542+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1491"]}'
+- at: 2026-12-20T02:31:37.162691+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1491"]}'
+- at: 2026-12-20T02:31:47.910373+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare, merge-retried
+    new: ui, agent, spare, merge-retried, review-passed
+- at: 2026-12-20T02:32:02.348389+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, spare, merge-retried, review-passed
+    new: ui, agent, spare, merge-retried
+- at: 2026-12-20T02:32:51.874251+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1546b1785bd8f2333dad8b4a089fa9cb56ece280b524c9408994632e9d62706
 fix_provider: claude

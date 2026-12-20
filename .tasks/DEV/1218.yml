@@ -3,10 +3,9 @@ status: Blocked
 priority: Low
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:27:20.835893+00:00
-modified: 2026-12-20T02:13:32.249338+00:00
-due_date: 2027-02-15
+modified: 2026-12-20T02:15:39.119667+00:00
 relationships:
   depends_on:
   - DEV-1206
@@ -24,6 +23,8 @@ relationships:
   - DEV-1215
   - DEV-1217
   - DEV-1489
+  - DEV-1214
+  parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:36.299893+00:00
   author: claude
@@ -75,10 +76,13 @@ comments:
     - Earlier steps still open: DEV-1193, DEV-1205, DEV-1206, DEV-1208, DEV-1209, DEV-1211–DEV-1215, DEV-1217 in `Todo`; DEV-1210, DEV-1216 in progress. Steps run one after another, so starting now would conflict.
     - `proposal` tag already removed, due date `2027-02-15` set. No code changed, no commit.
     - Back to `Todo`, assigned to mallox until its turn comes.
+- date: 2026-12-20T02:15:38.829616+00:00
+  author: claude
+  text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1206, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e2a733d49601d87b8090cba7acc684635c60c9cb9ae5475198375456afe08ef
 description: |-
-  Step 15 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Any time. Waits for the owner's go-ahead (tag proposal).
+  Step 15 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 4 (DEV-1206), which touches the same CLI handlers. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
   ## What (verified by grep counts)
   - lotar-core: 55 `Result<_, String>`, 64 `ConfigError`, 45 `LoTaRResult`; lotar-tasks 37 String vs 189 `LoTaRResult`. No `From<ConfigError> for LoTaRError`: 42 `map_err(...to_string())` stand in. `ConfigError::IoError(String)` drops the `io::Error`.
@@ -90,8 +94,13 @@ description: |-
   `From<ConfigError>`, `ConfigError::Io(io::Error)`; an `AgentError` converting into `LoTaRError`; CLI handlers return `LoTaRError`; a stable `code` in the REST error body that `instance_writes` reads.
 
   Size: M. Risk: medium (error text the owner and agents read must stay the same; REST error body change goes into openapi/types.ts).
+
+  ## Note (2026-12-19)
+  DEV-1171 (Done) routes more writes through `instance_writes.rs` (`error_from` at line 126), so message matching now covers more paths.
 tags:
 - backend
+- spare
+- waits
 history:
 - at: 2026-12-08T16:29:36.727872+00:00
   actor: claude
@@ -167,3 +176,29 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1206"]}'
+- at: 2026-12-20T02:14:15.910522+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+  - field: description
+    new: +4 -1 lines
+  - field: tags
+    old: backend
+    new: backend, spare, waits
+- at: 2026-12-20T02:14:17.590608+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-02-15
+- at: 2026-12-20T02:14:44.393007+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1489"}'
+- at: 2026-12-20T02:15:39.119667+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1214"]}'

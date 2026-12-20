@@ -2345,6 +2345,8 @@ export interface StatusFeed {
     waiting: StatusWaitingTicket[]
     jobs_24h: StatusJobActivity
     hosts: StatusAgentHost[]
+    /** This machine's gates that hold new jobs (DEV-1477). */
+    machine: StatusMachine
     questions_24h: Record<string, number>
     /** The agent queues' stall, once it lasted `agent.stall.minutes` (version 3, DEV-1479). */
     stall: QueueStall | null
@@ -2405,7 +2407,35 @@ export interface StatusAgentHost {
     timezone: string | null
     within_hours: boolean
     reachable: boolean | null
+    /** When the server last found the host ready; absent when it hasn't since it started (DEV-1477). */
+    last_seen_at?: string
     running_job_ids: string[]
+}
+
+/** This machine's gates (DEV-1477): each reading against the limit that holds new jobs here. */
+export interface StatusMachine {
+    /** The 1-minute load average against `max_load_per_core` times the cores. */
+    load: StatusGate
+    /** Free memory in percent of RAM against `warn_min_free_percent`. */
+    memory: StatusGate
+    /** Free GB on the fullest job worktree or build root volume against `min_free_gb`. */
+    disk: StatusGate
+    /** How many jobs the load supervisor lets this machine run now; absent while it doesn't read the load. */
+    allowance?: AgentLoadAllowance
+}
+
+export interface StatusGate {
+    /** False while the gate is switched off. */
+    enabled: boolean
+    /** The reading; absent when off or unknown. */
+    value?: number
+    /** The limit the reading is held against; absent when off. */
+    limit?: number
+    holds: boolean
+    /** More of the reading: CPU use, swap, or why it holds. */
+    detail?: string
+    /** Why the reading failed. */
+    error?: string
 }
 
 export interface StatusRunningJob {

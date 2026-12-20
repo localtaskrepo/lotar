@@ -5,10 +5,28 @@ type: Epic
 reporter: claude
 assignee: mallox
 created: 2026-12-20T02:12:55.238488+00:00
-modified: 2026-12-20T02:12:55.782862+00:00
+modified: 2026-12-20T02:14:54.680687+00:00
 relationships:
   related:
   - DEV-1174
+  - DEV-1191
+  - DEV-1193
+  - DEV-1205
+  - DEV-1206
+  - DEV-1208
+  - DEV-1209
+  - DEV-1210
+  - DEV-1211
+  - DEV-1212
+  - DEV-1213
+  - DEV-1214
+  - DEV-1215
+  - DEV-1216
+  - DEV-1217
+  - DEV-1218
+  - DEV-1219
+  - DEV-1490
+  children:
   - DEV-1191
   - DEV-1193
   - DEV-1205
@@ -60,3 +78,88 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1191","DEV-1193","DEV-1205","DEV-1206","DEV-1208","DEV-1209","DEV-1210","DEV-1211","DEV-1212","DEV-1213","DEV-1214","DEV-1215","DEV-1216","DEV-1217","DEV-1218","DEV-1219"]}'
+- at: 2026-12-20T02:14:30.891635+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1191"]}'
+- at: 2026-12-20T02:14:31.433308+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1193"]}'
+- at: 2026-12-20T02:14:32.131805+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1205"]}'
+- at: 2026-12-20T02:14:32.896305+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1206"]}'
+- at: 2026-12-20T02:14:33.568226+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1208"]}'
+- at: 2026-12-20T02:14:34.508248+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1209"]}'
+- at: 2026-12-20T02:14:35.966608+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1210"]}'
+- at: 2026-12-20T02:14:37.158854+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1211"]}'
+- at: 2026-12-20T02:14:37.984202+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1212"]}'
+- at: 2026-12-20T02:14:38.626606+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1213"]}'
+- at: 2026-12-20T02:14:39.568823+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1214"]}'
+- at: 2026-12-20T02:14:40.604685+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1215"]}'
+- at: 2026-12-20T02:14:41.487126+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1216"]}'
+- at: 2026-12-20T02:14:43.588773+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1217"]}'
+- at: 2026-12-20T02:14:44.393265+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1218"]}'
+- at: 2026-12-20T02:14:45.065905+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1219"]}'
+- at: 2026-12-20T02:14:54.680687+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1490"]}'

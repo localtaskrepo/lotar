@@ -102,7 +102,7 @@ Projects, people and config
 - GET  /api/projects/stats?project=PREFIX -> { data: stats }
 - POST /api/projects/create ({ name, prefix?, values? }) -> { data }; creates the project config
 - GET  /api/whoami -> { data: string }; the identity used for `@me`
-- GET  /api/status -> { data: StatusFeed }; this instance's running jobs, agent queue, waiting tickets, configured hosts, 24-hour job and question counts, the queue `stall` (null unless stalled) and runaway agent work (`odd`), every link absolute, `version` 3 ([status feed](serve.md#status-feed))
+- GET  /api/status -> { data: StatusFeed }; this instance's running jobs, agent queue, waiting tickets, configured hosts, this machine's load, memory and disk gates, 24-hour job and question counts, the queue `stall` (null unless stalled) and runaway agent work (`odd`), every link absolute, `version` 4 ([status feed](serve.md#status-feed))
 - GET  /api/config/inspect[?project=PREFIX] -> { data: ConfigInspectResult }; effective values with the source of each (there is no CLI `config inspect`; use `lotar config show --explain`)
 
 Sprints

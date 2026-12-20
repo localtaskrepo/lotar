@@ -621,6 +621,9 @@ struct Asked {
 
 static PROBES: LazyLock<Mutex<HashMap<String, Asked>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
+/// When each host (its [`probe_key`]) last answered ready.
+static LAST_SEEN: LazyLock<Mutex<HashMap<String, Timestamp>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
 /// What the tests' fake hosts answer, by name, instead of ssh.
 #[cfg(test)]
 static TEST_PROBES: LazyLock<Mutex<HashMap<String, Probe>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -688,11 +691,10 @@ pub(crate) fn cached_probe(name: &str, host: &AgentHostConfig, check: Result<Che
     if stale && asked.asking.is_none_or(|since| since.elapsed() >= PROBE_GIVE_UP) {
         asked.asking = Some(Instant::now());
         let host = host.clone();
+        let prefix = probe_key(name, &host);
         std::thread::spawn(move || {
             let probe = check.run(&host);
-            if let Ok(mut probes) = PROBES.lock() {
-                probes.insert(key, Asked { probe, at: Instant::now(), asking: None });
-            }
+            record(prefix, key, probe);
         });
     }
     answer
@@ -701,8 +703,25 @@ pub(crate) fn cached_probe(name: &str, host: &AgentHostConfig, check: Result<Che
 #[cfg(all(test, unix))]
 pub(super) fn prime_probe_cache(name: &str, host: &AgentHostConfig, check: &Check) {
     let key = format!("{}{}", probe_key(name, host), check.key());
-    let probe = check.run(host);
-    PROBES.lock().expect("probe cache").insert(key, Asked { probe, at: Instant::now(), asking: None });
+    record(probe_key(name, host), key, check.run(host));
+}
+
+/// Keep what the host answered under `key`; a ready host was seen now,
+/// under its `prefix` (DEV-1477).
+fn record(prefix: String, key: String, probe: Probe) {
+    if probe == Probe::Ready
+        && let Ok(mut seen) = LAST_SEEN.lock()
+    {
+        seen.insert(prefix, Timestamp::now());
+    }
+    if let Ok(mut probes) = PROBES.lock() {
+        probes.insert(key, Asked { probe, at: Instant::now(), asking: None });
+    }
+}
+
+/// When the host last answered ready in this process (DEV-1477).
+pub fn last_seen(name: &str, host: &AgentHostConfig) -> Option<Timestamp> {
+    LAST_SEEN.lock().ok()?.get(&probe_key(name, host)).copied()
 }
 
 /// Forget what the host answered, so the next placement asks it again.
@@ -964,6 +983,17 @@ mod tests {
             wake: None,
             repos: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_ready_answer_marks_the_host_seen() {
+        let host = AgentHostConfig { ssh: "seen-host".to_string(), ..host(None) };
+        assert_eq!(last_seen("seen", &host), None);
+        record(probe_key("seen", &host), format!("{}a", probe_key("seen", &host)), Probe::Down("off".to_string()));
+        assert_eq!(last_seen("seen", &host), None, "a host that is down wasn't seen");
+        let before = Timestamp::now();
+        record(probe_key("seen", &host), format!("{}a", probe_key("seen", &host)), Probe::Ready);
+        assert!(last_seen("seen", &host).is_some_and(|at| at >= before));
     }
 
     fn at(local: &str) -> Timestamp {

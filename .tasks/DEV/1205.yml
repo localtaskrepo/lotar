@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:37.296772+00:00
-modified: 2026-12-20T02:13:40.152890+00:00
+modified: 2026-12-20T02:15:33.313932+00:00
 relationships:
   depends_on:
   - DEV-1193
@@ -26,6 +26,8 @@ relationships:
   - DEV-1210
   - DEV-1430
   - DEV-1489
+  - DEV-1214
+  parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:24.572274+00:00
   author: claude
@@ -77,6 +79,9 @@ comments:
     - Steps run one after another: this one also touches lotar-agent's test-mode copy (`automation/persistence.rs`), which step 2 changes.
     - Added `depends-on DEV-1193`, so the order shows on the ticket; due stays 2026-12-15.
     - Back to Todo, assigned to mallox, so no merge follows this turn.
+- date: 2026-12-20T02:15:33.030707+00:00
+  author: claude
+  text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1193, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12c6122506b209d670f102febb0358cd4ad645d59c5589cd37c2a77861695c81
 description: |-
@@ -237,3 +242,13 @@ history:
   changes:
   - field: due_date
     old: 2026-12-15
+- at: 2026-12-20T02:14:32.131177+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1489"}'
+- at: 2026-12-20T02:15:33.313932+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1214"]}'

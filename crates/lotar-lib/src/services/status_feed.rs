@@ -2,10 +2,10 @@
 //! list and question dates by ticket. The feed reads the backlog at startup,
 //! after a config change, and every [`FULL_READ_EVERY`] to catch missed events.
 
-use crate::api_types::{StatusAgentHost, StatusFeed, StatusInstance, StatusQueue, StatusQueueEntry, StatusRunningJob, StatusWaitingTicket};
+use crate::api_types::{StatusAgentHost, StatusFeed, StatusInstance, StatusMachine, StatusQueue, StatusQueueEntry, StatusRunningJob, StatusWaitingTicket};
 use crate::config::types::ResolvedConfig;
 use crate::services::agent_queue_service::{AgentQueueService, QueuedEntry};
-use crate::services::{agent_hosts, agent_job_service};
+use crate::services::{agent_hosts, agent_job_service, disk_gate, load_supervisor, memory_gate};
 use crate::storage::TaskFilter;
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
@@ -17,7 +17,7 @@ use std::sync::{LazyLock, Mutex, Once};
 use std::time::{Duration, Instant};
 
 /// The format's version: it grows when fields are added.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 /// The statuses of a ticket that waits for someone.
 const WAITING_STATUSES: [&str; 2] = ["HelpNeeded", "Blocked"];
@@ -74,6 +74,7 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
         waiting,
         jobs_24h,
         hosts,
+        machine: machine(tasks_dir),
         questions_24h,
         stall: crate::services::queue_stall::current(tasks_dir),
         odd,
@@ -90,9 +91,16 @@ fn hosts(config: Option<&ResolvedConfig>, running: &[(StatusRunningJob, Option<S
             timezone: host.time_zone().ok().and_then(|zone| zone.iana_name().map(str::to_string)),
             within_hours: agent_hosts::within_hours(host, now),
             reachable: agent_hosts::observed_reachability(name, host),
+            last_seen_at: agent_hosts::last_seen(name, host).map(|at| at.to_string()),
             running_job_ids: running.iter().filter(|(_, placement)| placement.as_ref() == Some(name)).map(|(job, _)| job.job_id.clone()).collect(),
         })
         .collect()
+}
+
+/// This machine's gates and the load supervisor's allowance (DEV-1477).
+fn machine(tasks_dir: &Path) -> StatusMachine {
+    let (load, memory) = memory_gate::machine(tasks_dir);
+    StatusMachine { load, memory, disk: disk_gate::machine(tasks_dir), allowance: load_supervisor::current().map(|allowance| allowance.to_api()) }
 }
 
 /// The jobs of this process and those the other processes' records name,

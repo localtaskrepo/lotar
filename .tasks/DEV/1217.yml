@@ -3,10 +3,9 @@ status: Blocked
 priority: Low
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:27:08.240241+00:00
-modified: 2026-12-20T02:13:31.887047+00:00
-due_date: 2027-02-15
+modified: 2026-12-20T02:15:38.418952+00:00
 relationships:
   depends_on:
   - DEV-1215
@@ -22,6 +21,7 @@ relationships:
   - DEV-1218
   - DEV-1313
   - DEV-1489
+  parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:31.632788+00:00
   author: claude
@@ -72,10 +72,13 @@ comments:
     - Answer "later" (INBOX-3180): start after the earlier steps, by 2027-02-15; the `proposal` tag is already removed.
     - Earlier steps still open: DEV-1191, DEV-1208, DEV-1212, DEV-1214 in progress; DEV-1215 (step 12, which this builds on) and others wait for an answer. Steps run one after another, since parallel ones conflict.
     - Same handling as DEV-1209 and DEV-1219: back to Todo, assigned to mallox, due date kept.
+- date: 2026-12-20T02:15:38.418952+00:00
+  author: claude
+  text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1215, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01f15049ee7bd6ba1f8fcafb8cc42d4555e8e9a011d386043254fdbb5fe5afb7
 description: |-
-  Step 14 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Any time; best after step 12. Waits for the owner's go-ahead (tag proposal).
+  Step 14 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 12 (DEV-1215). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
   - `view/components/TaskPanel.vue` (3,877; 2307-3877 unscoped style): attachments (257-530, 1514-1688) as a section plus `useAttachmentReorder`; description editor (1690-1880); sync dialog (872-930, 1376-1448); archive/delete (931-984, 1236-1356); scope or move the styles.
   - Sprint assignment written twice: `pages/TasksList.vue:1458,1583,392-446` and `components/TaskPanel.vue:2094,2104,820-870`: one `SprintAssignDialog`.
@@ -85,8 +88,13 @@ description: |-
   - Patterns: data loading (store in TasksList/Board/Calendar/Insights; direct API in SprintsList/ReleasesList/Dependencies/AgentJobs), SSE JSON parsing written 10x (a typed `onJson` in `useSse`), payload types declared locally (`TasksList.vue:1825`, `useSyncRuns.ts:87`, `SyncHub.vue:960`), errors as toasts in some pages and inline refs in others.
 
   Size: L. Risk: medium (browser checks and screenshots per page, skill ui-review).
+
+  ## Note (2026-12-19)
+  DEV-1313 (Done) already dropped `useTaskStore`'s legacy flat surface.
 tags:
 - ui
+- spare
+- waits
 history:
 - at: 2026-12-08T16:29:32.104123+00:00
   actor: claude
@@ -167,3 +175,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1215"]}'
+- at: 2026-12-20T02:14:14.139640+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+  - field: description
+    new: +4 -1 lines
+  - field: tags
+    old: ui
+    new: ui, spare, waits
+- at: 2026-12-20T02:14:15.608038+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-02-15
+- at: 2026-12-20T02:14:43.588171+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1489"}'

@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:38.816358+00:00
-modified: 2026-12-20T02:13:42.250608+00:00
+modified: 2026-12-20T02:15:33.962908+00:00
 relationships:
   depends_on:
   - DEV-1205
@@ -25,6 +25,8 @@ relationships:
   - DEV-1216
   - DEV-1218
   - DEV-1489
+  - DEV-1214
+  parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:29.062560+00:00
   author: claude
@@ -75,6 +77,9 @@ comments:
     - Earlier steps: [DEV-1191](https://lotar.pyxzl.net/task/DEV-1191) Reviewing, [DEV-1193](https://lotar.pyxzl.net/task/DEV-1193) Todo (due 2026-12-15), [DEV-1205](https://lotar.pyxzl.net/task/DEV-1205) HelpNeeded
     - Steps run one after another (parallel ones conflict), so this job changed no code
     - Approved (`proposal` tag already off), due `2026-12-22` stays; back to Todo for mallox, like the other approved-later steps
+- date: 2026-12-20T02:15:33.678349+00:00
+  author: claude
+  text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1205, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed). Type Bug→Chore and priority High→Medium: it is a refactor with nothing live broken; DEV-1171 no longer waits on it.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9028846f39ff49daccbf2b5489b9186040aee194fcabc76b89430791fe940a1
 description: |-
@@ -231,3 +236,13 @@ history:
   changes:
   - field: due_date
     old: 2026-12-22
+- at: 2026-12-20T02:14:32.895779+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1489"}'
+- at: 2026-12-20T02:15:33.962908+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1214"]}'

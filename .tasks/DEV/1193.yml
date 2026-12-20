@@ -3,10 +3,8 @@ status: Todo
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
 created: 2026-12-08T10:25:18.627800+00:00
-modified: 2026-12-20T02:13:32.523660+00:00
-due_date: 2026-12-15
+modified: 2026-12-20T02:15:39.441930+00:00
 relationships:
   blocks:
   - DEV-1205
@@ -23,6 +21,7 @@ relationships:
   - DEV-1218
   - DEV-1430
   - DEV-1489
+  parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:18.198379+00:00
   author: claude
@@ -75,10 +74,13 @@ comments:
     - Step 1 [DEV-1191](https://lotar.pyxzl.net/task/DEV-1191) is InProgress with `@fix` now; it splits `agent_job_service.rs`, which this step edits (git, kill, name helpers), so running both conflicts.
     - Approved (no `proposal` tag), due 2026-12-15: start once DEV-1191 is merged.
     - No code changed, no commit.
+- date: 2026-12-20T02:15:39.441930+00:00
+  author: claude
+  text: 'Triage 2026-12-19, owner approved ("Apply all"): ready for an agent now (step 1 DEV-1191 is Done), so assignee cleared for @fix and the overdue due date dropped; child of epic DEV-1489; description refreshed with current paths.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8943bbaffa72db3a5f2463e7f6a2fb78044ecdb4ce8f815c2c0c0ce52d739183
 description: |-
-  Step 2 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 1. Waits for the owner's go-ahead (tag proposal).
+  Step 2 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 1 (DEV-1191, Done). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
   ## Duplicates (verified by grep/reading)
   - Git: `git_stdout` (`agent_job_service.rs:3567`), `hosted::git` (547), `merge::git` (903); `merge::common_dir` (1083) copies lotar-core `utils::git::verified_common_dir`.
@@ -93,6 +95,9 @@ description: |-
   `git_out(dir, args, opts)` in lotar-core `utils::git`; one killer with a graceful mode; a `ProcessRunner`; `locked_json_file(path, wait)`; one `duration_text`, one `safe_name`; an `agent_env` module (all agent env vars, test hooks behind it); a `state_dir` module.
 
   Size: M. Risk: low-medium (process handling: run the agent and check-lock tests).
+
+  ## Note (2026-12-19): paths moved
+  Step 1 (DEV-1191) split `agent_job_service.rs` into `agent_job_service/*.rs`; the file now has 98 lines, so its line numbers above are stale. Find each item by name with `grep -rn`. Now: `git_stdout` `agent_job_service/worktree.rs:211`, `merge::git` `merge.rs:1032`, `merge::common_dir` `merge.rs:1228`, `run_shell`/`run_process` `merge.rs:1247-1293`, `terminate_child`/`descendant_pids` `process.rs:93,237`, `duration_text` `check_lock.rs:977` and `agent_hosts.rs:294`, `safe_name` `agent_active_jobs.rs:150`, `run_and_wait` `automation_service.rs:2373`.
 tags:
 - backend
 - agent
@@ -205,3 +210,23 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1208"]}'
+- at: 2026-12-20T02:14:17.883483+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -1 lines
+- at: 2026-12-20T02:14:18.677235+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-15
+- at: 2026-12-20T02:14:18.976109+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-20T02:14:31.432699+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1489"}'

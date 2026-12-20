@@ -132,7 +132,7 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 - `GET /api/projects/list` - List projects
 - `GET /api/projects/stats?project=PREFIX` - Project stats
 - `GET /api/whoami` - Resolve the identity that auto-populates reporter/assignee fields.
-- `GET /api/status` - This instance's [status feed](#status-feed): running jobs, agent queue, waiting tickets, configured hosts, 24-hour job and question counts, a queue stall, and runaway agent work.
+- `GET /api/status` - This instance's [status feed](#status-feed): running jobs, agent queue, waiting tickets, configured hosts, this machine's gates, 24-hour job and question counts, a queue stall, and runaway agent work.
 - Sprint endpoints (`/api/sprints/*`) expose creation, listing, metrics, and cleanup flows (see `docs/help/sprints.md` for the full matrix).
 - Release endpoints (`/api/releases/*`) create, list, fill and release releases (see [Releases](./releases.md)).
 
@@ -214,7 +214,7 @@ These still write the files directly: `sprint cleanup-refs` and `normalize`, whi
 
 ```json
 { "data": {
-  "version": 3,
+  "version": 4,
   "instance": { "name": "lotar", "url": "https://lotar.example.com" },
   "generated_at": "2026-11-25T22:00:00Z",
   "running": [ { "job_id": "job-1", "ticket_id": "DEV-12", "title": "Fix the login", "profile": "fix", "runner": "t3",
@@ -233,7 +233,14 @@ These still write the files directly: `sprint cleanup-refs` and `normalize`, whi
                        "job_url": "https://lotar.example.com/agents?job=job-2" } ]
   },
   "hosts": [ { "name": "worker", "hours": "09:00-21:00", "timezone": "America/Los_Angeles",
-               "within_hours": true, "reachable": null, "running_job_ids": ["job-1"] } ],
+               "within_hours": true, "reachable": true, "last_seen_at": "2026-11-25T21:59:30Z",
+               "running_job_ids": ["job-1"] } ],
+  "machine": {
+    "load": { "enabled": true, "value": 17.6, "limit": 16, "holds": true, "detail": "load average 17.1 over 5 minutes on 8 cores, ..." },
+    "memory": { "enabled": true, "value": 62, "limit": 30, "holds": false, "detail": "pressure normal, swap 2.0 of 8.0 GB" },
+    "disk": { "enabled": true, "value": 210.4, "limit": 20, "holds": false, "detail": "free on the job worktrees' disk at /Volumes/Builds/jobs" },
+    "allowance": { "jobs": 2, "why": "1-minute load 17.6 of 16, CPU 93% busy over 1 min", "adjusted_at": "2026-11-25T21:59:00Z" }
+  },
   "questions_24h": { "DEV-9": 2 },
   "stall": { "since": "2026-11-25T21:20:00Z", "minutes": 40, "running": 0, "threshold": 2, "queued": 3,
              "waits": [ { "waits_for": "the claude usage hold", "count": 2 }, { "waits_for": "starting", "count": 1 } ],
@@ -252,7 +259,8 @@ These still write the files directly: `sprint cleanup-refs` and `normalize`, whi
 - `queue`: the waiting entries in start order, with what each waits for. When the local slots are full or memory or CPU holds new jobs, the feed reports that limit or hold without checking agent hosts. `lotar agent queue` also checks whether a job could start on a remote host. `held` is true while new jobs wait for memory, CPU or disk space, the queue is paused or the last queue worker stopped on an error, and `held_reason` says why (several reasons joined by `; `).
 - `waiting`: tickets HelpNeeded or Blocked, longest waiting first, with `assignee` (who it waits on) and `since` (when it got that status, the date of its question).
 - `jobs_24h`: activity in the 24 hours ending at `generated_at`. `profiles` is keyed by agent profile (empty string for a bare runner). `finished` counts successful jobs. `failed`, `cancelled` and `cost_usd` also use the recorded end time. The cost sums known USD amounts across those outcomes. `runs_per_hour` is a 24-item array, most recent hour first, by the time each job was queued, else created, so a run counts the same before and after a restart. `runs_by_ticket` counts those same runs by ticket ID. `failed_jobs` is newest first. In-memory records take precedence over saved logs for the same job ID. A missing recorded end contributes no outcome or cost. A saved job counts by its recorded dates, not the log file's; one without a valid date is skipped, a status line with an unknown status or a malformed date leaves the last valid one in place, and a replaced log is read again. Logging turned off or a pruned or unreadable log can leave history incomplete.
-- `hosts`: each configured agent host, with its schedule, effective IANA timezone when known, and the IDs of jobs running there. `hours: null` means always scheduled. An omitted timezone in the config uses the machine's timezone. `within_hours` follows the same schedule as job placement. `reachable` comes from the server process's latest usable placement check within the last minute and is `null` when that process has no recent observation. Reading the feed never contacts or wakes a host.
+- `hosts`: each configured agent host, with its schedule, effective IANA timezone when known, and the IDs of jobs running there. `hours: null` means always scheduled. An omitted timezone in the config uses the machine's timezone. `within_hours` follows the same schedule as job placement. `reachable` comes from the server process's latest usable placement check within the last minute and is `null` when that process has no recent observation. Reading the feed never contacts or wakes a host. `last_seen_at` is when the server process last found the host ready; it is absent when it hasn't since it started.
+- `machine` (version 4): this machine's gates that hold new jobs, each with `enabled` (false while switched off), `value` against `limit`, `holds`, a `detail` (CPU use, swap, or why it holds) and an `error` when the reading failed (then no `value`). `load` is the 1-minute load average against `agent.memory_gate.max_load_per_core` times the cores (the gate holds on the 5-minute average with the CPU busy); `memory` is free memory in percent of RAM against `warn_min_free_percent` (memory pressure warn under it holds, as do critical and nearly full swap); `disk` is free GB on the fullest job worktree or build root volume against `agent.disk_gate.min_free_gb`. `allowance` is the [load supervisor's](agent.md#memory-gate) number of jobs this machine may run now, and why; absent while it doesn't read the load. Remote hosts' load isn't read.
 - `questions_24h`: count of structured question comments by ticket ID, using comment creation time. Both open and answered questions count. Deleted questions and deleted tickets are excluded. Tickets with zero questions are omitted.
 - `stall` (version 3): `null`, or the agent queues' [stall](agent.md#queue-stalls) once it has lasted `agent.stall.minutes`: `since` when, `minutes` how long, `running` and `threshold` (fewer running than this is the stall), `queued` entries that could start, `waits` what they wait for in a few words with counts, `holds` the provider usage holds among them, and `checked_at` the last look.
 - `odd` (version 3): [runaway agent work](agent.md#runaway-agent-work), worked out from `jobs_24h`: each looping profile (`kind: profile_loop`, `profile`, `count` runs in the last hour, `usual` runs per hour over the 23 hours before), most runs first, then each ticket with many jobs (`kind: ticket_jobs`, `ticket_id`, `count` jobs in 24 hours), most jobs first. `text` says it in one line; `url` opens the Agents page filtered to the profile or the ticket. Empty when nothing runs away.

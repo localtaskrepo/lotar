@@ -1,11 +1,10 @@
 title: 'Detect runaway agent work: a profile looping, a ticket with 6+ jobs in 24 h (status, Agents page, event)'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-19T21:24:32.947090+00:00
-modified: 2026-12-20T02:13:56.712948+00:00
+modified: 2026-12-20T02:18:06.340815+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -16,6 +15,7 @@ relationships:
   - DEV-1479
   - DEV-1486
   - DEV-1480
+  - DEV-1410
 comments:
 - date: 2026-12-20T00:47:53.190348+00:00
   author: claude
@@ -187,6 +187,41 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50568036965'
     next: The merge agent takes over in a new session
+- date: 2026-12-20T02:14:47.366584+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is `40d019fb8` on origin
+
+    - LoTaR had fast-forwarded `main` to `681d93ba4` and amended `.tasks` (`529dc7b09`); new ticket edits (`DEV-1209`..`1213`, `1478`) appeared since, amended in again: `40d019fb8`
+    - Checks passed on CI on `681d93ba4` (code unchanged since): https://github.com/localtaskrepo/lotar/actions/runs/50568036965
+    - `git push`: `0c653241f..40d019fb8`, hooks ran, main checkout clean
+    - No rule or config files changed: no `lotar trust` needed
+    - Follow-up already tracked: [DEV-1486](https://lotar.pyxzl.net/task/DEV-1486); no new ticket
+  report:
+    commits:
+    - hash: 40d019fb8
+      what: DEV-1478 runaway agent work detection (pending .tasks edits amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50568036965 on 681d93ba4
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+  job: job-20261220T020125.589Z-10
+- date: 2026-12-20T02:17:46.856275+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 40d019fb831d9ae761c8b9b03110f1f76e6eb008
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b148c59ae0dacdd6d2f76c6ba2dd72397abbdf6f5194c5d16bc7ed38667c62e
 - attachment: agents-after-dark-1440.eaeaba45254a75d44709f15d6ac73312.png
@@ -218,6 +253,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca37d8e10683c2de15c9d5a8ea4968fcc639f1528a9a86055bcbab3858526baf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecc12428c1ee6877bc251ab32e43c4a0f0df917a8cfda8ddb6c4722561016171
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5672f99241b5c2260e09142428d5432baeaac7f437148cf4b2fb4a3a2138c72
+releases:
+- 21
 description: |-
   lotar doesn't notice its own jobs running away. Today the staff status page does it (staff src/health.rs, `odd`):
   - A profile (worker group) loops: at least 10 runs in the last hour, and over 3 times its usual hourly rate.
@@ -246,7 +283,6 @@ tags:
 - backend
 - spare
 - ui
-- merge-retried
 history:
 - at: 2026-12-19T21:24:33.732934+00:00
   actor: claude
@@ -565,4 +601,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5672f99241b5c2260e09142428d5432baeaac7f437148cf4b2fb4a3a2138c72
+- at: 2026-12-20T02:14:58.826477+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend, spare, ui, merge-retried
+    new: agent, backend, spare, ui, live-pending
+- at: 2026-12-20T02:17:43.556437+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T02:17:47.473241+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T02:17:48.748911+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, spare, ui, live-pending
+    new: agent, backend, spare, ui, live-closing
+- at: 2026-12-20T02:17:51.161227+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T02:18:05.927636+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T02:18:06.340815+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, spare, ui, live-closing
+    new: agent, backend, spare, ui
 fix_provider: claude

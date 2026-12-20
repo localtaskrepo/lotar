@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:26:36.977771+00:00
-modified: 2026-12-20T02:14:01.748124+00:00
+modified: 2026-12-20T02:15:36.493120+00:00
 relationships:
   depends_on:
   - DEV-1193
@@ -23,6 +23,7 @@ relationships:
   - DEV-1214
   - DEV-1213
   - DEV-1489
+  parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:01.559178+00:00
   author: claude
@@ -76,6 +77,9 @@ comments:
     - Step 1 DEV-1191 is Done. Step 2 DEV-1193 is Todo; step 5 DEV-1208 is HelpNeeded. Running now would conflict in `agent_job_service`.
     - Added both as prerequisites (depends-on); the ticket continues when they are done. No question for him.
   job: job-20261220T021320.068Z-13
+- date: 2026-12-20T02:15:36.493120+00:00
+  author: claude
+  text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1193, DEV-1208, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5b0855f3db18c4997fef92d4d8bf52d78f758286ed9c7a60db82ccb8ba4f76e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58f86dbd58365143fa4020b76c18a65902c6c2d5883bda92ed409ee652d7a2e5
@@ -258,3 +262,8 @@ history:
   changes:
   - field: due_date
     old: 2027-01-15
+- at: 2026-12-20T02:14:37.982217+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1489"}'

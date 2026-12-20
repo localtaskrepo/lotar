@@ -3,10 +3,9 @@ status: Blocked
 priority: Low
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:27:06.480165+00:00
-modified: 2026-12-20T02:13:31.548867+00:00
-due_date: 2027-02-15
+modified: 2026-12-20T02:15:38.104161+00:00
 relationships:
   depends_on:
   - DEV-1206
@@ -16,6 +15,8 @@ relationships:
   - DEV-1210
   - DEV-1218
   - DEV-1489
+  - DEV-1214
+  parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:26.387753+00:00
   author: claude
@@ -66,10 +67,13 @@ comments:
     - Your answer (INBOX-3179): start by 2027-02-15 after the earlier steps. Due date 2027-02-15 is set, `proposal` tag is off.
     - Prerequisite step 4 (DEV-1206) is still Todo, as are steps 2-6 and 8-12; steps 7 (DEV-1210) and 15 (DEV-1218) are in progress. Starting now would conflict with them.
     - No code changed. Back to Todo, assigned to mallox like the other approved-later steps.
+- date: 2026-12-20T02:15:37.830467+00:00
+  author: claude
+  text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1206, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f5a19a582b7d30ed476c4e0dd034091ffd6e58997a63be00137e75b12de79d3
 description: |-
-  Step 13 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Any time after step 4. Waits for the owner's go-ahead (tag proposal). Each bullet can be its own commit.
+  Step 13 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 4 (DEV-1206); the `api_types.rs` bullet after step 7 (DEV-1210). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489. Each bullet can be its own commit.
 
   - `crates/lotar-lib/src/routes/tasks.rs`: one `register` function spans 11-1045: split crud, comments, references, history.
   - `crates/lotar-lib/src/web_server.rs` (1,883): http, static, sse, security (host/origin), watch (1059-1566).
@@ -82,8 +86,13 @@ description: |-
   - REST routes nothing calls (`/api/activity/authors`, `/api/activity/changed_tasks`, `/api/tasks/commit_diff`, alias `/api/tasks/stream`): keep only if they count as public API (owner decides; documented in openapi).
 
   Size: M each. Risk: low-medium (moves).
+
+  ## Note (2026-12-19)
+  The last bullet (keep the unused REST routes as public API or remove them) is the owner's call: ask it as one question with options when this step starts.
 tags:
 - backend
+- spare
+- waits
 history:
 - at: 2026-12-08T16:29:26.875075+00:00
   actor: claude
@@ -154,3 +163,29 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1206"]}'
+- at: 2026-12-20T02:14:12.284676+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+  - field: description
+    new: +4 -1 lines
+  - field: tags
+    old: backend
+    new: backend, spare, waits
+- at: 2026-12-20T02:14:13.890105+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-02-15
+- at: 2026-12-20T02:14:41.486877+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1489"}'
+- at: 2026-12-20T02:15:38.104161+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1214"]}'

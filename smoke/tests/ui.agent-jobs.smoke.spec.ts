@@ -478,6 +478,132 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
+    it('shows this Mac and each agent host with its gates, reachability and jobs (DEV-1477)', async () => {
+        const agents = await createFixtureAgents({ fix: {} }, 'lotar-smoke-agents-hosts-');
+
+        try {
+            const workspace = await SmokeWorkspace.create({
+                seedFiles: { '.tasks/config.yml': configWithAgents(agents.yaml) },
+            });
+
+            try {
+                const server = await startLotarServer(workspace);
+                try {
+                    await withPage(`${server.url}/agents`, async (page) => {
+                        const card = page.getByTestId('agent-hosts');
+                        const hosts = card.getByTestId('agent-host');
+                        // No agent host set up: this Mac only, with its three gates.
+                        await card.locator('[data-host="this-mac"]').waitFor({ timeout: 15_000 });
+                        expect(await hosts.count()).toBe(1);
+                        expect(
+                            await card
+                                .getByTestId('agent-host-gate')
+                                .evaluateAll((els) => els.map((el) => el.getAttribute('data-gate'))),
+                        ).toEqual(['load', 'memory', 'disk']);
+
+                        let failStatus = false;
+                        await page.route('**/api/status*', async (route) => {
+                            if (failStatus) {
+                                return route.fulfill({
+                                    status: 500,
+                                    json: { error: { code: 'INTERNAL', message: 'status broke' } },
+                                });
+                            }
+                            const response = await route.fetch();
+                            const body = await response.json();
+                            const now = Date.now();
+                            body.data.running = [
+                                {
+                                    job_id: 'job-1',
+                                    ticket_id: 'UIAG-1',
+                                    title: 'Remote work',
+                                    profile: 'fix',
+                                    runner: 'claude',
+                                    started_at: new Date(now - 5 * 60_000).toISOString(),
+                                    job_url: `${server.url}/agents?job=job-1`,
+                                    ticket_url: `${server.url}/task/UIAG-1`,
+                                },
+                            ];
+                            body.data.hosts = [
+                                {
+                                    name: 'studio',
+                                    hours: '08:00-20:00',
+                                    timezone: 'Europe/Berlin',
+                                    within_hours: true,
+                                    reachable: false,
+                                    last_seen_at: new Date(now - 20 * 60_000).toISOString(),
+                                    running_job_ids: [],
+                                },
+                                {
+                                    name: 'mini',
+                                    hours: null,
+                                    timezone: null,
+                                    within_hours: true,
+                                    reachable: true,
+                                    running_job_ids: ['job-1'],
+                                },
+                            ];
+                            body.data.machine = {
+                                load: { enabled: true, value: 17.6, limit: 16, holds: true, detail: 'load high' },
+                                memory: { enabled: true, value: 62, limit: 30, holds: false },
+                                disk: { enabled: false, holds: false },
+                            };
+                            await route.fulfill({ response, json: body });
+                        });
+                        await page.getByRole('button', { name: 'Refresh jobs' }).click();
+
+                        await expect.poll(() => hosts.count(), { timeout: 10_000 }).toBe(3);
+                        expect(await hosts.evaluateAll((els) => els.map((el) => el.getAttribute('data-host')))).toEqual(
+                            ['this-mac', 'mini', 'studio'],
+                        );
+                        expect(await card.getByTestId('agent-hosts-count').textContent()).toBe('3 · 2 need a look');
+                        const mac = card.locator('[data-host="this-mac"]');
+                        expect(await mac.textContent()).toContain('Holds new jobs');
+                        expect(
+                            await mac.locator('[data-gate="load"] [data-testid="agent-host-gate-value"]').textContent(),
+                        ).toBe('17.6 of 16 · holds');
+                        expect(
+                            await mac.locator('[data-gate="disk"] [data-testid="agent-host-gate-value"]').textContent(),
+                        ).toContain('off');
+                        expect(await mac.textContent()).toContain('No jobs running.');
+                        const studio = card.locator('[data-host="studio"]');
+                        expect(await studio.textContent()).toContain('Unreachable');
+                        expect(await studio.getByTestId('agent-host-meta').textContent()).toContain(
+                            'Last seen 20 minutes ago',
+                        );
+                        const remoteJob = card.locator('[data-host="mini"]').getByTestId('agent-host-job');
+                        expect(await remoteJob.textContent()).toBe('UIAG-1');
+                        expect(await remoteJob.getAttribute('href')).toBe('/agents?job=job-1');
+
+                        // No sideways scroll on a phone.
+                        await page.setViewportSize({ width: 390, height: 844 });
+                        await expect
+                            .poll(() => page.evaluate(() => document.documentElement.scrollWidth), { timeout: 5_000 })
+                            .toBeLessThanOrEqual(390);
+
+                        // The status request fails: the card says so with a retry.
+                        failStatus = true;
+                        await page.getByRole('button', { name: 'Refresh jobs' }).click();
+                        await card.getByTestId('agent-hosts-error').waitFor({ timeout: 10_000 });
+                        expect(await card.getByTestId('agent-hosts-error').textContent()).toContain('status broke');
+                        failStatus = false;
+                        await card.getByTestId('agent-hosts-retry').click();
+                        await expect
+                            .poll(() => card.getByTestId('agent-hosts-error').count(), { timeout: 10_000 })
+                            .toBe(0);
+                        expect(await hosts.count()).toBe(3);
+                    });
+                } finally {
+                    await server.stop();
+                }
+            } finally {
+                await workspace.dispose();
+            }
+        } finally {
+            await agents.dispose();
+        }
+    });
+
     it('lists the queue by priority with kinds and moves an entry to the top', async () => {
         const agents = await createFixtureAgents({ fix: {}, review: {} }, 'lotar-smoke-agents-queue-');
 

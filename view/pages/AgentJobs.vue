@@ -210,6 +210,14 @@
         </details>
       </UiCard>
 
+      <AgentHostsCard
+        :feed="statusFeed"
+        :error="statusError"
+        :loading="statusLoading"
+        @retry="loadStatus()"
+        @open-job="openJobById"
+      />
+
       <AgentQueueState v-if="queue" :queue="queue" :stats="queueStats" :queues="queues" :stall="stall" />
 
       <UiCard class="agents-section" data-testid="agent-history" aria-label="History">
@@ -488,6 +496,7 @@ import type {
   QueueStall,
   StatusOdd,
 } from '../api/types'
+import AgentHostsCard from '../components/AgentHostsCard.vue'
 import AgentActivity24h from '../components/AgentActivity24h.vue'
 import AgentJobDetail from '../components/AgentJobDetail.vue'
 import AgentProfilesTable from '../components/AgentProfilesTable.vue'

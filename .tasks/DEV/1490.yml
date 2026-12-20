@@ -1,0 +1,42 @@
+title: architecture-review.md still says the refactor steps wait for the owner's go-ahead
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-20T02:14:53.080619+00:00
+modified: 2026-12-20T02:14:58.542454+00:00
+effort: 1.28pt
+relationships:
+  related:
+  - DEV-1489
+  - DEV-1174
+  - DEV-1191
+description: |-
+  `docs/research/architecture-review.md` still says the refactor steps wait for the owner's go-ahead (tag `proposal`). The owner approved all of them on 2026-12-08/09 ("later: start after the earlier steps"), and on 2026-12-19 the series was set up as epic DEV-1489 with depends-on links.
+
+  ## Fix
+  - In "Refactor plan, in order", replace "The plan steps wait for the owner's go-ahead (tag `proposal`)" with: approved 2026-12-08/09, run one after another under epic DEV-1489; step 1 (DEV-1191) is Done.
+  - Add a status column or note to the step table (Done / waits on), or point to `lotar list parent:DEV-1489` instead of keeping status in the doc.
+  - Mention that step 1 split `agent_job_service.rs`, so line numbers in the doc that cite it are from before the split.
+
+  ## Done when
+  - [ ] The doc no longer says the steps wait for approval and names epic DEV-1489.
+tags:
+- docs
+history:
+- at: 2026-12-20T02:14:55.585803+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1191"]}'
+- at: 2026-12-20T02:14:57.267673+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.28pt
+- at: 2026-12-20T02:14:58.542454+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: docs

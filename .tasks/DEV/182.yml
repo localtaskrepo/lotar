@@ -1,11 +1,11 @@
 title: Sync tickets with GitHub
-status: Todo
+status: HelpNeeded
 priority: Low
-type: Chore
+type: Feature
 reporter: mallox
 assignee: mallox
 created: 2026-10-25T02:35:38.565868+00:00
-modified: 2026-12-07T10:00:38.892862+00:00
+modified: 2026-12-20T02:15:37.441953+00:00
 relationships:
   related:
   - DEV-268
@@ -69,9 +69,36 @@ comments:
 
     - Back to `Todo`, assigned to mallox; no work or merge follows from this answer.
     - The design notes in comment #1 still hold for when it gets picked up.
+- date: 2026-12-20T02:15:20.047131+00:00
+  author: claude
+  text: 'Background for the question below (triage 2026-12-19): sync still has no push filter (pushing DEV would open ~200 issues) and no comment sync (`sync_service/mapping.rs:313`); no other ticket covers GitHub issue sync. The design notes in comment #1 still hold. Link-only is the cheap first step: attach the matching issue as a reference, sync no fields, open no issues.'
+- date: 2026-12-20T02:15:21.137862+00:00
+  author: claude
+  text: |-
+    GitHub sync phase 1: link-only, or GitHub as public intake plus pushing only DEV tickets tagged public?
+
+    Options:
+    - link: Link-only first (issue references, no field sync) (recommended)
+    - intake: Pull new issues in, push only tickets tagged public
+  question:
+    options:
+    - key: link
+      label: Link-only first (issue references, no field sync)
+      set:
+        status: Todo
+        assignee: '@fix'
+    - key: intake
+      label: Pull new issues in, push only tickets tagged public
+      set:
+        status: Todo
+        assignee: '@fix'
+    recommended: link
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d3518fbd12a0a0a4667f05df918e2fcfd8973c8df8061d013bfe0ea37afb640
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbc664911b7f4f0df402a95abbebf54b7b05243e8c390c05479bccb30334ba0d
 description: We should sync back and forth between github and dev tickets
+tags:
+- triaged
 history:
 - at: 2026-10-25T23:15:06.065529+00:00
   actor: mallox
@@ -132,3 +159,47 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1143"]}'
+- at: 2026-12-20T02:15:07.926507+00:00
+  actor: claude
+  changes:
+  - field: task_type
+    old: Chore
+    new: Feature
+- at: 2026-12-20T02:15:08.897423+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: HelpNeeded
+- at: 2026-12-20T02:15:11.171713+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triage-start
+- at: 2026-12-20T02:15:12.467117+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: triage-start
+    new: ''
+- at: 2026-12-20T02:15:28.109556+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triaged
+- at: 2026-12-20T02:15:29.409761+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbc664911b7f4f0df402a95abbebf54b7b05243e8c390c05479bccb30334ba0d
+- at: 2026-12-20T02:15:37.441953+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox

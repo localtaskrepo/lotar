@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:26:40.993040+00:00
-modified: 2026-12-20T02:13:31.188646+00:00
+modified: 2026-12-20T02:15:39.119207+00:00
 due_date: 2027-02-15
 relationships:
   depends_on:
@@ -25,6 +25,14 @@ relationships:
   - DEV-1215
   - DEV-1292
   - DEV-1489
+  - DEV-1205
+  - DEV-1206
+  - DEV-1208
+  - DEV-1209
+  - DEV-1211
+  - DEV-1216
+  - DEV-1218
+  parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:14.440948+00:00
   author: claude
@@ -241,4 +249,44 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1215"]}'
+- at: 2026-12-20T02:14:39.568189+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1489"}'
+- at: 2026-12-20T02:15:33.314285+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1205"]}'
+- at: 2026-12-20T02:15:33.963199+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1206"]}'
+- at: 2026-12-20T02:15:34.588012+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1208"]}'
+- at: 2026-12-20T02:15:35.140316+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1209"]}'
+- at: 2026-12-20T02:15:36.162946+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1211"]}'
+- at: 2026-12-20T02:15:38.103814+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1216"]}'
+- at: 2026-12-20T02:15:39.119207+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1218"]}'
 fix_provider: claude

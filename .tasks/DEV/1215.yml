@@ -3,10 +3,9 @@ status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:27:05.105496+00:00
-modified: 2026-12-20T02:13:31.886797+00:00
-due_date: 2027-02-15
+modified: 2026-12-20T02:15:37.383784+00:00
 relationships:
   depends_on:
   - DEV-1214
@@ -19,6 +18,7 @@ relationships:
   - DEV-1214
   - DEV-1218
   - DEV-1489
+  parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:19.376377+00:00
   author: claude
@@ -77,10 +77,13 @@ comments:
     - This step needs `/api/capabilities` from step 11 ([DEV-1214](https://lotar.pyxzl.net/task/DEV-1214)), still Todo; steps 2-10 are open too.
     - Triage's fields stay: due `2027-02-15`, tag `proposal` removed.
     - Back to Todo, assigned to mallox, like the other "later" steps (DEV-1213, DEV-1217); no code changed, no commit.
+- date: 2026-12-20T02:15:37.383784+00:00
+  author: claude
+  text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1214, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A099dcd06772544574f88096a41466c292efc87d910e3296de5cbb8e2339691e2
 description: |-
-  Step 12 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 11. Waits for the owner's go-ahead (tag proposal).
+  Step 12 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 11 (DEV-1214). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
   ## What (verified by grep, `view/`)
   - `AgentActivityIndicator` in core components: `components/TaskTable.vue:241,498`, `BoardCard.vue:19,58`, `SprintTaskCell.vue:93`, `TaskPanel.vue:44,1000`; `composables/useAgentActivity.ts` opens a global SSE stream and lists jobs on every list page.
@@ -98,6 +101,8 @@ description: |-
 tags:
 - ui
 - agent
+- spare
+- waits
 history:
 - at: 2026-12-08T16:29:19.851174+00:00
   actor: claude
@@ -183,3 +188,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1217"]}'
+- at: 2026-12-20T02:14:10.487367+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: ui, agent
+    new: ui, agent, spare, waits
+- at: 2026-12-20T02:14:12.082448+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-02-15
+- at: 2026-12-20T02:14:40.604404+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1489"}'

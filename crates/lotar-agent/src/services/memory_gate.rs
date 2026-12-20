@@ -15,7 +15,7 @@
 //! lock. Each hold that ended is added to a history file beside it, so the
 //! hours the gate held can be counted (DEV-882).
 
-use crate::api_types::AgentMemoryHold;
+use crate::api_types::{AgentMemoryHold, StatusGate};
 use crate::config::manager::ConfigManager;
 use crate::config::types::AgentMemoryGateConfig;
 use jiff::{SignedDuration, Timestamp};
@@ -646,6 +646,69 @@ pub(crate) fn load_now(tasks_dir: &Path) -> Option<LoadNow> {
     Some(LoadNow { load, limit: f64::from(config.max_load_per_core) * load.cores as f64, cpu, hold })
 }
 
+/// This machine's load and memory gates against their limits, for the status
+/// feed (DEV-1477): reads memory and the load now, and the hold the last
+/// reading found; saves nothing.
+pub fn machine(tasks_dir: &Path) -> (StatusGate, StatusGate) {
+    let config = gate_config(tasks_dir);
+    if !config.is_enabled() {
+        return (StatusGate::default(), StatusGate::default());
+    }
+    let status = status(tasks_dir);
+    machine_of(&config, read_memory(&config), status.hold.as_ref(), Timestamp::now())
+}
+
+fn machine_of(config: &AgentMemoryGateConfig, reading: Result<MemoryReading, String>, hold: Option<&MemoryHold>, now: Timestamp) -> (StatusGate, StatusGate) {
+    let holds = |gates: [Gate; 2]| hold.filter(|hold| gates.contains(&hold.gate));
+    let cpu_hold = holds([Gate::Cpu, Gate::MemoryAndCpu]);
+    let memory_hold = holds([Gate::Memory, Gate::MemoryAndCpu]);
+    let mut memory = StatusGate {
+        enabled: true,
+        limit: Some(f64::from(config.warn_min_free_percent)),
+        holds: memory_hold.is_some(),
+        detail: memory_hold.map(|hold| hold.reason.clone()),
+        ..StatusGate::default()
+    };
+    let load_on = config.max_load_per_core > 0;
+    let mut load = StatusGate { enabled: load_on, holds: load_on && cpu_hold.is_some(), ..StatusGate::default() };
+    let reading = match reading {
+        Ok(reading) => reading,
+        Err(error) => {
+            memory.error = Some(error.clone());
+            if load_on {
+                load.error = Some(error);
+            }
+            return (load, memory);
+        }
+    };
+    memory.value = reading.free_percent.map(f64::from);
+    if memory.detail.is_none() {
+        let pressure = match reading.pressure {
+            Some(Pressure::Normal) => Some("pressure normal"),
+            Some(Pressure::Warn) => Some("pressure warn"),
+            Some(Pressure::Critical) => Some("pressure critical"),
+            None => None,
+        };
+        let swap = (reading.swap_total > 0).then(|| format!("swap {:.1} of {:.1} GB", reading.swap_used as f64 / GIB, reading.swap_total as f64 / GIB));
+        let parts: Vec<String> = pressure.map(str::to_string).into_iter().chain(swap).collect();
+        memory.detail = (!parts.is_empty()).then(|| parts.join(", "));
+    }
+    if load_on {
+        match reading.load.filter(|load| load.cores > 0) {
+            Some(read) => {
+                load.value = Some(read.one_minute);
+                load.limit = Some(f64::from(config.max_load_per_core) * read.cores as f64);
+                load.detail = Some(cpu_hold.map(|hold| hold.reason.clone()).unwrap_or_else(|| {
+                    let busy = cpu_use_since(&reading, now, CPU_SUPERVISOR_WINDOW_SECS).map(|cpu| format!(", {}", cpu.describe())).unwrap_or_default();
+                    format!("{:.1} over 5 minutes on {} cores{busy}", read.five_minutes, read.cores)
+                }));
+            }
+            None => load.error = Some("the load can't be read on this system".to_string()),
+        }
+    }
+    (load, memory)
+}
+
 /// `LOTAR_MEMORY_READING` replaces the system's reading, for tests:
 /// `normal`, or `pressure=warn,swap=9.5/10,free=12,load=60/14,load1=80,cpu=45`
 /// (swap in GB, free memory in percent, the 5-minute load average on cores,
@@ -920,6 +983,32 @@ mod tests {
 
     fn reading(fake: &str) -> Result<MemoryReading, String> {
         parse_fake(fake)
+    }
+
+    #[test]
+    fn the_machine_reads_load_and_memory_against_their_limits() {
+        let config = AgentMemoryGateConfig { max_load_per_core: 2, warn_min_free_percent: 30, ..config() };
+        let hold = MemoryHold { reason: "load average 20.0 over 5 minutes".to_string(), since: at(0), gate: Gate::Cpu };
+        let (load, memory) = machine_of(&config, reading("free=62,swap=2/8,load=20/8,load1=24,cpu=93"), Some(&hold), at(0));
+        assert_eq!((load.value, load.limit, load.holds), (Some(24.0), Some(16.0), true));
+        assert_eq!(load.detail.as_deref(), Some("load average 20.0 over 5 minutes"));
+        assert_eq!((memory.value, memory.limit, memory.holds), (Some(62.0), Some(30.0), false));
+        assert_eq!(memory.detail.as_deref(), Some("pressure normal, swap 2.0 of 8.0 GB"));
+
+        let (load, _) = machine_of(&config, reading("load=4/8,load1=6,cpu=40"), None, at(0));
+        assert_eq!(load.detail.as_deref(), Some("4.0 over 5 minutes on 8 cores, CPU 40% busy over 1 min"));
+        assert!(!load.holds);
+    }
+
+    #[test]
+    fn a_failed_or_switched_off_reading_shows_no_value() {
+        let (load, memory) = machine_of(&config(), Err("sysctl failed".to_string()), None, at(0));
+        assert_eq!((load.error.as_deref(), load.value), (Some("sysctl failed"), None));
+        assert_eq!((memory.error.as_deref(), memory.value, memory.enabled), (Some("sysctl failed"), None, true));
+
+        let off = AgentMemoryGateConfig { max_load_per_core: 0, ..config() };
+        let (load, _) = machine_of(&off, reading("free=50,load=4/8"), None, at(0));
+        assert_eq!((load.enabled, load.value, load.error), (false, None, None));
     }
 
     #[test]

@@ -275,6 +275,30 @@ pub fn status(tasks_dir: &Path) -> Option<DiskHold> {
     hold_of(&state)
 }
 
+/// The gate against its floor, for the status feed (DEV-1477): reads free
+/// space now and the hold the last reading found; saves nothing.
+pub fn machine(tasks_dir: &Path) -> crate::api_types::StatusGate {
+    let Some(gate) = Gate::of(tasks_dir) else {
+        return crate::api_types::StatusGate::default();
+    };
+    let hold = status(tasks_dir);
+    let mut machine = crate::api_types::StatusGate {
+        enabled: true,
+        limit: Some(gate.config.min_free_gb as f64),
+        holds: hold.is_some(),
+        detail: hold.map(|hold| hold.reason),
+        ..crate::api_types::StatusGate::default()
+    };
+    match gate.free() {
+        Ok(free) => {
+            machine.value = Some(free.bytes as f64 / GIB);
+            machine.detail = machine.detail.or_else(|| Some(format!("free on the {}", disk_of(&free))));
+        }
+        Err(error) => machine.error = Some(error),
+    }
+    machine
+}
+
 /// A failed reading holds nothing and ends a hold.
 fn decide(previous: &GateState, free: Option<Free>, now: Timestamp, config: &AgentDiskGateConfig) -> GateState {
     let floor = (config.min_free_gb as f64 * GIB) as u64;
@@ -303,9 +327,14 @@ fn cleanup_free_text(free: &Free, config: &AgentDiskGateConfig) -> String {
 
 /// `41.5 GB free on the build root's disk at /Volumes/Builds/jobs (statvfs), under the floor of 60 GB`.
 fn free_text(free: &Free, config: &AgentDiskGateConfig) -> String {
+    format!("{:.1} GB free on the {} ({}), under the floor of {} GB", free.bytes as f64 / GIB, disk_of(free), free.reading, config.min_free_gb)
+}
+
+/// `build root's disk at /Volumes/Builds/jobs`.
+fn disk_of(free: &Free) -> String {
     let at = free.folder.as_ref().map(|folder| format!(" at {}", folder.display())).unwrap_or_default();
     let whose = if free.role.ends_with('s') { format!("{}'", free.role) } else { format!("{}'s", free.role) };
-    format!("{:.1} GB free on the {whose} disk{at} ({}), under the floor of {} GB", free.bytes as f64 / GIB, free.reading, config.min_free_gb)
+    format!("{whose} disk{at}")
 }
 
 /// Writes each hold's start and end and each cleanup once, for `lotar

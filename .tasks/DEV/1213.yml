@@ -5,8 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:26:39.640983+00:00
-modified: 2026-12-20T02:14:02.877132+00:00
-due_date: 2027-02-15
+modified: 2026-12-20T02:15:36.951462+00:00
 relationships:
   depends_on:
   - DEV-1208
@@ -22,6 +21,7 @@ relationships:
   - DEV-1212
   - DEV-1215
   - DEV-1489
+  parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:08.171242+00:00
   author: claude
@@ -74,6 +74,9 @@ comments:
     - Prerequisites still open: DEV-1191 (step 1) Reviewing, DEV-1208 (step 5) Todo, DEV-1212 (step 9) Todo
     - Starting now would conflict with them: steps run one after another
     - Tag `proposal` already removed, due date set; back to Todo for mallox, no code changed
+- date: 2026-12-20T02:15:36.951462+00:00
+  author: claude
+  text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1208, DEV-1212, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7d4a2197ce470576edca002c55631b8cb6ae057046e8340ab99cca447afecac
 description: |-
@@ -195,3 +198,13 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, spare, waits
+- at: 2026-12-20T02:14:10.035250+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-02-15
+- at: 2026-12-20T02:14:38.626059+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1489"}'

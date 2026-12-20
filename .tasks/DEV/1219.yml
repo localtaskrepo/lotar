@@ -3,16 +3,16 @@ status: Todo
 priority: Low
 type: Chore
 reporter: claude
-assignee: mallox
 created: 2026-12-08T10:27:22.821972+00:00
-modified: 2026-12-20T02:12:55.782742+00:00
-due_date: 2027-02-15
+modified: 2026-12-20T02:15:40.243208+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1173
   - DEV-1217
   - DEV-1489
+  - DEV-1191
+  parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:41.021608+00:00
   author: claude
@@ -58,8 +58,11 @@ comments:
 - date: 2026-12-08T21:36:10.168288+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-1219: IO error: Storage lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is still busy after 2 seconds; retry after the other writer finishes; mutation was not run'
+- date: 2026-12-20T02:15:39.907351+00:00
+  author: claude
+  text: 'Triage 2026-12-19, owner approved ("Apply all"): ready for an agent now (step 1 DEV-1191 is Done), so assignee cleared for @fix and the overdue due date dropped; child of epic DEV-1489; description refreshed with current paths.'
 description: |-
-  Step 16 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Coordinate with DEV-1173 (test build time) so it is not done twice. Waits for the owner's go-ahead (tag proposal).
+  Step 16 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Runs any time: it touches only `crates/lotar-lib/tests/`. DEV-1173 (test build time) is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
   ## What (verified by grep over `crates/lotar-lib/tests/`)
   260 files, ~72k lines, 1,887 tests in 4 binaries (`integration` with 255 modules, `nextest_guard_test`, `performance_test`, `windows_regressions`; `crates/lotar-lib/Cargo.toml:77-94`). 178 files start the `lotar` binary. Helpers copied per file instead of `common/mod.rs`: `fn run` 44x, `workspace` 41x, `lotar` 29x, `git` 12x, `init_repo` 8x, `write_minimal_config` 7x, `isolated_workspace` 6x, `mcp_call` 6x; `common` already has `lotar_cmd` and `TestFixtures`. In-crate unit tests also rebuild with the library: `mcp/server/mcp_server_tests.rs` (1,676), `sync_service/provider_tests.rs` (678).
@@ -68,6 +71,9 @@ description: |-
   Move the helpers into `tests/common`, one per purpose; keep tests unchanged otherwise. `grep -c '^fn run' crates/lotar-lib/tests/*.rs` drops to 0.
 
   Size: S-M. Risk: low.
+
+  ## Note (2026-12-19)
+  The copying grew: 76 of 287 test files now define their own top-level `fn run` (`grep -c '^fn run' crates/lotar-lib/tests/*.rs`).
 tags:
 - backend
 history:
@@ -103,3 +109,28 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1489"]}'
+- at: 2026-12-20T02:14:19.871804+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -1 lines
+- at: 2026-12-20T02:14:20.684363+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-02-15
+- at: 2026-12-20T02:14:21.102695+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-20T02:14:45.065489+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1489"}'
+- at: 2026-12-20T02:15:40.243208+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1191"]}'

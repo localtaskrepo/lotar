@@ -3,8 +3,9 @@ status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-08T10:25:56.267146+00:00
-modified: 2026-12-20T02:13:47.069669+00:00
+modified: 2026-12-20T02:15:52.954298+00:00
 relationships:
   depends_on:
   - DEV-1206
@@ -34,6 +35,8 @@ relationships:
   - DEV-1369
   - DEV-1462
   - DEV-1489
+  - DEV-1214
+  parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:34.772956+00:00
   author: claude
@@ -87,6 +90,9 @@ comments:
     - Step 1 DEV-1191 is Done. DEV-1193 (Todo), DEV-1205 and DEV-1206 (Blocked) are not.
     - Made those three prerequisites; this ticket is Blocked and continues when they are done.
   job: job-20261220T021316.897Z-12
+- date: 2026-12-20T02:15:34.275157+00:00
+  author: claude
+  text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1193, DEV-1205, DEV-1206, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed). Priority High→Medium, like the other steps.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3826a883bd0b22df5e58fa9a99b00902722ddb82c9152a3ba37ec2890af594bb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd423314e0a9bc6056d8cc96dcdd2548b2294d02a6c6cfc2ccc6235406ca1519
@@ -339,3 +345,18 @@ history:
   changes:
   - field: due_date
     old: 2027-01-15
+- at: 2026-12-20T02:14:33.567834+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1489"}'
+- at: 2026-12-20T02:15:34.587548+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1214"]}'
+- at: 2026-12-20T02:15:52.954298+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

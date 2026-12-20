@@ -12499,7 +12499,7 @@
         "type": "object",
         "description": "GET /api/status. Fields are only added, never change meaning; `version` grows with them.",
         "properties": {
-          "version": {"type": "integer", "description": "Format version, 3."},
+          "version": {"type": "integer", "description": "Format version, 4."},
           "instance": {"$ref": "#/components/schemas/StatusInstance"},
           "generated_at": {"type": "string", "format": "date-time"},
           "running": {"type": "array", "description": "Jobs running now, oldest first.", "items": {"$ref": "#/components/schemas/StatusRunningJob"}},
@@ -12507,6 +12507,7 @@
           "waiting": {"type": "array", "description": "Tickets HelpNeeded or Blocked, longest waiting first.", "items": {"$ref": "#/components/schemas/StatusWaitingTicket"}},
           "jobs_24h": {"$ref": "#/components/schemas/StatusJobActivity"},
           "hosts": {"type": "array", "items": {"$ref": "#/components/schemas/StatusAgentHost"}},
+          "machine": {"$ref": "#/components/schemas/StatusMachine"},
           "questions_24h": {
             "type": "object",
             "description": "Open and answered structured question comments by ticket in the last 24 hours, excluding deleted questions and tickets.",
@@ -12518,7 +12519,7 @@
           },
           "odd": {"type": "array", "description": "Runaway agent work (DEV-1478): looping profiles, most runs first, then tickets with many jobs in 24 hours, most jobs first.", "items": {"$ref": "#/components/schemas/StatusOdd"}}
         },
-        "required": ["version", "instance", "generated_at", "running", "queue", "waiting", "jobs_24h", "hosts", "questions_24h", "stall", "odd"]
+        "required": ["version", "instance", "generated_at", "running", "queue", "waiting", "jobs_24h", "hosts", "machine", "questions_24h", "stall", "odd"]
       },
       "QueueStall": {
         "type": "object",
@@ -12607,9 +12608,33 @@
           "timezone": {"type": ["string", "null"], "description": "Effective IANA timezone, when known."},
           "within_hours": {"type": "boolean", "description": "Whether its schedule is open at generated_at."},
           "reachable": {"type": ["boolean", "null"], "description": "Recent observed reachability from job placement, or null when unknown."},
+          "last_seen_at": {"type": "string", "format": "date-time", "description": "When the server last found the host ready; absent when it hasn't since it started."},
           "running_job_ids": {"type": "array", "items": {"type": "string"}}
         },
         "required": ["name", "hours", "timezone", "within_hours", "reachable", "running_job_ids"]
+      },
+      "StatusMachine": {
+        "type": "object",
+        "description": "This machine's gates that hold new jobs, each reading against its limit (DEV-1477).",
+        "properties": {
+          "load": {"$ref": "#/components/schemas/StatusGate", "description": "The 1-minute load average against `max_load_per_core` times the cores."},
+          "memory": {"$ref": "#/components/schemas/StatusGate", "description": "Free memory in percent of RAM against `warn_min_free_percent`."},
+          "disk": {"$ref": "#/components/schemas/StatusGate", "description": "Free GB on the fullest job worktree or build root volume against `min_free_gb`."},
+          "allowance": {"$ref": "#/components/schemas/AgentLoadAllowance"}
+        },
+        "required": ["load", "memory", "disk"]
+      },
+      "StatusGate": {
+        "type": "object",
+        "properties": {
+          "enabled": {"type": "boolean", "description": "False while the gate is switched off."},
+          "value": {"type": "number", "description": "The reading; absent when off or unknown."},
+          "limit": {"type": "number", "description": "The limit the reading is held against; absent when off."},
+          "holds": {"type": "boolean", "description": "Whether the gate holds new jobs now."},
+          "detail": {"type": "string", "description": "More of the reading: CPU use, swap, or why it holds."},
+          "error": {"type": "string", "description": "Why the reading failed."}
+        },
+        "required": ["enabled", "holds"]
       },
       "StatusInstance": {
         "type": "object",
