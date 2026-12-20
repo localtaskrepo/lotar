@@ -11,6 +11,7 @@
 
 use crate::api_types::{JobOutcome, TaskCommentResponse, TaskCreate, TaskDTO, TaskDeleteResponse, TaskMoveRequest, TaskMoveResponse, TaskUpdate};
 use crate::errors::{LoTaRError, LoTaRResult};
+use crate::services::finding_service::{AddOptions, Added, FindingService};
 use crate::services::task_questions::{AddedComment, CommentRequest};
 use crate::services::task_service::{TaskService, TaskUpdateContext, TaskUpdateReceipt};
 use crate::storage::manager::Storage;
@@ -277,30 +278,25 @@ fn create_body(root: &Path, request: &TaskCreate) -> LoTaRResult<serde_json::Val
     Ok(body)
 }
 
-/// [`TaskService::create`], through the running instance when one serves the folder.
-pub fn create(storage: &mut Storage, request: TaskCreate, note: &dyn Fn(&str)) -> LoTaRResult<TaskDTO> {
-    let Some(instance) = instance_for(&storage.root_path, request.project.as_deref(), note) else {
-        return TaskService::create(storage, request);
-    };
-    data(instance.post("/api/tasks/add", &create_body(&storage.root_path, &request)?)?)
-}
-
-/// [`FindingService::report`](crate::services::finding_service::FindingService::report),
-/// through the running instance when one serves the folder.
-pub fn report_finding(
-    storage: &mut Storage,
-    request: TaskCreate,
-    key: &str,
-    note: &dyn Fn(&str),
-) -> LoTaRResult<(crate::services::finding_service::FindingReport, TaskDTO)> {
-    let Some(instance) = instance_for(&storage.root_path, request.project.as_deref(), note) else {
-        return crate::services::finding_service::FindingService::report(storage, request, key);
+/// [`FindingService::add`], through the running instance when one serves
+/// the folder. An add that names its project starts it here: the REST API
+/// takes no project name.
+pub fn add(storage: &mut Storage, request: TaskCreate, options: AddOptions, note: &dyn Fn(&str)) -> LoTaRResult<Added> {
+    let instance = options.project_name.is_none().then(|| instance_for(&storage.root_path, request.project.as_deref(), note)).flatten();
+    let Some(instance) = instance else {
+        return FindingService::add(storage, request, options);
     };
     let mut body = create_body(&storage.root_path, &request)?;
-    body["finding"] = key.into();
+    if let Some(key) = &options.finding {
+        body["finding"] = key.as_str().into();
+    }
+    if let Some(bundle) = &options.bundle {
+        body["bundle"] = bundle.as_str().into();
+    }
     let mut answer = instance.post("/api/tasks/add", &body)?;
-    let outcome = serde_json::from_value(answer["finding"].take()).map_err(json_error)?;
-    Ok((outcome, data(answer)?))
+    let finding = serde_json::from_value(answer["finding"].take()).map_err(json_error)?;
+    let similar = serde_json::from_value::<Option<_>>(answer["similar"].take()).map_err(json_error)?.unwrap_or_default();
+    Ok(Added { task: data(answer)?, finding, similar })
 }
 
 /// [`TaskService::delete_with_options`], through the running instance when one serves the folder.

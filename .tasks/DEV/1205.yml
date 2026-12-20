@@ -1,11 +1,10 @@
 title: 'Refactor 3: shared helpers in core and tasks (is_agent, runner list, test mode, due parsing) and the sprint services moved into lotar-tasks'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:37.296772+00:00
-modified: 2026-12-20T04:21:46.714067+00:00
+modified: 2026-12-20T04:37:03.973031+00:00
 relationships:
   depends_on:
   - DEV-1193
@@ -28,6 +27,7 @@ relationships:
   - DEV-1489
   - DEV-1214
   - DEV-1255
+  - DEV-1410
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:24.572274+00:00
@@ -153,10 +153,46 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20261220T041918.587Z-2
+- date: 2026-12-20T04:35:31.598094+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1205` is in `main`.
+
+    - Rebase onto `main` changed nothing (`1638763e3c6d`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `1638763e3c6d`: https://github.com/localtaskrepo/lotar/actions/runs/50580360127
+    - Fast-forwarded `main` to `1638763e3c6d`
+    - Amended the pending `.tasks` changes into the merged commit: `e8cd9d1235f6`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e8cd9d123
+      what: 'DEV-1205 Refactor 3: shared helpers in core and tasks (is_agent, runner list, test mode, due parsing) and the sprint services moved into lotar-tasks'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50580360127'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50580360127'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50580360127'
+- date: 2026-12-20T04:36:58.365077+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: e8cd9d1235f6e0e6d4dc4aa0664737d5f6ac9d6a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12c6122506b209d670f102febb0358cd4ad645d59c5589cd37c2a77861695c81
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8fede11da99cd29c33fe07682e90db91bf10324d0aaf2badf2ccc4e57c889a0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33670755a893b9e8af9bb14d82c14134d0bc30f93e6b8fa027c3f794083ef91c
+releases:
+- 21
 description: |-
   Step 3 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 2 (DEV-1193). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -377,5 +413,44 @@ history:
     new: '@merge'
   - field: tags
     old: backend, spare, review-passed
+    new: backend, spare
+- at: 2026-12-20T04:35:32.942269+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
+- at: 2026-12-20T04:36:57.497662+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T04:36:58.516882+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T04:36:59.002272+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-20T04:37:00.431572+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T04:37:03.551332+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T04:37:03.973031+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
     new: backend, spare
 fix_provider: claude

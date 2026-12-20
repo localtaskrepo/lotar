@@ -5,10 +5,11 @@ type: Bug
 reporter: mallox
 assignee: mallox
 created: 2026-09-11T06:03:56.641092+00:00
-modified: 2026-12-03T14:41:28.546497+00:00
+modified: 2026-12-20T04:52:12.816263+00:00
 relationships:
   related:
   - DEV-1025
+  - DEV-1206
 comments:
 - date: 2026-09-11T06:04:13.326112+00:00
   text: 'Filed during DEV-55 verification: e2e CLI probing showed ''lotar add --field=sprint=1'' lands a custom field (no sprint-file write) and the AddHandler persists via StorageOperations with config auto-populate before the task write. Not a DEV-55 regression: that path never wrote sprint files. Follow-up scope as in description.'
@@ -37,3 +38,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1025"]}'
+- at: 2026-12-20T04:52:12.816263+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1206"]}'

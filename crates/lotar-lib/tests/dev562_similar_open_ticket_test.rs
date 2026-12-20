@@ -52,3 +52,19 @@ fn a_finding_names_only_open_tickets_of_the_same_check() {
     let (_, stderr) = add(&fixtures, &["add", "launch agent whose last exit was -15"]);
     assert!(stderr.contains("LOCA-1") && stderr.contains("LOCA-2") && stderr.contains("LOCA-3"), "{stderr}");
 }
+
+/// DEV-1206: `add` fires the `created` rules in tests too, with and without
+/// a finding.
+#[test]
+fn add_fires_created_rules() {
+    let fixtures = TestFixtures::new();
+    fixtures.create_config_in_dir(&fixtures.tasks_root, CONFIG);
+    std::fs::write(fixtures.tasks_root.join("automation.yml"), "automation:\n  rules:\n    - name: Inbox\n      on: { created: { add: { tags: [inbox] } } }\n")
+        .unwrap();
+    add(&fixtures, &["add", "Plain ticket"]);
+    add(&fixtures, &["add", "Reported ticket", "--finding", "ci:main"]);
+    for file in ["LOCA/1.yml", "LOCA/2.yml"] {
+        let stored = std::fs::read_to_string(fixtures.tasks_root.join(file)).unwrap();
+        assert!(stored.contains("inbox"), "{file}: {stored}");
+    }
+}

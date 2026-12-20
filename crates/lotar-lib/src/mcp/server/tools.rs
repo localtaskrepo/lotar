@@ -534,7 +534,14 @@ fn make_task_create_tool(enum_hints: Option<&EnumHints>) -> Value {
         "finding".into(),
         json!({
             "type": ["string", "null"],
-            "description": "Report a problem once: a stable key for it (for example 'worktrees:lotar'). The newest ticket of the project with this key decides: open gets a comment (only a finding_seen date when the description is unchanged), WontDo suppresses the report, Done gets a new related ticket, none gets a new ticket. The result adds finding: {created, state (new|recurred|open|suppressed), id}."
+            "description": "Report a problem once: a stable key for it (for example 'worktrees:lotar'). The newest ticket of the project with this key decides: open gets a comment (only a finding_seen date when the description is unchanged), WontDo suppresses the report, Done gets a new related ticket, none gets a new ticket. The result adds finding: {created, state (new|recurred|open|suppressed|bundled), id}."
+        }),
+    );
+    properties.insert(
+        "bundle".into(),
+        json!({
+            "type": ["string", "null"],
+            "description": "With finding and no open ticket for the key: add the report to the project's open ticket of this bundle created today (for example 'health'), or start one. One word of letters, digits, '-' or '_'. finding.state is then bundled when it joined a ticket."
         }),
     );
 

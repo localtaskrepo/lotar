@@ -17,7 +17,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-pub use crate::api_types::{FindingReport, FindingState};
+pub use crate::api_types::{FindingReport, FindingState, SimilarTask};
 use crate::api_types::{TaskCreate, TaskDTO, TaskUpdate};
 use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
@@ -60,6 +60,35 @@ pub enum Prior {
     Open(String),
     Suppressed(String),
     Done(String),
+}
+
+/// What [`FindingService::add`] does besides creating the task.
+#[derive(Debug, Default, Clone)]
+pub struct AddOptions {
+    /// Report a problem once under this key (DEV-317).
+    pub finding: Option<String>,
+    /// With `finding`: join today's ticket of this bundle, or start it (DEV-800).
+    pub bundle: Option<String>,
+    /// The project's human-readable name, recorded when the add starts the project.
+    pub project_name: Option<String>,
+}
+
+/// What [`FindingService::add`] did.
+#[derive(Debug)]
+pub struct Added {
+    /// The new ticket, or with a finding the one that already has it.
+    pub task: TaskDTO,
+    pub finding: Option<FindingReport>,
+    /// Open tickets with a similar title, named so the reporter can merge a
+    /// duplicate (DEV-562). Empty for a bundle and when nothing was created.
+    pub similar: Vec<SimilarTask>,
+}
+
+impl Added {
+    /// Whether a ticket was created.
+    pub fn created(&self) -> bool {
+        self.finding.as_ref().is_none_or(|finding| finding.created)
+    }
 }
 
 pub struct FindingService;
@@ -272,51 +301,92 @@ impl FindingService {
         TaskService::get(storage, id, None)
     }
 
-    /// Report a finding through the shared create path (REST and MCP).
-    /// Returns the outcome and the ticket it names.
-    pub fn report(storage: &mut Storage, mut req: TaskCreate, key: &str) -> LoTaRResult<(FindingReport, TaskDTO)> {
-        let key = Self::validate_key(key)?;
+    /// Add a task the way every surface does (CLI, REST, MCP): with a
+    /// finding key reported once, with a bundle joined to today's bundle
+    /// ticket, and naming the open tickets with a similar title.
+    pub fn add(storage: &mut Storage, mut req: TaskCreate, options: AddOptions) -> LoTaRResult<Added> {
+        let AddOptions { finding, bundle, project_name } = options;
+        let bundle = bundle.as_deref().map(Self::validate_bundle).transpose()?;
+        let Some(key) = finding.as_deref().map(Self::validate_key).transpose()? else {
+            if bundle.is_some() {
+                return Err(LoTaRError::ValidationError("A bundle needs a finding key".to_string()));
+            }
+            let project = TaskService::resolve_create_project(&storage.root_path, req.project.clone());
+            let similar = Self::similar_to(storage, &project, &req.title, None);
+            req.project = Some(project);
+            let task = TaskService::create_with(storage, req, CreateOptions { project_name, ..CreateOptions::default() })?;
+            return Ok(Added { task, finding: None, similar });
+        };
         let project = TaskService::resolve_create_project(&storage.root_path, req.project.clone());
         req.project = Some(project.clone());
         let config = TaskService::resolve_config_for_mutation(&storage.root_path, &project)?;
 
+        // Check and write under the finding lock, so two reporters of one
+        // key create one ticket.
         let lock = Self::lock(&storage.root_path, &project)?;
-        let (outcome, task) = match Self::prior(storage, &project, &key, &config) {
+        let existing = |task: TaskDTO, state: FindingState, commented: bool| {
+            let finding = FindingReport { created: false, state, id: task.id.clone(), commented };
+            Ok(Added { task, finding: Some(finding), similar: Vec::new() })
+        };
+        let recurred = match Self::prior(storage, &project, &key, &config) {
             Prior::Open(id) => {
                 let (task, commented) = Self::record_repeat(storage, &id, req.reporter.as_deref(), req.description.as_deref())?;
-                let outcome = FindingReport { created: false, state: FindingState::Open, id, commented };
-                return Ok((outcome, task));
+                return existing(task, FindingState::Open, commented);
             }
             Prior::Suppressed(id) => {
                 drop(lock);
-                let task = TaskService::get(storage, &id, None)?;
-                let outcome = FindingReport { created: false, state: FindingState::Suppressed, id, commented: false };
-                return Ok((outcome, task));
+                return existing(TaskService::get(storage, &id, None)?, FindingState::Suppressed, false);
             }
             Prior::Done(old) => {
                 let relationships = req.relationships.get_or_insert_with(Default::default);
-                if !relationships.related.iter().any(|id| id == &old) {
-                    relationships.related.push(old);
+                if !relationships.related.contains(&old) {
+                    relationships.related.push(old.clone());
                 }
-                let task = Self::create_locked(storage, req, &key)?;
-                (FindingReport { created: true, state: FindingState::Recurred, id: task.id.clone(), commented: false }, task)
+                Some(old)
             }
-            Prior::None => {
-                let task = Self::create_locked(storage, req, &key)?;
-                (FindingReport { created: true, state: FindingState::New, id: task.id.clone(), commented: false }, task)
-            }
+            Prior::None => None,
         };
+        let state = if recurred.is_some() { FindingState::Recurred } else { FindingState::New };
+
+        // Today's bundle takes the report, or it starts one (DEV-800).
+        let bundle = match bundle {
+            Some(name) => {
+                let today = Self::bundle_of_today(&name);
+                // A running fix job hears of the finding first; one that doesn't take it leaves the finding to a new bundle.
+                let open = Self::open_bundle(storage, &project, &today, &config)
+                    .filter(|(id, job)| job.as_ref().is_none_or(|job| Self::tell_bundle_job(job, id, &key, &req.title, req.description.as_deref())));
+                if let Some((id, _)) = open {
+                    let task = Self::join_bundle(storage, &id, &key, &req.title, req.description.as_deref(), recurred.as_deref())?;
+                    return existing(task, FindingState::Bundled, false);
+                }
+                let (title, description) = Self::new_bundle(&today, &key, &req.title, req.description.as_deref());
+                req.title = title;
+                req.description = Some(description);
+                Some(today)
+            }
+            None => None,
+        };
+        // A bundle's title names the day, not one problem.
+        let similar = if bundle.is_some() { Vec::new() } else { Self::similar_to(storage, &project, &req.title, Some(&key)) };
+        let options = CreateOptions { finding: Some(key), bundle, skip_automation: true, project_name };
+        let task = TaskService::create_with(storage, req, options)?;
         drop(lock);
 
         // `created` automation runs once the ticket is visible to other
         // reporters, so a slow rule never holds the lock.
         let _ = AutomationService::apply_task_update(storage, None, &task, &config);
         let task = TaskService::get(storage, &task.id, None).unwrap_or(task);
-        Ok((outcome, task))
+        let finding = FindingReport { created: true, state, id: task.id.clone(), commented: false };
+        Ok(Added { task, finding: Some(finding), similar })
     }
 
-    fn create_locked(storage: &mut Storage, req: TaskCreate, key: &str) -> LoTaRResult<TaskDTO> {
-        TaskService::create_with(storage, req, CreateOptions { finding: Some(key.to_string()), skip_automation: true })
+    /// [`similar_open`](Self::similar_open) for a task about to be added to
+    /// `project`; none when its config can't be read.
+    fn similar_to(storage: &Storage, project: &str, title: &str, finding: Option<&str>) -> Vec<SimilarTask> {
+        let Ok(config) = TaskService::resolve_config_for_mutation(&storage.root_path, project) else {
+            return Vec::new();
+        };
+        Self::similar_open(storage, project, title, finding, &config).into_iter().map(|(id, title)| SimilarTask { id, title }).collect()
     }
 }
 

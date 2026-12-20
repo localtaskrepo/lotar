@@ -117,7 +117,7 @@
     "/api/tasks/add": {
       "post": {
         "summary": "Create a new task",
-        "description": "Creates a task using project validation and smart defaults. People fields support @me (resolved via config.default_reporter → git user → system username → project manifest author as last resort). If auto.set_reporter is enabled in config, reporter is set automatically when not provided. Project may be provided via the JSON body field 'project' (preferred) or the query parameter 'project' (deprecated). With `finding` the problem is reported once (see TaskCreate.finding); the response is then EnvelopeTaskFinding: 201 when a ticket was created, 200 when an existing one already reports it.",
+        "description": "Creates a task using project validation and smart defaults. People fields support @me (resolved via config.default_reporter → git user → system username → project manifest author as last resort). If auto.set_reporter is enabled in config, reporter is set automatically when not provided. Project may be provided via the JSON body field 'project' (preferred) or the query parameter 'project' (deprecated). With `finding` the problem is reported once (see TaskCreate.finding), with `bundle` too into today's bundle ticket; the response is then EnvelopeTaskFinding: 201 when a ticket was created, 200 when an existing one already reports it. A created ticket's response adds `similar` when open tickets of the project have a similar title (DEV-562): the ticket is created anyway, and the caller may add to that ticket instead and delete this one.",
         "parameters": [
           {
             "name": "project",
@@ -175,7 +175,7 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/EnvelopeTask"
+                      "$ref": "#/components/schemas/EnvelopeTaskCreated"
                     },
                     {
                       "$ref": "#/components/schemas/EnvelopeTaskFinding"
@@ -6235,6 +6235,10 @@
           "finding": {
             "type": "string",
             "description": "Report a problem once (DEV-317): a stable key for it, one line of at most 200 characters, stored in the ticket's `finding` custom field. The newest ticket of the project with this key decides: an open one gets the report as a comment when its description is new, otherwise only today's date in its `finding_seen` field (DEV-321) (200, `data` is that ticket), a won't-do one (WontDo, Won't fix, Cancelled, Rejected, Declined) suppresses the report (200), a done one gets a new ticket related to it (201), none gets a new ticket (201). The check and the write hold the project's finding lock, so parallel reports of one key create one ticket. The response adds `finding`."
+          },
+          "bundle": {
+            "type": "string",
+            "description": "With `finding` and no ticket for the key yet: the report joins the project's open ticket of this bundle created today (state `bundled`, 200), or starts it (201): its title names the bundle and the day, its `finding_bundle` field is `<bundle>:<YYYY-MM-DD>` (DEV-800). One word of at most 50 letters, digits, `-` or `_`; without `finding` it is refused (400). See the `lotar add` help, Bundles."
           }
         },
         "required": [
@@ -10786,6 +10790,31 @@
         },
         "required": ["data"]
       },
+      "SimilarTask": {
+        "type": "object",
+        "description": "An open ticket of the project whose title shares most words with the new one's (DEV-562). With a finding key, only tickets of the same check (the key up to its first `:`) or without a key count.",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" }
+        },
+        "required": ["id", "title"]
+      },
+      "EnvelopeTaskCreated": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TaskDTO"
+          },
+          "similar": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SimilarTask" },
+            "description": "Open tickets with a similar title; left out when there are none."
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "EnvelopeTaskFinding": {
         "type": "object",
         "properties": {
@@ -10794,6 +10823,11 @@
           },
           "finding": {
             "$ref": "#/components/schemas/FindingReport"
+          },
+          "similar": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SimilarTask" },
+            "description": "Open tickets with a similar title when a ticket was created; left out when there are none, and for a bundle."
           }
         },
         "required": [

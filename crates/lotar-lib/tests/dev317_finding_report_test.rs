@@ -242,3 +242,53 @@ fn cli_repeated_report_without_news_records_the_date_instead_of_a_comment() {
     // The field is a list filter, like `finding`.
     assert_eq!(listed_ids(&fixtures, &format!("finding_seen={today}")), ["REPO-1"]);
 }
+
+/// DEV-1206: a bundle and the similar-title list work over REST and MCP as
+/// they do in `lotar add`.
+#[test]
+fn rest_and_mcp_bundle_findings_and_name_similar_tickets() {
+    let fixtures = TestFixtures::new();
+    fixtures.create_config_in_dir(&fixtures.tasks_root, CONFIG);
+    let _env = [EnvVarGuard::set("LOTAR_TASKS_DIR", fixtures.tasks_root.to_str().unwrap()), EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "1")];
+    let mut api = ApiServer::new();
+    routes::initialize(&mut api);
+    let post = |body: Value| {
+        let response = api.handle_request(&HttpRequest {
+            method: "POST".into(),
+            path: "/api/tasks/add".into(),
+            query: HashMap::new(),
+            headers: HashMap::new(),
+            body: serde_json::to_vec(&body).unwrap(),
+        });
+        (response.status, serde_json::from_slice::<Value>(&response.body).unwrap())
+    };
+    let call = |arguments: Value| {
+        let request = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "task_create", "arguments": arguments}});
+        let response: Value = serde_json::from_str(&lotar::mcp::server::handle_json_line(&serde_json::to_string(&request).unwrap())).unwrap();
+        assert!(response.get("error").is_none(), "{response}");
+        serde_json::from_str::<Value>(response["result"]["content"][0]["text"].as_str().unwrap()).unwrap()
+    };
+
+    // REST starts today's bundle, MCP joins it.
+    let (status, started) = post(json!({"title": "Stale worktree", "finding": "health:worktrees", "bundle": "health"}));
+    assert_eq!(status, 201, "{started}");
+    assert_eq!(started["finding"], json!({"created": true, "state": "new", "id": "REPO-1"}));
+    assert!(started["data"]["title"].as_str().unwrap().starts_with("Health "), "{started}");
+    assert!(started.get("similar").is_none(), "{started}");
+    let joined = call(json!({"title": "Old branch", "finding": "health:branches", "bundle": "health"}));
+    assert_eq!(joined["finding"], json!({"created": false, "state": "bundled", "id": "REPO-1"}));
+    let (status, bad) = post(json!({"title": "Stale worktree", "finding": "health:x", "bundle": "two words"}));
+    assert_eq!(status, 400, "{bad}");
+    let (status, unkeyed) = post(json!({"title": "Stale worktree", "bundle": "health"}));
+    assert_eq!(status, 400, "{unkeyed}");
+
+    // A title like an open ticket's: created, and that ticket named.
+    let (status, first) = post(json!({"title": "opgate restart while the Mac is locked drops the signing key"}));
+    assert_eq!(status, 201, "{first}");
+    assert!(first.get("similar").is_none(), "{first}");
+    let (_, second) = post(json!({"title": "opgate restart on a locked Mac drops the signing key"}));
+    assert_eq!(second["similar"], json!([{"id": "REPO-2", "title": "opgate restart while the Mac is locked drops the signing key"}]));
+    let third = call(json!({"title": "opgate restart on a locked Mac drops signing key"}));
+    assert_eq!(third["task"]["id"], json!("REPO-4"));
+    assert_eq!(third["similar"].as_array().map(Vec::len), Some(2), "{third}");
+}

@@ -162,7 +162,7 @@ lotar add "CI red on main" --finding ci:lotar --bundle health -D "The lint job f
 - A bundle takes new findings while it is open. In `InProgress` (by name) with its fix job running, the report joins it only when the job takes a message about it: the job gets the finding's section as its next turn and fixes it too. A bundle in `InProgress` without such a job (a merge job, a `command` runner, the job that files the report, none running), in `Reviewing` or `Merging`, done or won't do takes none: the report starts a new bundle ticket the same day, so a fix job never closes a finding it didn't see. The newest bundle of the day that takes the report gets it.
 - The next day starts a new bundle. The date is the local date of the machine that runs `lotar add`.
 - Joining holds the finding lock like creating, so two agents at the same moment end up in one bundle.
-- `--bundle` is CLI only; REST and MCP reports still get a ticket each.
+- REST `/api/tasks/add` and MCP `task_create` take `bundle` next to `finding` and bundle the same way.
 - The merge job's `finding_check` ([agent merge](agent.md)) runs once per key of a bundle; each must be gone.
 
 ## Similar open tickets
@@ -177,6 +177,7 @@ lotar add "CI red on main" --finding ci:lotar --bundle health -D "The lint job f
 - Open means not in a done state and not won't do; archived tickets don't count.
 - It applies with `--finding` too, when no ticket has the same key: a new subject (`opgate:locked-restart`) with a near-identical title gets the same warning. It names only open tickets with the same check (the part before the first `:`, here `opgate`) or without a finding key; a ticket of another check, such as `worktrees:lotar`, is a different problem even with a similar title.
 - With `--format json` the warning is a JSON line on stderr; stdout stays the created ticket.
+- REST `/api/tasks/add` and MCP `task_create` name them too, as `similar: [{id, title}]` next to the created ticket, left out when there are none.
 
 ## Validation
 

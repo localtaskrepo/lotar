@@ -1,3 +1,4 @@
+use crate::api_types::SimilarTask;
 use crate::cli::AddArgs;
 use crate::cli::handlers::task::errors::TaskStorageAction;
 use crate::cli::project::ProjectResolver;
@@ -109,8 +110,7 @@ impl AddHandler {
         resolver: &TasksDirectoryResolver,
         renderer: &OutputRenderer,
     ) -> Result<AddedTask, String> {
-        use crate::services::finding_service::{FindingReport, FindingService, FindingState, Prior};
-        use crate::utils::custom_fields::{FINDING_BUNDLE_FIELD, FINDING_FIELD};
+        use crate::services::finding_service::{AddOptions, FindingService};
         renderer.log_info("add: begin validation and project resolution");
         // Like REST and MCP: no task without a title (DEV-285).
         if args.title.trim().is_empty() {
@@ -339,7 +339,6 @@ impl AddHandler {
             consider(task.reporter.as_ref());
             consider(task.assignee.as_ref());
         }
-        let base_members = config.members.clone();
         if !pending.is_empty() {
             let mut merged = config.members.clone();
             for candidate in pending.iter() {
@@ -429,57 +428,32 @@ impl AddHandler {
             return Ok(AddedTask { task_id: format!("{}-PREVIEW", project_for_storage), finding: None });
         }
 
-        // A running instance creates it, so its rules fire there (DEV-1171).
-        // A bundle report and a new project stay here: the instance's create
-        // knows neither the bundle nor the project's human-readable name.
-        if bundle.is_none() && project_folder_exists(&write_root, &project_for_storage) {
-            let request = crate::api_types::TaskCreate {
-                title: task.title.clone(),
-                project: Some(project_for_storage.clone()),
-                status: Some(task.status.to_string()),
-                priority: Some(task.priority.to_string()),
-                task_type: Some(task.task_type.to_string()),
-                reporter: task.reporter.clone(),
-                assignee: task.assignee.clone(),
-                due_date: task.due_date.clone(),
-                effort: task.effort.clone(),
-                description: task.description.clone(),
-                tags: task.tags.clone(),
-                acceptance_criteria: Vec::new(),
-                relationships: (!task.relationships.is_empty()).then(|| task.relationships.clone()),
-                custom_fields: (!task.custom_fields.is_empty()).then(|| task.custom_fields.clone()),
-                sprints: Vec::new(),
-                releases: Vec::new(),
-            };
-            let note = |note: &str| renderer.log_info(note);
-            let mut body = serde_json::to_value(&request).map_err(|e| e.to_string())?;
-            if let Some(fields) = body.as_object_mut() {
-                fields.retain(|_, value| !value.is_null());
-            }
-            if let Some(key) = finding_key.as_deref() {
-                body["finding"] = key.into();
-            }
-            let similar = Storage::try_open(&write_root)
-                .map(|storage| FindingService::similar_open(&storage, &project_for_storage, &task.title, finding_key.as_deref(), &config))
-                .unwrap_or_default();
-            if let Some(answer) = crate::services::instance_writes::send(&write_root, Some(&project_for_storage), &note, "/api/tasks/add", &body) {
-                let mut answer = answer.map_err(TaskStorageAction::Create.map_err(&project_for_storage))?;
-                let dto: crate::api_types::TaskDTO = crate::services::instance_writes::data(answer.clone()).map_err(|e| e.to_string())?;
-                let finding = match finding_key {
-                    Some(key) => Some((key, serde_json::from_value::<FindingReport>(answer["finding"].take()).map_err(|e| e.to_string())?)),
-                    None => None,
-                };
-                if finding.as_ref().is_none_or(|(_, outcome)| outcome.created) {
-                    Self::after_create(renderer, &dto.id, &similar, args.explain.then_some(project_explanation.as_str()));
-                }
-                return Ok(AddedTask { task_id: dto.id, finding });
-            }
-        }
+        let request = crate::api_types::TaskCreate {
+            title: task.title.clone(),
+            project: Some(project_for_storage.clone()),
+            status: Some(task.status.to_string()),
+            priority: Some(task.priority.to_string()),
+            task_type: Some(task.task_type.to_string()),
+            reporter: task.reporter.clone(),
+            assignee: task.assignee.clone(),
+            due_date: task.due_date.clone(),
+            effort: task.effort.clone(),
+            description: task.description.clone(),
+            tags: task.tags.clone(),
+            acceptance_criteria: Vec::new(),
+            relationships: (!task.relationships.is_empty()).then(|| task.relationships.clone()),
+            custom_fields: (!task.custom_fields.is_empty()).then(|| task.custom_fields.clone()),
+            sprints: Vec::new(),
+            releases: Vec::new(),
+        };
+        // A new project records its human-readable name; an existing one
+        // goes to the running instance, if any (DEV-1171).
+        let new_project = !project_folder_exists(&write_root, &project_for_storage);
+        let options = AddOptions { finding: finding_key.clone(), bundle, project_name: original_project_name.clone().filter(|_| new_project) };
 
         // Created only now: opening storage bootstraps the workspace config,
         // which a dry run must not do.
         let global_context = original_project_name.as_deref().or(effective_project.as_deref()).map(|name| name.trim()).filter(|name| !name.is_empty());
-
         let mut storage = if let Some(context) = global_context {
             // Prefer the human-readable project name for smart default prefix generation
             Storage::new_with_context(&write_root, Some(context))
@@ -490,102 +464,22 @@ impl AddHandler {
         };
 
         renderer.log_info(format_args!("add: writing task to storage project={} original={:?}", project_for_storage, original_project_name));
-        // Report once (DEV-317): check and write under the finding lock, so
-        // two reporters of one key create one ticket.
-        let mut finding_state = None;
-        let finding_lock = match finding_key.as_deref() {
-            Some(key) => {
-                let lock = FindingService::lock(&write_root, &project_for_storage).map_err(|e| e.to_string())?;
-                match FindingService::prior(&storage, &project_for_storage, key, &config) {
-                    Prior::Open(id) => {
-                        let (_, commented) = FindingService::record_repeat(&mut storage, &id, task.reporter.as_deref(), task.description.as_deref())
-                            .map_err(|e| e.to_string())?;
-                        let outcome = FindingReport { created: false, state: FindingState::Open, id: id.clone(), commented };
-                        return Ok(AddedTask { task_id: id, finding: Some((key.to_string(), outcome)) });
-                    }
-                    Prior::Suppressed(id) => {
-                        let outcome = FindingReport { created: false, state: FindingState::Suppressed, id: id.clone(), commented: false };
-                        return Ok(AddedTask { task_id: id, finding: Some((key.to_string(), outcome)) });
-                    }
-                    Prior::Done(old) => {
-                        if !task.relationships.related.contains(&old) {
-                            task.relationships.related.push(old);
-                        }
-                        finding_state = Some(FindingState::Recurred);
-                    }
-                    Prior::None => finding_state = Some(FindingState::New),
-                }
-                // Today's bundle takes the report, or it starts one (DEV-800).
-                if let Some(name) = bundle.as_deref() {
-                    let today = FindingService::bundle_of_today(name);
-                    // A running fix job hears of the finding first; one that doesn't take it leaves the finding to a new bundle.
-                    let open = FindingService::open_bundle(&storage, &project_for_storage, &today, &config).filter(|(id, job)| {
-                        job.as_ref().is_none_or(|job| FindingService::tell_bundle_job(job, id, key, &task.title, task.description.as_deref()))
-                    });
-                    if let Some((id, _)) = open {
-                        let related = task.relationships.related.last().filter(|_| finding_state == Some(FindingState::Recurred)).cloned();
-                        FindingService::join_bundle(&mut storage, &id, key, &task.title, task.description.as_deref(), related.as_deref())
-                            .map_err(|e| e.to_string())?;
-                        let outcome = FindingReport { created: false, state: FindingState::Bundled, id: id.clone(), commented: false };
-                        return Ok(AddedTask { task_id: id, finding: Some((key.to_string(), outcome)) });
-                    }
-                    let (title, description) = FindingService::new_bundle(&today, key, &task.title, task.description.as_deref());
-                    task.title = title;
-                    task.description = Some(description);
-                    task.custom_fields.insert(FINDING_BUNDLE_FIELD.to_string(), crate::types::custom_value_string(today));
-                }
-                task.custom_fields.insert(FINDING_FIELD.to_string(), crate::types::custom_value_string(key));
-                Some(lock)
-            }
-            None => None,
-        };
-        // Agents skip searching before they file (DEV-562): name the open
-        // tickets that may already report this problem, and file anyway.
-        // A bundle's title names the day, not one problem.
-        let similar = if bundle.is_some() {
-            Vec::new()
-        } else {
-            FindingService::similar_open(&storage, &project_for_storage, &task.title, finding_key.as_deref(), &config)
-        };
-        let task_id = crate::services::task_service::TaskService::commit_prepared_create(
-            &storage,
-            crate::services::task_service::PreparedTaskCreate {
-                task: &task,
-                project: &project_for_storage,
-                original_project_name: original_project_name.as_deref(),
-                validation_config: &config,
-                base_members: &base_members,
-                pending_members: &pending,
-            },
-        )
-        .map_err(TaskStorageAction::Create.map_err(&project_for_storage))?;
-        drop(finding_lock);
-        Self::after_create(renderer, &task_id, &similar, args.explain.then_some(project_explanation.as_str()));
-
-        // Fire automation rules for the `created` event.
-        // Skipped under RUST_TEST_THREADS to avoid interference with integration
-        // tests that share the workspace's .tasks directory.
-        if std::env::var("RUST_TEST_THREADS").is_err()
-            && let Ok(dto) = crate::services::task_service::TaskService::get(&storage, &task_id, Some(&project_for_storage))
-            && let Err(err) = crate::services::automation_service::AutomationService::apply_task_update(&mut storage, None, &dto, &config)
-        {
-            renderer.emit_warning(format_args!("Automation rules for {task_id} failed: {err}"));
+        let note = |note: &str| renderer.log_info(note);
+        let added =
+            crate::services::instance_writes::add(&mut storage, request, options, &note).map_err(TaskStorageAction::Create.map_err(&project_for_storage))?;
+        if added.created() {
+            Self::after_create(renderer, &added.task.id, &added.similar, args.explain.then_some(project_explanation.as_str()));
         }
-
-        let finding = finding_key.zip(finding_state).map(|(key, state)| {
-            let outcome = FindingReport { created: true, state, id: task_id.clone(), commented: false };
-            (key, outcome)
-        });
-        Ok(AddedTask { task_id, finding })
+        Ok(AddedTask { task_id: added.task.id, finding: finding_key.zip(added.finding) })
     }
 }
 
 impl AddHandler {
     /// What `add` says once the task exists: tickets with a similar title, and with `--explain` why the project.
-    fn after_create(renderer: &OutputRenderer, task_id: &str, similar: &[(String, String)], explanation: Option<&str>) {
+    fn after_create(renderer: &OutputRenderer, task_id: &str, similar: &[SimilarTask], explanation: Option<&str>) {
         renderer.log_info(format_args!("add: created id={}", task_id));
         if !similar.is_empty() {
-            let named: Vec<String> = similar.iter().map(|(id, title)| format!("{id} \"{title}\"")).collect();
+            let named: Vec<String> = similar.iter().map(|similar| format!("{} \"{}\"", similar.id, similar.title)).collect();
             renderer.emit_warning(format_args!(
                 "Open tickets with a similar title: {}. If {task_id} is the same problem, add to that ticket and delete this one (lotar task delete {task_id}).",
                 named.join(", ")
@@ -674,7 +568,7 @@ impl AddHandler {
 
     // Internal helper: create a warn logger that auto-silences during tests or when LOTAR_TEST_SILENT=1
     fn warn_logger() -> OutputRenderer {
-        let test_silent = cfg!(test) || crate::env::test_silent() || std::env::var("RUST_TEST_THREADS").is_ok();
+        let test_silent = cfg!(test) || crate::env::test_silent() || crate::env::test_mode();
         let level = if test_silent { LogLevel::Off } else { LogLevel::Warn };
         OutputRenderer::new(OutputFormat::Text, level)
     }

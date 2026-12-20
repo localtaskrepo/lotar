@@ -180,38 +180,35 @@ pub(crate) fn handle_task_create(req: JsonRpcRequest) -> JsonRpcResponse {
 
     // The body as REST reads it too (DEV-1185); the service validates the
     // enum values against the target project.
-    let mut dto = match TaskCreate::from_json(&req.params, &["finding"]) {
+    let mut dto = match TaskCreate::from_json(&req.params, &["finding", "bundle"]) {
         Ok(dto) => dto,
         Err(msg) => return err(req.id, -32602, &msg, None),
     };
     let project = TaskService::resolve_create_project(&resolver.path, dto.project.take());
     let enum_hints = enum_hints_for_project(&resolver.path, Some(&project));
     dto.project = Some(project);
-    let finding = req.params.get("finding").and_then(|v| v.as_str()).map(str::to_string);
+    let text = |key: &str| req.params.get(key).and_then(|v| v.as_str()).map(str::to_string);
+    let options = crate::services::finding_service::AddOptions { finding: text("finding"), bundle: text("bundle"), project_name: None };
     let requested = dto.clone();
     let enums = RequestedEnums::of_create(&requested);
 
     let mut storage = Storage::new(&resolver.path.clone());
-    // Report once (DEV-317): an existing ticket for the finding is returned
-    // instead of a new one.
-    if let Some(key) = finding {
-        return match crate::services::instance_writes::report_finding(&mut storage, dto, &key, &|_| {}) {
-            Ok((outcome, task)) => {
-                let mut response_body = make_task_create_payload(&task, &req.params, enum_hints.as_ref());
-                if let Some(root) = response_body.as_object_mut() {
-                    root.insert("finding".into(), serde_json::to_value(&outcome).unwrap_or(Value::Null));
-                    if !outcome.created {
-                        root.remove("metadata");
-                    }
+    // Report once (DEV-317): with a finding an existing ticket for it is
+    // returned instead of a new one.
+    match crate::services::instance_writes::add(&mut storage, dto, options, &|_| {}) {
+        Ok(added) => {
+            let mut response_body = make_task_create_payload(&added.task, &req.params, enum_hints.as_ref());
+            if let Some(root) = response_body.as_object_mut() {
+                if let Some(finding) = &added.finding {
+                    root.insert("finding".into(), serde_json::to_value(finding).unwrap_or(Value::Null));
                 }
-                text_result(req.id, &response_body)
+                if !added.created() {
+                    root.remove("metadata");
+                }
+                if !added.similar.is_empty() {
+                    root.insert("similar".into(), serde_json::to_value(&added.similar).unwrap_or(Value::Null));
+                }
             }
-            Err(e) => task_mutation_error(req.id, e, -32000, "Task create failed", enums, enum_hints.as_ref()),
-        };
-    }
-    match crate::services::instance_writes::create(&mut storage, dto, &|_| {}) {
-        Ok(task) => {
-            let response_body = make_task_create_payload(&task, &req.params, enum_hints.as_ref());
             text_result(req.id, &response_body)
         }
         Err(e) => task_mutation_error(req.id, e, -32000, "Task create failed", enums, enum_hints.as_ref()),

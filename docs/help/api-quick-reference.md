@@ -2,7 +2,7 @@
 
 Endpoints with quick examples. For full schema see [OpenAPI](../openapi.json).
 
-- POST /api/tasks/add (TaskCreate) -> { data: TaskDTO }; with `finding` -> { data: TaskDTO, finding: { created, state, id } } (201 created, 200 already reported; see [Findings](add.md#findings))
+- POST /api/tasks/add (TaskCreate) -> { data: TaskDTO, similar?: [{ id, title }] }; with `finding` (and `bundle`) -> { data: TaskDTO, finding: { created, state, id }, similar? } (201 created, 200 already reported or bundled; see [Findings](add.md#findings), [Similar open tickets](add.md#similar-open-tickets))
 - GET  /api/tasks/list[?include=history][&ids=A-1,A-2] -> { data: { total, limit, offset, tasks?, positions? } }; `tasks` is a
   `TaskListRow[]` page and is omitted when the page is empty (treat missing as `[]`); empty page:
   `{ "data": { "total": 0, "limit": 50, "offset": 0 } }`, populated page:

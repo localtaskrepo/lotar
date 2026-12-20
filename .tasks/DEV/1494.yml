@@ -1,0 +1,33 @@
+title: 'dev592 serve_starts_the_worker_for_a_queue_left_behind fails under load: join the wall-clock group'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-20T04:58:54.701373+00:00
+modified: 2026-12-20T04:58:55.664933+00:00
+effort: 1.30pt
+relationships:
+  related:
+  - DEV-1206
+description: |-
+  Found in the DEV-1206 review (2026-12-19): failed in a parallel `cargo nextest run -p lotar-lib --test integration` run (770 tests) with `the queued job did not run after the server started` (15 s wait, `crates/lotar-lib/tests/dev592_queue_resumes_after_restart_test.rs:430`), passed alone. Unrelated to DEV-1206's change (the test already clears RUST_TEST_THREADS). Its siblings are in `[test-groups.wall-clock]` in `.config/nextest.toml`; this one is not.
+
+  Check: `cargo nextest run -p lotar-lib --test integration -E 'test(serve_starts_the_worker_for_a_queue_left_behind)'` under load.
+
+  Done: the test joins the wall-clock group in `.config/nextest.toml` as AGENTS.md says.
+tags:
+- health
+- backend
+custom_fields:
+  finding: flaky-test:dev592-serve-starts-worker
+history:
+- at: 2026-12-20T04:58:55.194194+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1206"]}'
+- at: 2026-12-20T04:58:55.664933+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.30pt

@@ -367,9 +367,16 @@ pub(crate) enum Pushed {
 pub struct CreateOptions {
     /// Stored as the `finding` custom field after validation.
     pub finding: Option<String>,
+    /// Stored as the `finding_bundle` custom field: the bundle a new bundle
+    /// ticket collects findings for (DEV-800).
+    pub bundle: Option<String>,
     /// Leave the `created` automation to the caller, which runs it after
     /// releasing the finding lock.
     pub skip_automation: bool,
+    /// The project's human-readable name (`lotar add --project "Alpha
+    /// Tools"`), recorded in its config when this create starts the project
+    /// or the config still names it by its prefix.
+    pub project_name: Option<String>,
 }
 
 /// Execution context for comment mutations, shared by every surface so
@@ -510,33 +517,6 @@ mod dev89_prepared_create_cases;
 #[cfg(test)]
 #[path = "../../tests/common/dev1025_repeated_comment_cases.rs"]
 mod dev1025_repeated_comment_cases;
-
-/// A CLI-validated task creation ready for transactional commit (DEV-89).
-///
-/// The CLI builds and validates the [`Task`] itself (smart defaults,
-/// branch inference, member rules, project-name vs prefix resolution),
-/// so this carries the already-prepared artifacts instead of a
-/// [`TaskCreate`] request, which would re-infer defaults or override
-/// explicit fields.
-pub struct PreparedTaskCreate<'a> {
-    /// Fully validated task, exactly as the CLI built it.
-    pub task: &'a Task,
-    /// Storage project prefix the task is written under.
-    pub project: &'a str,
-    /// Human-readable project name the config write should record when
-    /// the project config is created or still carries the prefix as its
-    /// name (the legacy `StorageOperations::add` naming rule).
-    pub original_project_name: Option<&'a str>,
-    /// Effective config with pending members already merged; used for the
-    /// membership recheck exactly like the CLI validated.
-    pub validation_config: &'a ResolvedConfig,
-    /// Effective members before the pending merge; the fallback list the
-    /// config plan starts from when the project config sets no members.
-    pub base_members: &'a [String],
-    /// Members the task introduces that are missing from the project
-    /// config, computed with the CLI member rules.
-    pub pending_members: &'a [String],
-}
 
 /// Whether two `modified` values name the same moment: compared as
 /// instants when both are RFC 3339, else as text (hand-written files may
@@ -723,6 +703,9 @@ impl TaskService {
         if let Some(key) = options.finding {
             t.custom_fields.insert(crate::utils::custom_fields::FINDING_FIELD.to_string(), crate::types::custom_value_string(key));
         }
+        if let Some(bundle) = options.bundle {
+            t.custom_fields.insert(crate::utils::custom_fields::FINDING_BUNDLE_FIELD.to_string(), crate::types::custom_value_string(bundle));
+        }
         t.acceptance_criteria = acceptance_criteria.into_iter().map(|item| item.trim().to_string()).filter(|item| !item.is_empty()).collect();
 
         Self::ensure_task_defaults(&mut t, &config, true);
@@ -747,8 +730,17 @@ impl TaskService {
         let (id, config, config_populated, counterparts) = crate::services::relationships::with_cache(&cache, |cache| {
             let relationship_context = if t.relationships.is_empty() { None } else { Some(crate::services::relationships::external_locks(storage, cache)?) };
             let mut txn = crate::services::relationships::begin_create(&storage.root_path, &project, &t.relationships)?;
-            let (id, config, config_populated) =
-                Self::stage_create(&mut txn, storage, &project_path, &config_path, &project, &t, &desired_set, config.clone(), cache)?;
+            let (id, config, config_populated) = Self::stage_create(
+                &mut txn,
+                storage,
+                &project_path,
+                &config_path,
+                (&project, options.project_name.as_deref()),
+                &t,
+                &desired_set,
+                config.clone(),
+                cache,
+            )?;
             Self::check_create(storage, create_check.as_deref(), &id, &t, &config)?;
             let counterparts = crate::services::relationships::stage_task_change(
                 &mut txn,
@@ -807,13 +799,13 @@ impl TaskService {
         storage: &Storage,
         project_path: &Path,
         config_path: &Path,
-        project: &str,
+        (project, project_name): (&str, Option<&str>),
         t: &Task,
         desired_set: &BTreeSet<u32>,
         config: ResolvedConfig,
         cache: &crate::services::relationships::RelationshipCache,
     ) -> LoTaRResult<(String, ResolvedConfig, bool)> {
-        let (config, config_yaml) = Self::plan_auto_populate_members(&storage.root_path, project, t, config)?;
+        let (config, config_yaml) = Self::plan_project_config(&storage.root_path, project, project_name, t, config)?;
         Self::enforce_membership(t, &config, project)?;
 
         let mut records = SprintService::list(storage)?;
@@ -838,143 +830,6 @@ impl TaskService {
         let file_string = serde_yaml_ng::to_string(t)?;
         txn.stage(&file_path, file_string)?;
         Ok((id, config, config_populated))
-    }
-
-    /// Commit a prepared CLI task creation through the coordinated
-    /// transaction (DEV-89): the auto-populated project config (including the
-    /// project-name creation/update rule) and the task file are validated in
-    /// full and published together under the project lock. Any failure before
-    /// or during publication leaves every affected file unchanged. Returns
-    /// the allocated task ID; automation and events stay with the caller so
-    /// the CLI keeps firing them exactly once after the commit.
-    #[expect(clippy::needless_pass_by_value, reason = "the caller hands this value over and does not use it afterwards")]
-    pub fn commit_prepared_create(storage: &Storage, prepared: PreparedTaskCreate<'_>) -> LoTaRResult<String> {
-        let PreparedTaskCreate { task, project, original_project_name, validation_config, base_members, pending_members } = prepared;
-
-        crate::storage::safety::validate_project_prefix(project).map_err(LoTaRError::ValidationError)?;
-        let project_path = storage.root_path.join(project);
-        let config_path = crate::utils::paths::project_config_path(&storage.root_path, project);
-
-        let cache = crate::services::relationships::RelationshipCache::for_change(storage, &task.relationships);
-        // Automation's refusal rules, read before the locks (DEV-1463).
-        let create_check = crate::hooks::get().prepare_create_check(storage, project);
-        let (id, counterparts, config_staged) = crate::services::relationships::with_cache(&cache, |cache| {
-            let relationship_context = if task.relationships.is_empty() { None } else { Some(crate::services::relationships::external_locks(storage, cache)?) };
-            let mut txn = crate::services::relationships::begin_create(&storage.root_path, project, &task.relationships)?;
-
-            let (config_yaml, planned_members) =
-                Self::plan_prepared_project_config(&storage.root_path, project, original_project_name, base_members, pending_members)?;
-            let config_staged = config_yaml.is_some();
-
-            // Full-candidate membership recheck under the coordinated locks,
-            // against the member list the staged config would persist.
-            let mut enforcement_config = validation_config.clone();
-            if let Some(members) = planned_members {
-                enforcement_config.members = members;
-            }
-            Self::enforce_membership(task, &enforcement_config, project)?;
-
-            // ID allocation rechecked under the lock, tombstones included.
-            let next_numeric_id = StorageOperations::get_current_id(&project_path) + 1;
-            let id = format!("{}-{}", project, next_numeric_id);
-            Self::check_create(storage, create_check.as_deref(), &id, task, &enforcement_config)?;
-
-            if let Some(yaml) = config_yaml {
-                txn.stage(&config_path, yaml)?;
-            }
-
-            let file_path = StorageOperations::get_file_path(project, next_numeric_id, &storage.root_path);
-            let file_string = serde_yaml_ng::to_string(task)?;
-            txn.stage(&file_path, file_string)?;
-            let counterparts = crate::services::relationships::stage_task_change(
-                &mut txn,
-                storage,
-                &id,
-                &Default::default(),
-                &task.relationships,
-                relationship_context.as_ref(),
-            )?;
-            txn.commit_checked(|| relationship_context.as_ref().map_or(Ok(()), |guard| guard.verify(storage)))?;
-            Ok((id, counterparts, config_staged))
-        })?;
-        crate::services::relationships::emit_counterparts(storage, &counterparts);
-        if config_staged {
-            Self::invalidate_config_caches(storage.root_path.as_path());
-        }
-        Self::link_mentions(storage, &id, task.description.as_deref(), None);
-        Ok(id)
-    }
-
-    /// Plan the project config a prepared CLI creation would write, without
-    /// writing it: the legacy naming rule from `StorageOperations::add`
-    /// (record the original project name when the config is created or still
-    /// holds the prefix) unified with the auto-populated member merge from
-    /// [`crate::config::operations::plan_auto_populated_project_config`].
-    /// Returns the canonical YAML to stage plus the effective member list
-    /// when members were merged.
-    fn plan_prepared_project_config(
-        tasks_root: &Path,
-        project: &str,
-        original_project_name: Option<&str>,
-        base_members: &[String],
-        pending_members: &[String],
-    ) -> LoTaRResult<(Option<String>, Option<Vec<String>>)> {
-        let needs_name = original_project_name.map(str::trim).is_some_and(|name| !name.is_empty());
-        if !needs_name && pending_members.is_empty() {
-            return Ok((None, None));
-        }
-
-        let mut project_config = crate::config::persistence::load_project_config_from_dir(project, tasks_root)
-            .map_err(|err| LoTaRError::ValidationError(format!("Failed to load project config for project '{}': {}", project, err)))?;
-        let mut changed = false;
-
-        if let Some(original_name) = original_project_name.map(str::trim).filter(|n| !n.is_empty()) {
-            // Legacy `StorageOperations::add` rule: record the human-readable
-            // name whenever the config is created, or still carries the
-            // prefix (or nothing) as its name. A name that already says the
-            // same thing in other case stays as written (DEV-407).
-            let config_exists = crate::utils::paths::project_config_path(tasks_root, project).is_file();
-            let current = project_config.project_name.trim();
-            let carries_prefix = (current.is_empty() || current.eq_ignore_ascii_case(project)) && !current.eq_ignore_ascii_case(original_name);
-            if !config_exists || carries_prefix {
-                project_config.project_name = original_name.to_string();
-                changed = true;
-            }
-        }
-
-        let mut planned_members = None;
-        if !pending_members.is_empty() {
-            let mut effective = match project_config.members.clone() {
-                Some(existing) => existing,
-                None => base_members.iter().map(|value| value.trim().to_string()).filter(|value| !value.is_empty()).collect(),
-            };
-            let mut members_changed = false;
-            for candidate in pending_members {
-                let trimmed = candidate.trim();
-                if trimmed.is_empty() {
-                    continue;
-                }
-                let already_present = effective.iter().any(|existing| existing.eq_ignore_ascii_case(trimmed));
-                if !already_present {
-                    effective.push(trimmed.to_string());
-                    members_changed = true;
-                }
-            }
-            if members_changed {
-                effective.sort_by_key(|a| a.to_ascii_lowercase());
-                project_config.members = Some(effective.clone());
-                planned_members = Some(effective);
-                changed = true;
-            } else {
-                planned_members = Some(effective);
-            }
-        }
-
-        if !changed {
-            return Ok((None, planned_members));
-        }
-        let yaml = crate::config::operations::preserving_project_yaml(tasks_root, project, &project_config);
-        Ok((Some(yaml), planned_members))
     }
 
     fn invalidate_config_caches(tasks_root: &Path) {
@@ -1844,7 +1699,7 @@ impl TaskService {
             effective_existing.assignee.clone_from(&existing.assignee);
         }
 
-        let (config, config_yaml) = Self::plan_auto_populate_members(&storage.root_path, &derived, &t, config)?;
+        let (config, config_yaml) = Self::plan_project_config(&storage.root_path, &derived, None, &t, config)?;
         Self::enforce_membership(&t, &config, &derived)?;
 
         // DEV-102 shared effective-no-op boundary: when the patch leaves
@@ -2818,31 +2673,47 @@ impl TaskService {
         normalized.into_iter().collect()
     }
 
-    /// Plan the auto-populated member list without writing the project config.
+    /// Plan the project config a create writes, without writing it: the
+    /// auto-populated members, and with `project_name` the project's name
+    /// when the config is new or still names the project by its prefix.
     /// Returns the updated config (for validation and automation) plus the
     /// exact config bytes to stage inside the transaction, so a validation or
     /// publish failure can never leave a mutated config behind (DEV-55).
-    fn plan_auto_populate_members(tasks_root: &Path, project: &str, task: &Task, mut config: ResolvedConfig) -> LoTaRResult<(ResolvedConfig, Option<String>)> {
-        if project.trim().is_empty() || !config.auto_populate_members {
-            return Ok((config, None));
-        }
-
-        let missing = Self::missing_members_for_task(task, &config);
-        if missing.is_empty() {
-            return Ok((config, None));
-        }
-
+    fn plan_project_config(
+        tasks_root: &Path,
+        project: &str,
+        project_name: Option<&str>,
+        task: &Task,
+        mut config: ResolvedConfig,
+    ) -> LoTaRResult<(ResolvedConfig, Option<String>)> {
+        let missing = if project.trim().is_empty() || !config.auto_populate_members { Vec::new() } else { Self::missing_members_for_task(task, &config) };
         let plan = crate::config::operations::plan_auto_populated_project_config(tasks_root, project, &config.members, &missing)
             .map_err(|err| LoTaRError::ValidationError(format!("Failed to auto-populate members for project '{}': {}", project, err)))?;
-
-        match plan {
-            Some((project_config, effective)) => {
-                let yaml = crate::config::operations::preserving_project_yaml(tasks_root, project, &project_config);
-                config.members = effective;
-                Ok((config, Some(yaml)))
+        let mut project_config = plan.map(|(project_config, effective)| {
+            config.members = effective;
+            project_config
+        });
+        if let Some(name) = project_name.map(str::trim).filter(|name| !name.is_empty()) {
+            let members_planned = project_config.is_some();
+            let mut named = match project_config.take() {
+                Some(planned) => planned,
+                None => crate::config::persistence::load_project_config_from_dir(project, tasks_root)
+                    .map_err(|err| LoTaRError::ValidationError(format!("Failed to load project config for project '{}': {}", project, err)))?,
+            };
+            // Recorded when the config is created, or still carries the
+            // prefix (or nothing) as its name. A name that says the same in
+            // other case stays as written (DEV-407).
+            let current = named.project_name.trim();
+            let carries_prefix = (current.is_empty() || current.eq_ignore_ascii_case(project)) && !current.eq_ignore_ascii_case(name);
+            let renamed = !crate::utils::paths::project_config_path(tasks_root, project).is_file() || carries_prefix;
+            if renamed {
+                named.project_name = name.to_string();
             }
-            None => Ok((config, None)),
+            if renamed || members_planned {
+                project_config = Some(named);
+            }
         }
+        Ok((config, project_config.map(|project_config| crate::config::operations::preserving_project_yaml(tasks_root, project, &project_config))))
     }
 
     /// `current` gives the ID a sprint entry means today (DEV-183).

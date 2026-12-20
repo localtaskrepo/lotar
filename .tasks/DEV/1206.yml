@@ -1,11 +1,11 @@
 title: 'Refactor 4: lotar add uses TaskService::create_with and FindingService::report instead of its own 450-line create path'
-status: Blocked
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:25:38.816358+00:00
-modified: 2026-12-20T02:15:33.962908+00:00
+modified: 2026-12-20T04:59:16.955422+00:00
 relationships:
   depends_on:
   - DEV-1205
@@ -26,6 +26,8 @@ relationships:
   - DEV-1218
   - DEV-1489
   - DEV-1214
+  - DEV-89
+  - DEV-1494
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:28:29.062560+00:00
@@ -80,8 +82,71 @@ comments:
 - date: 2026-12-20T02:15:33.678349+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1205, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed). Type Bug→Chore and priority High→Medium: it is a refactor with nothing live broken; DEV-1171 no longer waits on it.'
+- date: 2026-12-20T04:52:12.663644+00:00
+  author: claude
+  text: |-
+    Done: `lotar add`, REST and MCP now add tickets through one service, `FindingService::add`.
+
+    - `FindingService::add` (`crates/lotar-lib/src/services/finding_service.rs`) handles plain creates, finding reports, `--bundle`, and the similar-title search, then calls `TaskService::create_with`. It replaces `report`.
+    - The CLI (`cli/handlers/mod.rs`) still validates and previews, then builds a `TaskCreate` and calls `instance_writes::add`. The inline finding/bundle code and the `RUST_TEST_THREADS` skip are gone, so `created` rules now fire in tests too (new test `add_fires_created_rules`).
+    - `CreateOptions` gains `bundle` and `project_name` (a new project records its human-readable name). `commit_prepared_create` and `PreparedTaskCreate` are removed; the DEV-89 transaction tests now run against `create_with`.
+    - REST `/api/tasks/add` and MCP `task_create` take `bundle` and answer `similar: [{id, title}]`. Updated: `api_types.rs` (`SimilarTask`), `view/api/types.ts`, `docs/openapi.json`, `add.md`, `mcp-tools.md`, `api-quick-reference.md`. New test: `rest_and_mcp_bundle_findings_and_name_similar_tickets`.
+    - `lotar add` output unchanged, JSON included. The ticket's "Done when" says so, so CLI JSON keeps the finding fields at the top level. REST keeps `{data, finding}`, and MCP keeps its `finding` field.
+    - Small differences: the CLI no longer prints "Automation rules for X failed" (the service runs the rules as REST does). Renaming an existing project whose config still names it by its prefix happens only for a new project now.
+    - No overlap with main: `git log HEAD..main` over the changed files is empty.
+  report:
+    commits:
+    - hash: ce4a2979c
+      what: lotar add, REST and MCP add through FindingService::add (bundles, similar titles); commit_prepared_create removed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 14 files, 66 tests
+    - command: cargo nextest run -p lotar-tasks
+      result: passed
+      reason: '188'
+    - command: cargo nextest run -p lotar-lib --lib
+      result: passed
+      reason: '276'
+    - command: cargo nextest run -p lotar-lib --test integration (add, finding, bundle, create, instance, project, member, automation, cli, mcp, rest, openapi filters)
+      result: passed
+      reason: 895 + 346
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261220T043709.166Z-1
+- date: 2026-12-20T04:59:04.865743+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Reviewed `ce4a2979c`, the only commit in `main..HEAD`. The ticket branch has no newer commits.
+
+    - **Done when, all met:**
+      - `lotar add` now builds a `TaskCreate` and calls `instance_writes::add` → `FindingService::add` → `TaskService::create_with`.
+      - REST and MCP take `bundle` and return `similar`. New test: `rest_and_mcp_bundle_findings_and_name_similar_tickets`.
+      - `mod.rs` no longer checks `RUST_TEST_THREADS`. `warn_logger` uses `env::test_mode()`, and `created` rules fire in tests: `add_fires_created_rules`.
+    - **CLI output:** `lotar add` JSON keeps the finding fields at the top level, and REST/MCP keep their envelopes. The Fix section's "one JSON shape" conflicts with "Done when" (output unchanged), so the agent followed "Done when". All three already share the `FindingReport` object.
+    - **Contracts agree:** `api_types.rs` (`SimilarTask`), `view/api/types.ts`, `docs/openapi.json` (`EnvelopeTaskCreated`, `bundle`), `add.md`, `mcp-tools.md` and `api-quick-reference.md` all match.
+    - **Accepted behaviour changes, as the fix comment names them:**
+      - The project-name rename now happens only for a new project. The instance path (DEV-1171) already skipped it.
+      - The CLI's "Automation rules failed" warning is gone.
+    - **Note (not filed):** a running `lotar serve` from before the upgrade refuses the unknown key `bundle` with 400, so `lotar add --bundle` fails until that instance restarts.
+    - **Reran:**
+      - `node ~/Development/standards/scripts/worktree.ts create`: ok
+      - `npm run lint`: passed
+      - `cargo nextest run -p lotar-tasks`: 188 passed
+      - `cargo nextest run -p lotar-lib --lib --test integration` filtered to add/finding/bundle/create/instance/project/member/automation/similar/mcp/rest/openapi/dev89: 769 of 770 passed
+    - **The 1 failure is unrelated:** `dev592…serve_starts_the_worker_for_a_queue_left_behind` fails under load and passes alone. It runs no changed code, and it is not in the wall-clock group. Filed as [DEV-1494](https://lotar.pyxzl.net/task/DEV-1494).
+    - **Not run:** `npm test` and `npm run smoke` (the merge runs them), and `npm run test:changed`. No UI changes, so no screenshots were needed.
+  job: job-20261220T045231.484Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9028846f39ff49daccbf2b5489b9186040aee194fcabc76b89430791fe940a1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b4b1ef0f74a1c87a35b4b5a0c503bfb20f9c8841e9cc8ac386afa4929be47e9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01ddc1f77a6ff27b9dad2f62a91a9a81e48cf015e5b8294b4de583455ea92f9b
 description: |-
   Step 4 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 3 (DEV-1205). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -103,7 +168,6 @@ description: |-
 tags:
 - backend
 - spare
-- waits
 history:
 - at: 2026-12-08T16:28:29.496316+00:00
   actor: claude
@@ -246,3 +310,63 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1214"]}'
+- at: 2026-12-20T04:37:15.562725+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T04:37:16.561725+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b4b1ef0f74a1c87a35b4b5a0c503bfb20f9c8841e9cc8ac386afa4929be47e9
+- at: 2026-12-20T04:52:12.500675+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare, waits
+    new: backend, spare
+- at: 2026-12-20T04:52:12.815924+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-89"]}'
+- at: 2026-12-20T04:52:30.648839+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T04:52:37.854654+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01ddc1f77a6ff27b9dad2f62a91a9a81e48cf015e5b8294b4de583455ea92f9b
+- at: 2026-12-20T04:58:55.193850+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1494"]}'
+- at: 2026-12-20T04:59:16.773361+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-20T04:59:16.955422+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+fix_provider: claude

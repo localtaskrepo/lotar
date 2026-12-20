@@ -519,6 +519,15 @@ pub enum FindingState {
     Bundled,
 }
 
+/// An open ticket whose title shares most words with a new one's (DEV-562):
+/// the `similar` list of `/api/tasks/add` and MCP `task_create`. It may
+/// report the same problem.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SimilarTask {
+    pub id: String,
+    pub title: String,
+}
+
 /// What a finding report did: the `finding` object of `/api/tasks/add`,
 /// MCP `task_create` and `lotar add --finding --format json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -539,6 +539,17 @@ export interface TaskCreate {
      * carries `finding`, and `data` may be an existing ticket.
      */
     finding?: string
+    /**
+     * With `finding`: join today's ticket of this bundle, or start it
+     * (DEV-800). One word of letters, digits, `-` or `_`.
+     */
+    bundle?: string
+}
+
+/** An open ticket whose title is like a new ticket's (DEV-562). */
+export interface SimilarTask {
+    id: string
+    title: string
 }
 
 /**
@@ -558,7 +569,7 @@ export interface JobOutcome {
 /** How `/api/tasks/add` handled a `finding` report. */
 export interface FindingReport {
     created: boolean
-    /** `bundled` only from `lotar add --bundle` (DEV-800). */
+    /** `bundled`: the report joined today's bundle ticket (DEV-800). */
     state: 'new' | 'recurred' | 'open' | 'suppressed' | 'bundled'
     /** The new ticket, or the existing one that already reports the finding. */
     id: string

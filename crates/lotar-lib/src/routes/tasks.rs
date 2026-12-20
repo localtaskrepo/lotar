@@ -20,30 +20,28 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(v) => v,
             Err(msg) => return bad_request(msg),
         };
-        let finding = match parse_string_field(&body, "finding") {
-            Ok(v) => v,
-            Err(msg) => return bad_request(msg),
+        let (finding, bundle) = match (parse_string_field(&body, "finding"), parse_string_field(&body, "bundle")) {
+            (Ok(finding), Ok(bundle)) => (finding, bundle),
+            (Err(msg), _) | (_, Err(msg)) => return bad_request(msg),
         };
-        // Report once (DEV-317): `finding` names the problem; an existing
-        // ticket for it is returned instead of a new one.
-        if let Some(key) = finding {
-            return match crate::services::finding_service::FindingService::report(&mut storage, req_create, &key) {
-                Ok((outcome, task)) => {
-                    if outcome.created {
-                        let actor = crate::utils::identity::resolve_current_user(Some(resolver.path.as_path()));
-                        crate::api_events::emit_task_created(&task, actor.as_deref());
-                    }
-                    let status = if outcome.created { 201 } else { 200 };
-                    ok_json(status, json!({"data": task, "finding": outcome}))
+        // Report once (DEV-317): with `finding` an existing ticket for the
+        // problem is returned instead of a new one.
+        let reported = finding.is_some();
+        let options = crate::services::finding_service::AddOptions { finding, bundle, project_name: None };
+        match crate::services::finding_service::FindingService::add(&mut storage, req_create, options) {
+            Ok(added) => {
+                if added.created() {
+                    let actor = crate::utils::identity::resolve_current_user(Some(resolver.path.as_path()));
+                    crate::api_events::emit_task_created(&added.task, actor.as_deref());
                 }
-                Err(e) => map_lotar_error(e),
-            };
-        }
-        match TaskService::create(&mut storage, req_create) {
-            Ok(task) => {
-                let actor = crate::utils::identity::resolve_current_user(Some(resolver.path.as_path()));
-                crate::api_events::emit_task_created(&task, actor.as_deref());
-                ok_json(201, json!({"data": task}))
+                let mut answer = json!({"data": added.task});
+                if reported {
+                    answer["finding"] = json!(added.finding);
+                }
+                if !added.similar.is_empty() {
+                    answer["similar"] = json!(added.similar);
+                }
+                ok_json(if added.created() { 201 } else { 200 }, answer)
             }
             Err(e) => map_lotar_error(e),
         }
@@ -1080,7 +1078,7 @@ fn parse_string_field(body: &serde_json::Value, key: &str) -> Result<Option<Stri
 /// The creation body as MCP reads it too (DEV-1185); `project` falls back to
 /// the `?project=` query.
 fn parse_task_create_body(body: &serde_json::Value, req: &HttpRequest) -> Result<crate::api_types::TaskCreate, String> {
-    let mut create = crate::api_types::TaskCreate::from_json(body, &["finding"])?;
+    let mut create = crate::api_types::TaskCreate::from_json(body, &["finding", "bundle"])?;
     if create.project.is_none() {
         create.project = req.query.get("project").cloned();
     }
