@@ -1,6 +1,7 @@
 //! Placing jobs on agent hosts and Mac slots, and waiting on hosts.
 
 use super::*;
+use crate::services::launch_gate::JobKind;
 
 /// The end of a session run on a host: cut off by its hours (DEV-998), the
 /// job waits for them and resumes its session there to its end (`None`);
@@ -553,13 +554,10 @@ pub(super) fn claim_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_i
     let agent = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).and_then(|state| state.record.agent_profile.clone()));
     let light = profile_light(tasks_dir, ticket_id, agent.as_deref(), is_merge_job);
     let Some(_lock) = crate::services::agent_active_jobs::lock_mac_slots() else {
-        return Some("waits for a slot on this Mac: another job claims one".to_string());
+        return Some("waits for a slot on this machine: another job claims one".to_string());
     };
-    if let Some(hold) = crate::services::memory_gate::check_job(tasks_dir, light) {
-        return Some(format!("waits for {} on this Mac: {}", hold.gate.label(), hold.describe()));
-    }
-    if let Some(hold) = crate::services::disk_gate::check(tasks_dir).filter(|_| !is_merge_job) {
-        return Some(format!("waits for disk space on this Mac: {}", hold.describe()));
+    if let Some(hold) = crate::services::launch_gate::first_hold(tasks_dir, JobKind { light, merge: is_merge_job }) {
+        return Some(format!("waits for {} on this machine: {}", hold.waits_for, hold.description));
     }
     let (own, providers, provider) = JOB_REGISTRY
         .lock()
@@ -573,7 +571,7 @@ pub(super) fn claim_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_i
     let mut slots = crate::services::provider_gate::ProviderSlots::admit(tasks_dir, &providers);
     let why = slots.wait_reason(&provider).or_else(|| AgentQueueService::mac_slot_wait_reason(tasks_dir, ticket_id, job_id, own, light).ok().flatten());
     if let Some(why) = why {
-        return Some(format!("waits for a slot on this Mac: {why}"));
+        return Some(format!("waits for a slot on this machine: {why}"));
     }
     slots.reserve(tasks_dir, ticket_id, &provider);
     crate::services::agent_active_jobs::clear_mac_waiting(tasks_dir, job_id);
@@ -646,19 +644,23 @@ pub(super) fn host_or(tasks_dir: &std::path::Path, ticket_id: &str, agent: Optio
     }
 }
 
-/// Whether this Mac takes no new job now: short of memory or CPU (DEV-623,
-/// DEV-978), which a `light` job passes when only CPU is short (DEV-1266),
-/// or of disk (DEV-837), which a merge job passes: a merged ticket's
-/// worktree goes, which frees disk.
+/// Whether this machine takes no new job now: a launch gate holds a job
+/// of this kind (DEV-1212), such as memory or CPU (DEV-623, DEV-978), which
+/// a `light` job passes when only CPU is short (DEV-1266), or disk
+/// (DEV-837), which a merge job passes: a merged ticket's worktree goes,
+/// which frees disk.
 pub(super) fn mac_held(tasks_dir: &std::path::Path, is_merge_job: bool, light: bool) -> bool {
-    crate::services::memory_gate::check_job(tasks_dir, light).is_some() || (!is_merge_job && crate::services::disk_gate::check(tasks_dir).is_some())
+    crate::services::launch_gate::first_hold(tasks_dir, JobKind { light, merge: is_merge_job }).is_some()
 }
 
-/// Whether a job this Mac holds back may go to its agent host: memory or
-/// CPU hold it, not disk (DEV-978). A hosted job sets up its worktree here
-/// first, which a full disk would fail; a merge job passes the disk gate.
+/// Whether a job this machine holds back may go to its agent host: only
+/// gates whose holds an agent host takes hold it, such as memory or CPU,
+/// not disk (DEV-978). A hosted job sets up its worktree here first, which
+/// a full disk would fail; a merge job passes the disk gate.
 pub(super) fn host_takes_held(tasks_dir: &std::path::Path, is_merge_job: bool, light: bool) -> bool {
-    crate::services::memory_gate::check_job(tasks_dir, light).is_some() && (is_merge_job || crate::services::disk_gate::check(tasks_dir).is_none())
+    let job = JobKind { light, merge: is_merge_job };
+    let holds: Vec<_> = crate::services::launch_gate::holds(tasks_dir).into_iter().filter(|hold| hold.holds(job)).collect();
+    !holds.is_empty() && holds.iter().all(|hold| hold.host_takes)
 }
 
 /// While the Mac is held (DEV-978) or the job's provider is full on it

@@ -18,6 +18,7 @@ pub mod automation_validation;
 pub mod budget_planner;
 pub mod disk_gate;
 pub mod instance;
+pub mod launch_gate;
 pub mod load_supervisor;
 pub(crate) mod locked_file;
 pub mod memory_gate;

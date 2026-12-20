@@ -247,13 +247,14 @@ pub(super) fn watch_pending_queue() {
             }
             waited = Duration::ZERO;
             let before = queued();
-            // Idle builds go before the disk gate holds, outside the lock (DEV-837).
+            // Idle builds go before the disk gate holds, outside the lock (DEV-837):
+            // the launch gates free what they can (DEV-1212).
             let disk_gated: HashSet<std::path::PathBuf> = JOB_REGISTRY
                 .lock()
                 .map(|registry| registry.pending_queue.iter().filter(|pending| !pending.is_merge_job).map(|pending| pending.tasks_dir.clone()).collect())
                 .unwrap_or_default();
             for tasks_dir in disk_gated {
-                crate::services::disk_gate::clean(&tasks_dir);
+                crate::services::launch_gate::relieve(&tasks_dir);
             }
             process_pending_queue();
             interval = next_queue_watch_interval(interval, nudged || queued() != before);

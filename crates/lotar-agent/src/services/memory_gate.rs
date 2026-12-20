@@ -226,6 +226,18 @@ impl MemoryHold {
         !(light && self.gate == Gate::Cpu)
     }
 
+    /// As a launch gate's hold: a CPU-only hold passes a `light` job; a
+    /// held job may go to its profile's agent host (DEV-978, DEV-1266).
+    pub fn launch_hold(&self) -> crate::services::launch_gate::Hold {
+        crate::services::launch_gate::Hold {
+            waits_for: self.gate.label().to_string(),
+            description: self.describe(),
+            passes_light: self.gate == Gate::Cpu,
+            passes_merge: false,
+            host_takes: true,
+        }
+    }
+
     pub fn to_json(&self) -> serde_json::Value {
         serde_json::json!(self.to_api())
     }

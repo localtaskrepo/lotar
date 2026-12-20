@@ -1,11 +1,11 @@
 title: 'Refactor 9: launch gates and the check lock behind traits, as optional machine features'
-status: Blocked
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:26:36.977771+00:00
-modified: 2026-12-20T05:19:55.667791+00:00
+modified: 2026-12-20T06:46:08.324521+00:00
 relationships:
   depends_on:
   - DEV-1193
@@ -14,6 +14,8 @@ relationships:
   - DEV-1214
   - DEV-1213
   - DEV-1218
+  - DEV-1498
+  - DEV-1499
   related:
   - DEV-1174
   - DEV-1173
@@ -24,6 +26,7 @@ relationships:
   - DEV-1214
   - DEV-1213
   - DEV-1489
+  - DEV-1499
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:01.559178+00:00
@@ -81,9 +84,62 @@ comments:
 - date: 2026-12-20T02:15:36.493120+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1193, DEV-1208, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
+- date: 2026-12-20T06:42:02.549803+00:00
+  author: claude
+  text: |-
+    Launch gates are behind a `LaunchGate` trait now; memory and disk come with cargo feature `machine`, on by default, so the owner's build holds jobs as before.
+
+    - New `crates/lotar-agent/src/services/launch_gate.rs`: `LaunchGate` (`check`, `status`, `relieve`), `Hold` (what it waits for, whether light or merge jobs pass, whether an agent host may take the job) and the gate list `gates()`.
+    - `claim_mac_slot`, `mac_held`, `host_takes_held` (`placement.rs`), `waiting_reason` (`api.rs`), the queue's `dequeue_startable` and held looks, and the dispatch cleanup read only the gate list. Same holds as before: the 714 lotar-agent tests pass unchanged apart from the new signature.
+    - Wording: launch waits say "on this machine", not "on this Mac" (`docs/help/agent.md` updated).
+    - No new config key for the list: each gate already turns on in its own section (`agent.memory_gate`, `agent.disk_gate`).
+    - Small change: while memory holds, the dispatcher no longer cleans idle builds, as the queue worker already did.
+    - Split off: `CheckGate` for the check lock, compiling the machine modules out, the other "this Mac" strings and host notes as a template are in [DEV-1498](https://lotar.pyxzl.net/task/DEV-1498). It runs after DEV-1213 and blocks DEV-1214.
+    - No overlap: main has not moved, and `agent/DEV-1209` touches none of these files.
+  report:
+    commits:
+    - hash: 98bbf15b1
+      what: LaunchGate trait, memory and disk gates behind cargo feature machine (default on), job start path reads the gate list
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent --lib
+      result: passed
+      reason: 714 of 714
+    - command: cargo nextest run -p lotar-agent --lib --no-default-features -E test(launch_gate)
+      result: passed
+    - command: cargo clippy -p lotar-agent --no-default-features --lib
+      result: passed
+      reason: no warnings
+    - command: npm run test:changed
+      result: passed
+      reason: 76 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; the merge runs it
+    next: Review, then merge. The rest of step 9 (CheckGate, compile-out, wording, host notes) is DEV-1498.
+  job: job-20261220T063257.970Z-6
+- date: 2026-12-20T06:45:55.106042+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `98bbf15b1` (11 files, the only commit on `main..HEAD`; branch and HEAD match), the ticket, comments, DEV-1498 and the epic DEV-1489.
+    - `LaunchGate` holds as before: `mac_held`, `host_takes_held`, `dequeue_startable` and the held looks give the same answers for memory, CPU-light and disk-merge holds; `Hold::key` leaves out the changing reading, so held looks still settle.
+    - The scope split is recorded: check lock `CheckGate`, compiling machine modules out, the rest of "this Mac" and host notes are in DEV-1498 (Blocked, depends on DEV-1212 and DEV-1213), following the epic's 5b/13b pattern. The default `machine` feature keeps the owner's holds on.
+    - Behaviour change (the dispatcher skips idle-build cleanup while memory holds) matches what the queue worker already did; the comment says so.
+    - Reran: `npm run lint` passed; `cargo nextest run -p lotar-agent` 754/754 passed; `cargo clippy -p lotar-agent --no-default-features --all-targets -D warnings` clean; `npm run test:changed` 76/76 passed.
+    - Minor, filed [DEV-1499](https://lotar.pyxzl.net/task/DEV-1499) (depends on DEV-1212): `memory_gate::check_job` (`memory_gate.rs:251`) has no caller left; the queue overview still reads memory/disk directly (`agent_queue_service.rs:1086`); `cargo nextest run -p lotar-agent --no-default-features` fails in 2 memory-hold tests that need `#[cfg(feature = "machine")]`.
+    - Not run: `npm test`, `npm run smoke` (the merge runs them). No UI changes.
+  job: job-20261220T064223.104Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5b0855f3db18c4997fef92d4d8bf52d78f758286ed9c7a60db82ccb8ba4f76e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58f86dbd58365143fa4020b76c18a65902c6c2d5883bda92ed409ee652d7a2e5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc0c6a81b9d71d96ae5618a088ac334a415a3ec01e032dd8aaa80ae0350b8236
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ac25892f18a961961d5fafaefc8ade632b3516c9bab0aefa81b4a75fd649d39
 description: |-
   Step 9 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 2 and 5 (DEV-1193, DEV-1208); step 1 is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -104,7 +160,6 @@ tags:
 - backend
 - agent
 - spare
-- waits
 history:
 - at: 2026-12-08T16:29:02.151006+00:00
   actor: claude
@@ -273,3 +328,68 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1218"]}'
+- at: 2026-12-20T06:33:00.631117+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T06:33:01.539855+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc0c6a81b9d71d96ae5618a088ac334a415a3ec01e032dd8aaa80ae0350b8236
+- at: 2026-12-20T06:41:50.181613+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1498"]}'
+- at: 2026-12-20T06:42:02.096741+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, waits
+    new: backend, agent, spare
+- at: 2026-12-20T06:42:20.219612+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T06:42:35.739205+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ac25892f18a961961d5fafaefc8ade632b3516c9bab0aefa81b4a75fd649d39
+- at: 2026-12-20T06:45:43.390256+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1499"]}'
+- at: 2026-12-20T06:45:53.778903+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1499"]}'
+- at: 2026-12-20T06:46:07.811085+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, review-passed
+- at: 2026-12-20T06:46:08.324521+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, review-passed
+    new: backend, agent, spare
+fix_provider: claude

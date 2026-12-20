@@ -1,0 +1,42 @@
+title: 'Refactor 9b: check lock behind a CheckGate trait, the machine modules compiled only with feature machine, local-machine wording'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-20T06:41:48.503734+00:00
+modified: 2026-12-20T06:45:43.390723+00:00
+relationships:
+  depends_on:
+  - DEV-1212
+  - DEV-1213
+  blocks:
+  - DEV-1214
+  related:
+  - DEV-1174
+  - DEV-1499
+  parent: DEV-1489
+description: |-
+  The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1212 so each step stays reviewable. Runs after DEV-1212 and step 10 (DEV-1213, which touches the same host and runner files), before step 11 (DEV-1214).
+
+  ## Done in DEV-1212
+  - `LaunchGate` trait and `Hold` in `crates/lotar-agent/src/services/launch_gate.rs`; memory and disk gates registered by cargo feature `machine` (default on). The job start path (`claim_mac_slot`, `mac_held`, `host_takes_held`, `waiting_reason`, the queue's `dequeue_startable` and held looks) reads the gate list only.
+
+  ## What is left
+  - A `CheckGate` trait for merge checks, no-op by default; the check lock (`agent_job_service/check_lock.rs`, wired into `merge.rs`, the queue's `takes_check_lock`/`merge_waits_for_check_lock`, `api.rs`) as its `machine` implementation. Its `Watch` limits (`check_lock::Limits::machine()`) stay for install and finding checks.
+  - The `machine` modules compiled only with the feature: `memory_gate`, `disk_gate`, `load_supervisor`, `provider_usage`, `agent_hosts`, `check_lock`. Today lotar-lib reads them directly for status (`status_feed.rs`, `cli/handlers/agent.rs`, `serve_handler.rs` hold logs, `routes/jobs.rs`); those go behind the gate list or DEV-1214's capabilities.
+  - "this machine" for "this Mac" in the remaining user-facing strings (`grep -rn '"[^"]*this Mac' crates`), the UI (`view/components/AgentHostsCard.vue`), smoke and `docs/help/agent.md`.
+  - Host notes (opgate, check lock, `agent_hosts.rs` T3 version and python3 needs) as a config template, not code.
+
+  Size: M. Risk: medium (the check lock protects the owner's machine: the default build keeps it on).
+tags:
+- backend
+- agent
+- spare
+- waits
+history:
+- at: 2026-12-20T06:45:43.390723+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1499"]}'

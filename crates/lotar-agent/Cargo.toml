@@ -23,6 +23,13 @@ ignored = ["lotar-core"]
 [lints]
 workspace = true
 
+# `machine`: the launch gates that read this machine (memory and CPU, disk
+# space), on by default (DEV-1212). Without it jobs start on slots and
+# provider limits alone.
+[features]
+default = ["machine"]
+machine = []
+
 [dependencies]
 lotar-core.workspace = true
 lotar-tasks.workspace = true

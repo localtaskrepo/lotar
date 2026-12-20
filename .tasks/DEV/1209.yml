@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:57.798657+00:00
-modified: 2026-12-20T05:19:54.630272+00:00
+modified: 2026-12-20T06:48:44.372194+00:00
 relationships:
   depends_on:
   - DEV-1205
@@ -80,8 +80,57 @@ comments:
 - date: 2026-12-20T02:15:34.894086+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1205, DEV-1208, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
+- date: 2026-12-20T06:33:27.338301+00:00
+  author: claude
+  text: |-
+    Started: DEV-1205 and DEV-1208 are Done, so step 6 runs now.
+
+    - Plan: `TaskHooks` gets a work lease (`work_lease`, `caller_holds_lease`, `hold_changes`, `comment_lease`, `lease_pending`) and `ticket_moved`; lotar-agent implements them.
+    - `JOB_VARS`, `job_var`, `act_in_caller_job`, `is_job_lifecycle` and the comment's posting job move to `lotar-agent` (`job_env.rs`); the context-file rename moves to its `ticket_moved`.
+    - `TaskUpdateContext`: `run_automation`, `bypass_work_lease`. `update_composed_inner` split into lease hold, field apply and post-commit steps.
+    - Kept: `api_types::JobOutcome` (a REST type, DEV-1210 moves those) and the `agent:` filter states.
+  job: job-20261220T063220.463Z-4
+- date: 2026-12-20T06:48:29.061016+00:00
+  author: claude
+  text: |-
+    Done: lotar-tasks talks to a generic work lease and a `ticket_moved` hook; the agent env reads live in lotar-agent.
+
+    - `crates/lotar-tasks/src/hooks.rs`: `work_lease`, `caller_holds_lease`, `hold_changes`, `comment_lease`, `work_pending`, `ticket_moved` replace `running_job_id`, `defer_job_outcome`, `job_thread`, `agent_work_pending`.
+    - New `crates/lotar-agent/src/job_env.rs`: `JOB_VARS`, `job_var`, `act_in_caller_job` (out of core `identity.rs`), `is_job_lifecycle` and the comment's posting job (out of `task_service.rs`).
+    - The agent context file now moves in lotar-agent's `ticket_moved` (`AgentContextService::carry_on_move`).
+    - `TaskUpdateContext`: `run_automation`, `bypass_work_lease`. `update_composed_inner` ~500 → ~250 lines: `ParsedFields`, `hold_for_lease`, `apply_fields`, `after_update`.
+    - No behaviour change: same error texts, same lease rules. The alias tests moved to core `storage/identity.rs`; a new test covers `is_job_lifecycle`.
+    - Still in lotar-tasks: `api_types::JobOutcome` (a REST type, DEV-1210 moves it) and the `agent:` filter's `AgentJobState` (DEV-1214 territory).
+    - Overlap: none, `main` has no new commits on these files; `git merge-tree` clean.
+  report:
+    commits:
+    - hash: 8d28a8d
+      what: work lease and ticket_moved hooks; job env vars into lotar-agent; update split
+    checks:
+    - command: cargo clippy --workspace --all-targets
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-tasks -p lotar-core -p lotar-agent --lib
+      result: passed
+      reason: 1153 tests
+    - command: cargo nextest run -p lotar-lib --test integration (dev320, dev183, dev1030, dev1168, dev1356, dev1038, dev528, move, job_outcome)
+      result: passed
+      reason: 75 tests
+    - command: cargo nextest run -p lotar-agent + lotar-lib agent/job/automation/comment/instance/hook/question
+      result: passed
+      reason: 1363 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 76 tests
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261220T063220.463Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdc2d3b1932d6cbf19cd2fdfd1af292ab55cea6a77f780eeb73944eff1f5da7e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19ed2e70770af6f62e9f36c3826911af62835cce02281999ab6098d91c97098f
 description: |-
   Step 6 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 3 and 5 (DEV-1205, DEV-1208). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -231,3 +280,21 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1218"]}'
+- at: 2026-12-20T06:32:29.174860+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T06:32:30.198272+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19ed2e70770af6f62e9f36c3826911af62835cce02281999ab6098d91c97098f
+- at: 2026-12-20T06:48:44.372194+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

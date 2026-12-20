@@ -716,11 +716,8 @@ impl AgentJobService {
             let registry = JOB_REGISTRY.lock().ok()?;
             return Some(with_skipped(&registry, pause.waits_for_scope(&scope)));
         }
-        if let Some(hold) = crate::services::memory_gate::status(&tasks_dir).hold.filter(|hold| hold.holds(light)) {
-            return Some(format!("it waits for {}: {}", hold.gate.label(), hold.describe()));
-        }
-        if let Some(hold) = crate::services::disk_gate::status(&tasks_dir).filter(|_| !is_merge_job) {
-            return Some(format!("it waits for disk space: {}", hold.describe()));
+        if let Some(hold) = crate::services::launch_gate::first_status(&tasks_dir, crate::services::launch_gate::JobKind { light, merge: is_merge_job }) {
+            return Some(format!("it {}", hold.wait_text()));
         }
         if let Some(pause) = AgentQueueService::holding(&tasks_dir, &scope) {
             return Some(format!("it waits while the queue is {}", pause.summary()));

@@ -120,6 +120,19 @@ impl DiskHold {
         format!("{} (held since {})", self.reason, stamp(self.since))
     }
 
+    /// As a launch gate's hold: a merge job passes, as it frees its
+    /// worktree; an agent host doesn't take the job, which sets up its
+    /// worktree here first (DEV-837, DEV-978).
+    pub fn launch_hold(&self) -> crate::services::launch_gate::Hold {
+        crate::services::launch_gate::Hold {
+            waits_for: "disk space".to_string(),
+            description: self.describe(),
+            passes_light: false,
+            passes_merge: true,
+            host_takes: false,
+        }
+    }
+
     pub fn to_json(&self) -> serde_json::Value {
         serde_json::json!(self.to_api())
     }

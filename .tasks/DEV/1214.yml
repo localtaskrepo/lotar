@@ -5,13 +5,14 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:26:40.993040+00:00
-modified: 2026-12-20T05:19:56.365327+00:00
+modified: 2026-12-20T06:41:50.182372+00:00
 due_date: 2027-02-15
 relationships:
   depends_on:
   - DEV-1210
   - DEV-1212
   - DEV-1213
+  - DEV-1498
   blocks:
   - DEV-1215
   - DEV-1218
@@ -295,4 +296,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1218"]}'
+- at: 2026-12-20T06:41:50.182372+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1498"]}'
 fix_provider: claude

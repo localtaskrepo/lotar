@@ -330,7 +330,7 @@ fn a_job_whose_host_setup_failed_waits_for_the_gate_not_only_a_slot() {
     crate::services::memory_gate::gate_hold_for_test("load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
 
     let why = claim_mac_slot("job-1", &tasks_dir, "AJB-1", false).unwrap();
-    assert!(why.starts_with("waits for CPU on this Mac: load 70.0"), "{why}");
+    assert!(why.starts_with("waits for CPU on this machine: load 70.0"), "{why}");
     assert!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", true).is_some(), "a merge job waits for memory too");
 
     std::fs::write(&config, "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: false\n  worktree:\n    enabled: false\n").unwrap();
@@ -392,7 +392,7 @@ fn two_jobs_back_from_their_host_take_the_one_slot_in_turn() {
     std::fs::write(&config, gate(false)).unwrap();
     assert_eq!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false), None, "the other process's waiting job holds no slot");
     let why = claim_mac_slot("job-2", &tasks_dir, "AJB-2", false).unwrap();
-    assert!(why.starts_with("waits for a slot on this Mac"), "{why}");
+    assert!(why.starts_with("waits for a slot on this machine"), "{why}");
 
     crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");
     assert_eq!(claim_mac_slot("job-2", &tasks_dir, "AJB-2", false), None, "the first job ended");
@@ -444,7 +444,7 @@ fn five_jobs_back_from_their_host_at_four_slots_start_four() {
         assert_eq!(claim_mac_slot(&format!("job-{n}"), &tasks_dir, &format!("AJB-{n}"), false), None, "job-{n} starts");
     }
     let why = claim_mac_slot("job-5", &tasks_dir, "AJB-5", false).unwrap();
-    assert!(why.starts_with("waits for a slot on this Mac") && why.contains("4 of"), "{why}");
+    assert!(why.starts_with("waits for a slot on this machine") && why.contains("4 of"), "{why}");
 
     crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");
     assert_eq!(claim_mac_slot("job-5", &tasks_dir, "AJB-5", false), None, "a freed slot goes to the fifth");
@@ -520,7 +520,7 @@ fn dev1108_two_claimers_in_two_tasks_folders_at_one_provider_slot_start_one_job(
     };
     worker_admitted.recv().unwrap();
     let why = claim_mac_slot("job-1", &here, "AJB-1", false).unwrap();
-    assert!(why.starts_with("waits for a slot on this Mac") && why.contains("codex"), "{why}");
+    assert!(why.starts_with("waits for a slot on this machine") && why.contains("codex"), "{why}");
     worker.join().unwrap();
     assert!(crate::services::agent_active_jobs::mac_waiting(&here).contains("job-1"), "it still waits");
 
@@ -625,7 +625,7 @@ fn a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn() {
     };
     start_checked.recv().unwrap();
     let why = claim_mac_slot("job-1", &tasks_dir, "AJB-1", false).unwrap();
-    assert!(why.starts_with("waits for a slot on this Mac"), "{why}");
+    assert!(why.starts_with("waits for a slot on this machine"), "{why}");
     start.join().unwrap();
     assert!(crate::services::agent_active_jobs::mac_waiting(&tasks_dir).contains("job-1"), "it still waits");
 

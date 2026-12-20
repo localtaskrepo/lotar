@@ -1,0 +1,42 @@
+title: 'Launch gates: remove unused memory_gate::check_job, queue status reads the gate list, machine-only tests behind the feature'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-20T06:45:42.051293+00:00
+modified: 2026-12-20T06:45:53.779345+00:00
+effort: 1.30pt
+relationships:
+  depends_on:
+  - DEV-1212
+  related:
+  - DEV-1212
+  - DEV-1498
+description: |-
+  Found in the review of DEV-1212 (commit 98bbf15b1).
+
+  - `memory_gate::check_job` (`crates/lotar-agent/src/services/memory_gate.rs:251`) has no caller left: remove it.
+  - The queue overview still reads the memory and disk gates directly (`agent_queue_service.rs:1086`, `Holds { memory, disk }` in `entries_wait_for`), so a build without feature `machine` would show holds that start no job. Read `launch_gate` instead.
+  - `cargo nextest run -p lotar-agent --no-default-features` fails: tests that set memory or disk holds (e.g. `only_memory_or_cpu_send_a_held_job_to_its_host`, `a_held_job_waits_for_memory_even_with_a_free_slot`) need `#[cfg(feature = "machine")]`.
+
+  Check: `cargo nextest run -p lotar-agent --no-default-features` passes; `grep -rn check_job crates/lotar-agent/src/services/memory_gate.rs` empty.
+  Coordinate with DEV-1498, which compiles the machine modules out.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-20T06:45:43.390804+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1212","DEV-1498"]}'
+- at: 2026-12-20T06:45:44.621995+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.30pt
+- at: 2026-12-20T06:45:53.779345+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1212"]}'
