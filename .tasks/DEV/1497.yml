@@ -1,16 +1,61 @@
 title: 'Review verdict: a profile named fix-review or pre-merge-review no longer counts as a review on a custom stage'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T06:14:16.573031+00:00
-modified: 2026-12-20T06:14:22.064892+00:00
+modified: 2026-12-20T11:26:11.834606+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1208
   related:
   - DEV-1208
+comments:
+- date: 2026-12-20T11:24:11.799637+00:00
+  author: claude
+  text: |-
+    Fixed: a profile named `pre-merge-review` or `fix-review` gets its verdict tag on a custom stage again.
+
+    - `review_stage_or_profile` (`crates/lotar-agent/src/services/agent_job_service/profile.rs`) checks "name contains review" again instead of `ProfileKind::of`; queue/rounds kind is unchanged. `docs/help/agent.md` already described it that way.
+    - Same check also decides the new-session handoff on a provider switch (`run.rs`): back to pre-DEV-1208 behaviour.
+    - Test `a_profile_named_pre_merge_review_gets_its_verdict_on_a_custom_stage` in `crates/lotar-lib/tests/dev1356_review_comment_verdict_test.rs` shares its body with the `light-review` one; it failed before the fix.
+    - No overlap with main; 22 changed lines, so no `small-diff` tag.
+  report:
+    commits:
+    - hash: 96aed64e3
+      what: review verdict counts any profile whose name contains review again, plus pre-merge-review test
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/dev1356/) or test(/review_stage/) or test(/profile_kind/)'
+      result: passed
+      reason: 4 tests; new test failed before the fix
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+  job: job-20261220T111631.478Z-385
+- date: 2026-12-20T11:26:03.406567+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - `96aed64e3` puts back the exact pre-DEV-1208 check in `review_stage_or_profile` (`crates/lotar-agent/src/services/agent_job_service/profile.rs:497`): the name contains `review`. The `ProfileKind` queue/rounds kind is unchanged.
+    - Done when holds: `a_profile_named_pre_merge_review_gets_its_verdict_on_a_custom_stage` shares its body with the `light-review` test. Without the fix, `ProfileKind::of("pre-merge-review")` is `merge`, so the test would fail.
+    - Other caller: `run.rs:223` (new thread on a provider switch) goes back to how it worked before DEV-1208, as the fix comment says.
+    - The docs match: `docs/help/agent.md:641` already says "its profile's name contains `review`".
+    - Reran: `cargo nextest run -p lotar-lib --test integration -E 'test(/custom_stage|verdict/)'`: 5 passed. `worktree.ts create` ran fine. No stray files; the worktree is clean.
+  job: job-20261220T112423.573Z-393
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40437ba30313ed54b852ba819ef68dc9163d471849ac458bd9288049c2a3f3cc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f86134ee1aa226416af1b4e639dd88bdd91ada9f12521255b8a1c9f0d577c10
 description: |-
   Found in the review of DEV-1208 (`d368546e3`).
 
@@ -26,6 +71,7 @@ description: |-
 tags:
 - backend
 - agent
+- spare
 history:
 - at: 2026-12-20T06:14:17.023725+00:00
   actor: claude
@@ -42,3 +88,58 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1208"]}'
+- at: 2026-12-20T11:16:31.006673+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare
+- at: 2026-12-20T11:16:31.132126+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T11:18:46.104785+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T11:18:47.247465+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40437ba30313ed54b852ba819ef68dc9163d471849ac458bd9288049c2a3f3cc
+- at: 2026-12-20T11:24:23.338963+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T11:25:22.590660+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f86134ee1aa226416af1b4e639dd88bdd91ada9f12521255b8a1c9f0d577c10
+- at: 2026-12-20T11:26:11.583013+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, review-passed
+- at: 2026-12-20T11:26:11.834606+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, review-passed
+    new: backend, agent, spare
+fix_provider: claude

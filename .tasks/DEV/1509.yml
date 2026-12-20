@@ -1,11 +1,11 @@
 title: 'Refactor 8b: config set, validate and clear driven by one field table instead of three hand-written matches'
-status: Blocked
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-20T09:01:03.748367+00:00
-modified: 2026-12-20T10:13:17.064632+00:00
+modified: 2026-12-20T11:25:09.664444+00:00
 relationships:
   depends_on:
   - DEV-1211
@@ -55,8 +55,46 @@ comments:
       reason: merge runs the full suites
     next: Review 79956abd6, then merge
   job: job-20261220T095824.690Z-2
+- date: 2026-12-20T11:16:50.201267+00:00
+  author: claude
+  text: 'Stalled since 2026-12-20T10:13Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-20T11:18:28.218534+00:00
+  author: claude
+  text: |-
+    Finished: the earlier round's work stands; this round only re-checked it.
+
+    - Branch `agent/DEV-1509` holds `79956abd6`, which merges cleanly with main (`git merge-tree`)
+    - `cargo nextest run -p lotar-core config`: 78 passed
+    - No new changes, so no new commit
+  report:
+    commits:
+    - hash: 79956abd6
+      what: config set, validate and clear driven by the CONFIG_FIELDS table
+    checks:
+    - command: cargo nextest run -p lotar-core config
+      result: passed
+      reason: 78 tests, incl. set and merge golden tests
+    - command: npm run lint
+      result: not_run
+      reason: ran in the earlier round, no change since
+    next: merge agent lands agent/DEV-1509
+  job: job-20261220T111752.607Z-4
+- date: 2026-12-20T11:24:59.062255+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `79956abd6` (1 commit on `main`; main has since gained `98601dbf1` and `60fe84479`, which don't touch config). This covers `field_kinds.rs`, the `CONFIG_FIELDS` rows, and `operations.rs`, where set, validate and clear now look the field up in the table.
+    - Confirmed the golden fixture independently: I put `set_golden_tests.rs` on the pre-refactor base `c7cb4e76f` and regenerated it there. The only differences from the committed fixture are the stated `agent_worktree.*` change (a blank, `inherit` or `unlimited` project value used to leave `agent_worktree: {}` behind; now the project is unchanged). Every error message and every other set, validate and clear result is the same.
+    - A blank value still removes an existing worktree key: `clear_worktree_key` (`field_kinds.rs:162`) clears the key and drops the section once it is empty.
+    - Does what the ticket asks: one parser per field kind, named in `fields.rs`, and a golden test over every settable field in both scopes. No stray files.
+    - Reran these and all passed: `cargo nextest run -p lotar-core` (239), `cargo nextest run --workspace -E 'test(/config/)'` (411), `npm run lint`. The worktree is clean afterwards and the scratch worktree is removed.
+    - `worktree.ts create` ran with no errors. No UI change, so no screenshots were needed. No minor findings filed.
+  job: job-20261220T111843.252Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96009a0acf925d589b4f819bc7db7fea7af5eac859784c65f00dc5e525c8c7dc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa17e23129515bd6967592af583809da0f7ad8823290f170d1b3eebc93c4f7e95
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79e2c5332b79d66cc69e7998bc887955669fb670e55bb6d95ab048703ef49b5f
 description: |-
   The rest of step 8 (DEV-1211) of the refactor plan in `docs/research/architecture-review.md`. DEV-1211 put the three layer merges in `crates/lotar-core/src/config/resolution.rs` on one rule table (`take_fields!`, `merge_global_layer!`) with a golden test over every field (`config/merge_golden_tests.rs`). The `config set` path still spells each field out.
 
@@ -70,7 +108,6 @@ description: |-
 tags:
 - backend
 - spare
-- waits
 history:
 - at: 2026-12-20T09:01:12.810386+00:00
   actor: claude
@@ -104,4 +141,53 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-20T11:16:45.214640+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T11:16:46.218140+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare, waits
+    new: backend, spare
+- at: 2026-12-20T11:18:10.887068+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa17e23129515bd6967592af583809da0f7ad8823290f170d1b3eebc93c4f7e95
+- at: 2026-12-20T11:18:40.957986+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T11:19:04.565020+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79e2c5332b79d66cc69e7998bc887955669fb670e55bb6d95ab048703ef49b5f
+- at: 2026-12-20T11:24:59.265465+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-20T11:25:09.664444+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
 fix_provider: claude

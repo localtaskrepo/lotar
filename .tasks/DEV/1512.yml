@@ -1,0 +1,52 @@
+title: 'Refactor 9c: memory_gate, disk_gate, load_supervisor, provider_usage and agent_hosts compiled only with feature machine; host notes as a config template'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-20T10:19:46.283915+00:00
+modified: 2026-12-20T11:25:56.031918+00:00
+relationships:
+  depends_on:
+  - DEV-1498
+  related:
+  - DEV-1499
+  - DEV-1505
+  - DEV-1174
+  - DEV-1212
+  - DEV-1214
+  parent: DEV-1489
+comments:
+- date: 2026-12-20T11:25:56.031918+00:00
+  author: claude
+  text: |-
+    DEV-1499 (`c7bc4e7c8`) moved the queue overview to the gate list: less for this ticket to compile out.
+
+    - `worker_state` and `entries_waits` take `&[launch_gate::Hold]` from the new `launch_gate::statuses`; no `MemoryHold`/`DiskHold` there now.
+    - The overview's `memory`/`disk` API fields read `memory_gate::status`/`disk_gate::status` only under `cfg!(feature = "machine")`: these become `#[cfg]` when the modules compile out.
+    - Hold tests in `agent_job_service/tests/jobs.rs` and `a_held_queue_is_looked_at_once_per_change_not_each_poll` are `#[cfg(feature = "machine")]`.
+description: |-
+  The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1498 so each step stays reviewable, as DEV-1498 was split from DEV-1212.
+
+  ## Done in DEV-1498
+  - `CheckGate` trait in `crates/lotar-agent/src/services/check_gate.rs`; the check lock (`agent_job_service/check_lock.rs`, `MachineLock`) is its implementation and compiles only with feature `machine`. Without it merge checks run at once under the same limits (`agent_job_service/check_watch.rs`).
+  - "this machine" for "this Mac" in Rust strings, the Hosts card, smoke and `docs/help/agent.md`.
+
+  ## What is left
+  - Compile `memory_gate`, `disk_gate`, `load_supervisor`, `provider_usage` and `agent_hosts` only with feature `machine`. They run through the job path: `load_supervisor` reads `memory_gate` (`load_now`, `CpuUse`), feeds `load_pause.rs` and the queue's allowance; `agent_hosts` (~18 files) and `provider_usage` (~10 files) are wired into dispatch, placement and the queue. lotar-lib reads them directly for status (`status_feed.rs`, `cli/handlers/agent.rs`, `serve_handler.rs` hold logs, `routes/jobs.rs`): those go behind the gate list or DEV-1214's capabilities. `agent_hosts`' `LocalT3` / `Check::T3` moves with DEV-1505.
+  - Host notes as a config template, not code: `hosted.rs` `host_note` (tickets live on the main machine, no secrets or opgate, the host's own check lock) and the `agent_hosts.rs` probe needs (`t3 --version` match, `python3`).
+  - "the Mac" (meaning the machine lotar runs on) is still in user-facing strings: `hosted.rs` (setup errors, `host_note`), `placement.rs` ("didn't come back to the Mac"), the config errors `agents.merge.host: a merge job runs on the Mac` (`lotar-core` `config/types.rs`, `normalization.rs`).
+
+  Check: `cargo clippy -p lotar-agent --all-targets --no-default-features -- -D warnings` stays green; `cargo nextest run -p lotar-agent --no-default-features` passes (with DEV-1499).
+  Size: M-L. Risk: medium (the gates protect the owner's machine: the default build keeps them on).
+tags:
+- backend
+- agent
+- spare
+- waits
+history:
+- at: 2026-12-20T10:19:46.983460+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1174","DEV-1212","DEV-1214"]}'

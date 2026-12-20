@@ -1,16 +1,90 @@
 title: 'Agents page: This Mac says "Runs jobs" while its load and memory are past their limits'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T02:31:31.663785+00:00
-modified: 2026-12-20T02:31:37.163367+00:00
+modified: 2026-12-20T11:29:07.109636+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1477
+  blocks:
+  - DEV-1513
   related:
   - DEV-1477
+  - DEV-1499
+  - DEV-1513
+  - DEV-1284
+comments:
+- date: 2026-12-20T11:23:15.968293+00:00
+  author: claude
+  text: |-
+    Fixed: "This Mac" now says "Holds new jobs" when the reading now would hold the next job, even if no saved check held.
+
+    - `memory_gate::machine` and `disk_gate::machine` now set `holds` from the saved hold, or else from what the check would decide from the current reading (`short_of_memory` with the 5-minute CPU use, `decide` for the disk). Nothing is saved. A saved hold wins, so a hold that is settling still shows.
+    - Tests: `a_reading_past_its_limit_holds_without_a_saved_hold` uses the ticket's reading, plus a load over the limit with an idle CPU, which holds nothing. `the_machine_holds_under_the_floor_without_a_saved_hold` covers the disk.
+    - Docs: the Hosts card paragraph in `docs/help/agent.md`. The API shape is unchanged.
+    - Screenshots: `agents-before-*` shows "✓ Runs jobs" at Load `70 of 56` and Memory `12%`. `agents-after-*` shows "Holds new jobs" with both gates marked "holds". Taken with `LOTAR_MEMORY_READING=free=12,swap=7/8,load=60/14,load1=70,cpu=95,pressure=warn` and a separate `LOTAR_AGENT_QUEUE_DIR`. All 12 are attached: light and dark, at 1920, 1440 and 390.
+    - The gate holds on the 5-minute load, but the card shows the 1-minute load. A 1-minute value over the limit with a normal 5-minute load still reads "Runs jobs". That is how the gate decides, and the detail line says "over 5 minutes".
+    - Overlap: none with main (`git log HEAD..main` empty, merge-tree clean). DEV-1499 (another job) removes `memory_gate::check_job` in the same file. That is a different hunk.
+  report:
+    commits:
+    - hash: 4ef35aa24
+      what: the Hosts card's gates hold on the reading now, not only on the last saved check
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/memory_gate|disk_gate/)'
+      result: passed
+      reason: 48 tests, 2 new
+    - command: cargo nextest run --test integration -E 'test(/dev881_status_feed/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review the commit and the 12 screenshots
+  job: job-20261220T111512.833Z-381
+- date: 2026-12-20T11:24:29.195284+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T112333.416Z-391
+- date: 2026-12-20T11:28:55.772228+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `4ef35aa24` (`git log main..HEAD`, no newer rework on the branch), the ticket, DEV-1477/DEV-1499, the last 5 main commits to `memory_gate.rs`, `disk_gate.rs` and `agent.md`.
+    - Both "Done when" items are met. `machine_of` in `memory_gate.rs` takes the hold from `short_of_memory`, using the same 5-minute `cpu_use` from the saved samples that `decide` uses. `disk_gate.rs` runs `decide` on an empty state. Neither saves anything. A saved hold still wins, so a hold that is settling still shows.
+    - The tests would fail without the fix: with no saved hold, `holds` was false before. The load test also checks that an idle CPU holds nothing, as in DEV-1284.
+    - `cpu_use_since` is now `cpu_use(&reading, samples…)` in the load detail. It reads the same samples, so the output is unchanged. The API shape and the UI are unchanged, and the docs paragraph matches.
+    - Reran `cargo nextest run -p lotar-agent -E 'test(memory_gate) | test(disk_gate)'`: 48 passed. Setup: `worktree.ts create` ran fine.
+    - UI: I read the fix agent's before and after shots (1440 light, 390 dark). My own shots on a scratch `lotar serve` with the ticket's `LOTAR_MEMORY_READING` show "Holds new jobs" with Load `70 of 56 · holds` and Memory `12% · holds` at 1920 dark and 390 light. Nothing is broken at either width.
+    - Minor, filed [DEV-1513](https://lotar.pyxzl.net/task/DEV-1513) (depends on this ticket): "Why work waits" still reads the saved check, so on an idle queue it says "Nothing holds work back" right under "Holds new jobs".
+    - Not filed: the combined reason for a memory-and-CPU hold appears in full under both Load and Memory. This already happened for saved holds before this branch.
+  job: job-20261220T112430.507Z-394
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf3a9293fb9c32223bc5fc5477fc21ac9a6fc7206a1d7e99a90ad8c51175f7e2
+- attachment: agents-after-dark-1440.1ffbfbe9bcf07441bed80de7b328d6a4.png
+- attachment: agents-after-dark-1920.1d90f647f52548fad2d358db4256ce3f.png
+- attachment: agents-after-dark-390.0529b95cbf5ca86df22bc957550ff2bc.png
+- attachment: agents-after-light-1440.30e3f31ea5726fcbb6e51944e6c33423.png
+- attachment: agents-after-light-1920.ca84beb45769de0aa3f351040bcc67c1.png
+- attachment: agents-after-light-390.f10c90ccd07c5ed2c68d15532c804abb.png
+- attachment: agents-before-dark-1440.3fc933af3d42eefdefa519f77c56a373.png
+- attachment: agents-before-dark-1920.fe6e0fabab27a240d9efd26891787246.png
+- attachment: agents-before-dark-390.3920baa692b94bcbde23b00957990b2b.png
+- attachment: agents-before-light-1440.195d40789c9ef98b78164cc3814dfe90.png
+- attachment: agents-before-light-1920.a504adc53c999f947e799654bcf217ae.png
+- attachment: agents-before-light-390.56c15bb31caa571ae2da57b8fc8c1a7e.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade12d3a7a28b72c27460c3867aaac49f73bdcc58dd9e52eb608a053d38c79b4e
 description: |-
   Found in the DEV-1477 review. The Hosts card takes `holds` from the gates' last saved check (`memory_gate::status`, `disk_gate::status`), which runs only when the queue tries to start a job. On an idle server the card can read Load `70 of 56` (CPU 95% busy) and Memory `12% free · min 30%` with pressure warn, yet show "✓ Runs jobs" and no "holds" (seen with `LOTAR_MEMORY_READING=free=12,swap=7/8,load=60/14,load1=70,cpu=95,pressure=warn` on a fresh `lotar serve`).
 
@@ -20,6 +94,7 @@ description: |-
 tags:
 - ui
 - agent
+- spare
 history:
 - at: 2026-12-20T02:31:32.151197+00:00
   actor: claude
@@ -36,3 +111,154 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1477"]}'
+- at: 2026-12-20T11:15:12.562044+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, spare
+- at: 2026-12-20T11:15:12.674251+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T11:16:24.427230+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T11:16:25.561551+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf3a9293fb9c32223bc5fc5477fc21ac9a6fc7206a1d7e99a90ad8c51175f7e2
+- at: 2026-12-20T11:23:04.802046+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.1ffbfbe9bcf07441bed80de7b328d6a4.png
+- at: 2026-12-20T11:23:04.969991+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.1d90f647f52548fad2d358db4256ce3f.png
+- at: 2026-12-20T11:23:05.125281+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.0529b95cbf5ca86df22bc957550ff2bc.png
+- at: 2026-12-20T11:23:05.291545+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.30e3f31ea5726fcbb6e51944e6c33423.png
+- at: 2026-12-20T11:23:05.466742+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.ca84beb45769de0aa3f351040bcc67c1.png
+- at: 2026-12-20T11:23:05.639738+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.f10c90ccd07c5ed2c68d15532c804abb.png
+- at: 2026-12-20T11:23:05.890823+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.3fc933af3d42eefdefa519f77c56a373.png
+- at: 2026-12-20T11:23:06.042605+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.fe6e0fabab27a240d9efd26891787246.png
+- at: 2026-12-20T11:23:06.216805+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.3920baa692b94bcbde23b00957990b2b.png
+- at: 2026-12-20T11:23:06.522245+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.195d40789c9ef98b78164cc3814dfe90.png
+- at: 2026-12-20T11:23:06.702368+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.a504adc53c999f947e799654bcf217ae.png
+- at: 2026-12-20T11:23:06.876429+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.56c15bb31caa571ae2da57b8fc8c1a7e.png
+- at: 2026-12-20T11:23:16.607805+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1499"]}'
+- at: 2026-12-20T11:23:33.107210+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T11:24:30.282139+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T11:26:22.101483+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade12d3a7a28b72c27460c3867aaac49f73bdcc58dd9e52eb608a053d38c79b4e
+- at: 2026-12-20T11:28:37.711886+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1513"]}'
+- at: 2026-12-20T11:28:41.938587+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1513"]}'
+- at: 2026-12-20T11:28:47.293126+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-1513"]}'
+- at: 2026-12-20T11:28:47.615540+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1513"]}'
+- at: 2026-12-20T11:28:55.979963+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1284"]}'
+- at: 2026-12-20T11:29:06.899806+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, review-passed
+- at: 2026-12-20T11:29:07.109636+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, spare, review-passed
+    new: ui, agent, spare
+fix_provider: claude

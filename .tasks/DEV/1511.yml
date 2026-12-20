@@ -1,16 +1,17 @@
 title: 'Refactor 8d: web UI config form sections own their populate, validate and build instead of three long switches'
-status: Blocked
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-20T09:01:07.455416+00:00
-modified: 2026-12-20T10:11:42.705158+00:00
+modified: 2026-12-20T11:32:46.449727+00:00
 relationships:
   depends_on:
   - DEV-1211
   related:
   - DEV-1211
+  - DEV-1486
   parent: DEV-1489
 comments:
 - date: 2026-12-20T10:11:30.370583+00:00
@@ -50,6 +51,81 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261220T095934.454Z-3
+- date: 2026-12-20T11:12:45.763653+00:00
+  author: claude
+  text: 'Stalled since 2026-12-20T10:11Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-20T11:13:49.389453+00:00
+  author: claude
+  text: |-
+    Work was already finished in `4e0fad4f4`; this is the hand-off the stalled job didn't record.
+
+    - Branch still merges cleanly with main (`git merge-tree`); the one newer main commit near these files (`60fe84479`, DEV-1486) doesn't touch them.
+    - Checks are from the earlier run, nothing changed since.
+  report:
+    commits:
+    - hash: 4e0fad4f4
+      what: config form sections own populate, validate and build
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: vitest config specs (132)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 129 unit, 40 smoke
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Merge agent/DEV-1511
+  job: job-20261220T111306.187Z-1
+- date: 2026-12-20T11:14:23.577509+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T111409.394Z-2
+- date: 2026-12-20T11:19:29.167190+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Scope:** one commit `4e0fad4f4` on `main` `60fe84479`. It touches 4 files under `view/`, and the newest `main` commits to them are old (`8cd921ccc`), so nothing on `main` changed what it relies on.
+    - **Behaviour:** I compared each rule in `view/utils/configSections.ts` and `view/utils/configFieldRules.ts` with the old `validateField`, `validateAll`, `populateForm` and `buildPayload` in `main:view/composables/useConfigForm.ts`. They match:
+      - global-only and project-only fields keep their scope
+      - `allowEmpty` and inherit handling for project and global scope are unchanged
+      - the default status and priority are still rechecked after statuses or priorities change
+    - **Sections:** the section `fields` and `errorKeys` built from the rules equal `main`'s hand-written lists.
+    - **Test first:** the new `view/__tests__/useConfigForm.fields.spec.ts` passes on `main`'s old code in a scratch worktree (79/79), so it pins the old behaviour.
+    - **Reran:**
+      - `npm run lint` passed
+      - `vitest --config view/vitest.config.ts` on the Config specs: 132 passed
+      - `npm run test:changed`: 40 smoke tests passed, perf budgets OK
+    - **UI:** I read the 12 attached before/after screenshots; before and after look the same. I took my own after screenshots with `lotar serve` on a scratch workspace: Agents (global) and Tags & fields (project), light and dark, at 1920, 1440 and 390 px. No problems.
+      - Saving a project name renamed the project: `POST /api/config/set {"project_name":…}`, and the new name was still there after a reload.
+      - Port `80` shows its error and marks the General section.
+    - **Note, not from this branch:** at 390 and 1440 px the floating save bar covers the bottom of the form. It looks the same in the "before" screenshots.
+    - Setup (`worktree.ts create`) passed. No stray files. No new tickets.
+  job: job-20261220T111430.504Z-3
+- date: 2026-12-20T11:31:22.238142+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: git status --porcelain: git did not finish within 20s.
+
+    - Rebased `agent/DEV-1511` onto `main` (`60fe844795b7`): `9f0fc86b359c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `9f0fc86b359c`: https://github.com/localtaskrepo/lotar/actions/runs/50618431415
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50618431415'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50618431415'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50618431415'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff26694c10b6a48e798e92c6d7a5473529a86ad20a5111fd3c488a6c2c9badad
 - attachment: config-after-dark-1440.655b5b58f00780330717bea805b61e4d.webp
@@ -64,6 +140,9 @@ references:
 - attachment: config-before-light-1440.bdacff1ac9e5f4b48187e3fd29330803.webp
 - attachment: config-before-light-1920.55b826725bf2c7c502393f01aa402b19.webp
 - attachment: config-before-light-390.82814377316b44e12d31b05eae926feb.webp
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeff3b86a68a7a9349b08369038181f6a35866be54a1a1bf2872174d1f4012d1b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fba1d408b8737d7aa0e7b4510bbff63bcd1f44eb09852553d59b9008e2795db
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5838ffa00c0ca93697d00deedaba404f69dc8af28ebed4a4ee09c97b1c754580
 description: |-
   The UI part of step 8 (DEV-1211) of the refactor plan in `docs/research/architecture-review.md`.
 
@@ -78,7 +157,6 @@ description: |-
 tags:
 - ui
 - spare
-- waits
 history:
 - at: 2026-12-20T09:59:42.596448+00:00
   actor: mallox
@@ -157,4 +235,69 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-20T11:12:35.719541+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T11:12:37.449215+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare, waits
+    new: ui, spare
+- at: 2026-12-20T11:13:37.847600+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeff3b86a68a7a9349b08369038181f6a35866be54a1a1bf2872174d1f4012d1b
+- at: 2026-12-20T11:13:49.545297+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1486"]}'
+- at: 2026-12-20T11:14:05.839540+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T11:14:25.882900+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T11:14:48.017497+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fba1d408b8737d7aa0e7b4510bbff63bcd1f44eb09852553d59b9008e2795db
+- at: 2026-12-20T11:19:29.405029+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-20T11:19:42.945181+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-20T11:32:46.449727+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5838ffa00c0ca93697d00deedaba404f69dc8af28ebed4a4ee09c97b1c754580
 fix_provider: claude

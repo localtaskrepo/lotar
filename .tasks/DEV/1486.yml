@@ -1,11 +1,10 @@
 title: 'Agents page: a failed /api/status read keeps a stale Needs attention card'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T01:28:20.687227+00:00
-modified: 2026-12-20T10:05:16.119713+00:00
+modified: 2026-12-20T11:13:49.544936+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -13,6 +12,8 @@ relationships:
   related:
   - DEV-1478
   - DEV-1213
+  - DEV-1410
+  - DEV-1511
 comments:
 - date: 2026-12-20T09:59:44.875299+00:00
   author: claude
@@ -64,6 +65,45 @@ comments:
     - UI: read the fix agent's 12 screenshots (before shows the stale card, after none). Took my own after shots (light/dark × 1920/1440/390) with this branch's UI on a scratch workspace, `/api/status` listing 2 entries and then failing: the card goes away after the 15 s poll, no page error, no sideways scroll at 390 px. Usage showed "Route not found" only because the installed `lotar` server is older than this UI; that has nothing to do with this change.
     - Nothing else in the diff, no stray files, no owner decisions touched. No minor findings filed.
   job: job-20261220T100003.558Z-370
+- date: 2026-12-20T10:17:34.967970+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1486` is in `main`.
+
+    - Rebased `agent/DEV-1486` onto `main` (`c7cb4e76f5f6`): `a6b156c07a8d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `a6b156c07a8d`: https://github.com/localtaskrepo/lotar/actions/runs/50611184511
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1486` onto `main` (`98601dbf1175`): `2fbc436f2a0f`
+    - The CI run passed on `a6b156c07a8d`, and the rebase onto `main` was clean: `2fbc436f2a0f` landed without a new run
+    - Fast-forwarded `main` to `2fbc436f2a0f`
+    - Amended the pending `.tasks` changes into the merged commit: `60fe844795b7`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 98601dbf1
+      what: DEV-1490 architecture-review.md still says the refactor steps wait for the owner's go-ahead
+    - hash: 60fe84479
+      what: 'DEV-1486 Agents page: a failed /api/status read keeps a stale Needs attention card'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50611184511, on `a6b156c07a8d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50611184511, on `a6b156c07a8d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50611184511, on `a6b156c07a8d` before a clean rebase'
+- date: 2026-12-20T10:21:43.096040+00:00
+  author: automation
+  text: DEV-1486 is on main (`@localtaskrepo/lotar` at `60fe84479`, `step lotar` at `60fe84479`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 60fe844795b75924338ca49c21940f125b88c0ad
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9de675e8c4e20e04229c770b3ec8f1c354e7296ea6cbcd35406603ce6e5ec51f
 - attachment: agents-after-dark-1440.083e96750cc9323dd950ea0a374d6068.png
@@ -79,6 +119,8 @@ references:
 - attachment: agents-before-light-1920.f36839a6ee96d85f4838e8cd3505bb08.png
 - attachment: agents-before-light-390.130407e16affa5ed01e355495b334c84.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa85beac0c0c4a8f1cdcf03712bc21db5e1af908c36ca8fbc7f33b190a6c7ee21
+releases:
+- 21
 description: |-
   Found in the DEV-1478 review. DEV-1478's Done when says a failed `/api/status` read leaves the Needs attention card out; `refreshOdd` in `view/pages/AgentJobs.vue` (around line 888) keeps the last list on an error instead, and `docs/help/agent.md` (Web UI) documents that. Only reachable after an earlier read succeeded.
 
@@ -241,4 +283,48 @@ history:
   - field: tags
     old: ui, agent, spare, review-passed
     new: ui, agent, spare
+- at: 2026-12-20T10:17:36.457432+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, live-pending
+- at: 2026-12-20T10:21:42.599041+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T10:21:43.288281+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T10:21:43.884055+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-pending
+    new: ui, agent, spare, live-closing
+- at: 2026-12-20T10:21:45.100286+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T10:21:50.414718+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T10:21:50.829674+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-closing
+    new: ui, agent, spare
+- at: 2026-12-20T11:13:49.544936+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1511"]}'
 fix_provider: claude

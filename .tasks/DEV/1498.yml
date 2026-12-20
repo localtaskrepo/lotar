@@ -1,24 +1,106 @@
 title: 'Refactor 9b: check lock behind a CheckGate trait, the machine modules compiled only with feature machine, local-machine wording'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-20T06:41:48.503734+00:00
-modified: 2026-12-20T09:57:23.876287+00:00
+modified: 2026-12-20T11:25:55.726090+00:00
 relationships:
   depends_on:
   - DEV-1212
   - DEV-1213
   blocks:
   - DEV-1214
+  - DEV-1512
   related:
   - DEV-1174
   - DEV-1499
   - DEV-1505
   parent: DEV-1489
+comments:
+- date: 2026-12-20T10:20:11.788063+00:00
+  author: claude
+  text: |-
+    The check lock is now behind a `CheckGate` trait and compiles only with feature `machine`. "This Mac" reads "This machine" everywhere it reaches a user. The rest is split into DEV-1512.
+
+    - **CheckGate**: `crates/lotar-agent/src/services/check_gate.rs` (`for_job`, `run_command`, `held`, `waits`, `agent_note`). Under `machine` it is `MachineLock` in `check_lock.rs`; without it, `Open` runs checks at once. The default build keeps the lock on.
+    - **Limits**: the `Watch` and its limits moved to `agent_job_service/check_watch.rs` (`Limits::machine()` is now `Limits::from_env()`). Install and finding checks still use them.
+    - **Callers**: `merge.rs`, `api.rs` (`merge_takes_check_lock`, `merge_waits_for_check_lock`, `run_in_check_lock`, `check_lock_holder`) and the `run.rs` prompt note read `check_gate::gate()`.
+    - **Queue tests**: the 5 tests that need the lock are `#[cfg(feature = "machine")]`.
+    - **Wording**: "this Mac" became "this machine" in Rust, `AgentHostsCard.vue` (`data-host="this-machine"`), its spec, smoke, `view/api/types.ts` and `docs/help/agent.md`. The help also says the check lock comes with `machine`.
+    - **Screenshots**: `agents-<before|after>-<light|dark>-<1920|1440|390>`.
+    - **Split to DEV-1512**: compiling out `memory_gate`, `disk_gate`, `load_supervisor`, `provider_usage` and `agent_hosts`, which run through the whole job path. Also the host notes as a config template, and the remaining "the Mac" strings in `hosted.rs`, `placement.rs` and the config errors.
+  report:
+    commits:
+    - hash: 6f2aeae44
+      what: CheckGate trait, check lock compiled only with feature machine, 'this machine' wording
+    checks:
+    - command: cargo clippy -p lotar-agent --all-targets
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets --no-default-features
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 781 tests
+    - command: cargo nextest run -p lotar-agent --no-default-features --features machine
+      result: passed
+      reason: 730 tests
+    - command: cargo nextest run -p lotar-agent --no-default-features
+      result: failed
+      reason: 12 memory-gate tests, existing before this change, DEV-1499's scope
+    - command: cargo nextest run -p lotar-lib -E 'test(/check_lock|status|hosts|serve/)'
+      result: passed
+      reason: 434 tests; a first run failed 4 unrelated git_required/status tests that passed on rerun and alone
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 94 tests
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it; the smoke spec only changes a test name, a comment and the data-host selector
+    next: Review, then merge. The rest of the ticket is in DEV-1512.
+  job: job-20261220T095715.242Z-1
+- date: 2026-12-20T11:22:06.949626+00:00
+  author: claude
+  text: 'Stalled since 2026-12-20T10:20Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-20T11:24:14.950173+00:00
+  author: claude
+  text: |-
+    Nothing left to do here: the earlier job finished and committed, then sat idle until it timed out. It's ready for review and merge.
+
+    - Branch `agent/DEV-1498` has one commit, `6f2aeae44`, and the worktree is clean. The checks are in comment #1.
+    - The rest of the work is in DEV-1512.
+    - In the earlier job, 4 lotar-lib tests failed together in one run and passed on rerun and alone. They weren't moved to `wall-clock`: they failed within 0.1 to 1.3 s, all at the same time, with no time budget involved, which points to the machine, not these tests.
+  job: job-20261220T112335.558Z-7
+- date: 2026-12-20T11:24:43.755435+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T112432.754Z-8
+- date: 2026-12-20T11:25:55.726090+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1499 (`c7bc4e7c8`, not merged yet): both change `agent_queue_service.rs` tests.
+
+    - `git merge-tree agent/DEV-1498 agent/DEV-1499` conflicts in `crates/lotar-agent/src/services/agent_queue_service.rs` only: DEV-1499 replaces `Holds { memory, disk }`/`Holds::default()` with a `&[Hold]` slice from `launch_gate`, next to lines this branch rewords ("this Mac" → "this machine").
+    - Whichever merges second rebases: keep both (the `&[...]` hold arguments and the new wording).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79b30213e5dfb56d2f4a0b5cb20b29bf08d994be898148cc69f27675195f49f6
+- attachment: agents-after-dark-1440.240a35661c3e7db7d7a60276692f3256.webp
+- attachment: agents-after-dark-1920.a4f3f27c54ddb0823132aa3ae28ff75a.webp
+- attachment: agents-after-dark-390.b07077dfd6a974d9cd498e2ab50fcf4a.webp
+- attachment: agents-after-light-1440.0dbac0429761fbb340b251abdab59c1a.webp
+- attachment: agents-after-light-1920.29a7ef9497b9db297100a23893bcf129.webp
+- attachment: agents-after-light-390.08abdaa08fd9ee1e43a48fbbd0944a04.webp
+- attachment: agents-before-dark-1440.81420e158f4a7020e70c434fd0076f0f.webp
+- attachment: agents-before-dark-1920.0bc7b66ede35c6c8924f0107d24cf2ab.webp
+- attachment: agents-before-dark-390.f9f4c710c45cd97cc6aac5d8d747bc00.webp
+- attachment: agents-before-light-1440.817c502330cb2bee953782e85518dddd.webp
+- attachment: agents-before-light-1920.991fc9d8d500afed6af91dd256b17afa.webp
+- attachment: agents-before-light-390.ec1064d49fceedd4bcc74f0ef359bf0b.webp
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca3f7a76977c9cdfd44877c7988393a75363a5046d7ba99a4d5b6d5029d50d69
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aede2d4aae8fa90968cd89e7d47012c46ff36d664faddfa436c3cf6f5c1d96e4b
 description: |-
   The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1212 so each step stays reviewable. Runs after DEV-1212 and step 10 (DEV-1213, which touches the same host and runner files), before step 11 (DEV-1214).
 
@@ -36,7 +118,7 @@ tags:
 - backend
 - agent
 - spare
-- waits
+- ui
 history:
 - at: 2026-12-20T06:45:43.390723+00:00
   actor: claude
@@ -59,3 +141,118 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79b30213e5dfb56d2f4a0b5cb20b29bf08d994be898148cc69f27675195f49f6
+- at: 2026-12-20T10:19:46.711028+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1512"]}'
+- at: 2026-12-20T10:19:51.810609+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.240a35661c3e7db7d7a60276692f3256.webp
+- at: 2026-12-20T10:19:51.914651+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.a4f3f27c54ddb0823132aa3ae28ff75a.webp
+- at: 2026-12-20T10:19:52.019227+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.b07077dfd6a974d9cd498e2ab50fcf4a.webp
+- at: 2026-12-20T10:19:52.120427+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.0dbac0429761fbb340b251abdab59c1a.webp
+- at: 2026-12-20T10:19:52.221894+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.29a7ef9497b9db297100a23893bcf129.webp
+- at: 2026-12-20T10:19:52.323447+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.08abdaa08fd9ee1e43a48fbbd0944a04.webp
+- at: 2026-12-20T10:19:52.432806+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.81420e158f4a7020e70c434fd0076f0f.webp
+- at: 2026-12-20T10:19:52.537091+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.0bc7b66ede35c6c8924f0107d24cf2ab.webp
+- at: 2026-12-20T10:19:52.639350+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.f9f4c710c45cd97cc6aac5d8d747bc00.webp
+- at: 2026-12-20T10:19:52.742709+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.817c502330cb2bee953782e85518dddd.webp
+- at: 2026-12-20T10:19:52.847659+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.991fc9d8d500afed6af91dd256b17afa.webp
+- at: 2026-12-20T10:19:52.956286+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.ec1064d49fceedd4bcc74f0ef359bf0b.webp
+- at: 2026-12-20T10:20:01.207459+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, waits
+    new: backend, agent, spare, waits, ui
+- at: 2026-12-20T10:20:29.977352+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-20T11:22:01.603224+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-20T11:22:02.462146+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, waits, ui
+    new: backend, agent, spare, ui
+- at: 2026-12-20T11:23:56.608752+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca3f7a76977c9cdfd44877c7988393a75363a5046d7ba99a4d5b6d5029d50d69
+- at: 2026-12-20T11:24:30.547070+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T11:24:45.704621+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T11:25:21.550086+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aede2d4aae8fa90968cd89e7d47012c46ff36d664faddfa436c3cf6f5c1d96e4b
+fix_provider: claude

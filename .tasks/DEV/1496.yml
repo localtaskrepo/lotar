@@ -1,10 +1,11 @@
 title: 'Refactor 13b: split crates/lotar-core/src/api_types.rs per domain after step 7'
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T05:44:18.067382+00:00
-modified: 2026-12-20T09:52:14.144595+00:00
+modified: 2026-12-20T11:26:09.407535+00:00
 relationships:
   depends_on:
   - DEV-1210
@@ -12,7 +13,63 @@ relationships:
   related:
   - DEV-1216
   - DEV-1174
+  - DEV-1480
   parent: DEV-1489
+comments:
+- date: 2026-12-20T11:23:53.082484+00:00
+  author: claude
+  text: |-
+    `api_types.rs` is split into one file per domain; all paths and REST shapes stay the same.
+
+    - `crates/lotar-core/src/api_types/`: `relationship`, `task`, `reference`, `project`, `sprint`, `release`, `sync`, `scan`, `insights`, each re-exported with `pub use`. `api_types.rs` keeps the module list, `ApiErrorPayload`, `ResolvedConfigDTO`, `DeletionFilter` and `deserialize_double_option` (task and sprint both use it).
+    - Moves only: a line-count diff against `HEAD~` shows only imports, module lines and file headers added, plus the one `// -- Insights` divider removed. Unit tests moved with their types. `view/api/types.ts` and `docs/openapi.json` are unchanged.
+    - `RelationshipKind::ALL`/`RelationshipField::ALL` with `name()`; `mcp/server/tools/relationships.rs` builds its `relationship_kinds`, `kind` and `from_kind` enums from them. The array order now follows the Rust enum order (cosmetic).
+    - Docs updated in place: `docs/developers/task-model.md`, `.github/instructions/backend.instructions.md`.
+    - Overlap: none. `main` hasn't moved and `git merge-tree` is clean. DEV-1480's branch edits agent types that already left core in step 7 (DEV-1210), so this split doesn't touch them.
+    - Predicts: agents adding a REST type find its domain file from the backend instructions.
+    - Must not change: the rule that REST shape changes update `api_types`, `view/api/types.ts` and `docs/openapi.json` together.
+    - Check on: no follow-up needed; the next REST change shows whether the pointer is enough.
+  report:
+    commits:
+    - hash: 6699e25fc
+      what: api_types split into 9 domain files, RelationshipKind/Field::ALL feed the MCP schemas
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core api_types
+      result: passed
+      reason: 15 tests, incl. new relationship_names_match_serde
+    - command: cargo nextest run -p lotar-lib --lib mcp
+      result: passed
+      reason: 75 tests
+    - command: cargo nextest run --workspace -E 'binary(integration) & test(/dev15_relationship_transport|dev4_archive/)'
+      result: passed
+      reason: 18 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261220T111515.673Z-383
+- date: 2026-12-20T11:26:00.320960+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `6699e25fc` (only commit on `main..HEAD`; the ticket branch has nothing newer).
+    - Moves only: a sorted, blank-free line diff of old `api_types.rs` + `api_types/task_body.rs` against the new files shows only `mod`/`pub use`/imports, `//!` headers, `mod tests` wrappers, the dropped `// -- Insights` divider, and the new `ALL`/`name()` with its test. No field, serde or doc change.
+    - `view/api/types.ts`, `docs/openapi.json` and `crates/lotar-agent` are untouched; callers keep `lotar_core::api_types::<Name>`.
+    - `RelationshipKind::ALL`/`RelationshipField::ALL` match the enum variants; `relationship_names_match_serde` checks `name()` against serde. MCP schemas in `crates/lotar-lib/src/mcp/server/tools/relationships.rs` build the `enum` lists from them (order now follows the Rust enum; same values).
+    - `api_types.rs` also keeps `deserialize_double_option` (shared by task and sprint) and the existing `task_body` module: both fine.
+    - Instruction edit in `.github/instructions/backend.instructions.md` keeps the REST-shape rule its "Must not change" names; Predicts/Must not change/Check on lines present.
+    - Reran: `npm run lint` passed; `cargo nextest run -p lotar-core api_types` 15 passed; `cargo nextest run -p lotar-lib mcp` 168 passed (incl. `dev64_mcp_schema_contract_test`); `cargo nextest run -p lotar-lib relationship` 43 passed. `worktree.ts create` ran clean.
+    - No findings; no tickets filed.
+  job: job-20261220T112407.580Z-392
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44be455fd548738315d6bb5e0c9ed077618eb9d7b16482f58108c36a0416188f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16d987623744c806a75f81e65b9f127620b445672f049569bdad8edec1652045
 description: |-
   The `api_types.rs` bullet of DEV-1216 (step 13 of the refactor plan in `docs/research/architecture-review.md`, DEV-1174), split off so the other module splits could land: it waits for step 7 (DEV-1210), which moves the agent REST types out of lotar-core.
 
@@ -21,6 +78,13 @@ description: |-
   - While there: `RelationshipKind` and `RelationshipField` get an `ALL` list like `AgentJobState::ALL`, so the MCP relationship tool schemas (`crates/lotar-lib/src/mcp/server/tools/relationships.rs`) stop hand-writing their enums.
 
   Approved by the owner 2026-12-08/09 as part of step 13 ("later: start after the earlier steps").
+
+  ## Done when
+  - [ ] `crates/lotar-core/src/api_types.rs` keeps only the module list, the re-exports and the shared items (`ApiErrorPayload`, `ResolvedConfigDTO`, `DeletionFilter`); each domain lives in its own file under `crates/lotar-core/src/api_types/` (relationship, task, reference, project, sprint, release, sync, scan, insights).
+  - [ ] Every type keeps its path `lotar_core::api_types::<Name>`: no caller in any crate changes its imports.
+  - [ ] Moves only: no field, serde attribute or doc changes; `view/api/types.ts` and `docs/openapi.json` unchanged; the existing api_types unit tests move with their types and pass.
+  - [ ] `RelationshipKind::ALL` and `RelationshipField::ALL` (with a `name()` giving the serde name), and the MCP relationship tool schemas in `crates/lotar-lib/src/mcp/server/tools/relationships.rs` build their `enum` lists from them; a test checks each `name()` against serde.
+  - [ ] `npm run lint` and the lotar-core and MCP relationship tests pass.
 tags:
 - backend
 - spare
@@ -39,3 +103,74 @@ history:
   - field: tags
     old: backend, spare, waits
     new: backend, spare
+- at: 2026-12-20T11:15:15.025485+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend
+- at: 2026-12-20T11:15:15.402125+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-20T11:15:15.509869+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T11:17:29.611922+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T11:17:30.845887+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44be455fd548738315d6bb5e0c9ed077618eb9d7b16482f58108c36a0416188f
+- at: 2026-12-20T11:18:12.867900+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -0 lines
+- at: 2026-12-20T11:23:53.274115+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-20T11:24:07.378578+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T11:24:41.311579+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16d987623744c806a75f81e65b9f127620b445672f049569bdad8edec1652045
+- at: 2026-12-20T11:26:09.188271+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-20T11:26:09.407535+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+fix_provider: claude

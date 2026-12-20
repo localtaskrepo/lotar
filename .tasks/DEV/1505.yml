@@ -4,13 +4,14 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-20T08:27:41.958231+00:00
-modified: 2026-12-20T09:57:07.950121+00:00
+modified: 2026-12-20T10:19:46.711194+00:00
 relationships:
   depends_on:
   - DEV-1213
   related:
   - DEV-1214
   - DEV-1498
+  - DEV-1512
   parent: DEV-1489
 comments:
 - date: 2026-12-20T08:27:50.198022+00:00
@@ -35,3 +36,8 @@ history:
   - field: status
     old: Blocked
     new: Todo
+- at: 2026-12-20T10:19:46.711194+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1512"]}'

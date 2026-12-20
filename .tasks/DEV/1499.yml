@@ -1,17 +1,88 @@
 title: 'Launch gates: remove unused memory_gate::check_job, queue status reads the gate list, machine-only tests behind the feature'
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@merge'
 created: 2026-12-20T06:45:42.051293+00:00
-modified: 2026-12-20T06:45:53.779345+00:00
+modified: 2026-12-20T11:30:45.941189+00:00
 effort: 1.30pt
 relationships:
   depends_on:
   - DEV-1212
+  blocks:
+  - DEV-1514
   related:
   - DEV-1212
   - DEV-1498
+  - DEV-1512
+  - DEV-1491
+  - DEV-1514
+  - DEV-681
+comments:
+- date: 2026-12-20T11:25:56.348134+00:00
+  author: claude
+  text: |-
+    Done: the queue overview reads the launch gate list, `check_job` is gone, and the no-`machine` build passes its tests.
+
+    - **check_job**: removed from `memory_gate.rs`; it had no callers.
+    - **Queue status**: `worker_state` and `entries_waits` take `&[Hold]` from the new `launch_gate::statuses` (last readings). An entry is held when `Hold::holds` says so for its kind (light/merge). The first hold names the wait. It goes to its agent host only when every hold on it has `host_takes`. Texts are unchanged and the existing assertions still pass.
+    - **API holds**: `memory_hold`/`disk_hold` in the overview are read only with feature `machine`.
+    - **Tests**: 11 hold tests in `agent_job_service/tests/jobs.rs` and 1 in `agent_queue_service.rs` are `#[cfg(feature = "machine")]`.
+    - **Overlap**: no new commits on main touch these files; merges cleanly onto main. Unmerged DEV-1498 (`6f2aeae44`) conflicts in `agent_queue_service.rs` tests (commented there and on DEV-1512).
+    - Told the DEV-1491 thread (it touches `memory_gate.rs`).
+  report:
+    commits:
+    - hash: c7bc4e7c8
+      what: check_job removed, queue reads launch_gate holds, hold tests behind machine
+    checks:
+    - command: cargo nextest run -p lotar-agent --no-default-features
+      result: passed
+      reason: 718 tests
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 780 tests
+    - command: cargo clippy -p lotar-agent --all-targets (default and --no-default-features)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: no UI files changed
+    - command: grep -rn check_job crates/lotar-agent/src/services/memory_gate.rs
+      result: passed
+      reason: empty
+    next: Review, then merge; rebase over DEV-1498 if it lands first (conflict in agent_queue_service.rs tests)
+  job: job-20261220T111804.530Z-387
+- date: 2026-12-20T11:30:33.042652+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read**: `c7bc4e7c8` diff (4 files), the ticket's Done when, DEV-1212/1498/1512, DEV-681's fix (`748263aa7`), `launch_gate.rs`.
+    - **Done when**: all met. `check_job` gone, no callers; `worker_state`/`entries_waits` take `&[Hold]` from new `launch_gate::statuses`; texts match (`waits_for` = gate label / `disk space`); merge passes disk, light passes CPU, host only when every hold `host_takes`; overview holds empty without `machine`; 12 hold tests behind `#[cfg(feature = "machine")]`.
+    - **Reran**: nextest `lotar-agent` 718/718 without default features, 780/780 default; clippy clean both ways; rustfmt clean; workspace dev623/dev771/dev837/gate tests 55/55 (after `cargo build`: the cloned `target/` held a stale `lotar` from the main checkout).
+    - **Minor, filed** [DEV-1514](https://lotar.pyxzl.net/task/DEV-1514) (depends on DEV-1499): `overview_with` (`agent_queue_service.rs:1079-1081`) reads each gate twice, so `memory_hold` and `reason` can disagree again (what DEV-681 fixed); `worker_state`'s doc comment (`:990`) still names removed params.
+    - No stray files; no UI change.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent --no-default-features
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets (default and --no-default-features) -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check (changed files)
+      result: passed
+    - command: cargo nextest run --workspace -E dev623|dev771|dev837|disk_gate|memory_gate
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: no UI files changed
+  job: job-20261220T112608.500Z-395
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67e2ac0dab4d16dd222836b72107ca03f98bcb6772ea848a87ab5fcf2a1b28b9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad57a11753c7252056cc768a678448dfc611eb34f7bb74005b37f2bd447e876e4
 description: |-
   Found in the review of DEV-1212 (commit 98bbf15b1).
 
@@ -19,11 +90,18 @@ description: |-
   - The queue overview still reads the memory and disk gates directly (`agent_queue_service.rs:1086`, `Holds { memory, disk }` in `entries_wait_for`), so a build without feature `machine` would show holds that start no job. Read `launch_gate` instead.
   - `cargo nextest run -p lotar-agent --no-default-features` fails: tests that set memory or disk holds (e.g. `only_memory_or_cpu_send_a_held_job_to_its_host`, `a_held_job_waits_for_memory_even_with_a_free_slot`) need `#[cfg(feature = "machine")]`.
 
-  Check: `cargo nextest run -p lotar-agent --no-default-features` passes; `grep -rn check_job crates/lotar-agent/src/services/memory_gate.rs` empty.
   Coordinate with DEV-1498, which compiles the machine modules out.
+
+  ## Done when
+  - [ ] `grep -rn check_job crates/lotar-agent/src/services/memory_gate.rs` is empty; nothing else called it.
+  - [ ] The queue's worker reason (`worker_state`) and each entry's `waits_for` (`entries_waits`) take the holds from `launch_gate` (last readings, `LaunchGate::status`), not from `memory_gate`/`disk_gate`. A hold applies to an entry as `Hold::holds` says (CPU-only passes `light`, disk passes merges); with several, the first in gate order names the wait. The entry goes to its agent host only when every hold on it lets a host take it (`host_takes`), as before (memory yes, disk no).
+  - [ ] The default build says the same texts as before (`waiting for <gate>: <reading>`); the existing queue tests pass unchanged in their assertions.
+  - [ ] Without feature `machine` the overview's `memory_hold`/`disk_hold` stay empty too, so the Agents page shows no hold that starts no job.
+  - [ ] Tests that set memory or disk holds are `#[cfg(feature = "machine")]`; `cargo nextest run -p lotar-agent --no-default-features` and the default `cargo nextest run -p lotar-agent` pass; clippy clean in both.
 tags:
 - backend
 - agent
+- spare
 history:
 - at: 2026-12-20T06:45:43.390804+00:00
   actor: claude
@@ -40,3 +118,88 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1212"]}'
+- at: 2026-12-20T10:19:46.711124+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1512"]}'
+- at: 2026-12-20T11:18:04.211780+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare
+- at: 2026-12-20T11:18:04.339919+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-20T11:19:51.372848+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-20T11:19:53.039494+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67e2ac0dab4d16dd222836b72107ca03f98bcb6772ea848a87ab5fcf2a1b28b9
+- at: 2026-12-20T11:21:46.964311+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -1 lines
+- at: 2026-12-20T11:23:16.608074+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1491"]}'
+- at: 2026-12-20T11:26:08.288408+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-20T11:26:22.407115+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad57a11753c7252056cc768a678448dfc611eb34f7bb74005b37f2bd447e876e4
+- at: 2026-12-20T11:30:20.787450+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1514"]}'
+- at: 2026-12-20T11:30:31.860569+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1514"]}'
+- at: 2026-12-20T11:30:33.565623+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-681"]}'
+- at: 2026-12-20T11:30:45.386369+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, review-passed
+- at: 2026-12-20T11:30:45.941189+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, review-passed
+    new: backend, agent, spare
+fix_provider: claude

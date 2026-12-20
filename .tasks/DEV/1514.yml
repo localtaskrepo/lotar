@@ -1,0 +1,43 @@
+title: 'Queue overview reads the memory and disk gates twice: reason and memory_hold can disagree again (DEV-681)'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-20T11:30:20.235106+00:00
+modified: 2026-12-20T11:30:31.860836+00:00
+effort: 1.51pt
+relationships:
+  depends_on:
+  - DEV-1499
+  related:
+  - DEV-1499
+  - DEV-681
+description: |-
+  Found in the review of DEV-1499 (commit c7bc4e7c8).
+
+  - `overview_with` (`crates/lotar-agent/src/services/agent_queue_service.rs:1079-1081`) reads `memory_gate::status` and `disk_gate::status` for `memory_hold`/`disk_hold`, then `launch_gate::statuses` reads both gates again for `reason` and `waits_for`. A stale held reading is read anew on each call, so one overview can show a hold beside a reason without it (or the reverse). DEV-681 fixed exactly that by passing one reading.
+  - The doc comment of `worker_state` (line 990) still names the removed `memory_hold` and `disk_hold` parameters.
+
+  ## Done when
+  - [ ] One overview reads each gate once: `memory_hold`/`disk_hold` and the holds behind `reason`/`waits_for` come from the same reading (e.g. build the `Hold` list from the read `MemoryHold`/`DiskHold` with `launch_hold()` under feature `machine`, or have the gate list hand back both).
+  - [ ] The `worker_state` doc comment describes its `holds` parameter.
+  - [ ] Without feature `machine` both stay empty; `cargo nextest run -p lotar-agent` with and without default features passes.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-20T11:30:20.787863+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1499","DEV-681"]}'
+- at: 2026-12-20T11:30:21.878838+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.51pt
+- at: 2026-12-20T11:30:31.860836+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1499"]}'

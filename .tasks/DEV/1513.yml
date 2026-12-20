@@ -1,0 +1,49 @@
+title: 'Agents page: Hosts says Holds new jobs while Why work waits says Nothing holds work back'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-20T11:28:36.132205+00:00
+modified: 2026-12-20T11:28:47.615847+00:00
+effort: 2.19pt
+relationships:
+  depends_on:
+  - DEV-1491
+  related:
+  - DEV-1491
+description: |-
+  Found in the DEV-1491 review. Since DEV-1491, the Hosts card's This Mac reads holds from the current reading (memory_gate::machine, disk_gate::machine), but Why work waits still reads the last saved check (memory_gate::status / disk_gate::status via the queue overview). On an idle server with LOTAR_MEMORY_READING=free=12,swap=7/8,load=60/14,load1=70,cpu=95,pressure=warn the page shows This Mac 'Holds new jobs' and, right below, 'Why work waits: Nothing holds work back' (phone: 'Nothing waits').
+
+  ## Done when
+  - [ ] The two cards agree on an idle queue: Why work waits names the hold the next job would meet, or words it as 'would hold the next job', or Hosts says the hold is not yet checked.
+  - [ ] A test covers a reading past its limit with no saved hold for Why work waits.
+tags:
+- ui
+- agent
+- spare
+history:
+- at: 2026-12-20T11:28:37.712192+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1491"]}'
+- at: 2026-12-20T11:28:38.357520+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-20T11:28:41.938887+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1491"]}'
+- at: 2026-12-20T11:28:47.293442+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"blocks":["DEV-1491"]}'
+- at: 2026-12-20T11:28:47.615847+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1491"]}'
