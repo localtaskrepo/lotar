@@ -151,7 +151,7 @@ pub(super) fn host_thread_settings(profile: &AgentProfileDetail) -> hosted::Thre
     }
 }
 
-/// The lotar MCP server a host's thread reaches on this Mac: the job's env,
+/// The lotar MCP server a host's thread reaches on this machine: the job's env,
 /// so it knows the job, and the job server's tools.
 pub(super) fn host_mcp_server(tasks_dir: &std::path::Path, env: &HashMap<String, String>, on_lost: Box<dyn Fn(&str) + Send>) -> hosted::McpServer {
     let program = current_lotar_binary().unwrap_or_else(|| std::path::PathBuf::from("lotar"));
@@ -231,7 +231,7 @@ pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::
                 for note in notes {
                     progress(&note);
                 }
-                format!("It ran on {}; its commits, with what it left uncommitted there, are on this Mac.", hosted.name)
+                format!("It ran on {}; its commits, with what it left uncommitted there, are on this machine.", hosted.name)
             }
             Err(err) => format!("It ran on {}; its commits didn't come back to the Mac: {err}. Its worktree stays there.", hosted.name),
         };
@@ -244,7 +244,7 @@ pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::
                 for note in notes {
                     progress(&note);
                 }
-                format!("Its commits so far are on this Mac; its worktree and lotar's MCP connection stay on {name} for the answer.")
+                format!("Its commits so far are on this machine; its worktree and lotar's MCP connection stay on {name} for the answer.")
             }
             Err(err) => format!("Its commits didn't come back to the Mac: {err}. Its worktree stays on {name}."),
         };
@@ -528,7 +528,7 @@ pub(super) fn resumed_on_host(
 /// this job (DEV-978): a queued job is placed with the config as it is when
 /// it starts, not its saved one, and a later placement doesn't change it. A
 /// job resumed there: the current config's, else the saved one's. No
-/// definition: the host is gone, and the job takes the gated way to this Mac.
+/// definition: the host is gone, and the job takes the gated way to this machine.
 pub(super) fn placed_host(
     job_id: &str,
     tasks_dir: &std::path::Path,
@@ -545,7 +545,7 @@ pub(super) fn placed_host(
     Some((name, host))
 }
 
-/// The waiting job takes a slot on this Mac when its gates are open and
+/// The waiting job takes a slot on this machine when its gates are open and
 /// one is free: `None`, and it counts from now on; else why it waits. The
 /// jobs of all processes that wait so hold no slot, and claim one at a
 /// time under a shared lock (DEV-978). Its provider's slot is taken in the
@@ -580,7 +580,7 @@ pub(super) fn claim_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_i
     None
 }
 
-/// Wait until this Mac takes a job its agent host couldn't take (DEV-901,
+/// Wait until this machine takes a job its agent host couldn't take (DEV-901,
 /// DEV-978); `false` when it was cancelled meanwhile.
 pub(super) fn wait_for_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, is_merge_job: bool) -> bool {
     // Each kind of wait is noted once, not each changed reading.
@@ -691,7 +691,7 @@ pub(crate) fn place_on_host(
     crate::services::agent_hosts::place(tasks_dir, ticket_id, agent, taken, || saved_job_summaries(tasks_dir), host_check, may_wake)
 }
 
-/// What a host needs to take a job of the profile: this Mac's T3 Code for a
+/// What a host needs to take a job of the profile: this machine's T3 Code for a
 /// `t3` thread (DEV-901), the programs of a `claude`/`codex` agent run there
 /// over ssh (DEV-911). Else what is missing for it (DEV-931).
 pub(super) fn host_check(profile: &AgentProfileDetail) -> Result<crate::services::agent_hosts::Check, String> {

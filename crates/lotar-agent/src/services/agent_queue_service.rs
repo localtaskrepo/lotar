@@ -634,9 +634,9 @@ impl AgentQueueEntry {
         self.starts_as_merge_job(tasks_dir) && AgentJobService::merge_takes_check_lock(tasks_dir, &self.ticket_id)
     }
 
-    /// Whether its merge waits for this Mac's check lock also when an agent
+    /// Whether its merge waits for this machine's check lock also when an agent
     /// host takes its agent: lotar's own merge runs checks here first
-    /// (DEV-1137). Else only a merge that runs on this Mac waits for it.
+    /// (DEV-1137). Else only a merge that runs on this machine waits for it.
     fn waits_for_lock_anywhere(&self, tasks_dir: &Path) -> bool {
         self.takes_check_lock(tasks_dir) && AgentJobService::merge_checks_here_first(tasks_dir, &self.ticket_id)
     }
@@ -1639,7 +1639,7 @@ impl AgentQueueService {
         if !pending.is_empty() {
             crate::services::launch_gate::relieve(tasks_dir);
             // From reading the gates until the taken entries' jobs
-            // have their records, no other start takes this Mac's
+            // have their records, no other start takes this machine's
             // slots (DEV-978): a hold recorded before the lock counts.
             let slots_lock = crate::services::agent_active_jobs::lock_mac_slots();
             // A lock another start held over its 5 s shows in the
@@ -1706,12 +1706,12 @@ pub struct QueueOverview {
     /// Why new jobs in job worktrees wait for disk space (DEV-837).
     pub disk: Option<DiskHold>,
     pub pauses: Vec<QueuePause>,
-    /// What holds this Mac's jobs back besides the folder's queue (DEV-1326):
+    /// What holds this machine's jobs back besides the folder's queue (DEV-1326):
     /// read only for the server's own folder.
     pub machine: Option<MachineState>,
 }
 
-/// The load supervisor and the check lock, which every folder on this Mac shares (DEV-1326).
+/// The load supervisor and the check lock, which every folder on this machine shares (DEV-1326).
 pub struct MachineState {
     pub load_allowance: Option<crate::services::load_supervisor::Allowance>,
     pub load_paused: Vec<crate::services::load_supervisor::Paused>,
@@ -2472,7 +2472,7 @@ struct HeldLook {
     /// The queue file and its usage holds' sidecar: their sizes and times.
     files: [Option<(u64, std::time::SystemTime)>; 2],
     /// This process's running and queued jobs, and every folder's job
-    /// records on this Mac: a job that ends anywhere frees a slot.
+    /// records on this machine: a job that ends anywhere frees a slot.
     jobs: (usize, usize, Vec<String>),
 }
 
@@ -2587,7 +2587,7 @@ mod held_looks {
 /// entry start here (DEV-1266); the disk gate's lets only merge entries
 /// start (DEV-837). A provider at
 /// `agent.provider_gate.max_parallel_jobs`, or held by its usage readings,
-/// starts none of its entries on this Mac (DEV-987); its agent host may
+/// starts none of its entries on this machine (DEV-987); its agent host may
 /// take them (DEV-1101).
 fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQueueEntry>> {
     #[cfg(test)]
@@ -2839,9 +2839,9 @@ struct JobSlots {
     projects: HashMap<String, Slot>,
     /// The entries a listing placed on each agent host.
     hosts: HashMap<String, usize>,
-    /// How many jobs the load supervisor lets this Mac run now (DEV-1233).
+    /// How many jobs the load supervisor lets this machine run now (DEV-1233).
     supervised: Option<crate::services::load_supervisor::Allowance>,
-    /// The jobs every tasks folder runs on this Mac, which the allowance
+    /// The jobs every tasks folder runs on this machine, which the allowance
     /// counts (DEV-1242): all but `light` ones (DEV-1269).
     mac_running: usize,
 }
@@ -3718,6 +3718,7 @@ mod tests {
     /// both in a block no other test picks, so a port one test holds is
     /// never another's core (an ephemeral port often was, DEV-1137).
     /// Its line's folder goes with it: queued merges keep files there (DEV-1192).
+    #[cfg(feature = "machine")]
     fn own_check_lock() -> (u16, ([EnvGuard; 3], LineFolder)) {
         let port = crate::services::agent_job_service::free_test_port();
         (
@@ -3733,9 +3734,17 @@ mod tests {
         )
     }
 
+    /// Without feature `machine` merges take no check lock: no port, nothing to hold.
+    #[cfg(not(feature = "machine"))]
+    fn own_check_lock() -> (u16, ()) {
+        (0, ())
+    }
+
     /// A test check lock's line folder, removed when the test ends.
+    #[cfg(feature = "machine")]
     struct LineFolder(std::path::PathBuf);
 
+    #[cfg(feature = "machine")]
     impl Drop for LineFolder {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
@@ -3747,6 +3756,7 @@ mod tests {
     /// after it start meanwhile. Once the lock is free it starts, and a
     /// second merge waits for the first to take the lock.
     #[test]
+    #[cfg(feature = "machine")]
     fn a_merge_entry_waits_queued_while_the_check_lock_is_taken() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -3781,6 +3791,7 @@ mod tests {
     /// DEV-1326: the queue overview the Agents page reads names the check
     /// lock's holder while one holds it, and its open pauses.
     #[test]
+    #[cfg(feature = "machine")]
     fn the_overview_names_the_check_lock_holder_and_the_pauses() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -3807,6 +3818,7 @@ mod tests {
     /// the running merge's checks (whose own file went stale during its
     /// rebase and install) and hold them until the wait gives up.
     #[test]
+    #[cfg(feature = "machine")]
     fn a_queued_merge_joins_the_check_lock_line_only_when_no_merge_job_runs() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -3850,6 +3862,7 @@ mod tests {
     /// line, so check runs that start meanwhile don't wait behind it while
     /// the lock is free; once only the lock holds it, it joins.
     #[test]
+    #[cfg(feature = "machine")]
     fn a_merge_held_by_more_than_the_check_lock_keeps_no_place_in_its_line() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -3863,7 +3876,7 @@ mod tests {
         };
         let tasks_dir = dir.path().join("tasks");
         std::fs::create_dir_all(&tasks_dir).unwrap();
-        // lotar's own merge: it waits for this Mac's lock wherever it runs.
+        // lotar's own merge: it waits for this machine's lock wherever it runs.
         std::fs::write(
             crate::utils::paths::global_config_path(&tasks_dir),
             "agent:\n  worktree:\n    max_parallel_jobs: 1\n  merge:\n    checks: [npm test]\nagents:\n  merge:\n    runner: t3\n",
@@ -3900,10 +3913,11 @@ mod tests {
     }
 
     /// DEV-1137: a merge the agent host takes runs its checks under the
-    /// host's lock, so it doesn't wait for this Mac's; on this Mac, or
+    /// host's lock, so it doesn't wait for this machine's; on this machine, or
     /// when lotar's own merge runs `agent.merge.checks` here first, it
     /// waits as before (DEV-1076).
     #[test]
+    #[cfg(feature = "machine")]
     fn a_merge_on_the_agent_host_does_not_wait_for_the_macs_check_lock() {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
@@ -3932,16 +3946,16 @@ mod tests {
         enqueue(&tasks_dir, "agents:\n  merge:\n    runner: t3\n");
         let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], &[], true);
-        assert_eq!(why, ["waiting for the machine's check lock, held by another check run"], "on this Mac it waits");
+        assert_eq!(why, ["waiting for the machine's check lock, held by another check run"], "on this machine it waits");
         assert!(dequeue_startable(&tasks_dir, &[]).unwrap().is_empty(), "a lock wait alone doesn't send it to the host");
         let taken: Vec<String> = dequeue_startable(&tasks_dir, &[memory_hold().launch_hold()]).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
-        assert_eq!(taken, ["TEST-1"], "the Mac is held: dyson takes it, whatever this Mac's lock");
+        assert_eq!(taken, ["TEST-1"], "the Mac is held: dyson takes it, whatever this machine's lock");
         assert_eq!(crate::services::agent_hosts::take_reserved("TEST-1").map(|placement| placement.name).as_deref(), Some("dyson"));
 
-        // lotar's own merge runs its checks on this Mac before the agent.
+        // lotar's own merge runs its checks on this machine before the agent.
         let tasks_dir = dir.path().join("own-merge").join("tasks");
         enqueue(&tasks_dir, "agents:\n  merge:\n    runner: t3\nagent:\n  merge:\n    checks: [npm test]\n");
-        assert!(dequeue_startable(&tasks_dir, &[memory_hold().launch_hold()]).unwrap().is_empty(), "it waits for this Mac's lock");
+        assert!(dequeue_startable(&tasks_dir, &[memory_hold().launch_hold()]).unwrap().is_empty(), "it waits for this machine's lock");
         assert!(crate::services::agent_hosts::take_reserved("TEST-1").is_none(), "no placement either");
     }
 
@@ -3993,7 +4007,7 @@ mod tests {
     }
 
     /// DEV-1266: a CPU-only hold lets a `light` profile's entry start on
-    /// this Mac and keeps the others queued, each saying it waits for CPU;
+    /// this machine and keeps the others queued, each saying it waits for CPU;
     /// a memory hold keeps them all.
     #[test]
     fn a_cpu_hold_starts_light_entries_and_holds_the_others() {
@@ -4055,7 +4069,7 @@ mod tests {
         assert_eq!(why_of("TEST-3"), format!("{held}; dyson: 1 of max_jobs 1 running"));
 
         // Short of disk, an entry with a host waits too: its worktree is
-        // set up on this Mac first, which a full disk would fail.
+        // set up on this machine first, which a full disk would fail.
         let disk = DiskHold { reason: "41.5 GB free, under the floor of 60 GB".into(), since: hold.since };
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], &[hold.launch_hold(), disk.launch_hold()], true);
         assert_eq!(why[pending.iter().position(|entry| entry.ticket_id == "TEST-1").unwrap()], held, "no host while the disk is held");
@@ -4063,7 +4077,7 @@ mod tests {
         assert!(dequeue_startable(&tasks_dir, &[disk_hold()]).unwrap().is_empty());
         assert!(crate::services::agent_hosts::take_reserved("TEST-1").is_none(), "no placement either");
 
-        // No slot limit here: only the hold keeps the entries off this Mac.
+        // No slot limit here: only the hold keeps the entries off this machine.
         let taken: Vec<String> = dequeue_startable(&tasks_dir, &[memory_hold().launch_hold()]).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-1"], "the host's one slot; the Mac-only entry stays");
         assert_eq!(crate::services::agent_hosts::take_reserved("TEST-1").map(|placement| placement.name).as_deref(), Some("dyson"));
@@ -4605,7 +4619,7 @@ mod tests {
         assert!(crate::services::provider_gate::record_failure(&tasks_dir, "claude", "TEST-9", failed).is_none(), "one failure holds nothing");
         assert!(AgentQueueService::pauses(&tasks_dir).is_empty());
         let note = crate::services::provider_gate::record_failure(&tasks_dir, "claude", "TEST-8", failed).expect("the second failure holds");
-        assert!(note.starts_with("claude is held on this Mac until "), "{note}");
+        assert!(note.starts_with("claude is held on this machine until "), "{note}");
         let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
         let hold = queue.provider_holds.iter().find(|hold| hold.provider == "claude").expect("the hold shows");
         assert_eq!(hold.reason.as_deref(), Some(format!("failing: {failed}").as_str()));
@@ -6052,7 +6066,7 @@ agents:
         );
     }
 
-    /// DEV-1242: this Mac ran a worker per repo, each with an allowance of
+    /// DEV-1242: this machine ran a worker per repo, each with an allowance of
     /// its own, so 7 workers added 7 jobs a minute. Two folders' queues share
     /// one allowance, and it counts both folders' jobs.
     #[test]

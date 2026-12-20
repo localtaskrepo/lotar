@@ -209,7 +209,7 @@ pub(super) fn running_t3_thread(tasks_dir: &std::path::Path, ticket_id: &str) ->
     answer
 }
 
-/// This Mac's `t3` CLI as harnessmux runs it: the agent table's program,
+/// This machine's `t3` CLI as harnessmux runs it: the agent table's program,
 /// the arguments before its subcommand, and its env.
 pub(super) fn local_t3() -> Option<crate::services::agent_hosts::LocalT3> {
     let table = crate::services::agent_runner::agent_table().ok()?;
@@ -489,9 +489,9 @@ impl RunnerBackend for T3 {
         thread_api::stop_thread(&T3Cli::routed(), thread, why)
     }
 
-    /// This Mac's T3 Code, whose version the host's must match (DEV-901).
+    /// This machine's T3 Code, whose version the host's must match (DEV-901).
     fn host_check(&self) -> Option<Result<crate::services::agent_hosts::Check, String>> {
-        Some(local_t3().map(crate::services::agent_hosts::Check::T3).ok_or_else(|| "no t3 CLI on this Mac to compare versions with".to_string()))
+        Some(local_t3().map(crate::services::agent_hosts::Check::T3).ok_or_else(|| "no t3 CLI on this machine to compare versions with".to_string()))
     }
 
     fn thread_hold(&self, tasks_dir: &std::path::Path, ticket_id: &str) -> Option<ThreadHold> {

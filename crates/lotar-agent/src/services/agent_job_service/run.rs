@@ -269,7 +269,7 @@ pub(super) fn run_job(
         let wanted = placed.as_ref().and_then(|(_, host)| host.as_ref()).map(|host| host.t3_environment.as_str());
         let had = record.profile.environment.as_deref();
         if had != wanted {
-            let machine = |environment: Option<&str>| environment.map_or_else(|| "on this Mac".to_string(), |environment| format!("on {environment}"));
+            let machine = |environment: Option<&str>| environment.map_or_else(|| "on this machine".to_string(), |environment| format!("on {environment}"));
             session_reason = Some(format!(
                 "The session {}'s thread runs {}, this job {}; it starts a new thread with a handoff.",
                 record.name,
@@ -458,7 +458,7 @@ pub(super) fn run_job(
                 let workspace_root = tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.clone());
                 let logs_dir = crate::services::agent_log_service::effective_logs_dir(&tasks_dir, config.agent_logs_dir.as_deref());
                 let _ = AgentLogService::update_header(&workspace_root, logs_dir.as_deref(), &job_id, |header| header.host = None);
-                let note = format!("Runs on this Mac, not on {host_name}: {why}");
+                let note = format!("Runs on this machine, not on {host_name}: {why}");
                 update_job(&job_id, |state| {
                     record_and_emit(state, "agent_job_progress", Some(note.clone()));
                 });
@@ -492,7 +492,9 @@ pub(super) fn run_job(
     // A job that only commits runs no agent.
     if is_merge_job && commit_retry.is_none() {
         let host = on_host.as_ref().map(|hosted| hosted.name.as_str());
-        prompt.append("Check lock", &check_lock_note(config.agent_merge.as_ref().and_then(|merge| merge.check_cores), host));
+        if let Some(note) = crate::services::check_gate::gate().agent_note(config.agent_merge.as_ref().and_then(|merge| merge.check_cores), host) {
+            prompt.append("Check lock", &note);
+        }
     }
     let watch = on_host.as_ref().and_then(|hosted| watch_host(&job_id, hosted));
     let end = match agent {
@@ -751,40 +753,12 @@ pub(super) fn merge_agent_takes_check_lock(merge: Option<&crate::config::types::
 }
 
 /// Whether lotar's own merge (`agent.merge` with `checks`, no `ci`) runs
-/// checks on this Mac, under its check lock, before any agent starts: then
+/// checks on this machine, under its check lock, before any agent starts: then
 /// a merge job waits for the Mac's lock wherever its agent would run.
 /// Else a merge placed on an agent host runs its checks there, under the
 /// host's lock, and doesn't wait for the Mac's (DEV-1137).
 pub(super) fn lotar_merge_checks_here(merge: Option<&crate::config::types::AgentMergeConfig>) -> bool {
     merge.is_some_and(|merge| merge.ci.is_none() && merge.checks.iter().any(|check| !check.trim().is_empty()))
-}
-
-/// What a merge agent reads about the check lock: it holds it only while a
-/// check runs (DEV-1077), through `lotar agent check-lock`, which waits in
-/// line for it, runs the check with `LOTAR_CHECK_LOCK_HELD=1` and frees it;
-/// with the repository's `agent.merge.check_cores`, that share of it
-/// (DEV-1078). On an agent host, the host's lock, through the lotar on
-/// its PATH (DEV-1137).
-pub(super) fn check_lock_note(cores: Option<usize>, host: Option<&str>) -> String {
-    let (lotar, machine) = match host {
-        Some(host) => ("lotar".to_string(), format!("{host}, the agent host this job runs on, run under {host}'s own check lock, not the Mac's (")),
-        None => (
-            current_lotar_binary().map_or_else(|| "lotar".to_string(), |bin| bin.display().to_string()),
-            format!("this machine run under its check lock (port {}, ", check_lock::port()),
-        ),
-    };
-    let (share, cores) = match cores {
-        Some(cores) => (format!("{cores} of its cores for this repository's checks"), format!(" --cores {cores}")),
-        None => ("all of its cores for this repository's checks".to_string(), String::new()),
-    };
-    let path = host.map(|host| format!(", with the lotar on {host}'s PATH")).unwrap_or_default();
-    format!(
-        "\nCheck lock:\nMerge checks on {machine}{share}, lotar DEV-797, DEV-1078). Take it only \
-while a check runs, never while you read or edit: run each check through `{lotar} agent check-lock{cores} -- <check>`{path} \
-(`{lotar} agent check-lock{cores} -- npm run test:agent`; a shell line: `{lotar} agent check-lock{cores} -- sh -c '<line>'`). It waits in line \
-for the lock, runs the check with LOTAR_CHECK_LOCK_HELD=1, so the repository's scripts that take the same lock don't wait again, \
-and frees it when the check ends. Never set LOTAR_CHECK_LOCK_HELD=1 yourself.\n"
-    )
 }
 
 /// Whether a job that waits before its agent starts is to stop: cancelled

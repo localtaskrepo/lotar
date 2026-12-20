@@ -24,8 +24,9 @@ ignored = ["lotar-core"]
 workspace = true
 
 # `machine`: the launch gates that read this machine (memory and CPU, disk
-# space), on by default (DEV-1212). Without it jobs start on slots and
-# provider limits alone.
+# space) and the check lock that merge checks take (DEV-1498), on by
+# default (DEV-1212). Without it jobs start on slots and provider limits
+# alone, and merge checks run at once.
 # `t3`: the T3 Code runner (DEV-1213): its threads, the T3 Code server's
 # API, threads that run on after their job. On by default; without it a
 # `t3` job fails at its start.

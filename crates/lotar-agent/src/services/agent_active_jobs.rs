@@ -889,8 +889,8 @@ pub fn queued_elsewhere(tasks_dir: &Path) -> Vec<QueuedJob> {
 }
 
 /// Record that the job, back from an agent host that couldn't take it,
-/// waits for a slot on this Mac (DEV-978): every process leaves it out of
-/// this Mac's slots until it claims one under [`lock_mac_slots`].
+/// waits for a slot on this machine (DEV-978): every process leaves it out of
+/// this machine's slots until it claims one under [`lock_mac_slots`].
 pub fn mark_mac_waiting(tasks_dir: &Path, job_id: &str, ticket_id: &str) {
     let Some(name) = safe_name(job_id) else {
         return;
@@ -905,14 +905,14 @@ pub fn mark_mac_waiting(tasks_dir: &Path, job_id: &str, ticket_id: &str) {
     }
 }
 
-/// The job claimed its slot on this Mac, or stopped waiting.
+/// The job claimed its slot on this machine, or stopped waiting.
 pub fn clear_mac_waiting(tasks_dir: &Path, job_id: &str) {
     if let Some(name) = safe_name(job_id) {
         let _ = std::fs::remove_file(dir(tasks_dir).join(format!("{name}.macwait")));
     }
 }
 
-/// The jobs of every live process that wait for a slot on this Mac
+/// The jobs of every live process that wait for a slot on this machine
 /// ([`mark_mac_waiting`]). Records of processes that are gone are removed.
 pub fn mac_waiting(tasks_dir: &Path) -> std::collections::HashSet<String> {
     mac_waiting_in(&dir(tasks_dir))
@@ -946,11 +946,11 @@ fn mac_waiting_in(dir: &Path) -> std::collections::HashSet<String> {
 }
 
 thread_local! {
-    /// Whether this thread holds this Mac's slot lock.
+    /// Whether this thread holds this machine's slot lock.
     static MAC_SLOTS_HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// This Mac's slot lock ([`lock_mac_slots`]); released when dropped.
+/// This machine's slot lock ([`lock_mac_slots`]); released when dropped.
 pub struct MacSlots {
     held: Option<crate::storage::safety::StorageLock>,
 }
@@ -963,13 +963,13 @@ impl Drop for MacSlots {
     }
 }
 
-/// Held from the check for a free slot on this Mac until the job that takes
+/// Held from the check for a free slot on this machine until the job that takes
 /// it has its record, by every start that takes one: a job back from its
 /// agent host, `lotar serve`'s and the queue worker's starts (DEV-978). So
 /// two processes don't take the same slot. A thread that holds it already
 /// (the queue worker starting the jobs it took) gets it again. One lock in
 /// the queue directory for every tasks folder, as the slots they count are
-/// this Mac's (DEV-1242, DEV-1267).
+/// this machine's (DEV-1242, DEV-1267).
 pub fn lock_mac_slots() -> Option<MacSlots> {
     if MAC_SLOTS_HELD.with(std::cell::Cell::get) {
         return Some(MacSlots { held: None });

@@ -30,9 +30,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 mod activity;
+#[cfg(feature = "machine")]
 mod check_lock;
-#[cfg(test)]
+#[cfg(feature = "machine")]
+pub(crate) use check_lock::MachineLock;
+#[cfg(all(test, feature = "machine"))]
 pub(crate) use check_lock::free_test_port;
+pub(crate) mod check_watch;
 pub(crate) use process::resolve_wrapper_program;
 mod end_work;
 mod follow;

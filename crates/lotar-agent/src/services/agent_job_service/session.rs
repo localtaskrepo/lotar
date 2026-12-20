@@ -91,7 +91,7 @@ pub(super) fn run_session(
         prompt.to_mut().append("Agent host", &note);
     }
     let failed = |err: &dyn std::fmt::Display| RunEnd::Failed(format!("Could not start the {} session {}: {err}", launch.agent, launch.name));
-    // A start that fails counts against its provider on this Mac: enough of
+    // A start that fails counts against its provider on this machine: enough of
     // them hold it, so the next jobs run on their usage fallback (DEV-1177,
     // DEV-1382). A session that can only not be resumed, or LoTaR's own failure
     // (a session in use, the registry, T3 Code's thread list), says nothing about it (DEV-1383).
@@ -221,7 +221,7 @@ pub(super) fn run_session(
     })
 }
 
-/// The provider a job's scope names, the one provider health tracks on this Mac.
+/// The provider a job's scope names, the one provider health tracks on this machine.
 pub(super) fn local_provider(job_id: &str) -> Option<String> {
     JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.scope.provider.clone())).filter(|provider| !provider.is_empty())
 }

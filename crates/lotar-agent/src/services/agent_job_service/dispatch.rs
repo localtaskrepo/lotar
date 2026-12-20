@@ -5,7 +5,7 @@ use super::*;
 /// Start the waiting jobs that have a free slot, in queue order.
 pub(super) fn process_pending_queue() {
     // From the slot checks until the started jobs' records are saved, no
-    // other start takes this Mac's slots, in any process or tasks folder
+    // other start takes this machine's slots, in any process or tasks folder
     // (DEV-978, DEV-1267). While the lock is busy, the jobs wait for the
     // next round.
     if JOB_REGISTRY.lock().is_ok_and(|registry| registry.pending_queue.is_empty()) {
@@ -105,7 +105,7 @@ pub(super) fn process_pending_queue() {
                     } else {
                         matches!(host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id, light), Ok(None))
                     };
-                    // On this Mac, a merge waits for its check lock.
+                    // On this machine, a merge waits for its check lock.
                     let on_host = crate::services::agent_hosts::job_host(&pending.job_id).is_some();
                     if placed && lock_gated && (checks_here_first || !on_host) && lock_waits() {
                         crate::services::agent_hosts::release(&pending.job_id);

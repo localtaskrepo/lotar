@@ -1,11 +1,10 @@
 title: 'Agents page: This Mac says "Runs jobs" while its load and memory are past their limits'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T02:31:31.663785+00:00
-modified: 2026-12-20T11:29:07.109636+00:00
+modified: 2026-12-20T12:07:38.724933+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -17,6 +16,8 @@ relationships:
   - DEV-1499
   - DEV-1513
   - DEV-1284
+  - DEV-1410
+  - DEV-1498
 comments:
 - date: 2026-12-20T11:23:15.968293+00:00
   author: claude
@@ -70,6 +71,43 @@ comments:
     - Minor, filed [DEV-1513](https://lotar.pyxzl.net/task/DEV-1513) (depends on this ticket): "Why work waits" still reads the saved check, so on an idle queue it says "Nothing holds work back" right under "Holds new jobs".
     - Not filed: the combined reason for a memory-and-CPU hold appears in full under both Load and Memory. This already happened for saved holds before this branch.
   job: job-20261220T112430.507Z-394
+- date: 2026-12-20T12:02:44.855443+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-1491` is in `main`.\n\n- Rebased `agent/DEV-1491` onto `main` (`ee5d008f2f8b`): `c56df265f004`\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 29 min on `c56df265f004`: https://github.com/localtaskrepo/lotar/actions/runs/50619766194\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt's log:\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0815273Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0815572Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0815784Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0816592Z     ^[[0m^[[31;1mthread 'cli_serve_port_resolution_test::home_config_port_is_honored_when_home_config_enabled' (39559) panicked at crates/lotar-lib/tests/cli_serve_port_resolution_test.rs:480:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0817422Z     ^[[31;1mserve exited before readiness; stdout:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0817796Z     ✅ Starting LoTaR web server...\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0817975Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0818067Z     stderr:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0818621Z     ❌ Failed to bind to 127.0.0.1:39487 (port set by home config server.port): Address already in use (os error 98)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0819408Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0819505Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0819780Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0820297Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0820789Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0821462Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0822047Z        2: integration::cli_serve_port_resolution_test::spawn_serve_home_args\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0822875Z        3: <integration::cli_serve_port_resolution_test::home_config_port_is_honored_when_home_config_enabled::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0823752Z        4: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0824425Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0825162Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0825494Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:41:48.0825847Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5543399Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5544357Z ^[[31;1m     Summary^[[0m [ 234.208s] ^[[1m1640^[[0m/^[[1m3508^[[0m tests run: ^[[1m1639^[[0m ^[[32;1mpassed^[[0m (^[[1m1^[[0m ^[[33;1mslow^[[0m, ^[[1m2^[[0m ^[[33;1mleaky^[[0m), ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5545757Z ^[[31;1m        FAIL^[[0m [   0.023s] (1637/3508) ^[[35;1mlotar-lib::integration^[[0m ^[[36mcli_serve_port_resolution_test^[[0m^[[36m::^[[0m^[[34;1mhome_config_port_is_honored_when_home_config_enabled^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5546465Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5546651Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5546752Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5547196Z     test cli_serve_port_resolution_test::home_config_port_is_honored_when_home_config_enabled ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5547528Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5547615Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5547728Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5547809Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5548043Z         cli_serve_port_resolution_test::home_config_port_is_honored_when_home_config_enabled\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5548237Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5548418Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1988 filtered out; finished in 0.02s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5548677Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5548855Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5548969Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5549556Z     ^[[0m^[[31;1mthread 'cli_serve_port_resolution_test::home_config_port_is_honored_when_home_config_enabled' (39559) panicked at crates/lotar-lib/tests/cli_serve_port_resolution_test.rs:480:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5550034Z     ^[[31;1mserve exited before readiness; stdout:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5550265Z     ✅ Starting LoTaR web server...\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5550374Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5550431Z     stderr:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5550758Z     ❌ Failed to bind to 127.0.0.1:39487 (port set by home config server.port): Address already in use (os error 98)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5550977Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5551057Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5551217Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5551521Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5551804Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5552079Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5552407Z        2: integration::cli_serve_port_resolution_test::spawn_serve_home_args\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5552868Z        3: <integration::cli_serve_port_resolution_test::home_config_port_is_honored_when_home_config_enabled::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5553563Z        4: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5553943Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5554350Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5554653Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5555069Z ^[[33;1mwarning^[[0m: ^[[1m1868^[[0m/^[[1m3508^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5648565Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-20T11:44:29.5675342Z ##[error]Process completed with exit code 100.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1491` onto `main` (`59db072ef286`): `c8f5de5ef267`\n- The CI run passed on `c56df265f004`, and the rebase onto `main` was clean: `c8f5de5ef267` landed without a new run\n- Fast-forwarded `main` to `c8f5de5ef267`\n- Amended the pending `.tasks` changes into the merged commit: `696ded616309`\n- Pushed 6 commits to `origin/main`"
+  report:
+    commits:
+    - hash: 11700d642
+      what: DEV-1493 Stray doc comment in check_lock.rs documents free_test_port as a duration
+    - hash: ba1c41c3f
+      what: 'DEV-1509 Refactor 8b: config set, validate and clear driven by one field table instead of three hand-written matches'
+    - hash: d9a1dd892
+      what: 'DEV-1496 Refactor 13b: split crates/lotar-core/src/api_types.rs per domain after step 7'
+    - hash: 940b9547f
+      what: 'DEV-1497 Review verdict: a profile named fix-review or pre-merge-review no longer counts as a review on a custom stage'
+    - hash: 59db072ef
+      what: 'DEV-1499 Launch gates: remove unused memory_gate::check_job, queue status reads the gate list, machine-only tests behind the feature'
+    - hash: 696ded616
+      what: 'DEV-1491 Agents page: This Mac says "Runs jobs" while its load and memory are past their limits'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619766194, on `c56df265f004` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619766194, on `c56df265f004` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619766194, on `c56df265f004` before a clean rebase'
+- date: 2026-12-20T12:07:17.521595+00:00
+  author: automation
+  text: DEV-1491 is on main (`@localtaskrepo/lotar` at `696ded616`, `step lotar` at `696ded616`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 696ded6163097dfb9a4377761cb8206cf6e2038d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf3a9293fb9c32223bc5fc5477fc21ac9a6fc7206a1d7e99a90ad8c51175f7e2
 - attachment: agents-after-dark-1440.1ffbfbe9bcf07441bed80de7b328d6a4.png
@@ -85,6 +123,8 @@ references:
 - attachment: agents-before-light-1920.a504adc53c999f947e799654bcf217ae.png
 - attachment: agents-before-light-390.56c15bb31caa571ae2da57b8fc8c1a7e.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade12d3a7a28b72c27460c3867aaac49f73bdcc58dd9e52eb608a053d38c79b4e
+releases:
+- 21
 description: |-
   Found in the DEV-1477 review. The Hosts card takes `holds` from the gates' last saved check (`memory_gate::status`, `disk_gate::status`), which runs only when the queue tries to start a job. On an idle server the card can read Load `70 of 56` (CPU 95% busy) and Memory `12% free · min 30%` with pressure warn, yet show "✓ Runs jobs" and no "holds" (seen with `LOTAR_MEMORY_READING=free=12,swap=7/8,load=60/14,load1=70,cpu=95,pressure=warn` on a fresh `lotar serve`).
 
@@ -261,4 +301,48 @@ history:
   - field: tags
     old: ui, agent, spare, review-passed
     new: ui, agent, spare
+- at: 2026-12-20T12:02:46.142013+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, live-pending
+- at: 2026-12-20T12:07:16.863311+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T12:07:17.728308+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T12:07:18.352634+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-pending
+    new: ui, agent, spare, live-closing
+- at: 2026-12-20T12:07:19.652347+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T12:07:21.830832+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T12:07:22.372794+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-closing
+    new: ui, agent, spare
+- at: 2026-12-20T12:07:38.724933+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1498"]}'
 fix_provider: claude

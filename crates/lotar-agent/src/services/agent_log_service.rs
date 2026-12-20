@@ -59,7 +59,7 @@ pub struct JobLogHeader {
     /// thread (DEV-472).
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub agent_profile: Option<String>,
-    /// The agent host the job ran on (DEV-901); none: this Mac.
+    /// The agent host the job ran on (DEV-901); none: this machine.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub host: Option<String>,
 }

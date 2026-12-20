@@ -306,7 +306,7 @@ impl CommandHandler for ServeHandler {
         let advertised_host = url_host(&host);
         renderer.emit_raw_stdout(format_args!("   URL: http://{}:{}", advertised_host, actual_port));
         // Written once the socket is bound, never by a start that fails: the
-        // services log then shows which build served on this Mac from when
+        // services log then shows which build served on this machine from when
         // until the next one's line (the release skill's soak, DEV-1412).
         renderer.emit_raw_stdout(format_args!("   Build: lotar {}, serving since {}", lotar_core::VERSION, lotar_core::utils::time::now_rfc3339()));
 

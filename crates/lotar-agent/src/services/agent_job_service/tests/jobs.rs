@@ -316,7 +316,7 @@ fn a_hold_recorded_while_a_start_waits_for_the_slot_lock_keeps_it_queued() {
     assert!(AgentJobService::waiting_reason(&job.id).is_some_and(|why| why.starts_with("it waits for CPU")));
 }
 
-/// DEV-978: a job sent to its agent host because a gate held this Mac
+/// DEV-978: a job sent to its agent host because a gate held this machine
 /// doesn't run here when the host's setup fails, slots free or not,
 /// until the gate opens.
 #[test]
@@ -648,7 +648,7 @@ fn a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn() {
 /// placement of another job under the same host name, with an edited ssh
 /// target, doesn't change it. A job resumed on a host takes the current
 /// config's definition; a host gone from every definition sends the job
-/// the gated way to this Mac.
+/// the gated way to this machine.
 #[test]
 fn a_job_launches_with_the_host_definition_that_admitted_it() {
     let tmp = tempfile::tempdir().unwrap();
@@ -1128,25 +1128,30 @@ fn check_lock_takes_the_repository_share_from_its_config() {
 
 /// DEV-1077: the merge agent's Check lock note has it take the lock
 /// for each check only, through `lotar agent check-lock`.
+#[cfg(feature = "machine")]
 #[test]
 fn the_check_lock_note_takes_the_lock_only_while_a_check_runs() {
-    let note = check_lock_note(None, None);
+    let note = check_lock::agent_note(None, None);
     assert!(note.contains("lotar agent check-lock -- <check>"), "{note}");
     assert!(note.contains("all of its cores"), "{note}");
     assert!(note.contains("never while you read or edit"), "{note}");
     assert!(!note.contains("until it ends"), "{note}");
     // DEV-1078: a repository's share of the cores.
-    let note = check_lock_note(Some(4), None);
+    let note = check_lock::agent_note(Some(4), None);
     assert!(note.contains("lotar agent check-lock --cores 4 -- <check>"), "{note}");
     assert!(note.contains(", 4 of its cores for this repository's checks"), "{note}");
 }
 
 /// DEV-1137: a merge agent on an agent host takes the host's lock,
-/// through the lotar on the host's PATH, not the Mac's port or binary.
+/// through the lotar on the host's PATH, not this machine's port or binary.
+#[cfg(feature = "machine")]
 #[test]
 fn a_hosted_merge_agents_check_lock_note_names_the_hosts_lock() {
-    let note = check_lock_note(Some(4), Some("dyson"));
-    assert!(note.contains("Merge checks on dyson, the agent host this job runs on, run under dyson's own check lock, not the Mac's (4 of its cores"), "{note}");
+    let note = check_lock::agent_note(Some(4), Some("dyson"));
+    assert!(
+        note.contains("Merge checks on dyson, the agent host this job runs on, run under dyson's own check lock, not this machine's (4 of its cores"),
+        "{note}"
+    );
     assert!(note.contains("`lotar agent check-lock --cores 4 -- <check>`, with the lotar on dyson's PATH"), "{note}");
     assert!(!note.contains("port"), "{note}");
     if let Some(mac_lotar) = current_lotar_binary() {

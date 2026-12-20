@@ -343,7 +343,7 @@ pub fn record_failure(tasks_dir: &Path, provider: &str, ticket_id: &str, message
     let probe = Probe { folder: folder(tasks_dir), ticket: ticket_id.to_string() };
     let until = with_health(provider, |health| fail(health, &config, provider, &probe, message, Timestamp::now()))??;
     Some(format!(
-        "{provider} is held on this Mac until {}: its jobs failed to start or failed fast (agent.provider_health), so jobs with a usage fallback run there meanwhile, the others wait.",
+        "{provider} is held on this machine until {}: its jobs failed to start or failed fast (agent.provider_health), so jobs with a usage fallback run there meanwhile, the others wait.",
         until.to_rfc3339()
     ))
 }
@@ -356,7 +356,7 @@ pub fn record_success(tasks_dir: &Path, provider: &str, ticket_id: &str) -> Opti
         Some(health) if health.hold.as_ref().and_then(|hold| hold.probe.as_ref()) == Some(&probe) => (None, true),
         health => (health, false),
     })?;
-    released.then(|| format!("{provider} works again: this job was its probe, so its hold on this Mac ended."))
+    released.then(|| format!("{provider} works again: this job was its probe, so its hold on this machine ended."))
 }
 
 /// Makes the job of `ticket_id` the probe of `provider`'s hold, when the
@@ -548,7 +548,7 @@ pub fn release(tasks_dir: &Path, ticket_id: &str, taken_by: Option<Timestamp>) {
 
 /// Drop this process's `queue: first` claims for `tasks_dir` whose ticket
 /// no longer waits in its queue (DEV-1247): a pass that doesn't look at the
-/// queue (it is empty, or this Mac's slots are locked) doesn't make them
+/// queue (it is empty, or this machine's slots are locked) doesn't make them
 /// again, and they would hold a slot until [`CLAIM_TTL`].
 pub fn drop_left_claims<'a>(tasks_dir: &Path, waiting: impl IntoIterator<Item = &'a str>) {
     let folder = slot_key(tasks_dir, "");
@@ -586,7 +586,7 @@ pub(crate) fn record_provider(tasks_dir: Option<&Path>, job: &ActiveJob) -> Stri
 /// with `own`: this process's jobs, also before they record themselves. A
 /// job counts once. A job on an agent host counts against that host's
 /// `max_jobs`, not here, and so does one back from its host until it claims
-/// a slot on this Mac (DEV-1101): `own` leaves out this process's host jobs.
+/// a slot on this machine (DEV-1101): `own` leaves out this process's host jobs.
 fn running_jobs(own: &[OwnJob]) -> (HashMap<String, String>, HashSet<String>) {
     let mut jobs: HashMap<String, String> = own.iter().cloned().collect();
     let mut recorded = HashSet::new();

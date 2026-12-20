@@ -2,7 +2,7 @@
 //! branch is pushed over ssh to a clone at the main checkout's absolute path
 //! on the host, and a worktree added there at the Mac worktree's path, with
 //! the Claude settings and the lotar MCP server the thread reads. The MCP
-//! server runs on this Mac: the host's `.mcp.json` starts a bridge to a
+//! server runs on this machine: the host's `.mcp.json` starts a bridge to a
 //! socket that an ssh connection lotar holds for the job forwards here. The
 //! tickets stay on the Mac.
 //!
@@ -35,7 +35,7 @@ const SETTINGS_FILE: &str = ".claude/settings.local.json";
 const MCP_FILE: &str = ".mcp.json";
 
 /// Connects the agent's stdio to the socket the ssh connection forwards to
-/// this Mac's lotar MCP server.
+/// this machine's lotar MCP server.
 const BRIDGE: &str = r"import os, socket, sys, threading
 s = socket.socket(socket.AF_UNIX)
 s.connect(sys.argv[1])
@@ -171,7 +171,7 @@ pub(super) struct Checkout<'a> {
 }
 
 impl Hosted {
-    /// Ready the host for the job: it answers `check` (this Mac's T3 Code,
+    /// Ready the host for the job: it answers `check` (this machine's T3 Code,
     /// or a `claude`/`codex` agent's programs), its clone has the branch,
     /// its worktree a thread's settings. Any failure leaves the job to the
     /// Mac, with why. `cancelled` is asked between the steps, each bounded
@@ -249,7 +249,7 @@ impl Hosted {
     }
 
     /// lotar's MCP server for a headless agent there (DEV-911): the bridge to
-    /// the socket the job's ssh connection forwards to this Mac.
+    /// the socket the job's ssh connection forwards to this machine.
     pub fn lotar_mcp_server(&self) -> Option<harnessmux::McpServer> {
         let socket = self.bridge.as_ref()?.remote.clone();
         Some(harnessmux::McpServer::Stdio { command: "python3".to_string(), args: vec!["-c".to_string(), BRIDGE.to_string(), socket], env: BTreeMap::new() })
@@ -616,7 +616,7 @@ fn git_within(dir: &Path, args: &[&str], limit: Duration, failed: impl FnOnce(st
     }
 }
 
-/// The socket a host's thread reaches this Mac's lotar MCP server through:
+/// The socket a host's thread reaches this machine's lotar MCP server through:
 /// a listener here that starts the server per connection, and the ssh
 /// connection that forwards the host's socket to it.
 struct Bridge {

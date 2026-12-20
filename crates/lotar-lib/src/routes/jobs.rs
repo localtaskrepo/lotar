@@ -336,7 +336,7 @@ fn list_hub_jobs(hub: &hub::Hub, query: &JobQuery) -> HttpResponse {
             queue.disk_hold.clone_from(&snapshot.queue.disk_hold);
         }
         queue.pauses.extend(snapshot.queue.pauses.iter().cloned());
-        // The load supervisor and the check lock are this Mac's: only the server's own folder reads them (DEV-1326).
+        // The load supervisor and the check lock are this machine's: only the server's own folder reads them (DEV-1326).
         if index == 0 {
             queue.load_paused.clone_from(&snapshot.queue.load_paused);
             queue.load_allowance.clone_from(&snapshot.queue.load_allowance);

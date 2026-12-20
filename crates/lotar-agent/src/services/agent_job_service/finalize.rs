@@ -747,7 +747,7 @@ pub(super) fn mark_started(state: &mut AgentJobState, tasks_dir: &std::path::Pat
 }
 
 /// The record of a job in its setup (DEV-598). Also saved as the job takes
-/// its slot on this Mac, so other processes count it from then on (DEV-978).
+/// its slot on this machine, so other processes count it from then on (DEV-978).
 pub(super) fn setup_record(registry: &JobRegistry, job_id: &str, ticket_id: &str) -> Option<crate::services::agent_active_jobs::ActiveJob> {
     registry
         .jobs

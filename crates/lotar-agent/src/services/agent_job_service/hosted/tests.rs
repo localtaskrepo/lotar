@@ -418,7 +418,7 @@ fn a_host_with_another_t3_keeps_the_job_on_the_mac() {
     let fixture = fixture();
     std::fs::write(fixture.root.join("host-version"), "0.1.12\n").expect("version");
     let Err(err) = set_up(&fixture) else { panic!("refused") };
-    assert_eq!(err, "it runs t3 0.1.12, this Mac 0.1.13");
+    assert_eq!(err, "it runs t3 0.1.12, this machine 0.1.13");
     assert!(!fixture.root.join("host/wt").exists(), "nothing is set up there");
 }
 
@@ -508,7 +508,7 @@ fn an_earlier_jobs_worktree_with_work_the_mac_lacks_keeps_the_job_here() {
 }
 
 /// The fixture's host job with lotar's MCP connection: the forward's
-/// socket on this Mac and on the host.
+/// socket on this machine and on the host.
 fn set_up_with_mcp(fixture: &Fixture, job_id: &str) -> (Hosted, PathBuf, PathBuf) {
     // The test runner's temp folder is too deep for a socket's path.
     // SAFETY: nextest runs each test in its own process.
@@ -1249,7 +1249,7 @@ fn a_job_taken_over_after_a_cut_off_waits_for_the_hours_also_when_its_host_is_ba
     assert_eq!(AgentJobService::get_job(job_id).expect("job").status, "failed");
 }
 
-/// DEV-998: at the takeover, a job's worktree on this Mac is gone, so
+/// DEV-998: at the takeover, a job's worktree on this machine is gone, so
 /// its work on dyson can't be attached. Its session doesn't go on here,
 /// and nothing runs it again: the ticket goes back.
 #[test]
@@ -1530,7 +1530,7 @@ fn a_headless_agent_that_asks_brings_everything_back() {
 
     let end = finish_on_host("job-dev931-asks", "DEV-1", hosted, RunEnd::WaitingForAnswer("Which one?".to_string()), "session");
     let RunEnd::WaitingForAnswer(message) = end else { panic!("it waits for the answer") };
-    assert!(message.starts_with("Which one?") && message.contains("its commits, with what it left uncommitted there, are on this Mac"), "{message}");
+    assert!(message.starts_with("Which one?") && message.contains("its commits, with what it left uncommitted there, are on this machine"), "{message}");
     assert!(worktree.join("asked.txt").is_file() && worktree.join("draft.txt").is_file());
     assert!(run_git(&worktree, &["cat-file", "commit", "HEAD"]).contains("gpgsig"), "signed here");
     assert!(!fixture.root.join("host/wt").exists(), "the host's worktree went");

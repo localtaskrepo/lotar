@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StatusFeed, StatusGate, StatusMachine } from '../api/types'
 import AgentHostsCard from '../components/AgentHostsCard.vue'
 
-// DEV-1477: the Agents page's Hosts card, this Mac's gates and each agent host from `/api/status`.
+// DEV-1477: the Agents page's Hosts card, this machine's gates and each agent host from `/api/status`.
 
 const off: StatusGate = { enabled: false, holds: false }
 
@@ -45,7 +45,7 @@ describe('AgentHostsCard', () => {
         vi.useRealTimers()
     })
 
-    it('shows this Mac only, with its jobs and gates switched off, when no agent host is set up', () => {
+    it('shows this machine only, with its jobs and gates switched off, when no agent host is set up', () => {
         const wrapper = mount(AgentHostsCard, {
             props: {
                 feed: feed({ running: [job('job-1', 'DEV-1', 'fix', '2026-12-19T09:48:00Z')] }),
@@ -54,9 +54,9 @@ describe('AgentHostsCard', () => {
             },
         })
         const hosts = wrapper.findAll('[data-testid="agent-host"]')
-        expect(hosts.map((item) => item.attributes('data-host'))).toEqual(['this-mac'])
+        expect(hosts.map((item) => item.attributes('data-host'))).toEqual(['this-machine'])
         expect(text(wrapper.find('[data-testid="agent-hosts-count"]'))).toBe('1')
-        const mac = host(wrapper, 'this-mac')
+        const mac = host(wrapper, 'this-machine')
         expect(mac.classes()).not.toContain('host--warn')
         expect(mac.text()).toContain('✓ Runs jobs')
         expect(text(mac.find('[data-testid="agent-host-job"]'))).toBe('DEV-1')
@@ -89,7 +89,7 @@ describe('AgentHostsCard', () => {
                 loading: false,
             },
         })
-        const mac = host(wrapper, 'this-mac')
+        const mac = host(wrapper, 'this-machine')
         expect(mac.classes()).toContain('host--warn')
         expect(mac.text()).toContain('Holds new jobs')
         expect(text(wrapper.find('[data-testid="agent-hosts-count"]'))).toBe('1 · 1 needs a look')
@@ -157,12 +157,12 @@ describe('AgentHostsCard', () => {
             },
         })
         const names = wrapper.findAll('[data-testid="agent-host"]').map((item) => item.attributes('data-host'))
-        expect(names).toEqual(['this-mac', 'mini', 'nyx', 'studio'])
+        expect(names).toEqual(['this-machine', 'mini', 'nyx', 'studio'])
         expect(text(wrapper.find('[data-testid="agent-hosts-count"]'))).toBe('4 · 1 needs a look')
 
-        // A job on an agent host shows there, not on this Mac.
+        // A job on an agent host shows there, not on this machine.
         expect(
-            host(wrapper, 'this-mac')
+            host(wrapper, 'this-machine')
                 .findAll('[data-testid="agent-host-job"]')
                 .map((item) => item.text()),
         ).toEqual(['DEV-2'])
@@ -171,7 +171,7 @@ describe('AgentHostsCard', () => {
         expect(mini.text()).toContain('Within hours')
         expect(text(mini.find('[data-testid="agent-host-meta"]'))).toBe('Always within hours')
         expect(mini.findAll('[data-testid="agent-host-job"]').map((item) => item.text())).toEqual(['DEV-1'])
-        expect(mini.text()).toContain('Gates are read on this Mac only.')
+        expect(mini.text()).toContain('Gates are read on this machine only.')
 
         const studio = host(wrapper, 'studio')
         expect(studio.classes()).toContain('host--warn')

@@ -328,7 +328,7 @@ impl AgentJobService {
         }
 
         // From the slot check until the job's record is saved, no other
-        // start takes this Mac's slots, in any process (DEV-978). The queue
+        // start takes this machine's slots, in any process (DEV-978). The queue
         // worker holds it already for the entries it took.
         let slots_lock = crate::services::agent_active_jobs::lock_mac_slots();
         // Short of memory or CPU (DEV-623, DEV-978) or of disk (DEV-837):
@@ -1120,10 +1120,10 @@ impl AgentJobService {
     /// checks on GitHub Actions (DEV-1079), so several merges check at once.
     /// A local check in its round still takes the lock inside the job.
     pub fn merge_takes_check_lock(tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
-        merge_agent_takes_check_lock(merge_settings(tasks_dir, ticket_id).as_ref())
+        crate::services::check_gate::gate().gates_merges() && merge_agent_takes_check_lock(merge_settings(tasks_dir, ticket_id).as_ref())
     }
 
-    /// Whether a merge job of the ticket waits for this Mac's check lock
+    /// Whether a merge job of the ticket waits for this machine's check lock
     /// also when its agent runs on an agent host: lotar's own merge runs
     /// its checks here first (DEV-1137, see [`lotar_merge_checks_here`]).
     pub fn merge_checks_here_first(tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
@@ -1140,20 +1140,20 @@ impl AgentJobService {
     pub fn run_in_check_lock(command: &[String], cores: Option<usize>) -> Result<i32, String> {
         let cores = cores.or_else(|| std::env::current_dir().ok().and_then(|dir| repository_check_cores(&dir)));
         // No panic when stderr went with a closed terminal (SIGHUP, DEV-1188).
-        check_lock::run_command(command, cores, |line| {
+        crate::services::check_gate::gate().run_command(command, cores, &|line| {
             let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("{line}\n").as_bytes());
         })
     }
 
     /// Who holds the machine's check lock now, for the Agents page (DEV-1326).
     pub fn check_lock_holder() -> Option<crate::api_types::AgentCheckLock> {
-        check_lock::held().map(|(held_by, next)| crate::api_types::AgentCheckLock { held_by, next })
+        crate::services::check_gate::gate().held().map(|(held_by, next)| crate::api_types::AgentCheckLock { held_by, next })
     }
 
     /// Why a merge job of `tasks_dir` that started now would wait for the
     /// machine's check lock (DEV-1076), `None` when it would take it at
     /// once. Its entry waits in the queue meanwhile, holding no slot. A
-    /// merge job of the tasks folder that runs on this Mac goes first, as
+    /// merge job of the tasks folder that runs on this machine goes first, as
     /// it takes the lock between its rebase and its checks; then the lock's
     /// holder and the runs ahead of it in its line (DEV-1053). `named` asks
     /// the holder its name. `join`: once only the lock holds it, the queue
@@ -1162,15 +1162,17 @@ impl AgentJobService {
     /// its job takes it over (DEV-1192). A merge whose checks run on GitHub Actions doesn't ask:
     /// see [`Self::merge_takes_check_lock`].
     pub fn merge_waits_for_check_lock(tasks_dir: &std::path::Path, ticket_id: &str, named: bool, join: bool) -> Option<String> {
+        if !crate::services::check_gate::gate().gates_merges() {
+            return None;
+        }
         // Before it joins the line: a queued merge's file kept fresh while
         // the running merge rebases and installs would go ahead of that
         // merge's own checks (DEV-1192).
         if let Some(job) = crate::services::agent_active_jobs::list(tasks_dir).into_iter().find(|job| takes_over_as_merge_job(job) && job.host.is_none()) {
             return Some(format!("waiting for the merge job {} of {} to end: one merge at a time takes the machine's check lock", job.job_id, job.ticket_id));
         }
-        let own = check_lock::queued_merge(ticket_id, join);
         let cores = merge_settings(tasks_dir, ticket_id).and_then(|merge| merge.check_cores);
-        check_lock::taken_by(cores, named, own.as_deref()).map(|taken| format!("waiting for the machine's check lock, {taken}"))
+        crate::services::check_gate::gate().waits(ticket_id, cores, named, join)
     }
 }
 

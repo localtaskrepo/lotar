@@ -20,11 +20,11 @@
         class="host"
         :class="{ 'host--warn': machineHolds }"
         data-testid="agent-host"
-        data-host="this-mac"
-        aria-label="This Mac"
+        data-host="this-machine"
+        aria-label="This machine"
       >
         <div class="host__top">
-          <h3 class="host__name">This Mac</h3>
+          <h3 class="host__name">This machine</h3>
           <span v-if="machineHolds" class="pill pill--warn"
             ><IconGlyph name="alert" class="pill__icon" />Holds new jobs</span
           >
@@ -45,7 +45,7 @@
           </li>
         </ul>
         <p v-else class="host__meta">No jobs running.</p>
-        <ul class="gates" aria-label="Gates on this Mac">
+        <ul class="gates" aria-label="Gates on this machine">
           <li
             v-for="gate in gates"
             :key="gate.key"
@@ -121,7 +121,7 @@
           </li>
         </ul>
         <p v-else class="host__meta">No jobs running.</p>
-        <p class="host__meta">Gates are read on this Mac only.</p>
+        <p class="host__meta">Gates are read on this machine only.</p>
       </article>
     </div>
     <p v-else-if="!error" class="hosts__note">Loading…</p>
@@ -137,7 +137,7 @@ import IconGlyph from './IconGlyph.vue'
 import UiButton from './UiButton.vue'
 import UiCard from './UiCard.vue'
 
-// The Agents page's "Hosts" (DEV-1477): `/api/status` `hosts` and `machine`, this Mac's gates against their limits
+// The Agents page's "Hosts" (DEV-1477): `/api/status` `hosts` and `machine`, this machine's gates against their limits
 // and each agent host's reachability, hours and jobs (owner 2026-12-19: "Build it as shown").
 const props = defineProps<{ feed: StatusFeed | null; error: string; loading: boolean }>()
 const emit = defineEmits<{ retry: []; openJob: [id: string] }>()

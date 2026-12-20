@@ -498,7 +498,7 @@ pub(super) fn review_stage_or_profile(stage: &str, agent: Option<&str>) -> bool 
     stage.eq_ignore_ascii_case("review") || stage.eq_ignore_ascii_case("reviewing") || agent.is_some_and(|name| name.to_ascii_lowercase().contains("review"))
 }
 
-/// The registry's running jobs (slot key, provider) on this Mac: not those
+/// The registry's running jobs (slot key, provider) on this machine: not those
 /// it queues or runs on an agent host.
 pub(super) fn own_providers(registry: &JobRegistry) -> Vec<crate::services::provider_gate::OwnJob> {
     registry

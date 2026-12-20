@@ -497,7 +497,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
-    it('shows this Mac and each agent host with its gates, reachability and jobs (DEV-1477)', async () => {
+    it('shows this machine and each agent host with its gates, reachability and jobs (DEV-1477)', async () => {
         const agents = await createFixtureAgents({ fix: {} }, 'lotar-smoke-agents-hosts-');
 
         try {
@@ -511,8 +511,8 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     await withPage(`${server.url}/agents`, async (page) => {
                         const card = page.getByTestId('agent-hosts');
                         const hosts = card.getByTestId('agent-host');
-                        // No agent host set up: this Mac only, with its three gates.
-                        await card.locator('[data-host="this-mac"]').waitFor({ timeout: 15_000 });
+                        // No agent host set up: this machine only, with its three gates.
+                        await card.locator('[data-host="this-machine"]').waitFor({ timeout: 15_000 });
                         expect(await hosts.count()).toBe(1);
                         expect(
                             await card
@@ -573,10 +573,10 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
 
                         await expect.poll(() => hosts.count(), { timeout: 10_000 }).toBe(3);
                         expect(await hosts.evaluateAll((els) => els.map((el) => el.getAttribute('data-host')))).toEqual(
-                            ['this-mac', 'mini', 'studio'],
+                            ['this-machine', 'mini', 'studio'],
                         );
                         expect(await card.getByTestId('agent-hosts-count').textContent()).toBe('3 · 2 need a look');
-                        const mac = card.locator('[data-host="this-mac"]');
+                        const mac = card.locator('[data-host="this-machine"]');
                         expect(await mac.textContent()).toContain('Holds new jobs');
                         expect(
                             await mac.locator('[data-gate="load"] [data-testid="agent-host-gate-value"]').textContent(),

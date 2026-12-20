@@ -2328,7 +2328,7 @@ export interface AgentLoadPaused {
     why: string
 }
 
-/** How many jobs the load supervisor lets this Mac run now (DEV-1233) */
+/** How many jobs the load supervisor lets this machine run now (DEV-1233) */
 export interface AgentLoadAllowance {
     jobs: number
     why: string

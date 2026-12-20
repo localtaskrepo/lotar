@@ -254,7 +254,7 @@ pub struct AgentJob {
     /// `on_permission: ask`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<AgentJobQuestion>,
-    /// The agent host the job runs or ran on (DEV-901); none: this Mac.
+    /// The agent host the job runs or ran on (DEV-901); none: this machine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host: Option<String>,
 }
@@ -645,10 +645,10 @@ pub struct AgentQueueOverview {
     /// The open pauses of the queue, usage holds included, as `lotar agent queue` lists them (DEV-1326).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pauses: Vec<AgentQueuePause>,
-    /// This Mac's running jobs the load supervisor paused (DEV-1241, DEV-1326); the server's own folder only.
+    /// This machine's running jobs the load supervisor paused (DEV-1241, DEV-1326); the server's own folder only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub load_paused: Vec<AgentLoadPaused>,
-    /// How many jobs the load supervisor lets this Mac run now (DEV-1233, DEV-1326); the server's own folder only,
+    /// How many jobs the load supervisor lets this machine run now (DEV-1233, DEV-1326); the server's own folder only,
     /// unset while it doesn't read the load.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub load_allowance: Option<AgentLoadAllowance>,
@@ -693,7 +693,7 @@ pub struct AgentLoadPaused {
 /// The load supervisor's allowance (DEV-1233).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AgentLoadAllowance {
-    /// How many jobs this Mac may run now, `light` profiles' not counted.
+    /// How many jobs this machine may run now, `light` profiles' not counted.
     pub jobs: usize,
     pub why: String,
     /// When it last changed (RFC 3339).

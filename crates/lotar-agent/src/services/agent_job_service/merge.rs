@@ -12,11 +12,12 @@
 //! a temporary `merge/<ticket>` branch, and take no share of the lock
 //! (DEV-1079).
 
-use super::check_lock;
+use super::check_watch::{Limits, Watch};
 use super::{
     JOB_REGISTRY, git_command, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse, should_stop_job, update_job,
 };
 use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
+use crate::services::check_gate::{CheckHold, ForJob};
 use crate::trust::{TrustService, TrustState};
 use crate::types::{CommentReport, ReportCheck, ReportCommit, TaskComment};
 use std::path::{Path, PathBuf};
@@ -310,10 +311,10 @@ struct Merge<'a> {
     checks: Vec<ReportCheck>,
     /// The commits this merge brought to main.
     landed: Vec<ReportCommit>,
-    /// The check lock while a round's checks run.
-    lock: Option<check_lock::CheckLock>,
-    /// The limits of a round's checks, from when it took the lock (DEV-1190).
-    watch: Option<check_lock::Watch>,
+    /// The check gate while a round's checks run.
+    lock: Option<Box<dyn CheckHold>>,
+    /// The limits of a round's checks, from when it took the gate (DEV-1190).
+    watch: Option<Watch>,
 }
 
 impl Merge<'_> {
@@ -424,7 +425,7 @@ impl Merge<'_> {
             }
             let local: Vec<&str> = to_run.iter().copied().filter(|check| !(ran_on_ci && on_ci.contains(check))).collect();
             let held = !local.is_empty() && self.check_lock(&worktree)?;
-            let env: &[(&str, &str)] = if held { &[(check_lock::HELD_ENV, "1")] } else { &[] };
+            let env: &[(&str, &str)] = if held { &[(crate::services::agent_env::CHECK_LOCK_HELD, "1")] } else { &[] };
             for check in checks {
                 if passed_on_head.iter().any(|passed| passed == check) {
                     self.checks.push(ReportCheck {
@@ -520,7 +521,7 @@ impl Merge<'_> {
     /// comment, after the command); a failure hands off with its output's tail.
     fn install(&mut self, command: &str, dir: &Path, place: &str) -> Result<(), Stop> {
         self.progress(&format!("Running the install `{command}` in {}", dir.display()));
-        let mut watch = check_lock::Watch::without_lock(check_lock::Limits::machine());
+        let mut watch = Watch::without_lock(Limits::from_env());
         match run_shell(self.job_id, command, dir, &[], Some(&mut watch))? {
             Ok((true, _)) => {
                 self.done.push(format!("The install `{command}`{place} passed"));
@@ -847,7 +848,12 @@ impl Merge<'_> {
     fn check_lock(&mut self, worktree: &Path) -> Result<bool, Stop> {
         let held = self.take_check_lock(worktree);
         if !matches!(held, Err(Stop::Cancelled)) {
-            self.watch = Some(check_lock::Watch::new(check_lock::Limits::machine(), self.lock.as_ref()));
+            let line = self.lock.as_ref().map(|lock| lock.line());
+            self.watch = Some(if crate::services::check_gate::gate().gates_merges() {
+                Watch::new(Limits::from_env(), line)
+            } else {
+                Watch::without_lock(Limits::from_env())
+            });
         }
         held
     }
@@ -860,23 +866,27 @@ impl Merge<'_> {
             std::process::id(),
             jiff::Timestamp::now().strftime("%H:%M UTC")
         );
-        match check_lock::for_job(self.job_id, self.tasks_dir, self.ticket_id, self.settings.check_cores, &holder, |line| self.progress(line)) {
-            check_lock::ForJob::Held(lock, waited) => {
+        match crate::services::check_gate::gate()
+            .for_job(self.job_id, self.tasks_dir, self.ticket_id, self.settings.check_cores, &holder, &|line| self.progress(line))
+        {
+            ForJob::Held(lock, waited) => {
                 if let Some((held_by, waited)) = waited {
                     self.done.push(format!("Waited {} for the machine's check lock, held by {held_by}", crate::services::text::duration_text(waited)));
                 }
                 self.lock = Some(lock);
                 Ok(true)
             }
-            check_lock::ForJob::HeldAbove => Ok(true),
-            check_lock::ForJob::Unavailable(why) => {
+            ForJob::HeldAbove => Ok(true),
+            ForJob::Unavailable(why) => {
                 let note = format!("Ran the checks without the machine's check lock: {why}");
                 self.progress(&note);
                 self.done.push(note);
                 Ok(false)
             }
-            check_lock::ForJob::Cancelled => Err(Stop::Cancelled),
-            check_lock::ForJob::TimedOut(why) => Err(hand_off(why)),
+            ForJob::Cancelled => Err(Stop::Cancelled),
+            ForJob::TimedOut(why) => Err(hand_off(why)),
+            #[cfg(any(test, not(feature = "machine")))]
+            ForJob::Open => Ok(false),
         }
     }
 
@@ -978,7 +988,7 @@ impl Merge<'_> {
         let root = self.repo_root.clone();
         for key in keys.iter().map(|key| key.trim()).filter(|key| !key.is_empty()) {
             self.progress(&format!("Running the finding check `{command}` for `[{key}]`"));
-            let mut watch = check_lock::Watch::without_lock(check_lock::Limits::machine());
+            let mut watch = Watch::without_lock(Limits::from_env());
             let ran = run_process_status(Some(self.job_id), shell_command(command, &root, &[("LOTAR_FINDING", key)]), None, Some(&mut watch))?;
             let listed = format!("[{key}]");
             // A health check exits 0 or 1 (findings left) and prints its
@@ -1235,13 +1245,7 @@ fn named_paths(text: &str) -> Vec<PathBuf> {
 /// Run `command` through the shell in `dir`, without LoTaR's own
 /// environment: a check that runs lotar must not change this workspace.
 /// `watch` ends it past the check lock's limits.
-fn run_shell(
-    job_id: &str,
-    command: &str,
-    dir: &Path,
-    env: &[(&str, &str)],
-    watch: Option<&mut check_lock::Watch>,
-) -> Result<Result<(bool, String), String>, Stop> {
+fn run_shell(job_id: &str, command: &str, dir: &Path, env: &[(&str, &str)], watch: Option<&mut Watch>) -> Result<Result<(bool, String), String>, Stop> {
     run_process(Some(job_id), shell_command(command, dir, env), None, watch)
 }
 
@@ -1263,12 +1267,7 @@ fn shell_command(command: &str, dir: &Path, env: &[(&str, &str)]) -> Command {
 /// Run `cmd` until it exits, `job_id` (when given) is cancelled, `limit`
 /// passes or `watch` ends it (DEV-1161): `Ok((success, output))` with its
 /// stdout and stderr's tail, or why it couldn't start or finish.
-fn run_process(
-    job_id: Option<&str>,
-    cmd: Command,
-    limit: Option<Duration>,
-    watch: Option<&mut check_lock::Watch>,
-) -> Result<Result<(bool, String), String>, Stop> {
+fn run_process(job_id: Option<&str>, cmd: Command, limit: Option<Duration>, watch: Option<&mut Watch>) -> Result<Result<(bool, String), String>, Stop> {
     Ok(run_process_status(job_id, cmd, limit, watch)?.map(|(status, output)| (status.success(), output)))
 }
 
@@ -1277,7 +1276,7 @@ fn run_process_status(
     job_id: Option<&str>,
     cmd: Command,
     limit: Option<Duration>,
-    mut watch: Option<&mut check_lock::Watch>,
+    mut watch: Option<&mut Watch>,
 ) -> Result<Result<(std::process::ExitStatus, String), String>, Stop> {
     use crate::services::process_runner::{Ended, ProcessRunner};
     let running = match ProcessRunner::new(cmd)
@@ -1358,7 +1357,7 @@ mod tests {
     fn a_merge_check_past_the_lock_limit_is_ended_with_its_processes() {
         let dir = tempfile::tempdir().expect("dir");
         let pid = dir.path().join("pid");
-        let mut watch = check_lock::Watch::new(check_lock::Limits::new(Some(Duration::from_secs(1)), None, Duration::from_millis(50)), None);
+        let mut watch = Watch::new(Limits::new(Some(Duration::from_secs(1)), None, Duration::from_millis(50)), None);
         let started = std::time::Instant::now();
         let ran = run_shell("DEV-1161-test", &format!("sleep 60 & echo $! > '{}'; wait", pid.display()), dir.path(), &[], Some(&mut watch));
         let why = match ran {
@@ -1380,7 +1379,7 @@ mod tests {
     fn a_merge_check_that_ignores_sigterm_is_killed_with_its_processes() {
         let dir = tempfile::tempdir().expect("dir");
         let pid = dir.path().join("pid");
-        let mut watch = check_lock::Watch::new(check_lock::Limits::new(Some(Duration::from_secs(1)), None, Duration::from_millis(50)), None);
+        let mut watch = Watch::new(Limits::new(Some(Duration::from_secs(1)), None, Duration::from_millis(50)), None);
         let started = std::time::Instant::now();
         let script = format!("trap '' TERM; sleep 60 & echo $! > '{}'; wait", pid.display());
         let ran = run_shell("DEV-1187-test", &script, dir.path(), &[], Some(&mut watch));
@@ -1410,7 +1409,7 @@ mod tests {
     #[cfg(unix)]
     fn the_checks_of_a_round_share_one_max() {
         let dir = tempfile::tempdir().expect("dir");
-        let mut watch = check_lock::Watch::new(check_lock::Limits::new(Some(Duration::from_secs(2)), None, Duration::from_millis(50)), None);
+        let mut watch = Watch::new(Limits::new(Some(Duration::from_secs(2)), None, Duration::from_millis(50)), None);
         let first = run_shell("DEV-1190-test", "sleep 1.5", dir.path(), &[], Some(&mut watch));
         assert!(matches!(first, Ok(Ok((true, _)))), "the first check passed within MAX");
         let started = std::time::Instant::now();
@@ -1424,7 +1423,7 @@ mod tests {
     #[cfg(unix)]
     fn each_check_of_a_round_has_its_own_stall_time() {
         let dir = tempfile::tempdir().expect("dir");
-        let mut watch = check_lock::Watch::new(check_lock::Limits::new(None, Some(Duration::from_secs(2)), Duration::from_millis(50)), None);
+        let mut watch = Watch::new(Limits::new(None, Some(Duration::from_secs(2)), Duration::from_millis(50)), None);
         for _ in 0..2 {
             let ran = run_shell("DEV-1190-test", "sleep 1.2", dir.path(), &[], Some(&mut watch));
             assert!(matches!(ran, Ok(Ok((true, _)))), "{ran:?}");
@@ -1437,7 +1436,7 @@ mod tests {
     #[cfg(unix)]
     fn a_step_without_the_lock_is_ended_at_max() {
         let dir = tempfile::tempdir().expect("dir");
-        let mut watch = check_lock::Watch::without_lock(check_lock::Limits::new(Some(Duration::from_secs(1)), None, Duration::from_millis(50)));
+        let mut watch = Watch::without_lock(Limits::new(Some(Duration::from_secs(1)), None, Duration::from_millis(50)));
         let ran = run_shell("DEV-1190-test", "sleep 60", dir.path(), &[], Some(&mut watch));
         let Ok(Err(why)) = ran else { panic!("the step was not ended: {ran:?}") };
         assert_eq!(why, "it was ended after 1 s: it ran past LOTAR_CHECK_LOCK_MAX (1 s)");

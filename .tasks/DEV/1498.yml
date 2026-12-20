@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-20T06:41:48.503734+00:00
-modified: 2026-12-20T11:51:31.460269+00:00
+modified: 2026-12-20T12:14:40.626784+00:00
 relationships:
   depends_on:
   - DEV-1212
@@ -17,6 +17,7 @@ relationships:
   - DEV-1174
   - DEV-1499
   - DEV-1505
+  - DEV-1491
   parent: DEV-1489
 comments:
 - date: 2026-12-20T10:20:11.788063+00:00
@@ -128,6 +129,68 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619994081'
     next: The merge agent takes over in a new session
+- date: 2026-12-20T12:02:54.023349+00:00
+  author: automation
+  text: The merge agent's job job-20261220T113604.331Z-11 failed (lotar agent logs job-20261220T113604.331Z-11); the fix agent retries it on branch agent/DEV-1498.
+- date: 2026-12-20T12:07:38.576288+00:00
+  author: claude
+  text: |-
+    Rebased onto main again; the only conflict was the Hosts paragraph in `docs/help/agent.md`.
+
+    - main gained `696ded616` (DEV-1491), which rewrote the same Hosts line in `docs/help/agent.md`
+    - Kept DEV-1491's text ("its last check held, or the reading now would hold the next job") with this ticket's "this machine" wording
+    - `grep -rn 'this Mac' crates view smoke docs/help`: only a test doc comment left
+    - New head `5a2c5199f` (was `21035c12b`); no code conflict, `memory_gate.rs`/`disk_gate.rs` changes from DEV-1491 build in default and `--no-default-features`
+  report:
+    commits:
+    - hash: 5a2c5199f
+      what: DEV-1498 rebased onto main 696ded616
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 783 passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 94 passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge agent: rebase-free fast-forward after the CI checks'
+  job: job-20261220T120256.250Z-13
+- date: 2026-12-20T12:08:22.477881+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261220T120800.905Z-14
+- date: 2026-12-20T12:14:29.137559+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Reviewed `5a2c5199f`, one commit on main `696ded616`. The last review passed `6f2aeae44`. The merge agent's job then failed with an API connection error ("SSL certificate hostname mismatch"), not because of the code.
+
+    - **Delta since the passed review** (`git range-diff c7cb4e76f..6f2aeae44 main..HEAD`): only rebase changes.
+      - The queue tests now use DEV-1499's `&[LaunchHold]` in `entries_wait_for`.
+      - `docs/help/agent.md` Hosts: DEV-1491's new text, reworded to "this machine".
+      - `profile.rs`: only the context changed. `review_stage_or_profile` matches main.
+      - CheckGate, `check_watch.rs`, merge and API code: unchanged.
+    - **Wording**: `grep -rn '"[^"]*this Mac' crates` finds nothing. The old `this-mac` test id is gone from `view` and `smoke`.
+    - **Scope**: unchanged. Compiling out the other machine modules and the host-notes template stay in DEV-1512.
+    - **UI**: the Hosts card code is unchanged since the last review. I took my own after shots of `/agents` from a scratch workspace: light and dark at 1920, 1440 and 390 px. The card shows "This machine" with "Runs jobs" and its gates. No layout problems.
+
+    Reran:
+    - `cargo clippy -p lotar-agent --all-targets -- -D warnings`: passed with default features, with `--no-default-features`, and with `--no-default-features --features machine`. `-p lotar-lib`: passed.
+    - `cargo nextest run -p lotar-agent`: 783 passed. With `--no-default-features`: 692 passed.
+    - `npm run lint`: passed.
+    - `npm run test:changed`: 94 passed.
+    - `worktree.ts create`: passed.
+
+    No new findings, no tickets filed.
+  job: job-20261220T120829.828Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79b30213e5dfb56d2f4a0b5cb20b29bf08d994be898148cc69f27675195f49f6
 - attachment: agents-after-dark-1440.240a35661c3e7db7d7a60276692f3256.webp
@@ -145,6 +208,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca3f7a76977c9cdfd44877c7988393a75363a5046d7ba99a4d5b6d5029d50d69
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aede2d4aae8fa90968cd89e7d47012c46ff36d664faddfa436c3cf6f5c1d96e4b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2144e940d554b3f144b7dbe0ece1b485df2137ccc39110a4186b6bcdf00f0d58
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A046b50111e2ab6d5f91de1409a1a6b0be4c02476e5fa1dc9c36a0b0410816fb2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08f7739ba22b2f05f76fdcf52f84cb469706fb6f7d1e3c36245b0e9a48c0dc7b
 description: |-
   The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1212 so each step stays reviewable. Runs after DEV-1212 and step 10 (DEV-1213, which touches the same host and runner files), before step 11 (DEV-1214).
 
@@ -163,6 +228,7 @@ tags:
 - agent
 - spare
 - ui
+- merge-retried
 history:
 - at: 2026-12-20T06:45:43.390723+00:00
   actor: claude
@@ -322,4 +388,67 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2144e940d554b3f144b7dbe0ece1b485df2137ccc39110a4186b6bcdf00f0d58
+- at: 2026-12-20T12:02:53.281073+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, spare, ui
+    new: backend, agent, spare, ui, merge-retried
+- at: 2026-12-20T12:03:25.651539+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-20T12:03:30.420998+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A046b50111e2ab6d5f91de1409a1a6b0be4c02476e5fa1dc9c36a0b0410816fb2
+- at: 2026-12-20T12:07:38.725443+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1491"]}'
+- at: 2026-12-20T12:07:56.373276+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-20T12:08:25.051906+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-20T12:08:49.933922+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08f7739ba22b2f05f76fdcf52f84cb469706fb6f7d1e3c36245b0e9a48c0dc7b
+- at: 2026-12-20T12:14:29.510750+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, ui, merge-retried
+    new: backend, agent, spare, ui, merge-retried, review-passed
+- at: 2026-12-20T12:14:40.626784+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, ui, merge-retried, review-passed
+    new: backend, agent, spare, ui, merge-retried
 fix_provider: claude

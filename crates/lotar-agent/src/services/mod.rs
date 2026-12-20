@@ -16,6 +16,7 @@ pub mod automation_matching;
 pub mod automation_service;
 pub mod automation_validation;
 pub mod budget_planner;
+pub mod check_gate;
 pub mod claude_settings;
 pub mod disk_gate;
 pub mod instance;

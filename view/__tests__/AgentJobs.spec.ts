@@ -2226,7 +2226,7 @@ describe('AgentJobs runaway work (DEV-1478)', () => {
         }
     })
 
-    // DEV-1485: the 15 s queue poll rereads the status feed, so This Mac's gates stay current on an idle page.
+    // DEV-1485: the 15 s queue poll rereads the status feed, so this machine's gates stay current on an idle page.
     it("rereads the Hosts card's gates with the queue poll while the page is visible", async () => {
         const load = (value: number) => ({
             ...statusFeed(),

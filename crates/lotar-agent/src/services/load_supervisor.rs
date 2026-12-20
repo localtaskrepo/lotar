@@ -1,4 +1,4 @@
-//! The load supervisor (DEV-1233): how many jobs this Mac runs follows its
+//! The load supervisor (DEV-1233): how many jobs this machine runs follows its
 //! load, the way TCP adapts its send rate. Each minute it reads the 1-minute
 //! load average, the CPU use over the last minute and the memory gate: while
 //! they are fine it allows one job more than run now, else half of them, at
@@ -34,7 +34,7 @@ const STEP_SECS: i64 = 60;
 /// How long the load stays over the limit before running jobs pause.
 const PAUSE_AFTER_SECS: i64 = 5 * 60;
 
-/// How many jobs this Mac may run now, and why.
+/// How many jobs this machine may run now, and why.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Allowance {
     pub jobs: usize,
@@ -57,7 +57,7 @@ pub struct Paused {
     pub why: String,
 }
 
-/// A job that runs on this Mac, as the supervisor sees it.
+/// A job that runs on this machine, as the supervisor sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Running {
     pub job_id: String,
@@ -75,7 +75,7 @@ pub fn counted(running: usize, jobs: &[Running]) -> usize {
     running.saturating_sub(jobs.iter().filter(|job| job.light).count())
 }
 
-/// The allowance for this Mac with `running` jobs of every tasks folder, of
+/// The allowance for this machine with `running` jobs of every tasks folder, of
 /// which `jobs` have records; `light` ones don't count; `None` while `tasks_dir`'s memory gate or its
 /// load reading is off, or the load can't be read: then only the ceilings
 /// count, and no job stays paused. Reads the load once a minute.

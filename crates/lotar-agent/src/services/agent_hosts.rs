@@ -511,7 +511,7 @@ pub(crate) fn host_clock(host: &AgentHostConfig, at: Timestamp) -> String {
     clock(at, &host.time_zone().unwrap_or(TimeZone::UTC))
 }
 
-/// The `t3` CLI on this Mac, to compare versions and list environments.
+/// The `t3` CLI on this machine, to compare versions and list environments.
 #[derive(Debug, Clone)]
 pub(crate) struct LocalT3 {
     pub program: PathBuf,
@@ -543,7 +543,7 @@ impl LocalT3 {
 /// What a job needs of the host besides ssh.
 #[derive(Debug, Clone)]
 pub(crate) enum Check {
-    /// A T3 Code thread: the host's `t3 --version` is this Mac's and its
+    /// A T3 Code thread: the host's `t3 --version` is this machine's and its
     /// environment is reachable. Only the `t3` runner asks for it.
     #[cfg_attr(all(not(feature = "t3"), not(test)), expect(dead_code, reason = "only the t3 runner checks a host for a thread"))]
     T3(LocalT3),
@@ -580,8 +580,8 @@ pub(crate) fn probe_programs(host: &AgentHostConfig, programs: &[String]) -> Pro
     }
 }
 
-/// Ask the host: ssh gets through, its `t3 --version` is this Mac's, and
-/// this Mac's T3 Code reaches its environment.
+/// Ask the host: ssh gets through, its `t3 --version` is this machine's, and
+/// this machine's T3 Code reaches its environment.
 pub(crate) fn probe(host: &AgentHostConfig, local: &LocalT3) -> Probe {
     let ssh = Ssh::new(&host.ssh);
     let remote = match ssh.run("t3 --version") {
@@ -594,7 +594,7 @@ pub(crate) fn probe(host: &AgentHostConfig, local: &LocalT3) -> Probe {
         Err(err) => return Probe::Refused(err),
     };
     if remote != here {
-        return Probe::Refused(format!("it runs t3 {remote}, this Mac {here}"));
+        return Probe::Refused(format!("it runs t3 {remote}, this machine {here}"));
     }
     match local.run(&["environment", "list", "--json"]) {
         Ok(listed) => environment_status(&listed, &host.t3_environment).map_or(Probe::Ready, Probe::Refused),
@@ -1027,8 +1027,8 @@ mod tests {
         let now = at("2026-11-26T12:00");
         let short = SignedDuration::from_mins(10);
         assert_eq!(decide("dyson", &host(None), 0, &Probe::Unknown, now, short), Err("dyson: asking whether it answers".to_string()));
-        let refused = Probe::Refused("it runs t3 0.1.12, this Mac 0.1.13".to_string());
-        assert_eq!(decide("dyson", &host(None), 0, &refused, now, short), Err("dyson: it runs t3 0.1.12, this Mac 0.1.13".to_string()));
+        let refused = Probe::Refused("it runs t3 0.1.12, this machine 0.1.13".to_string());
+        assert_eq!(decide("dyson", &host(None), 0, &refused, now, short), Err("dyson: it runs t3 0.1.12, this machine 0.1.13".to_string()));
     }
 
     #[test]
@@ -1187,7 +1187,7 @@ mod tests {
         let local = fake_ssh(dir.path(), Some("0.1.13"));
         assert_eq!(probe(&host(None), &local), Probe::Ready);
         let local = fake_ssh(dir.path(), Some("0.1.12"));
-        assert_eq!(probe(&host(None), &local), Probe::Refused("it runs t3 0.1.12, this Mac 0.1.13".to_string()));
+        assert_eq!(probe(&host(None), &local), Probe::Refused("it runs t3 0.1.12, this machine 0.1.13".to_string()));
         let local = fake_ssh(dir.path(), None);
         assert_eq!(probe(&host(None), &local), Probe::Down("dyson doesn't answer over ssh: connect: down".to_string()));
     }

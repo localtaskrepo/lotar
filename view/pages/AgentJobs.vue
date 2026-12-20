@@ -1473,7 +1473,7 @@ onMounted(async () => {
   clock = setInterval(() => {
     if (activeJobs.value.length) now.value = Date.now()
   }, 1000)
-  // The poll also rereads the status feed, so This Mac's load, memory and disk stay current on an idle page (DEV-1485).
+  // The poll also rereads the status feed, so This machine's load, memory and disk stay current on an idle page (DEV-1485).
   queuePoll = setInterval(() => {
     if (document.visibilityState !== 'visible') return
     if (movingKey.value === null) void refreshActive()
