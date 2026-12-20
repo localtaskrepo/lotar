@@ -1,17 +1,17 @@
 title: Stray doc comment in check_lock.rs documents free_test_port as a duration
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T03:48:19.868587+00:00
-modified: 2026-12-20T11:36:35.120122+00:00
+modified: 2026-12-20T11:42:47.572302+00:00
 effort: 1.28pt
 relationships:
   depends_on:
   - DEV-1193
   related:
   - DEV-1193
+  - DEV-1410
 comments:
 - date: 2026-12-20T11:17:38.119394+00:00
   author: claude
@@ -95,10 +95,22 @@ comments:
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50618819518 on 5c715173e; clean rebase
   job: job-20261220T111936.995Z-389
+- date: 2026-12-20T11:42:40.438684+00:00
+  author: automation
+  text: DEV-1493 is on main (`@localtaskrepo/lotar` at `11700d642`, `step lotar` at `4a5a7b102`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 11700d642c385c14c48204c42cf3bb6b718855d2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98246f8b20480843f873bab1dde03dac5660f6865a8c0cbc8033fd4666387fb0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5c1ca3f589fe3039ccc875a3725bf5ec298f4e05a8b47df1e01af4d9ede38c6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7bc752ffdb78aca723178cf26a82010ffc113ed37a850da13db369433535480f
+releases:
+- 21
 description: |-
   DEV-1193 removed `check_lock::duration_text` but left its doc line (``/// `3 min` or `40 s`.``) at `crates/lotar-agent/src/services/agent_job_service/check_lock.rs:978`; it now attaches to `free_test_port`.
 
@@ -113,7 +125,6 @@ tags:
 - agent
 - spare
 - small-diff
-- live-pending
 history:
 - at: 2026-12-20T03:48:20.253547+00:00
   actor: claude
@@ -211,4 +222,37 @@ history:
   - field: tags
     old: backend, agent, spare, small-diff
     new: backend, agent, spare, small-diff, live-pending
+- at: 2026-12-20T11:42:39.720296+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T11:42:40.590507+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T11:42:41.175830+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, small-diff, live-pending
+    new: backend, agent, spare, small-diff, live-closing
+- at: 2026-12-20T11:42:42.324329+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T11:42:47.240445+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T11:42:47.572302+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, small-diff, live-closing
+    new: backend, agent, spare, small-diff
 fix_provider: claude

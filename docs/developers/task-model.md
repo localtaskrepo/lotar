@@ -1,6 +1,6 @@
 # Task Model
 
-Canonical fields, enums, and invariants for tasks returned by REST, MCP, and CLI renderers. Sources of truth live in `crates/lotar-core/src/api_types.rs` (DTO definitions), `crates/lotar-core/src/types.rs` (strongly-typed enums/records), and the [OpenAPI spec](../openapi.json).
+Canonical fields, enums, and invariants for tasks returned by REST, MCP, and CLI renderers. Sources of truth live in `crates/lotar-core/src/api_types.rs` (DTO definitions, one file per domain under `api_types/`, re-exported from `api_types`), `crates/lotar-core/src/types.rs` (strongly-typed enums/records), and the [OpenAPI spec](../openapi.json).
 
 ## Identity and IDs
 
@@ -121,7 +121,7 @@ metadata bytes and timestamps. General task-list sorting is unchanged.
 - `TaskCreate` accepts `title`, optional `project`, and optional metadata for `priority`, `task_type`, `reporter`, `assignee`, `due_date`, `effort`, `description`, `tags`, `relationships`, `custom_fields`, `sprints`, `status`, `acceptance_criteria` and `releases`. Missing properties are defaulted downstream.
 - `TaskUpdate` treats every field as optional and only patches values that are present in the JSON body. Passing `tags` replaces the entire list; omitting it leaves tags untouched.
 - Task creation/update does not set collection order. `TaskOrderRequest` supplies `task`, optional `sprint` (omitted/null means backlog), exactly one of `before`/`after`, and optional `allow_closed`. The response includes the full current `tasks` order and `changed`; caller-visible page subsets are never an authoritative replacement list.
-- Both structs live in `crates/lotar-core/src/api_types.rs` and share the same schema in `docs/openapi.json`.
+- Both structs live in `crates/lotar-core/src/api_types/task.rs` and share the same schema in `docs/openapi.json`.
 
 ## Invariants & best practices
 

@@ -1,11 +1,10 @@
 title: 'Refactor 8b: config set, validate and clear driven by one field table instead of three hand-written matches'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T09:01:03.748367+00:00
-modified: 2026-12-20T11:25:09.664444+00:00
+modified: 2026-12-20T11:42:36.014493+00:00
 relationships:
   depends_on:
   - DEV-1211
@@ -15,6 +14,7 @@ relationships:
   - DEV-1218
   related:
   - DEV-1211
+  - DEV-1410
   parent: DEV-1489
 comments:
 - date: 2026-12-20T10:13:04.718013+00:00
@@ -91,10 +91,53 @@ comments:
     - Reran these and all passed: `cargo nextest run -p lotar-core` (239), `cargo nextest run --workspace -E 'test(/config/)'` (411), `npm run lint`. The worktree is clean afterwards and the scratch worktree is removed.
     - `worktree.ts create` ran with no errors. No UI change, so no screenshots were needed. No minor findings filed.
   job: job-20261220T111843.252Z-5
+- date: 2026-12-20T11:38:51.743762+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1509` is in `main`.
+
+    - Rebased `agent/DEV-1509` onto `main` (`60fe844795b7`): `e8c4aa086f33`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `e8c4aa086f33`: https://github.com/localtaskrepo/lotar/actions/runs/50619034933
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1509` onto `main` (`11700d642c38`): `63173cc84e9e`
+    - The CI run passed on `e8c4aa086f33`, and the rebase onto `main` was clean: `63173cc84e9e` landed without a new run
+    - Fast-forwarded `main` to `63173cc84e9e`
+    - Amended the pending `.tasks` changes into the merged commit: `ba1c41c3f555`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: ee5d008f2
+      what: 'DEV-1511 Refactor 8d: web UI config form sections own their populate, validate and build instead of three long switches'
+    - hash: 11700d642
+      what: DEV-1493 Stray doc comment in check_lock.rs documents free_test_port as a duration
+    - hash: ba1c41c3f
+      what: 'DEV-1509 Refactor 8b: config set, validate and clear driven by one field table instead of three hand-written matches'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619034933, on `e8c4aa086f33` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619034933, on `e8c4aa086f33` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619034933, on `e8c4aa086f33` before a clean rebase'
+- date: 2026-12-20T11:42:28.092297+00:00
+  author: automation
+  text: DEV-1509 is on main (`@localtaskrepo/lotar` at `ba1c41c3f`, `step lotar` at `ba1c41c3f`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: ba1c41c3f5553c669edff6b9c631f72ed615e01d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96009a0acf925d589b4f819bc7db7fea7af5eac859784c65f00dc5e525c8c7dc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa17e23129515bd6967592af583809da0f7ad8823290f170d1b3eebc93c4f7e95
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79e2c5332b79d66cc69e7998bc887955669fb670e55bb6d95ab048703ef49b5f
+releases:
+- 21
 description: |-
   The rest of step 8 (DEV-1211) of the refactor plan in `docs/research/architecture-review.md`. DEV-1211 put the three layer merges in `crates/lotar-core/src/config/resolution.rs` on one rule table (`take_fields!`, `merge_global_layer!`) with a golden test over every field (`config/merge_golden_tests.rs`). The `config set` path still spells each field out.
 
@@ -189,5 +232,44 @@ history:
     new: '@merge'
   - field: tags
     old: backend, spare, review-passed
+    new: backend, spare
+- at: 2026-12-20T11:38:55.079907+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
+- at: 2026-12-20T11:42:27.310354+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-20T11:42:28.244394+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-20T11:42:28.848285+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-20T11:42:30.247810+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-20T11:42:35.736186+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-20T11:42:36.014493+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
     new: backend, spare
 fix_provider: claude

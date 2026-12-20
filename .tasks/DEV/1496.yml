@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-20T05:44:18.067382+00:00
-modified: 2026-12-20T11:26:09.407535+00:00
+modified: 2026-12-20T11:42:37.883566+00:00
 relationships:
   depends_on:
   - DEV-1210
@@ -67,9 +67,46 @@ comments:
     - Reran: `npm run lint` passed; `cargo nextest run -p lotar-core api_types` 15 passed; `cargo nextest run -p lotar-lib mcp` 168 passed (incl. `dev64_mcp_schema_contract_test`); `cargo nextest run -p lotar-lib relationship` 43 passed. `worktree.ts create` ran clean.
     - No findings; no tickets filed.
   job: job-20261220T112407.580Z-392
+- date: 2026-12-20T11:42:36.693671+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1509.yml
+    ```.
+
+    - Rebase onto `main` changed nothing (`6699e25fcf9f`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `6699e25fcf9f`: https://github.com/localtaskrepo/lotar/actions/runs/50619285658
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1496` onto `main` (`ba1c41c3f555`): `336bc5e59a9c`
+    - The CI run passed on `6699e25fcf9f`, and the rebase onto `main` was clean: `336bc5e59a9c` landed without a new run
+    - Fast-forwarded `main` to `336bc5e59a9c`
+    - Amended the pending `.tasks` changes into the merged commit: `4a5a7b102046`
+  report:
+    commits:
+    - hash: ee5d008f2
+      what: 'DEV-1511 Refactor 8d: web UI config form sections own their populate, validate and build instead of three long switches'
+    - hash: 11700d642
+      what: DEV-1493 Stray doc comment in check_lock.rs documents free_test_port as a duration
+    - hash: ba1c41c3f
+      what: 'DEV-1509 Refactor 8b: config set, validate and clear driven by one field table instead of three hand-written matches'
+    - hash: 336bc5e59
+      what: 'DEV-1496 Refactor 13b: split crates/lotar-core/src/api_types.rs per domain after step 7'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619285658, on `6699e25fcf9f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619285658, on `6699e25fcf9f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50619285658, on `6699e25fcf9f` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44be455fd548738315d6bb5e0c9ed077618eb9d7b16482f58108c36a0416188f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16d987623744c806a75f81e65b9f127620b445672f049569bdad8edec1652045
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A001f3e001e40e733b2aef072bef486da86442e9ce5244b34c5b3b0ec8d906989
 description: |-
   The `api_types.rs` bullet of DEV-1216 (step 13 of the refactor plan in `docs/research/architecture-review.md`, DEV-1174), split off so the other module splits could land: it waits for step 7 (DEV-1210), which moves the agent REST types out of lotar-core.
 
@@ -173,4 +210,9 @@ history:
   - field: tags
     old: backend, spare, review-passed
     new: backend, spare
+- at: 2026-12-20T11:42:37.883566+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A001f3e001e40e733b2aef072bef486da86442e9ce5244b34c5b3b0ec8d906989
 fix_provider: claude

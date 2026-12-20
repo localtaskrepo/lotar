@@ -1,6 +1,7 @@
 //! Relationship tool schemas.
 
 use super::*;
+use crate::api_types::{RelationshipField, RelationshipKind};
 
 pub(super) fn make_relationship_graph_tool() -> Value {
     json!({
@@ -13,7 +14,7 @@ pub(super) fn make_relationship_graph_tool() -> Value {
                 "task_id": {"type": ["string", "null"]},
                 "depth": {"type": ["integer", "null"], "minimum": 0, "maximum": 8},
                 "max_nodes": {"type": ["integer", "null"], "minimum": 1, "maximum": 500},
-                "relationship_kinds": {"type": ["array", "null"], "items": {"type": "string", "enum": ["dependency", "hierarchy", "related", "fixes", "duplicate"]}},
+                "relationship_kinds": {"type": ["array", "null"], "items": {"type": "string", "enum": RelationshipKind::ALL.map(RelationshipKind::name)}},
                 "include_isolated": {"type": ["boolean", "null"]},
                 "filters": {"type": "object", "additionalProperties": {"type": "string"}}
             },
@@ -43,9 +44,9 @@ pub(super) fn make_relationship_mutate_tool() -> Value {
             "properties": {
                 "source": {"type": "string"},
                 "target": {"type": "string"},
-                "kind": {"type": "string", "enum": ["depends_on", "blocks", "related", "parent", "children", "fixes", "duplicate_of"]},
+                "kind": {"type": "string", "enum": RelationshipField::ALL.map(RelationshipField::name)},
                 "operation": {"type": "string", "enum": ["add", "remove", "change_kind"]},
-                "from_kind": {"type": ["string", "null"], "enum": ["depends_on", "blocks", "related", "parent", "children", "fixes", "duplicate_of", null]},
+                "from_kind": {"type": ["string", "null"], "enum": RelationshipField::ALL.map(|field| Some(field.name())).into_iter().chain([None]).collect::<Vec<_>>()},
                 "expected_current": {"type": ["string", "null"]}
             },
             "required": ["source", "target", "kind", "operation"],
