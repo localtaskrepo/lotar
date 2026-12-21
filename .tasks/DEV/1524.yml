@@ -1,12 +1,14 @@
 title: 'Budget planner plans on a stale Claude reading: T3 Code jobs report no windows'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-21T08:57:16.425685+00:00
-modified: 2026-12-21T09:32:22.202593+00:00
+modified: 2026-12-21T09:37:44.718055+00:00
 effort: 2.19pt
+relationships:
+  related:
+  - DEV-1523
 comments:
 - date: 2026-12-21T09:14:25.439108+00:00
   author: claude
@@ -92,9 +94,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50768319823'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-21T09:37:37.221781+00:00
+  author: automation
+  text: DEV-1524 is on main (`@localtaskrepo/lotar` at `5cba28b34`, `step lotar` at `711cfa941`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 5cba28b34a3779795f85e0053675fa1328f43552
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01de5e80bc3970ec8fbc61e573484f0ee6912e086ab37ad4c50a1fdf15cba120
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A268b6e21541afa58b88cd8fd39ff7266ba5115a62a0d103a2997e0d95f105804
+releases:
+- 34
 description: |-
   Found (STD-1175 live check, 2026-12-21 08:55Z, lotar 0.17.0-next.8): `lotar agent plan --format json` with agent.planner.claude reads used 40% from a reading of 2026-12-19T20:46Z (job-20261219T203217.789Z-5); T3 Code's provider logs, which standards' scripts/planner.ts reads, say 59%. budget_planner.rs takes any reading whose reset is still ahead, however old, so the rate is 1.77%/h instead of 1.16%/h and pace is null. Most Claude jobs here run on the t3 runner, which reports no windows (docs/help/usage.md), and the Claude runner reports the used share only once Claude warns.
 
@@ -103,7 +117,6 @@ description: |-
   Done: lotar reads Claude's windows from T3 Code's provider logs (~/.t3/userdata/logs/provider/events.*, as it reads Codex's session files), and the planner only plans on a reading of bounded age. Unblocks STD-1175 (retire standards' planner.ts).
 tags:
 - health
-- live-pending
 custom_fields:
   finding: planner:claude-reading
 history:
@@ -166,4 +179,37 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-21T09:37:36.612859+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-21T09:37:37.364722+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-21T09:37:37.886240+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-21T09:37:39.576554+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-21T09:37:44.315657+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-21T09:37:44.718055+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
 fix_provider: claude

@@ -20,6 +20,7 @@ import {
     completionStatusKey,
     embeddedDoneStatesOf,
     ensureCompletionPolicy,
+    projectWaitingStatesFor,
     useCompletionPolicy,
 } from './useCompletionPolicy'
 import { useProjects } from './useProjects'
@@ -32,6 +33,7 @@ import { useTaskRelationships } from './useTaskRelationships'
 import type { RequestScope } from './useTaskComments'
 import { useTaskStore } from './useTaskStore'
 import { applyTaskSnapshot, projectPrefixOfTaskId } from '../utils/text'
+import { statusKind } from '../utils/statusKind'
 import { relationshipMutation } from '../utils/relationships'
 
 export interface TaskPanelProps {
@@ -364,22 +366,21 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
     )
 
     const statusBadgeClass = computed(() => {
-        const status = (form.status || '').toLowerCase()
         // DEV-21 precedence: the loaded task's EMBEDDED actual-root done
         // states decide terminality first (homonymous prefixes across roots
         // can differ; no green "Done" substring guess once embedded states
         // are provided); then the scoped cached policy. Missing policy keeps
         // the badge neutral rather than guessing completion from its name.
         const embedded = embeddedDoneStatesOf(task)
-        if (embedded) {
-            if (embedded.has(completionStatusKey(form.status))) return 'badge--success'
-            if (status.includes('progress')) return 'badge--info'
-            if (status.includes('block')) return 'badge--danger'
-            return 'badge--muted'
-        }
-        if (completion.isDoneStatus(form.project, form.status)) return 'badge--success'
-        if (status.includes('progress')) return 'badge--info'
-        if (status.includes('block')) return 'badge--danger'
+        const done = embedded
+            ? embedded.has(completionStatusKey(form.status))
+            : completion.isDoneStatus(form.project, form.status)
+        if (done) return 'badge--success'
+        // DEV-1522: the same kind as the badge's mark, so red means a status
+        // the project configures as waiting or blocked, never a name guess.
+        const kind = statusKind(form.status, false, projectWaitingStatesFor(form.project))
+        if (kind === 'blocked') return 'badge--danger'
+        if (kind === 'active') return 'badge--info'
         return 'badge--muted'
     })
 

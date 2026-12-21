@@ -169,6 +169,33 @@ describe('TaskPanel status badge vs explicit done policy (DEV-21 F2)', () => {
         expect(badge.classes()).not.toContain('badge--success')
     })
 
+    it('badges a configured waiting status as danger, not an unlisted Blocked (DEV-1522)', async () => {
+        api.showConfig.mockImplementation(async (project?: string) => ({
+            ...config(project ?? ''),
+            issue_states: ['Todo', 'Doing', 'NeedsAnswer', 'Blocked', 'Shipped'],
+            issue_waiting_states: ['NeedsAnswer'],
+        }))
+        const waiting = (await panel('A-8', 'NeedsAnswer')).find('[data-testid="task-panel-status-badge"]')
+        expect(waiting.classes()).toContain('badge--danger')
+        expect(waiting.attributes('data-kind')).toBe('blocked')
+
+        const blocked = (await panel('A-9', 'Blocked')).find('[data-testid="task-panel-status-badge"]')
+        expect(blocked.classes()).not.toContain('badge--danger')
+        expect(blocked.classes()).toContain('badge--muted')
+
+        const doing = (await panel('A-10', 'Doing')).find('[data-testid="task-panel-status-badge"]')
+        expect(doing.classes()).toContain('badge--info')
+    })
+
+    it('badges a configured blocked status as danger (DEV-1522)', async () => {
+        api.showConfig.mockImplementation(async (project?: string) => ({
+            ...config(project ?? ''),
+            issue_blocked_states: ['on-hold'],
+        }))
+        const badge = (await panel('A-11', 'On Hold')).find('[data-testid="task-panel-status-badge"]')
+        expect(badge.classes()).toContain('badge--danger')
+    })
+
     it('does not borrow cached Done when the task embeds an empty fail-closed policy', async () => {
         api.showConfig.mockImplementation(async (project?: string) => ({
             ...config(project ?? ''),
