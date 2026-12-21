@@ -1,0 +1,137 @@
+title: Budget planner eligible search fails in projects that lack a type it excludes
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-21T08:57:18.675648+00:00
+modified: 2026-12-21T09:20:32.155490+00:00
+effort: 2.19pt
+comments:
+- date: 2026-12-21T09:15:58.270426+00:00
+  author: claude
+  text: |-
+    Fixed: an excluded type a project doesn't enable now excludes nothing there, instead of failing the query.
+
+    - Reproduced with 0.17.0-next.8: `lotar list '-type:epic'` with types `[Feature, Bug]` → `Type 'epic' is not enabled`.
+    - `crates/lotar-tasks/src/services/task_list.rs`: each exclusion drops type values its project's config lacks; an exclusion left with no type is skipped. Positive `type:epic` still errors. Covers `lotar list`, REST/MCP lists and the planner's `eligible` and `first` searches.
+    - `-type:research,epic` with only Epic missing still excludes Research, and the other way round.
+    - Regex types (`-type:/epic|research/`) aren't supported in type filters at all; not added.
+    - Tests: `dev231_cli_search_syntax_test::an_excluded_type_the_project_lacks_excludes_nothing`, `dev1457_budget_planner_test::an_excluded_type_the_project_lacks_still_plans` (the planner's `why` was the type error before).
+    - `docs/help/list.md` notes the behavior.
+  report:
+    commits:
+    - hash: 4ec8d69c1
+      what: an excluded type a project lacks excludes nothing there
+    checks:
+    - command: npm run test:rust -- an_excluded_type (new tests, failing before the fix)
+      result: passed
+    - command: npm run test:rust -- dev231 + dev1457 + lotar-tasks + search/exclu filters (266 tests)
+      result: passed
+    - command: npm run test:rust -- cli_serve_features_test (DEV-1448 hub exclusions, 44)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI spec reaches the change
+    - command: lotar list '-type:epic' in a project without Epic (built binary)
+      result: passed
+    - command: lotar agent plan on the standards hub
+      result: not_run
+      reason: needs the merged build
+    next: Merge, then run lotar agent plan on the standards hub with -type:research,epic (STD-1175)
+  job: job-20261221T085908.217Z-2
+- date: 2026-12-21T09:20:08.169160+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `4ec8d69c1` against `main` (`8a166d301`): `crates/lotar-tasks/src/services/task_list.rs`, `docs/help/list.md`, and the two new tests in `dev231_cli_search_syntax_test.rs` and `dev1457_budget_planner_test.rs`.
+    - `TaskQueryInput::keep_known_types` drops excluded type values not enabled in the target project's config and skips the exclusion if none remain, while keeping positive `type:` validation strict and preserving mixed exclusions like `-type:epic,feature`.
+    - Covers `lotar list`, REST/MCP queries, and the budget planner's `eligible`/`first` searches; matches `docs/help/list.md` and the ticket's Done criteria.
+    - Ran `node ~/Development/standards/scripts/worktree.ts create`, targeted Rust tests (`dev231_cli_search_syntax_test`, `dev1457_budget_planner_test`, `cli_serve_features_test`, `lotar-tasks`), `npm run lint`, and `npm run test:changed` — all passed with a clean working tree.
+  report:
+    checks:
+    - command: npm run test:rust -- -E 'test(dev231_cli_search_syntax_test) | test(dev1457_budget_planner_test) | test(cli_serve_features_test) | package(lotar-tasks)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261221T091614.345Z-5
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fe16dcb809a10afda9ba6525bcbacf38c3424529000b7562928a6620d9b8341
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeae371155b81fbd9369c41077f0a16efa37bfbe80a49898e3b7be7b9e7c1ea1a
+description: |-
+  Found (STD-1175, 2026-12-21, lotar 0.17.0-next.8): standards' eligible search needs to leave out Research and Epic (and Change) tickets, but `-type:research,epic` errors in a project that doesn't enable one of them (curator, domain-checker, mailgpg: `Task type validation failed: Type 'epic' is not enabled for this project`), and a regex type is refused the same way. waiting_tickets() returns that error, so one such project fails the whole provider's plan on a hub.
+
+  Check: `lotar list '-type:epic'` in a project without Epic lists every ticket, and `lotar agent plan` on the standards hub with that exclusion plans.
+
+  Done: an excluded type a project doesn't have matches nothing to exclude there (or the planner skips the type check per folder). Needed for STD-1175.
+tags:
+- health
+- spare
+custom_fields:
+  finding: planner:eligible-type
+history:
+- at: 2026-12-21T08:57:19.483638+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-21T08:59:07.764138+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-21T08:59:07.912744+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T08:59:20.438039+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T08:59:21.778773+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fe16dcb809a10afda9ba6525bcbacf38c3424529000b7562928a6620d9b8341
+- at: 2026-12-21T09:16:13.813654+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-21T09:16:20.175245+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeae371155b81fbd9369c41077f0a16efa37bfbe80a49898e3b7be7b9e7c1ea1a
+- at: 2026-12-21T09:20:08.469970+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-21T09:20:32.155490+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

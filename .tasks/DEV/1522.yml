@@ -1,19 +1,122 @@
 title: 'Task panel statusBadgeClass: badge--danger from issue.waiting_states/blocked_states, not status.includes(''block'')'
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: antigravity
+assignee: '@merge'
 created: 2026-12-21T04:24:05.774840+00:00
-modified: 2026-12-21T04:24:18.755779+00:00
+modified: 2026-12-21T09:25:12.733833+00:00
 relationships:
   depends_on:
   - DEV-1520
   related:
   - DEV-1480
   - DEV-1520
-description: Found during DEV-1520 review. In `view/composables/useTaskPanelState.ts` (`statusBadgeClass`), the task panel header status badge still assigns `badge--danger` via `status.includes('block')` (and `badge--info` via `status.includes('progress')`). Replace the `block` substring guess with `projectWaitingStatesFor(form.project)` (or `statusKind`) so the badge colour agrees with the configured waiting/blocked mark and AGENTS.md (DEV-1480).
+comments:
+- date: 2026-12-21T09:20:47.589251+00:00
+  author: claude
+  text: |-
+    Task panel status badge is red only for a configured waiting/blocked status, the same rule as its mark.
+
+    - `view/composables/useTaskPanelState.ts` `statusBadgeClass`: done (embedded, else cached policy) stays `badge--success`; otherwise `statusKind(form.status, false, projectWaitingStatesFor(form.project))`: `blocked` → `badge--danger`, `active` → `badge--info`, else `badge--muted`. No more `includes('block')` / `includes('progress')`.
+    - Behaviour change: an unlisted `Blocked` is now neutral; `NeedsAnswer` in `issue.waiting_states` goes red; `Doing`/`Started` get the blue the mark's `active` kind already gave them.
+    - Tests: `view/__tests__/TaskPanel.statusBadge.spec.ts` covers a waiting status, an unlisted `Blocked`, `Doing`, and a `blocked_states` entry spelled differently (`on-hold` vs `On Hold`).
+    - Screenshots (24 attached): `task-panel-waiting-*` (DEMO-1 `NeedsAnswer`, waiting) and `task-panel-blocked-*` (DEMO-2 `Blocked`, not configured), before/after, light/dark, 1920/1440/390. Before: `Blocked` red with an open mark, `NeedsAnswer` grey with a blocked mark; after: both agree with the mark.
+    - Overlap with main: none (`git log HEAD..main` on both files empty, `git merge-tree` clean).
+    - Not done: the T3 thread list (step 1) — `t3_thread_list` isn't available in this session; the change touches only the panel badge.
+    - Built with the branch's `target/debug/lotar`: the installed `lotar 0.17.0-next.8` predates `issue.waiting_states` in `/api/config/show`.
+  report:
+    commits:
+    - hash: 299684eee
+      what: panel status badge colour from the configured waiting/blocked states via statusKind
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel.statusBadge.spec.ts view/__tests__/statusKind.spec.ts
+      result: passed
+      reason: 14 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 24 UI specs (185 tests), 1 smoke spec
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+  job: job-20261221T085914.922Z-3
+- date: 2026-12-21T09:21:06.056477+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261221T092103.376Z-8
+- date: 2026-12-21T09:24:33.942147+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `299684eee` (`view/composables/useTaskPanelState.ts`, `view/__tests__/TaskPanel.statusBadge.spec.ts`) against `DEV-1522`, `DEV-1520`, `DEV-1480`, `AGENTS.md`, `TaskPanel.vue`, `useCompletionPolicy.ts`, and `statusKind.ts`.
+    - Verified all "Done when" items: `statusBadgeClass` preserves done precedence (embedded `done_states`, else cached policy → `badge--success`), then delegates to `statusKind(form.status, false, projectWaitingStatesFor(form.project))` so `badge--danger` matches only configured `issue.waiting_states`/`issue.blocked_states` (case/space/`_`/`-` insensitive), unlisted `Blocked` stays `badge--muted`, `active` kinds render `badge--info`, and policy arrival updates reactively via `waitingRecords`.
+    - Checked worktree setup (`node ~/Development/standards/scripts/worktree.ts create`) and reran `npm run lint`, targeted vitest (`14` tests), and `npm run test:changed` (`24` UI specs + `1` smoke spec) — all passed with no uncommitted changes.
+    - UI review: inspected the 24 attached before/after screenshots (`task-panel-waiting-*`, `task-panel-blocked-*`) and verified live against `target/debug/lotar serve` in Playwright across light/dark modes at `1920`, `1440`, and `390` px (`NeedsAnswer` → `badge--danger`/`blocked`, unlisted `Blocked` → `badge--muted`/`open`, `Doing` → `badge--info`/`active`, `scrollWidth === 390` at mobile width).
+    - Findings: none. Tickets filed: none.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel.statusBadge.spec.ts view/__tests__/statusKind.spec.ts
+      result: passed
+      reason: 14 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 24 UI specs, 1 smoke spec
+    - command: npm test
+      result: not_run
+      reason: merge runs full suite
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs full suite
+    next: Merge agent/DEV-1522 onto main
+  job: job-20261221T092107.123Z-9
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A439f684bb98a87306a65c69f2a9711302251f08ff37e2ecce08942bbb78c8624
+- attachment: task-panel-blocked-after-dark-1440.9266d99189493cc66598af45d58b1a8d.webp
+- attachment: task-panel-blocked-after-dark-1920.9266d99189493cc66598af45d58b1a8d.webp
+- attachment: task-panel-blocked-after-dark-390.e4ea8d7dc1bd87f82485fc0509dd1bba.webp
+- attachment: task-panel-blocked-after-light-1440.20e343730ef322df91f13b208ca2191f.webp
+- attachment: task-panel-blocked-after-light-1920.20e343730ef322df91f13b208ca2191f.webp
+- attachment: task-panel-blocked-after-light-390.868e73035f8a346d502e6bd9e1f92673.webp
+- attachment: task-panel-blocked-before-dark-1440.acf25d9c998bf6be2aca6c711d3b445a.webp
+- attachment: task-panel-blocked-before-dark-1920.acf25d9c998bf6be2aca6c711d3b445a.webp
+- attachment: task-panel-blocked-before-dark-390.5c1ea6025a639174e3bae15bdb00f6cf.webp
+- attachment: task-panel-blocked-before-light-1440.131445a017b3d49a6c00a441c3065023.webp
+- attachment: task-panel-blocked-before-light-1920.131445a017b3d49a6c00a441c3065023.webp
+- attachment: task-panel-blocked-before-light-390.98faeb840cd2319c15433f4fcccfcdcb.webp
+- attachment: task-panel-waiting-after-dark-1440.2d7b424ef945c1766a5692fbe729a485.webp
+- attachment: task-panel-waiting-after-dark-1920.2d7b424ef945c1766a5692fbe729a485.webp
+- attachment: task-panel-waiting-after-dark-390.11bc429d8c3f6a5b9eb950edbf9fecd4.webp
+- attachment: task-panel-waiting-after-light-1440.695f6bf8b61203d8fd08d6595627800e.webp
+- attachment: task-panel-waiting-after-light-1920.695f6bf8b61203d8fd08d6595627800e.webp
+- attachment: task-panel-waiting-after-light-390.c2889a0766a413a0720e100b0ee5fb14.webp
+- attachment: task-panel-waiting-before-dark-1440.eee8cf463e3014db396c9534e7eb0fbc.webp
+- attachment: task-panel-waiting-before-dark-1920.4aa47fba56be2394f1ca83e81a78b82c.webp
+- attachment: task-panel-waiting-before-dark-390.a321521b518d94faa115d6a0de6b8656.webp
+- attachment: task-panel-waiting-before-light-1440.7513baf2814055e8602e3cb96c40ecf4.webp
+- attachment: task-panel-waiting-before-light-1920.7513baf2814055e8602e3cb96c40ecf4.webp
+- attachment: task-panel-waiting-before-light-390.3795624762f952875932f68e8c9fa9d1.webp
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28bc63d0e427f96fe76f6deebf5492796968abe1e93c8217c0dced46a4e51bf2
+description: |-
+  Found during DEV-1520 review. In `view/composables/useTaskPanelState.ts` (`statusBadgeClass`), the task panel header status badge still assigns `badge--danger` via `status.includes('block')` (and `badge--info` via `status.includes('progress')`). Replace the `block` substring guess with `projectWaitingStatesFor(form.project)` (or `statusKind`) so the badge colour agrees with the configured waiting/blocked mark and AGENTS.md (DEV-1480).
+
+  ## Done when
+  - [ ] The task panel status badge is `badge--danger` only for a status the project lists in `issue.waiting_states` or `issue.blocked_states` (case, spaces, `_`, `-` ignored), the same set the badge's `data-kind="blocked"` mark uses.
+  - [ ] A status named `Blocked` that the config doesn't list is not `badge--danger`.
+  - [ ] Precedence stays: done (embedded done states, else the cached policy) wins as `badge--success`, then waiting/blocked `badge--danger`, then `badge--info` for the mark's `active` kind, else `badge--muted`.
+  - [ ] No policy fetched yet (fetch pending or failed): no waiting states, so no `badge--danger`; the badge updates when the policy arrives.
+  - [ ] `view/__tests__/TaskPanel.statusBadge.spec.ts` covers a configured waiting status and an unlisted `Blocked`.
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-21T04:24:06.148509+00:00
   actor: antigravity
@@ -25,3 +128,189 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1520"]}'
+- at: 2026-12-21T08:59:14.628756+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-21T08:59:14.752964+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T09:00:04.726864+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T09:00:05.985302+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A439f684bb98a87306a65c69f2a9711302251f08ff37e2ecce08942bbb78c8624
+- at: 2026-12-21T09:00:28.678492+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -0 lines
+- at: 2026-12-21T09:20:33.637740+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-blocked-after-dark-1440.9266d99189493cc66598af45d58b1a8d.webp
+- at: 2026-12-21T09:20:33.834428+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-blocked-after-dark-1920.9266d99189493cc66598af45d58b1a8d.webp
+- at: 2026-12-21T09:20:34.002966+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-blocked-after-dark-390.e4ea8d7dc1bd87f82485fc0509dd1bba.webp
+- at: 2026-12-21T09:20:34.143149+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-blocked-after-light-1440.20e343730ef322df91f13b208ca2191f.webp
+- at: 2026-12-21T09:20:34.270571+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-blocked-after-light-1920.20e343730ef322df91f13b208ca2191f.webp
+- at: 2026-12-21T09:20:34.402468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-blocked-after-light-390.868e73035f8a346d502e6bd9e1f92673.webp
+- at: 2026-12-21T09:20:34.525683+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-blocked-before-dark-1440.acf25d9c998bf6be2aca6c711d3b445a.webp
+- at: 2026-12-21T09:20:34.645460+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-blocked-before-dark-1920.acf25d9c998bf6be2aca6c711d3b445a.webp
+- at: 2026-12-21T09:20:34.781317+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-blocked-before-dark-390.5c1ea6025a639174e3bae15bdb00f6cf.webp
+- at: 2026-12-21T09:20:34.901756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-blocked-before-light-1440.131445a017b3d49a6c00a441c3065023.webp
+- at: 2026-12-21T09:20:35.023165+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-blocked-before-light-1920.131445a017b3d49a6c00a441c3065023.webp
+- at: 2026-12-21T09:20:35.159677+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-blocked-before-light-390.98faeb840cd2319c15433f4fcccfcdcb.webp
+- at: 2026-12-21T09:20:35.281147+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-waiting-after-dark-1440.2d7b424ef945c1766a5692fbe729a485.webp
+- at: 2026-12-21T09:20:35.407193+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-waiting-after-dark-1920.2d7b424ef945c1766a5692fbe729a485.webp
+- at: 2026-12-21T09:20:35.542194+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-waiting-after-dark-390.11bc429d8c3f6a5b9eb950edbf9fecd4.webp
+- at: 2026-12-21T09:20:35.689324+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-waiting-after-light-1440.695f6bf8b61203d8fd08d6595627800e.webp
+- at: 2026-12-21T09:20:35.850609+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-waiting-after-light-1920.695f6bf8b61203d8fd08d6595627800e.webp
+- at: 2026-12-21T09:20:35.987745+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-waiting-after-light-390.c2889a0766a413a0720e100b0ee5fb14.webp
+- at: 2026-12-21T09:20:36.120201+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-waiting-before-dark-1440.eee8cf463e3014db396c9534e7eb0fbc.webp
+- at: 2026-12-21T09:20:36.247061+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-waiting-before-dark-1920.4aa47fba56be2394f1ca83e81a78b82c.webp
+- at: 2026-12-21T09:20:36.376348+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-waiting-before-dark-390.a321521b518d94faa115d6a0de6b8656.webp
+- at: 2026-12-21T09:20:36.496811+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-waiting-before-light-1440.7513baf2814055e8602e3cb96c40ecf4.webp
+- at: 2026-12-21T09:20:36.617167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-waiting-before-light-1920.7513baf2814055e8602e3cb96c40ecf4.webp
+- at: 2026-12-21T09:20:36.729694+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-waiting-before-light-390.3795624762f952875932f68e8c9fa9d1.webp
+- at: 2026-12-21T09:21:03.181615+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-21T09:21:06.930941+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-21T09:21:09.834423+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28bc63d0e427f96fe76f6deebf5492796968abe1e93c8217c0dced46a4e51bf2
+- at: 2026-12-21T09:24:34.133820+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-21T09:25:12.733833+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

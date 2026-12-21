@@ -1,11 +1,10 @@
 title: 'Insights and the board''s blocked mark: waiting statuses from issue.waiting_states, not guessed from status words'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-21T03:22:21.577584+00:00
-modified: 2026-12-21T08:06:54.323554+00:00
+modified: 2026-12-21T08:57:35.246016+00:00
 effort: 1.77pt
 relationships:
   depends_on:
@@ -19,6 +18,8 @@ relationships:
   - DEV-1482
   - DEV-1521
   - DEV-1522
+  - DEV-1410
+  - DEV-1523
 comments:
 - date: 2026-12-21T03:24:31.256705+00:00
   author: claude
@@ -141,6 +142,16 @@ comments:
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50755343261 on bf517c5ba
   job: job-20261221T042440.715Z-503
+- date: 2026-12-21T08:57:27.844069+00:00
+  author: automation
+  text: DEV-1520 is on main (`@localtaskrepo/lotar` at `fe35c1f1b`, `step lotar` at `8a166d301`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: fe35c1f1be1df3de2e2a65318687ec329c2918e8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A728108a05308f498619ca1d50ca1c9d854b8a44a5846ca708286eb2a52e2c434
 - attachment: list-after-dark-1440.9f21fe6a3c55c06e5768e85820d05704.png
@@ -169,6 +180,8 @@ references:
 - attachment: panel-before-light-390.c3da4c8fbce4f7586fc92aa4c45339e6.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A173f92bb813ab9e30cb0284d5ff93ca192d363161bdce0250b118532f0add5b5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12f91ccda0fd60376b3cd28487ce85a30011e05e259642affa9f780c9457e92e
+releases:
+- 34
 description: |-
   Found in DEV-1495. AGENTS.md (owner 2026-12-19, DEV-1480) forbids guessing status roles from names, but two places still do:
   - `crates/lotar-lib/src/services/insights.rs` `is_waiting_status`: a status word starting with block, help or wait counts as waiting (DEV-1466), for cycle time and waiting time.
@@ -190,7 +203,6 @@ tags:
 - backend
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-21T03:22:23.004091+00:00
   actor: claude
@@ -444,4 +456,42 @@ history:
   - field: tags
     old: backend, ui, spare
     new: backend, ui, spare, live-pending
+- at: 2026-12-21T08:53:00.907441+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-21T08:57:27.086081+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-21T08:57:28.034209+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-21T08:57:28.664154+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, ui, spare, live-pending
+    new: backend, ui, spare, live-closing
+- at: 2026-12-21T08:57:29.852703+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-21T08:57:34.660096+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-21T08:57:35.246016+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, ui, spare, live-closing
+    new: backend, ui, spare
 fix_provider: claude

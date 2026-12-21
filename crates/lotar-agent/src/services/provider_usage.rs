@@ -8,7 +8,9 @@
 //! `Usage.rate_limit`), from a job paused on a usage limit, and from the
 //! usage reader the provider registry names for a provider (DEV-1208):
 //! Antigravity's `agy usage --json` (DEV-1032), or Codex's own session
-//! files (its `token_count` events carry its windows' used percent, DEV-987).
+//! files (its `token_count` events carry its windows' used percent, DEV-987),
+//! and from T3 Code's provider logs, where each Claude turn's
+//! `rate_limit_event` carries its windows' used share (DEV-1524).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -147,6 +149,106 @@ pub fn refresh_sessions(registry: &ProviderRegistry) {
     for spec in registry.providers().iter().filter(|spec| spec.usage_reader == AgentUsageReader::CodexSessions) {
         refresh_codex_sessions(spec);
     }
+    refresh_t3_logs(registry);
+}
+
+/// The window readings in T3 Code's provider logs
+/// (`<T3CODE_HOME>/userdata/logs/provider/events.*.log`, `T3CODE_HOME`
+/// defaulting to `~/.t3`), at most once a minute: T3 Code runs Claude for
+/// its threads and lotar's `t3` jobs, whose runner reports no windows. With
+/// `LOTAR_AGENT_QUEUE_DIR` set only an explicitly set `T3CODE_HOME` is read.
+fn refresh_t3_logs(registry: &ProviderRegistry) {
+    let home = match std::env::var_os("T3CODE_HOME").filter(|home| !home.is_empty()) {
+        Some(home) => PathBuf::from(home),
+        None if crate::services::agent_env::is_set(crate::services::agent_env::QUEUE_DIR) => return,
+        None => match dirs::home_dir() {
+            Some(home) => home.join(".t3"),
+            None => return,
+        },
+    };
+    let logs = home.join("userdata/logs/provider");
+    let key = (logs.clone(), file_path());
+    if let Ok(mut read) = CODEX_READ.lock() {
+        if read.get(&key).is_some_and(|at| at.elapsed() < CODEX_REFRESH) {
+            return;
+        }
+        read.insert(key, Instant::now());
+    }
+    for reading in t3_readings(&logs, registry) {
+        record(reading);
+    }
+}
+
+/// How many of the newest T3 Code provider logs are searched for a reading.
+const T3_LOGS: usize = 8;
+/// The end of a provider log read for its last `rate_limit_event`: tool
+/// output between turns makes these logs grow fast.
+const T3_TAIL: u64 = 1024 * 1024;
+
+/// Each provider's and window's newest reading in the `rate_limit_event`s
+/// of the [`T3_LOGS`] newest provider logs.
+fn t3_readings(logs: &std::path::Path, registry: &ProviderRegistry) -> Vec<UsageReading> {
+    let mut files: Vec<_> = std::fs::read_dir(logs)
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|entry| entry.file_name().to_str().is_some_and(|name| name.starts_with("events.") && name.ends_with(".log")))
+                .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort_unstable_by(|a, b| b.cmp(a));
+    let mut newest: HashMap<(String, Option<String>), (Timestamp, UsageReading)> = HashMap::new();
+    for tail in files.iter().take(T3_LOGS).filter_map(|(_, file)| read_tail(file, T3_TAIL)) {
+        for reading in tail.lines().filter_map(|line| t3_event(line, registry)).flatten() {
+            let Ok(read_at) = reading.read_at.parse::<Timestamp>() else {
+                continue;
+            };
+            let key = (reading.provider.clone(), reading.window.clone());
+            if newest.get(&key).is_none_or(|(newer, _)| read_at > *newer) {
+                newest.insert(key, (read_at, reading));
+            }
+        }
+    }
+    let mut readings: Vec<UsageReading> = newest.into_values().map(|(_, reading)| reading).collect();
+    readings.sort_by_key(UsageReading::key);
+    readings
+}
+
+/// A provider log line's window readings, when it is a `rate_limit_event`
+/// with `unifiedWindows` (`"seven_day":{"utilization":0.59,"resetsAt":…}`).
+/// The line is `[<time>] <tag>: <json>`; the reading's time is the event's
+/// `written_at`, its provider the one the T3 Code instance id names.
+fn t3_event(line: &str, registry: &ProviderRegistry) -> Option<Vec<UsageReading>> {
+    if !line.contains("\"rate_limit_event\"") {
+        return None;
+    }
+    let record: serde_json::Value = serde_json::from_str(&line[line.find('{')?..]).ok()?;
+    let payload = record.pointer("/event/payload")?;
+    if payload.get("type")?.as_str()? != "rate_limit_event" {
+        return None;
+    }
+    let windows = payload.pointer("/rate_limit_info/unifiedWindows")?.as_object()?;
+    let read_at = payload.get("written_at")?.as_str()?.parse::<Timestamp>().ok()?;
+    let provider = registry.t3_agent(record.get("provider")?.as_str()?);
+    let readings: Vec<UsageReading> = windows
+        .iter()
+        .filter_map(|(name, window)| {
+            let used = window.get("utilization")?.as_f64()?;
+            let resets_at = window.get("resetsAt").and_then(serde_json::Value::as_i64).and_then(|at| Timestamp::from_second(at).ok());
+            Some(UsageReading {
+                provider: provider.clone(),
+                account: None,
+                window: Some(name.clone()),
+                status: window.get("status").and_then(serde_json::Value::as_str).unwrap_or("allowed").to_string(),
+                used_percent: Some((used * 1000.0).round() / 10.0),
+                resets_at: resets_at.map(|at| at.to_string()),
+                read_at: read_at.to_string(),
+                job_id: None,
+            })
+        })
+        .collect();
+    (!readings.is_empty()).then_some(readings)
 }
 
 fn refresh_codex_sessions(spec: &ProviderSpec) {
@@ -177,7 +279,7 @@ fn refresh_codex_sessions(spec: &ProviderSpec) {
 /// another's reading of it (DEV-987).
 fn codex_readings(home: &std::path::Path, provider: &str) -> Vec<UsageReading> {
     let mut newest: HashMap<Option<String>, (Timestamp, UsageReading)> = HashMap::new();
-    for tail in recent_sessions(&home.join("sessions")).iter().filter_map(|file| read_tail(file)) {
+    for tail in recent_sessions(&home.join("sessions")).iter().filter_map(|file| read_tail(file, CODEX_TAIL)) {
         for reading in tail.lines().filter_map(|line| codex_event(line, provider)).flatten() {
             let Ok(read_at) = reading.read_at.parse::<Timestamp>() else {
                 continue;
@@ -216,11 +318,11 @@ fn recent_sessions(sessions: &std::path::Path) -> Vec<PathBuf> {
     files.into_iter().take(CODEX_SESSIONS).map(|(_, path)| path).collect()
 }
 
-fn read_tail(path: &std::path::Path) -> Option<String> {
+fn read_tail(path: &std::path::Path, size: u64) -> Option<String> {
     use std::io::{Read, Seek, SeekFrom};
     let mut file = std::fs::File::open(path).ok()?;
     let len = file.metadata().ok()?.len();
-    file.seek(SeekFrom::Start(len.saturating_sub(CODEX_TAIL))).ok()?;
+    file.seek(SeekFrom::Start(len.saturating_sub(size))).ok()?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes).ok()?;
     Some(String::from_utf8_lossy(&bytes).into_owned())
@@ -651,6 +753,30 @@ mod tests {
         assert_eq!((readings[1].window.as_deref(), readings[1].status.as_str()), (Some("seven_day"), "rejected"));
         assert_eq!(readings[1].resets_at.as_deref(), Some("2026-12-02T06:50:00Z"));
         assert!(readings.iter().all(|reading| reading.provider == "codex" && reading.read_at == "2026-12-02T05:50:00Z"));
+    }
+
+    /// DEV-1524: T3 Code's provider logs carry each Claude turn's windows;
+    /// the newest per window wins, across logs, under lotar's provider name.
+    #[test]
+    fn dev1524_t3_provider_logs_give_claude_its_windows() {
+        let dir = tempfile::tempdir().unwrap();
+        let event = |at: &str, used: f64| {
+            format!(
+                r#"[{at}] NTIVE: {{"provider":"claudeAgent","kind":"protocol","event":{{"direction":"incoming","stage":"decoded","payload":{{"type":"rate_limit_event","rate_limit_info":{{"status":"allowed","resetsAt":1797955200,"rateLimitType":"seven_day","unifiedWindows":{{"seven_day":{{"utilization":{used},"resetsAt":1797955200,"status":"allowed"}}}}}},"written_at":"{at}"}}}}}}"#
+            )
+        };
+        let other = r#"[2026-12-21T08:58:00.000Z] NTIVE: {"provider":"claudeAgent","event":{"payload":{"type":"assistant","text":"\"rate_limit_event\""}}}"#;
+        std::fs::write(dir.path().join("events.a.log"), format!("{}\n{other}\n", event("2026-12-21T08:57:02.223Z", 0.59))).unwrap();
+        std::fs::write(dir.path().join("events.b.log"), format!("{}\n", event("2026-12-21T07:00:00.000Z", 0.55))).unwrap();
+        std::fs::write(dir.path().join("other.log"), event("2026-12-21T09:00:00.000Z", 0.9)).unwrap();
+
+        let readings = t3_readings(dir.path(), &ProviderRegistry::builtin());
+        assert_eq!(readings.len(), 1, "{readings:?}");
+        let reading = &readings[0];
+        assert_eq!((reading.provider.as_str(), reading.window.as_deref(), reading.used_percent), ("claude", Some("seven_day"), Some(59.0)));
+        assert_eq!(reading.read_at, "2026-12-21T08:57:02.223Z");
+        assert_eq!(reading.resets_at.as_deref(), Some("2026-12-22T16:00:00Z"));
+        assert_eq!(reading.status, "allowed");
     }
 
     /// DEV-987 review #17: a newer session with only its `session_meta`

@@ -1,11 +1,10 @@
 title: Release v0.17.0
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-15T18:03:29.610618+00:00
-modified: 2026-12-21T08:36:32.811309+00:00
+modified: 2026-12-21T08:53:23.871544+00:00
 due_date: 2026-12-20
 relationships:
   depends_on:
@@ -128,6 +127,7 @@ relationships:
   - DEV-1460
   - DEV-997
   - DEV-1523
+  - DEV-1520
 comments:
 - date: 2026-12-15T18:04:03.131009+00:00
   author: claude
@@ -259,12 +259,48 @@ comments:
       result: passed
     next: Merge lands e51cb39d2 (0.18.0 bump) on main and closes DEV-1410
   job: job-20261221T083412.086Z-6
+- date: 2026-12-21T08:51:32.640034+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1410` is in `main`.
+
+    - Rebased `agent/DEV-1410` onto `main` (`dcabf7747267`): `311365111116`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `311365111116`: https://github.com/localtaskrepo/lotar/actions/runs/50761799587
+    - Fast-forwarded `main` to `311365111116`
+    - Amended the pending `.tasks` changes into the merged commit: `8a166d301a4a`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 8a166d301
+      what: DEV-1410 Release v0.17.0
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50761799587'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50761799587'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50761799587'
+- date: 2026-12-21T08:53:00.574393+00:00
+  author: claude
+  text: |-
+    Release steps 7 and 8 done: DEV-1410 goes Done when this job ends; DEV-1523 and record 0.18.0 already exist.
+
+    - Checks first: main has nothing unpushed (`git log @{u}..` empty), `origin/main` carries the bump `8a166d301` (`Cargo.toml` 0.18.0); tag `v0.17.0` on origin (`aa3484d58`); Release run `50756690852` succeeded; live check is comment #8
+    - Step 7: `lotar status DEV-1410 Done`, applies at job end. No ticket depends on DEV-1410 (`lotar task relationships DEV-1410`), so none waits for it
+    - `live-pending` not Done: DEV-1423 and DEV-1520 are Merging, so they ship in 0.18.0, not 0.17.0 (DEV-1423's miss is already commented there); DEV-1340, DEV-1386 and DEV-1387 are older Blocked memory bugs, not in this release
+    - Step 8: DEV-1523 "Release v0.18.0" exists (Blocked, `waits`, due 2026-12-28); record `#34` 0.18.0 lists the 59 moved tickets
+    - Assignee cleared, so no review starts
+  job: job-20261221T085159.942Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0415414d4fe7082f1c28ecfe1d1d720bbeeb76c0525ada4dc5b6e926c4cc1991
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6014c54301d9bbcca26df1469e2c4a0a007fa9d91f88e5bb3376bfafba70a81
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b4818c6abd44d3d33de4f4b4ea8db2e425ac4cca2337ec5332b06c981cecdad
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A624fff2986a0efce553297061dc4b11d3c11ba5ea9d0ed7bb72cd60dc37763b6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abefcfb095682b631fee6a6031f4f7f7e8984f59e3c802a774c1a29c1f8a4f760
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A640f0266643ac412439dadfebbda83ac4187591053ed5ce460a34ba5f145ea40
 releases:
 - 21
 description: |-
@@ -1038,4 +1074,31 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-21T08:51:37.955019+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-21T08:52:31.476384+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A640f0266643ac412439dadfebbda83ac4187591053ed5ce460a34ba5f145ea40
+- at: 2026-12-21T08:53:00.906431+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1520"]}'
+- at: 2026-12-21T08:53:23.871544+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

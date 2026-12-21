@@ -46,6 +46,10 @@ const SHOWN: usize = 10;
 const KEEP_STARTED_DAYS: i64 = 14;
 /// Resets this close are the same window (Codex's reset drifts).
 const SAME_WINDOW_SECS: i64 = 600;
+/// A reading older than this is no longer current once a job of its
+/// provider ended after it (DEV-1524): the jobs used the window since. A
+/// quiet provider's older reading still counts, so a plan starts work again.
+const MAX_READING_HOURS: f64 = 3.0;
 /// How long a plan waits for another process's plan to finish.
 const LOCK_WAIT: Duration = Duration::from_secs(30);
 
@@ -515,6 +519,15 @@ pub fn plan(tasks_dir: &Path, provider: Option<&str>, apply: bool, ended_job: Op
     Ok(PlanOverview { configured: true, providers })
 }
 
+/// Whether `reading` still says how much of the window is used: read
+/// within [`MAX_READING_HOURS`], or no job of its provider ended after it.
+fn is_current(reading: &UsageReading, records: &[&UsageRecord], now: Timestamp) -> bool {
+    let Some(read) = at(&reading.read_at) else {
+        return false;
+    };
+    hours_between(read, now) <= MAX_READING_HOURS || !records.iter().any(|record| at(&record.finished_at).is_some_and(|finished| finished > read))
+}
+
 /// The provider a usage record ran on, by the name `agent.providers` gives it.
 fn provider_of(providers: &crate::services::provider_registry::ProviderRegistry, record: &UsageRecord) -> String {
     let name = record.provider.as_deref().unwrap_or(&record.runner);
@@ -642,15 +655,29 @@ fn plan_provider(
     state.started.retain(|started| at(&started.at).is_some_and(|when| hours_between(when, now) <= (KEEP_STARTED_DAYS * 24) as f64));
     let mut projects = Projects::default();
 
-    // The window: the highest reading across accounts.
-    let reading = inputs
+    let records: Vec<&UsageRecord> = inputs.records.iter().filter(|record| provider_of(&inputs.providers, record) == name.to_ascii_lowercase()).collect();
+
+    // The window: the highest current reading across accounts.
+    let in_window: Vec<&UsageReading> = inputs
         .readings
         .iter()
         .filter(|reading| reading.provider.eq_ignore_ascii_case(name) && reading.window.as_deref() == Some(planner.window.as_str()))
         .filter(|reading| reading.used_percent.is_some() && reading.resets_at.as_deref().and_then(at).is_some_and(|reset| reset > now))
+        .collect();
+    let reading = in_window
+        .iter()
+        .copied()
+        .filter(|reading| is_current(reading, &records, now))
         .max_by(|a, b| a.used_percent.unwrap_or(0.0).total_cmp(&b.used_percent.unwrap_or(0.0)));
     let Some(reading) = reading else {
-        plan.why = Some(format!("no current {} reading of {name}", planner.window));
+        let stale = in_window.iter().filter_map(|reading| at(&reading.read_at)).max();
+        plan.why = Some(match stale {
+            Some(read) => format!(
+                "no current {} reading of {name}: the newest, from {read}, is over {MAX_READING_HOURS:.0} hours old and {name} jobs ended since",
+                planner.window
+            ),
+            None => format!("no current {} reading of {name}", planner.window),
+        });
         return plan;
     };
     let used = reading.used_percent.unwrap_or(0.0);
@@ -666,8 +693,6 @@ fn plan_provider(
     plan.hours_left = Some(hours_left);
     plan.end = Some(end);
     plan.rate = Some(rate);
-
-    let records: Vec<&UsageRecord> = inputs.records.iter().filter(|record| provider_of(&inputs.providers, record) == name.to_ascii_lowercase()).collect();
 
     // Calibration: dollars per 1% and per effort unit.
     if state.calibration.as_ref().is_some_and(|calibration| !same_reset(&calibration.reset, reset)) {
@@ -1105,5 +1130,26 @@ mod tests {
         .unwrap_or_else(|err| panic!("overview: {err}"));
         let found = holds("claude", &[overview]);
         assert_eq!(found, vec!["claude held until 2026-12-02T00:00:00Z".to_string(), "queue paused (signing)".to_string()]);
+    }
+
+    /// DEV-1524: a reading two days old, with Claude jobs ended since, says
+    /// nothing about the window now; with none ended since it still holds.
+    #[test]
+    fn dev1524_an_old_reading_is_current_only_while_no_job_ended_since() {
+        let now: Timestamp = "2026-12-21T09:00:00Z".parse().unwrap_or_else(|err| panic!("now: {err}"));
+        let reading = |read_at: &str| UsageReading {
+            provider: "claude".to_string(),
+            account: None,
+            window: Some("seven_day".to_string()),
+            status: "allowed".to_string(),
+            used_percent: Some(40.0),
+            resets_at: Some("2026-12-25T00:00:00Z".to_string()),
+            read_at: read_at.to_string(),
+            job_id: None,
+        };
+        let ended = UsageRecord { finished_at: "2026-12-21T08:00:00Z".to_string(), ..UsageRecord::default() };
+        assert!(!is_current(&reading("2026-12-19T20:46:00Z"), &[&ended], now), "jobs ended after it");
+        assert!(is_current(&reading("2026-12-19T20:46:00Z"), &[], now), "nothing ran since");
+        assert!(is_current(&reading("2026-12-21T07:30:00Z"), &[&ended], now), "within the age bound");
     }
 }

@@ -1,0 +1,135 @@
+title: 'Budget planner plans on a stale Claude reading: T3 Code jobs report no windows'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-21T08:57:16.425685+00:00
+modified: 2026-12-21T09:17:47.562750+00:00
+effort: 2.19pt
+comments:
+- date: 2026-12-21T09:14:25.439108+00:00
+  author: claude
+  text: |-
+    lotar now reads Claude's windows from T3 Code's logs; the planner no longer plans on an old reading.
+
+    - `provider_usage.rs`: new T3 reader: `rate_limit_event` → `unifiedWindows` in `$T3CODE_HOME/userdata/logs/provider/events.*.log` (8 newest logs, last 1 MiB, once a minute), provider from the instance id (`claudeAgent` → `claude`), `read_at` = `written_at`
+    - `budget_planner.rs`: a reading counts if read within 3 hours, or if no job of that provider ended after it. Otherwise `why` is "no current … reading … over 3 hours old and claude jobs ended since"
+    - Why the "no job ended since" exception: a quiet night would otherwise deadlock, because without a reading nothing starts, and with nothing running no new reading comes
+    - Live: `lotar usage` shows claude seven_day 59%, read 09:10Z (was 40% from 12-19). `lotar agent plan` gives rate 1.17%/h (planner.ts: 1.16)
+    - `pace` is still null until the window's history has 2 hours of readings
+    - Docs: `docs/help/usage.md`, `docs/help/agent.md`
+    - No overlap with main
+  report:
+    commits:
+    - hash: 69c7062b6
+      what: read Claude's windows from T3 Code's provider logs; planner refuses an old reading once jobs ended after it
+    checks:
+    - command: cargo nextest run -p lotar-agent dev1524 provider_usage budget_planner dev987
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the changed files
+    - command: lotar usage and lotar agent plan (this build, scratch planner config)
+      result: passed
+      reason: claude seven_day 59% read 2026-12-21T09:10Z, rate 1.17%/h
+    - command: npm test; npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261221T085717.536Z-1
+- date: 2026-12-21T09:17:23.697812+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `69c7062b6` (`main..HEAD`): `crates/lotar-agent/src/services/provider_usage.rs`, `crates/lotar-agent/src/services/budget_planner.rs`, `docs/help/usage.md`, `docs/help/agent.md`.
+    - Verified `t3_event` matches live `~/.t3/userdata/logs/provider/events.*.log` (`rate_limit_event` → `unifiedWindows`, `written_at`, provider mapped via `ProviderRegistry::t3_agent`), with the same `LOTAR_AGENT_QUEUE_DIR` isolation and 60s throttle as Codex sessions.
+    - Verified `budget_planner::is_current` rejects readings older than 3 hours once a provider job has ended after them (with `why: no current <window> reading of <provider>: ...`), while preserving quiet-period recovery when no jobs ran since.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run -p lotar-agent dev1524 provider_usage budget_planner dev987` (42 passed), `npm run lint`, and `npm run test:changed`; worktree is clean.
+    - No blocking or minor findings; no follow-up tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent dev1524 provider_usage budget_planner dev987
+      result: passed
+      reason: 42 passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 0 UI/smoke specs mapped
+    - command: npm test; npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Merge agent/DEV-1524
+  job: job-20261221T091442.905Z-4
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01de5e80bc3970ec8fbc61e573484f0ee6912e086ab37ad4c50a1fdf15cba120
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A268b6e21541afa58b88cd8fd39ff7266ba5115a62a0d103a2997e0d95f105804
+description: |-
+  Found (STD-1175 live check, 2026-12-21 08:55Z, lotar 0.17.0-next.8): `lotar agent plan --format json` with agent.planner.claude reads used 40% from a reading of 2026-12-19T20:46Z (job-20261219T203217.789Z-5); T3 Code's provider logs, which standards' scripts/planner.ts reads, say 59%. budget_planner.rs takes any reading whose reset is still ahead, however old, so the rate is 1.77%/h instead of 1.16%/h and pace is null. Most Claude jobs here run on the t3 runner, which reports no windows (docs/help/usage.md), and the Claude runner reports the used share only once Claude warns.
+
+  Check: lotar usage shows a claude seven_day reading less than an hour old while Claude jobs run through T3 Code, and the planner refuses (why: no current reading) a reading older than a set age.
+
+  Done: lotar reads Claude's windows from T3 Code's provider logs (~/.t3/userdata/logs/provider/events.*, as it reads Codex's session files), and the planner only plans on a reading of bounded age. Unblocks STD-1175 (retire standards' planner.ts).
+tags:
+- health
+custom_fields:
+  finding: planner:claude-reading
+history:
+- at: 2026-12-21T08:57:17.312054+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T08:57:17.604980+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-21T08:57:23.573100+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T08:57:26.977319+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01de5e80bc3970ec8fbc61e573484f0ee6912e086ab37ad4c50a1fdf15cba120
+- at: 2026-12-21T09:14:42.498089+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-21T09:14:50.455869+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A268b6e21541afa58b88cd8fd39ff7266ba5115a62a0d103a2997e0d95f105804
+- at: 2026-12-21T09:17:23.944066+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-21T09:17:47.562750+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+fix_provider: claude
