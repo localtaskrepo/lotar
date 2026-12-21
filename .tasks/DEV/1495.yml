@@ -1,10 +1,11 @@
 title: 'Refactor 5b: workflow status roles in config (merging, review, hand-back, parked, waiting) and the merge profile, instead of Merging, review, HelpNeeded and Blocked by name'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-20T05:35:14.097801+00:00
+modified: 2026-12-21T02:42:18.101004+00:00
 relationships:
   depends_on:
   - DEV-1208
@@ -12,6 +13,8 @@ relationships:
   related:
   - DEV-1210
   parent: DEV-1489
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82b50ac9df44b416f4534af6d9c6a89aaea2a8a03e8e1d0ed14ee381bcb6f5a5
 description: |-
   The rest of step 5 (DEV-1208) of the refactor plan in `docs/research/architecture-review.md`. DEV-1208 did the provider registry (`agent.providers`) and one profile kind; this part waits for DEV-1480, which adds `issue.waiting_states` (a project-scoped status key modeled on `issue.done_states`) and replaces `status_feed.rs` `WAITING_STATUSES`.
 
@@ -40,3 +43,15 @@ tags:
 - agent
 - spare
 - waits
+history:
+- at: 2026-12-21T02:42:17.009439+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-21T02:42:18.101004+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82b50ac9df44b416f4534af6d9c6a89aaea2a8a03e8e1d0ed14ee381bcb6f5a5

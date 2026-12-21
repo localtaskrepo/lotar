@@ -750,7 +750,9 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         .poll(() => line.getByTestId('agent-queue-state-reason').count(), { timeout: 10_000 })
                         .toBeGreaterThanOrEqual(5);
                     expect(await queueLineFit(page)).toMatchObject({ head: true, counts: true });
-                    await page.unroute('**/api/jobs?*');
+                    // Wait for a poll still inside the handler: a plain unroute continues it on the
+                    // server, and its later fulfill rejects with "Route is already handled" (DEV-1518).
+                    await page.unrouteAll({ behavior: 'wait' });
                     await page.getByRole('button', { name: 'Refresh jobs' }).click();
                     await page.setViewportSize({ width: 1280, height: 800 });
                     await line.click();

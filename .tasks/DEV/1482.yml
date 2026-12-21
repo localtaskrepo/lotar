@@ -1,10 +1,11 @@
 title: 'Hardcoded status names: HelpNeeded/Blocked as waiting signal in status feed, job finalize, worktree and insights'
-status: Todo
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-20T01:01:50.188678+00:00
-modified: 2026-12-20T01:24:58.407653+00:00
+modified: 2026-12-21T02:43:34.481113+00:00
 effort: 1.28pt
 relationships:
   depends_on:
@@ -12,6 +13,8 @@ relationships:
   related:
   - DEV-1466
   - DEV-1480
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba63271eed54279d3e2ca9205db75869c732167817ed49a8e2946db8d32caf7c
 description: |-
   Found 2026-12-19 while scoping DEV-1480. Owner 2026-12-19: "we don't hardcode any project values in the tool and that all statuses are configurable".
 
@@ -27,6 +30,7 @@ description: |-
   Depends on DEV-1480 (it introduces the key).
 tags:
 - health
+- spare
 custom_fields:
   finding: no-hardcoded-statuses:waiting-statuses
 history:
@@ -45,3 +49,25 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1480"]}'
+- at: 2026-12-21T02:42:51.965013+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-21T02:42:52.108889+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T02:43:33.310387+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T02:43:34.481113+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba63271eed54279d3e2ca9205db75869c732167817ed49a8e2946db8d32caf7c

@@ -1,20 +1,43 @@
 title: 'Waiting-for-you board: per-project waiting statuses, so the board shows exactly the counted tickets'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-20T02:05:19.190571+00:00
-modified: 2026-12-20T02:05:35.691927+00:00
+modified: 2026-12-21T02:56:56.389468+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1480
   related:
   - DEV-1480
-description: 'Found in the DEV-1480 review (the fix agent named it as a limit): the badge links to `/boards?assignee=@me&status=<union of every project''s issue.waiting_states>` (`crates/lotar-lib/src/services/status_feed.rs` `all_waiting_states`). When projects configure different lists, the board also shows tickets whose status waits only in another project, so it shows more than the count. Fix: a filter that applies each project''s own list, or a board query the server resolves per project. Check: smoke with two projects and different waiting_states; board cards equal the count.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeabfe7da9c3d3cbab12215c5633abfe06401d4be93213012150bdadfaf874ba1
+- attachment: board-after-dark-1440.26dd269105de97fcfa05cf6b93ea1e46.png
+- attachment: board-after-dark-1920.987b43146ca32290ebff70f2dc8044a3.png
+- attachment: board-after-dark-390.a485d69d3a3fdb8a001d615a2b07ef17.png
+- attachment: board-after-light-1440.fd619e3b66651b94bbd58bfffe98622e.png
+- attachment: board-after-light-1920.f9397770423ef701986bb6c43722aa7d.png
+- attachment: board-after-light-390.9f92841e6396358392a5e0f6fd0df47f.png
+- attachment: board-before-dark-1440.1613f2436b872c256a4991f2195c199e.png
+- attachment: board-before-dark-1920.99bc3f000bf96b5b6543bf660f6a607f.png
+- attachment: board-before-dark-390.d231f9e297c1010b5305a48e855dfc59.png
+- attachment: board-before-light-1440.c58997f1a02491a6c7e900b777c20fa4.png
+- attachment: board-before-light-1920.399e207b735f31f37944f93dbdd708ed.png
+- attachment: board-before-light-390.b0c4b5581f6301201466d55a1d78f793.png
+description: |-
+  Found in the DEV-1480 review (the fix agent named it as a limit): the badge links to `/boards?assignee=@me&status=<union of every project's issue.waiting_states>` (`crates/lotar-lib/src/services/status_feed.rs` `all_waiting_states`). When projects configure different lists, the board also shows tickets whose status waits only in another project, so it shows more than the count. Fix: a filter that applies each project's own list, or a board query the server resolves per project. Check: smoke with two projects and different waiting_states; board cards equal the count.
+
+  ## Done when
+  - [ ] The task query has `has:waiting` (REST `has=waiting`, MCP, CLI `--has waiting`, search box `has:waiting`): a ticket matches when its status is in its own project's effective `issue.waiting_states` (the project's list wins over the global one, as for the count); no list anywhere matches nothing. `-has:waiting` leaves those out.
+  - [ ] The waiting-for-you badge opens `/boards?assignee=@me&has=waiting`; the button still shows only while some waiting status is configured.
+  - [ ] Smoke: two projects with different `waiting_states`; a ticket whose status waits only in the other project is not on the board; board cards equal the badge count.
+  - [ ] Rust unit test for the per-project match; docs (`docs/help`, openapi, MCP description) name the new value.
 tags:
 - ui
 - backend
+- spare
 history:
 - at: 2026-12-20T02:05:19.528560+00:00
   actor: claude
@@ -41,3 +64,90 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1480"]}'
+- at: 2026-12-21T02:44:16.879953+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, backend
+    new: ui, backend, spare
+- at: 2026-12-21T02:44:17.012957+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T02:44:36.024527+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T02:44:37.498161+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeabfe7da9c3d3cbab12215c5633abfe06401d4be93213012150bdadfaf874ba1
+- at: 2026-12-21T02:45:45.521636+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -0 lines
+- at: 2026-12-21T02:56:54.740171+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.26dd269105de97fcfa05cf6b93ea1e46.png
+- at: 2026-12-21T02:56:54.905528+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1920.987b43146ca32290ebff70f2dc8044a3.png
+- at: 2026-12-21T02:56:55.071265+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-390.a485d69d3a3fdb8a001d615a2b07ef17.png
+- at: 2026-12-21T02:56:55.224429+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1440.fd619e3b66651b94bbd58bfffe98622e.png
+- at: 2026-12-21T02:56:55.373580+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1920.f9397770423ef701986bb6c43722aa7d.png
+- at: 2026-12-21T02:56:55.532028+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-390.9f92841e6396358392a5e0f6fd0df47f.png
+- at: 2026-12-21T02:56:55.700967+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1440.1613f2436b872c256a4991f2195c199e.png
+- at: 2026-12-21T02:56:55.830228+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1920.99bc3f000bf96b5b6543bf660f6a607f.png
+- at: 2026-12-21T02:56:55.973074+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-390.d231f9e297c1010b5305a48e855dfc59.png
+- at: 2026-12-21T02:56:56.109951+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1440.c58997f1a02491a6c7e900b777c20fa4.png
+- at: 2026-12-21T02:56:56.251954+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1920.399e207b735f31f37944f93dbdd708ed.png
+- at: 2026-12-21T02:56:56.389468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-390.b0c4b5581f6301201466d55a1d78f793.png

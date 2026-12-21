@@ -1,19 +1,32 @@
 title: 'Waiting-for-you button: show the control before the first count arrives and when the event stream fails'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-20T02:05:18.294419+00:00
-modified: 2026-12-20T02:05:34.968276+00:00
+modified: 2026-12-21T02:52:19.088939+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1480
   related:
   - DEV-1480
-description: 'Found in the DEV-1480 review: `view/components/WaitingForYou.vue:5` renders the control only after the first `waiting_for_you` SSE event (`v-if="waiting.statuses.length"`). On every page load the header row shifts when it appears, and with the event stream down there is no control and no board link. DEV-1480''s Done when asks: zero or a failed count shows no number, but the control stays and the board link still works. Fix: get the configured waiting statuses without the stream (e.g. resolved config) and keep the control in place; only the number waits for the event. Check: UI unit test with no event and with a stream error; the link is present.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06cfda03ae373ee255e403120f2c558c0974767b0d9d24efbd153ee975d1ca27
+description: |-
+  Found in the DEV-1480 review: `view/components/WaitingForYou.vue:5` renders the control only after the first `waiting_for_you` SSE event (`v-if="waiting.statuses.length"`). On every page load the header row shifts when it appears, and with the event stream down there is no control and no board link. DEV-1480's Done when asks: zero or a failed count shows no number, but the control stays and the board link still works. Fix: get the configured waiting statuses without the stream (e.g. resolved config) and keep the control in place; only the number waits for the event. Check: UI unit test with no event and with a stream error; the link is present.
+
+  ## Done when
+  - [ ] `GET /api/waiting-for-you` returns `{ data: WaitingForYouEvent }`, the same count and statuses the SSE event sends; documented in `docs/help/api-quick-reference.md`, `docs/openapi.json` and `docs/help/serve.md`.
+  - [ ] The button reads that endpoint only when the stream fails (its error event, or no EventSource) or sends no count within 3 s, once per page (a failed read retries at the next stream error); a working stream costs no extra request. An SSE event wins over a read: once a count streamed, a later read answer is dropped.
+  - [ ] The last statuses are kept in the browser (localStorage), so on a later page load the button renders at once, without the count, before the read or the event answers; the read or event then corrects it (also hides it when no status is configured any more).
+  - [ ] Stream down (no event, or an error): the button and its board link are present from the REST read; the number shows only once a count is known and is non-zero.
+  - [ ] Both the read and the stream fail on a first visit (nothing kept): no button, as no waiting status is known; nothing breaks.
+  - [ ] UI unit tests: no event, stream error, kept statuses, read failure; the link is present where stated.
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-20T02:05:18.761659+00:00
   actor: claude
@@ -40,3 +53,35 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1480"]}'
+- at: 2026-12-21T02:42:53.255047+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-21T02:42:53.400338+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T02:44:16.052911+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T02:44:17.407171+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06cfda03ae373ee255e403120f2c558c0974767b0d9d24efbd153ee975d1ca27
+- at: 2026-12-21T02:45:26.435876+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2026-12-21T02:52:19.088939+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines

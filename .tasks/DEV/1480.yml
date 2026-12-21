@@ -1,11 +1,10 @@
 title: 'Navigation badge: tickets waiting for me (configured waiting statuses), with a count in /api/status'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-19T21:24:34.588260+00:00
-modified: 2026-12-21T01:47:34.934410+00:00
+modified: 2026-12-21T02:42:00.760500+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -27,6 +26,10 @@ relationships:
   - DEV-1500
   - DEV-1219
   - DEV-1496
+  - DEV-1509
+  - DEV-1510
+  - DEV-1518
+  - DEV-1410
 comments:
 - date: 2026-12-20T00:30:20.519623+00:00
   author: claude
@@ -599,6 +602,46 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1480` onto `main` conflicts in `crates/lotar-core/src/api_types.rs`, `crates/lotar-core/src/config/fields.rs`, `crates/lotar-core/src/config/normalization.rs`, `crates/lotar-core/src/config/operations.rs`, `crates/lotar-core/src/config/resolution.rs`, `crates/lotar-core/src/config/source_labels.rs`, `crates/lotar-lib/src/services/status_feed.rs`, `crates/lotar-lib/src/web_server.rs`, `docs/help/api-quick-reference.md`, `docs/help/serve.md`, `docs/openapi.json`; lotar aborted the rebase, `agent/DEV-1480` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-21T02:37:40.292445+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `e1c9b78e1` on `main` (fast-forward from `6fc59b124`); no rule files changed, so no `lotar trust`.
+
+    - Rebase conflicts came from main's refactors (DEV-1496, DEV-1509, DEV-1510, DEV-1216), so I moved the branch's code into the new places:
+      - `issue.waiting_states` is now a row in `crates/lotar-core/src/config/fields.rs`, with a `waiting_states` parser in `field_kinds.rs`. It is also in the `normalization.rs` layouts and the `resolution.rs` `present` lists. The old hand-written matches are gone on main.
+      - `WaitingForYouEvent` and `StatusFeed.waiting_count` are in `crates/lotar-agent/src/api_types.rs`, where main moved `StatusFeed`.
+      - The SSE recount is in `crates/lotar-lib/src/web_server/sse.rs` (main split up `web_server.rs`).
+      - Docs: I kept main's wording and added the waiting count.
+    - Changes the new field needed: regenerated config goldens (`LOTAR_UPDATE_GOLDEN=1`), fixture field count 44 → 45, the field in `lotar-agent` `fields_tests.rs`, and `waiting_count: {}` in main's new `view/__tests__/AgentHostsCard.spec.ts`.
+    - `/api/status` `version` stays at main's 4. The ticket said 3, but DEV-1479 had already taken 3 and DEV-1477 took 4. The branch also added its field without its own bump.
+    - CI: the first two runs failed on the gaps above. Run 2 also failed once in smoke on an unrelated route race in `ui.agent-jobs.smoke.spec.ts:745` ("Route is already handled"); that spec passed in runs 1 and 3. Run 3 passed everything. `merge/DEV-1480` deleted.
+    - Local checks too: whole-workspace `cargo nextest` (3544 passed), `WaitingForYou.spec.ts`, `lint:frontend`.
+  report:
+    commits:
+    - hash: e1c9b78e1
+      what: DEV-1480 rebased onto main 6fc59b124, ported to main's refactors
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions run https://github.com/localtaskrepo/lotar/actions/runs/50713953332 on 426656026 (the merged commit before the .tasks amend)
+    - command: npm run -s test:agent
+      result: passed
+      reason: same run https://github.com/localtaskrepo/lotar/actions/runs/50713953332 (Rust Quality Checks, UI Unit Tests)
+    - command: npm run -s smoke
+      result: passed
+      reason: same run https://github.com/localtaskrepo/lotar/actions/runs/50713953332 (Smoke Tests)
+    next: 'None here: delivery from repos.json; staff''s count drop is STAF-160; minor follow-ups DEV-1487, DEV-1488'
+  job: job-20261221T014642.524Z-2
+- date: 2026-12-21T02:41:54.435236+00:00
+  author: automation
+  text: DEV-1480 is on main (`@localtaskrepo/lotar` at `e1c9b78e1`, `step lotar` at `e1c9b78e1`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: e1c9b78e10a65cdf673b686e456cba6d0c60cf6f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A81ce1c68de5c0ff7dc92a5fcebc39e382278f725ba7b684b15c8beb1dd4a0241
 - attachment: mock-before-sidebar-light-1440.a0aacd8fee2d9dea99447466a81ba2c7.png
@@ -662,6 +705,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae38bb1435036e7c73ff5863d761f7dfd405c211b0920fb56318c007b3d446294
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4feb9e40caa3470944028de6c00518ab1639e8556a62d777e165f57d17fd6422
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab509bb176708ed7c3be730a9051edccae86ac35235f3efc50445bf02f957c7ba
+releases:
+- 21
 description: |-
   The owner's questions are HelpNeeded tickets assigned to him. The staff status page counts them in its header button, read from the board query (staff src/overview.rs, `inbox`, STAF-140, STAF-152). lotar's web UI has the board but shows no count, and `/api/status` `waiting` lists the tickets without one.
 
@@ -688,8 +733,6 @@ tags:
 - ui
 - backend
 - spare
-- fix-retried
-- review-returned
 - automation-limit-reached
 history:
 - at: 2026-12-19T21:24:35.240887+00:00
@@ -1460,4 +1503,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab509bb176708ed7c3be730a9051edccae86ac35235f3efc50445bf02f957c7ba
+- at: 2026-12-21T02:37:40.620391+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1509","DEV-1510"]}'
+- at: 2026-12-21T02:37:47.083527+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1518"]}'
+- at: 2026-12-21T02:38:06.044308+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, backend, spare, fix-retried, review-returned, automation-limit-reached
+    new: ui, backend, spare, automation-limit-reached, live-pending
+- at: 2026-12-21T02:41:53.812817+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-21T02:41:54.602698+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-21T02:41:55.416243+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, backend, spare, automation-limit-reached, live-pending
+    new: ui, backend, spare, automation-limit-reached, live-closing
+- at: 2026-12-21T02:41:57.067089+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-21T02:42:00.148891+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-21T02:42:00.760500+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, backend, spare, automation-limit-reached, live-closing
+    new: ui, backend, spare, automation-limit-reached
 fix_provider: claude
