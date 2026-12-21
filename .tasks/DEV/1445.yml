@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-17T22:10:26.376134+00:00
-modified: 2026-12-18T23:05:18.334399+00:00
+modified: 2026-12-21T08:04:39.348479+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -80,6 +80,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A126e5852b2d609b3cb43257eb06485e9944961b55cee44c2a12bf31c13d971bf
+releases:
+- 21
 description: 'Agreed in debate 1 of retro STD-1048 (STD-989, the chief of staff, DEV-1360, LOCA-819). One line in the testing-strategy skill: Vue specs are named after their components in view/__tests__/, smoke specs after the pages in smoke/tests/; before a targeted run counts as done, grep view/__tests__, smoke/tests and crates/*/tests for the testids, visible text, API field names and error messages the change renames or removes. The full suite stays at the merge (owner, DEV-1079).'
 tags:
 - small-diff
@@ -182,4 +184,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1440"]}'
+- at: 2026-12-21T08:04:39.348479+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'
 fix_provider: claude

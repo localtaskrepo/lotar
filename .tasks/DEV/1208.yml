@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-08T10:25:56.267146+00:00
-modified: 2026-12-20T06:31:52.622176+00:00
+modified: 2026-12-21T08:04:30.471120+00:00
 relationships:
   depends_on:
   - DEV-1206
@@ -224,7 +224,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d7eb2b95d93591200b0a22adfcc938a4d7ba5dd7f49b8f2047aa20e3a60d292
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dd711506cd8e2f55f5b78d481b92a6a2d67232b2ab2dc27698c0c13def3b9bf
 releases:
-- 21
+- 34
 description: |-
   Step 5 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174): the first step that lets another user swap the owner's pipeline. After step 4 (DEV-1206). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -642,4 +642,10 @@ history:
   - field: tags
     old: backend, agent, spare, live-closing
     new: backend, agent, spare
+- at: 2026-12-21T08:04:30.471120+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

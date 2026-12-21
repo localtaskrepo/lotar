@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-20T06:45:42.051293+00:00
-modified: 2026-12-20T12:51:12.557577+00:00
+modified: 2026-12-21T08:04:35.321114+00:00
 effort: 1.30pt
 relationships:
   depends_on:
@@ -128,7 +128,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67e2ac0dab4d16dd222836b72107ca03f98bcb6772ea848a87ab5fcf2a1b28b9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad57a11753c7252056cc768a678448dfc611eb34f7bb74005b37f2bd447e876e4
 releases:
-- 21
+- 34
 description: |-
   Found in the review of DEV-1212 (commit 98bbf15b1).
 
@@ -292,4 +292,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1515"]}'
+- at: 2026-12-21T08:04:35.321114+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

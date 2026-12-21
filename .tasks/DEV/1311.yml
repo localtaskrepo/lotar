@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: codex
 created: 2026-12-10T11:49:53.911147+00:00
-modified: 2026-12-17T18:31:18.749863+00:00
+modified: 2026-12-21T08:04:46.221959+00:00
 relationships:
   related:
   - DEV-801
@@ -13,6 +13,7 @@ relationships:
   - DEV-1086
   - DEV-978
   - DEV-785
+  - DEV-1410
 comments:
 - date: 2026-12-14T17:31:39.728893+00:00
   author: claude
@@ -120,6 +121,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4c5175f5e3965a80074a8ffe60eec209be47b609717ca1bb57c1cf52a7e9a74
+releases:
+- 21
 description: 'DEV-1303 review at db62553f4, Nextest run a55842d5-d194-4afa-ab49-a7fcfbad9e03: `dev605_merge_without_agent_test::without_github_the_checks_run_here_and_the_merge_says_why` hit its 60s job deadline (still running) during 1,133 selected tests and passed alone in 6.536s. `web_api_integration_test::watcher_reports_config_edits_and_ignores_internal_files` passed on retry and passed in the 91-test focused rerun. Check serial wall-clock grouping for both. The DEV-1303 review was read-only.'
 tags:
 - flaky
@@ -225,4 +228,14 @@ history:
   - field: tags
     old: flaky, small-diff, live-closing
     new: flaky, small-diff
+- at: 2026-12-21T08:04:38.163560+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-21T08:04:46.221959+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
 fix_provider: claude

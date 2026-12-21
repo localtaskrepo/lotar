@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-20T11:30:20.235106+00:00
-modified: 2026-12-20T13:07:10.795674+00:00
+modified: 2026-12-21T08:04:37.109360+00:00
 effort: 1.51pt
 relationships:
   depends_on:
@@ -104,7 +104,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f3cce32df13f313072215fef30f7bc30fcd834374aa418c8399fb1d782d2228
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab9e263a0b8f74fa5d6a690bede3328c2bfe56c6126c3338a7672c8ab22cf55f
 releases:
-- 21
+- 34
 description: |-
   Found in the review of DEV-1499 (commit c7bc4e7c8).
 
@@ -233,4 +233,10 @@ history:
   - field: tags
     old: backend, agent, spare, live-closing
     new: backend, agent, spare
+- at: 2026-12-21T08:04:37.109360+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

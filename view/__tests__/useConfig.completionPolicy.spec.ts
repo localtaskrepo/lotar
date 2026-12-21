@@ -4,6 +4,7 @@ import {
     ensureCompletionPolicy,
     invalidateCompletionPolicies,
     projectStatusesFor,
+    projectWaitingStatesFor,
     useCompletionPolicy,
 } from '../composables/useCompletionPolicy'
 
@@ -25,6 +26,24 @@ describe('useConfig and the completion policy share a config (DEV-1355)', () => 
         expect(showConfigMock).toHaveBeenCalledTimes(1)
         expect(useCompletionPolicy().policyFor('ACME')?.doneLabels).toEqual(['Done'])
         expect(projectStatusesFor('ACME')).toEqual(['Todo', 'Done'])
+    })
+
+    it("the panel's project config also answers its waiting and blocked statuses (DEV-1520)", async () => {
+        invalidateCompletionPolicies()
+        showConfigMock.mockResolvedValue({
+            issue_states: ['Todo', 'NeedsAnswer', 'Parked', 'Done'],
+            issue_waiting_states: ['NeedsAnswer'],
+            issue_blocked_states: ['Parked'],
+            effective_done_states: ['Done'],
+        })
+
+        expect(projectWaitingStatesFor('ACME')).toEqual([])
+        await useConfig().refresh('ACME')
+
+        expect(projectWaitingStatesFor('ACME')).toEqual(['NeedsAnswer', 'Parked'])
+        showConfigMock.mockResolvedValue({ issue_states: ['Todo', 'Done'], effective_done_states: ['Done'] })
+        await useConfig().refresh('BETA')
+        expect(projectWaitingStatesFor('BETA')).toEqual([])
     })
 
     it('a project config that failed for the page is not asked again by the policy', async () => {

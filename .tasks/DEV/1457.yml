@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-18T21:43:24.466174+00:00
-modified: 2026-12-19T21:57:21.845988+00:00
+modified: 2026-12-21T08:04:31.716748+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -249,7 +249,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac715c2c5a3549679425358b1bc2dd6dcaa65fe275bd4609b9e89fc05e6c3a686
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f70121de37ebde656312e944f3efa6ce5f658f54e5879d77ab2808fb6f035b8
 releases:
-- 21
+- 34
 description: |-
   Owner 2026-12-18 (standards STD-1099): "Yeah I like that design. Let's switch to that and then iterate on it ... Consider if any other processes can make use of this functionality AMD if it makes sense to generalize the implementation"; the generic planner belongs in lotar (owner 2026-12-02: separate lotar functionality from what's specific to the swarm).
 
@@ -555,4 +555,10 @@ history:
   - field: tags
     old: spare, ui, live-closing
     new: spare, ui
+- at: 2026-12-21T08:04:31.716748+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

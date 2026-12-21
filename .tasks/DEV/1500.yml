@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-20T07:09:17.409214+00:00
-modified: 2026-12-20T08:07:00.778847+00:00
+modified: 2026-12-21T08:04:35.453747+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -97,7 +97,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abaddcca402ee889ef50c89c602995df25b6c763206d08133179f862a8e7635f8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef1ca68d151a6a60dd84ad1a14694711295b1fb0f8670c93b6a3c9383488eda
 releases:
-- 21
+- 34
 description: 'Found 2026-12-19 in DEV-182: `map_remote_value_for_pull` (`crates/lotar-lib/src/services/sync_service/mapping.rs`) picks `candidates.first()` when several local values map to one remote value and the task is new. `values` is a BTreeMap, so with the documented GitHub mapping (Todo/InProgress/Blocked...: open) a pulled open issue becomes a `Blocked` task. Check: a unit test pulling a new open issue with that mapping. Done when a new task gets the project''s default status when it is among the candidates (else the first listed in `issue.states`), with a test.'
 tags:
 - health
@@ -213,4 +213,10 @@ history:
   - field: tags
     old: health, spare, live-closing
     new: health, spare
+- at: 2026-12-21T08:04:35.453747+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

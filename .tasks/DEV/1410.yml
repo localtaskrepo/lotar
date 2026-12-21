@@ -1,11 +1,11 @@
 title: Release v0.17.0
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-15T18:03:29.610618+00:00
-modified: 2026-12-21T04:16:41.220530+00:00
+modified: 2026-12-21T08:04:46.222232+00:00
 due_date: 2026-12-20
 relationships:
   depends_on:
@@ -121,6 +121,8 @@ relationships:
   - DEV-1488
   - DEV-1482
   - DEV-1519
+  - DEV-1495
+  - DEV-1311
 comments:
 - date: 2026-12-15T18:04:03.131009+00:00
   author: claude
@@ -164,10 +166,24 @@ comments:
 
     - DEV-1476 is in `next.5`, DEV-1475/1477/1478/1479 in `next.6`, and DEV-1480 (`e1c9b78e1`) in no tag yet (`git tag --contains`).
     - Either move them to the next release or promote a later build. STAF-160 waits until a build containing them is installed on this Mac.
+- date: 2026-12-21T08:01:57.482198+00:00
+  author: claude
+  text: 'Stalled since 2026-12-21T05:22Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-21T08:04:45.931236+00:00
+  author: claude
+  text: |-
+    Build picked: `v0.17.0-next.3` (`aa3484d58`), served 36h unbroken; record fixed to what it holds.
+
+    - Log: `Build: lotar 0.17.0-next.3, serving since 2026-12-19T19:25:18Z`; `ps -o etime`: `01-12:38:28` (standards `lotar … serve`)
+    - No health finding against next.3: those filed since are CI/test/UI-review findings on later commits (DEV-1482, 1492, 1494, 1500, 1502, 1507, 1518, 1521); no `[patch.crates-io]` in its `Cargo.toml`
+    - Moved 59 tickets whose commits are after next.3 to new release `0.18.0` (#34), DEV-1475 to DEV-1480 among them (STAF-160's heads-up), checked with `git merge-base --is-ancestor`
+    - Added 12 tickets in the build and in no release: DEV-1311, 1419, 1423, 1424, 1427, 1429, 1431, 1433, 1443, 1445, 1447, 1460
+  job: job-20261221T080316.825Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0415414d4fe7082f1c28ecfe1d1d720bbeeb76c0525ada4dc5b6e926c4cc1991
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6014c54301d9bbcca26df1469e2c4a0a007fa9d91f88e5bb3376bfafba70a81
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b4818c6abd44d3d33de4f4b4ea8db2e425ac4cca2337ec5332b06c981cecdad
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A624fff2986a0efce553297061dc4b11d3c11ba5ea9d0ed7bb72cd60dc37763b6
 releases:
 - 21
 description: |-
@@ -182,7 +198,6 @@ description: |-
   Tickets that need this installed version are Blocked and depend on this ticket (`lotar task relationships add DEV-N <this> --kind depends-on`); closing it hands them back for their check.
 tags:
 - spare
-- waits
 history:
 - at: 2026-12-15T18:03:30.325642+00:00
   actor: claude
@@ -873,4 +888,31 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1519"]}'
+- at: 2026-12-21T05:22:06.696428+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1495"]}'
+- at: 2026-12-21T08:01:52.698023+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-21T08:01:54.177090+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, waits
+    new: spare
+- at: 2026-12-21T08:03:35.673609+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A624fff2986a0efce553297061dc4b11d3c11ba5ea9d0ed7bb72cd60dc37763b6
+- at: 2026-12-21T08:04:46.222232+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1311"]}'
 fix_provider: claude

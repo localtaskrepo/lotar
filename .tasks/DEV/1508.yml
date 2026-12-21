@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-20T09:00:37.780758+00:00
-modified: 2026-12-20T13:17:31.108728+00:00
+modified: 2026-12-21T08:04:36.276060+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -122,7 +122,7 @@ references:
 - attachment: agents-before-light-390.868bdcc3408c7a8e59bb2e270b4919d7.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6c8d20fc0ca095825db08011d98c29d8a4d103a7c74ac353695070bb97913f4
 releases:
-- 21
+- 34
 description: |-
   Found in DEV-1483.
 
@@ -314,4 +314,10 @@ history:
   - field: tags
     old: backend, agent, spare, ui, live-closing
     new: backend, agent, spare, ui
+- at: 2026-12-21T08:04:36.276060+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

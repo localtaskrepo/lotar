@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-08T10:26:36.977771+00:00
-modified: 2026-12-20T13:54:34.625344+00:00
+modified: 2026-12-21T08:04:30.940852+00:00
 relationships:
   depends_on:
   - DEV-1193
@@ -177,7 +177,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc0c6a81b9d71d96ae5618a088ac334a415a3ec01e032dd8aaa80ae0350b8236
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ac25892f18a961961d5fafaefc8ade632b3516c9bab0aefa81b4a75fd649d39
 releases:
-- 21
+- 34
 description: |-
   Step 9 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 2 and 5 (DEV-1193, DEV-1208); step 1 is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -479,4 +479,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1505"]}'
+- at: 2026-12-21T08:04:30.940852+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

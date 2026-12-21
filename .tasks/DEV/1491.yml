@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-20T02:31:31.663785+00:00
-modified: 2026-12-20T12:07:38.724933+00:00
+modified: 2026-12-21T08:04:34.335376+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -124,7 +124,7 @@ references:
 - attachment: agents-before-light-390.56c15bb31caa571ae2da57b8fc8c1a7e.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade12d3a7a28b72c27460c3867aaac49f73bdcc58dd9e52eb608a053d38c79b4e
 releases:
-- 21
+- 34
 description: |-
   Found in the DEV-1477 review. The Hosts card takes `holds` from the gates' last saved check (`memory_gate::status`, `disk_gate::status`), which runs only when the queue tries to start a job. On an idle server the card can read Load `70 of 56` (CPU 95% busy) and Memory `12% free · min 30%` with pressure warn, yet show "✓ Runs jobs" and no "holds" (seen with `LOTAR_MEMORY_READING=free=12,swap=7/8,load=60/14,load1=70,cpu=95,pressure=warn` on a fresh `lotar serve`).
 
@@ -345,4 +345,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1498"]}'
+- at: 2026-12-21T08:04:34.335376+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

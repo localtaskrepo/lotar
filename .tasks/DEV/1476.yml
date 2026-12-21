@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-19T21:24:31.743518+00:00
-modified: 2026-12-20T01:20:55.302939+00:00
+modified: 2026-12-21T08:04:32.702453+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -213,7 +213,7 @@ references:
 - attachment: agents-after-light-390.2fd259e1b9121b3cd279ad4850704848.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05d5b1aa95279fe8eb7667b8859018df60cd338792fc05ce803d02e9968f7211
 releases:
-- 21
+- 34
 description: |-
   The staff status page charts merges per hour for the last 24 hours (staff src/health.rs, `merges`): the owner's quickest sign that work flows. lotar's `/api/status` already has `runs_per_hour` per profile, but the web UI has no chart.
 
@@ -570,4 +570,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1477"]}'
+- at: 2026-12-21T08:04:32.702453+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

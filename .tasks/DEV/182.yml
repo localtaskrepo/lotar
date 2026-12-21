@@ -4,7 +4,7 @@ priority: Low
 type: Feature
 reporter: mallox
 created: 2026-10-25T02:35:38.565868+00:00
-modified: 2026-12-20T07:36:55.855868+00:00
+modified: 2026-12-21T08:04:37.914823+00:00
 relationships:
   blocks:
   - DEV-1501
@@ -310,7 +310,7 @@ references:
 - attachment: sync-remote-dialog-before-light-390.8e3f24e2a3377644e01a8c7b722eba33.webp
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9f521c9e6d25d6b09c068766a6aac6f5a7d96ebce34792ea87afe363f3d00cc
 releases:
-- 21
+- 34
 description: We should sync back and forth between github and dev tickets
 tags:
 - ui
@@ -667,4 +667,10 @@ history:
   - field: tags
     old: ui, live-closing
     new: ui
+- at: 2026-12-21T08:04:37.914823+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

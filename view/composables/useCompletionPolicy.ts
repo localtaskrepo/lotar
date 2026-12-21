@@ -73,6 +73,8 @@ const REFRESH_DEDUPE_MS = 300
 const policyRecords = reactive(new Map<string, PolicyRecord>())
 /** DEV-1355: each project's configured statuses, from the same config response, so the board needn't fetch it again. */
 const statusRecords = reactive(new Map<string, string[]>())
+/** DEV-1520: each project's `issue.waiting_states` and `issue.blocked_states`, from the same config response. */
+const waitingRecords = reactive(new Map<string, string[]>())
 const inflight = new Map<string, Promise<void>>()
 /**
  * DEV-1355: when a project's config last failed to load. Consumers of the same page load (config, board, task
@@ -168,6 +170,7 @@ function recordPolicy(prefix: string, config: unknown, force: boolean): void {
     recordTagProperties(prefix, config)
     const states = (config as { issue_states?: unknown } | null)?.issue_states
     if (Array.isArray(states)) statusRecords.set(prefix, states.map(String))
+    waitingRecords.set(prefix, waitingStatesOf(config))
     const policy = extractPolicy(prefix, config)
     if (policy) emptyAt.delete(prefix)
     else emptyAt.set(prefix, Date.now())
@@ -210,6 +213,22 @@ export function ensureCompletionPolicy(prefix: string): Promise<void> {
 /** A project's configured statuses as its last policy fetch returned them (null before one succeeded). */
 export function projectStatusesFor(prefix: string): string[] | null {
     return statusRecords.get(prefix.trim()) ?? null
+}
+
+/** A config response's `issue.waiting_states` and `issue.blocked_states`; empty when neither is set. */
+function waitingStatesOf(config: unknown): string[] {
+    const source = (config ?? {}) as { issue_waiting_states?: unknown; issue_blocked_states?: unknown }
+    return [source.issue_waiting_states, source.issue_blocked_states].flatMap((list) =>
+        Array.isArray(list) ? list.map(String) : [],
+    )
+}
+
+/**
+ * A project's waiting and blocked statuses as its last policy fetch returned them (DEV-1520): empty before one
+ * succeeded and when the project configures neither.
+ */
+export function projectWaitingStatesFor(prefix: string | null | undefined): string[] {
+    return waitingRecords.get((prefix ?? '').trim()) ?? []
 }
 
 /** Ensure policies for every distinct project prefix in a task list. */
@@ -297,6 +316,7 @@ export function invalidateCompletionPolicies(prefix?: string): void {
     if (prefix === undefined) {
         policyRecords.clear()
         statusRecords.clear()
+        waitingRecords.clear()
         failedAt.clear()
         emptyAt.clear()
         // Drop refresh bookkeeping too, so an immediate follow-up refresh is
@@ -308,6 +328,7 @@ export function invalidateCompletionPolicies(prefix?: string): void {
     } else {
         policyRecords.delete(prefix.trim())
         statusRecords.delete(prefix.trim())
+        waitingRecords.delete(prefix.trim())
         failedAt.delete(prefix.trim())
         emptyAt.delete(prefix.trim())
     }

@@ -4,7 +4,9 @@
  * second cue that does not depend on colour.
  *
  * Precedence: the server's `task_state.is_done` wins (a configured done
- * state is `done` whatever its name); otherwise the status name decides, and
+ * state is `done` whatever its name); then `blocked` for a status the
+ * project lists in `issue.waiting_states` or `issue.blocked_states` (DEV-1520:
+ * from config, never from the name); otherwise the status name decides, and
  * a name that matches nothing is `open`.
  */
 export type StatusKind = 'open' | 'active' | 'review' | 'blocked' | 'done'
@@ -25,13 +27,26 @@ function hasWord(words: string[], stems: string[]): boolean {
     return words.some((word) => stems.some((stem) => word.startsWith(stem)))
 }
 
+/** Case, spaces, `_` and `-` ignored, as the server compares statuses. */
+function statusKey(status: string): string {
+    return status
+        .trim()
+        .toLowerCase()
+        .replace(/[\s_-]+/g, '')
+}
+
 const DONE_NAMES = new Set(['done', 'closed', 'wontdo', 'resolved', 'cancelled'])
 
-export function statusKind(status: string | null | undefined, isDone?: boolean | null): StatusKind {
+export function statusKind(
+    status: string | null | undefined,
+    isDone?: boolean | null,
+    waitingStates: readonly string[] = [],
+): StatusKind {
     if (isDone) return 'done'
     const words = statusWords(status ?? '')
     if (words.length === 0) return 'open'
-    if (hasWord(words, ['block', 'help', 'wait'])) return 'blocked'
+    const key = statusKey(status ?? '')
+    if (waitingStates.some((waiting) => statusKey(waiting) === key)) return 'blocked'
     if (hasWord(words, ['review', 'verif', 'qa'])) return 'review'
     if (hasWord(words, ['progress', 'doing', 'active', 'started'])) return 'active'
     if (DONE_NAMES.has(words.join(''))) return 'done'

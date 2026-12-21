@@ -1,11 +1,10 @@
 title: 'Refactor 5b: workflow status roles in config (merging, review, hand-back, parked, waiting) and the merge profile, instead of Merging, review, HelpNeeded and Blocked by name'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T05:35:14.097801+00:00
-modified: 2026-12-21T05:04:41.569452+00:00
+modified: 2026-12-21T08:04:34.815118+00:00
 relationships:
   depends_on:
   - DEV-1208
@@ -15,6 +14,7 @@ relationships:
   - DEV-1520
   - DEV-800
   - DEV-1482
+  - DEV-1410
   parent: DEV-1489
 comments:
 - date: 2026-12-21T03:22:34.857159+00:00
@@ -186,12 +186,48 @@ comments:
       reason: 145 UI unit specs, 10 smoke files / 77 tests
     next: Merge
   job: job-20261221T050110.944Z-6
+- date: 2026-12-21T05:19:48.353766+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1495` is in `main`.
+
+    - Rebase onto `main` changed nothing (`6f4638d49821`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `6f4638d49821`: https://github.com/localtaskrepo/lotar/actions/runs/50732569670
+    - Fast-forwarded `main` to `6f4638d49821`
+    - Amended the pending `.tasks` changes into the merged commit: `4f811a121995`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4f811a121
+      what: 'DEV-1495 Refactor 5b: workflow status roles in config (merging, review, hand-back, parked, waiting) and the merge profile, instead of Merging, review, HelpNeeded and Blocked by name'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50732569670'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50732569670'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50732569670'
+- date: 2026-12-21T05:22:06.550348+00:00
+  author: automation
+  text: DEV-1495 is on main (`@localtaskrepo/lotar` at `4f811a121`, `step lotar` at `4f811a121`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 4f811a1219950083ef9f45fb98f20a92dc293f60
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82b50ac9df44b416f4534af6d9c6a89aaea2a8a03e8e1d0ed14ee381bcb6f5a5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5647f4bb59188da1ee964037fe0d376ade3ad162354a41feeda3a14afbac399
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33293d129e344904f28e04b69b6a0c5d0b6349c150a096a0b885dbfb970947eb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1532a38ad74ff6e7d5cfd7845eca10b9469e6130b354f2808069291e8670f903
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8efa0b5292f16f01d0680c4194205a4c72303e17b1b8666d8e09bedc1f425967
+releases:
+- 34
 description: |-
   The rest of step 5 (DEV-1208) of the refactor plan in `docs/research/architecture-review.md`. DEV-1208 did the provider registry (`agent.providers`) and one profile kind; this part waits for DEV-1480, which adds `issue.waiting_states` (a project-scoped status key modeled on `issue.done_states`) and replaces `status_feed.rs` `WAITING_STATUSES`.
 
@@ -219,8 +255,6 @@ tags:
 - backend
 - agent
 - spare
-- review-returned
-- review-returned-twice
 history:
 - at: 2026-12-21T02:42:17.009439+00:00
   actor: mallox
@@ -373,4 +407,49 @@ history:
   - field: tags
     old: backend, agent, spare, review-returned, review-returned-twice, review-passed
     new: backend, agent, spare, review-returned, review-returned-twice
+- at: 2026-12-21T05:19:52.742262+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, review-returned, review-returned-twice
+    new: backend, agent, spare, live-pending
+- at: 2026-12-21T05:22:05.931213+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-21T05:22:06.697219+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-21T05:22:07.301563+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-pending
+    new: backend, agent, spare, live-closing
+- at: 2026-12-21T05:22:08.466272+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-21T05:22:10.908091+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-21T05:22:11.391179+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-closing
+    new: backend, agent, spare
+- at: 2026-12-21T08:04:34.815118+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

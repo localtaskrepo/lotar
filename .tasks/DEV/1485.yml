@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-20T01:26:08.988237+00:00
-modified: 2026-12-20T09:37:07.273254+00:00
+modified: 2026-12-21T08:04:33.889873+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -118,7 +118,7 @@ references:
 - attachment: agents-before-light-390.c52994affa450ad43343253e52c220e4.jpg
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4eb0eb0f05d1fd097f3688a64a6b773487d8992ace803df1721724c4b31da42d
 releases:
-- 21
+- 34
 description: |-
   Found in the DEV-1477 review: `view/pages/AgentJobs.vue` reads `/api/status` (and so This Mac's load, memory and disk in `AgentHostsCard.vue`) only on the page's refresh and after job or queue events; the 15 s queue poll calls `refreshActive()` only. On an open page with nothing happening, Load shows the value from when the page loaded. Fix: read the status feed with the 15 s poll while the page is visible (silent, as `scheduleQueueRefresh` does).
 
@@ -312,4 +312,10 @@ history:
   - field: tags
     old: ui, agent, spare, live-closing
     new: ui, agent, spare
+- at: 2026-12-21T08:04:33.889873+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

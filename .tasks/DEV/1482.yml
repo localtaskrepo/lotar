@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-20T01:01:50.188678+00:00
-modified: 2026-12-21T04:51:43.538785+00:00
+modified: 2026-12-21T08:04:33.454090+00:00
 effort: 1.28pt
 relationships:
   depends_on:
@@ -179,7 +179,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85614765636306887d7a293df5afe4fc0f3a7fc26facf27a240a83ba799f99bc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ffa852035ca92ce047a8cafe9e7b6bff401f32353f4388c4fd186a64517f4e2
 releases:
-- 21
+- 34
 description: |-
   Found 2026-12-19 while scoping DEV-1480. Owner 2026-12-19: "we don't hardcode any project values in the tool and that all statuses are configurable".
 
@@ -357,4 +357,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1495"]}'
+- at: 2026-12-21T08:04:33.454090+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

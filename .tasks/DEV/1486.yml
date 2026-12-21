@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-20T01:28:20.687227+00:00
-modified: 2026-12-20T11:13:49.544936+00:00
+modified: 2026-12-21T08:04:34.004954+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -120,7 +120,7 @@ references:
 - attachment: agents-before-light-390.130407e16affa5ed01e355495b334c84.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa85beac0c0c4a8f1cdcf03712bc21db5e1af908c36ca8fbc7f33b190a6c7ee21
 releases:
-- 21
+- 34
 description: |-
   Found in the DEV-1478 review. DEV-1478's Done when says a failed `/api/status` read leaves the Needs attention card out; `refreshOdd` in `view/pages/AgentJobs.vue` (around line 888) keeps the last list on an error instead, and `docs/help/agent.md` (Web UI) documents that. Only reachable after an earlier read succeeded.
 
@@ -327,4 +327,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1511"]}'
+- at: 2026-12-21T08:04:34.004954+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

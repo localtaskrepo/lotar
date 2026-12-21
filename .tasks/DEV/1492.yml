@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-20T02:53:29.742210+00:00
-modified: 2026-12-20T07:52:14.443588+00:00
+modified: 2026-12-21T08:04:34.446970+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -117,7 +117,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aedde1571d9834ca9e99933d7458f72f3ec8dc64a7f278fa275c01f01d97435e9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A199bb10208c3e583b16170f76b152e9dcca006a575bd1390a4663e5fbf037609
 releases:
-- 21
+- 34
 description: 'Found: DEV-1477 merge CI run https://github.com/localtaskrepo/lotar/actions/runs/50570966322 attempt 1 failed: `sprints sent more than the changed tasks: expected [ ''/api/tasks/get?id=LSUL-5'', …(1) ] to deeply equal []`; the rerun of the same commit passed and main passes. Check: `npm run smoke -- ui.live-update-requests` repeated, or CI reruns. Done: the sprints case sends only the changed tasks every run (or the extra request is explained and the spec fixed).'
 tags:
 - health
@@ -233,4 +233,10 @@ history:
   - field: tags
     old: health, spare, live-closing
     new: health, spare
+- at: 2026-12-21T08:04:34.446970+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

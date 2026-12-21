@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-20T10:19:46.283915+00:00
-modified: 2026-12-20T14:21:47.458920+00:00
+modified: 2026-12-21T08:04:36.864599+00:00
 relationships:
   depends_on:
   - DEV-1498
@@ -165,7 +165,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d41b8ac8d667f87269a8581e0f782510b33ecb14ae875dbfbb1db0af46cb44f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A169d9008d72327f0d40613dacfbbbb849326e8b8f3f3da645b6a205416a3108f
 releases:
-- 21
+- 34
 description: |-
   The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1498 so each step stays reviewable, as DEV-1498 was split from DEV-1212.
 
@@ -318,4 +318,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1506"]}'
+- at: 2026-12-21T08:04:36.864599+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

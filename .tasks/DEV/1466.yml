@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-19T19:28:03.720319+00:00
-modified: 2026-12-21T03:22:22.629063+00:00
+modified: 2026-12-21T08:04:32.100047+00:00
 effort: 2.19pt
 relationships:
   blocks:
@@ -272,7 +272,7 @@ references:
 - attachment: insights-team-before-light-1920.23f7b25a13ab87f48a139c4661ec950b.png
 - attachment: insights-team-before-light-390.4626917eb5a42a34e5c7c2b2390a147b.png
 releases:
-- 21
+- 34
 description: |-
   Found in a review of the Insights pages on 2026-12-19, checked against the real tickets in STD (1167) and DEV (1464) with a copy of `build_timeline`, 30 days as of 2026-12-19.
 
@@ -734,4 +734,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1520"]}'
+- at: 2026-12-21T08:04:32.100047+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

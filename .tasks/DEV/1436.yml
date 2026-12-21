@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: codex
 created: 2026-12-17T18:46:36.722482+00:00
-modified: 2026-12-19T21:01:54.861111+00:00
+modified: 2026-12-21T08:04:31.431532+00:00
 relationships:
   depends_on:
   - DEV-1412
@@ -101,7 +101,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66574637c36ee7acd29732e5b2955a3801c7ab1bf08cb4b2a28363ed44ef29e5
 releases:
-- 21
+- 34
 description: |-
   ## Found
 
@@ -216,4 +216,10 @@ history:
   - field: tags
     old: spare, live-closing
     new: spare
+- at: 2026-12-21T08:04:31.431532+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

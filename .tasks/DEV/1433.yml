@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-17T18:18:00.204178+00:00
-modified: 2026-12-17T18:44:18.970180+00:00
+modified: 2026-12-21T08:04:39.115452+00:00
 relationships:
   blocks:
   - DEV-1434
@@ -127,6 +127,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc25cf3bbc791db64344dfa3fdf6b0de637b6bac8acb1ebeb302df7f310d8ba2
+releases:
+- 21
 description: |-
   ## Found
   STD-867's check of STD-865 (2026-12-17). lotar is not in standards' `server.serve`, so DEV runs only its own `.tasks/DEV/automation.yml`, not the instance's shared rules. That copy has local edits, so `repos.ts --fix` merges standards' `configs/lotar/automation.yml` only partly: it has "Live step first" but no "Live tag stays" (STD-865), the rule that refuses removing `live-pending` unless live.ts sets `live-closing` or the ticket waits on the owner.
@@ -250,4 +252,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1412"]}'
+- at: 2026-12-21T08:04:39.115452+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'
 fix_provider: claude

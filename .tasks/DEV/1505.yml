@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-20T08:27:41.958231+00:00
-modified: 2026-12-20T16:07:09.480604+00:00
+modified: 2026-12-21T08:04:36.027069+00:00
 relationships:
   depends_on:
   - DEV-1213
@@ -236,7 +236,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabe57d9cac8e04bf0f7b8ec21681b1def38671081cfedfde13d7bb141ee85169
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A146df6eb670c0b70e104839576d30e40a6902c0dc6c61ece07f050cc1a582862
 releases:
-- 21
+- 34
 description: |-
   DEV-1213 added the `RunnerBackend` trait (`agent_job_service/runner_backend.rs`) and moved the T3 Code runner into `agent_job_service/t3/` behind cargo feature `t3`. This step moves the T3 paths left in shared job code and in `agent_hosts` behind that trait. The crate cut (`agent_job_service/t3/` as crate `lotar-agent-t3`) is split to DEV-1516: it needs a public surface of about 100 job-service items first.
 
@@ -518,4 +518,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1506"]}'
+- at: 2026-12-21T08:04:36.027069+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

@@ -1,10 +1,11 @@
 title: Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
-status: Blocked
+status: InProgress
 priority: High
 type: Bug
 reporter: triage
+assignee: '@fix'
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-20T00:38:44.956429+00:00
+modified: 2026-12-21T08:04:38.400477+00:00
 due_date: 2026-12-20
 relationships:
   blocks:
@@ -254,9 +255,18 @@ comments:
     Off the owner's list (STD-1179, point 1): a wait on the 24 h soak, not his question.
     - Blocked, unassigned, tag `waits`, due `2026-12-20`: live.ts stays quiet until the due day has passed, then rechecks.
     - Over 400 MB then is agents' work: `@fix`, then `@fix-fable`.
+- date: 2026-12-21T08:01:50.542561+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `ae5883e15`, `step lotar` at `4f811a121`.'
+- date: 2026-12-21T08:01:50.890490+00:00
+  author: automation
+  text: 'Live failure handed to @fix: a new failure (owner 2026-12-19, STD-1179). The live check delivers again once its fix is merged or it is back in the queue.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3089f6ab262a612ed52bafaba57e7ad4ff8e2373bc1525bfe470275c07746416
+releases:
+- 21
 description: |-
   DEV-1386 failed its post-install footprint check on 2026-12-17 at 08:02 UTC. The standards listener on port 19305 was PID 41041 on v0.16.19, up 38 h. `footprint 41041` reported 501 MB, 88 MB reclaimable and a 683 MB peak. The tag contains `80fc1e823`. The lifetime CPU total (139m12s) includes traffic and cannot establish idle CPU.
 
@@ -538,4 +548,22 @@ history:
   - field: tags
     old: health, backend, live-pending, waits, triaged
     new: health, backend, live-pending, waits
+- at: 2026-12-21T08:01:52.309016+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T08:02:54.070297+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3089f6ab262a612ed52bafaba57e7ad4ff8e2373bc1525bfe470275c07746416
+- at: 2026-12-21T08:04:38.400477+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'
 fix_provider: claude

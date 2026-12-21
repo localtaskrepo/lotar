@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { describe, it } from 'vitest';
 import { stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
@@ -39,6 +40,10 @@ function seed(): Record<string, string> {
     };
 }
 
+function row(page: Page, title: string) {
+    return page.locator('table tbody tr[data-task-row]').filter({ hasText: title });
+}
+
 describe.concurrent('UI waiting for you (DEV-1480)', () => {
     it('counts my waiting tickets in every project, opens their board and follows changes', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create({ name: 'ui-waiting-for-you-', seedFiles: seed() });
@@ -77,6 +82,36 @@ describe.concurrent('UI waiting for you (DEV-1480)', () => {
                     // Another process answers one: the count follows.
                     await workspace.write('.tasks/TWO/1.yml', task('Mine in two', 'Done', 'Fixture'));
                     await expect.poll(() => badge.getAttribute('aria-label')).toBe('Waiting for you: 1 ticket');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    // DEV-1520: the list's and the panel's blocked mark follow each project's
+    // waiting statuses, never the status name.
+    it('marks a status blocked only where its project waits in it', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({ name: 'ui-waiting-mark-', seedFiles: seed() });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/?project=ONE`, async (page) => {
+                    const status = (title: string) => row(page, title).locator('.task-table__cell--status .status');
+                    await expect.poll(() => status('Mine in one').getAttribute('data-kind')).toBe('blocked');
+                    expect(await status('Blocked in one').getAttribute('data-kind')).toBe('open');
+
+                    await row(page, 'Mine in one').click();
+                    await expect
+                        .poll(() => page.getByTestId('task-panel-status-badge').getAttribute('data-kind'))
+                        .toBe('blocked');
+                });
+                await withPage(`${server.url}/?project=TWO`, async (page) => {
+                    const status = (title: string) => row(page, title).locator('.task-table__cell--status .status');
+                    await expect.poll(() => status('Mine in two').getAttribute('data-kind')).toBe('blocked');
+                    expect(await status('Answer in two').getAttribute('data-kind')).toBe('open');
                 });
             } finally {
                 await server.stop();

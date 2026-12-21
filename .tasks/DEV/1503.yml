@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-20T08:02:09.280069+00:00
-modified: 2026-12-20T13:07:20.432910+00:00
+modified: 2026-12-21T08:04:35.733267+00:00
 effort: 1.38pt
 relationships:
   depends_on:
@@ -120,7 +120,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad200c752af69a06b6e875c0f91d2b8ca9bbc60b54a8e16b34ba49c6ed71041a0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66e936b7565e9df6eb63c4c07d15870198141a32cf155029a43c8a2d7bdd7130
 releases:
-- 21
+- 34
 description: |-
   Found in the DEV-1209 review (step 6 of the DEV-1174 plan, whose goal is that lotar-tasks no longer knows agents exist).
 
@@ -260,4 +260,10 @@ history:
   - field: tags
     old: backend, spare, live-closing
     new: backend, spare
+- at: 2026-12-21T08:04:35.733267+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

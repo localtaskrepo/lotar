@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: codex
 created: 2026-12-20T07:32:59.665254+00:00
-modified: 2026-12-20T08:42:37.006141+00:00
+modified: 2026-12-21T08:04:35.584515+00:00
 effort: 3.96pt
 relationships:
   depends_on:
@@ -99,7 +99,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad826f2f7d0b7f2e3d49de781a726920c66a188821dcdc60a6a9abf64b7b8af77
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b0d72d708dcba007f3c1259941a2ee47321b29c00cd0bb29e6ae6694e7e8cf9
 releases:
-- 21
+- 34
 description: In `crates/lotar-lib/tests/task_noop_update_test.rs:1008-1016` the watcher returns true if the update finishes before the thread reads the renamed task. That bypasses the assertion on a busy runner. Use a deterministic observation point at publication before DTO emission. Done when `cargo nextest run --workspace -E "test(an_announced_write)"` reliably fails with the early registration removed and passes with it in place, without a sleep or scheduler dependency.
 tags:
 - health
@@ -210,4 +210,10 @@ history:
   - field: tags
     old: health, spare, live-closing
     new: health, spare
+- at: 2026-12-21T08:04:35.584515+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

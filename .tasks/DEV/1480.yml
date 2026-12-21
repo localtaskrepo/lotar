@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-19T21:24:34.588260+00:00
-modified: 2026-12-21T04:24:06.146647+00:00
+modified: 2026-12-21T08:04:33.199548+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -708,7 +708,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4feb9e40caa3470944028de6c00518ab1639e8556a62d777e165f57d17fd6422
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab509bb176708ed7c3be730a9051edccae86ac35235f3efc50445bf02f957c7ba
 releases:
-- 21
+- 34
 description: |-
   The owner's questions are HelpNeeded tickets assigned to him. The staff status page counts them in its header button, read from the board query (staff src/overview.rs, `inbox`, STAF-140, STAF-152). lotar's web UI has the board but shows no count, and `/api/status` `waiting` lists the tickets without one.
 
@@ -1564,4 +1564,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1522"]}'
+- at: 2026-12-21T08:04:33.199548+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

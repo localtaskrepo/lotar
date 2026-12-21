@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-18T21:16:27.295802+00:00
-modified: 2026-12-19T20:53:08.348845+00:00
+modified: 2026-12-21T08:04:31.566838+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -100,7 +100,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc4d40f71298cab082a8486f200def4ebc55284f69be6c88c89051e73a2b82e9
 releases:
-- 21
+- 34
 description: |-
   Found in the DEV-1454 review. `hand_jobs_back_on_termination` (`crates/lotar-agent/src/services/agent_job_service/api.rs`) keeps its handler installed until `leave_jobs_for_exit` is done. That function waits for `JOB_REGISTRY` and the agent queue file lock, which took minutes under load (DEV-1316). Meanwhile a second Ctrl+C or SIGTERM does nothing, and the server keeps accepting HTTP requests.
 
@@ -226,4 +226,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1457"]}'
+- at: 2026-12-21T08:04:31.566838+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

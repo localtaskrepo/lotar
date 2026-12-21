@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-20T01:23:54.165921+00:00
-modified: 2026-12-20T09:22:28.467081+00:00
+modified: 2026-12-21T08:04:33.605908+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -92,7 +92,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4ffdc8e1a8487968b80f408b84c0e66a435da579caea3ec04824c43d6c8d69a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad9ce56ef875e5e9fdfc33b4f9ab3bb6fbf0dc0fcd4790512f1e65e3d00adcc51
 releases:
-- 21
+- 34
 description: |-
   Found in the DEV-1479 review.
 
@@ -232,4 +232,10 @@ history:
   - field: tags
     old: agent, backend, spare, small-diff, live-closing
     new: agent, backend, spare, small-diff
+- at: 2026-12-21T08:04:33.605908+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: codex
 created: 2026-12-17T15:13:45.548327+00:00
-modified: 2026-12-17T15:31:35.985833+00:00
+modified: 2026-12-21T08:04:38.841559+00:00
 relationships:
   related:
   - DEV-1427
@@ -100,6 +100,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefca8ec7c15fb19f7f0162d943d5564359c199c12f788c526fea3de3606e593d
+releases:
+- 21
 description: |-
   Found during review of DEV-1427. `docs/developers/agent-automation-tracker.md:71` says 2134 test functions across `crates/lotar-lib/src/` and `crates/lotar-lib/tests/`. The two paths contain 2271 test attributes on main at `0079a297a`, counting lines that begin with `#[test]` or `#[tokio::test]` (including parameterized attributes). The aggregate count predates DEV-1427 and is independent of the corrected 67-test integration file count.
 
@@ -190,4 +192,9 @@ history:
   - field: tags
     old: health, small-diff, live-closing
     new: health, small-diff
+- at: 2026-12-21T08:04:38.841559+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'
 fix_provider: claude

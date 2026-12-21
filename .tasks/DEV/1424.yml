@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-17T14:26:47.634876+00:00
-modified: 2026-12-17T14:58:51.566458+00:00
+modified: 2026-12-21T08:04:38.512181+00:00
 relationships:
   related:
   - DEV-1035
@@ -35,6 +35,8 @@ comments:
   job: job-20261217T142648.503Z-90
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A54eaffec64dda86b09516c4cd4d4810677299d5adccac5af64c98b386a1db11e
+releases:
+- 21
 description: |-
   DEV-1035 (Done 2026-12-07) stopped writing `comment_added` history markers, and its last step was "Run the relationship repair on the live backlog once the release is installed, and comment DEV's size before and after" (comment #9). Nobody ran it, so every ticket file still carries the old markers and legacy relationship snapshots. Found by product development (2026-12-17) while re-measuring ticket file sizes for the "Ticket file size" Direction.
 
@@ -97,4 +99,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1426"]}'
+- at: 2026-12-21T08:04:38.512181+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'
 fix_provider: claude

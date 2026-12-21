@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-20T11:28:36.132205+00:00
-modified: 2026-12-20T13:07:33.004527+00:00
+modified: 2026-12-21T08:04:36.996497+00:00
 effort: 2.19pt
 relationships:
   depends_on:
@@ -110,7 +110,7 @@ references:
 - attachment: agents-before-light-390.dfe9c6b867951fcc5fb21d08b0a73493.webp
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A865a8a347202bdb3cf4784fd2d8606ed136d1748e70e67fa43f48840d314d660
 releases:
-- 21
+- 34
 description: |-
   Found in the DEV-1491 review. Since DEV-1491, the Hosts card's This Mac reads holds from the current reading (memory_gate::machine, disk_gate::machine), but Why work waits still reads the last saved check (memory_gate::status / disk_gate::status via the queue overview). On an idle server with LOTAR_MEMORY_READING=free=12,swap=7/8,load=60/14,load1=70,cpu=95,pressure=warn the page shows This Mac 'Holds new jobs' and, right below, 'Why work waits: Nothing holds work back' (phone: 'Nothing waits').
 
@@ -317,4 +317,10 @@ history:
   - field: tags
     old: ui, agent, spare, live-closing
     new: ui, agent, spare
+- at: 2026-12-21T08:04:36.996497+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-19T19:28:01.607105+00:00
-modified: 2026-12-19T21:51:33.299081+00:00
+modified: 2026-12-21T08:04:31.986501+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -337,7 +337,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa884d10a451106594519fcb656305f42695d4080a18e91bf14b173eb3f5e699a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf9c3739c212c2ed41e45af276b5f63ea907df55f7b98417d3086f6ed93271b2
 releases:
-- 21
+- 34
 description: |-
   Found in a review of the Insights pages on 2026-12-19, using the usage-history.jsonl files in every tasks folder.
 
@@ -835,4 +835,10 @@ history:
   - field: tags
     old: ui, live-closing
     new: ui
+- at: 2026-12-21T08:04:31.986501+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

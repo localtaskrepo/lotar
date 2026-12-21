@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-20T13:49:41.977866+00:00
-modified: 2026-12-20T17:07:33.140350+00:00
+modified: 2026-12-21T08:04:37.335442+00:00
 relationships:
   depends_on:
   - DEV-1505
@@ -247,7 +247,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdcacb221014fc51063b802ab88f855c7b64545acc6882dc62e0f538d48ec3f1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9252124bdda9452d565e407a570d4755479c5c5a8cbcfe937e8ccff0dabf3109
 releases:
-- 21
+- 34
 description: |-
   The crate cut of step 10 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1505 as DEV-1512 was split from DEV-1498.
 
@@ -437,4 +437,10 @@ history:
   - field: tags
     old: backend, agent, spare, live-closing
     new: backend, agent, spare
+- at: 2026-12-21T08:04:37.335442+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

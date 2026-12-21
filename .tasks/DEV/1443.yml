@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-17T22:10:22.080068+00:00
-modified: 2026-12-17T22:32:00.628705+00:00
+modified: 2026-12-21T08:04:39.234868+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -82,6 +82,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d8f898c30f6c4e386d4ca396eadfcb7315fb05d9970cc0b8a6e1fd98455a48d
+releases:
+- 21
 description: 'Retro STD-1048: STD-989 proposed, DEV-1360 agreed. One short section in docs/help/automation.md, linked from standards'' configs/lotar/README.md: a rule''s own change fires no other rule; a rule starts an agent only when the assignee changes, so it is cleared first (DEV-701); running a rule by hand needs its gating tag; YAML aliases break when a test takes one rule out of the file; a job''s lotar status and assignee changes take effect when the job ends.'
 tags:
 - small-diff
@@ -169,4 +171,9 @@ history:
   - field: tags
     old: small-diff, live-closing
     new: small-diff
+- at: 2026-12-21T08:04:39.234868+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'
 fix_provider: claude

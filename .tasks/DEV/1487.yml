@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-20T02:05:18.294419+00:00
-modified: 2026-12-21T03:21:37.321718+00:00
+modified: 2026-12-21T08:04:34.115617+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -119,7 +119,7 @@ references:
 - attachment: header-stream-down-before-light-390.e6df0524fca9faee5754a8261b61e5b4.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb5531b478fe8867278ffff2a94ef04366367004ac6c4bc81c08314c01fd35eb
 releases:
-- 21
+- 34
 description: |-
   Found in the DEV-1480 review: `view/components/WaitingForYou.vue:5` renders the control only after the first `waiting_for_you` SSE event (`v-if="waiting.statuses.length"`). On every page load the header row shifts when it appears, and with the event stream down there is no control and no board link. DEV-1480's Done when asks: zero or a failed count shows no number, but the control stays and the board link still works. Fix: get the configured waiting statuses without the stream (e.g. resolved config) and keep the control in place; only the number waits for the event. Check: UI unit test with no event and with a stream error; the link is present.
 
@@ -333,4 +333,10 @@ history:
   - field: tags
     old: ui, spare, live-closing
     new: ui, spare
+- at: 2026-12-21T08:04:34.115617+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

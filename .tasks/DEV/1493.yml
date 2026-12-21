@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-20T03:48:19.868587+00:00
-modified: 2026-12-20T11:42:47.572302+00:00
+modified: 2026-12-21T08:04:34.555124+00:00
 effort: 1.28pt
 relationships:
   depends_on:
@@ -110,7 +110,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5c1ca3f589fe3039ccc875a3725bf5ec298f4e05a8b47df1e01af4d9ede38c6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7bc752ffdb78aca723178cf26a82010ffc113ed37a850da13db369433535480f
 releases:
-- 21
+- 34
 description: |-
   DEV-1193 removed `check_lock::duration_text` but left its doc line (``/// `3 min` or `40 s`.``) at `crates/lotar-agent/src/services/agent_job_service/check_lock.rs:978`; it now attaches to `free_test_port`.
 
@@ -255,4 +255,10 @@ history:
   - field: tags
     old: backend, agent, spare, small-diff, live-closing
     new: backend, agent, spare, small-diff
+- at: 2026-12-21T08:04:34.555124+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

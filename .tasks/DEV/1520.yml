@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-21T03:22:21.577584+00:00
-modified: 2026-12-21T04:24:40.565972+00:00
+modified: 2026-12-21T07:55:04.882249+00:00
 effort: 1.77pt
 relationships:
   depends_on:
@@ -100,6 +100,22 @@ comments:
       result: passed
       reason: no status-word guessing
   job: job-20261221T042033.460Z-502
+- date: 2026-12-21T07:55:04.314825+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` could not run or finish: it was ended after 91 min, which held the machine's check lock: it ran past LOTAR_CHECK_LOCK_MAX (90 min).
+
+    - Rebased `agent/DEV-1520` onto `main` (`e1f36208f82a`): `61cf5e8c6dcc`
+    - The CI run https://github.com/localtaskrepo/lotar/actions/runs/50727884200 didn't finish within 120 min: lotar cancelled it
+    - Ran the checks here, under the machine's check lock: lost GitHub while the CI run https://github.com/localtaskrepo/lotar/actions/runs/50727884200 ran
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A728108a05308f498619ca1d50ca1c9d854b8a44a5846ca708286eb2a52e2c434
 - attachment: list-after-dark-1440.9f21fe6a3c55c06e5768e85820d05704.png
@@ -127,6 +143,7 @@ references:
 - attachment: panel-before-light-1920.462e7bc4ffba90178525e7c73d93f66d.png
 - attachment: panel-before-light-390.c3da4c8fbce4f7586fc92aa4c45339e6.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A173f92bb813ab9e30cb0284d5ff93ca192d363161bdce0250b118532f0add5b5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12f91ccda0fd60376b3cd28487ce85a30011e05e259642affa9f780c9457e92e
 description: |-
   Found in DEV-1495. AGENTS.md (owner 2026-12-19, DEV-1480) forbids guessing status roles from names, but two places still do:
   - `crates/lotar-lib/src/services/insights.rs` `is_waiting_status`: a status word starting with block, help or wait counts as waiting (DEV-1466), for cycle time and waiting time.
@@ -390,4 +407,9 @@ history:
   - field: tags
     old: backend, ui, spare, review-passed
     new: backend, ui, spare
+- at: 2026-12-21T07:55:04.882249+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12f91ccda0fd60376b3cd28487ce85a30011e05e259642affa9f780c9457e92e
 fix_provider: claude

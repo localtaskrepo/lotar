@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-20T08:29:35.126297+00:00
-modified: 2026-12-20T16:57:52.888728+00:00
+modified: 2026-12-21T08:04:36.153130+00:00
 relationships:
   depends_on:
   - DEV-1210
@@ -186,7 +186,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34bf3496223de20bf804c4ecd66f77ca7c54730275fcb97a1dbea6f0e24e9e84
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0e8c0c9613567f9dc0fec83c790097fa9c99eeafe48cb0cacdb98ac02ac4272
 releases:
-- 21
+- 34
 description: |-
   The rest of step 7 (DEV-1210) of the refactor plan in `docs/research/architecture-review.md`. DEV-1210 moved the agent REST types (`lotar_agent::api_types`), the agent events and workspace trust (`lotar_agent::trust`, through `lotar_core::config::write_hook`) out of lotar-core. The config schema stayed: it is the large, high-risk part and is easier once DEV-1211 drives config fields from one table.
 
@@ -377,4 +377,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1516"]}'
+- at: 2026-12-21T08:04:36.153130+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

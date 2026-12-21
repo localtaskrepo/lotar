@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-19T19:28:05.398530+00:00
-modified: 2026-12-19T21:31:43.407702+00:00
+modified: 2026-12-21T08:04:32.213961+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -167,7 +167,7 @@ references:
 - attachment: insights-quality-before-light-390.3579b4f402a8243a84701c6b27853911.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13c0aecdebff4f76fd4587758c49ca4975be92772fb05bc95ff9d30b5dae55df
 releases:
-- 21
+- 34
 description: |-
   Found in a review of the Insights pages on 2026-12-19. These are smaller fixes plus insights worth adding.
 
@@ -627,4 +627,10 @@ history:
   - field: tags
     old: spare, ui, live-closing
     new: spare, ui
+- at: 2026-12-21T08:04:32.213961+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

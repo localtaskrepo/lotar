@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-19T21:12:43.867603+00:00
-modified: 2026-12-20T09:02:45.913040+00:00
+modified: 2026-12-21T08:04:32.328477+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -124,7 +124,7 @@ references:
 - attachment: insights-planning-before-light-390.25b0cdcdbac2097bfd3a1bf4f777d4e4.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A155876b07a44835aec7d53868b46a4e85e4ff4474258405c45d0aff3663c6656
 releases:
-- 21
+- 34
 description: |-
   Found in the DEV-1467 review on 2026-12-19.
 
@@ -324,4 +324,10 @@ history:
   - field: tags
     old: ui, spare, live-closing
     new: ui, spare
+- at: 2026-12-21T08:04:32.328477+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

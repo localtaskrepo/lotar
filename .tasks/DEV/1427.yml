@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-17T15:11:14.865706+00:00
-modified: 2026-12-17T15:41:37.851185+00:00
+modified: 2026-12-21T08:04:38.623348+00:00
 relationships:
   blocks:
   - DEV-1428
@@ -138,6 +138,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c0a4f1f51206319a9786128b6d55ac22e6629813891abfecff7aa387ae2c8dd
+releases:
+- 21
 description: |-
   Doc drift 2026-12-17 (STD-669).
 
@@ -254,4 +256,9 @@ history:
   - field: tags
     old: health, small-diff, live-closing
     new: health, small-diff
+- at: 2026-12-21T08:04:38.623348+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'
 fix_provider: claude

@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-16T18:17:50.894549+00:00
-modified: 2026-12-17T18:10:17.933439+00:00
+modified: 2026-12-21T08:04:38.287514+00:00
 relationships:
   related:
   - DEV-1397
@@ -314,6 +314,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c20a8727925b8c46e8bca48c946d15c527b115b0cd5a12c850878b6c822d8ec
+releases:
+- 21
 description: |-
   2 findings of the daily repo-health run on 2026-12-16 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
 
@@ -465,4 +467,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1431"]}'
+- at: 2026-12-21T08:04:38.287514+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'
 fix_provider: claude

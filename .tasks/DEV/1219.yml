@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-08T10:27:22.821972+00:00
-modified: 2026-12-20T08:29:50.137731+00:00
+modified: 2026-12-21T08:04:31.310687+00:00
 relationships:
   blocks:
   - DEV-1504
@@ -154,7 +154,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A906c40a01f31ca5e2813163356be3087cdd41e81626c68125d3337781cc64667
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A347a9d7198268a4082c136926a5b927cdf9a77be02191f78aebb639d45c843ba
 releases:
-- 21
+- 34
 description: |-
   Step 16 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Runs any time: it touches only `crates/lotar-lib/tests/`. DEV-1173 (test build time) is Done. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -362,4 +362,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1210"]}'
+- at: 2026-12-21T08:04:31.310687+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

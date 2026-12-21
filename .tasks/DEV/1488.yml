@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-20T02:05:19.190571+00:00
-modified: 2026-12-21T03:46:50.698716+00:00
+modified: 2026-12-21T08:04:34.224787+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -229,7 +229,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3058fbc47db5df70061f7699e25b98448be13f1020ebaa87fd5c7f52f49d709
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A311a253feb30b6c7bceb2873a7effe081a5e86c993bdc9af1ca16fea7f929414
 releases:
-- 21
+- 34
 description: |-
   Found in the DEV-1480 review (the fix agent named it as a limit): the badge links to `/boards?assignee=@me&status=<union of every project's issue.waiting_states>` (`crates/lotar-lib/src/services/status_feed.rs` `all_waiting_states`). When projects configure different lists, the board also shows tickets whose status waits only in another project, so it shows more than the count. Fix: a filter that applies each project's own list, or a board query the server resolves per project. Check: smoke with two projects and different waiting_states; board cards equal the count.
 
@@ -514,4 +514,10 @@ history:
   - field: tags
     old: ui, backend, spare, live-closing
     new: ui, backend, spare
+- at: 2026-12-21T08:04:34.224787+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

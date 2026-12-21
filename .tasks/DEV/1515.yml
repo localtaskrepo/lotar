@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-20T12:51:11.889964+00:00
-modified: 2026-12-20T21:17:08.911133+00:00
+modified: 2026-12-21T08:04:37.222112+00:00
 relationships:
   depends_on:
   - DEV-1512
@@ -202,7 +202,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f4a5ebb7fb5f1a079f293104dba5dec19b1e708db7b496588a0a1dcd92d2336
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e41f62c213bcf7059cb77dce988f124bafac66a97ca867a5be90041c58d958b
 releases:
-- 21
+- 34
 description: |-
   The rest of step 9 of `docs/research/architecture-review.md` (DEV-1174), split from DEV-1512 so each step stays reviewable, as DEV-1512 was split from DEV-1498.
 
@@ -392,4 +392,10 @@ history:
   - field: tags
     old: backend, agent, spare, live-closing
     new: backend, agent, spare
+- at: 2026-12-21T08:04:37.222112+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

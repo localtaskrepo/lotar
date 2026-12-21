@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-19T21:24:30.914146+00:00
-modified: 2026-12-20T01:20:55.302154+00:00
+modified: 2026-12-21T08:04:32.448545+00:00
 effort: 3.88pt
 relationships:
   related:
@@ -262,7 +262,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa6074d054f7996d18517552f21386752114a5c3612bc0b37fdee8e1cc494bdb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7cca752d23cc2f452aaa04781a0d103725e0247b583cc75c3bfdeb30ec9be4b
 releases:
-- 21
+- 34
 description: |-
   The Agents page doesn't show the providers' usage windows, so the owner reads them on the staff status page (staff src/health.rs, the Usage tile). lotar already has the data: `lotar usage` lists each provider's newest reading per window (used %, status, reset), and `--history` its changes (DEV-1456). Only the web UI lacks it.
 
@@ -656,4 +656,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1477"]}'
+- at: 2026-12-21T08:04:32.448545+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

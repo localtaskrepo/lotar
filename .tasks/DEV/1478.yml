@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-19T21:24:32.947090+00:00
-modified: 2026-12-20T02:18:06.340815+00:00
+modified: 2026-12-21T08:04:32.961623+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -254,7 +254,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecc12428c1ee6877bc251ab32e43c4a0f0df917a8cfda8ddb6c4722561016171
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5672f99241b5c2260e09142428d5432baeaac7f437148cf4b2fb4a3a2138c72
 releases:
-- 21
+- 34
 description: |-
   lotar doesn't notice its own jobs running away. Today the staff status page does it (staff src/health.rs, `odd`):
   - A profile (worker group) loops: at least 10 runs in the last hour, and over 3 times its usual hourly rate.
@@ -640,4 +640,10 @@ history:
   - field: tags
     old: agent, backend, spare, ui, live-closing
     new: agent, backend, spare, ui
+- at: 2026-12-21T08:04:32.961623+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-19T21:24:33.679637+00:00
-modified: 2026-12-20T01:42:51.214322+00:00
+modified: 2026-12-21T08:04:33.082498+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -160,7 +160,7 @@ references:
 - attachment: agents-before-light-390.6b112fcf64923f86cefa5d3d19b40130.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4e1dbd71101ab667482e9d0381355d90eff4167c0ab1995ce5f5b058e0a767c
 releases:
-- 21
+- 34
 description: |-
   Queue stalls (work queued that could start, but the machine runs fewer than 2 jobs) ran unnoticed until the owner looked, every time from 11-22 on. staff now detects them (staff src/stall.rs, STAF-134 and STAF-136): it reads every lotar status feed every 5 minutes, and a stall that holds for 30 minutes pushes the owner and wakes the chief of staff. The condition is about lotar's own queue, so lotar should work it out, and staff should only deliver the alarm.
 
@@ -401,4 +401,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1477"]}'
+- at: 2026-12-21T08:04:33.082498+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

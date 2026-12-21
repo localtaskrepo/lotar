@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-19T15:18:28.875572+00:00
-modified: 2026-12-19T20:56:49.564350+00:00
+modified: 2026-12-21T08:04:31.875633+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -111,7 +111,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6a426e7cba37803ce4ae5fdfe21de3be9efea579489798ac66ff23e4f785caf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2714a3b8c9faa274e302f8f079cc7bccce807fc1f69935e1ca80089141b0a3a3
 releases:
-- 21
+- 34
 description: |-
   Found in DEV-296: `updating` rules with `refuse` run in `TaskService::update` only. `TaskService::create_with` (`crates/lotar-tasks/src/services/task_service.rs`) never asks `prepare_update_check`, so `lotar add --type Change --status Done` (or REST/MCP create) makes a Done Change ticket without `rollback`/`validation`, and a ticket created Done with tag `live-pending` skips DEV-955's live-step rule.
 
@@ -255,4 +255,10 @@ history:
   - field: tags
     old: spare, live-closing
     new: spare
+- at: 2026-12-21T08:04:31.875633+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#34'
 fix_provider: claude

@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-18T23:03:41.135260+00:00
-modified: 2026-12-19T20:06:45.464049+00:00
+modified: 2026-12-21T08:04:39.593746+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -219,6 +219,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1320cb9a85ca8747813b82ebc74cf828497fc7ea36aea79775821d8917bfe8ac
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6aa5d309260f1cd237ceaab093dd422d882f6c34789b98bd30a55eabc2618af2
+releases:
+- 21
 description: |-
   Found 2026-12-18 by standards STD-1057 (DEV automation check after LOCA-1255 made the standards hub serve lotar's tickets).
 
@@ -517,4 +519,9 @@ history:
   - field: tags
     old: health, live-closing
     new: health
+- at: 2026-12-21T08:04:39.593746+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'
 fix_provider: claude
