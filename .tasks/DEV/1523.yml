@@ -1,0 +1,42 @@
+title: Release v0.18.0
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-21T08:33:06.308156+00:00
+modified: 2026-12-21T08:33:38.008177+00:00
+due_date: 2026-12-28
+relationships:
+  related:
+  - DEV-1142
+  - DEV-1410
+releases:
+- 34
+description: |-
+  Ship the weekly stable LoTaR release 0.18.0 by promoting a next build, with `.github/skills/release/SKILL.md` and `docs/release-guide.md` as the reference. Comment each step's result here.
+
+  - Pick the build: the `v0.18.0-next.N` serving on this Mac for 24 hours without a new finding.
+  - What it ships: `lotar release show 0.18.0`; add the tickets merged since `v0.17.0` that are in no release; move the ones whose commit is not in the build to 0.19.0.
+  - Push the signed tag `v0.18.0` on that build's commit, then `lotar release release 0.18.0`. Every Release workflow job must succeed; Verify Homebrew Install for 0.18.0.
+  - Live-check each shipped ticket (DEV-1142) in the installed lotar-next: one comment line each; a failure gets a `--finding live:<ID>` ticket.
+  - Bump main to 0.19.0 on this ticket's branch (its merge lands it), close this ticket, check the waiting tickets moved on, then open the next release ticket and record.
+
+  Tickets that need this installed version are Blocked and depend on this ticket (`lotar task relationships add DEV-N <this> --kind depends-on`); closing it hands them back for their check.
+tags:
+- waits
+history:
+- at: 2026-12-21T08:33:06.795508+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1142"]}'
+- at: 2026-12-21T08:33:09.309585+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-21T08:33:38.008177+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'

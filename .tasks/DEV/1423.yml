@@ -1,11 +1,11 @@
 title: Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
-status: InProgress
+status: Merging
 priority: High
 type: Bug
 reporter: triage
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-21T08:04:38.400477+00:00
+modified: 2026-12-21T08:23:02.519323+00:00
 due_date: 2026-12-20
 relationships:
   blocks:
@@ -261,10 +261,122 @@ comments:
 - date: 2026-12-21T08:01:50.890490+00:00
   author: automation
   text: 'Live failure handed to @fix: a new failure (owner 2026-12-19, STD-1179). The live check delivers again once its fix is merged or it is back in the queue.'
+- date: 2026-12-21T08:08:10.847490+00:00
+  author: claude
+  text: |-
+    Live reading on `0.17.0-next.3` (holds this ticket's `ae5883e15`, = v0.17.0): still over 400 MB after 36h.
+
+    - Standards listener pid `76395`, up `01-12:42` (36h43m): `footprint` 563 MB (peak 906 MB), RSS 465 MB
+    - `ps -o time` 238 min CPU over the uptime (~11% of one core on average); no request-free hour measured
+    - So the first After-the-release check misses: keep open and diagnose, as the ticket says (checked from the DEV-1410 release job)
+- date: 2026-12-21T08:15:17.849139+00:00
+  author: claude
+  text: |-
+    Live check failed: the server still grows; cause found and fixed in `71b7b8990`.
+
+    **Live reading (before the fix)**
+    - Listener `10.0.0.10:19305` is PID `76395`, `lotar 0.17.0-next.3` (has ae5883e15), up 36.6 h, CPU 237 min in total
+    - `footprint 76395`: 640, then 655 MB (Malloc Small 578 MB, peak 906 MB): after-install item 1 fails, left unticked
+    - `heap -s`: 418 MB live, 277 blocks of 425,984 bytes (about 115 MB)
+    - Idle CPU over a request-free hour not measured
+
+    **Cause**
+    - `leaks --referenceTree`: a global table of 512 × 80-byte buckets (= `(String, harnessmux::Session)`) roots 179 MB: the 277 blocks plus the events in them
+    - That global is `OWNED` in `crates/lotar-agent/src/services/agent_runner.rs`. Only `end_session` (failed or stopped jobs) removed entries, so every session that ended normally (idle TTL 60 s, agent exit) kept its handle for the life of the server
+    - Each handle holds harnessmux's `broadcast::channel(1024)` of `Event` (384 bytes; slot 416 bytes × 1024 = 425,984 bytes). Event values a lagged receiver skipped stay in the slots until the channel drops
+    - A copy of the server on 15 repos' tickets (no agent jobs) has 3 such blocks, all from `LogFollower::new`, so the jobs make the growth
+
+    **Fix**
+    - `open_session` drops finished sessions from `OWNED` before it adds the new one. `finished()` polls `Session::wait_finished()` once without waiting
+    - Test `a_finished_session_leaves_the_owned_sessions` with a fake ACP agent
+
+    **Sources**
+    - harnessmux 0.6.3 `src/session.rs` (`broadcast::channel(1024)`, `finished_tx`)
+    - tokio 1.54.1 `src/sync/broadcast.rs` (`RecvGuard::drop` clears a slot only when every receiver read it; `Receiver::drop` ignores lagged slots)
+  report:
+    commits:
+    - hash: 71b7b8990
+      what: finished harnessmux sessions leave OWNED, freeing their 416 KB event buffers
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(a_finished_session_leaves_the_owned_sessions)'
+      result: passed
+      reason: fails without the fix (both sessions stay in OWNED)
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(/agent_runner|session|owned|dev933|hosted/)'
+      result: passed
+      reason: 96 tests
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflict with main fe35c1f1b
+    - command: after-install footprint under 400 MB
+      result: failed
+      reason: 640-655 MB on next.3, fix not yet installed
+    next: Merge 71b7b8990, install, then re-read footprint after a day
+  job: job-20261221T080234.755Z-1
+- date: 2026-12-21T08:17:17.075346+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-1423` at `71b7b8990`)
+- date: 2026-12-21T08:17:17.336046+00:00
+  author: automation
+  text: 'Live failure handed to @fix: a new failure (owner 2026-12-19, STD-1179). The live check delivers again once its fix is merged or it is back in the queue.'
+- date: 2026-12-21T08:18:51.531397+00:00
+  author: claude
+  text: |-
+    Not a new failure: the fix `71b7b8990` was never reviewed or merged. A stale `waits` tag sent it to Blocked; removed it.
+
+    - Comment 19 says `agent/DEV-1423` at `71b7b8990` is not on main. That is true: the fix job ended and went to Blocked, not to review
+    - Cause: the tag `waits` (from the soak wait, due `2026-12-20`) stayed on the ticket. At the job's end, rule "Fix waits: Blocked until its prerequisites are done" in `standards/configs/lotar/automation.yml` won over "Fix done: review on the other provider"
+    - Done: `lotar task edit DEV-1423 --untag waits`. This job's end now starts the review, then the merge, then the live check
+    - Code is unchanged: `71b7b8990` is signed and `git merge-tree --write-tree main HEAD` shows no conflict with main `fe35c1f1b`
+    - The gap in the hand-off filed as [STD-1210](https://standards.pyxzl.net/task/STD-1210): when live.ts hands a failure to @fix, it should drop a `waits` tag whose due date has passed
+    - Sources: the ticket's timeline (`lotar task timeline DEV-1423`), `automation.yml` rules, `scripts/live.ts:1489-1497`. No outside research: the cause is in our own config, not an external error
+  report:
+    commits:
+    - hash: 71b7b8990
+      what: drop finished agent sessions from OWNED (unchanged, awaits review)
+    checks:
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflict with main fe35c1f1b
+    - command: npm run lint
+      result: not_run
+      reason: no code changed in this job; passed in the earlier job on 71b7b8990
+    next: Review of 71b7b8990, then merge; the live check then delivers again
+  job: job-20261221T081728.047Z-3
+- date: 2026-12-21T08:22:39.432938+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed signed commit `71b7b8990` on `agent/DEV-1423` (`crates/lotar-agent/src/services/agent_runner.rs`, +48 lines), ticket `DEV-1423`, related `DEV-1386`/`DEV-1387`, and `main` (`fe35c1f1b`, no overlap on `agent_runner.rs` since merge-base `4f811a121`).
+    - `open_session` now prunes finished handles from `OWNED` via `owned.retain(|_, session| !finished(session))` before inserting, releasing the 1024-event broadcast buffer of sessions that ended normally. Verified `harnessmux 0.6.3` `Session::wait_finished` uses `tokio::sync::watch::Receiver::wait_for`, so a single poll with `Waker::noop()` outside the runtime is safe and non-blocking.
+    - Regression test `a_finished_session_leaves_the_owned_sessions` covers eviction of finished sessions while keeping active ones; all three `## After the release` live checks remain unchecked.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, and targeted `cargo nextest` suites (96 passed); no blocking or minor findings.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(a_finished_session_leaves_the_owned_sessions)'
+      result: passed
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(/agent_runner|session|owned|dev933|hosted/)'
+      result: passed
+      reason: 96 passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: clean against fe35c1f1b
+    - command: git verify-commit 71b7b8990
+      result: passed
+    next: Merge 71b7b8990, release/install, and run the unchecked After-the-release checks on the standards server
+  job: job-20261221T081916.360Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3089f6ab262a612ed52bafaba57e7ad4ff8e2373bc1525bfe470275c07746416
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77f5d391c1b3fecfb41801e86a0d8a4130e4f2cf452f11517005a92536c65155
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc25b7168bd455bf784eb03d4116eaca84f2b1e01fe6375d4c5f5fd0e7989c10
 releases:
 - 21
 description: |-
@@ -284,7 +396,6 @@ tags:
 - health
 - backend
 - live-pending
-- waits
 custom_fields:
   finding: live:DEV-1386-v0.16.19
 history:
@@ -566,4 +677,59 @@ history:
   changes:
   - field: releases
     new: '#21'
+- at: 2026-12-21T08:15:31.401577+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-21T08:17:19.576629+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-21T08:17:47.549542+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77f5d391c1b3fecfb41801e86a0d8a4130e4f2cf452f11517005a92536c65155
+- at: 2026-12-21T08:18:36.623207+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend, live-pending, waits
+    new: health, backend, live-pending
+- at: 2026-12-21T08:19:10.673987+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-21T08:19:33.894394+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc25b7168bd455bf784eb03d4116eaca84f2b1e01fe6375d4c5f5fd0e7989c10
+- at: 2026-12-21T08:22:39.688629+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, backend, live-pending
+    new: health, backend, live-pending, review-passed
+- at: 2026-12-21T08:23:02.519323+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, backend, live-pending, review-passed
+    new: health, backend, live-pending
 fix_provider: claude

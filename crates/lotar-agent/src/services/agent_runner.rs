@@ -508,9 +508,20 @@ pub fn open_session(
         .await
     })?;
     if let Ok(mut owned) = OWNED.lock() {
+        // A session that ended normally (idle TTL, agent exit) leaves no job to remove it: without this its handle,
+        // with a 1024-event broadcast buffer, stayed for the life of the server (DEV-1423).
+        owned.retain(|_, session| !finished(session));
         owned.insert(name.to_string(), session.clone());
     }
     Ok(session)
+}
+
+/// Whether the session's owner task has ended it (idle TTL, close, agent exit): this process can't take it over any
+/// more. Polls once and doesn't wait.
+fn finished(session: &harnessmux::Session) -> bool {
+    use std::future::Future;
+    let mut wait = std::pin::pin!(session.wait_finished());
+    wait.as_mut().poll(&mut std::task::Context::from_waker(std::task::Waker::noop())).is_ready()
 }
 
 /// The other process that still owns the session, if one does. harnessmux saves the record when an owner claims it, so
@@ -879,6 +890,43 @@ mod tests {
             std::thread::sleep(Duration::from_millis(100));
         }
         assert!(!running(), "the agent process {pid} still runs after its start timed out");
+    }
+
+    /// DEV-1423: a session that ended without a job ending it (idle TTL, agent exit) leaves this process's own
+    /// sessions at the next start, with its event buffer, instead of staying for the life of the server.
+    #[test]
+    fn a_finished_session_leaves_the_owned_sessions() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux")) };
+        let script = dir.path().join("fake-acp.sh");
+        std::fs::write(
+            &script,
+            r#"while IFS= read -r line; do
+  id=$(printf '%s' "$line" | sed -nE 's/.*"id":("[^"]*"|[0-9]+).*/\1/p')
+  case "$line" in
+    *'"initialize"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentCapabilities":{},"authMethods":[]}}\n' "$id" ;;
+    *'"session/new"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"sessionId":"fake-1"}}\n' "$id" ;;
+    *) [ -n "$id" ] && printf '{"jsonrpc":"2.0","id":%s,"result":{}}\n' "$id" ;;
+  esac
+done
+"#,
+        )
+        .expect("script");
+        let detail = AgentProfileDetail { command: Some("/bin/sh".to_string()), args: vec![script.display().to_string()], ..profile("claude") };
+        let table = with_profile_command(harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table"), "claude", &detail).expect("table");
+        let open = |name: &str| open_session(name, "claude", dir.path(), &table, harnessmux::Profile::default(), Open::New, &|| false).expect("session");
+        let owned = || OWNED.lock().expect("owned").keys().cloned().collect::<std::collections::BTreeSet<_>>();
+
+        let first = open("lotar-DEV-1423-first");
+        block_on(first.close()).expect("close");
+        block_on_within(Duration::from_secs(10), first.wait_finished()).expect("the session finished");
+        assert!(finished(&first));
+        drop(first);
+        let second = open("lotar-DEV-1423-second");
+        assert!(!finished(&second));
+        assert_eq!(owned(), ["lotar-DEV-1423-second".to_string()].into(), "the finished session left, the open one stays");
+        block_on(second.close()).expect("close");
     }
 
     /// DEV-1230: an owner pid that now names a process started after the record's last write doesn't hold the session.

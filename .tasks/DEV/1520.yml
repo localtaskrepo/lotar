@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-21T03:22:21.577584+00:00
-modified: 2026-12-21T07:55:04.882249+00:00
+modified: 2026-12-21T08:06:54.323554+00:00
 effort: 1.77pt
 relationships:
   depends_on:
@@ -116,6 +116,31 @@ comments:
     - command: npm run -s test:agent
       result: failed
     next: The merge agent takes over in a new session
+- date: 2026-12-21T08:06:44.489197+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `fe35c1f1b` on `main`.
+
+    - Rebased again onto `main` (`4f811a121`, DEV-1495 had landed): clean, `bf517c5ba`; `worktree.ts create` ok.
+    - The earlier CI run `50727884200` hung in Rust Quality Checks (branch is UI-only); rerun `50755343261` passed every job on `bf517c5ba`. `merge/DEV-1520` deleted.
+    - Fast-forwarded `main`, amended the pending `.tasks` changes in, pushed `4f811a121..fe35c1f1b`.
+    - No rule/config files changed: no `lotar trust` needed.
+    - Follow-up already tracked: DEV-1522 (`statusBadgeClass` in `useTaskPanelState.ts`).
+  report:
+    commits:
+    - hash: fe35c1f1b
+      what: DEV-1520 blocked mark from issue.waiting_states/blocked_states
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50755343261 on bf517c5ba
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50755343261 on bf517c5ba
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50755343261 on bf517c5ba
+  job: job-20261221T042440.715Z-503
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A728108a05308f498619ca1d50ca1c9d854b8a44a5846ca708286eb2a52e2c434
 - attachment: list-after-dark-1440.9f21fe6a3c55c06e5768e85820d05704.png
@@ -165,6 +190,7 @@ tags:
 - backend
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-21T03:22:23.004091+00:00
   actor: claude
@@ -412,4 +438,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12f91ccda0fd60376b3cd28487ce85a30011e05e259642affa9f780c9457e92e
+- at: 2026-12-21T08:06:54.323554+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, ui, spare
+    new: backend, ui, spare, live-pending
 fix_provider: claude

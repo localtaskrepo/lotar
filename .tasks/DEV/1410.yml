@@ -1,11 +1,11 @@
 title: Release v0.17.0
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-15T18:03:29.610618+00:00
-modified: 2026-12-21T08:04:46.222232+00:00
+modified: 2026-12-21T08:34:45.746890+00:00
 due_date: 2026-12-20
 relationships:
   depends_on:
@@ -123,6 +123,11 @@ relationships:
   - DEV-1519
   - DEV-1495
   - DEV-1311
+  - DEV-1433
+  - DEV-1447
+  - DEV-1460
+  - DEV-997
+  - DEV-1523
 comments:
 - date: 2026-12-15T18:04:03.131009+00:00
   author: claude
@@ -179,11 +184,72 @@ comments:
     - Moved 59 tickets whose commits are after next.3 to new release `0.18.0` (#34), DEV-1475 to DEV-1480 among them (STAF-160's heads-up), checked with `git merge-base --is-ancestor`
     - Added 12 tickets in the build and in no release: DEV-1311, 1419, 1423, 1424, 1427, 1429, 1431, 1433, 1443, 1445, 1447, 1460
   job: job-20261221T080316.825Z-2
+- date: 2026-12-21T08:08:21.208259+00:00
+  author: claude
+  text: |-
+    Live check of v0.17.0's 51 tickets in the installed `lotar 0.17.0-next.3` (= `v0.17.0`): 50 pass or have nothing to see live, DEV-1423 misses.
+
+    Checked by hand (scratch workspace, the live hub at lotar.pyxzl.net, headless Playwright):
+    - DEV-296: a refusal rule stops `lotar status WS-2 Done` with "Fill rollback before closing WS-2 (automation rule …)"
+    - DEV-997/1029/1030/1031: the hub serves 16 projects from every repo; CLI writes with `--tasks-dir` go through it (this ticket's comments, release edits)
+    - DEV-1405: `lotar add --related WS-1` (archived) exits 0, lists it related, archive file unchanged
+    - DEV-1439/1442: identical bytes uploaded as `a.png` and `b.png`: both names listed; upload prints the `attachment:` link
+    - DEV-1441: `lotar list second` and `--search second` find the ticket
+    - DEV-1447: `docs/help/comment.md` says the author is whoever runs the command, `LOTAR_DEFAULT_REPORTER` relays
+    - DEV-1448: board `?status=HelpNeeded&assignee=@me`, no project: HelpNeeded 8 = `/api/tasks/list` 8 (same IDs)
+    - DEV-1449: iPhone 13 viewport, `?status=HelpNeeded` opens on the HelpNeeded tab
+    - DEV-1452: a rule setting type `Bogus` comments "didn't set type 'Bogus' … the project doesn't configure it"
+    - DEV-1456: `lotar usage --history --provider codex --since 2026-12-20` lists readings
+    - DEV-1460: `lotar release add 0.17.0 …` through the hub added 12 tickets to `.tasks/@releases`
+    - DEV-1412: this Mac runs `lotar-next` from Homebrew, `next.3`…`next.8` tagged hourly from green main
+    - DEV-1418: job summaries open with the outcome (this ticket's last reply)
+    - DEV-1433: DEV `automation.yml` has "Live tag stays"; DEV-1440 `npm run test:changed`, DEV-1458 `lint:workflows` runs zizmor: present
+    - DEV-1413/1416: docs/help/agent.md describes the quota reading and memory gate; no hold reported on this Mac
+
+    Nothing to see live (tests, CI, docs, refactor, one-off repairs; verified on their tickets, commits in the build): DEV-1311, 1372, 1375, 1401, 1408, 1409, 1411, 1417, 1419, 1420, 1421, 1422, 1424, 1425, 1426, 1427, 1429, 1430, 1431, 1437, 1438, 1443, 1444, 1445, 1450, 1451, 1454, 1462
+
+    Fails live:
+    - DEV-1423: standards listener at 563 MB `footprint` after 36h (limit 400 MB); commented on DEV-1423, which is open for exactly this check, so no new finding
+  job: job-20261221T080316.825Z-2
+- date: 2026-12-21T08:33:37.687110+00:00
+  author: claude
+  text: |-
+    v0.17.0 is out on every channel; main bump to 0.18.0 committed on this branch, waiting for its merge.
+
+    - Tag `v0.17.0` (signed) on `aa3484d58` = `v0.17.0-next.3`; `lotar release release 0.17.0` done; GitHub shows it Latest
+    - Release run `50756690852`: all jobs green (builds, notarize, crates, npm, deb/rpm, Docker, Scoop, Homebrew tap)
+    - Verify Homebrew Install `50760830302` with `lotar_version: 0.17.0`: success; `codesign` on this Mac's lotar: Developer ID `3HKD37M482`, `net.pyxzl.lotar`
+    - `brew unpin lotar-next`: this Mac now upgrades past next.3 again
+    - Bump: `e51cb39d2` "DEV-1410 Release v0.17.0" (`Cargo.toml`, `Cargo.lock` to 0.18.0); `cargo build` passed
+    - Next release: DEV-1523 "Release v0.18.0", Blocked, tag `waits`, due 2026-12-28, in record `0.18.0` (#34, the 59 moved tickets)
+    - No ticket depends on DEV-1410, so none waits for it; DEV-1423 (live-pending) misses its memory check, commented there
+    - Status left for the job end: closing Done before the merge would drop the version bump
+  report:
+    commits:
+    - hash: e51cb39d2
+      what: bump main to 0.18.0 (Cargo.toml, Cargo.lock)
+    checks:
+    - command: cargo build
+      result: passed
+    - command: Release workflow run 50756690852 (v0.17.0)
+      result: passed
+      reason: all 22 jobs
+    - command: Verify Homebrew Install run 50760830302 (lotar 0.17.0)
+      result: passed
+    - command: npm run lint / test:changed
+      result: not_run
+      reason: version bump only; release guide leaves the gate to CI's QA run (DEV-1152)
+    - command: UI live check of DEV-1401, 1420, 1444
+      result: not_run
+      reason: only DEV-1448/1449 checked in a browser
+    next: Merge lands 0.18.0 on main, then close this ticket Done; DEV-1523 (Release v0.18.0, due 2026-12-28) takes over
+  job: job-20261221T080316.825Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0415414d4fe7082f1c28ecfe1d1d720bbeeb76c0525ada4dc5b6e926c4cc1991
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6014c54301d9bbcca26df1469e2c4a0a007fa9d91f88e5bb3376bfafba70a81
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b4818c6abd44d3d33de4f4b4ea8db2e425ac4cca2337ec5332b06c981cecdad
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A624fff2986a0efce553297061dc4b11d3c11ba5ea9d0ed7bb72cd60dc37763b6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abefcfb095682b631fee6a6031f4f7f7e8984f59e3c802a774c1a29c1f8a4f760
 releases:
 - 21
 description: |-
@@ -915,4 +981,28 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1311"]}'
+- at: 2026-12-21T08:08:21.575126+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1433","DEV-1447","DEV-1460","DEV-997"]}'
+- at: 2026-12-21T08:33:38.007254+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-21T08:34:05.531150+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-21T08:34:45.746890+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abefcfb095682b631fee6a6031f4f7f7e8984f59e3c802a774c1a29c1f8a4f760
 fix_provider: claude
