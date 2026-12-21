@@ -1,11 +1,10 @@
 title: 'Hardcoded status names: HelpNeeded/Blocked as waiting signal in status feed, job finalize, worktree and insights'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T01:01:50.188678+00:00
-modified: 2026-12-21T03:58:00.263768+00:00
+modified: 2026-12-21T04:12:05.308924+00:00
 effort: 1.28pt
 relationships:
   depends_on:
@@ -16,6 +15,7 @@ relationships:
   - DEV-1466
   - DEV-1480
   - DEV-1520
+  - DEV-1410
 comments:
 - date: 2026-12-21T03:21:58.133278+00:00
   author: claude
@@ -136,10 +136,49 @@ comments:
       result: passed
       reason: 117/117
   job: job-20261221T034250.528Z-492
+- date: 2026-12-21T04:11:08.806398+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1482` is in `main`.
+
+    - Rebased `agent/DEV-1482` onto `main` (`c31f445db4bb`): `3131ff2f582a`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `3131ff2f582a`: https://github.com/localtaskrepo/lotar/actions/runs/50724734792
+    - Fast-forwarded `main` to `3131ff2f582a`
+    - Amended the pending `.tasks` changes into the merged commit: `81f94857670b`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[no-hardcoded-statuses:waiting-statuses]`
+  report:
+    commits:
+    - hash: 81f948576
+      what: 'DEV-1482 Hardcoded status names: HelpNeeded/Blocked as waiting signal in status feed, job finalize, worktree and insights'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50724734792'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50724734792'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50724734792'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-21T04:11:50.405191+00:00
+  author: automation
+  text: DEV-1482 is on main (`@localtaskrepo/lotar` at `81f948576`, `step lotar` at `81f948576`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 81f94857670becd16e2042bd1b005e93a2106e20
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba63271eed54279d3e2ca9205db75869c732167817ed49a8e2946db8d32caf7c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85614765636306887d7a293df5afe4fc0f3a7fc26facf27a240a83ba799f99bc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ffa852035ca92ce047a8cafe9e7b6bff401f32353f4388c4fd186a64517f4e2
+releases:
+- 21
 description: |-
   Found 2026-12-19 while scoping DEV-1480. Owner 2026-12-19: "we don't hardcode any project values in the tool and that all statuses are configurable".
 
@@ -156,7 +195,6 @@ description: |-
 tags:
 - health
 - spare
-- review-returned
 custom_fields:
   finding: no-hardcoded-statuses:waiting-statuses
 history:
@@ -274,4 +312,43 @@ history:
   - field: tags
     old: health, spare, review-returned, review-passed
     new: health, spare, review-returned
+- at: 2026-12-21T04:11:10.152286+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, review-returned
+    new: health, spare, live-pending
+- at: 2026-12-21T04:11:49.529623+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-21T04:11:50.561553+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-21T04:11:51.244792+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-21T04:11:52.945336+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-21T04:12:04.505222+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-21T04:12:05.308924+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

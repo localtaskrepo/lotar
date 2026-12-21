@@ -808,6 +808,7 @@ describe('FilterBar unified search and panel cleanup (DEV-98)', () => {
         for (const meta of GRAMMAR_KEYS) expect(help.text()).toContain(`${meta.key}:value${meta.label}`)
         expect(help.text()).toContain('today, soon (the next 7 days), later, or overdue')
         expect(help.text()).toContain('7d')
+        expect(help.text()).toContain('or waiting (a status its project lists in issue.waiting_states)')
         expect((wrapper.emitted('update:value') || []).length).toBe(before)
         await toggle.trigger('keydown', { key: 'Escape' })
         expect(wrapper.find('[data-testid="filter-help"]').exists()).toBe(false)

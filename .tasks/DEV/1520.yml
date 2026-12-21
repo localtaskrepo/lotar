@@ -1,11 +1,11 @@
 title: 'Insights and the board''s blocked mark: waiting statuses from issue.waiting_states, not guessed from status words'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-21T03:22:21.577584+00:00
-modified: 2026-12-21T03:24:43.236960+00:00
+modified: 2026-12-21T04:11:58.757169+00:00
 effort: 1.77pt
 relationships:
   depends_on:
@@ -50,7 +50,6 @@ tags:
 - backend
 - ui
 - spare
-- waits
 history:
 - at: 2026-12-21T03:22:23.004091+00:00
   actor: claude
@@ -111,4 +110,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-21T04:11:58.757169+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: backend, ui, spare, waits
+    new: backend, ui, spare
 fix_provider: claude
