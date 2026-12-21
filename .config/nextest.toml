@@ -12,8 +12,13 @@ profile.default.failure-output = "immediate"
 profile.default.status-level = "fail"
 profile.default.fail-fast = true
 
-# Guardrail for hangs: reasonable per-test slow marker
-profile.default.slow-timeout = "90s"
+# Guardrail for hangs: a test running past 60 s is marked slow, and one still
+# running after 6 periods (6 min) is killed and fails. Without terminate-after a
+# hung test ran until the machine's 90-minute check lock limit and stalled every
+# merge behind it (DEV-1534: 47 min, then again on its retry). 6 min stays above
+# the longest wait a test sets itself (agent_automation_integration_test's 300 s
+# JOB_END_LIMIT_MS, DEV-743), so that wait still fails with its own message.
+profile.default.slow-timeout = { period = "60s", terminate-after = 6 }
 
 # Mark slow tests here in the future if desired (no ignored tests per policy).
 
@@ -127,7 +132,8 @@ default-filter = "binary(performance_test)"
 test-threads = 1
 retries = 0
 fail-fast = false
-slow-timeout = "180s"
+# Hang guard as in profile.default: a budget run past 9 min is killed (DEV-1534).
+slow-timeout = { period = "180s", terminate-after = 3 }
 success-output = "immediate"
 failure-output = "immediate"
 status-level = "pass"

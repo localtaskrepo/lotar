@@ -5,7 +5,7 @@ type: Bug
 reporter: antigravity
 assignee: '@merge'
 created: 2026-12-21T21:34:55.487768+00:00
-modified: 2026-12-21T22:20:49.950652+00:00
+modified: 2026-12-22T00:14:22.126233+00:00
 relationships:
   related:
   - DEV-1532
@@ -55,6 +55,36 @@ comments:
       reason: Rust-only diff, no UI or smoke specs reached
     next: Merge
   job: job-20261221T214748.638Z-208
+- date: 2026-12-22T00:14:20.770097+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1533` is in `main`.
+
+    - Rebased `agent/DEV-1533` onto `main` (`8f938db7b227`): `a9213f8213c0`
+    - Waited 2 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `a9213f8213c0`: https://github.com/localtaskrepo/lotar/actions/runs/50930660887
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1533` onto `main` (`83d4edd3b5e5`): `16066594bcb6`
+    - The CI run passed on `a9213f8213c0`, and the rebase onto `main` was clean: `16066594bcb6` landed without a new run
+    - Fast-forwarded `main` to `16066594bcb6`
+    - Amended the pending `.tasks` changes into the merged commit: `6bd8d8cf4226`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 83d4edd3b
+      what: 'DEV-1532 Sync: list .sync-pending.json in the .gitignore lotar writes'
+    - hash: 6bd8d8cf4
+      what: 'DEV-1533 Sync: ensure runtime .gitignore when opening .sync-pending.lock'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50930660887, on `a9213f8213c0` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50930660887, on `a9213f8213c0` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50930660887, on `a9213f8213c0` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1378ec4a37ecea6bbefc9d71daf403fe82df658a911dd346589ba7c5189493f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2757b2468f820ab001ad8d00665e1b187584bb2ddecfdfb7283c6f1519b8a181
@@ -67,6 +97,7 @@ description: |-
 tags:
 - spare
 - small-diff
+- live-pending
 history:
 - at: 2026-12-21T21:43:12.295993+00:00
   actor: claude
@@ -133,4 +164,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1534"]}'
+- at: 2026-12-22T00:14:22.126233+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, live-pending
 fix_provider: claude
