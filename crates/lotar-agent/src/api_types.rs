@@ -659,6 +659,28 @@ pub struct WaitingForYouEvent {
     pub statuses: Vec<String>,
 }
 
+/// `GET /api/capabilities` (DEV-1214): what this server can do, so a client
+/// shows only the features it has.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerCapabilities {
+    pub agents: AgentCapabilities,
+}
+
+/// The agent job features of this build.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentCapabilities {
+    /// Whether this server runs agent jobs at all.
+    pub enabled: bool,
+    /// The runners a profile can name and this build can run, as profiles name them.
+    pub runners: Vec<String>,
+    /// The reasoning efforts a profile can name, lowest first.
+    pub efforts: Vec<String>,
+    /// Optional agent features of this build: `holds` (memory and disk
+    /// gates), `hosts` (agent hosts), `t3` (the T3 Code runner) and
+    /// `transcript` (job transcripts).
+    pub features: Vec<String>,
+}
+
 /// The agent queue as `lotar agent queue` shows it (DEV-771).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentQueueOverview {

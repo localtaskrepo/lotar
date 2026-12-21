@@ -1,0 +1,154 @@
+title: 'nextest has no terminate-after: a hung test held the machine''s check lock 47 min and stalled every merge'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-21T22:20:48.962388+00:00
+modified: 2026-12-21T22:26:50.945136+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1214
+  - DEV-1532
+  - DEV-1533
+  - DEV-743
+comments:
+- date: 2026-12-21T22:23:51.053085+00:00
+  author: claude
+  text: |-
+    A hung test now fails after 6 min instead of holding the check lock up to 90 min.
+
+    - `.config/nextest.toml`: `profile.default.slow-timeout = { period = "60s", terminate-after = 6 }`, with a comment saying why (DEV-1534)
+    - 6 min, not 5: stays above the 300 s `JOB_END_LIMIT_MS` wait in `agent_automation_integration_test` (DEV-743), so that test still fails with its own message
+    - `profile.perf` sets its own slow-timeout, so it got `{ period = "180s", terminate-after = 3 }` (9 min)
+    - `test:agent` (merge checks) runs `--retries 0`: a hang there ends in 6 min. Plain `test:rust` retries the wall-clock group twice, so at most 18 min there
+    - Checked in a scratch crate: a sleeping test was reported `TIMEOUT` and failed the run after 4 s
+    - Predicts: no more merge stalls from a hung test past 6 min; the stall alarm (STAF-134 kind) stops firing for this cause
+    - Must not change: slow marking at 60 s; retries, groups and filters unchanged
+    - Check on: the next hang shows as `TIMEOUT` in a merge's nextest output
+  report:
+    commits:
+    - hash: 29cf2497e
+      what: slow-timeout gets terminate-after (default 60s x 6, perf 180s x 3)
+    checks:
+    - command: cargo nextest run (scratch crate, period 2s x 2, sleeping test)
+      result: passed
+      reason: TIMEOUT after 4.0 s, run failed
+    - command: cargo nextest show-config / list --profile perf / gitless
+      result: passed
+      reason: config parses
+    - command: npm run lint
+      result: not_run
+      reason: only .config/nextest.toml changed; no lint step covers TOML
+    - command: npm run test:changed
+      result: not_run
+      reason: no Rust or UI code changed
+    next: Review, then merge
+  job: job-20261221T222050.769Z-216
+- date: 2026-12-21T22:26:33.365571+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `29cf2497e` (`main..HEAD`, only `.config/nextest.toml` changed, clean on `main` `1546c9d83`, no stray files).
+    - Meets "Done when": `profile.default.slow-timeout = { period = "60s", terminate-after = 6 }` (6 min) and `profile.perf` `{ period = "180s", terminate-after = 3 }` (9 min), with inline comments explaining why (`DEV-1534`, `DEV-743`). `profile.gitless` inherits `profile.default`.
+    - Verified claims: `JOB_END_LIMIT_MS` is `300_000` ms (`crates/lotar-lib/tests/agent_automation_integration_test.rs:108`), longest `performance_test.rs` budget is 30 s, and `scripts/rust-test-runner.mjs` passes `--retries 0` in `--agent` mode. Retries, groups, and filters are unchanged; fix comment includes Predicts / Must not change / Check on.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest show-config test-groups` for `default`, `perf`, and `gitless`, and a scratch crate sleeping test confirming `terminate-after` kills and fails the run (exit 100).
+    - No blocking or minor findings.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest show-config test-groups (--profile default, perf, gitless)
+      result: passed
+    - command: scratch crate slow-timeout terminate-after
+      result: passed
+      reason: sleeping test terminated, exit 100
+    next: Merge
+  job: job-20261221T222403.239Z-219
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1010709c637a563df2c6c5c4a83adef438f19077b7656a1458c139346bde386f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa40e992f342f498ad664a037481d6df32582a8fca0e4ea64e53bb47da16eb431
+description: |-
+  Found 2026-12-21 22:15Z by the stall alarm (staff STAF-134): DEV-1214's merge checks held 10 of 14 cores of the check lock from 21:26Z; the test cli_serve_features_test::serve_streams_the_count_of_tickets_waiting_for_you (crates/lotar-lib/tests/cli_serve_features_test.rs:1665) hung 47 min and again on its retry. Its lotar serve child used 2.5% CPU, so the lock's stall check (<1% of a core for 10 min) never fired; every other merge (DEV-1532, DEV-1533, GLIT-236, GLIT-239, STD-1238) waited. The chief of staff ended both hung runs by hand.
+
+  Check: .config/nextest.toml sets slow-timeout = "90s" without terminate-after, so a hung test runs until the check lock's 90-minute limit.
+
+  Done when: slow-timeout has a terminate-after (e.g. { period = "60s", terminate-after = 5 }, longer for the serial timing group if needed), a hung test fails the run within minutes, and the docs line in nextest.toml says why.
+tags:
+- health
+- small-diff
+custom_fields:
+  finding: stall:nextest-terminate-after
+history:
+- at: 2026-12-21T22:20:49.950842+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1532","DEV-1533"]}'
+- at: 2026-12-21T22:20:50.526568+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T22:20:50.794048+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-21T22:21:56.318702+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T22:21:59.376986+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1010709c637a563df2c6c5c4a83adef438f19077b7656a1458c139346bde386f
+- at: 2026-12-21T22:23:50.841144+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-21T22:23:51.582732+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-743"]}'
+- at: 2026-12-21T22:24:03.013253+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-21T22:24:08.949167+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa40e992f342f498ad664a037481d6df32582a8fca0e4ea64e53bb47da16eb431
+- at: 2026-12-21T22:26:33.609370+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2026-12-21T22:26:50.945136+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff
+fix_provider: claude

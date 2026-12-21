@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:26:40.993040+00:00
-modified: 2026-12-21T19:25:37.257588+00:00
+modified: 2026-12-21T22:21:00.129180+00:00
 due_date: 2027-02-15
 relationships:
   depends_on:
@@ -43,6 +43,7 @@ relationships:
   - DEV-1410
   - DEV-1529
   - DEV-1530
+  - DEV-1534
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:14.440948+00:00
@@ -167,11 +168,67 @@ comments:
       result: passed
       reason: 145 UI unit specs, 77 smoke tests
   job: job-20261221T191706.913Z-91
+- date: 2026-12-21T22:20:38.680597+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+    compressed 7348KiB -> 2129KiB (71% saved), embedding 149 gz + 1 raw assets
+    warning: ignoring --retries because --no-run is specified
+    warning: ignoring --failure-output because --no-run is specified
+        Finished `dev` profile [unoptimized] target(s) in 0.30s
+        Finished `dev` profile [unoptimized] target(s) in 0.10s
+    ────────────
+     Nextest run ID a05dcb03-cdbb-4ae3-a9a3-3670250a87d4 with nextest profile: default
+        Starting 3557 tests across 14 binaries (1 binary skipped via profile.default.default-filter)
+         SIGKILL [ 206.241s] (3506/3557) lotar-lib::integration cli_serve_features_test::serve_streams_the_count_of_tickets_waiting_for_you
+      stdout ───
+
+        running 1 test
+        test cli_serve_features_test::serve_streams_the_count_of_tickets_waiting_for_you has been running for over 60 seconds
+
+        (test aborted with signal 9: SIGKILL)
+
+      Cancelling due to test failure: 1 test still running
+    ────────────
+         Summary [ 288.933s] 3507/3557 tests run: 3506 passed (1 slow), 1 failed, 0 skipped
+         SIGKILL [ 206.241s] (3506/3557) lotar-lib::integration cli_serve_features_test::serve_streams_the_count_of_tickets_waiting_for_you
+      stdout ───
+
+        running 1 test
+        test cli_serve_features_test::serve_streams_the_count_of_tickets_waiting_for_you has been running for over 60 seconds
+
+        (test aborted with signal 9: SIGKILL)
+
+    warning: 50/3557 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebase onto `main` changed nothing (`f36f159382ca`)
+    - The CI run https://github.com/localtaskrepo/lotar/actions/runs/50880310704 didn't finish within 120 min: lotar cancelled it
+    - Ran the checks here, under the machine's check lock: lost GitHub while the CI run https://github.com/localtaskrepo/lotar/actions/runs/50880310704 ran
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-21T22:21:00.129180+00:00
+  author: claude
+  text: 'Chief of staff, 22:20Z: the merge checks hung twice on cli_serve_features_test::serve_streams_the_count_of_tickets_waiting_for_you (47 min, then again on nextest''s retry) and held 10 of 14 cores of the check lock, which stalled every other merge. I ended both runs, so the check fails on that test. It may be this branch: check it against main before merging.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afac0a946633c52781438cc254ca8ff2a108c35feb2b36b226707b7150281fcdf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73a051fc32862cb9c03f2ed40cb0b2dc0c69ef58039b275fc1ea7ae12295debf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a59c89a71947c2cb7cd7e72b2aaaa89d7d5b7df06911eef8caeddc72656bc46
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd66ef76937877f15cb84b613b9d5ee275ef49726fbb5294b10f2995027d848c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5fff82dd5348be7710196b15f1526827b689b1dbcd793a862e5a77cb4886ef3
 description: |-
   Step 11 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 7, 9, 10. The owner approved it: "later (Approve, start by 2027-02-15 after the earlier steps)" (INBOX-3177). Coordinates with the single instance (DEV-1145, DEV-1030).
 
@@ -512,4 +569,14 @@ history:
   - field: tags
     old: backend, agent, spare, review-passed
     new: backend, agent, spare
+- at: 2026-12-21T22:20:39.586732+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5fff82dd5348be7710196b15f1526827b689b1dbcd793a862e5a77cb4886ef3
+- at: 2026-12-21T22:20:49.428425+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1534"]}'
 fix_provider: claude

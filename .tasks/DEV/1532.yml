@@ -1,0 +1,144 @@
+title: 'Sync: list .sync-pending.json in the .gitignore lotar writes'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-21T21:19:09.378581+00:00
+modified: 2026-12-21T22:20:49.950423+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1533
+  - DEV-1534
+comments:
+- date: 2026-12-21T21:31:45.183059+00:00
+  author: claude
+  text: |-
+    The `.gitignore` lotar writes now lists `.sync-pending.json`.
+
+    - `RUNTIME_GITIGNORE` in `crates/lotar-core/src/storage/manager.rs` adds the line. `.sync-pending.lock` was already covered by `.*.lock`.
+    - New test `runtime_gitignore_ignores_sync_journal` in `crates/lotar-lib/tests/dev319_runtime_gitignore_test.rs` checks that git ignores the journal and the lock but not `config.yml`.
+    - Existing `.gitignore` files: lotar never rewrites a workspace's own file. Earlier entries such as `*.context` (`ab32ddf16`) reached older files by a hand edit. So this repo's `.tasks/.gitignore` gets the line in the same commit, and `docs/help/serve.md` tells users to add it themselves.
+    - `docs/help/sync.md` still says not to delete the file. It now also says git ignores both files.
+    - Overlap with main: none (`git merge-tree` is clean).
+  report:
+    commits:
+    - hash: c15f44b8e
+      what: .sync-pending.json in the written .gitignore, test, docs
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration runtime_gitignore
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI spec reaches these files
+    next: Review, then merge
+  job: job-20261221T212819.261Z-196
+- date: 2026-12-21T21:35:08.934549+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `c15f44b8e` on `agent/DEV-1532` against `main` (`1546c9d83`): `.sync-pending.json` is added to `RUNTIME_GITIGNORE` in `crates/lotar-core/src/storage/manager.rs`, covered by `runtime_gitignore_ignores_sync_journal` in `crates/lotar-lib/tests/dev319_runtime_gitignore_test.rs` (verifying `.sync-pending.json` and `.sync-pending.lock` are ignored while `config.yml` stays tracked).
+    - Existing `.gitignore` handling matches `dev271_storage_robustness_test.rs` and `ab32ddf16`: LoTaR leaves existing `.tasks/.gitignore` files untouched; this repo's `.tasks/.gitignore` is updated and `docs/help/serve.md` and `docs/help/sync.md` document adding `.sync-pending.json` by hand while keeping the warning not to delete the journal or lock.
+    - Reruns passed cleanly with no stray changes (`worktree.ts create`, targeted nextest, `npm run lint`, `npm run test:changed`, clean `git merge-tree`).
+    - Minor follow-up filed: `DEV-1533` (related) — non-dry `SyncJournal::open` in `crates/lotar-lib/src/services/sync_service/journal.rs:45` creates `.sync-pending.lock` without calling `ensure_runtime_gitignore(root)` when no task/sprint lock is taken.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration runtime_gitignore
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    next: Merge agent/DEV-1532 into main
+  job: job-20261221T213157.922Z-197
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A624c53c2c67b5d995dd3bbb7bbb0f1da8ef41423c07c3105c5f8c5c6e4c8c083
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5daec613636d727878208f8a3e7a7619963fd8b395a23a4924bd8ee1a5991e0
+description: |-
+  Found 2026-12-21 (standards STD-1231): every non-dry pull or push leaves `.tasks/.sync-pending.json` (`[]` once nothing is pending) at the tasks root. The `.tasks/.gitignore` lotar writes (crates/lotar-core/src/storage/manager.rs) lists `.txn-pending.json` and the locks but not this journal, so a repo that tracks .tasks (lotar, opgate) shows it untracked after STD-1231's daily pull.
+
+  ## Done when
+  - [ ] The written .gitignore lists `.sync-pending.json` (the lock is covered by `.*.lock`), with a test, and an existing .gitignore without it gets it the way the other runtime entries are added.
+  - [ ] docs/help/sync.md still says not to delete the file.
+tags:
+- spare
+history:
+- at: 2026-12-21T21:19:11.527421+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-21T21:28:18.521047+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-21T21:28:18.723250+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T21:28:30.686309+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T21:28:33.745303+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A624c53c2c67b5d995dd3bbb7bbb0f1da8ef41423c07c3105c5f8c5c6e4c8c083
+- at: 2026-12-21T21:31:57.464520+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-21T21:32:39.631524+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5daec613636d727878208f8a3e7a7619963fd8b395a23a4924bd8ee1a5991e0
+- at: 2026-12-21T21:34:56.546408+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1533"]}'
+- at: 2026-12-21T21:35:09.228624+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-21T21:35:35.041670+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-21T22:20:49.950423+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1534"]}'
+fix_provider: claude

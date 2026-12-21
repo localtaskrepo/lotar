@@ -35,8 +35,8 @@ pub(super) fn start_tasks_watchers(hub: Option<&Arc<crate::routes::hub::Hub>>) {
         Some(hub) => hub.repos().map(|(repo, root)| (repo.to_string(), root.to_path_buf())).collect(),
         None => resolve_server_tasks_dir().filter(|root| root.exists()).map(|root| (".".to_string(), root)).into_iter().collect(),
     };
-    start_queue_watcher(queues);
-    start_usage_watcher();
+    lotar_agent::supervisor::watch_queues(queues);
+    lotar_agent::supervisor::watch_usage();
     if let Some(hub) = hub {
         for (index, root) in hub.roots().enumerate() {
             start_tasks_watcher(root.to_path_buf(), Arc::clone(&settled), Some(Arc::clone(hub)), index != 0);
@@ -207,65 +207,6 @@ fn start_tasks_watcher(tasks_dir: PathBuf, settled: Arc<WatcherSettled>, hub: Op
 
         drop(poll_watcher);
     });
-}
-
-/// Announce `agent_queue_changed` with the `repo` key of `GET /api/jobs`
-/// when a served folder's queue changes (DEV-1005). Queues live outside the
-/// tasks folders and a hold also ends by its deadline, so each queue is read
-/// again on an interval and compared with its last reading. A failed read
-/// keeps that reading; the next successful one is compared with it, and a
-/// queue unreadable at startup is announced once it reads.
-fn start_queue_watcher(queues: Vec<(String, PathBuf)>) {
-    if queues.is_empty() {
-        return;
-    }
-    let fast = matches!(std::env::var("LOTAR_TEST_FAST_IO"), Ok(ref v) if v == "1");
-    let interval = Duration::from_millis(if fast { 100 } else { 1000 });
-    std::thread::spawn(move || {
-        use crate::services::agent_queue_service::AgentQueueService;
-        let mut seen: Vec<Option<Vec<u8>>> = queues.iter().map(|(_, root)| AgentQueueService::observe(root).ok()).collect();
-        loop {
-            std::thread::sleep(interval);
-            for ((repo, root), last) in queues.iter().zip(seen.iter_mut()) {
-                if queue_changed(last, AgentQueueService::observe(root)) {
-                    crate::api_events::emit_agent_queue_changed(repo);
-                }
-            }
-        }
-    });
-}
-
-/// Announce `usage_changed` when the machine-wide `usage.json` changes
-/// (DEV-1475): any server or job on this machine writes it, so it is read
-/// again on an interval. Its size and modification time stand for its
-/// content; a missing file reads as none.
-fn start_usage_watcher() {
-    let fast = matches!(std::env::var("LOTAR_TEST_FAST_IO"), Ok(ref v) if v == "1");
-    let interval = Duration::from_millis(if fast { 100 } else { 1000 });
-    let path = crate::services::provider_usage::file_path();
-    std::thread::spawn(move || {
-        let stamp = || std::fs::metadata(&path).ok().map(|meta| (meta.len(), meta.modified().ok()));
-        let mut last = stamp();
-        loop {
-            std::thread::sleep(interval);
-            let now = stamp();
-            if now != last {
-                last = now;
-                crate::api_events::emit_usage_changed();
-            }
-        }
-    });
-}
-
-/// Whether a queue reading differs from the last one, which it replaces. A
-/// failed reading keeps the last one and changes nothing.
-pub(super) fn queue_changed<E>(last: &mut Option<Vec<u8>>, reading: Result<Vec<u8>, E>) -> bool {
-    let Ok(reading) = reading else {
-        return false;
-    };
-    let changed = last.as_ref() != Some(&reading);
-    *last = Some(reading);
-    changed
 }
 
 /// A watcher batch ends after this much quiet, or after `WATCH_BATCH_MAX`.

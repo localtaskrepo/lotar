@@ -3806,6 +3806,26 @@
         }
       }
     },
+    "/api/capabilities": {
+      "get": {
+        "summary": "Features of this server",
+        "description": "What this build can do with agent jobs: the runners it can run, the efforts a profile can name, and its optional agent features, so a client shows only those (DEV-1214). See docs/help/serve.md#capabilities.",
+        "responses": {
+          "200": {
+            "description": "This server's capabilities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"data": {"$ref": "#/components/schemas/ServerCapabilities"}},
+                  "required": ["data"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/whoami": {
       "get": {
         "summary": "Current user identity",
@@ -12207,6 +12227,37 @@
         "required": [
           "repo"
         ]
+      },
+      "ServerCapabilities": {
+        "type": "object",
+        "description": "GET /api/capabilities (DEV-1214): what this server can do.",
+        "properties": {
+          "agents": {"$ref": "#/components/schemas/AgentCapabilities"}
+        },
+        "required": ["agents"]
+      },
+      "AgentCapabilities": {
+        "type": "object",
+        "description": "The agent job features of this build.",
+        "properties": {
+          "enabled": {"type": "boolean", "description": "Whether this server runs agent jobs at all."},
+          "runners": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The runners a profile can name and this build can run; t3 only with the T3 Code runner built in."
+          },
+          "efforts": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The reasoning efforts a profile can name, lowest first."
+          },
+          "features": {
+            "type": "array",
+            "items": {"type": "string", "enum": ["holds", "hosts", "t3", "transcript"]},
+            "description": "Optional agent features of this build: holds (memory and disk gates), hosts (agent hosts), t3 (the T3 Code runner), transcript (job transcripts)."
+          }
+        },
+        "required": ["enabled", "runners", "efforts", "features"]
       },
       "WaitingForYouEvent": {
         "type": "object",

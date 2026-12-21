@@ -95,7 +95,7 @@ pub use registry::*;
 use run::*;
 pub(crate) use runner_backend::recent_thread_hold;
 use runner_backend::*;
-pub use runner_backend::{Launch, ModelSelection, RunnerBackend, ThreadHold, register_runner_backend};
+pub use runner_backend::{Launch, ModelSelection, RunnerBackend, ThreadHold, register_runner_backend, runner_is_built};
 pub mod backend;
 pub use saved::*;
 use session::*;

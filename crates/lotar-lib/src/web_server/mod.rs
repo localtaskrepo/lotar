@@ -196,7 +196,7 @@ pub fn serve(api_server: &api_server::ApiServer, port: u16) {
 
 #[cfg(test)]
 mod tests {
-    use super::{content_type_for, host_is_allowed, is_safe_rel_path, parse_path_and_query, queue_changed, reason_phrase, url_decode};
+    use super::{content_type_for, host_is_allowed, is_safe_rel_path, parse_path_and_query, reason_phrase, url_decode};
 
     /// Hands out scripted reads: bytes or an error kind per call, then EOF.
     struct ScriptedReader(std::collections::VecDeque<Result<&'static [u8], std::io::ErrorKind>>);
@@ -432,19 +432,6 @@ mod tests {
         // Extension matching is case-sensitive, matching Vite's lowercase
         // output; anything else must not claim a type it cannot prove.
         assert_eq!(content_type_for("assets/UPPER.SVG"), "application/octet-stream");
-    }
-
-    #[test]
-    fn queue_changed_keeps_the_last_reading_through_a_failed_one() {
-        let mut last = None;
-        // A queue unreadable at startup is announced once it reads.
-        assert!(queue_changed(&mut last, Ok::<_, ()>(b"a".to_vec())));
-        assert!(!queue_changed(&mut last, Ok::<_, ()>(b"a".to_vec())));
-        assert!(!queue_changed(&mut last, Err(())));
-        assert_eq!(last.as_deref(), Some(&b"a"[..]));
-        assert!(!queue_changed(&mut last, Ok::<_, ()>(b"a".to_vec())));
-        assert!(!queue_changed(&mut last, Err(())));
-        assert!(queue_changed(&mut last, Ok::<_, ()>(b"b".to_vec())));
     }
 
     #[test]

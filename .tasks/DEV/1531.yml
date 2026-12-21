@@ -1,0 +1,73 @@
+title: Ship the W52 dependency updates (1546c9d83)
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-21T20:29:29.316644+00:00
+modified: 2026-12-21T20:49:00.584266+00:00
+relationships:
+  related:
+  - DEV-1523
+comments:
+- date: 2026-12-21T20:29:39.068329+00:00
+  author: claude
+  text: 'Queued lotar for delivery: scripts/live.ts deploys its preview and checks its routes, then asks the owner before production deploys anything beyond DEV-1531.'
+- date: 2026-12-21T20:48:50.013337+00:00
+  author: automation
+  text: DEV-1531 is on main (`step lotar` at `1546c9d83`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1546c9d83d2e21ed908c81fe3919f2a7ad61ede3
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
+releases:
+- 34
+description: The W52 security pass (STD-1216, https://standards.pyxzl.net/task/STD-1216) pushed `1546c9d83` (in-range Cargo and npm lockfile updates, Actions pins, two lint fixes from oxlint 1.98) to main; it touches the lotar release step's paths (Cargo.lock, package-lock.json, view). Queued with `scripts/live.ts --request`; it ships with the next patch release.
+history:
+- at: 2026-12-21T20:29:37.718115+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-21T20:29:38.243894+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-pending, live-step:lotar
+- at: 2026-12-21T20:29:38.582701+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Merging
+- at: 2026-12-21T20:48:48.741133+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-21T20:48:50.229389+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-21T20:48:51.564508+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending, live-step:lotar
+    new: live-step:lotar, live-closing
+- at: 2026-12-21T20:48:54.314380+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-21T20:49:00.584266+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-step:lotar, live-closing
+    new: ''

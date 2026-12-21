@@ -29,8 +29,10 @@ pub mod agent_config;
 pub mod api_events;
 pub mod api_types;
 pub mod automation;
+pub mod capabilities;
 pub mod job_env;
 pub mod services;
+pub mod supervisor;
 mod task_hooks;
 pub mod trust;
 

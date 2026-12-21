@@ -346,82 +346,10 @@ impl CommandHandler for ServeHandler {
 
         renderer.emit_warning("Press Ctrl+C to stop the server");
 
-        // Jobs of a worker or server that exited before they ended (DEV-378),
-        // now and every 30 s while the server runs (DEV-944); threads T3 Code
-        // runs again with no job: T3 Code may come back later (DEV-626).
-        for tasks_dir in &folders {
-            crate::services::agent_job_service::AgentJobService::recover_orphaned_jobs(tasks_dir);
-        }
-        let watched = folders.clone();
-        let url = local_url(&host, actual_port);
-        std::thread::spawn(move || {
-            loop {
-                for tasks_dir in &watched {
-                    crate::services::agent_job_service::AgentJobService::adopt_resumed_t3_threads(tasks_dir);
-                }
-                std::thread::sleep(std::time::Duration::from_secs(30));
-                // A folder another server took over and left (DEV-1298).
-                if let Err(err) = crate::services::instance::reclaim_instance(&watched, Some(&url)) {
-                    eprintln!("Cannot record the served folders again: {err}");
-                }
-                for tasks_dir in &watched {
-                    crate::services::agent_job_service::AgentJobService::recover_orphaned_jobs(tasks_dir);
-                    // A worker that died leaves its entries waiting: the next
-                    // one starts them (DEV-1186).
-                    let _ = crate::services::agent_queue_service::AgentQueueService::resume(tasks_dir);
-                }
-            }
-        });
-        // Queue stalls (DEV-1479): one look over the served folders a minute.
-        let looked = folders.clone();
-        std::thread::spawn(move || {
-            use crate::services::queue_stall;
-            loop {
-                queue_stall::check(&looked);
-                std::thread::sleep(queue_stall::LOOK_EVERY);
-            }
-        });
-        // Memory and disk holds and the disk gate's cleanups, whichever
-        // process decided them, in this server's log (DEV-827, DEV-837): the
-        // worker's stderr goes nowhere.
-        let tasks_dir = resolver.path.clone();
-        std::thread::spawn(move || {
-            use crate::services::{disk_gate, memory_gate};
-            let mut memory = memory_gate::HoldLog::new();
-            let mut disk = disk_gate::HoldLog::new(&tasks_dir);
-            loop {
-                for line in memory.poll(&tasks_dir).into_iter().chain(disk.poll(&tasks_dir)) {
-                    eprintln!("{line}");
-                }
-                std::thread::sleep(std::time::Duration::from_secs(memory_gate::HELD_RECHECK_SECS.min(disk_gate::HELD_RECHECK_SECS)));
-            }
-        });
-        // Entries a killed worker left behind start now, not at the next
-        // enqueue (DEV-592).
-        for tasks_dir in &folders {
-            match crate::services::agent_queue_service::AgentQueueService::resume(tasks_dir) {
-                Ok(outcome) => {
-                    if let Some(err) = outcome.error {
-                        renderer.emit_warning(format_args!(
-                            "Cannot start the agent queue worker of {} for {} queued entries: {err}",
-                            tasks_dir.display(),
-                            outcome.pending
-                        ));
-                    }
-                }
-                Err(err) => renderer.emit_warning(format_args!("Cannot read the agent queue of {}: {err}", tasks_dir.display())),
-            }
-        }
-
-        // A service manager's stop leaves the jobs this server held for the
-        // next process, as an upgrade exit does (DEV-1454).
-        crate::services::agent_job_service::AgentJobService::hand_jobs_back_on_termination();
-        // DEV-305: let launchd/systemd start the upgraded binary.
-        if exit_on_upgrade {
-            // Same watcher and exit as lotar mcp's default autoreload.
-            if !crate::services::agent_job_service::AgentJobService::exit_when_binary_replaced() {
-                renderer.emit_warning("Cannot watch the lotar binary; --exit-on-upgrade has no effect");
-            }
+        // Agent jobs, their queues and watchers (DEV-1214).
+        let supervision = lotar_agent::supervisor::Supervision { folders, home: resolver.path.clone(), url: local_url(&host, actual_port), exit_on_upgrade };
+        for warning in lotar_agent::supervisor::start(&supervision) {
+            renderer.emit_warning(warning);
         }
 
         let mut api_server = api_server::ApiServer::new();

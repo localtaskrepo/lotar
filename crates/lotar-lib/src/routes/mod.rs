@@ -44,6 +44,7 @@ mod agents;
 mod attachments;
 mod automation;
 mod branding;
+mod capabilities;
 mod config;
 mod files;
 pub(crate) mod hub;
@@ -260,6 +261,7 @@ pub fn initialize(api_server: &mut ApiServer) {
     projects::register(api_server);
     activity::register(api_server);
     status::register(api_server);
+    capabilities::register(api_server);
 }
 
 #[cfg(test)]

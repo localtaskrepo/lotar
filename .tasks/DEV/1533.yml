@@ -1,0 +1,136 @@
+title: 'Sync: ensure runtime .gitignore when opening .sync-pending.lock'
+status: Merging
+priority: Low
+type: Bug
+reporter: antigravity
+assignee: '@merge'
+created: 2026-12-21T21:34:55.487768+00:00
+modified: 2026-12-21T22:20:49.950652+00:00
+relationships:
+  related:
+  - DEV-1532
+  - DEV-1534
+comments:
+- date: 2026-12-21T21:47:36.310936+00:00
+  author: claude
+  text: |-
+    Non-dry `SyncJournal::open` now writes `.tasks/.gitignore` before it creates `.sync-pending.lock`
+
+    - `crates/lotar-lib/src/services/sync_service/journal.rs`: when `config.yml` is a file, calls `ensure_runtime_gitignore(root)` first; dry runs still write nothing
+    - New test `sync_journal_open_writes_runtime_gitignore_only_when_not_dry` in `crates/lotar-lib/tests/common/sync_retry_cases.rs`: fails without the fix, passes with it
+    - `.sync-pending.lock` already matches `.*.lock`; `.sync-pending.json` comes with DEV-1532 (`c15f44b8e`, not on main yet), no overlap in files
+    - No overlap with main: `git merge-tree` clean
+  report:
+    commits:
+    - hash: 87c6adfe2
+      what: SyncJournal::open writes the runtime .gitignore before the lock
+    checks:
+    - command: cargo nextest run -p lotar-lib --lib sync_journal_open_writes_runtime_gitignore sync_lock_scope sync_creation
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: Rust-only change, no UI specs reach it
+    next: Review, then merge
+  job: job-20261221T214312.905Z-207
+- date: 2026-12-21T21:50:22.332310+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `87c6adfe2` (`git log main..HEAD`) against `DEV-1533`, `DEV-1532` (`c15f44b8e`), `crates/lotar-core/src/storage/safety.rs`, and `crates/lotar-core/src/storage/manager.rs`
+    - `crates/lotar-lib/src/services/sync_service/journal.rs`: non-dry `SyncJournal::open` calls `ensure_runtime_gitignore(root)` when `root.join("config.yml").is_file()` before creating `.sync-pending.lock`; dry runs still write nothing, matching `acquire_storage_lock_within`
+    - `crates/lotar-lib/tests/common/sync_retry_cases.rs`: `sync_journal_open_writes_runtime_gitignore_only_when_not_dry` verifies a fresh workspace without `.gitignore` stays untouched on dry run and gets `RUNTIME_GITIGNORE` + `.sync-pending.lock` on non-dry open; `.sync-pending.lock` matches `.*.lock` in `RUNTIME_GITIGNORE`
+    - Reran `cargo nextest run --no-capture -p lotar-lib --lib sync_journal_open_writes_runtime_gitignore sync_lock_scope sync_creation` (3/3 passed), `npm run lint` (passed), and `git merge-tree --write-tree main HEAD` (clean; no file overlap with `DEV-1532`)
+    - No findings; no follow-up tickets filed
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib --lib sync_journal_open_writes_runtime_gitignore sync_lock_scope sync_creation
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: Rust-only diff, no UI or smoke specs reached
+    next: Merge
+  job: job-20261221T214748.638Z-208
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1378ec4a37ecea6bbefc9d71daf403fe82df658a911dd346589ba7c5189493f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2757b2468f820ab001ad8d00665e1b187584bb2ddecfdfb7283c6f1519b8a181
+description: |-
+  Found during review of DEV-1532: `SyncJournal::open` (`crates/lotar-lib/src/services/sync_service/journal.rs:45`) opens/creates `.sync-pending.lock` directly without calling `ensure_runtime_gitignore(root)` (unlike `acquire_storage_lock_within` in `crates/lotar-core/src/storage/safety.rs:167`). In a workspace with `.tasks/config.yml` and no `.tasks/.gitignore` yet, a non-dry `sync pull` or `sync push` that writes no task or sprint leaves `.tasks/.sync-pending.lock` untracked.
+
+  ## Done when
+  - [ ] Non-dry `SyncJournal::open` calls `ensure_runtime_gitignore(root)` when `root.join("config.yml").is_file()`, before creating `.sync-pending.lock`, and dry runs still write nothing.
+  - [ ] A test covers a fresh workspace without `.tasks/.gitignore` running a non-dry sync journal open.
+tags:
+- spare
+- small-diff
+history:
+- at: 2026-12-21T21:43:12.295993+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-21T21:43:12.442756+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T21:45:15.168785+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T21:45:18.409258+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1378ec4a37ecea6bbefc9d71daf403fe82df658a911dd346589ba7c5189493f
+- at: 2026-12-21T21:47:36.152934+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, small-diff
+- at: 2026-12-21T21:47:48.417573+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-21T21:48:55.061566+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2757b2468f820ab001ad8d00665e1b187584bb2ddecfdfb7283c6f1519b8a181
+- at: 2026-12-21T21:50:38.799429+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, review-passed
+- at: 2026-12-21T21:50:39.012828+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: spare, small-diff, review-passed
+    new: spare, small-diff
+- at: 2026-12-21T22:20:49.950652+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1534"]}'
+fix_provider: claude

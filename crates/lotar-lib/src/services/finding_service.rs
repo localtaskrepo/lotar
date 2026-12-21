@@ -138,7 +138,7 @@ impl FindingService {
                 if !config.is_work_state(status) {
                     return (!config.is_review_state(status) && !config.is_merging_state(status)).then_some((id, None));
                 }
-                let job = crate::services::agent_active_jobs::for_ticket(&storage.root_path, &id).filter(takes_messages)?;
+                let job = crate::services::job_messages::job_taking_messages(&storage.root_path, &id)?;
                 Some((id, Some(job)))
             })
             .max_by_key(|(id, _)| TaskId::parse(id).map(|id| id.number).unwrap_or(0))
@@ -148,12 +148,7 @@ impl FindingService {
     /// `false` when the job doesn't take the message: then the finding
     /// starts a new bundle instead.
     pub fn tell_bundle_job(job: &ActiveJob, id: &str, key: &str, title: &str, description: Option<&str>) -> bool {
-        let message = format!(
-            "A new finding joined {id} while you work on it: its section below is in the ticket's description now. Fix it in this job too, \
-             the way the section says; the merge runs the finding check for every key of the bundle.\n\n{}",
-            bundle_section(key, title, description)
-        );
-        crate::services::agent_job_service::tell_running_job(job, &message)
+        crate::services::job_messages::tell_joined_finding(job, id, &bundle_section(key, title, description))
     }
 
     /// The title and description a new bundle ticket starts with.
@@ -406,13 +401,6 @@ fn check_prefix(key: &str) -> &str {
 
 fn similar_words(a: &std::collections::BTreeSet<String>, b: &std::collections::BTreeSet<String>) -> bool {
     !a.is_empty() && !b.is_empty() && 2 * a.intersection(b).count() * 100 >= SIMILAR_TITLE_PERCENT * (a.len() + b.len())
-}
-
-/// A fix job that can get a message: a session runner's job, not a merge,
-/// and not the job that files the finding (it filed it to leave it).
-fn takes_messages(job: &ActiveJob) -> bool {
-    let own = crate::job_env::job_var("LOTAR_AGENT_JOB_ID").is_some_and(|id| id == job.job_id);
-    !job.merge && !own && (job.owner_pid == std::process::id() || job.session_id.is_some())
 }
 
 /// One finding of a bundle: a heading, the description and the key.

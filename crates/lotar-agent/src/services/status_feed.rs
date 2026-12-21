@@ -37,12 +37,14 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
         .unwrap_or(request_base)
         .trim_end_matches('/')
         .to_string();
-    let root = crate::services::branding_service::workspace_root(tasks_dir);
+    // The repository folder above the tasks folder names the instance.
+    let root = tasks_dir.parent().unwrap_or(tasks_dir);
+    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
     let name = config
         .as_ref()
         .and_then(|config| config.ui.name.clone())
         .filter(|name| !name.trim().is_empty())
-        .or_else(|| crate::services::branding_service::repository_name(&root))
+        .or_else(|| root.file_name().map(|name| name.to_string_lossy().into_owned()))
         .unwrap_or_else(|| "lotar".to_string());
     let ticket_url = |id: &str| format!("{base}/task/{id}");
     let storage = Storage::open_read_only(tasks_dir);

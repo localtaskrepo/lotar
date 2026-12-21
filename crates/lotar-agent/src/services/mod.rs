@@ -23,6 +23,7 @@ pub mod claude_settings;
 #[cfg(feature = "machine")]
 pub mod disk_gate;
 pub mod instance;
+pub mod job_messages;
 pub mod launch_gate;
 #[cfg(feature = "machine")]
 pub mod load_supervisor;
@@ -38,6 +39,8 @@ pub mod provider_usage;
 pub mod queue_stall;
 pub mod running_jobs;
 pub mod state_dir;
+#[cfg(feature = "machine")]
+pub mod status_feed;
 pub mod text;
 pub mod ticket_event_log;
 pub mod usage_limit;

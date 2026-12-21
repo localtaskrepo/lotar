@@ -325,6 +325,12 @@ pub fn register_runner_backend(kind: AgentRunnerKind, backend: &'static dyn Runn
     registered.push((kind, backend));
 }
 
+/// Whether this lotar can run jobs of the runner `kind`: `t3` only once
+/// its crate registered a backend (feature `t3`).
+pub fn runner_is_built(kind: AgentRunnerKind) -> bool {
+    kind != AgentRunnerKind::T3 || REGISTERED.read().unwrap_or_else(PoisonError::into_inner).iter().any(|(known, _)| *known == kind)
+}
+
 /// The backend of the runner `kind`.
 pub(super) fn runner_backend(kind: AgentRunnerKind) -> &'static dyn RunnerBackend {
     let registered = REGISTERED.read().unwrap_or_else(PoisonError::into_inner);

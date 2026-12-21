@@ -132,6 +132,7 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 - `GET /api/projects/list` - List projects
 - `GET /api/projects/stats?project=PREFIX` - Project stats
 - `GET /api/whoami` - Resolve the identity that auto-populates reporter/assignee fields.
+- `GET /api/capabilities` - This server's [capabilities](#capabilities): which agent runners, efforts and agent features it has.
 - `GET /api/status` - This instance's [status feed](#status-feed): running jobs, agent queue, waiting tickets and their count by assignee, configured hosts, this machine's gates, 24-hour job and question counts, a queue stall, and runaway agent work.
 - Sprint endpoints (`/api/sprints/*`) expose creation, listing, metrics, and cleanup flows (see `docs/help/sprints.md` for the full matrix).
 - Release endpoints (`/api/releases/*`) create, list, fill and release releases (see [Releases](./releases.md)).
@@ -206,6 +207,21 @@ These go through the instance:
 These still write the files directly: `sprint cleanup-refs` and `normalize`, which have no REST route, `add --bundle` reports, `add` into a project that has no folder yet, dry runs, and `agent run`, which queues the job in the [agent queue](agent.md) the instance works through (with `--wait` or `--follow` it runs the job in the command, with its environment).
 
 `--format json` prints the same either way, and an error the instance answers with reads as the command's own. With no running instance, or one that refuses the connection within half a second, the command writes the files itself, as without a server; `--verbose` says once which way the writes go, also when no instance serves the folder. A request the instance received and failed is not written again locally, since that could apply it twice.
+
+### Capabilities
+
+`GET /api/capabilities` says what this build of lotar can do, so a client shows only the features it has:
+
+```json
+{"data": {"agents": {"enabled": true, "runners": ["claude", "codex", "copilot", "gemini", "cursor", "amp", "droid", "opencode", "kilo", "antigravity", "t3", "command"], "efforts": ["low", "medium", "high", "xhigh", "max"], "features": ["holds", "hosts", "t3", "transcript"]}}}
+```
+
+- `agents.enabled`: whether the server runs agent jobs.
+- `agents.runners`: the runners an agent profile can name that this build can run. `t3` is listed only when lotar was built with the T3 Code runner (cargo feature `t3`, on by default).
+- `agents.efforts`: the reasoning efforts a profile's `effort` takes, lowest first.
+- `agents.features`: `holds` (the [memory and disk gates](agent.md#memory-gate)), `hosts` ([agent hosts](agent.md#agent-hosts)), `t3` (T3 Code threads) and `transcript` (job transcripts, `GET /api/jobs/transcript`), as this build has them.
+
+The answer depends only on the build, not on the folder or its config.
 
 ### Status feed
 

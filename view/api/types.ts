@@ -2597,6 +2597,23 @@ export interface WaitingForYouEvent {
     statuses: string[]
 }
 
+/** `GET /api/capabilities` (DEV-1214): what this server can do, so the UI shows only the features it has. */
+export interface ServerCapabilities {
+    agents: AgentCapabilities
+}
+
+/** The agent job features of this build. */
+export interface AgentCapabilities {
+    /** Whether this server runs agent jobs at all. */
+    enabled: boolean
+    /** The runners a profile can name and this build can run (`t3` only with the T3 Code runner built in). */
+    runners: string[]
+    /** The reasoning efforts a profile can name, lowest first. */
+    efforts: string[]
+    /** Optional agent features of this build: `holds`, `hosts`, `t3`, `transcript`. */
+    features: string[]
+}
+
 export interface AgentJobListResponse {
     jobs: AgentJob[]
     queue_stats?: AgentQueueStats | null
