@@ -8,11 +8,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// What the tasks folder's `.gitignore` keeps out of commits: lock files,
-/// a pending transaction journal and interrupted atomic writes (DEV-271).
+/// the pending transaction and sync journals and interrupted atomic writes
+/// (DEV-271, DEV-1532).
 pub const RUNTIME_GITIGNORE: &str = "# Written by LoTaR: runtime files that are not task data.\n\
 # Edit this file rather than deleting it; LoTaR recreates it when missing.\n\
 .*.lock\n\
 .txn-pending.json\n\
+.sync-pending.json\n\
 .*.tmp-*\n\
 *.context\n";
 

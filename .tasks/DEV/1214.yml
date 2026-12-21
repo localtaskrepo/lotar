@@ -1,11 +1,10 @@
 title: 'Refactor 11: agent features register themselves in the server, CLI and MCP, and the server reports its capabilities'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:26:40.993040+00:00
-modified: 2026-12-21T22:21:00.129180+00:00
+modified: 2026-12-22T00:03:21.691052+00:00
 due_date: 2027-02-15
 relationships:
   depends_on:
@@ -44,6 +43,9 @@ relationships:
   - DEV-1529
   - DEV-1530
   - DEV-1534
+  - DEV-1520
+  - DEV-1526
+  - DEV-1523
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:14.440948+00:00
@@ -223,12 +225,51 @@ comments:
 - date: 2026-12-21T22:21:00.129180+00:00
   author: claude
   text: 'Chief of staff, 22:20Z: the merge checks hung twice on cli_serve_features_test::serve_streams_the_count_of_tickets_waiting_for_you (47 min, then again on nextest''s retry) and held 10 of 14 cores of the check lock, which stalled every other merge. I ended both runs, so the check fails on that test. It may be this branch: check it against main before merging.'
+- date: 2026-12-21T23:57:15.518731+00:00
+  author: claude
+  text: |-
+    Merged: `DEV-1214` is on main as `8f938db7b` and pushed.
+
+    - Rebased onto `1546c9d83`; main had moved the hung test `serve_streams_the_count_of_tickets_waiting_for_you` into the serial `wall-clock` group (it hangs under load on main too)
+    - That test passes alone on the branch (5 runs), and the whole `cli_serve_features_test` module passes in parallel
+    - CI run `50913712716` hung in Rust tests and I cancelled it after 60 min. Main has the same flaky hang: run `16:30` ran 3.7 h, and so did DEV-1526 and DEV-1520. DEV-1534 (no `terminate-after`) tracks it
+    - A diagnostic commit that only adds `terminate-after` passed CI (`50926060907`); then the branch's own commit passed (`50928081968`)
+    - Scratch branch `merge/DEV-1214` deleted; no rules or config changed, so no `lotar trust` needed
+    - Other tickets' `.tasks` changes amended into the merge commit
+  report:
+    commits:
+    - hash: 8f938db7b
+      what: DEV-1214 Refactor 11 (rebased onto 1546c9d83, .tasks amended in), on main and pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50928081968 on 0d2edbf5e (fmt, clippy, workflow lint); also passed locally before the rebase
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50928081968 on 0d2edbf5e; also passed locally under the check lock (3558/3558)
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50928081968 on 0d2edbf5e
+    next: None for this ticket; DEV-1529 (Refactor 11b) follows
+  job: job-20261221T192538.448Z-109
+- date: 2026-12-22T00:03:12.581777+00:00
+  author: automation
+  text: DEV-1214 is on main (`@localtaskrepo/lotar` at `8f938db7b`, `step lotar` at `8f938db7b`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8f938db7b227bcd2ac932ebd2dc3f8405ca9212e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afac0a946633c52781438cc254ca8ff2a108c35feb2b36b226707b7150281fcdf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73a051fc32862cb9c03f2ed40cb0b2dc0c69ef58039b275fc1ea7ae12295debf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a59c89a71947c2cb7cd7e72b2aaaa89d7d5b7df06911eef8caeddc72656bc46
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd66ef76937877f15cb84b613b9d5ee275ef49726fbb5294b10f2995027d848c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5fff82dd5348be7710196b15f1526827b689b1dbcd793a862e5a77cb4886ef3
+releases:
+- 34
 description: |-
   Step 11 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 7, 9, 10. The owner approved it: "later (Approve, start by 2027-02-15 after the earlier steps)" (INBOX-3177). Coordinates with the single instance (DEV-1145, DEV-1030).
 
@@ -579,4 +620,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1534"]}'
+- at: 2026-12-21T23:57:15.820088+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1520","DEV-1526"]}'
+- at: 2026-12-21T23:57:28.749142+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, live-pending
+- at: 2026-12-22T00:03:11.994853+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T00:03:12.763885+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T00:03:13.611153+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-pending
+    new: backend, agent, spare, live-closing
+- at: 2026-12-22T00:03:14.861618+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T00:03:21.107159+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T00:03:21.691052+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-closing
+    new: backend, agent, spare
 fix_provider: claude

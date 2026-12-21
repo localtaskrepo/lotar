@@ -2,5 +2,6 @@
 # Edit this file rather than deleting it; LoTaR recreates it when missing.
 .*.lock
 .txn-pending.json
+.sync-pending.json
 .*.tmp-*
 *.context

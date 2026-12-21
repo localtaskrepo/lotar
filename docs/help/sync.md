@@ -222,7 +222,7 @@ To fix it:
 2. If it was, put the issue key in the entry's `reference` (or the new task ID in `task_id`) and run the same command again. Sync then links them.
 3. If it was not, remove that entry from the file and run the command again.
 
-Do not delete the file to get rid of the error. Leave `.tasks/.sync-pending.lock` alone too.
+Do not delete the file to get rid of the error. Leave `.tasks/.sync-pending.lock` alone too. Both are runtime files, kept out of git by the `.tasks/.gitignore` LoTaR writes; an older `.gitignore` needs a `.sync-pending.json` line added by hand (see [serve](serve.md)).
 
 ## See also
 
