@@ -5,7 +5,7 @@ type: Bug
 reporter: triage
 assignee: '@merge'
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-21T08:23:02.519323+00:00
+modified: 2026-12-21T08:43:23.492652+00:00
 due_date: 2026-12-20
 relationships:
   blocks:
@@ -371,6 +371,36 @@ comments:
       result: passed
     next: Merge 71b7b8990, release/install, and run the unchecked After-the-release checks on the standards server
   job: job-20261221T081916.360Z-4
+- date: 2026-12-21T08:38:52.741799+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1423` is in `main`.
+
+    - Rebased `agent/DEV-1423` onto `main` (`fe35c1f1be1d`): `0c5c6285dcdd`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `0c5c6285dcdd`: https://github.com/localtaskrepo/lotar/actions/runs/50759582349
+    - Fast-forwarded `main` to `0c5c6285dcdd`
+    - Amended the pending `.tasks` changes into the merged commit: `dcabf7747267`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[live:DEV-1386-v0.16.19]`
+  report:
+    commits:
+    - hash: dcabf7747
+      what: DEV-1423 Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50759582349'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50759582349'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50759582349'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-21T08:43:23.492652+00:00
+  author: automation
+  text: Merged. Waiting for the first lotar next build that holds `dcabf7747` (`brew upgrade lotar-next`, hourly).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
