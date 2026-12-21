@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-21T21:19:09.378581+00:00
-modified: 2026-12-21T22:20:49.950423+00:00
+modified: 2026-12-22T00:14:10.318052+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -60,6 +60,31 @@ comments:
       result: passed
     next: Merge agent/DEV-1532 into main
   job: job-20261221T213157.922Z-197
+- date: 2026-12-22T00:14:08.979524+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1532` is in `main`.
+
+    - Rebased `agent/DEV-1532` onto `main` (`8f938db7b227`): `8f6574af5b37`
+    - Waited 3 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `8f6574af5b37`: https://github.com/localtaskrepo/lotar/actions/runs/50930261309
+    - Fast-forwarded `main` to `8f6574af5b37`
+    - Amended the pending `.tasks` changes into the merged commit: `83d4edd3b5e5`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 83d4edd3b
+      what: 'DEV-1532 Sync: list .sync-pending.json in the .gitignore lotar writes'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50930261309'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50930261309'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50930261309'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A624c53c2c67b5d995dd3bbb7bbb0f1da8ef41423c07c3105c5f8c5c6e4c8c083
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5daec613636d727878208f8a3e7a7619963fd8b395a23a4924bd8ee1a5991e0
@@ -71,6 +96,7 @@ description: |-
   - [ ] docs/help/sync.md still says not to delete the file.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-21T21:19:11.527421+00:00
   actor: claude
@@ -141,4 +167,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1534"]}'
+- at: 2026-12-22T00:14:10.318052+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

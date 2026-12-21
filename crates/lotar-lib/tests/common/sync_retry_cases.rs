@@ -404,3 +404,16 @@ fn sync_replacement_io_failure_preserves_all_pending_intents() {
         assert_eq!(creates(&server), 2);
     }
 }
+
+#[test]
+fn sync_journal_open_writes_runtime_gitignore_only_when_not_dry() {
+    let (_temp, resolver, _remote) = fixture(SyncProvider::Github);
+    let gitignore = resolver.path.join(".gitignore");
+    assert!(!gitignore.exists());
+    drop(SyncJournal::open(&resolver.path, true).unwrap());
+    assert!(!gitignore.exists(), "a dry run writes nothing");
+    assert!(!resolver.path.join(".sync-pending.lock").exists());
+    drop(SyncJournal::open(&resolver.path, false).unwrap());
+    assert!(resolver.path.join(".sync-pending.lock").exists());
+    assert_eq!(fs::read_to_string(&gitignore).unwrap(), crate::storage::manager::RUNTIME_GITIGNORE);
+}

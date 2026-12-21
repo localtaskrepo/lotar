@@ -42,6 +42,11 @@ impl SyncJournal {
         let lock = if dry_run {
             None
         } else {
+            // The lock is a runtime file in the tasks root: give the root its
+            // runtime .gitignore first, as task and sprint locks do (DEV-1533).
+            if root.join("config.yml").is_file() {
+                crate::storage::manager::ensure_runtime_gitignore(root);
+            }
             let file = OpenOptions::new().create(true).truncate(false).read(true).write(true).open(root.join(".sync-pending.lock"))?;
             file.try_lock_exclusive().map_err(|_| LoTaRError::ValidationError("Another sync is running in this workspace; retry after it finishes".into()))?;
             Some(file)
