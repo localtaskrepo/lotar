@@ -58,6 +58,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=agent_automation_integration_test::git_required::merge_jobs_are_serialized_even_with_parallel_slots)
 + test(=agent_automation_integration_test::git_required::merge_job_that_cannot_fast_forward_fails)
 + test(=agent_automation_integration_test::git_required::merge_job_retries_a_sandbox_blocked_check_and_lands)
++ test(=cli_serve_features_test::serve_streams_the_count_of_tickets_waiting_for_you)
 + test(=agent_automation_integration_test::git_required::merge_agent_that_hands_back_without_end_rules_does_not_land)
 + test(=agent_automation_integration_test::git_required::merge_job_whose_branch_was_rebased_elsewhere_passes)
 + test(=agent_safety_test::worker_process_waits_for_runner_and_finalization)

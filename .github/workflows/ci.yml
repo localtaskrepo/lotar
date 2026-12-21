@@ -141,7 +141,7 @@ jobs:
         toolchain: ${{ env.RUST_TOOLCHAIN }}
 
     - name: Install sccache
-      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
       with:
         tool: sccache
 
@@ -253,7 +253,7 @@ jobs:
         components: rustfmt, clippy
         
     - name: Install sccache
-      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
       with:
         tool: sccache
 
@@ -274,7 +274,7 @@ jobs:
         save-if: true
 
     - name: Install cargo-nextest
-      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
       with:
         tool: nextest
 
@@ -315,7 +315,7 @@ jobs:
     # Dead dependencies and duplication (npm run lint:gates, DEV-1287): the
     # baselines are Cargo.toml's cargo-machete ignored lists and .jscpd.json.
     - name: Install cargo-machete
-      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
       with:
         tool: cargo-machete
 
@@ -581,7 +581,7 @@ jobs:
         toolchain: ${{ env.RUST_TOOLCHAIN }}
 
     - name: Install sccache
-      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
       with:
         tool: sccache
 
@@ -666,7 +666,7 @@ jobs:
         Pop-Location
 
     - name: Install cargo-nextest
-      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
       with:
         tool: nextest
 
@@ -909,7 +909,7 @@ jobs:
         toolchain: ${{ env.RUST_TOOLCHAIN }}
       
     - name: Install cargo-deny
-      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
       with:
         tool: cargo-deny
 
@@ -934,7 +934,7 @@ jobs:
         persist-credentials: false
 
     - name: Install zizmor
-      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
       with:
         tool: zizmor@1.33.1
 

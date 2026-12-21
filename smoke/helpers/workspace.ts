@@ -48,25 +48,19 @@ export class SmokeWorkspace {
             // clean it up with fs.remove.
             await fs.ensureDir(options.parentDir);
             const root = await mkdtemp(path.join(options.parentDir, options.name ?? defaultPrefix()));
-            const workspace = new SmokeWorkspace(
-                { path: root, cleanup: async () => removeWorkspaceDir(root) },
-                options,
-            );
+            const workspace = new SmokeWorkspace({ path: root, cleanup: async () => removeWorkspaceDir(root) });
             await workspace.bootstrap(options.seedFiles ?? {});
             return workspace;
         }
         const tmp = await dir({ prefix: options.name ?? defaultPrefix(), unsafeCleanup: true });
-        const workspace = new SmokeWorkspace(tmp, options);
+        const workspace = new SmokeWorkspace(tmp);
         await workspace.bootstrap(options.seedFiles ?? {});
         return workspace;
     }
 
     private readonly releaseOwed = oweCleanup(() => this.dispose());
 
-    private constructor(
-        private readonly temporary: DirectoryResult,
-        private readonly options: WorkspaceOptions,
-    ) {}
+    private constructor(private readonly temporary: DirectoryResult) {}
 
     get root(): string {
         return this.temporary.path;

@@ -74,7 +74,7 @@ jobs:
       - name: Create or update release (no assets yet)
         # Kept over `gh release`: it creates or updates the release in one step,
         # and a rewrite can only be tested by a real release.
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5 # zizmor: ignore[superfluous-actions]
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6 # zizmor: ignore[superfluous-actions]
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
@@ -542,7 +542,7 @@ jobs:
       - name: Create GitHub Release (append assets)
         # Kept over `gh release`: it creates or updates the release in one step,
         # and a rewrite can only be tested by a real release.
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5 # zizmor: ignore[superfluous-actions]
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6 # zizmor: ignore[superfluous-actions]
         with:
           tag_name: ${{ github.ref_name }}
           prerelease: ${{ contains(github.ref_name, '-') }}

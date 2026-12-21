@@ -75,8 +75,8 @@ export function useColumnDragReorder(options: UseColumnDragReorderOptions) {
     }
 
     function onColDrop(target: ColKey, event: DragEvent) {
-        const source = (event.dataTransfer?.getData(mime) || event.dataTransfer?.getData('text/plain') || '') as ColKey
-        if (source) moveColumn(source, target, dragOverPos.value)
+        const source = event.dataTransfer?.getData(mime) || event.dataTransfer?.getData('text/plain') || ''
+        if (source) moveColumn(source as ColKey, target, dragOverPos.value)
         draggingCol.value = null
         dragOverCol.value = null
         dragOverPos.value = 'before'
