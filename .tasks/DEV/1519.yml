@@ -1,0 +1,26 @@
+title: 'FilterBar syntax help: mention has:waiting'
+status: Todo
+priority: Low
+type: Chore
+reporter: antigravity
+created: 2026-12-21T03:01:52.343166+00:00
+modified: 2026-12-21T03:02:08.555956+00:00
+relationships:
+  depends_on:
+  - DEV-1488
+  related:
+  - DEV-1488
+description: 'Found in DEV-1488 review: `view/components/FilterBar.vue:607` (`helpDescriptions.has`) still lists `attachment, image, link, tag, question (unanswered) or sprint (in any sprint)` without `waiting` (a status the task''s own project lists in `issue.waiting_states`). Update the help popover string to include `waiting`.'
+tags:
+- ui
+history:
+- at: 2026-12-21T03:01:53.193852+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1488"]}'
+- at: 2026-12-21T03:02:08.555956+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1488"]}'

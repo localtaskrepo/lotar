@@ -1697,6 +1697,8 @@ fn serve_streams_the_count_of_tickets_waiting_for_you() {
     assert_eq!(await_event(&mut reader, "waiting_for_you"), event(1));
     let status = hub_json(&serve, "GET", "/api/status", None, 200);
     assert_eq!(status["data"]["waiting_count"], serde_json::json!({ "jun": 1, "mallox": 1 }), "{status}");
+    // DEV-1487: the same count without the stream.
+    assert_eq!(hub_json(&serve, "GET", "/api/waiting-for-you", None, 200)["data"], event(1));
     drop(reader);
     assert!(serve.stop().success());
 }
@@ -1720,6 +1722,7 @@ fn serve_counts_no_waiting_tickets_without_configured_waiting_states() {
     assert_eq!(await_event(&mut reader, "waiting_for_you"), serde_json::json!({ "assignee": "mallox", "count": 0, "statuses": [] }));
     let status = hub_json(&serve, "GET", "/api/status", None, 200);
     assert_eq!(status["data"]["waiting_count"], serde_json::json!({}), "{status}");
+    assert_eq!(hub_json(&serve, "GET", "/api/waiting-for-you", None, 200)["data"], serde_json::json!({ "assignee": "mallox", "count": 0, "statuses": [] }));
     drop(reader);
     assert!(serve.stop().success());
 }

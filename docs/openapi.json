@@ -3783,6 +3783,29 @@
         }
       }
     },
+    "/api/waiting-for-you": {
+      "get": {
+        "summary": "Tickets waiting for the server's user",
+        "description": "The count and configured waiting statuses the `waiting_for_you` SSE event sends, without the stream (DEV-1487). See docs/help/sse.md.",
+        "responses": {
+          "200": {
+            "description": "The count of tickets waiting for the server's user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"data": {"$ref": "#/components/schemas/WaitingForYouEvent"}},
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/api/whoami": {
       "get": {
         "summary": "Current user identity",

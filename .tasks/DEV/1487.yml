@@ -1,19 +1,96 @@
 title: 'Waiting-for-you button: show the control before the first count arrives and when the event stream fails'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-20T02:05:18.294419+00:00
-modified: 2026-12-21T02:52:19.088939+00:00
+modified: 2026-12-21T03:03:42.112225+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1480
   related:
   - DEV-1480
+  - DEV-1488
+comments:
+- date: 2026-12-21T02:58:42.759885+00:00
+  author: claude
+  text: |-
+    Button now shows before the first count and with the event stream down; commit `8279fd2ab`.
+
+    - New `GET /api/waiting-for-you` → `{ data: WaitingForYouEvent }`, the SSE event's count and statuses (`crates/lotar-lib/src/routes/status.rs`); openapi, `api-quick-reference.md`, `serve.md` updated, GET conformance recipe added.
+    - `view/components/WaitingForYou.vue`: last statuses kept in localStorage (`lotar.waitingForYou.statuses`), so the button is in place at once on later loads, no number until a count comes.
+    - REST read only on stream `error`, no EventSource, or no count within 3 s; once per page; a streamed count wins over a later read. A working stream adds no request (the first version read on every mount and broke `perf.budgets` by +1 request per page; fixed).
+    - First visit with read and stream both failing: no button (no status known).
+    - Screenshots, stream blocked in Playwright, before (no button) vs after (button, count 3): `header-stream-down-<before|after>-<light|dark>-<1920|1440|390>.png`, 12 attachments on this ticket.
+    - Overlap: none on main (`git log HEAD..main` empty, `git merge-tree` clean). DEV-1488 (running) changes the `filters` computed in the same component to `has: 'waiting'`; told it my plan, it agreed; the merge combines that line.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 8279fd2ab
+      what: button shows from kept statuses at once and from a REST read when the stream fails; GET /api/waiting-for-you
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui:agent -- __tests__/WaitingForYou.spec.ts
+      result: passed
+      reason: 13 tests; the 4 new stream-down tests fail on the old component
+    - command: cargo nextest run --workspace -E waiting_for_you|openapi|conformance|contract
+      result: passed
+      reason: 76 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 6 files, 34 tests
+    - command: npm run test:smoke:quick:agent -- perf.budgets ui.waiting-for-you
+      result: passed
+    - command: npm test / npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    next: Review (ui tag), then merge; DEV-1488 changes the same component's filters line
+  job: job-20261221T024253.635Z-476
+- date: 2026-12-21T02:59:01.434929+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261221T025858.491Z-481
+- date: 2026-12-21T03:03:18.471642+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `8279fd2ab` on `agent/DEV-1487` against `main` (`ae4b118c9`, `git merge-tree` clean) and all 6 Done-when criteria: `GET /api/waiting-for-you` (`crates/lotar-lib/src/routes/status.rs`), OpenAPI + `docs/help/api-quick-reference.md` + `docs/help/serve.md`, GET conformance recipe, `view/api/client.ts`, `view/components/WaitingForYou.vue` (localStorage kept statuses, REST fallback on stream error / missing EventSource / 3s timeout, SSE wins over REST), and 8 new unit tests in `view/__tests__/WaitingForYou.spec.ts`.
+    - Reruns after `node ~/Development/standards/scripts/worktree.ts create`: `npm run lint` passed; `WaitingForYou.spec.ts` (13 tests) passed; targeted Rust nextest (75 tests) passed; `npm run test:changed` passed (114 UI specs / 1571 tests + 6 smoke specs / 34 tests including `perf.budgets` and `ui.waiting-for-you`).
+    - UI check: inspected all 12 attached `header-stream-down-<before|after>-<light|dark>-<1920|1440|390>.png` screenshots, then started `target/debug/lotar serve` on an isolated workspace and verified live in Playwright: stream-blocked fallback shows the button (`Waiting for you: 2 tickets`) and opens `/boards?assignee=%40me&status=NeedsAnswer`; kept statuses render immediately with no count when both stream and REST fail; working stream makes 0 `/api/waiting-for-you` requests; own after screenshots at 1920/1440/390 in light and dark modes look clean with `scrollWidth=390` at 390px.
+    - Findings: none blocking, no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui:agent -- __tests__/WaitingForYou.spec.ts
+      result: passed
+      reason: 13 tests
+    - command: cargo nextest run --workspace -E 'test(waiting_for_you) | test(openapi) | test(conformance) | test(contract)'
+      result: passed
+      reason: 75 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 114 UI unit files (1571 tests) and 6 smoke files (34 tests, including perf.budgets and ui.waiting-for-you)
+  job: job-20261221T025902.928Z-482
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06cfda03ae373ee255e403120f2c558c0974767b0d9d24efbd153ee975d1ca27
+- attachment: header-stream-down-after-dark-1440.c7e9f7a17d9655a00de8f56398b29547.png
+- attachment: header-stream-down-after-dark-1920.27c40c145ba8b3799d4f7205c87736f2.png
+- attachment: header-stream-down-after-dark-390.44db966a8ae75848a81e140f560ec859.png
+- attachment: header-stream-down-after-light-1440.f21a55c7494f3d9fbf26a094fd5e86a5.png
+- attachment: header-stream-down-after-light-1920.81f7a36852d92753a0e02f0bf5fd9d87.png
+- attachment: header-stream-down-after-light-390.987251a2ca6922d3cdcfdb7731c495ae.png
+- attachment: header-stream-down-before-dark-1440.25084f71f1eec4e16413a818dc852846.png
+- attachment: header-stream-down-before-dark-1920.1bda207fc201eaaf37f6af98d8f5ae93.png
+- attachment: header-stream-down-before-dark-390.1f3cf1e130e0424091d801eec6b8a846.png
+- attachment: header-stream-down-before-light-1440.e337ada556f176aef8063fbeef4e9b37.png
+- attachment: header-stream-down-before-light-1920.c9220b40cfdd0105d6baaffc5e305bd2.png
+- attachment: header-stream-down-before-light-390.e6df0524fca9faee5754a8261b61e5b4.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb5531b478fe8867278ffff2a94ef04366367004ac6c4bc81c08314c01fd35eb
 description: |-
   Found in the DEV-1480 review: `view/components/WaitingForYou.vue:5` renders the control only after the first `waiting_for_you` SSE event (`v-if="waiting.statuses.length"`). On every page load the header row shifts when it appears, and with the event stream down there is no control and no board link. DEV-1480's Done when asks: zero or a failed count shows no number, but the control stays and the board link still works. Fix: get the configured waiting statuses without the stream (e.g. resolved config) and keep the control in place; only the number waits for the event. Check: UI unit test with no event and with a stream error; the link is present.
 
@@ -85,3 +162,107 @@ history:
   changes:
   - field: description
     new: +1 -1 lines
+- at: 2026-12-21T02:57:30.822149+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1488"]}'
+- at: 2026-12-21T02:58:18.013145+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:header-stream-down-after-dark-1440.c7e9f7a17d9655a00de8f56398b29547.png
+- at: 2026-12-21T02:58:18.196230+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:header-stream-down-after-dark-1920.27c40c145ba8b3799d4f7205c87736f2.png
+- at: 2026-12-21T02:58:18.427251+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:header-stream-down-after-dark-390.44db966a8ae75848a81e140f560ec859.png
+- at: 2026-12-21T02:58:18.661524+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:header-stream-down-after-light-1440.f21a55c7494f3d9fbf26a094fd5e86a5.png
+- at: 2026-12-21T02:58:18.873262+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:header-stream-down-after-light-1920.81f7a36852d92753a0e02f0bf5fd9d87.png
+- at: 2026-12-21T02:58:19.076109+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:header-stream-down-after-light-390.987251a2ca6922d3cdcfdb7731c495ae.png
+- at: 2026-12-21T02:58:19.289156+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:header-stream-down-before-dark-1440.25084f71f1eec4e16413a818dc852846.png
+- at: 2026-12-21T02:58:19.486499+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:header-stream-down-before-dark-1920.1bda207fc201eaaf37f6af98d8f5ae93.png
+- at: 2026-12-21T02:58:19.738787+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:header-stream-down-before-dark-390.1f3cf1e130e0424091d801eec6b8a846.png
+- at: 2026-12-21T02:58:19.963062+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:header-stream-down-before-light-1440.e337ada556f176aef8063fbeef4e9b37.png
+- at: 2026-12-21T02:58:20.168801+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:header-stream-down-before-light-1920.c9220b40cfdd0105d6baaffc5e305bd2.png
+- at: 2026-12-21T02:58:20.321516+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:header-stream-down-before-light-390.e6df0524fca9faee5754a8261b61e5b4.png
+- at: 2026-12-21T02:58:58.146417+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-21T02:59:02.613367+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-21T02:59:09.707941+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb5531b478fe8867278ffff2a94ef04366367004ac6c4bc81c08314c01fd35eb
+- at: 2026-12-21T03:03:18.689156+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-21T03:03:42.112225+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

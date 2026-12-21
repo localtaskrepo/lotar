@@ -1,17 +1,90 @@
 title: 'Waiting-for-you board: per-project waiting statuses, so the board shows exactly the counted tickets'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-20T02:05:19.190571+00:00
-modified: 2026-12-21T02:56:56.389468+00:00
+modified: 2026-12-21T03:02:37.743604+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1480
+  blocks:
+  - DEV-1519
   related:
   - DEV-1480
+  - DEV-1487
+  - DEV-1519
+comments:
+- date: 2026-12-21T02:57:29.528099+00:00
+  author: claude
+  text: |-
+    The board now shows exactly the tickets the badge counts, because each project's own waiting statuses apply.
+
+    - New query value `has:waiting` (`crates/lotar-tasks/src/services/task_list.rs` `apply_waiting_filter`): it keeps a ticket whose status is in its own project's `issue.waiting_states`. It works for REST `has=waiting`, MCP, CLI `--has waiting`, and the search box. `-has:waiting` leaves those tickets out.
+    - The badge (`view/components/WaitingForYou.vue`) opens `/boards?assignee=@me&has=waiting` instead of the union of statuses. `statuses` still controls whether the button shows.
+    - Smoke `ui.waiting-for-you`: ONE waits on NeedsAnswer and TWO on Blocked. The board shows exactly ONE-1 and TWO-1, which equals the count of 2. Before the fix it also showed ONE-4 (Blocked) and TWO-2 (NeedsAnswer). See `board-before-*` vs `board-after-*` (12 screenshots attached: light and dark at 1920, 1440 and 390).
+    - Rust test `every_interface_filters_waiting_tickets_by_their_own_project` checks the same results from CLI, REST and MCP.
+    - Docs updated: `list.md`, `serve.md`, `config.md`, `api-quick-reference.md`, `mcp-tools.md`, `openapi.json`. The REST shape is unchanged (it is a new value of an existing parameter).
+    - Overlap: none on main (`git log HEAD..main` for these files is empty). DEV-1487 is running and also edits `WaitingForYou.vue`. I told its thread that the `filters` line changes.
+    - No guidance correction.
+  report:
+    commits:
+    - hash: 48cab7cce
+      what: has:waiting filter per project; badge links /boards?assignee=@me&has=waiting
+    checks:
+    - command: npm run lint (lint:agent)
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev230
+      result: passed
+    - command: cargo nextest run -p lotar-tasks
+      result: passed
+    - command: cargo nextest relationship/task_query/list integration subset
+      result: passed
+    - command: npm run test:ui:agent -- WaitingForYou useFilterGrammar
+      result: passed
+    - command: npm run test:smoke:agent -- ui.waiting-for-you
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full npm test and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge. Combine with DEV-1487, which also edits view/components/WaitingForYou.vue
+  job: job-20261221T024417.397Z-477
+- date: 2026-12-21T02:57:51.323805+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261221T025746.929Z-479
+- date: 2026-12-21T03:02:09.384742+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `48cab7cce` (`agent/DEV-1488` vs `main` `ae4b118c9`, no file overlap on `main`), `DEV-1488`, related `DEV-1480`/`DEV-1487`, `status_feed.rs`, `task_list.rs`, `task_query.rs`, `relationships/graph.rs`, `WaitingForYou.vue`, `useFilterGrammar.ts`, docs, and tests.
+    - All "Done when" items hold: `has:waiting` / `-has:waiting` apply each task's own project's `issue.waiting_states` consistently across CLI, REST, MCP, search box, and relationship graph; `WaitingForYou.vue` links to `/boards?assignee=@me&has=waiting` and hides when no waiting statuses are configured.
+    - UI review: read all 12 attached before/after screenshots (light/dark at 1920, 1440, 390) and captured our own 6 after screenshots against a live two-project `lotar serve` instance (`ONE`: `NeedsAnswer`, `TWO`: `Blocked`). Clicking the badge (`2`) opens `/boards?assignee=%40me&has=waiting` with exactly the 2 counted cards (`ONE-1`, `TWO-1`) and `0` horizontal overflow at 390 px.
+    - Reruns after `node ~/Development/standards/scripts/worktree.ts create`: `npm run lint:agent`, `cargo nextest run -p lotar-lib --test integration dev230`, `cargo nextest run -p lotar-tasks`, `npm run test:ui:agent -- WaitingForYou useFilterGrammar`, and `npm run test:smoke:agent -- ui.waiting-for-you` all passed.
+    - Minor follow-up filed: `DEV-1519` (`view/components/FilterBar.vue:607` `helpDescriptions.has` does not yet mention `waiting`; linked `related` and `depends-on DEV-1488`).
+    - No files changed, nothing committed; status and assignee left unchanged.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev230
+      result: passed
+    - command: cargo nextest run -p lotar-tasks
+      result: passed
+    - command: npm run test:ui:agent -- WaitingForYou useFilterGrammar
+      result: passed
+    - command: npm run test:smoke:agent -- ui.waiting-for-you
+      result: passed
+    - command: full npm test and smoke
+      result: not_run
+      reason: merge runs them
+    next: Merge agent/DEV-1488 (note overlap with DEV-1487 on WaitingForYou.vue)
+  job: job-20261221T025753.964Z-480
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeabfe7da9c3d3cbab12215c5633abfe06401d4be93213012150bdadfaf874ba1
 - attachment: board-after-dark-1440.26dd269105de97fcfa05cf6b93ea1e46.png
@@ -26,14 +99,15 @@ references:
 - attachment: board-before-light-1440.c58997f1a02491a6c7e900b777c20fa4.png
 - attachment: board-before-light-1920.399e207b735f31f37944f93dbdd708ed.png
 - attachment: board-before-light-390.b0c4b5581f6301201466d55a1d78f793.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e411e82277c9742372fa7fdd92bc5fe0e17ec67ba1431e13597d13238db520c
 description: |-
   Found in the DEV-1480 review (the fix agent named it as a limit): the badge links to `/boards?assignee=@me&status=<union of every project's issue.waiting_states>` (`crates/lotar-lib/src/services/status_feed.rs` `all_waiting_states`). When projects configure different lists, the board also shows tickets whose status waits only in another project, so it shows more than the count. Fix: a filter that applies each project's own list, or a board query the server resolves per project. Check: smoke with two projects and different waiting_states; board cards equal the count.
 
   ## Done when
-  - [ ] The task query has `has:waiting` (REST `has=waiting`, MCP, CLI `--has waiting`, search box `has:waiting`): a ticket matches when its status is in its own project's effective `issue.waiting_states` (the project's list wins over the global one, as for the count); no list anywhere matches nothing. `-has:waiting` leaves those out.
-  - [ ] The waiting-for-you badge opens `/boards?assignee=@me&has=waiting`; the button still shows only while some waiting status is configured.
-  - [ ] Smoke: two projects with different `waiting_states`; a ticket whose status waits only in the other project is not on the board; board cards equal the badge count.
-  - [ ] Rust unit test for the per-project match; docs (`docs/help`, openapi, MCP description) name the new value.
+  - [x] The task query has `has:waiting` (REST `has=waiting`, MCP, CLI `--has waiting`, search box `has:waiting`): a ticket matches when its status is in its own project's effective `issue.waiting_states` (the project's list wins over the global one, as for the count); no list anywhere matches nothing. `-has:waiting` leaves those out.
+  - [x] The waiting-for-you badge opens `/boards?assignee=@me&has=waiting`; the button still shows only while some waiting status is configured.
+  - [x] Smoke: two projects with different `waiting_states`; a ticket whose status waits only in the other project is not on the board; board cards equal the badge count.
+  - [x] Rust unit test for the per-project match; docs (`docs/help`, openapi, MCP description) name the new value.
 tags:
 - ui
 - backend
@@ -151,3 +225,62 @@ history:
   changes:
   - field: reference_added
     new: attachment:board-before-light-390.b0c4b5581f6301201466d55a1d78f793.png
+- at: 2026-12-21T02:57:28.999310+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-21T02:57:30.822481+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1487"]}'
+- at: 2026-12-21T02:57:46.709270+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-21T02:57:53.312679+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-21T02:58:03.941041+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e411e82277c9742372fa7fdd92bc5fe0e17ec67ba1431e13597d13238db520c
+- at: 2026-12-21T03:01:53.193535+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1519"]}'
+- at: 2026-12-21T03:02:08.555615+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1519"]}'
+- at: 2026-12-21T03:02:09.202665+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, backend, spare
+    new: ui, backend, spare, review-passed
+- at: 2026-12-21T03:02:37.743604+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, backend, spare, review-passed
+    new: ui, backend, spare
+fix_provider: claude

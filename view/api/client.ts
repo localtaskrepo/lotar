@@ -12,6 +12,7 @@ import type {
     InsightsQuery,
     InsightsResponse,
     StatusFeed,
+    WaitingForYouEvent,
     AgentJobAnswerRequest,
     AgentJobCancelResponse,
     AgentJobCreateRequest,
@@ -513,6 +514,10 @@ export const api = {
     /** This instance's jobs, queue, 24-hour activity and runaway work (DEV-881, DEV-1478); the Agents page's "Last 24 hours" (DEV-1476) and Needs attention. */
     status(): Promise<StatusFeed> {
         return get('/api/status')
+    },
+    /** The `waiting_for_you` SSE event's count and statuses, without the stream (DEV-1487). */
+    waitingForYou(): Promise<WaitingForYouEvent> {
+        return get('/api/waiting-for-you')
     },
     /** Each provider window's newest usage reading, as `lotar usage` lists it (DEV-1475). */
     providerUsage(): Promise<ProviderUsageResponse> {

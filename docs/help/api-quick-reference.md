@@ -101,6 +101,7 @@ Projects, people and config
 - POST /api/projects/create ({ name, prefix?, values? }) -> { data }; creates the project config
 - GET  /api/whoami -> { data: string }; the identity used for `@me`
 - GET  /api/status -> { data: StatusFeed }; this instance's running jobs, agent queue, waiting tickets and their count by assignee, configured hosts, this machine's load, memory and disk gates, 24-hour job and question counts, the queue `stall` (null unless stalled) and runaway agent work (`odd`), every link absolute, `version` 4 ([status feed](serve.md#status-feed))
+- GET  /api/waiting-for-you -> { data: WaitingForYouEvent }; the tickets in a configured waiting status assigned to the server's user and every project's waiting statuses, as the `waiting_for_you` [SSE event](sse.md) sends them, without the stream
 - GET  /api/config/inspect[?project=PREFIX] -> { data: ConfigInspectResult }; effective values with the source of each (there is no CLI `config inspect`; use `lotar config show --explain`)
 
 Sprints

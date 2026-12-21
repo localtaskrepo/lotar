@@ -1,11 +1,10 @@
 title: 'Smoke ui.agent-jobs flaky on CI: route.fulfill ''Route is already handled'' at line 745'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-21T02:37:46.723+00:00
-modified: 2026-12-21T02:56:58.758320+00:00
+modified: 2026-12-21T03:02:12.159743+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -86,6 +85,33 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50716452521'
     next: The merge agent takes over in a new session
+- date: 2026-12-21T02:57:52.299481+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` at `ae4b118c9`.
+
+    - LoTaR had fast-forwarded `main` to `7151047e7` and amended `.tasks` (`547cd16a4`); it stopped on new uncommitted `.tasks/DEV/1488.yml` and `.tasks/DEV/1518.yml`.
+    - Amended those into the merged commit (`ae4b118c9`), main checkout clean, `git push` `e1c9b78e1..ae4b118c9`.
+    - No rule or config files changed: no `lotar trust` needed.
+    - Health check (smoke on CI) passed in run 50716452521 on this code; no follow-ups left by fix or review.
+  report:
+    commits:
+    - hash: ae4b118c9
+      what: 'page.unrouteAll({ behavior: ''wait'' }) so the jobs route handler can''t fulfill after unroute'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50716452521 on 7151047e7 (rebase changed nothing)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50716452521
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50716452521, no unhandled rejection
+  job: job-20261221T024514.763Z-478
+- date: 2026-12-21T03:01:50.659063+00:00
+  author: automation
+  text: DEV-1518 is on main (`@localtaskrepo/lotar` at `ae4b118c9`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d5c48c0cfa6ff484b007af5c0e09472602eb8b09b1901c24b08ac0641e10c75
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3515b6997bf881c2ad1ec62c837884247ce197e47fe774b8529a9b199b164c7c
@@ -173,4 +199,33 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab483d5e27888ef3e307f78d91acde90a835a3734cf851d31a27c5f418c18549a
+- at: 2026-12-21T02:58:03.239697+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, live-pending
+- at: 2026-12-21T03:01:51.225841+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-closing
+- at: 2026-12-21T03:01:52.988132+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-21T03:02:11.845671+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-21T03:02:12.159743+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-closing
+    new: health, spare, small-diff
 fix_provider: claude
