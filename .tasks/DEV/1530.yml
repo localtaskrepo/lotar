@@ -1,0 +1,144 @@
+title: 'Refactor: split the loop guard and the enqueue copies out of maybe_queue_agent_on_assignment'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-21T19:09:46.326333+00:00
+modified: 2026-12-21T19:35:30.151044+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1214
+  - DEV-1317
+  - DEV-1421
+  - DEV-1422
+  - DEV-1430
+  - DEV-524
+comments:
+- date: 2026-12-21T19:28:44.377886+00:00
+  author: claude
+  text: |-
+    Refactored: `maybe_queue_agent_on_assignment` is 80 lines (was 173), nesting 3; no message text or behaviour changed.
+
+    - First a test for the untested branch: `an_assignment_that_cannot_hold_its_job_for_prerequisites_queues_it` (the blocked status isn't enabled, so parking fails and the job is queued; stderr shows `Could not hold the job for its prerequisites`)
+    - `loop_guard_refusal(...) -> Option<String>`: tagging `automation-limit-reached` and the comment for limit 0 and > 0, text unchanged
+    - `enqueue_for_prerequisites_check(...)`: the one step watch → `enqueue` → `Could not queue the agent job` path both prerequisite branches use
+    - `prerequisites_route(...)`: the prerequisite match, to get under 90 lines
+    - Covering tests: 51 unit tests in `automation_service`, 78 integration tests (`agent_automation_integration_test`, `dev102_automation_noop_test`) pass
+    - No overlap with main: `git log HEAD..main` on the file is empty, `git merge-tree` clean
+  report:
+    commits:
+    - hash: af0ea076b
+      what: split loop guard, enqueue helper and prerequisites routing out; new test
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(automation_service::)'
+      result: passed
+    - command: cargo nextest run --workspace (agent_automation_integration_test, dev102_automation_noop_test)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the file
+    next: Review, then merge
+  job: job-20261221T191443.557Z-83
+- date: 2026-12-21T19:35:07.210080+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Audited `af0ea076b` in `crates/lotar-agent/src/services/automation_service.rs` against DEV-1530 and related tickets (`DEV-1214`, `DEV-1317`, `DEV-1421`, `DEV-1422`, `DEV-1430`, `DEV-524`); no overlap with `main` (`git merge-tree` clean, no stray files)
+    - Verified `maybe_queue_agent_on_assignment` is 80 lines with max nesting 3; `loop_guard_refusal`, `enqueue_for_prerequisites_check`, and `prerequisites_route` preserve all message text, step watches, tags, and return values
+    - Verified `an_assignment_that_cannot_hold_its_job_for_prerequisites_queues_it` with `--nocapture` exercises the `Could not hold the job for its prerequisites` branch and queues the job without parking or changing status
+    - Ran `node ~/Development/standards/scripts/worktree.ts create`, `automation_service` unit tests, `agent_automation_integration_test` + `dev102_automation_noop_test`, `npm run lint`, and `npm run test:changed`: all passed
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(automation_service::)'
+      result: passed
+    - command: cargo nextest run --workspace --test integration -E 'test(agent_automation_integration_test::) | test(dev102_automation_noop_test::)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Merge
+  job: job-20261221T192859.337Z-113
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc077fe5b64cf9e09f75ba0510b76c8e54fd91df7f115a80697ad0b80137d9e0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa71db864fe478807772fc99a4bc90f443e871d76157503149726fac76c595c97
+description: |-
+  Found: maybe_queue_agent_on_assignment in crates/lotar-agent/src/services/automation_service.rs (lines ~3824-3996, 173 lines, nesting 7, 19 commits in 90 days by git log -L; the file has 6195 lines). It holds an inline 53-line loop-guard block (tags automation-limit-reached, builds the refusal text for limit 0 and limit > 0) and two copies of step watch -> AgentQueueService::enqueue -> report_automation_failure('Could not queue the agent job: ...') -> message: one where parking for prerequisites failed, one where the check failed.
+  Why: the copies already drifted once (DEV-1317: a branch queued a job without the ticket-named step watch), and DEV-1421/DEV-1422 were bugs in the loop-guard block.
+  Done when: first a test for the untested branch 'Could not hold the job for its prerequisites' (parking fails, the job is queued instead). Then the loop guard is its own function (e.g. loop_guard_refusal(...) -> Option<String>, doing the tagging and the comment), the two enqueue-and-report copies are one helper, the function is under ~90 lines with nesting 4 or less, and no message text or behaviour changes. Covering tests: the unit tests in the same file (a_queued_job_whose_prerequisite_reopened_is_held_back_again, an_epic_gets_no_agent_job_whatever_the_rules_say, the_loop_guard_counts_jobs_other_processes_logged, a_zero_loop_guard_limit_says_the_limit_must_change), agent_automation_integration_test.rs (max_iterations_stops_after_limit, the prerequisite test, the DEV-524 check-failed test, unix only) and dev102_automation_noop_test.rs; npm run lint and npm run test:changed pass. Not DEV-1430's rule-firing loop; no open ticket touches this function (checked DEV-1214/1215/1217/1218/1386).
+tags:
+- health
+- spare
+custom_fields:
+  finding: code-health:2026-W52
+history:
+- at: 2026-12-21T19:09:47.097291+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1214","DEV-1317","DEV-1421","DEV-1422","DEV-1430","DEV-524"]}'
+- at: 2026-12-21T19:09:47.703261+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-21T19:14:42.738587+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-21T19:14:42.931670+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T19:15:16.042728+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T19:15:26.781010+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc077fe5b64cf9e09f75ba0510b76c8e54fd91df7f115a80697ad0b80137d9e0
+- at: 2026-12-21T19:28:58.471347+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-21T19:29:07.314846+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa71db864fe478807772fc99a4bc90f443e871d76157503149726fac76c595c97
+- at: 2026-12-21T19:35:08.475094+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-21T19:35:30.151044+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

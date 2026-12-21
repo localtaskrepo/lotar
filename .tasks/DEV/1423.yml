@@ -5,8 +5,8 @@ type: Bug
 reporter: triage
 assignee: '@merge'
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-21T08:43:23.492652+00:00
-due_date: 2026-12-20
+modified: 2026-12-21T18:27:21.186646+00:00
+due_date: 2026-12-24
 relationships:
   blocks:
   - DEV-1386
@@ -18,6 +18,9 @@ relationships:
   - DEV-1431
   - DEV-1412
   - DEV-1410
+  - DEV-1528
+  - DEV-1527
+  - DEV-1157
 comments:
 - date: 2026-12-17T08:19:23.018977+00:00
   author: claude
@@ -401,6 +404,16 @@ comments:
 - date: 2026-12-21T08:43:23.492652+00:00
   author: automation
   text: Merged. Waiting for the first lotar next build that holds `dcabf7747` (`brew upgrade lotar-next`, hourly).
+- date: 2026-12-21T18:26:30.340715+00:00
+  author: claude
+  text: |-
+    Due moved 2026-12-20 → 2026-12-24 (DEV-1528): the ticket is in the merge queue, not stale.
+
+    - Fix `71b7b8990` passed review (#22) and is `Merging`; the 24 h footprint check restarts only after it is released and installed.
+    - The old date passed during the first soak, which failed; the next reading is due after the new release plus 24 h.
+- date: 2026-12-21T18:27:06.752931+00:00
+  author: automation
+  text: Merged. Waiting for the first lotar next build that holds `dcabf7747` (`brew upgrade lotar-next`, hourly).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
@@ -762,4 +775,25 @@ history:
   - field: tags
     old: health, backend, live-pending, review-passed
     new: health, backend, live-pending
+- at: 2026-12-21T18:22:07.653742+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1528"]}'
+- at: 2026-12-21T18:26:30.135172+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-20
+    new: 2026-12-24
+- at: 2026-12-21T18:26:54.628220+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1527"]}'
+- at: 2026-12-21T18:27:21.186646+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1157"]}'
 fix_provider: claude

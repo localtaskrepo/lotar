@@ -1,0 +1,93 @@
+title: 'Agent tickets parked without a queue or a question: tickets'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-21T18:22:05.914378+00:00
+modified: 2026-12-21T18:27:29.664749+00:00
+effort: 1.77pt
+relationships:
+  related:
+  - DEV-1431
+  - DEV-1489
+  - DEV-1423
+comments:
+- date: 2026-12-21T18:26:54.279245+00:00
+  author: claude
+  text: |-
+    Fixed: DEV-1489 is now Blocked with due 2027-02-15 (waits for children).
+
+    - Why DEV-1431 didn't hold: it only touched the tickets then listed; DEV-1489, an epic waiting on Blocked children, was later left in Todo on mallox with no date.
+    - Checked with `repos.ts localtaskrepo/lotar`: `[parked:tickets]` should clear once the main checkout reads the ticket change; the other listed problems (branches, DEV-1423) are separate findings.
+    - No file changes in the worktree, so no commit.
+  job: job-20261221T182519.301Z-22
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9897fa68a508546c61bf31cce64410c2cb6b692f6c04288d3235e98b12ec353
+description: |-
+  One finding of one check, open as health signals at the weekly repo-health review 2026-W52 (`node ~/Development/standards/scripts/signals.ts list --kind health --open`, STD-987): one cause, one ticket. Fix the cause the sections share, then each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  Check them all at once with `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar`: it covers every section, while a section's own command may check only its repo.
+
+  ## Agent tickets parked without a queue or a question: tickets
+
+  1 agent-filed tickets wait in Todo with a person or session, no due date, no question and no agent queue: DEV-1489 (mallox) (lotar show <id>)
+
+  Recurs after DEV-1431 (closed 2026-12-21, commit `ea32a4747`): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[parked:tickets]` while the problem is there.
+
+  Done when: Each listed ticket is with an agent queue or asks: an agent's work goes back to the fix agent (`lotar assignee <id> @fix` starts the fix job; the rule "Agent tickets: start the fix agent" runs only on creation, so `automation run` refuses it); one only the owner can decide is HelpNeeded on mallox with one question (skill lotar-workflow); one only he does gets tag owner; one waiting for a date gets that due date; one no longer needed is Done or WontDo with a comment. Ask the session or agent named on a ticket before you change it.
+tags:
+- health
+- light
+- recurring-fix
+- spare
+custom_fields:
+  finding: health:cause:parked
+history:
+- at: 2026-12-21T18:22:06.517291+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1431","DEV-1489"]}'
+- at: 2026-12-21T18:22:07.061893+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.77pt
+- at: 2026-12-21T18:25:18.930348+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, light, recurring-fix
+    new: health, light, recurring-fix, spare
+- at: 2026-12-21T18:25:19.089902+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix-light'
+- at: 2026-12-21T18:26:06.337548+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T18:26:09.419326+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9897fa68a508546c61bf31cce64410c2cb6b692f6c04288d3235e98b12ec353
+- at: 2026-12-21T18:26:54.629110+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423"]}'
+- at: 2026-12-21T18:27:29.664749+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix-light'
+fix_provider: claude

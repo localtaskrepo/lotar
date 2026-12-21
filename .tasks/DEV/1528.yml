@@ -1,0 +1,86 @@
+title: 'Tickets out of date: tickets'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-21T18:22:07.208504+00:00
+modified: 2026-12-21T18:26:38.119224+00:00
+effort: 1.77pt
+relationships:
+  related:
+  - DEV-1423
+  - DEV-1431
+comments:
+- date: 2026-12-21T18:26:30.792785+00:00
+  author: claude
+  text: |-
+    DEV-1423 got a new due date, 2026-12-24; no file change.
+
+    - It is `Merging` with the fix `71b7b8990` reviewed; the 24 h soak restarts after the release.
+    - Why DEV-1431 didn't hold: it fixed the date once, then the soak failed and the work moved on without a new date. Each reset needs a date that follows the next step.
+  job: job-20261221T182521.262Z-23
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad6935b38e6986ad93898cb6c42556b548253818ae289e554a540a508f44c5616
+description: |-
+  One finding of one check, open as health signals at the weekly repo-health review 2026-W52 (`node ~/Development/standards/scripts/signals.ts list --kind health --open`, STD-987): one cause, one ticket. Fix the cause the sections share, then each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  Check them all at once with `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar`: it covers every section, while a section's own command may check only its repo.
+
+  ## Tickets out of date: tickets
+
+  1 tickets whose status may be out of date: DEV-1423 (due 2026-12-20) (lotar show <id>)
+
+  Recurs after DEV-1431 (closed 2026-12-21, commit `ea32a4747`): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[stale:tickets]` while the problem is there.
+
+  Done when: Each listed ticket says what is true (skill lotar-workflow): Done with what was finished and the rest in tickets of their own, Todo when nobody works on it, HelpNeeded assigned to the owner with one question, a new due date, or tag recurring for work that comes back. Ask the session or agent named on a ticket before you change it.
+tags:
+- health
+- light
+- recurring-fix
+- spare
+custom_fields:
+  finding: health:cause:stale
+history:
+- at: 2026-12-21T18:22:07.654839+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423","DEV-1431"]}'
+- at: 2026-12-21T18:22:08.383595+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.77pt
+- at: 2026-12-21T18:25:20.842533+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, light, recurring-fix
+    new: health, light, recurring-fix, spare
+- at: 2026-12-21T18:25:21.008980+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix-light'
+- at: 2026-12-21T18:26:18.338751+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T18:26:19.975829+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad6935b38e6986ad93898cb6c42556b548253818ae289e554a540a508f44c5616
+- at: 2026-12-21T18:26:38.119224+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix-light'
+fix_provider: claude

@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-17T18:19:50.837903+00:00
-modified: 2026-12-19T20:54:14.437183+00:00
+modified: 2026-12-21T18:28:40.822620+00:00
 due_date: 2026-12-24
 relationships:
   depends_on:
@@ -12,6 +12,7 @@ relationships:
   related:
   - DEV-1433
   - DEV-1410
+  - DEV-1159
 description: |-
   ## Check
   - `grep -c 'Live tag stays' .tasks/DEV/automation.yml` is 1 on main.
@@ -33,3 +34,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-21T18:28:40.822620+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1159"]}'

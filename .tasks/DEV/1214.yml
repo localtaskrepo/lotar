@@ -1,11 +1,11 @@
 title: 'Refactor 11: agent features register themselves in the server, CLI and MCP, and the server reports its capabilities'
-status: Blocked
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:26:40.993040+00:00
-modified: 2026-12-20T13:49:42.344226+00:00
+modified: 2026-12-21T19:25:37.257588+00:00
 due_date: 2027-02-15
 relationships:
   depends_on:
@@ -16,6 +16,7 @@ relationships:
   blocks:
   - DEV-1215
   - DEV-1218
+  - DEV-1529
   related:
   - DEV-1174
   - DEV-1145
@@ -39,6 +40,9 @@ relationships:
   - DEV-1512
   - DEV-1515
   - DEV-1516
+  - DEV-1410
+  - DEV-1529
+  - DEV-1530
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:14.440948+00:00
@@ -95,11 +99,81 @@ comments:
     - Added `depends-on` to all three and tag `waits`; the ticket continues once they are Done.
     - No code, no commit, no checks run.
   job: job-20261219T151207.183Z-528
+- date: 2026-12-21T18:59:52.425852+00:00
+  author: claude
+  text: 'Started 2026-12-21: Refactor 7, 9, 9b and 10 are Done and on main, and v0.17.0 is out (DEV-1410). The owner picked using spare Claude before Tuesday''s reset (chief of staff picker: "Unblock done-waits"), inside his "start by 2027-02-15 after the earlier steps" (INBOX-3177).'
+- date: 2026-12-21T19:16:49.107140+00:00
+  author: claude
+  text: |-
+    Done: serve start-up lives in lotar-agent, and `GET /api/capabilities` reports the agent features.
+
+    - `crates/lotar-agent/src/supervisor.rs`: `supervisor::start` keeps the same order and warnings; the queue and usage watchers moved here from `web_server/watch.rs`
+    - `crates/lotar-agent/src/capabilities.rs` + `routes/capabilities.rs`: `agents: {enabled, runners, efforts, features}`; `t3` only when its runner is built
+    - `status_feed` moved to `lotar_agent::services` (git mv); job messaging is in `services/job_messages.rs`; `finding_service` keeps the report-once core
+    - Contract: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `serve.md` and `api-quick-reference.md` agree; test `dev1214_capabilities_test.rs`
+    - Split off: the `agents` cargo feature compile-out is now DEV-1529 (Blocked on this ticket)
+    - No overlap with main (`ab39d1465`); `git merge-tree` is clean
+    - No durable guidance finding
+  report:
+    commits:
+    - hash: f36f15938
+      what: supervisor, capabilities endpoint, status feed and job messaging in lotar-agent
+    checks:
+    - command: cargo check --all-targets --all-features
+      result: passed
+    - command: cargo check -p lotar-agent --no-default-features
+      result: passed
+    - command: 'cargo nextest run --all-features (targeted: capabilities, serve, status feed, findings, watchers, dev82 conformance, openapi contract)'
+      result: passed
+      reason: 235 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 77 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; DEV-1529 follows with the cargo feature agents
+  job: job-20261221T190023.085Z-53
+- date: 2026-12-21T19:25:15.306868+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Read `f36f15938` (23 files) against `main` (`ab39d1465`), `DEV-1214`, `DEV-1529` and `docs/research/architecture-review.md`; `git merge-tree` is clean and worktree has no stray files.
+    - Verified `crates/lotar-agent/src/supervisor.rs` preserves the exact startup order, warnings and queue/usage watcher behaviour moved from `serve_handler.rs` and `web_server/watch.rs`.
+    - Verified `status_feed` (`git mv` to `lotar-agent`) keeps identical workspace/repository naming as `branding_service`, and `job_messages.rs` cleanly splits job messaging out of `finding_service.rs`.
+    - Verified `GET /api/capabilities` contract matches across `crates/lotar-agent/src/api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/serve.md` and `docs/help/api-quick-reference.md`, and tested both `t3` on and `t3` off builds.
+    - Scope split to `DEV-1529` (`agents` cargo feature compile-out) is well-motivated and linked as Blocked on `DEV-1214`. No blocking or minor findings.
+  report:
+    checks:
+    - command: cargo check --all-targets --all-features
+      result: passed
+    - command: cargo check -p lotar-agent --no-default-features
+      result: passed
+    - command: cargo check -p lotar-lib --no-default-features --features parallel
+      result: passed
+    - command: cargo nextest run --workspace --all-features (capabilities, status_feed, finding, watcher, queue_changed, dev82, openapi, serve)
+      result: passed
+    - command: cargo nextest run -p lotar-lib --no-default-features --features parallel -E test(dev1214_capabilities)
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 145 UI unit specs, 77 smoke tests
+  job: job-20261221T191706.913Z-91
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afac0a946633c52781438cc254ca8ff2a108c35feb2b36b226707b7150281fcdf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73a051fc32862cb9c03f2ed40cb0b2dc0c69ef58039b275fc1ea7ae12295debf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a59c89a71947c2cb7cd7e72b2aaaa89d7d5b7df06911eef8caeddc72656bc46
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd66ef76937877f15cb84b613b9d5ee275ef49726fbb5294b10f2995027d848c
 description: |-
-  Step 11 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 7, 9, 10. Waits for the owner's go-ahead (tag proposal). Coordinates with the single instance (DEV-1145, DEV-1030).
+  Step 11 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 7, 9, 10. The owner approved it: "later (Approve, start by 2027-02-15 after the earlier steps)" (INBOX-3177). Coordinates with the single instance (DEV-1145, DEV-1030).
 
   ## What (verified)
   - `crates/lotar-lib/src/cli/handlers/serve_handler.rs:325-383`: `serve` starts orphan recovery, T3 thread adoption, memory/disk hold logs, queue resume and the upgrade watcher inline.
@@ -111,12 +185,22 @@ description: |-
   ## Fix
   `lotar_agent::supervisor::start(&folders)` replaces the inline serve startup (the instance's process, DEV-1145); the agent crate registers watch sources, routes, MCP tools and clap subcommands behind feature `agents`; `GET /api/capabilities` reports `agents: {enabled, runners, efforts, features: [holds, t3, transcript, hosts]}`. Status feed and job messaging move to lotar-agent; the report-once core of findings stays.
 
+  Scope (2026-12-21): the cargo feature `agents` that compiles these surfaces out moved to DEV-1529 (Refactor 11b), as steps 9 and 10 split off 9b-9d and 10b-10c. Automation in lotar-agent still starts jobs, so dropping only lotar-lib's surfaces would leave rules starting jobs no worker runs; and CI builds `--all-features` only. Routes, MCP tools and clap subcommands can't register from lotar-agent itself: `ApiServer`, the MCP registry and the clap tree live in lotar-lib above it.
+
   Size: L. Risk: medium-high (serve start-up order, SSE; smoke covers it).
+
+  ## Done when
+  - [ ] `lotar_agent::supervisor::start` runs what `serve` started inline, in the same order: orphan recovery per folder, the 30 s look (T3 thread adoption, instance reclaim, orphan recovery, queue resume), queue-stall looks, hold logs, queue resume, hand-back on termination, and the binary watcher with `--exit-on-upgrade`. `serve_handler.rs` calls it once and prints the warnings it returns (a queue that can't be read or started, a binary that can't be watched) as before.
+  - [ ] The queue and usage watchers the web server started move into the supervisor module; the server still emits `agent_queue_changed` and `usage_changed` as before.
+  - [ ] `status_feed` is `lotar_agent::services::status_feed`; `/api/status`, `/api/waiting-for-you` and the `waiting_for_you` SSE event answer the same.
+  - [ ] Job messaging (which job takes a message, telling it of a finding) is in lotar-agent; `FindingService` keeps report-once, bundles and similar titles, and a bundled finding still reaches the running fix job (or starts a new bundle when the job doesn't take it).
+  - [ ] `GET /api/capabilities` answers `{"data": {"agents": {"enabled": true, "runners": [...], "efforts": [...], "features": [...]}}}`: `runners` are the runners this build can run (`t3` only when the T3 Code runner is registered), `efforts` harnessmux's effort levels (low..max), `features` from `holds`, `t3`, `transcript`, `hosts` as this build has them (`holds` and `hosts` with feature `machine`, `t3` with the T3 runner registered, `transcript` always).
+  - [ ] `api_types` (lotar-agent), `view/api/types.ts`, `docs/openapi.json` and `docs/help/serve.md` (or the API help page) describe `/api/capabilities` alike; an integration test checks the response.
+  - [ ] No behaviour change elsewhere: the targeted tests for serve, status feed, findings and watchers pass.
 tags:
 - backend
 - agent
 - spare
-- waits
 history:
 - at: 2026-12-08T16:29:14.975156+00:00
   actor: claude
@@ -331,4 +415,101 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1516"]}'
+- at: 2026-12-21T18:59:53.112026+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-21T18:59:53.590535+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, waits
+    new: backend, agent, spare
+- at: 2026-12-21T18:59:53.895188+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-21T18:59:54.112576+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-21T19:00:22.157536+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent
+- at: 2026-12-21T19:00:22.402849+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare
+- at: 2026-12-21T19:00:22.543596+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T19:04:21.478408+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T19:04:25.870857+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a59c89a71947c2cb7cd7e72b2aaaa89d7d5b7df06911eef8caeddc72656bc46
+- at: 2026-12-21T19:07:08.682142+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1529"],"related":["DEV-1529"]}'
+- at: 2026-12-21T19:07:23.768524+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +12 -1 lines
+- at: 2026-12-21T19:09:47.095359+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1530"]}'
+- at: 2026-12-21T19:17:05.032382+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-21T19:21:08.970757+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd66ef76937877f15cb84b613b9d5ee275ef49726fbb5294b10f2995027d848c
+- at: 2026-12-21T19:25:04.923484+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, review-passed
+- at: 2026-12-21T19:25:37.257588+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, review-passed
+    new: backend, agent, spare
 fix_provider: claude

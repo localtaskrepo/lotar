@@ -1,10 +1,10 @@
 title: 'Check DEV-1158: release agent handled live-pending tickets with non-install after-install checks'
-status: Blocked
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-07T23:50:51.404530+00:00
-modified: 2026-12-08T21:01:07.421897+00:00
+modified: 2026-12-21T18:28:55.809982+00:00
 due_date: 2026-12-21
 relationships:
   depends_on:
@@ -13,13 +13,34 @@ relationships:
   - DEV-1158
   - DEV-1096
   - DEV-1155
+  - DEV-1157
+  - DEV-1318
+  - DEV-1433
+  - DEV-1434
 comments:
 - date: 2026-12-08T21:01:05.743998+00:00
   author: claude
   text: 'Evidence from Release v0.16.12 (DEV-1155): DEV-1096 waited at Merging with `live-pending`, and its after-install item isn''t an install item. The release agent ran that check against installed 0.16.12 (passes: `seven_day` `used_percent` 5.0) and commented the result on DEV-1096; it waits for mallox''s `live-verify`.'
+- date: 2026-12-21T18:28:40.413342+00:00
+  author: claude
+  text: |-
+    Check done: the release agent ran the non-install checks and commented them. The tickets closed by hand, not through `live-confirmed`, and DEV-1433 already covers that.
+
+    - Seen: Release v0.16.12 (DEV-1155) ran DEV-1096's `used_percent` check on the installed 0.16.12 and commented that it passed (DEV-1096, 2026-12-08 21:00Z). live.ts then asked mallox `live-verify` and did not close it
+    - `live-verify` answered 2026-12-09 06:34Z. DEV-1096 stayed open until an agent removed `live-pending` by hand and set Done (13:56Z). The rule 'Live step first' had refused Done. No `live-confirmed` tag ever appeared
+    - Same path on DEV-1318 (v0.16.16): an agent removed `live-pending` by hand at 2026-12-13 19:08Z
+    - Already filed and fixed: DEV-1433 ('Live tag stays': agents removed `live-pending` by hand), Done. DEV-1434 checks that it holds (due 2026-12-24). No new finding
+    - DEV-1157 (step 7 check) confirms the release side, comment 2026-12-21
+    - No files changed
+  report:
+    checks:
+    - command: lotar task timeline DEV-1096 / DEV-1318 / DEV-1157
+      result: passed
+      reason: release agent ran and commented; close path covered by DEV-1433
+  job: job-20261221T182724.364Z-369
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad35f8165704fd1ce0cdc34143dc188f3020bfc2cf0786eb367ca28f789811965
 description: 'Found: DEV-1158 documented how a live-pending ticket with non-install After-the-install items closes (live-confirmed via the owner''s live-verify). Check: at the next release with such a ticket, the release agent ran those checks and commented each result, and the ticket went Done after live-verify. Done when: seen once, or a finding filed if not.'
-tags:
-- waits
 history:
 - at: 2026-12-07T23:50:55.065090+00:00
   actor: claude
@@ -31,3 +52,36 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1096","DEV-1155"]}'
+- at: 2026-12-21T18:23:41.402782+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-21T18:23:41.808508+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T18:28:07.779303+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad35f8165704fd1ce0cdc34143dc188f3020bfc2cf0786eb367ca28f789811965
+- at: 2026-12-21T18:28:40.821703+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1157","DEV-1318","DEV-1433","DEV-1434"]}'
+- at: 2026-12-21T18:28:55.809982+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

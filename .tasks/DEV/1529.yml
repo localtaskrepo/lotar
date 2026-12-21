@@ -1,0 +1,35 @@
+title: 'Refactor 11b: cargo feature agents compiles out the agent job routes, MCP tools, CLI subcommands and serve supervisor'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-21T19:07:08.262078+00:00
+due_date: 2027-02-15
+relationships:
+  depends_on:
+  - DEV-1214
+  related:
+  - DEV-1214
+  - DEV-1173
+  parent: DEV-1489
+description: |-
+  Split from Refactor 11 (DEV-1214) on 2026-12-21. DEV-1214 moves the serve start-up into `lotar_agent::supervisor`, the status feed and job messaging into lotar-agent, and adds `GET /api/capabilities`; it leaves the cargo feature `agents` its Fix names to this ticket.
+
+  ## Why a step of its own
+  - Automation in lotar-agent still enqueues agent jobs (`agent_queue_service`, `automation_service`), so a lotar-lib feature that only drops routes, MCP tools and `lotar agent` would leave rules that start jobs no worker runs. The compile-out needs the job half of lotar-agent behind the feature too (the crate cut DEV-1173 measures, "lotar-swarm").
+  - CI and lint build `--all-features` only (`package.json` `lint:backend`, `.github/workflows/ci.yml`), so a feature-off build needs a CI job of its own or it rots, as `t3` off does now.
+
+  ## Fix
+  - Feature `agents` (default on) in lotar-lib and the root package gates `routes/jobs.rs`, `routes/agents.rs`, `routes/status.rs`, `mcp/server/{tools,handlers}/agent.rs`, `cli/handlers/agent/*`, `cli/handlers/usage.rs`, the `Agent` clap subcommand and the `supervisor::start` call in `serve`.
+  - `GET /api/capabilities` answers `agents.enabled: false` in a build without it.
+  - One CI step runs `cargo check --no-default-features --features parallel`.
+
+  ## Done when
+  - [ ] `cargo check -p lotar --no-default-features --features parallel` builds a lotar without agent jobs, and CI runs that check.
+  - [ ] In that build, `/api/capabilities` says `agents.enabled: false`, `lotar agent` is an unknown subcommand, and MCP `tools/list` has no agent tools.
+  - [ ] Automation rules that start agent jobs fail with a message naming the missing feature, not a silent queue.
+tags:
+- backend
+- agent
+- spare
+- waits

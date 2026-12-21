@@ -1,10 +1,10 @@
 title: 'Check: next release''s step 7 finds its live-pending dependents Done, Blocked ones with @fix (DEV-1156)'
-status: Blocked
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-07T23:12:06.294215+00:00
-modified: 2026-12-08T21:05:15.994695+00:00
+modified: 2026-12-21T18:28:40.821536+00:00
 due_date: 2026-12-21
 relationships:
   depends_on:
@@ -14,13 +14,37 @@ relationships:
   - DEV-1031
   - DEV-1096
   - DEV-1155
+  - DEV-1231
+  - DEV-1318
+  - DEV-1321
+  - DEV-1340
+  - DEV-1386
+  - DEV-1410
+  - DEV-1423
+  - DEV-1520
+  - DEV-1159
 comments:
 - date: 2026-12-08T21:05:14.977505+00:00
   author: claude
   text: 'Evidence from Release v0.16.12 (DEV-1155), step 7, 2026-12-08 21:05Z: the only dependent was DEV-1096 (Merging, `live-pending`). It wasn''t Done 5 minutes after the close because its after-install item isn''t an install item. The release agent ran that check (passes) and commented it; DEV-1096 waits for mallox''s `live-verify`. No Blocked dependent without `live-pending`, so none went to @fix.'
+- date: 2026-12-21T18:27:20.831793+00:00
+  author: claude
+  text: |-
+    Check passed: release closes since DEV-1156 hand on waiting tickets as step 7 now says.
+
+    - Blocked dependent without `live-pending` went to @fix at the close: v0.16.15 (DEV-1321 Done 2026-12-12 00:28Z), DEV-1231 went Blocked → InProgress on @fix in the same minute, and its job closed it Done at 00:31Z
+    - Merging `live-pending` dependents were picked up by the live check 3–4 min after that close: DEV-1318 and DEV-1340 had after-install checks beyond install, so they went to mallox with the `live-verify` question, as step 7 says, not Done. DEV-1318 closed Done 2026-12-13; DEV-1340 failed live and got its finding, DEV-1386
+    - Step 7 checked both kinds: v0.16.12 (DEV-1155) checked DEV-1096 (comment #1 here; it went Done 2026-12-09 after its live check); v0.17.0 (DEV-1410, comment #12) found no dependents and listed the `live-pending` tickets that are not Done (DEV-1423 and DEV-1520 ship in 0.18.0)
+    - Small gap, not filed: v0.16.15's ticket DEV-1321 has no step 7 comment. The automation still did the hand-over, and later releases commented it
+    - No files changed
+  report:
+    checks:
+    - command: lotar task timeline of the v0.16.12–v0.17.0 release tickets and their dependents
+      result: passed
+  job: job-20261221T182548.100Z-365
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5548fa2e09762fca8d1022423f3da8165e28832d5d7c6aa5db92f408efde1e0a
 description: 'After the next lotar release ticket closes: its Merging/live-pending dependents went Done by live.ts, any Blocked one without live-pending went to @fix, and the release agent''s step 7 checked both as the release skill now says. Done when seen; else file the gap.'
-tags:
-- waits
 history:
 - at: 2026-12-07T23:12:15.779868+00:00
   actor: claude
@@ -37,3 +61,41 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1096","DEV-1155"]}'
+- at: 2026-12-21T18:23:38.343934+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-21T18:23:39.160478+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T18:26:17.763297+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5548fa2e09762fca8d1022423f3da8165e28832d5d7c6aa5db92f408efde1e0a
+- at: 2026-12-21T18:27:21.182702+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1231","DEV-1318","DEV-1321","DEV-1340","DEV-1386","DEV-1410","DEV-1423","DEV-1520"]}'
+- at: 2026-12-21T18:27:45.888002+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-21T18:28:40.821536+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1159"]}'
+fix_provider: claude

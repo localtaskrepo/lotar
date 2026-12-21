@@ -3816,6 +3816,115 @@ fn assignment_run_settings(automation: &AutomationFile, task: &TaskDTO) -> Agent
     agent.map(|agent| AgentRunSettings::from_action(agent, &TemplateContext::from_task(task))).unwrap_or_default()
 }
 
+/// Queue `req` for the worker, whose queue checks the prerequisites again
+/// before the job starts (DEV-524, DEV-530). `Some` says why it isn't queued.
+fn enqueue_for_prerequisites_check(tasks_dir: &Path, req: AgentJobCreateRequest) -> Option<String> {
+    let ticket = req.ticket_id.clone();
+    let _watch = step(&ticket, "the agent queue to take the job");
+    let err = AgentQueueService::enqueue(tasks_dir, req).err()?;
+    let message = format!("Could not queue the agent job: {err}");
+    report_automation_failure(&ticket, "agent assignment", &message);
+    Some(message)
+}
+
+/// The max_iterations safety net: why `agent_name`'s job on `task` is
+/// refused, after tagging the ticket automation-limit-reached and saying so
+/// on it; `None` lets the job start. The merge job is never refused
+/// (owner 2026-12-17, DEV-1421): a failed merge goes back through fix and
+/// review, whose starts the guard still counts.
+fn loop_guard_refusal(tasks_dir: &Path, task: &TaskDTO, config: &ResolvedConfig, agent_name: &str) -> Option<String> {
+    if crate::services::agent_job_service::is_merge_profile(Some(agent_name)) {
+        return None;
+    }
+    let project_prefix = crate::storage::TaskId::parse(&task.id).ok().map(|parsed| parsed.project).unwrap_or_default();
+    let (automation, _) = load_effective_automation(tasks_dir, Some(project_prefix.as_str()), Some(config)).ok()?;
+    let limit = automation.automation.max_iterations().unwrap_or(DEFAULT_MAX_ITERATIONS);
+    let watch = step(&task.id, "the job logs of the last day (loop guard)");
+    let (terminal_count, frees_at) = loop_guard_count(tasks_dir, task, limit as usize);
+    drop(watch);
+    if terminal_count < limit as usize {
+        return None;
+    }
+    let mut storage = Storage::new(tasks_dir);
+    let _watch = step(&task.id, "the ticket update (tag automation-limit-reached)");
+    let mut tags = task.tags.clone();
+    if !tags.iter().any(|t| t == "automation-limit-reached") {
+        tags.push("automation-limit-reached".to_string());
+    }
+    let _ = TaskService::update_with_context(
+        &mut storage,
+        &task.id,
+        TaskUpdate { tags: Some(tags), ..Default::default() },
+        TaskUpdateContext::automation_disabled(),
+    );
+    // Said on the ticket on every path, the merge after a review too
+    // (DEV-1421): status and assignee alone don't tell that no job runs.
+    // A zero limit refuses every start, also with no jobs and after
+    // an answer (DEV-1422): only a higher limit lets one through.
+    let reason = if limit == 0 {
+        format!(
+            "No @{agent_name} job on {}: the limit (max_iterations) is 0, so the loop guard refuses every guarded start, also after an answer. Raise max_iterations in the automation rules, then assign the agent again. Tagged automation-limit-reached",
+            task.id
+        )
+    } else {
+        let next = match frees_at {
+            Some(at) => format!("The next start is possible from {}", at.strftime("%Y-%m-%d %H:%M UTC")),
+            None => "The next start is possible once fewer jobs ended in the last 24 hours".to_string(),
+        };
+        format!(
+            "No @{agent_name} job on {}: {terminal_count} agent jobs ended on it in the last 24 hours since the last answer to a question, the limit (max_iterations) is {limit}. {next}, or at once after an answer to a question on the ticket; then assign the agent again. Tagged automation-limit-reached",
+            task.id
+        )
+    };
+    let _ = append_automation_comment(&mut storage, &task.id, &reason);
+    Some(reason)
+}
+
+/// Hold `req` back while `task` has open prerequisites: park it and block
+/// the ticket, or queue it when it can't be parked or the check fails.
+/// `Ok` gives `req` back to start now; `Err` is what the assignment says
+/// instead (`None`: queued, the ticket's note says why).
+fn prerequisites_route(
+    tasks_dir: &Path,
+    task: &TaskDTO,
+    config: &ResolvedConfig,
+    agent_name: &str,
+    req: AgentJobCreateRequest,
+) -> Result<AgentJobCreateRequest, Option<String>> {
+    let mut storage = Storage::new(tasks_dir);
+    let watch = step(&task.id, "the prerequisites check");
+    let dependencies = find_blocked_dependencies(&storage, task);
+    drop(watch);
+    match dependencies {
+        Ok(blocked_by) if blocked_by.is_empty() => Ok(req),
+        Ok(blocked_by) => {
+            let waits = format!("{} waits for {}", task.id, blocked_by.join(", "));
+            // A job that can't be parked waits in the queue, which checks the
+            // prerequisites again before it starts (DEV-530).
+            let watch = step(&task.id, "the ticket update and the agent queue to park the job");
+            let parked = mark_task_blocked(&mut storage, task, config, &AgentQueueEntry::retry_of(&req, None, None), &blocked_by);
+            drop(watch);
+            let Err(err) = parked else {
+                return Err(Some(waits));
+            };
+            report_automation_failure(&task.id, "agent assignment", &format!("Could not hold the job for its prerequisites: {err}"));
+            Err(enqueue_for_prerequisites_check(tasks_dir, req).or(Some(waits)))
+        }
+        // A check that fails is no prerequisite (DEV-524): the ticket keeps
+        // its state, and the queue checks again before the job starts.
+        Err(err) => {
+            let message =
+                format!("The prerequisites could not be checked ({err}). The @{agent_name} job waits in the queue, which checks them again before it starts.");
+            let watch = step(&task.id, "the ticket note on the failed prerequisites check");
+            let _ = append_automation_note(&mut storage, &task.id, &message);
+            drop(watch);
+            report_automation_failure(&task.id, "agent assignment", &message);
+            // Queued for the worker; the note above says why.
+            Err(enqueue_for_prerequisites_check(tasks_dir, req))
+        }
+    }
+}
+
 /// Automatically queue an agent job when the assignee changes to an agent profile.
 /// This is the implicit behavior: assigning a ticket to an agent starts a job.
 /// Returns why the agent's job doesn't run now, for [`tell_agent`] to say on
@@ -3835,17 +3944,11 @@ fn maybe_queue_agent_on_assignment(
     }
 
     // Check if new assignee is an agent profile
-    let agent_name = match new_assignee {
-        Some(assignee) if assignee.starts_with('@') => {
-            let name = assignee.trim_start_matches('@');
-            if config.is_agent(name) {
-                name.to_string()
-            } else {
-                return None;
-            }
-        }
-        _ => return None,
-    };
+    let agent_name = new_assignee
+        .filter(|assignee| assignee.starts_with('@'))
+        .map(|assignee| assignee.trim_start_matches('@'))
+        .filter(|name| config.is_agent(name))?
+        .to_string();
 
     // An Epic gets no job, whatever the rules say (DEV-1060); the ticket says why.
     if let Some(reason) = crate::services::agent_job_service::epic_refuses_job(task) {
@@ -3862,57 +3965,8 @@ fn maybe_queue_agent_on_assignment(
         return Some(format!("{} already has a job; it reads the ticket when it starts", task.id));
     }
 
-    // Check max_iterations safety net. The merge job is never refused
-    // (owner 2026-12-17, DEV-1421): a failed merge goes back through fix and
-    // review, whose starts the guard still counts.
-    let project_prefix = crate::storage::TaskId::parse(&task.id).ok().map(|parsed| parsed.project).unwrap_or_default();
-    if let Ok((automation, _)) = load_effective_automation(tasks_dir, Some(project_prefix.as_str()), Some(config))
-        && !crate::services::agent_job_service::is_merge_profile(Some(&agent_name))
-    {
-        let limit = automation.automation.max_iterations().unwrap_or(DEFAULT_MAX_ITERATIONS);
-        let watch = step(&task.id, "the job logs of the last day (loop guard)");
-        let (terminal_count, frees_at) = loop_guard_count(tasks_dir, task, limit as usize);
-        drop(watch);
-        if terminal_count >= limit as usize {
-            let mut storage = Storage::new(tasks_dir);
-            let _watch = step(&task.id, "the ticket update (tag automation-limit-reached)");
-            let _ = TaskService::update_with_context(
-                &mut storage,
-                &task.id,
-                TaskUpdate {
-                    tags: Some({
-                        let mut tags = task.tags.clone();
-                        if !tags.iter().any(|t| t == "automation-limit-reached") {
-                            tags.push("automation-limit-reached".to_string());
-                        }
-                        tags
-                    }),
-                    ..Default::default()
-                },
-                TaskUpdateContext::automation_disabled(),
-            );
-            // Said on the ticket on every path, the merge after a review too
-            // (DEV-1421): status and assignee alone don't tell that no job runs.
-            // A zero limit refuses every start, also with no jobs and after
-            // an answer (DEV-1422): only a higher limit lets one through.
-            let reason = if limit == 0 {
-                format!(
-                    "No @{agent_name} job on {}: the limit (max_iterations) is 0, so the loop guard refuses every guarded start, also after an answer. Raise max_iterations in the automation rules, then assign the agent again. Tagged automation-limit-reached",
-                    task.id
-                )
-            } else {
-                let next = match frees_at {
-                    Some(at) => format!("The next start is possible from {}", at.strftime("%Y-%m-%d %H:%M UTC")),
-                    None => "The next start is possible once fewer jobs ended in the last 24 hours".to_string(),
-                };
-                format!(
-                    "No @{agent_name} job on {}: {terminal_count} agent jobs ended on it in the last 24 hours since the last answer to a question, the limit (max_iterations) is {limit}. {next}, or at once after an answer to a question on the ticket; then assign the agent again. Tagged automation-limit-reached",
-                    task.id
-                )
-            };
-            let _ = append_automation_comment(&mut storage, &task.id, &reason);
-            return Some(reason);
-        }
+    if let Some(reason) = loop_guard_refusal(tasks_dir, task, config, &agent_name) {
+        return Some(reason);
     }
 
     let req = AgentJobCreateRequest {
@@ -3928,48 +3982,10 @@ fn maybe_queue_agent_on_assignment(
         quota_function: None,
     };
 
-    let mut storage = Storage::new(tasks_dir);
-    let watch = step(&task.id, "the prerequisites check");
-    let dependencies = find_blocked_dependencies(&storage, task);
-    drop(watch);
-    match dependencies {
-        Ok(blocked_by) if blocked_by.is_empty() => {}
-        Ok(blocked_by) => {
-            let waits = format!("{} waits for {}", task.id, blocked_by.join(", "));
-            // A job that can't be parked waits in the queue, which checks the
-            // prerequisites again before it starts (DEV-530).
-            let watch = step(&task.id, "the ticket update and the agent queue to park the job");
-            let parked = mark_task_blocked(&mut storage, task, config, &AgentQueueEntry::retry_of(&req, None, None), &blocked_by);
-            drop(watch);
-            let Err(err) = parked else {
-                return Some(waits);
-            };
-            report_automation_failure(&task.id, "agent assignment", &format!("Could not hold the job for its prerequisites: {err}"));
-            let _watch = step(&task.id, "the agent queue to take the job");
-            if let Err(err) = AgentQueueService::enqueue(tasks_dir, req) {
-                report_automation_failure(&task.id, "agent assignment", &format!("Could not queue the agent job: {err}"));
-                return Some(format!("Could not queue the agent job: {err}"));
-            }
-            return Some(waits);
-        }
-        // A check that fails is no prerequisite (DEV-524): the ticket keeps
-        // its state, and the queue checks again before the job starts.
-        Err(err) => {
-            let message =
-                format!("The prerequisites could not be checked ({err}). The @{agent_name} job waits in the queue, which checks them again before it starts.");
-            let watch = step(&task.id, "the ticket note on the failed prerequisites check");
-            let _ = append_automation_note(&mut storage, &task.id, &message);
-            drop(watch);
-            report_automation_failure(&task.id, "agent assignment", &message);
-            let _watch = step(&task.id, "the agent queue to take the job");
-            if let Err(err) = AgentQueueService::enqueue(tasks_dir, req) {
-                report_automation_failure(&task.id, "agent assignment", &format!("Could not queue the agent job: {err}"));
-                return Some(format!("Could not queue the agent job: {err}"));
-            }
-            // Queued for the worker; the note above says why.
-            return None;
-        }
-    }
+    let req = match prerequisites_route(tasks_dir, task, config, &agent_name, req) {
+        Ok(req) => req,
+        Err(note) => return note,
+    };
 
     // This job replaces one still parked from an earlier assignment. Dropped
     // first: once the job is queued, the worker may park it again.
@@ -4779,6 +4795,42 @@ mod dev21_cross_root_dependency_tests {
         let task = TaskService::get(&Storage::new(&tasks), "PX-2", None).unwrap();
         assert_eq!(task.status.as_str(), "Reviewing");
         assert!(task.comments.is_empty(), "{:?}", task.comments);
+    }
+
+    /// DEV-530: an assignment whose job can't be held for its open
+    /// prerequisite (here the blocked status can't be set) queues the job
+    /// instead, which checks them again before it starts; the ticket keeps
+    /// its status and the assignment says what it waits for.
+    #[test]
+    fn an_assignment_that_cannot_hold_its_job_for_prerequisites_queues_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks = tmp.path().join(".tasks");
+        std::fs::create_dir_all(tasks.join("PX")).unwrap();
+        std::fs::write(
+            tasks.join("config.yml"),
+            "issue:\n  states: [Todo, Done]\n  blocked_states: [Blocked]\nagents:\n  fix:\n    runner: command\n    command: /usr/bin/true\n",
+        )
+        .unwrap();
+        write_task(tmp.path(), "PX", 1, "Todo");
+        write_task(tmp.path(), "PX", 2, "Todo");
+        let path = tasks.join("PX/2.yml");
+        let yaml = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, format!("{yaml}relationships:\n  depends_on: [PX-1]\n")).unwrap();
+        // nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+            std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        }
+        let storage = Storage::new(&tasks);
+        let config = resolve_config_for_project(&tasks, Some("PX")).unwrap();
+        let task = TaskService::get(&storage, "PX-2", None).unwrap();
+
+        let note = maybe_queue_agent_on_assignment(&tasks, None, Some("@fix"), &task, &config, AgentRunSettings::default());
+        assert_eq!(note.as_deref(), Some("PX-2 waits for PX-1"));
+        let pending = AgentQueueService::list_pending(&tasks).unwrap();
+        assert_eq!(pending.iter().map(|item| item.ticket_id.as_str()).collect::<Vec<_>>(), ["PX-2"], "queued instead");
+        assert!(AgentQueueService::list_parked(&tasks).unwrap().is_empty(), "not parked");
+        assert_eq!(TaskService::get(&storage, "PX-2", None).unwrap().status.as_str(), "Todo");
     }
 
     /// DEV-1060: assigning an Epic to an agent queues no job and says why on

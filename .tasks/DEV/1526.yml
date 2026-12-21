@@ -1,16 +1,16 @@
 title: A waiting t3 thread still hands an agent-filed ticket to claude after DEV-1407
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-21T14:04:46.672850+00:00
-modified: 2026-12-21T14:18:06.026008+00:00
+modified: 2026-12-21T16:33:09.942285+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1405
   - DEV-1407
+  - DEV-1523
 comments:
 - date: 2026-12-21T14:13:43.137958+00:00
   author: claude
@@ -62,9 +62,49 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261221T141358.357Z-16
+- date: 2026-12-21T16:30:44.530818+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1526` is in `main`.
+
+    - Rebase onto `main` changed nothing (`3ad140d99149`)
+    - The CI run https://github.com/localtaskrepo/lotar/actions/runs/50820446910 didn't finish within 120 min: lotar cancelled it
+    - Ran the checks here, under the machine's check lock: lost GitHub while the CI run https://github.com/localtaskrepo/lotar/actions/runs/50820446910 ran
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `3ad140d99149`
+    - Amended the pending `.tasks` changes into the merged commit: `ab39d146523c`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[comms:waiting-thread-agent-assignee]`
+  report:
+    commits:
+    - hash: ab39d1465
+      what: DEV-1526 A waiting t3 thread still hands an agent-filed ticket to claude after DEV-1407
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-21T16:32:59.370110+00:00
+  author: automation
+  text: DEV-1526 is on main (`@localtaskrepo/lotar` at `ab39d1465`, `step lotar` at `ab39d1465`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ab39d146523c813f2ff94ed5fe858a2b99a77ade
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A694716474f049a7f1209f11f05cf710850e5049604acc2c22def005a6d7f0929
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A316921004dcfeca44a29133312b6570024d388bd2157648146aa011679aaf865
+releases:
+- 34
 description: |-
   Found (standards communication review 2026-12-21): STD-988's fix job (job-20261221T085335.226Z-9) waits on an approval in its T3 thread since 2026-12-21 08:54Z. lotar 0.17.0-next.8 commented 'Will you answer the thread in T3 Code?' (DEV-1407's new question) but set the assignee to `claude`, not the person running lotar, so the owner's queue (status:HelpNeeded assignee:mallox) doesn't show it. Same outcome as DEV-1405 on 2026-12-14, which DEV-1407 was meant to fix; standards runs lotar with LOTAR_DEFAULT_REPORTER=claude, which may be what resolve_current_user picks up.
 
@@ -140,5 +180,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-21T16:30:46.154433+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-21T16:32:58.123427+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-21T16:32:59.549288+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-21T16:33:00.712259+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-21T16:33:02.852910+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-21T16:33:09.164443+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-21T16:33:09.942285+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude
