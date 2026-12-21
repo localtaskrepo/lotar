@@ -1,0 +1,114 @@
+title: 'Insights and the board''s blocked mark: waiting statuses from issue.waiting_states, not guessed from status words'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-21T03:22:21.577584+00:00
+modified: 2026-12-21T03:24:43.236960+00:00
+effort: 1.77pt
+relationships:
+  depends_on:
+  - DEV-1482
+  related:
+  - DEV-1495
+  - DEV-1466
+  - DEV-1480
+  - DEV-1482
+comments:
+- date: 2026-12-21T03:24:31.256705+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1482: it already does this ticket's server half and adds the key the UI mark needs.
+
+    - `agent/DEV-1482` (`a107fac58`, Reviewing) removes `is_waiting_status` from `crates/lotar-lib/src/services/insights.rs` and reads each project's `issue.waiting_states` + new `issue.blocked_states` (`ProjectStatuses` in `compute`), with `insights_tests.rs` updated.
+    - Doing it here too would conflict on the same three files.
+    - Left after it lands: `view/utils/statusKind.ts` `blocked` mark from the project's configured waiting + blocked statuses (the `## Done when` in the description lists each case).
+    - Out of scope, noted: `statusKind.ts` still guesses `review`/`active` (and `done` without the server flag) from names.
+    - No code changed in this job.
+  job: job-20261221T032300.647Z-486
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A728108a05308f498619ca1d50ca1c9d854b8a44a5846ca708286eb2a52e2c434
+description: |-
+  Found in DEV-1495. AGENTS.md (owner 2026-12-19, DEV-1480) forbids guessing status roles from names, but two places still do:
+  - `crates/lotar-lib/src/services/insights.rs` `is_waiting_status`: a status word starting with block, help or wait counts as waiting (DEV-1466), for cycle time and waiting time.
+  - `view/utils/statusKind.ts`: the board's `blocked` status mark, by the same words.
+
+  Fix: read the project's `issue.waiting_states` (empty: nothing waits), in the server per ticket's project and in the UI from the resolved config. Update `insights_tests.rs` and the statusKind specs to set the key in their sample config.
+
+  Check: `grep -rn 'block\|help\|wait' crates/lotar-lib/src/services/insights.rs view/utils/statusKind.ts` finds no status guessing; Insights and board specs pass.
+
+  ## Done when
+  - [ ] Insights (server): DEV-1482 (`agent/DEV-1482`) already replaces `is_waiting_status` with each project's `issue.waiting_states` + `issue.blocked_states`; here only check it landed on main, no second implementation.
+  - [ ] `view/utils/statusKind.ts`: `blocked` mark only for a status the ticket's project lists in `issue.waiting_states` or `issue.blocked_states` (from `/api/config/show?project=`, cached like `projectStatusesFor` in `useCompletionPolicy.ts`), matched ignoring case, spaces, `_` and `-`.
+  - [ ] Neither key set, or config not loaded yet (or its load failed): no `blocked` mark; the name never decides it.
+  - [ ] Precedence: the server's `task_state.is_done` wins over waiting; the other kinds (open, active, review) stay as now.
+  - [ ] Both callers pass the project's list: the task list (`TaskTable.vue`) and the task panel (`TaskPanel.vue`).
+  - [ ] `view/__tests__/statusKind.spec.ts` sets the list in its sample: configured `NeedsAnswer` is blocked, unconfigured `Blocked`/`HelpNeeded`/`Waiting` are not.
+  - [ ] The grep under Check finds no block/help/wait stems; lint, the statusKind spec and `npm run test:changed` pass.
+tags:
+- backend
+- ui
+- spare
+- waits
+history:
+- at: 2026-12-21T03:22:23.004091+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-21T03:22:23.505576+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.77pt
+- at: 2026-12-21T03:23:00.366979+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, ui
+    new: backend, ui, spare
+- at: 2026-12-21T03:23:00.476015+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T03:23:06.447639+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T03:23:07.769927+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A728108a05308f498619ca1d50ca1c9d854b8a44a5846ca708286eb2a52e2c434
+- at: 2026-12-21T03:24:29.263960+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -0 lines
+- at: 2026-12-21T03:24:30.008323+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1482"]}'
+- at: 2026-12-21T03:24:30.552259+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1482"]}'
+- at: 2026-12-21T03:24:31.067937+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, ui, spare
+    new: backend, ui, spare, waits
+- at: 2026-12-21T03:24:43.236960+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

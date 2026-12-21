@@ -162,6 +162,10 @@ pub enum HasFlag {
     Question,
     /// Membership in at least one sprint (DEV-1367); `-has:sprint` is the sprint backlog.
     Sprint,
+    /// A status the task's own project lists in `issue.waiting_states`
+    /// (DEV-1488). It needs each project's configuration, so the task list
+    /// applies it ([`crate::services::task_list`]), not [`apply_smart_filters`].
+    Waiting,
 }
 
 /// Strict `agent` CSV parser (DEV-1292): each entry one of `states`, what
@@ -356,10 +360,10 @@ pub fn parse_needs(raw: &str) -> Result<BTreeSet<NeedsFlag>, String> {
     Ok(out)
 }
 
-/// Strict `has` CSV parser: attachment, image, link, tag, question or sprint.
+/// Strict `has` CSV parser: attachment, image, link, tag, question, sprint or waiting.
 pub fn parse_has(raw: &str) -> Result<BTreeSet<HasFlag>, String> {
     if raw.trim().is_empty() {
-        return Err("Invalid has: must not be blank (omit the parameter or supply attachment, image, link, tag, question, sprint)".to_string());
+        return Err("Invalid has: must not be blank (omit the parameter or supply attachment, image, link, tag, question, sprint, waiting)".to_string());
     }
     let mut out = BTreeSet::new();
     for token in raw.split(',') {
@@ -370,11 +374,12 @@ pub fn parse_has(raw: &str) -> Result<BTreeSet<HasFlag>, String> {
             "tag" | "tags" => HasFlag::Tag,
             "question" | "questions" => HasFlag::Question,
             "sprint" | "sprints" => HasFlag::Sprint,
+            "waiting" => HasFlag::Waiting,
             "" => {
-                return Err("Invalid has: empty entry (expected CSV of attachment, image, link, tag, question, sprint)".to_string());
+                return Err("Invalid has: empty entry (expected CSV of attachment, image, link, tag, question, sprint, waiting)".to_string());
             }
             other => {
-                return Err(format!("Invalid has entry: '{other}' (expected attachment, image, link, tag, question or sprint)"));
+                return Err(format!("Invalid has entry: '{other}' (expected attachment, image, link, tag, question, sprint or waiting)"));
             }
         };
         out.insert(flag);
@@ -680,6 +685,8 @@ fn task_matches_has<T: TaskQueryView>(task: &T, has: &BTreeSet<HasFlag>) -> bool
         HasFlag::Link => task.references().iter().any(|r| r.link.is_some()),
         HasFlag::Question => !crate::types::open_questions(task.comments()).is_empty(),
         HasFlag::Sprint => !task.sprint_ids().is_empty(),
+        // Checked against each project's configuration by the task list.
+        HasFlag::Waiting => true,
     })
 }
 

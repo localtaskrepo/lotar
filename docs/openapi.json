@@ -582,7 +582,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Smart filter CSV: keep tasks carrying every listed kind (attachment, image, link, tag, question: an unanswered question comment; plurals accepted). Blank explicit values and invalid entries return 400."
+            "description": "Smart filter CSV: keep tasks carrying every listed kind (attachment, image, link, tag, question: an unanswered question comment, sprint: in any sprint, waiting: a status the task's own project lists in issue.waiting_states; plurals accepted). Blank explicit values and invalid entries return 400."
           },
           {
             "name": "agent",
@@ -1326,7 +1326,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Smart filter CSV: keep tasks carrying every listed kind (attachment, image, link, tag, question: an unanswered question comment, sprint: in any sprint; plurals accepted). Blank explicit values and invalid entries return 400."
+            "description": "Smart filter CSV: keep tasks carrying every listed kind (attachment, image, link, tag, question: an unanswered question comment, sprint: in any sprint, waiting: a status the task's own project lists in issue.waiting_states; plurals accepted). Blank explicit values and invalid entries return 400."
           },
           {
             "name": "agent",
@@ -4379,7 +4379,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Smart filter CSV: keep tasks carrying every listed kind (attachment, image, link, tag, question: an unanswered question comment, sprint: in any sprint; plurals accepted). Blank explicit values and invalid entries return 400."
+            "description": "Smart filter CSV: keep tasks carrying every listed kind (attachment, image, link, tag, question: an unanswered question comment, sprint: in any sprint, waiting: a status the task's own project lists in issue.waiting_states; plurals accepted). Blank explicit values and invalid entries return 400."
           },
           {
             "name": "agent",

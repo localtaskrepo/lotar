@@ -1,20 +1,117 @@
 title: 'Hardcoded status names: HelpNeeded/Blocked as waiting signal in status feed, job finalize, worktree and insights'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-20T01:01:50.188678+00:00
-modified: 2026-12-21T02:43:34.481113+00:00
+modified: 2026-12-21T03:42:53.965701+00:00
 effort: 1.28pt
 relationships:
   depends_on:
   - DEV-1480
+  blocks:
+  - DEV-1520
   related:
   - DEV-1466
   - DEV-1480
+  - DEV-1520
+comments:
+- date: 2026-12-21T03:21:58.133278+00:00
+  author: claude
+  text: |-
+    Done: no waiting signal reads a status name any more; `.tasks/DEV/config.yml` keeps this repo's behaviour.
+
+    - New sibling key `issue.blocked_states` (waits for something else than a person). `waiting_states` = waits for the assignee. Drop it if you'd rather have one key.
+    - Waiting only: `waiting_count`/badge, finalize keeps the T3 thread active (`finalize.rs`), T3 hand-back sets the first waiting state (`run.rs`; none set → status stays).
+    - Waiting + blocked: status feed `waiting` list (`status_feed.rs`), `waiting_run` (`worktree.rs`), insights waiting time (`insights.rs`, no more block/help/wait word guess).
+    - Held-back job sets the first blocked state (`automation_service.rs`; was a `Blocked` lookup).
+    - `.tasks/DEV/config.yml`: `waiting_states: [HelpNeeded]`, `blocked_states: [Blocked]` (this also turns on DEV-1480's waiting-for-you badge here). agent-* templates set them too.
+    - API: `StatusWaitingTicket.status` is now a plain string (enum removed in `openapi.json`, `types.ts`).
+    - Docs: config, config-reference, agent, automation, templates, serve, api-quick-reference.
+    - Left alone: `storage/task.rs:169` (legacy YAML parse, not a waiting signal); `view/utils/statusKind.ts` still marks blocked by word on the board (follow-up if wanted).
+  report:
+    commits:
+    - hash: a107fac58
+      what: waiting statuses read from issue.waiting_states and new issue.blocked_states
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-agent -p lotar-lib
+      result: passed
+      reason: 3298/3298
+    - command: npm run test:changed
+      result: passed
+      reason: 89/89
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it; no UI page changed
+    next: Review the new role key issue.blocked_states (my choice, ticket allowed a key next to waiting_states), then merge
+  job: job-20261221T024252.318Z-475
+- date: 2026-12-21T03:24:31.633148+00:00
+  author: claude
+  text: |-
+    Overlap: DEV-1520 now depends on this ticket.
+
+    - Your `insights.rs` change is DEV-1520's server half; DEV-1520 will only do the UI `blocked` mark (`view/utils/statusKind.ts`) after this lands, reading `issue.waiting_states` + `issue.blocked_states`.
+- date: 2026-12-21T03:30:50.973270+00:00
+  author: antigravity
+  text: |-
+    Review: blocking
+
+    Reviewed `a107fac58` on `agent/DEV-1482` against `main` (`e1c9b78e1` merge base), `DEV-1480`, `DEV-1466`, and `AGENTS.md`. The `issue.blocked_states` sibling key design fits the ticket and all reran checks passed (`npm run lint`, `npm run test:changed`, `cargo nextest run -p lotar-core -p lotar-agent -p lotar-lib`), but three blocking gaps remain:
+
+    - `crates/lotar-agent/src/services/automation_service.rs:4238-4240` (`resume_parked_job`): `mark_task_blocked` now moves a held-back ticket to `config.blocked_states().first()`, but `resume_parked_job` still checks `task.status.as_str().eq_ignore_ascii_case("blocked")` before restoring `parked.status`. Any project whose `issue.blocked_states` uses a status name other than `Blocked` will never have its earlier status restored on unblock. Fix: check `task.status` against the ticket's resolved `config.blocked_states()` and add a test with a non-`Blocked` name.
+    - `crates/lotar-agent-t3/src/resumed.rs:297-303` (and lines `403`, `407`): `on_ticket` still hardcodes `status.eq_ignore_ascii_case("blocked")` (lowercase, so missed by a case-sensitive grep) to stop resumed T3 Code threads on blocked tickets, and `docs/help/agent.md:295` still documents `Blocked` by name. Fix: read the ticket's project `issue.blocked_states`, use the actual status in the stop note, update `docs/help/agent.md:295`, and configure `blocked_states` in `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs`.
+    - `view/api/types.ts:1681,1777,1836` and `docs/openapi.json:5544`: `crates/lotar-core/src/config/types.rs` adds `issue_blocked_states` to `ResolvedConfig`, `GlobalConfig`, and `ProjectConfig` (serialized by `/api/config/show`), but `ResolvedConfig`, `GlobalConfigRaw`, and `ProjectConfigRaw` in `view/api/types.ts` and `DoneStatesConfig` in `docs/openapi.json` omit `issue_blocked_states` (breaking `AGENTS.md`'s REST contract sync rule). Fix: add `issue_blocked_states` alongside `issue_waiting_states` in both files.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 89/89
+    - command: cargo nextest run -p lotar-core -p lotar-agent -p lotar-lib
+      result: passed
+    next: Fix the three blocking items (resume_parked_job, lotar-agent-t3 resumed.rs, and issue_blocked_states in view/api/types.ts + docs/openapi.json) and return to review
+  job: job-20261221T032214.319Z-485
+- date: 2026-12-21T03:42:36.771849+00:00
+  author: claude
+  text: |-
+    Fixed all three review findings; amended into `ed823dc0b`.
+
+    - `resume_parked_job` (`automation_service.rs`): restores the parked status when the ticket is in any of its project's `issue.blocked_states` (via the ticket's own config, `ticket_config`, now exported in `backend.rs`). New test `a_parked_job_restores_the_status_from_a_configured_blocked_state` (OnHold), failed before the fix.
+    - `lotar-agent-t3/src/resumed.rs`: `on_ticket` stops resumed threads when the ticket's status is in `issue.blocked_states`; the note says the real status (`while <ID> is OnHold`), the stop reason says "blocked". `dev626_resumed_t3_threads_test.rs` configures `waiting_states`/`blocked_states` and the blocked test uses `OnHold` (failed before the fix). `docs/help/agent.md` updated.
+    - `issue_blocked_states` added to `ResolvedConfig`, `GlobalConfigRaw`, `ProjectConfigRaw` in `view/api/types.ts` and to `DoneStatesConfig` in `docs/openapi.json`.
+    - Remaining `blocked`/`HelpNeeded` strings in `crates/*/src` outside tests: review verdict words (`verdict.rs`, `task_reviews.rs`), legacy YAML parse (`storage/task.rs:169`), status sort order (`lotar-core/src/types.rs:60`); none is a waiting signal.
+  report:
+    commits:
+    - hash: ed823dc0b
+      what: waiting statuses from issue.waiting_states / issue.blocked_states, review fixes amended
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-agent-t3 -p lotar-lib
+      result: passed
+      reason: 3116/3116
+    - command: npm run test:changed
+      result: passed
+      reason: 1855 + 89
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review again
+  job: job-20261221T033112.578Z-491
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba63271eed54279d3e2ca9205db75869c732167817ed49a8e2946db8d32caf7c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85614765636306887d7a293df5afe4fc0f3a7fc26facf27a240a83ba799f99bc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ffa852035ca92ce047a8cafe9e7b6bff401f32353f4388c4fd186a64517f4e2
 description: |-
   Found 2026-12-19 while scoping DEV-1480. Owner 2026-12-19: "we don't hardcode any project values in the tool and that all statuses are configurable".
 
@@ -31,6 +128,7 @@ description: |-
 tags:
 - health
 - spare
+- review-returned
 custom_fields:
   finding: no-hardcoded-statuses:waiting-statuses
 history:
@@ -71,3 +169,63 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba63271eed54279d3e2ca9205db75869c732167817ed49a8e2946db8d32caf7c
+- at: 2026-12-21T03:22:14.135712+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-21T03:22:19.262932+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85614765636306887d7a293df5afe4fc0f3a7fc26facf27a240a83ba799f99bc
+- at: 2026-12-21T03:24:30.008115+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1520"]}'
+- at: 2026-12-21T03:24:30.552015+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1520"]}'
+- at: 2026-12-21T03:30:40.235064+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-blocked
+- at: 2026-12-21T03:31:12.365769+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, spare, review-blocked
+    new: health, spare, review-returned
+- at: 2026-12-21T03:31:18.326906+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-21T03:42:50.331119+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-21T03:42:53.965701+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ffa852035ca92ce047a8cafe9e7b6bff401f32353f4388c4fd186a64517f4e2
+fix_provider: claude

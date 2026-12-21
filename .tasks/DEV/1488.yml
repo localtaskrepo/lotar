@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-20T02:05:19.190571+00:00
-modified: 2026-12-21T03:02:37.743604+00:00
+modified: 2026-12-21T03:31:11.774756+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -16,6 +16,7 @@ relationships:
   - DEV-1480
   - DEV-1487
   - DEV-1519
+  - DEV-1377
 comments:
 - date: 2026-12-21T02:57:29.528099+00:00
   author: claude
@@ -85,6 +86,96 @@ comments:
       reason: merge runs them
     next: Merge agent/DEV-1488 (note overlap with DEV-1487 on WaitingForYou.vue)
   job: job-20261221T025753.964Z-480
+- date: 2026-12-21T03:22:59.993433+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/50718366657 failed on `315e63a6755b`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 50718366657 --log-failed`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6225372Z ^[[31;1m        FAIL^[[0m [   0.020s] (1118/3542) ^[[35;1mlotar-lib^[[0m ^[[36mmcp::server::mcp_server_tests^[[0m^[[36m::^[[0m^[[34;1mtask_list_has_descriptions_name_every_has_value^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6226160Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6226388Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6226500Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6226923Z     test mcp::server::mcp_server_tests::task_list_has_descriptions_name_every_has_value ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6227264Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6227351Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6227538Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6227635Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6228187Z         mcp::server::mcp_server_tests::task_list_has_descriptions_name_every_has_value\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6228468Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6228742Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 272 filtered out; finished in 0.02s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6229220Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6229536Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6229717Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6230471Z     ^[[0m^[[31;1mthread 'mcp::server::mcp_server_tests::task_list_has_descriptions_name_every_has_value' (23064) panicked at crates/lotar-lib/src/mcp/server/mcp_server_tests.rs:720:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6231610Z     ^[[31;1mtask_list description should list has value waiting, got: attachment,image,link,tag,question,sprint,waiting; waiting: a status the task's own project lists in issue.waiting_states^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6232420Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6232939Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6233659Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6234128Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6234580Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6235565Z        2: <lotar::mcp::server::mcp_server_tests::task_list_has_descriptions_name_every_has_value::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6236329Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6236941Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6237620Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6237938Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:19:40.6238263Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5510943Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5512439Z ^[[31;1m     Summary^[[0m [ 233.397s] ^[[1m1121^[[0m/^[[1m3542^[[0m tests run: ^[[1m1120^[[0m ^[[32;1mpassed^[[0m (^[[1m1^[[0m ^[[33;1mslow^[[0m, ^[[1m2^[[0m ^[[33;1mleaky^[[0m), ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5514524Z ^[[31;1m        FAIL^[[0m [   0.020s] (1118/3542) ^[[35;1mlotar-lib^[[0m ^[[36mmcp::server::mcp_server_tests^[[0m^[[36m::^[[0m^[[34;1mtask_list_has_descriptions_name_every_has_value^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5515493Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5515764Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5515894Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5516561Z     test mcp::server::mcp_server_tests::task_list_has_descriptions_name_every_has_value ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5517070Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5517202Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5517422Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5517540Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5518048Z         mcp::server::mcp_server_tests::task_list_has_descriptions_name_every_has_value\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5518491Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5518932Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 272 filtered out; finished in 0.02s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5519548Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5519946Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5520220Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5521234Z     ^[[0m^[[31;1mthread 'mcp::server::mcp_server_tests::task_list_has_descriptions_name_every_has_value' (23064) panicked at crates/lotar-lib/src/mcp/server/mcp_server_tests.rs:720:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5523180Z     ^[[31;1mtask_list description should list has value waiting, got: attachment,image,link,tag,question,sprint,waiting; waiting: a status the task's own project lists in issue.waiting_states^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5524198Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5524567Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5525256Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5526126Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5526800Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5527932Z        2: <lotar::mcp::server::mcp_server_tests::task_list_has_descriptions_name_every_has_value::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5529077Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5530014Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5531016Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5531469Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5532432Z ^[[33;1mwarning^[[0m: ^[[1m2421^[[0m/^[[1m3542^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5581613Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-21T03:22:46.5608108Z ##[error]Process completed with exit code 100.\n```.\n\n- Rebased `agent/DEV-1488` onto `main` (`ae4b118c9cd3`): `315e63a6755b`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50718366657'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50718366657'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50718366657'
+    next: The merge agent takes over in a new session
+- date: 2026-12-21T03:23:24.494831+00:00
+  author: claude
+  text: |-
+    Merge stopped: the branch breaks an MCP test on CI; back to @fix.
+
+    - CI run https://github.com/localtaskrepo/lotar/actions/runs/50718366657 on `315e63a67` (rebased onto `ae4b118c9`): `mcp::server::mcp_server_tests::task_list_has_descriptions_name_every_has_value` fails, also on rerun.
+    - Cause: the branch's `task_list` description in `crates/lotar-lib/src/mcp/server/tools/tasks.rs:394` reads `has (CSV of attachment,…,sprint,waiting; waiting: a status the task's own project lists in issue.waiting_states)`. The test (DEV-1377, on main) takes the text up to `)` as the CSV, so its last item is `waiting; waiting: …`, not `waiting`.
+    - Fix: end the CSV at `waiting)` and explain waiting outside the parentheses (e.g. `has (CSV of …,sprint,waiting; …)` → `has (CSV of …,sprint,waiting) ... has waiting: a status …`), then run `cargo nextest run -p lotar-lib task_list_has_descriptions`.
+    - Note: main moved on since (`a850be96a` DEV-1487, also edits `WaitingForYou.vue`); the next merge rebases onto it.
+    - Nothing merged or pushed.
+  job: job-20261221T030238.011Z-483
+- date: 2026-12-21T03:27:19.980496+00:00
+  author: claude
+  text: |-
+    Fixed the CI failure and rebased onto main; one commit `3b1611e3c`.
+
+    - CI cause: the MCP `task_list` description put text after `waiting` inside the `has (CSV of …)` list. Now the list closes after `waiting` and the meaning follows it (`crates/lotar-lib/src/mcp/server/tools/tasks.rs`).
+    - Overlap: DEV-1487 (`a850be96a`) landed on main. Conflict in `docs/help/serve.md` resolved: kept its fallback text, with the board link as `has=waiting`.
+    - DEV-1487's unit test expected the link to change to `status=Blocked` when statuses change; with `has=waiting` the link stays the same. Updated `view/__tests__/WaitingForYou.spec.ts`.
+    - UI unchanged since the attached screenshots (only the test and docs moved).
+  report:
+    commits:
+    - hash: 3b1611e3c
+      what: has:waiting filter, badge opens has=waiting; rebased on DEV-1487, MCP description fixed
+    checks:
+    - command: cargo nextest run -p lotar-lib task_list_has_descriptions
+      result: passed
+    - command: cargo nextest run -p lotar-lib mcp_server_tests
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- WaitingForYou useFilterGrammar
+      result: passed
+    - command: npm run test:smoke:agent -- ui.waiting-for-you
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Review, then merge
+  job: job-20261221T032338.094Z-487
+- date: 2026-12-21T03:27:36.591079+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261221T032733.607Z-488
+- date: 2026-12-21T03:30:43.629598+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `3b1611e3c` (`agent/DEV-1488` rebased onto `main` `a850be96a` including `DEV-1487`), full diff across all 16 files, `DEV-1488` comments, related `DEV-1487` and `DEV-1519`, `status_feed.rs`, `WaitingForYou.vue`, and `WaitingForYou.spec.ts`.
+    - CI fix verified: `crates/lotar-lib/src/mcp/server/tools/tasks.rs:394` now closes the `has (CSV of …)` list right after `waiting` and explains `has waiting` outside the parentheses; `task_list_has_descriptions_name_every_has_value` and all `mcp_server_tests` pass.
+    - Rebase onto `DEV-1487` (`a850be96a`) is clean: `docs/help/serve.md` keeps the `GET /api/waiting-for-you` fallback text with the `/boards?assignee=@me&has=waiting` link, `WaitingForYou.vue` keeps the fallback/localStorage visibility gate with static `has=waiting` filters, and `WaitingForYou.spec.ts` updates the href expectation to `BOARD`.
+    - UI review: read all 12 attached before/after screenshots and captured 6 live after screenshots (light/dark at 1920, 1440, 390 px) against a two-project `lotar serve` instance (`ONE`: `NeedsAnswer`, `TWO`: `Blocked`). Clicking the badge (`2`, `aria-label="Waiting for you: 2 tickets"`) opens `/boards?assignee=%40me&has=waiting` with exactly the 2 counted cards (`ONE-1`, `TWO-1`) and `0` horizontal overflow at 390 px.
+    - Reruns after `node ~/Development/standards/scripts/worktree.ts create`: `npm run lint:agent`, `cargo nextest run -p lotar-lib task_list_has_descriptions`, `cargo nextest run -p lotar-lib mcp_server_tests`, `cargo nextest run -p lotar-lib --test integration dev230`, `cargo nextest run -p lotar-tasks`, `npm run test:ui:agent -- WaitingForYou useFilterGrammar`, and `npm run test:smoke:agent -- ui.waiting-for-you` all passed.
+    - No new findings (existing minor follow-up `DEV-1519` already filed). No files changed, nothing committed; status and assignee left unchanged.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run -p lotar-lib task_list_has_descriptions
+      result: passed
+    - command: cargo nextest run -p lotar-lib mcp_server_tests
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev230
+      result: passed
+    - command: cargo nextest run -p lotar-tasks
+      result: passed
+    - command: npm run test:ui:agent -- WaitingForYou useFilterGrammar
+      result: passed
+    - command: npm run test:smoke:agent -- ui.waiting-for-you
+      result: passed
+    - command: full npm test and smoke
+      result: not_run
+      reason: merge runs them
+    next: Merge agent/DEV-1488 onto main
+  job: job-20261221T032737.778Z-489
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeabfe7da9c3d3cbab12215c5633abfe06401d4be93213012150bdadfaf874ba1
 - attachment: board-after-dark-1440.26dd269105de97fcfa05cf6b93ea1e46.png
@@ -100,6 +191,9 @@ references:
 - attachment: board-before-light-1920.399e207b735f31f37944f93dbdd708ed.png
 - attachment: board-before-light-390.b0c4b5581f6301201466d55a1d78f793.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e411e82277c9742372fa7fdd92bc5fe0e17ec67ba1431e13597d13238db520c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3605c27790295902146eab2ee946fcd9f7682442d47897be5ec8e35e380f0384
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3058fbc47db5df70061f7699e25b98448be13f1020ebaa87fd5c7f52f49d709
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A311a253feb30b6c7bceb2873a7effe081a5e86c993bdc9af1ca16fea7f929414
 description: |-
   Found in the DEV-1480 review (the fix agent named it as a limit): the badge links to `/boards?assignee=@me&status=<union of every project's issue.waiting_states>` (`crates/lotar-lib/src/services/status_feed.rs` `all_waiting_states`). When projects configure different lists, the board also shows tickets whose status waits only in another project, so it shows more than the count. Fix: a filter that applies each project's own list, or a board query the server resolves per project. Check: smoke with two projects and different waiting_states; board cards equal the count.
 
@@ -112,6 +206,7 @@ tags:
 - ui
 - backend
 - spare
+- live-pending
 history:
 - at: 2026-12-20T02:05:19.528560+00:00
   actor: claude
@@ -283,4 +378,72 @@ history:
   - field: tags
     old: ui, backend, spare, review-passed
     new: ui, backend, spare
+- at: 2026-12-21T03:23:00.866828+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3605c27790295902146eab2ee946fcd9f7682442d47897be5ec8e35e380f0384
+- at: 2026-12-21T03:23:24.781505+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1377"]}'
+- at: 2026-12-21T03:23:37.621844+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, backend, spare
+    new: ui, backend, spare, live-pending
+- at: 2026-12-21T03:23:37.878478+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-21T03:23:46.666595+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3058fbc47db5df70061f7699e25b98448be13f1020ebaa87fd5c7f52f49d709
+- at: 2026-12-21T03:27:33.428795+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-21T03:27:37.568791+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-21T03:27:42.613882+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A311a253feb30b6c7bceb2873a7effe081a5e86c993bdc9af1ca16fea7f929414
+- at: 2026-12-21T03:30:43.814201+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, backend, spare, live-pending
+    new: ui, backend, spare, live-pending, review-passed
+- at: 2026-12-21T03:31:11.774756+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, backend, spare, live-pending, review-passed
+    new: ui, backend, spare, live-pending
 fix_provider: claude

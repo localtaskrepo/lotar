@@ -42,7 +42,8 @@ async function settle() {
 
 /** Sample config: the statuses come from issue.waiting_states, never from the code. */
 const STATUSES = ['NeedsAnswer', 'Blocked']
-const BOARD = '/boards?assignee=%40me&status=NeedsAnswer%2CBlocked'
+/** has:waiting applies each project's own list on the server (DEV-1488). */
+const BOARD = '/boards?assignee=%40me&has=waiting'
 
 async function send(data: unknown) {
     events.handlers.get('waiting_for_you')?.(new MessageEvent('waiting_for_you', { data: JSON.stringify(data) }))
@@ -142,7 +143,7 @@ describe('WaitingForYou (DEV-1480)', () => {
         await wrapper.get('a').trigger('click')
         await nextTick()
         expect(push).not.toHaveBeenCalled()
-        expect(calls).toEqual(['clear', "project ''", 'apply {"assignee":"@me","status":"NeedsAnswer,Blocked"}'])
+        expect(calls).toEqual(['clear', "project ''", 'apply {"assignee":"@me","has":"waiting"}'])
         unregister()
         wrapper.unmount()
     })
@@ -218,7 +219,7 @@ describe('WaitingForYou (DEV-1480)', () => {
 
             // The configuration changed since: the count's statuses win and are kept.
             await send({ count: 1, statuses: ['Blocked'] })
-            expect(link.attributes('href')).toBe('/boards?assignee=%40me&status=Blocked')
+            expect(link.attributes('href')).toBe(BOARD)
             expect(JSON.parse(localStorage.getItem('lotar.waitingForYou.statuses') ?? '')).toEqual(['Blocked'])
             await send({ count: 0, statuses: [] })
             expect(wrapper.find('a').exists()).toBe(false)

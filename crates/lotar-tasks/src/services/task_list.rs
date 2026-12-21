@@ -128,6 +128,9 @@ pub struct TaskQuery {
     /// Something must work on a task in one of these states (DEV-1292),
     /// named by [`crate::hooks::TaskHooks::work_states`].
     pub agent: BTreeSet<&'static str>,
+    /// `has:waiting` (DEV-1488): a task's status must be in its own
+    /// project's `issue.waiting_states`.
+    pub waiting: bool,
 }
 
 /// Why a query was rejected. Interfaces map these onto their own error
@@ -420,6 +423,7 @@ impl TaskQueryInput {
         if let Some(raw) = self.has.as_deref() {
             options.has = task_query::parse_has(raw)?;
         }
+        let waiting = options.has.remove(&task_query::HasFlag::Waiting);
         if let Some(raw) = self.effort_min.as_deref() {
             options.effort_min = Some(task_query::parse_effort_bound("effort_min", raw)?);
         }
@@ -464,7 +468,7 @@ impl TaskQueryInput {
 
         let parents = self.parent.iter().map(|raw| raw.trim().to_string()).filter(|raw| !raw.is_empty()).collect();
         let agent = self.agent.as_deref().map(|raw| task_query::parse_agent(raw, crate::hooks::get().work_states())).transpose()?.unwrap_or_default();
-        Ok(TaskQuery { filter, field_filters, options, config, exclude, releases, parents, agent })
+        Ok(TaskQuery { filter, field_filters, options, config, exclude, releases, parents, agent, waiting })
     }
 }
 
@@ -527,6 +531,7 @@ fn apply_query_pipeline<T: task_query::TaskQueryView + Clone>(storage: &Storage,
     apply_release_filter(tasks, query.releases.as_ref());
     apply_parent_filter(storage, tasks, &query.parents);
     apply_agent_filter(storage, tasks, &query.agent);
+    apply_waiting_filter(storage, tasks, query.waiting);
     apply_field_filters(tasks, &query.field_filters, &query.config);
     task_query::apply(tasks, &query.options, now);
     remove_excluded(storage, query, tasks, now);
@@ -568,6 +573,30 @@ pub(crate) fn apply_agent_filter<T>(storage: &Storage, tasks: &mut Vec<(String, 
     tasks.retain(|(id, _)| tickets.iter().any(|ticket| crate::storage::identity::aliases_match(ticket, id)));
 }
 
+/// Keep the tasks whose status their own project lists in
+/// `issue.waiting_states` (DEV-1488): a project's list replaces the global
+/// one, as for the waiting count, and with no list nothing waits. Each task
+/// reads the configuration of the root it lives in, cached per root and project.
+pub(crate) fn apply_waiting_filter<T: task_query::TaskQueryView>(storage: &Storage, tasks: &mut Vec<(String, T)>, waiting: bool) {
+    if !waiting {
+        return;
+    }
+    let mut states: std::collections::HashMap<(std::path::PathBuf, String), Vec<String>> = std::collections::HashMap::new();
+    tasks.retain(|(id, task)| {
+        let project = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default();
+        let root = storage.resolve_task_location(id).map(|location| location.root).unwrap_or_else(|_| storage.root_path.clone());
+        let listed = states.entry((root, project)).or_insert_with_key(|(root, project)| {
+            crate::config::resolution::config_for_project(root, Some(project))
+                .ok()
+                .and_then(|config| config.issue_waiting_states)
+                .map(|states| states.values.iter().map(|state| state.as_str().to_string()).collect())
+                .unwrap_or_default()
+        });
+        let status = task.status_ref().as_str();
+        listed.iter().any(|state| state.eq_ignore_ascii_case(status))
+    });
+}
+
 /// Leave out tasks matching any of the query's exclusions (DEV-5).
 pub fn remove_excluded<T: task_query::TaskQueryView + Clone>(storage: &Storage, query: &TaskQuery, tasks: &mut Vec<(String, T)>, now: Timestamp) {
     remove_matching(storage, &query.exclude, tasks, now);
@@ -588,6 +617,7 @@ pub fn remove_matching<T: task_query::TaskQueryView + Clone>(storage: &Storage, 
         apply_release_filter(&mut matching, exclusion.releases.as_ref());
         apply_parent_filter(storage, &mut matching, &exclusion.parents);
         apply_agent_filter(storage, &mut matching, &exclusion.agent);
+        apply_waiting_filter(storage, &mut matching, exclusion.waiting);
         apply_field_filters(&mut matching, &exclusion.field_filters, &exclusion.config);
         task_query::apply_smart_filters(&mut matching, &exclusion.options, now);
         remove_matching(storage, &exclusion.exclude, &mut matching, now);

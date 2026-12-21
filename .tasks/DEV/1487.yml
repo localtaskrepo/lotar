@@ -1,11 +1,10 @@
 title: 'Waiting-for-you button: show the control before the first count arrives and when the event stream fails'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T02:05:18.294419+00:00
-modified: 2026-12-21T03:03:42.112225+00:00
+modified: 2026-12-21T03:21:37.321718+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1480
   - DEV-1488
+  - DEV-1410
 comments:
 - date: 2026-12-21T02:58:42.759885+00:00
   author: claude
@@ -76,6 +76,33 @@ comments:
       result: passed
       reason: 114 UI unit files (1571 tests) and 6 smoke files (34 tests, including perf.budgets and ui.waiting-for-you)
   job: job-20261221T025902.928Z-482
+- date: 2026-12-21T03:20:21.988962+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-1487` is in `main`.\n\n- Rebased `agent/DEV-1487` onto `main` (`ae4b118c9cd3`): `f7640bb97449`\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `f7640bb97449`: https://github.com/localtaskrepo/lotar/actions/runs/50718486118\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt's log:\n```\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3407240Z [perf-budget] OK      insights page, requests                           10 limit 10 (DEV-1364)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3408103Z [perf-budget] OK      insights page, repeated requests                   0 limit 0 (DEV-1364)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3408960Z [perf-budget] OK      agents page, first data                        220ms limit 2000ms (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3409785Z [perf-budget] OK      agents page, requests                              9 limit 9 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3410633Z [perf-budget] OK      agents page, repeated requests                     0 limit 0 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3411444Z [perf-budget] OK      automations page, first data                   250ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3412281Z [perf-budget] OK      automations page, requests                         7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3413356Z [perf-budget] OK      automations page, repeated requests                0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3414231Z [perf-budget] OK      sync page, first data                          132ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3415049Z [perf-budget] OK      sync page, requests                                8 limit 8 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3415847Z [perf-budget] OK      sync page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3416685Z [perf-budget] OK      scan page, first data                          143ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3417508Z [perf-budget] OK      scan page, requests                                5 limit 5 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3418339Z [perf-budget] OK      scan page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3419170Z [perf-budget] OK      config page, first data                        184ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3419997Z [perf-budget] OK      config page, requests                              7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3420824Z [perf-budget] OK      config page, repeated requests                     0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3421876Z [perf-budget] OK      task panel page, first data                    405ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3422968Z [perf-budget] OK      task panel page, requests                         15 limit 15 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3423809Z [perf-budget] OK      task panel page, repeated requests                 0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:16.3424243Z \nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:17.7421683Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 51616^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:17.7422740Z    ^[[32m✓^[[39m perf budget on a standards-sized folder (DEV-1341) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:17.7423360Z      ^[[33m^[[2m✓^[[22m^[[39m keeps the main endpoints and pages under their budgets^[[33m 51614^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5347679Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.agent-activity.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 2448^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5348398Z    ^[[32m✓^[[39m UI agent activity indicator ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5348945Z      ^[[33m^[[2m✓^[[22m^[[39m shows while a job runs and disappears when it finishes^[[33m 2446^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5415864Z \nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5416895Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5417309Z \nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5420091Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.live-update-requests.smoke.spec.ts^[[2m > ^[[22mlive task updates on open pages (DEV-1365)^[[2m > ^[[22mcosts each open page at most one small request per task update\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5425106Z ^[[31m^[[1mAssertionError^[[22m: tasks sent more than the changed tasks: expected [ Array(1) ] to deeply equal []^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5425724Z \nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5425901Z ^[[32m- Expected^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5426251Z ^[[31m+ Received^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5426418Z \nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5426522Z ^[[32m- []^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5426720Z ^[[31m+ [^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5427128Z ^[[31m+   \"/api/tasks/list?order=desc&project=LSUL&limit=50&offset=0\",^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5427455Z ^[[31m+ ]^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5427554Z \nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5427891Z ^[[36m ^[[2m❯^[[22m tests/ui.live-update-requests.smoke.spec.ts:^[[2m138:83^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5460060Z     ^[[90m136|^[[39m                                 !(page === 'insights' && /^\\/api\\/insi…\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5461027Z     ^[[90m137|^[[39m                         )^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5462154Z     ^[[90m138|^[[39m                         expect(other, `${page} sent more than the chan…\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5463487Z     ^[[90m   |^[[39m                                                                                   ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5464097Z     ^[[90m139|^[[39m                     }\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5464566Z     ^[[90m140|^[[39m                 })^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5465215Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5466046Z ^[[90m ^[[2m❯^[[22m tests/ui.live-update-requests.smoke.spec.ts:^[[2m83:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5466493Z \nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5466831Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5467098Z \nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5469225Z \nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5476042Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m129 passed^[[39m^[[22m^[[90m (130)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5480112Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m447 passed^[[39m^[[22m^[[90m (448)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5482752Z ^[[2m   Start at ^[[22m 03:09:26\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5484846Z ^[[2m   Duration ^[[22m 233.86s^[[2m (tests 87%, import 11%, transform 1%, setup 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.5498688Z \nSmoke Tests\tRun smoke suite\t2026-12-21T03:13:20.6109793Z ##[error]Process completed with exit code 1.\n```\n- Fast-forwarded `main` to `f7640bb97449`\n- Amended the pending `.tasks` changes into the merged commit: `a850be96aa38`\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: a850be96a
+      what: 'DEV-1487 Waiting-for-you button: show the control before the first count arrives and when the event stream fails'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50718486118'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50718486118'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50718486118'
+- date: 2026-12-21T03:21:33.084372+00:00
+  author: automation
+  text: DEV-1487 is on main (`@localtaskrepo/lotar` at `a850be96a`, `step lotar` at `a850be96a`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: a850be96aa38f997103ee39acb9c68a97db6db99
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06cfda03ae373ee255e403120f2c558c0974767b0d9d24efbd153ee975d1ca27
 - attachment: header-stream-down-after-dark-1440.c7e9f7a17d9655a00de8f56398b29547.png
@@ -91,6 +118,8 @@ references:
 - attachment: header-stream-down-before-light-1920.c9220b40cfdd0105d6baaffc5e305bd2.png
 - attachment: header-stream-down-before-light-390.e6df0524fca9faee5754a8261b61e5b4.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb5531b478fe8867278ffff2a94ef04366367004ac6c4bc81c08314c01fd35eb
+releases:
+- 21
 description: |-
   Found in the DEV-1480 review: `view/components/WaitingForYou.vue:5` renders the control only after the first `waiting_for_you` SSE event (`v-if="waiting.statuses.length"`). On every page load the header row shifts when it appears, and with the event stream down there is no control and no board link. DEV-1480's Done when asks: zero or a failed count shows no number, but the control stays and the board link still works. Fix: get the configured waiting statuses without the stream (e.g. resolved config) and keep the control in place; only the number waits for the event. Check: UI unit test with no event and with a stream error; the link is present.
 
@@ -264,5 +293,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-21T03:20:24.778015+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-21T03:21:32.618061+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-21T03:21:33.263352+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-21T03:21:33.692256+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-21T03:21:35.009889+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-21T03:21:36.868238+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-21T03:21:37.321718+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude

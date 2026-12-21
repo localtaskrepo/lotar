@@ -5,8 +5,9 @@ import { withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
 
 // DEV-1480: the header button counts the tickets in a configured waiting
-// status (issue.waiting_states; NeedsAnswer is sample config) assigned to the
-// signed-in person in every project, and opens the board of exactly those.
+// status (issue.waiting_states; NeedsAnswer and Blocked are sample config)
+// assigned to the signed-in person in every project, and opens the board of
+// exactly those. DEV-1488: each project's own list applies, on the board too.
 function task(title: string, status: string, assignee: string): string {
     return stringify({
         title,
@@ -25,12 +26,16 @@ function seed(): Record<string, string> {
         '.tasks/config.yml': stringify({
             default: { reporter: 'Fixture' },
             auto: { identity: false, set_reporter: false, assign_on_status: false },
-            issue: { states: ['Todo', 'NeedsAnswer', 'Done'], waiting_states: ['NeedsAnswer'] },
+            issue: { states: ['Todo', 'NeedsAnswer', 'Blocked', 'Done'], waiting_states: ['NeedsAnswer'] },
         }),
+        // TWO waits on Blocked only: its NeedsAnswer and ONE's Blocked don't count.
+        '.tasks/TWO/config.yml': stringify({ issue: { waiting_states: ['Blocked'] } }),
         '.tasks/ONE/1.yml': task('Mine in one', 'NeedsAnswer', 'Fixture'),
         '.tasks/ONE/2.yml': task('Someone else waits', 'NeedsAnswer', 'other'),
         '.tasks/ONE/3.yml': task('Mine to do', 'Todo', 'Fixture'),
-        '.tasks/TWO/1.yml': task('Mine in two', 'NeedsAnswer', 'Fixture'),
+        '.tasks/ONE/4.yml': task('Blocked in one', 'Blocked', 'Fixture'),
+        '.tasks/TWO/1.yml': task('Mine in two', 'Blocked', 'Fixture'),
+        '.tasks/TWO/2.yml': task('Answer in two', 'NeedsAnswer', 'Fixture'),
     };
 }
 
@@ -56,12 +61,15 @@ describe.concurrent('UI waiting for you (DEV-1480)', () => {
                     expect(overflow).toBeLessThanOrEqual(0);
 
                     await badge.click();
-                    await expect.poll(() => new URL(page.url()).search).toBe('?assignee=%40me&status=NeedsAnswer');
+                    await expect.poll(() => new URL(page.url()).search).toBe('?assignee=%40me&has=waiting');
+                    // Exactly the counted tickets, not those whose status waits only in the other project.
                     const cards = page.locator('article.card.task');
                     await expect
                         .poll(async () =>
                             (await cards.allTextContents())
-                                .map((text) => text.match(/Mine in (one|two)/)?.[0] ?? text)
+                                .map(
+                                    (text) => text.match(/Mine in (one|two)|Blocked in one|Answer in two/)?.[0] ?? text,
+                                )
                                 .sort((a, b) => a.localeCompare(b)),
                         )
                         .toEqual(['Mine in one', 'Mine in two']);

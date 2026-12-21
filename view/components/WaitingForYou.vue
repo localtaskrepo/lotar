@@ -39,9 +39,12 @@ const filterBar = useActiveFilterBar()
  * down (DEV-1487).
  */
 const waiting = ref<Waiting>(last)
-/** The all-projects board with the counted tickets. */
-const filters = computed(() => ({ assignee: '@me', status: waiting.value.statuses.join(',') }))
-const board = computed(() => `/boards?${new URLSearchParams(filters.value).toString()}`)
+/**
+ * The all-projects board with the counted tickets: `has:waiting` applies each
+ * project's own waiting statuses, as the count does (DEV-1488).
+ */
+const filters = { assignee: '@me', has: 'waiting' }
+const board = `/boards?${new URLSearchParams(filters).toString()}`
 const label = computed(() => {
   const count = waiting.value.count
   if (count === null) return 'Waiting for you'
@@ -90,13 +93,13 @@ async function read() {
 async function open() {
   const bar = filterBar.value
   if (route.path !== '/boards' || !bar) {
-    void router.push(board.value)
+    void router.push(board)
     return
   }
   bar.clear()
   await nextTick()
   bar.setProject('')
-  bar.apply(filters.value)
+  bar.apply(filters)
 }
 
 let slow: ReturnType<typeof setTimeout> | undefined

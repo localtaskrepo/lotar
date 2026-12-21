@@ -335,7 +335,7 @@ Resolved configuration responses expose `effective_done_states`, `done_states_mo
 
 ## Waiting States
 
-`issue.waiting_states` names the statuses that mean a ticket waits for its assignee, such as a question only they can answer. LoTaR never guesses them from status names. The web UI's waiting-for-you button and the status feed's `waiting_count` ([serve](./serve.md#status-feed)) count the tickets in these statuses. The dotted spelling, nested YAML spelling, and flat `issue_waiting_states` alias address the same field.
+`issue.waiting_states` names the statuses that mean a ticket waits for its assignee, such as a question only they can answer. LoTaR never guesses them from status names. The web UI's waiting-for-you button and the status feed's `waiting_count` ([serve](./serve.md#status-feed)) count the tickets in these statuses, and `has:waiting` ([list](./list.md)) finds them, each project by its own list. The dotted spelling, nested YAML spelling, and flat `issue_waiting_states` alias address the same field.
 
 ```yaml
 issue:

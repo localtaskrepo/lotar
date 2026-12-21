@@ -335,3 +335,45 @@ fn every_interface_filters_by_agent_job_state() {
     let mcp_err = mcp_ids(json!({"agent": "busy"})).expect_err("mcp should fail");
     assert!(mcp_err.contains("-32602") && mcp_err.contains("agent"), "mcp: {mcp_err}");
 }
+
+/// DEV-1488: `has:waiting` applies each task's own project's
+/// `issue.waiting_states` (the project's list replaces the global one), so
+/// a status that waits only in another project doesn't match.
+#[test]
+fn every_interface_filters_waiting_tickets_by_their_own_project() {
+    let fx = Fixture::new();
+    std::fs::write(
+        fx.tasks_dir.join("config.yml"),
+        "default:\n  project: QP\nissue:\n  states: [Todo, NeedsAnswer, Blocked, Done]\n  waiting_states: [NeedsAnswer]\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(fx.tasks_dir.join("TWO")).unwrap();
+    std::fs::write(fx.tasks_dir.join("TWO").join("config.yml"), "issue:\n  waiting_states: [Blocked]\n").unwrap();
+    let write = |id: &str, status: &str| {
+        let (project, num) = id.split_once('-').unwrap();
+        let yaml =
+            format!("title: {id}\nstatus: {status}\npriority: Medium\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-0{num}T00:00:00Z\n");
+        std::fs::write(fx.tasks_dir.join(project).join(format!("{num}.yml")), yaml).unwrap();
+    };
+    write("QP-1", "NeedsAnswer");
+    write("QP-2", "Blocked");
+    write("QP-3", "Todo");
+    write("TWO-4", "Blocked");
+    write("TWO-5", "NeedsAnswer");
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", fx.tasks_dir.to_string_lossy().as_ref());
+    let api = api();
+
+    let cases = [
+        Case { name: "waiting", cli: &["has:waiting"], rest: &[("has", "waiting")], mcp: json!({"has": ["waiting"]}), expected: &[] },
+        Case { name: "not waiting", cli: &["-has:waiting"], rest: &[("query", "-has:waiting")], mcp: json!({"query": "-has:waiting"}), expected: &[] },
+    ];
+    let expected = [["TWO-4", "QP-1"].as_slice(), ["TWO-5", "QP-3", "QP-2"].as_slice()];
+    // Two projects: the ids don't fit `Case::expected`, so they sit beside the cases.
+    for (case, expected) in cases.into_iter().zip(expected) {
+        let name = case.name;
+        let expected: Vec<String> = expected.iter().map(ToString::to_string).collect();
+        assert_eq!(cli_ids(&fx.tasks_dir, case.cli).unwrap_or_else(|e| panic!("{name}: cli {e}")), expected, "{name}: cli");
+        assert_eq!(rest_ids(&api, case.rest).unwrap_or_else(|e| panic!("{name}: rest {e}")), expected, "{name}: rest");
+        assert_eq!(mcp_ids(case.mcp).unwrap_or_else(|e| panic!("{name}: mcp {e}")), expected, "{name}: mcp");
+    }
+}

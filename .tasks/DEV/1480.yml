@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-19T21:24:34.588260+00:00
-modified: 2026-12-21T02:42:00.760500+00:00
+modified: 2026-12-21T03:22:23.002354+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -30,6 +30,7 @@ relationships:
   - DEV-1510
   - DEV-1518
   - DEV-1410
+  - DEV-1520
 comments:
 - date: 2026-12-20T00:30:20.519623+00:00
   author: claude
@@ -1552,4 +1553,9 @@ history:
   - field: tags
     old: ui, backend, spare, automation-limit-reached, live-closing
     new: ui, backend, spare, automation-limit-reached
+- at: 2026-12-21T03:22:23.002354+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1520"]}'
 fix_provider: claude

@@ -1,18 +1,56 @@
 title: 'Refactor 5b: workflow status roles in config (merging, review, hand-back, parked, waiting) and the merge profile, instead of Merging, review, HelpNeeded and Blocked by name'
-status: InProgress
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-20T05:35:14.097801+00:00
-modified: 2026-12-21T02:42:18.101004+00:00
+modified: 2026-12-21T03:22:50.052915+00:00
 relationships:
   depends_on:
   - DEV-1208
   - DEV-1480
   related:
   - DEV-1210
+  - DEV-1520
+  - DEV-800
   parent: DEV-1489
+comments:
+- date: 2026-12-21T03:22:34.857159+00:00
+  author: claude
+  text: |-
+    Status roles come from config now; nothing in non-test code acts on a status name.
+
+    - New `issue.*` keys, set globally or per project and validated against `issue.states`; unset turns the behaviour off: `work_states`, `review_states`, `merging_states` (lists) and `question_state`, `parked_state` (one status each). Together with `waiting_states`, they replace:
+      - `Merging` in `is_merge_job_candidate`
+      - review statuses in `is_review_job`
+      - `HelpNeeded` in `hand_back_waiting_job` and `ticket_waits_for_a_person`
+      - `HelpNeeded`/`Blocked` in `run_waiting_command` and in the status feed's `waiting` list
+      - `Blocked` in `mark_task_blocked`
+      - `IN_JOB_NAMES`/`FIX_JOB_NAME` in finding bundles
+    - `work_states` is new, beyond the ticket's list: finding bundles keep their exact behaviour (DEV-800/864 tests).
+    - Decided: the `merge` profile name, the tags `review-blocked`/`review-passed` and the author `automation` stay constants. They are lotar's own names. A review profile still means a name containing `review`. This is in `config.md` under Status Roles.
+    - Your setup is unchanged: `.tasks/DEV/config.yml` sets all six keys, so the `automation.yml` flow behaves as before. The three agent templates in `config init` set the keys for the statuses they have.
+    - Docs:
+      - `config.md`: new Status Roles section
+      - also updated: `config-reference.md`, `agent.md`, `automation.md`, `add.md`, `serve.md`, `templates.md`
+      - REST: `view/api/types.ts` and `openapi.json` (the config types gain the keys)
+    - The done-when grep still finds `"Blocked"` in `storage/task.rs` `tolerant_status`. It only fixes the case of old status spellings in YAML and is not a role, so I left it.
+    - Follow-ups:
+      - STD-1208 (Blocked on this): the standards instance config needs the same keys before this ships, or other repos lose parking and hand-back.
+      - DEV-1520: Insights and the board's blocked mark still guess waiting from status words.
+  report:
+    commits:
+    - hash: 26b2292a8
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace --all-features
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Review and merge; land STD-1208 before or with the release that ships this
+  job: job-20261221T024207.809Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82b50ac9df44b416f4534af6d9c6a89aaea2a8a03e8e1d0ed14ee381bcb6f5a5
 description: |-
@@ -55,3 +93,20 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82b50ac9df44b416f4534af6d9c6a89aaea2a8a03e8e1d0ed14ee381bcb6f5a5
+- at: 2026-12-21T03:22:22.629911+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1520"]}'
+- at: 2026-12-21T03:22:35.189148+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-800"]}'
+- at: 2026-12-21T03:22:50.052915+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude
