@@ -11,6 +11,20 @@ pub struct ConfigValidator {
 const MAX_PREFIX_LENGTH: usize = 20;
 const LONG_PREFIX_WARNING_THRESHOLD: usize = 12;
 
+/// The status role lists of a global, project or resolved config, with their
+/// field names (DEV-1480, DEV-1482, DEV-1495).
+macro_rules! status_role_lists {
+    ($config:expr) => {
+        [
+            ("issue_waiting_states", &$config.issue_waiting_states),
+            ("issue_blocked_states", &$config.issue_blocked_states),
+            ("issue_work_states", &$config.issue_work_states),
+            ("issue_merging_states", &$config.issue_merging_states),
+            ("issue_review_states", &$config.issue_review_states),
+        ]
+    };
+}
+
 impl ConfigValidator {
     pub fn new(tasks_dir: &Path) -> Self {
         Self { tasks_dir: tasks_dir.to_path_buf() }
@@ -51,7 +65,7 @@ impl ConfigValidator {
         // otherwise defers to resolved-config validation.
         self.validate_issue_done_states_optional(config.issue_done_states.as_ref(), config.issue_states.as_ref(), &mut result);
         if let Some(states) = &config.issue_states {
-            for (field, list) in [("issue_waiting_states", &config.issue_waiting_states), ("issue_blocked_states", &config.issue_blocked_states)] {
+            for (field, list) in status_role_lists!(config) {
                 if let Some(list) = list {
                     self.validate_issue_status_list(field, list, states, &mut result);
                 }
@@ -179,7 +193,7 @@ impl ConfigValidator {
 
         self.warn_on_duplicate_values("issue_states", config.issue_states.values.iter().map(|v| v.as_str()), &mut result);
         self.validate_issue_done_states(config.issue_done_states.as_ref(), &config.issue_states, &mut result);
-        for (field, list) in [("issue_waiting_states", &config.issue_waiting_states), ("issue_blocked_states", &config.issue_blocked_states)] {
+        for (field, list) in status_role_lists!(config) {
             if let Some(list) = list {
                 self.validate_issue_status_list(field, list, &config.issue_states, &mut result);
             }
@@ -302,7 +316,7 @@ impl ConfigValidator {
         // Similar validations as global config but for the resolved state
 
         self.validate_issue_done_states(config.issue_done_states.as_ref(), &config.issue_states, &mut result);
-        for (field, list) in [("issue_waiting_states", &config.issue_waiting_states), ("issue_blocked_states", &config.issue_blocked_states)] {
+        for (field, list) in status_role_lists!(config) {
             if let Some(list) = list {
                 self.validate_issue_status_list(field, list, &config.issue_states, &mut result);
             }
@@ -486,8 +500,9 @@ impl ConfigValidator {
         }
     }
 
-    /// `issue.waiting_states` and `issue.blocked_states` (DEV-1480, DEV-1482):
-    /// every entry must be in the effective `issue_states`; an empty list is a valid "none".
+    /// A status role list (`issue.waiting_states`, `issue.blocked_states`,
+    /// DEV-1480, DEV-1482; `issue.work_states`, `issue.merging_states`,
+    /// `issue.review_states`, DEV-1495): every entry must be in the effective `issue_states`; an empty list is a valid "none".
     fn validate_issue_status_list(
         &self,
         field: &str,

@@ -1,20 +1,24 @@
 title: 'Insights and the board''s blocked mark: waiting statuses from issue.waiting_states, not guessed from status words'
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-21T03:22:21.577584+00:00
-modified: 2026-12-21T04:11:58.757169+00:00
+modified: 2026-12-21T04:24:40.565972+00:00
 effort: 1.77pt
 relationships:
   depends_on:
   - DEV-1482
+  blocks:
+  - DEV-1522
   related:
   - DEV-1495
   - DEV-1466
   - DEV-1480
   - DEV-1482
+  - DEV-1521
+  - DEV-1522
 comments:
 - date: 2026-12-21T03:24:31.256705+00:00
   author: claude
@@ -27,8 +31,102 @@ comments:
     - Out of scope, noted: `statusKind.ts` still guesses `review`/`active` (and `done` without the server flag) from names.
     - No code changed in this job.
   job: job-20261221T032300.647Z-486
+- date: 2026-12-21T04:20:15.002921+00:00
+  author: claude
+  text: |-
+    Done: the list's and the panel's blocked mark come from the project's configured waiting statuses, never the name.
+
+    - Server half landed in DEV-1482 (`81f948576`): `insights.rs` reads `issue.waiting_states` + `issue.blocked_states`. Nothing more needed there.
+    - `view/composables/useCompletionPolicy.ts`: caches each project's two lists from `/api/config/show?project=` (`projectWaitingStatesFor`), next to `projectStatusesFor`.
+    - `view/utils/statusKind.ts`: `blocked` only for a listed status (case, spaces, `_`, `-` ignored). No list, or config not loaded: no mark. The server's `is_done` still wins.
+    - Callers: `TaskTable.vue` (ticket's project) and `TaskPanel.vue` (`form.project`).
+    - Tests: `statusKind.spec.ts` uses sample `NeedsAnswer`; Blocked/HelpNeeded/Waiting no longer get the mark. A cache case in `useConfig.completionPolicy.spec.ts`. A new smoke case in `ui.waiting-for-you.smoke.spec.ts` covers ONE (waits on NeedsAnswer) and TWO (waits on Blocked).
+    - Screenshots: 24 attached (`list-*`, `panel-*`, before/after, light/dark, 1920/1440/390). Before: Blocked and HelpNeeded marked by name; after: only the configured NeedsAnswer.
+    - Visible change: projects without `issue.waiting_states`/`issue.blocked_states` lose the mark on Blocked/HelpNeeded.
+    - Filed by mistake: DEV-1521. I ran vitest without its config, so a test seemed to fail. It is closed WontDo.
+    - Overlap with main: none (`git log HEAD..main` on the changed files is empty, merge-tree clean).
+  report:
+    commits:
+    - hash: c47cea682
+      what: blocked mark from each project's issue.waiting_states + issue.blocked_states
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts statusKind, useConfig.completionPolicy, useCompletionPolicy specs
+      result: passed
+      reason: 53 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 93 unit files, 1428 tests; perf-budget smoke
+    - command: npm run test:smoke:quick -- smoke/tests/ui.waiting-for-you.smoke.spec.ts
+      result: passed
+      reason: new case fails with the old statusKind.ts
+    - command: grep -rn 'block|help|wait' insights.rs statusKind.ts
+      result: passed
+      reason: only config key names, no stems
+    - command: full test, smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review the UI change and the 24 screenshots
+  job: job-20261221T041158.950Z-498
+- date: 2026-12-21T04:20:32.359621+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261221T042029.849Z-501
+- date: 2026-12-21T04:24:18.956825+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Checked `c47cea682` against `main` (`81f948576`): no overlap on touched files, clean worktree, all "Done when" items met.
+    - Server half (`crates/lotar-lib/src/services/insights.rs`) already landed in DEV-1482 (`81f948576`); no duplicate implementation here.
+    - UI: `projectWaitingStatesFor` in `view/composables/useCompletionPolicy.ts` caches `issue.waiting_states` + `issue.blocked_states` from `/api/config/show?project=`, `view/utils/statusKind.ts` marks `blocked` only for configured entries (case/space/`_`/`-` insensitive; `is_done` still wins; empty/unloaded/failed config never marks `blocked`), and both `TaskTable.vue` and `TaskPanel.vue` pass it (no other `statusKind` callers).
+    - UI review: inspected all 24 attached before/after screenshots (`list-*`, `panel-*`, light/dark, 1920/1440/390) and ran the built app locally to capture fresh after shots (`scrollWidth=390` at 390px, live `data-kind` verified).
+    - Minor follow-up filed: `DEV-1522` (`useTaskPanelState.ts` `statusBadgeClass` still assigns `badge--danger` via `status.includes('block')`), depends on `DEV-1520`.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts statusKind, useConfig.completionPolicy, useCompletionPolicy
+      result: passed
+      reason: 3 files, 53 tests
+    - command: npm run test:smoke:quick -- smoke/tests/ui.waiting-for-you.smoke.spec.ts
+      result: passed
+      reason: 2 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 93 unit files, 2 smoke files
+    - command: grep -rn 'block|help|wait' insights.rs statusKind.ts
+      result: passed
+      reason: no status-word guessing
+  job: job-20261221T042033.460Z-502
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A728108a05308f498619ca1d50ca1c9d854b8a44a5846ca708286eb2a52e2c434
+- attachment: list-after-dark-1440.9f21fe6a3c55c06e5768e85820d05704.png
+- attachment: list-after-dark-1920.fbb1a4f96842d9bdb0cbdf3b7d409873.png
+- attachment: list-after-dark-390.0e5d8864c2822ec48f03cc657b576ad7.png
+- attachment: list-after-light-1440.021cfb29314e433a7979d9ea5b7b6c82.png
+- attachment: list-after-light-1920.262a74314c7e5b862a6183fcaf824f8a.png
+- attachment: list-after-light-390.8879540e08d73065649c24f1551cd548.png
+- attachment: list-before-dark-1440.856e94e3065b719680328d85dfc47ee2.png
+- attachment: list-before-dark-1920.6e58657aa24edcc7279ac553e153f030.png
+- attachment: list-before-dark-390.6c6d8b75a2e62674cdd64c14dfa39252.png
+- attachment: list-before-light-1440.26277699babe1eb0a0d0aefaf3a1be23.png
+- attachment: list-before-light-1920.e4e38553a545163e0974060d98757d61.png
+- attachment: list-before-light-390.d60f1549780437bdb7c072db42fef86a.png
+- attachment: panel-after-dark-1440.1bdec719a732073cf28426406027151f.png
+- attachment: panel-after-dark-1920.1c553a960c52703c89e8b72cf8f11333.png
+- attachment: panel-after-dark-390.3ae106f548a11a5fe1679a7621a10124.png
+- attachment: panel-after-light-1440.4b38404ede3612e61f2d6df56f5ac696.png
+- attachment: panel-after-light-1920.b4dabf71a9b209d6fbcaf0828124c788.png
+- attachment: panel-after-light-390.c5fc5c11bcbca80b48aac85953457ae9.png
+- attachment: panel-before-dark-1440.dd943d0e6641be5bd4255a5ffd9de463.png
+- attachment: panel-before-dark-1920.78eb87dd1fda876be8e64ca57e14f632.png
+- attachment: panel-before-dark-390.b74a34a8497a049670f65dc431de5671.png
+- attachment: panel-before-light-1440.317c82d656f28991f17d32a8029c1898.png
+- attachment: panel-before-light-1920.462e7bc4ffba90178525e7c73d93f66d.png
+- attachment: panel-before-light-390.c3da4c8fbce4f7586fc92aa4c45339e6.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A173f92bb813ab9e30cb0284d5ff93ca192d363161bdce0250b118532f0add5b5
 description: |-
   Found in DEV-1495. AGENTS.md (owner 2026-12-19, DEV-1480) forbids guessing status roles from names, but two places still do:
   - `crates/lotar-lib/src/services/insights.rs` `is_waiting_status`: a status word starting with block, help or wait counts as waiting (DEV-1466), for cycle time and waiting time.
@@ -118,5 +216,178 @@ history:
     new: InProgress
   - field: tags
     old: backend, ui, spare, waits
+    new: backend, ui, spare
+- at: 2026-12-21T04:13:37.289114+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1521"]}'
+- at: 2026-12-21T04:20:01.549910+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-after-dark-1440.9f21fe6a3c55c06e5768e85820d05704.png
+- at: 2026-12-21T04:20:01.652738+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-after-dark-1920.fbb1a4f96842d9bdb0cbdf3b7d409873.png
+- at: 2026-12-21T04:20:01.750775+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-after-dark-390.0e5d8864c2822ec48f03cc657b576ad7.png
+- at: 2026-12-21T04:20:01.848899+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-after-light-1440.021cfb29314e433a7979d9ea5b7b6c82.png
+- at: 2026-12-21T04:20:01.945765+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-after-light-1920.262a74314c7e5b862a6183fcaf824f8a.png
+- at: 2026-12-21T04:20:02.039428+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-after-light-390.8879540e08d73065649c24f1551cd548.png
+- at: 2026-12-21T04:20:02.133834+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-before-dark-1440.856e94e3065b719680328d85dfc47ee2.png
+- at: 2026-12-21T04:20:02.234437+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-before-dark-1920.6e58657aa24edcc7279ac553e153f030.png
+- at: 2026-12-21T04:20:02.339524+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-before-dark-390.6c6d8b75a2e62674cdd64c14dfa39252.png
+- at: 2026-12-21T04:20:02.435550+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-before-light-1440.26277699babe1eb0a0d0aefaf3a1be23.png
+- at: 2026-12-21T04:20:02.537446+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-before-light-1920.e4e38553a545163e0974060d98757d61.png
+- at: 2026-12-21T04:20:02.659111+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-before-light-390.d60f1549780437bdb7c072db42fef86a.png
+- at: 2026-12-21T04:20:02.798779+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1440.1bdec719a732073cf28426406027151f.png
+- at: 2026-12-21T04:20:02.917799+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1920.1c553a960c52703c89e8b72cf8f11333.png
+- at: 2026-12-21T04:20:03.024036+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-390.3ae106f548a11a5fe1679a7621a10124.png
+- at: 2026-12-21T04:20:03.132836+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-1440.4b38404ede3612e61f2d6df56f5ac696.png
+- at: 2026-12-21T04:20:03.250504+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-1920.b4dabf71a9b209d6fbcaf0828124c788.png
+- at: 2026-12-21T04:20:03.360271+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-390.c5fc5c11bcbca80b48aac85953457ae9.png
+- at: 2026-12-21T04:20:03.462668+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-1440.dd943d0e6641be5bd4255a5ffd9de463.png
+- at: 2026-12-21T04:20:03.575913+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-1920.78eb87dd1fda876be8e64ca57e14f632.png
+- at: 2026-12-21T04:20:03.684616+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-390.b74a34a8497a049670f65dc431de5671.png
+- at: 2026-12-21T04:20:03.800046+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-1440.317c82d656f28991f17d32a8029c1898.png
+- at: 2026-12-21T04:20:03.904439+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-1920.462e7bc4ffba90178525e7c73d93f66d.png
+- at: 2026-12-21T04:20:04.008524+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-390.c3da4c8fbce4f7586fc92aa4c45339e6.png
+- at: 2026-12-21T04:20:29.656801+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-21T04:20:33.253574+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-21T04:20:40.068639+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A173f92bb813ab9e30cb0284d5ff93ca192d363161bdce0250b118532f0add5b5
+- at: 2026-12-21T04:24:06.148134+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1522"]}'
+- at: 2026-12-21T04:24:18.755391+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1522"]}'
+- at: 2026-12-21T04:24:19.286941+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: backend, ui, spare
+    new: backend, ui, spare, review-passed
+- at: 2026-12-21T04:24:40.565972+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, ui, spare, review-passed
     new: backend, ui, spare
 fix_provider: claude

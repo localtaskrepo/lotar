@@ -1,16 +1,16 @@
 title: 'FilterBar syntax help: mention has:waiting'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: antigravity
-assignee: '@merge'
 created: 2026-12-21T03:01:52.343166+00:00
-modified: 2026-12-21T04:00:38.188254+00:00
+modified: 2026-12-21T04:16:44.836851+00:00
 relationships:
   depends_on:
   - DEV-1488
   related:
   - DEV-1488
+  - DEV-1410
 comments:
 - date: 2026-12-21T03:56:52.957842+00:00
   author: claude
@@ -65,6 +65,45 @@ comments:
       result: passed
     next: Merge
   job: job-20261221T035708.342Z-495
+- date: 2026-12-21T04:12:49.935038+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1519` is in `main`.
+
+    - Rebase onto `main` changed nothing (`d9d55678ff02`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `d9d55678ff02`: https://github.com/localtaskrepo/lotar/actions/runs/50725017494
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1519` onto `main` (`81f94857670b`): `575efdb86716`
+    - The CI run passed on `d9d55678ff02`, and the rebase onto `main` was clean: `575efdb86716` landed without a new run
+    - Fast-forwarded `main` to `575efdb86716`
+    - Amended the pending `.tasks` changes into the merged commit: `e1f36208f82a`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 81f948576
+      what: 'DEV-1482 Hardcoded status names: HelpNeeded/Blocked as waiting signal in status feed, job finalize, worktree and insights'
+    - hash: e1f36208f
+      what: 'DEV-1519 FilterBar syntax help: mention has:waiting'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50725017494, on `d9d55678ff02` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50725017494, on `d9d55678ff02` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50725017494, on `d9d55678ff02` before a clean rebase'
+- date: 2026-12-21T04:16:41.049864+00:00
+  author: automation
+  text: DEV-1519 is on main (`@localtaskrepo/lotar` at `e1f36208f`, `step lotar` at `e1f36208f`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: e1f36208f82a80d134dcbf284342e1be43af46fc
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8102e2adba3acd98322d2077a3bf8595fb4ff69ed2763788d4a7b9bd683fee2c
 - attachment: filter-help-after-dark-1440.451c2584c3cf484ae27292b86cfb4f22.webp
@@ -80,6 +119,8 @@ references:
 - attachment: filter-help-before-light-1920.fa4c69319e2b19c4b100d67269d219a5.webp
 - attachment: filter-help-before-light-390.2fdfb6bb12886d8c9eb996cab2df438c.webp
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24f81d0aac391e03aa1249ee146bd68e1a32be7e4479ec8fdc65b5a393dc2012
+releases:
+- 21
 description: |-
   Found in DEV-1488 review: `view/components/FilterBar.vue:607` (`helpDescriptions.has`) still lists `attachment, image, link, tag, question (unanswered) or sprint (in any sprint)` without `waiting` (a status the task's own project lists in `issue.waiting_states`). Update the help popover string to include `waiting`.
 
@@ -225,5 +266,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-21T04:12:51.108098+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-21T04:16:40.453841+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-21T04:16:41.221433+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-21T04:16:41.629710+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-21T04:16:42.995567+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-21T04:16:44.542648+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-21T04:16:44.836851+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude

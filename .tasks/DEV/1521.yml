@@ -1,0 +1,145 @@
+title: 'useCompletionPolicy spec: ''the probe interval fires while policies are cached'' fails on main'
+status: WontDo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-21T04:13:36.887295+00:00
+modified: 2026-12-21T04:18:42.755356+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1520
+comments:
+- date: 2026-12-21T04:17:04.164239+00:00
+  author: claude
+  text: |-
+    No bug in the spec or `ensureProbeActive`: the check command used the wrong vitest config.
+
+    - `npx vitest run view/...` from the repo root loads `vite.config.mts` (node environment, no jsdom, no setup file). `typeof window` is `undefined`, so `ensureProbeActive` returns early and no interval is armed.
+    - With the UI config the test passes alone and in its file: `npm run test:ui -- view/__tests__/useCompletionPolicy.spec.ts` gives 44 of 44.
+    - Fix: one line in `.github/skills/testing-strategy/SKILL.md` warns against bare `npx vitest` from the root. Commit `b6c16e07f`. No overlap with main.
+    - Predicts: agents stop filing "fails on main" tickets for UI specs run without `--config view/vitest.config.ts`.
+    - Must not change: the `npm run test:ui` commands, the vitest configs, the tests.
+    - Check on: the next health ticket whose check command runs a UI spec; it should use `npm run test:ui`.
+  report:
+    commits:
+    - hash: b6c16e07f
+      what: testing-strategy warns against bare npx vitest from the repo root
+    checks:
+    - command: npm run test:ui -- view/__tests__/useCompletionPolicy.spec.ts -t 'probe interval fires'
+      result: passed
+    - command: npm run test:ui -- view/__tests__/useCompletionPolicy.spec.ts
+      result: passed
+      reason: 44 of 44
+    - command: npx prettier --check .github/skills/testing-strategy/SKILL.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: one Markdown line changed, no code
+    next: Review, then merge; the check command is npm run test:ui -- view/__tests__/useCompletionPolicy.spec.ts
+  job: job-20261221T041545.046Z-499
+- date: 2026-12-21T04:17:17.412143+00:00
+  author: claude
+  text: |-
+    Filed in error: the spec passes; I had run vitest without its config.
+
+    - `npx vitest run --config view/vitest.config.ts view/__tests__/useCompletionPolicy.spec.ts`: 44 passed (fake timers come from that config).
+- date: 2026-12-21T04:18:21.778712+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Verified commit `b6c16e07f` on `agent/DEV-1521` (1 line added to `.github/skills/testing-strategy/SKILL.md`, clean against `main` `e1f36208f`, no stray files).
+    - Confirmed root cause in `view/composables/useCompletionPolicy.ts` (`ensureProbeActive` returns early when `typeof window === 'undefined'`), `vite.config.mts` (no jsdom or setup file), and `view/vitest.config.ts` (`environment: 'jsdom'`, `setupFiles`).
+    - Skill change includes `Predicts` / `Must not change` / `Check on` in the fix comment and preserves all `Must not change` items (`npm run test:ui`, vitest configs, tests).
+    - Reran `npm run test:ui -- view/__tests__/useCompletionPolicy.spec.ts -t 'probe interval fires'` (1 passed), `npm run test:ui -- view/__tests__/useCompletionPolicy.spec.ts` (44/44 passed), and `npx prettier --check .github/skills/testing-strategy/SKILL.md` (passed).
+  job: job-20261221T041715.996Z-500
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f458c828ba2208cc192d80631a96b68606f174f7892adea8e611d9208781051
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d3f4c11feb0aba7bc634a5e80e0f18f288214ce2dcb46229ee08b0221c087ce
+description: |-
+  Found in DEV-1520 on 2026-12-20: `npx vitest run view/__tests__/useCompletionPolicy.spec.ts -t 'probe interval fires'` fails on main (81f948576), also alone and with DEV-1520's changes reverted: after `vi.advanceTimersByTimeAsync(60_000)` no global `showConfig()` probe was sent (expected 1, got 0, line 696).
+
+  Check: that command passes; then `npx vitest run view/__tests__/useCompletionPolicy.spec.ts`.
+
+  Done when: the cause is found (test or `ensureProbeActive` in `view/composables/useCompletionPolicy.ts`) and the spec passes alone and in the suite.
+tags:
+- health
+- spare
+- small-diff
+custom_fields:
+  finding: failing-test:useCompletionPolicy-probe-interval
+history:
+- at: 2026-12-21T04:13:37.289268+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1520"]}'
+- at: 2026-12-21T04:13:37.721587+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-21T04:15:44.560224+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-21T04:15:44.682628+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T04:15:50.680467+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T04:15:51.859649+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f458c828ba2208cc192d80631a96b68606f174f7892adea8e611d9208781051
+- at: 2026-12-21T04:17:03.969047+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, small-diff
+- at: 2026-12-21T04:17:15.824637+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-21T04:17:18.995040+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d3f4c11feb0aba7bc634a5e80e0f18f288214ce2dcb46229ee08b0221c087ce
+- at: 2026-12-21T04:18:22.016551+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, review-passed
+- at: 2026-12-21T04:18:42.591621+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, small-diff, review-passed
+    new: health, spare, small-diff
+- at: 2026-12-21T04:18:42.755356+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: WontDo
+  - field: assignee
+    old: '@review-light'
+fix_provider: claude

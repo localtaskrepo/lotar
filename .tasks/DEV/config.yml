@@ -24,6 +24,13 @@ issue:
   done_states:
   - Done
   - WontDo
+  # Status roles (DEV-1482, DEV-1495): lotar reads them here, never by name.
+  work_states:
+  - InProgress
+  review_states:
+  - Reviewing
+  merging_states:
+  - Merging
   waiting_states:
   - HelpNeeded
   blocked_states:

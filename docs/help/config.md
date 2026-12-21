@@ -367,6 +367,32 @@ issue:
   blocked_states: [Blocked]
 ```
 
+## Status Roles
+
+Agent jobs and finding reports act on a ticket's status. These keys say which statuses an agent works, reviews or merges in; LoTaR never reads a role from a status name. Each list follows the rules of `issue.waiting_states`: values from the resolved project's `issue.states`, a project list replaces the global one, `[]` turns it off for that project, and unset everywhere the behaviour is off. The statuses a ticket waits in are [`issue.waiting_states` and `issue.blocked_states`](#waiting-states).
+
+| Key | Statuses | Effect when set |
+| --- | --- | --- |
+| `issue.work_states` | an agent works in | A [finding bundle](./add.md) in one takes a new finding only when its running fix job takes it as a message. |
+| `issue.review_states` | an agent reviews in | A job that ends with the ticket in one is a review job: its own comment can give its [verdict](./agent.md) tag. A bundle in one takes no new findings. |
+| `issue.merging_states` | an agent merges in | A job without a profile on a ticket in one is a merge job ([merge checks](./agent.md), `review-blocked` holds it). A bundle in one takes no new findings. |
+
+```yaml
+issue:
+  states: [Todo, InProgress, Reviewing, Merging, Done]
+  work_states: [InProgress]
+  review_states: [Reviewing]
+  merging_states: [Merging]
+```
+
+A merge job is also any job of the profile named `merge`, and a review job any job whose profile name contains `review`: those are lotar's own profile kinds, not statuses. So are the tags `review-passed` and `review-blocked` and the comment author `automation`, which LoTaR writes itself.
+
+```bash
+lotar config set issue.merging_states 'Merging' --global
+lotar config set issue.review_states '[]' --project=ENG
+lotar config set issue.review_states '' --project=ENG
+```
+
 ## Configuration Keys
 
 > Legacy note: `issue.categories` is no longer read, and a canonical rewrite drops it. Model the same information with `custom_fields` (the older `custom.fields` alias remains accepted).
@@ -377,6 +403,7 @@ issue:
 - `issue.done_states` - Explicit finished task statuses; a nonempty subset of the effective `issue.states`. Omit or clear the override to inherit.
 - `issue.waiting_states` - Statuses that wait for the assignee; a subset of the effective `issue.states`, `[]` for none. Omit or clear the override to inherit. See [Waiting States](#waiting-states).
 - `issue.blocked_states` - Statuses that wait for something other than a person (another ticket, a date); same rules as `issue.waiting_states`. See [Waiting States](#waiting-states).
+- `issue.work_states`, `issue.review_states`, `issue.merging_states` - Statuses an agent works, reviews or merges in; subsets of the effective `issue.states`, `[]` for none. See [Status Roles](#status-roles).
 - `issue.types` - Available task types  
 - `issue.priorities` - Available priorities, lowest to highest (sorting by priority and the board use this order)
 - `issue.tags` - Available tags, optionally with properties such as a colour ([Tag colours](#tag-colours))
@@ -436,6 +463,7 @@ Automation (defaults inherited from global):
 - `issue.done_states` - Optional default finished task statuses. When unset throughout the precedence chain, use automatic inference for each resolved project workflow.
 - `issue.waiting_states` - Optional default statuses that wait for the assignee. Unset, nothing counts as waiting.
 - `issue.blocked_states` - Optional default statuses that wait for something other than a person. Unset, none.
+- `issue.work_states`, `issue.review_states`, `issue.merging_states` - Optional default [status roles](#status-roles). Unset, the role's behaviour is off.
 - `issue.types` - Default task types for all projects
 - `issue.priorities` - Default priorities for all projects
 - `issue.tags` - Default tags for all projects

@@ -1,11 +1,11 @@
 title: 'Refactor 5b: workflow status roles in config (merging, review, hand-back, parked, waiting) and the merge profile, instead of Merging, review, HelpNeeded and Blocked by name'
-status: Blocked
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-20T05:35:14.097801+00:00
-modified: 2026-12-21T03:22:50.052915+00:00
+modified: 2026-12-21T05:04:41.569452+00:00
 relationships:
   depends_on:
   - DEV-1208
@@ -14,6 +14,7 @@ relationships:
   - DEV-1210
   - DEV-1520
   - DEV-800
+  - DEV-1482
   parent: DEV-1489
 comments:
 - date: 2026-12-21T03:22:34.857159+00:00
@@ -51,8 +52,146 @@ comments:
       result: passed
     next: Review and merge; land STD-1208 before or with the release that ships this
   job: job-20261221T024207.809Z-1
+- date: 2026-12-21T04:27:46.331908+00:00
+  author: claude
+  text: 'Stalled since 2026-12-21T03:22Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-21T04:28:45.966442+00:00
+  author: claude
+  text: |-
+    Nothing left to do: the earlier round finished and committed; the stall came after its hand-off.
+
+    - Branch `agent/DEV-1495` holds `26b2292a8`, worktree clean, no changes in this round
+    - Done-when grep finds only test code and `storage/task.rs` `tolerant_status` (old-spelling fix, not a role)
+    - `main` moved 5 commits since; the merge rebases
+  report:
+    commits:
+    - hash: 26b2292a8
+      what: status roles from config keys
+    checks:
+    - command: grep -rn '"HelpNeeded"\|"Blocked"\|"Merging"' crates
+      result: passed
+      reason: tests only, plus tolerant_status case fix
+    - command: npm run lint
+      result: not_run
+      reason: passed in the earlier round, no changes since
+    - command: cargo nextest run
+      result: not_run
+      reason: passed in the earlier round, no changes since
+    next: 'Merge agent: rebase onto main (5 commits ahead) and merge; STD-1208 lands with the release'
+  job: job-20261221T042804.087Z-1
+- date: 2026-12-21T04:31:27.565904+00:00
+  author: antigravity
+  text: |-
+    Review: blocking
+
+    `agent/DEV-1495` (`26b2292a8`) overlaps and conflicts with `DEV-1482` (already merged on `main` at `81f948576`), introducing duplicate status-role keys and regressing `issue.waiting_states` for the Waiting-for-you badge; it also left two lowercase `"blocked"` checks hardcoded.
+
+    - **Blocking — schema & merge conflict with `DEV-1482` on `main` (`81f948576`):** `main` already replaced the `HelpNeeded`/`Blocked` checks in `status_feed.rs`, `finalize.rs`, `run.rs`, `worktree.rs`, `automation_service.rs`, `resumed.rs`, and `insights.rs` using `issue.waiting_states` + `issue.blocked_states` (and `worktree::ticket_config`, which resolves multi-root ticket locations). This branch instead adds overlapping `issue.question_state` and `issue.parked_state` (`crates/lotar-core/src/config/types.rs:103-112`, `finalize.rs:584`, `run.rs:864`, `automation_service.rs:4172`) and sets `waiting_states: [HelpNeeded, Blocked]` in `.tasks/DEV/config.yml:34-36` and `crates/lotar-lib/src/cli/handlers/config/init/templates/agent-team.yml:40`. On `main` (`DEV-1480`/`DEV-1482`/`DEV-1488`), `issue.waiting_states` drives the Waiting-for-you badge and `has:waiting`, so adding `Blocked` there counts blocked tickets as waiting for a person. **Fix:** rebase onto `main` (`e1f36208f`), drop `issue.question_state`/`issue.parked_state` and the overlapping `DEV-1482` hunks (keeping `main`'s `waiting_states: [HelpNeeded]` + `blocked_states: [Blocked]`), keep only the new `DEV-1495` roles (`issue.work_states`, `issue.review_states`, `issue.merging_states` in `dispatch.rs`, `api.rs`, `profile.rs`, `agent_queue_service.rs`, `resumed.rs`, `automation_service.rs`, `finding_service.rs`), reuse `worktree::ticket_config` instead of adding a second `dispatch::ticket_config`, and refresh `.tasks/DEV/config.yml`, the three `config init` templates, golden fixtures, `docs/help/*`, `docs/openapi.json`, and `view/api/types.ts`.
+    - **Blocking — hardcoded `"blocked"` missed on this branch:** `crates/lotar-agent/src/services/automation_service.rs:4239` (`resume_parked_job` still checks `eq_ignore_ascii_case("blocked")`, so a ticket parked in a custom status never restores its prior status) and `crates/lotar-agent-t3/src/resumed.rs:297` (`on_ticket` still checks `eq_ignore_ascii_case("blocked")`). **Fix:** resolved automatically when rebasing onto `main` and keeping `DEV-1482`'s `config.blocked_states()` versions.
+    - **What looks good to keep on rebase:** `issue.work_states`, `issue.review_states`, `issue.merging_states`, `finding_service.rs`, `is_merge_job_candidate`, `is_review_job`, and the documented decision that `merge` profile, `review-blocked`/`review-passed` tags, and `automation` author stay constants.
+    - **Checks:** ran `git merge-tree --write-tree main HEAD` (20+ conflicting files with `81f948576`) and case-insensitive `grep -rni '"HelpNeeded"\|"Blocked"\|"Merging"' crates --include='*.rs'`; skipped `npm run lint` and `cargo nextest` since the branch must be rebased onto `main` first.
+  job: job-20261221T042908.702Z-2
+- date: 2026-12-21T04:51:43.243329+00:00
+  author: claude
+  text: |-
+    Review findings fixed: rebased onto main, so the branch now builds on DEV-1482's waiting/blocked roles.
+    - Finding 1 (duplicate roles, stale base): rebased onto `e1f36208f`. Dropped `issue.question_state` and `issue.parked_state` in favour of main's `issue.waiting_states`/`issue.blocked_states`. `Blocked` is no longer in `waiting_states` (`.tasks/DEV/config.yml`, `agent-team.yml`). `dispatch.rs`/`profile.rs` reuse `worktree::ticket_config` instead of a second copy.
+    - Finding 2 (hardcoded "blocked" checks): took main's DEV-1482 versions of `automation_service.rs` `resume_parked_job`, `resumed.rs`, `run.rs`, `finalize.rs`, `status_feed.rs`.
+    - Kept from this ticket: `issue.work_states`, `issue.review_states`, `issue.merging_states` (fields, validation, render, OpenAPI, `view/api/types.ts`, docs `config.md#status-roles`), golden fixtures regenerated.
+    - Test fix: `a_job_on_a_merging_ticket_is_a_merge_job_only_without_another_profile` now writes the ticket file, since `ticket_config` reads the ticket's tasks root.
+  report:
+    commits:
+    - hash: a0c8abeff
+      what: DEV-1495 Refactor 5b (amended, signed, rebased on main)
+    checks:
+    - command: cargo nextest run --workspace --all-features
+      result: passed
+      reason: 3547 tests
+    - command: LOTAR_UPDATE_GOLDEN=1 cargo nextest run --workspace --all-features golden
+      result: passed
+      reason: 9 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 77 tests
+    next: Review again
+  job: job-20261221T043153.621Z-3
+- date: 2026-12-21T04:56:37.588473+00:00
+  author: antigravity
+  text: |-
+    Review: blocking
+
+    Rebased branch `agent/DEV-1495` (`a0c8abeff`) cleanly fixes the earlier `DEV-1482` overlap and wires `issue.work_states`, `issue.review_states`, and `issue.merging_states` across core, agent, finding service, `.tasks/DEV/config.yml`, docs, OpenAPI, and `view/api/types.ts`, but `lotar init` silently drops the three new keys from the agent templates.
+
+    - **Blocking — `lotar init` drops the new status role keys from agent templates:** `crates/lotar-lib/src/cli/handlers/config/init/builder.rs:101-107` (`apply_agent_template_project`) and `crates/lotar-lib/src/cli/handlers/config/init/builder.rs:122-128` (`apply_agent_template_global`) copy `issue_states`, `issue_done_states`, `issue_waiting_states`, and `issue_blocked_states` from the template, but omit `issue_work_states`, `issue_review_states`, and `issue_merging_states`. As a result, `lotar init --workflow=agent-team` (and `agent-pipeline` / `agent-reviewed`, project or `--global`) writes a config without those roles even though the template YAML files define them. **Fix:** copy `issue_work_states`, `issue_review_states`, and `issue_merging_states` from `template` in both `apply_agent_template_project` and `apply_agent_template_global`, and assert them in `crates/lotar-lib/tests/cli_init_behavior_test.rs:299` (next to the `issue_waiting_states` / `issue_blocked_states` assertions).
+    - **Verified:** clean rebase on `main` (`e1f36208f`); `grep -rni '"HelpNeeded"\|"Blocked"\|"Merging"' crates --include='*.rs'` finds no workflow-role literals in non-test code; `node ~/Development/standards/scripts/worktree.ts create`, targeted `cargo nextest` suites, and `npm run -s lint:agent` all passed.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-core -p lotar-agent -E 'test(golden) | test(merging) | test(review) | test(fields)'
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(config_validation_test) | test(dev1356_review_comment_verdict_test) | test(dev800_finding_bundle_test) | test(cli_init_behavior_test)'
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+  job: job-20261221T045236.830Z-4
+- date: 2026-12-21T05:00:46.633746+00:00
+  author: claude
+  text: |-
+    Review finding fixed: `lotar init` now keeps the work, review and merging roles from the agent templates.
+
+    - Review read HEAD `a0c8abeff`, so the finding applied.
+    - `crates/lotar-lib/src/cli/handlers/config/init/builder.rs`: `apply_agent_template_project` and `apply_agent_template_global` copy `issue_work_states`, `issue_review_states`, `issue_merging_states` with the other status roles.
+    - `crates/lotar-lib/tests/cli_init_behavior_test.rs`: the agent-team test asserts the three roles (failed before the fix: `left: Null`); new test `global_agent_template_init_keeps_the_status_roles` covers `init --global --workflow=agent-pipeline`.
+  report:
+    commits:
+    - hash: 6f4638d49
+      what: DEV-1495 Refactor 5b (amended, signed)
+    checks:
+    - command: cargo nextest run --workspace --all-features cli_init
+      result: passed
+      reason: 21 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 77 tests
+    - command: full workspace nextest
+      result: not_run
+      reason: last full run passed 3547 on a0c8abeff; this change touches only init builder and its test
+    next: Review again
+  job: job-20261221T045712.371Z-5
+- date: 2026-12-21T05:04:22.896217+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    Reviewed `agent/DEV-1495` at `6f4638d49` (rebased on `main` `e1f36208f`). The blocking finding from comment #6 is fixed and all targeted checks pass.
+
+    - **Init template fix verified:** `crates/lotar-lib/src/cli/handlers/config/init/builder.rs` copies `issue_work_states`, `issue_review_states`, and `issue_merging_states` in both `apply_agent_template_project` and `apply_agent_template_global`; `crates/lotar-lib/tests/cli_init_behavior_test.rs` asserts all three for project `agent-team` init and adds `global_agent_template_init_keeps_the_status_roles` for global `agent-pipeline` init.
+    - **Role wiring & Done when:** cross-checked every `issue_waiting_states`/`issue_blocked_states` site in `crates/`, `view/`, and `smoke/` against the three new role keys, and verified `grep -rni '"HelpNeeded"\|"Blocked"\|"Merging"' crates --include='*.rs'` finds no workflow-role literals in non-test code. `.tasks/DEV/config.yml`, agent templates, help docs, `docs/openapi.json`, and `view/api/types.ts` agree.
+    - **Checks:** ran `node ~/Development/standards/scripts/worktree.ts create`, targeted `cargo nextest` suites (`cli_init`, `lotar-core`/`lotar-agent`, and `lotar-lib` integration), `npm run -s lint:agent`, and `npm run test:changed`; all passed with no working tree changes.
+  report:
+    checks:
+    - command: cargo nextest run --workspace --all-features cli_init
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-agent -E 'test(golden) | test(merging) | test(review) | test(fields)'
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(config_validation_test) | test(dev1356_review_comment_verdict_test) | test(dev800_finding_bundle_test) | test(cli_init_behavior_test)'
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 145 UI unit specs, 10 smoke files / 77 tests
+    next: Merge
+  job: job-20261221T050110.944Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82b50ac9df44b416f4534af6d9c6a89aaea2a8a03e8e1d0ed14ee381bcb6f5a5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5647f4bb59188da1ee964037fe0d376ade3ad162354a41feeda3a14afbac399
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33293d129e344904f28e04b69b6a0c5d0b6349c150a096a0b885dbfb970947eb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1532a38ad74ff6e7d5cfd7845eca10b9469e6130b354f2808069291e8670f903
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8efa0b5292f16f01d0680c4194205a4c72303e17b1b8666d8e09bedc1f425967
 description: |-
   The rest of step 5 (DEV-1208) of the refactor plan in `docs/research/architecture-review.md`. DEV-1208 did the provider registry (`agent.providers`) and one profile kind; this part waits for DEV-1480, which adds `issue.waiting_states` (a project-scoped status key modeled on `issue.done_states`) and replaces `status_feed.rs` `WAITING_STATUSES`.
 
@@ -80,7 +219,8 @@ tags:
 - backend
 - agent
 - spare
-- waits
+- review-returned
+- review-returned-twice
 history:
 - at: 2026-12-21T02:42:17.009439+00:00
   actor: mallox
@@ -109,4 +249,128 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-21T04:27:40.241354+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-21T04:27:41.604326+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, waits
+    new: backend, agent, spare
+- at: 2026-12-21T04:28:33.778139+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5647f4bb59188da1ee964037fe0d376ade3ad162354a41feeda3a14afbac399
+- at: 2026-12-21T04:29:05.254133+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-21T04:29:30.419290+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33293d129e344904f28e04b69b6a0c5d0b6349c150a096a0b885dbfb970947eb
+- at: 2026-12-21T04:31:27.802258+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, review-blocked
+- at: 2026-12-21T04:31:49.267838+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, spare, review-blocked
+    new: backend, agent, spare, review-returned
+- at: 2026-12-21T04:32:26.738876+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-21T04:51:43.539223+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1482"]}'
+- at: 2026-12-21T04:52:02.894986+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-21T04:53:25.813777+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1532a38ad74ff6e7d5cfd7845eca10b9469e6130b354f2808069291e8670f903
+- at: 2026-12-21T04:56:37.899406+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: backend, agent, spare, review-returned
+    new: backend, agent, spare, review-returned, review-blocked
+- at: 2026-12-21T04:57:03.013552+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, spare, review-returned, review-blocked
+    new: backend, agent, spare, review-returned, review-returned-twice
+- at: 2026-12-21T04:57:56.046240+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-21T05:01:05.382933+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-21T05:01:33.451267+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8efa0b5292f16f01d0680c4194205a4c72303e17b1b8666d8e09bedc1f425967
+- at: 2026-12-21T05:04:40.747488+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare, review-returned, review-returned-twice
+    new: backend, agent, spare, review-returned, review-returned-twice, review-passed
+- at: 2026-12-21T05:04:41.569452+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, review-returned, review-returned-twice, review-passed
+    new: backend, agent, spare, review-returned, review-returned-twice
 fix_provider: claude

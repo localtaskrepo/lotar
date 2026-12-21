@@ -5573,6 +5573,21 @@
             "type": ["array", "null"],
             "items": { "type": "string" },
             "description": "Statuses that mean a ticket waits for something other than a person, such as another ticket (DEV-1482), a subset of the effective issue_states; empty for none. Absent/null project values inherit; unset everywhere, none."
+          },
+          "issue_work_states": {
+            "type": ["array", "null"],
+            "items": { "type": "string" },
+            "description": "Statuses an agent works in; a finding bundle in one takes findings only through its running fix job (DEV-1495), a subset of the effective issue_states; empty for none. Absent/null project values inherit; unset everywhere, the role is off."
+          },
+          "issue_review_states": {
+            "type": ["array", "null"],
+            "items": { "type": "string" },
+            "description": "Statuses an agent reviews in; a job ending in one is a review job (DEV-1495), a subset of the effective issue_states; empty for none. Absent/null project values inherit; unset everywhere, the role is off."
+          },
+          "issue_merging_states": {
+            "type": ["array", "null"],
+            "items": { "type": "string" },
+            "description": "Statuses an agent merges in; a job without a profile on a ticket in one is a merge job (DEV-1495), a subset of the effective issue_states; empty for none. Absent/null project values inherit; unset everywhere, the role is off."
           }
         },
         "additionalProperties": true

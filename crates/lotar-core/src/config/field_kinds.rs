@@ -347,22 +347,16 @@ pub fn done_states(_field: &str, value: &str) -> Result<Option<ConfigurableField
     Ok(Some(ConfigurableField { values: parse_done_states_value(value)? }))
 }
 
-/// `issue.waiting_states` (DEV-1480): blank unsets the list (a project
-/// inherits the global one; unset everywhere means no waiting count).
-pub fn waiting_states(_field: &str, value: &str) -> Result<Option<ConfigurableField<TaskStatus>>, ConfigError> {
+/// A status role list: `issue.waiting_states` (DEV-1480),
+/// `issue.blocked_states` (DEV-1482), `issue.work_states`,
+/// `issue.merging_states` and `issue.review_states` (DEV-1495). Blank unsets
+/// the list (a project inherits the global one; unset everywhere turns the
+/// role off).
+pub fn status_list(field: &str, value: &str) -> Result<Option<ConfigurableField<TaskStatus>>, ConfigError> {
     if value.trim().is_empty() {
         return Ok(None);
     }
-    Ok(Some(ConfigurableField { values: parse_status_list_value(value, "issue_waiting_states")? }))
-}
-
-/// `issue.blocked_states` (DEV-1482): blank unsets the list, as for
-/// [`waiting_states`].
-pub fn blocked_states(_field: &str, value: &str) -> Result<Option<ConfigurableField<TaskStatus>>, ConfigError> {
-    if value.trim().is_empty() {
-        return Ok(None);
-    }
-    Ok(Some(ConfigurableField { values: parse_status_list_value(value, "issue_blocked_states")? }))
+    Ok(Some(ConfigurableField { values: parse_status_list_value(value, field)? }))
 }
 
 pub fn string_list(_field: &str, value: &str) -> Result<StringConfigField, ConfigError> {

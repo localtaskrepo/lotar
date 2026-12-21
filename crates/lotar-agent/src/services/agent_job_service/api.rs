@@ -247,8 +247,8 @@ impl AgentJobService {
                 return Err(LoTaRError::ValidationError(format!("Ticket '{ticket_id}' could not be uniquely resolved in this workspace: {err}")));
             }
         }
-        let is_merge_job = is_merge_job_candidate(&task, req.agent.as_deref());
-        if let Some(message) = review_blocks_merge(&task, req.agent.as_deref()) {
+        let is_merge_job = is_merge_job_candidate(tasks_dir, &task, req.agent.as_deref());
+        if let Some(message) = review_blocks_merge(tasks_dir, &task, req.agent.as_deref()) {
             return Err(LoTaRError::ValidationError(message));
         }
         // A commit-only retry still commits the work a job left (DEV-604).
@@ -1114,7 +1114,7 @@ impl AgentJobService {
 
 impl AgentJobService {
     /// Whether a queued job for the ticket would start as a merge job: its
-    /// profile is `merge` or its ticket is in Merging.
+    /// profile is `merge` or its ticket is in a merging state.
     pub fn starts_as_merge_job(tasks_dir: &std::path::Path, ticket_id: &str, agent_profile: Option<&str>) -> bool {
         // Another profile's job is its own kind: no ticket to read (the queue worker asks each round).
         if agent_profile.is_some_and(|profile| !profile.trim().is_empty()) {
@@ -1122,7 +1122,7 @@ impl AgentJobService {
         }
         Storage::try_open(tasks_dir)
             .and_then(|storage| TaskService::get(&storage, ticket_id, None).ok())
-            .is_some_and(|task| is_merge_job_candidate(&task, None))
+            .is_some_and(|task| is_merge_job_candidate(tasks_dir, &task, None))
     }
 
     /// Whether a merge job of `ticket_id` waits for the machine's check lock
@@ -1195,11 +1195,11 @@ pub(crate) fn epic_refuses_job(task: &crate::api_types::TaskDTO) -> Option<Strin
 /// The tag a blocking review sets; a rework removes it.
 pub(super) const REVIEW_BLOCKED_TAG: &str = "review-blocked";
 
-/// Why a merge job (profile `merge`, or no profile on a ticket in `Merging`) can't start
+/// Why a merge job (profile `merge`, or no profile on a ticket in a merging state) can't start
 /// (DEV-566): its ticket carries a blocking review that no rework has
 /// answered yet.
-pub(crate) fn review_blocks_merge(task: &crate::api_types::TaskDTO, agent_profile: Option<&str>) -> Option<String> {
-    let blocked = is_merge_job_candidate(task, agent_profile) && task.tags.iter().any(|tag| tag.trim().eq_ignore_ascii_case(REVIEW_BLOCKED_TAG));
+pub(crate) fn review_blocks_merge(tasks_dir: &std::path::Path, task: &crate::api_types::TaskDTO, agent_profile: Option<&str>) -> Option<String> {
+    let blocked = task.tags.iter().any(|tag| tag.trim().eq_ignore_ascii_case(REVIEW_BLOCKED_TAG)) && is_merge_job_candidate(tasks_dir, task, agent_profile);
     let job = agent_profile.map(|profile| format!("@{}", profile.trim().trim_start_matches('@'))).unwrap_or_else(|| "merge".to_string());
     blocked.then(|| format!("The {job} job didn't start: {} carries tag {REVIEW_BLOCKED_TAG}, and no rework has removed it.", task.id))
 }

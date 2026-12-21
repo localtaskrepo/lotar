@@ -281,6 +281,18 @@ fn agent_templates_produce_a_project_their_automation_can_drive() {
     }
 }
 
+/// DEV-1495: a global agent-template init keeps the template's status roles.
+#[test]
+fn global_agent_template_init_keeps_the_status_roles() {
+    common::reset_lotar_test_environment();
+    let tmp = TempDir::new().unwrap();
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--global", "--workflow=agent-pipeline"]);
+    let config = yaml(&tmp.path().join(".tasks/config.yml"));
+    assert_eq!(config["issue"]["work_states"], serde_yaml_ng::Value::from(vec!["InProgress"]), "{config:?}");
+    assert_eq!(config["issue"]["merging_states"], serde_yaml_ng::Value::from(vec!["Merging"]), "{config:?}");
+    assert_eq!(config["issue"]["waiting_states"], serde_yaml_ng::Value::from(vec!["HelpNeeded"]), "{config:?}");
+}
+
 /// DEV-796: agent-team validates, and every status and agent its rules,
 /// questions and messages name exists in the config it writes.
 #[test]
@@ -298,6 +310,10 @@ fn agent_team_template_validates_and_names_only_its_own_statuses_and_agents() {
     // DEV-1482: the hand-back and held-back statuses come from these roles, not from their names.
     assert_eq!(shown["config"]["issue_waiting_states"], serde_json::json!(["HelpNeeded"]));
     assert_eq!(shown["config"]["issue_blocked_states"], serde_json::json!(["Blocked"]));
+    // DEV-1495: the work, review and merging roles come from the template too.
+    assert_eq!(shown["config"]["issue_work_states"], serde_json::json!(["InProgress"]));
+    assert_eq!(shown["config"]["issue_review_states"], serde_json::json!(["Reviewing"]));
+    assert_eq!(shown["config"]["issue_merging_states"], serde_json::json!(["Merging"]));
     let config = yaml(&project_dir.join("config.yml"));
     assert_eq!(config["agent"]["worktree"]["enabled"].as_bool(), Some(true));
     let states: Vec<&str> = config["issue"]["states"].as_sequence().expect("states").iter().filter_map(|v| v.as_str()).collect();

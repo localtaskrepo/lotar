@@ -33,14 +33,6 @@ use crate::utils::custom_fields::{FINDING_BUNDLE_FIELD, FINDING_FIELD, FINDING_S
 /// How a repeated report's comment starts.
 const REPORT_PREFIX: &str = "Reported again by ";
 
-/// Status names of a ticket an agent job works on, compared without case,
-/// spaces, `-`, `_` and `'`: a bundle in one of them takes no new findings, except
-/// one in [`FIX_JOB_NAME`] whose job is told about them.
-const IN_JOB_NAMES: &[&str] = &["inprogress", "reviewing", "merging"];
-
-/// The status of a bundle its fix job works on, compared like [`IN_JOB_NAMES`].
-const FIX_JOB_NAME: &str = "inprogress";
-
 /// Titles that share at least this percentage of their words (Dice
 /// coefficient) name the same problem (DEV-562).
 const SIMILAR_TITLE_PERCENT: usize = 60;
@@ -123,7 +115,8 @@ impl FindingService {
     /// The newest ticket of `project` in bundle `bundle` (a
     /// [`bundle_of_today`](Self::bundle_of_today) value) that takes new
     /// findings: not done, not won't do, not archived, and not in an agent
-    /// job (InProgress, Reviewing, Merging) unless it is InProgress with a
+    /// job (the project's `issue.work_states`, `issue.review_states` and
+    /// `issue.merging_states`, DEV-1495) unless it is in a work state with a
     /// fix job that takes messages (DEV-864). That job comes with it: tell
     /// it with [`tell_bundle_job`](Self::tell_bundle_job) before the
     /// finding joins.
@@ -142,11 +135,8 @@ impl FindingService {
                 if is_wont_do(status) || done.contains(&status.to_ascii_lowercase()) {
                     return None;
                 }
-                if !is_in_job(status) {
-                    return Some((id, None));
-                }
-                if normalized_status(status) != FIX_JOB_NAME {
-                    return None;
+                if !config.is_work_state(status) {
+                    return (!config.is_review_state(status) && !config.is_merging_state(status)).then_some((id, None));
                 }
                 let job = crate::services::agent_active_jobs::for_ticket(&storage.root_path, &id).filter(takes_messages)?;
                 Some((id, Some(job)))
@@ -418,14 +408,6 @@ fn similar_words(a: &std::collections::BTreeSet<String>, b: &std::collections::B
     !a.is_empty() && !b.is_empty() && 2 * a.intersection(b).count() * 100 >= SIMILAR_TITLE_PERCENT * (a.len() + b.len())
 }
 
-fn normalized_status(status: &str) -> String {
-    status.chars().filter(|ch| ch.is_alphanumeric()).flat_map(char::to_lowercase).collect()
-}
-
-fn is_in_job(status: &str) -> bool {
-    IN_JOB_NAMES.contains(&normalized_status(status).as_str())
-}
-
 /// A fix job that can get a message: a session runner's job, not a merge,
 /// and not the job that files the finding (it filed it to leave it).
 fn takes_messages(job: &ActiveJob) -> bool {
@@ -472,16 +454,6 @@ mod tests {
         assert!(similar(locked, "Opgate restart while the Mac is locked drops the signing key"));
         assert!(!similar(locked, "opgate fails to start after an update"));
         assert!(!similar("the a", "the a"));
-    }
-
-    #[test]
-    fn in_job_states_are_recognised_by_name() {
-        for status in ["InProgress", "In progress", "Reviewing", "Merging"] {
-            assert!(is_in_job(status), "{status}");
-        }
-        for status in ["Todo", "HelpNeeded", "Done"] {
-            assert!(!is_in_job(status), "{status}");
-        }
     }
 
     #[test]

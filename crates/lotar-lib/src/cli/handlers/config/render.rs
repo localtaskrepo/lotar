@@ -142,6 +142,15 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
     if let Some(blocked) = &resolved.issue_blocked_states {
         issue_written |= write_sequence(&mut issue_body, 2, "blocked-states", &blocked.values, sources.get("issue.blocked_states"), options);
     }
+    if let Some(work) = &resolved.issue_work_states {
+        issue_written |= write_sequence(&mut issue_body, 2, "work-states", &work.values, sources.get("issue.work_states"), options);
+    }
+    if let Some(merging) = &resolved.issue_merging_states {
+        issue_written |= write_sequence(&mut issue_body, 2, "merging-states", &merging.values, sources.get("issue.merging_states"), options);
+    }
+    if let Some(review) = &resolved.issue_review_states {
+        issue_written |= write_sequence(&mut issue_body, 2, "review-states", &review.values, sources.get("issue.review_states"), options);
+    }
     issue_written |= write_sequence(&mut issue_body, 2, "types", &resolved.issue_types.values, sources.get("issue.types"), options);
     issue_written |= write_sequence(&mut issue_body, 2, "priorities", &resolved.issue_priorities.values, sources.get("issue.priorities"), options);
     issue_written |= write_sequence(&mut issue_body, 2, "tags", &resolved.tags.values, sources.get("issue.tags"), options);

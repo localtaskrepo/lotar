@@ -163,11 +163,17 @@
     "issue_done_states": [
       "Done1"
     ],
+    "issue_merging_states": [
+      "Merging1"
+    ],
     "issue_priorities": [
       "Low-1",
       "Medium-1",
       "High-1",
       "extra-1"
+    ],
+    "issue_review_states": [
+      "Reviewing1"
     ],
     "issue_states": [
       "Todo-1",
@@ -185,6 +191,9 @@
     ],
     "issue_waiting_states": [
       "Waiting1"
+    ],
+    "issue_work_states": [
+      "Working1"
     ],
     "members": [
       "member1"
@@ -392,10 +401,16 @@
     "issue_done_states": [
       "Done1"
     ],
+    "issue_merging_states": [
+      "Merging1"
+    ],
     "issue_priorities": [
       "Low",
       "Medium",
       "High"
+    ],
+    "issue_review_states": [
+      "Reviewing1"
     ],
     "issue_states": [
       "Todo",
@@ -411,6 +426,9 @@
     ],
     "issue_waiting_states": [
       "Waiting1"
+    ],
+    "issue_work_states": [
+      "Working1"
     ],
     "members": [
       "member1"
@@ -638,11 +656,17 @@
     "issue_done_states": [
       "Done1"
     ],
+    "issue_merging_states": [
+      "Merging1"
+    ],
     "issue_priorities": [
       "Low-1",
       "Medium-1",
       "High-1",
       "extra-1"
+    ],
+    "issue_review_states": [
+      "Reviewing1"
     ],
     "issue_states": [
       "Todo-1",
@@ -660,6 +684,9 @@
     ],
     "issue_waiting_states": [
       "Waiting1"
+    ],
+    "issue_work_states": [
+      "Working1"
     ],
     "members": [
       "member1"
@@ -898,11 +925,17 @@
     "issue_done_states": [
       "Done2"
     ],
+    "issue_merging_states": [
+      "Merging2"
+    ],
     "issue_priorities": [
       "Low-2",
       "Medium-2",
       "High-2",
       "extra-2"
+    ],
+    "issue_review_states": [
+      "Reviewing2"
     ],
     "issue_states": [
       "Todo-2",
@@ -920,6 +953,9 @@
     ],
     "issue_waiting_states": [
       "Waiting2"
+    ],
+    "issue_work_states": [
+      "Working2"
     ],
     "members": [
       "member2"
@@ -1159,11 +1195,17 @@
     "issue_done_states": [
       "Done1"
     ],
+    "issue_merging_states": [
+      "Merging1"
+    ],
     "issue_priorities": [
       "Low-1",
       "Medium-1",
       "High-1",
       "extra-1"
+    ],
+    "issue_review_states": [
+      "Reviewing1"
     ],
     "issue_states": [
       "Todo-1",
@@ -1181,6 +1223,9 @@
     ],
     "issue_waiting_states": [
       "Waiting1"
+    ],
+    "issue_work_states": [
+      "Working1"
     ],
     "members": [
       "member1"
@@ -1385,10 +1430,16 @@
     "issue_done_states": [
       "Done1"
     ],
+    "issue_merging_states": [
+      "Merging1"
+    ],
     "issue_priorities": [
       "Low",
       "Medium",
       "High"
+    ],
+    "issue_review_states": [
+      "Reviewing1"
     ],
     "issue_states": [
       "Todo",
@@ -1404,6 +1455,9 @@
     ],
     "issue_waiting_states": [
       "Waiting1"
+    ],
+    "issue_work_states": [
+      "Working1"
     ],
     "members": [
       "member1"
@@ -1628,11 +1682,17 @@
     "issue_done_states": [
       "Done1"
     ],
+    "issue_merging_states": [
+      "Merging1"
+    ],
     "issue_priorities": [
       "Low-1",
       "Medium-1",
       "High-1",
       "extra-1"
+    ],
+    "issue_review_states": [
+      "Reviewing1"
     ],
     "issue_states": [
       "Todo-1",
@@ -1650,6 +1710,9 @@
     ],
     "issue_waiting_states": [
       "Waiting1"
+    ],
+    "issue_work_states": [
+      "Working1"
     ],
     "members": [
       "member1"
@@ -1893,11 +1956,17 @@
     "issue_done_states": [
       "Done2"
     ],
+    "issue_merging_states": [
+      "Merging2"
+    ],
     "issue_priorities": [
       "Low-2",
       "Medium-2",
       "High-2",
       "extra-2"
+    ],
+    "issue_review_states": [
+      "Reviewing2"
     ],
     "issue_states": [
       "Todo-2",
@@ -1915,6 +1984,9 @@
     ],
     "issue_waiting_states": [
       "Waiting2"
+    ],
+    "issue_work_states": [
+      "Working2"
     ],
     "members": [
       "member2"
@@ -2157,11 +2229,17 @@
     "issue_done_states": [
       "Done3"
     ],
+    "issue_merging_states": [
+      "Merging3"
+    ],
     "issue_priorities": [
       "Low-3",
       "Medium-3",
       "High-3",
       "extra-3"
+    ],
+    "issue_review_states": [
+      "Reviewing3"
     ],
     "issue_states": [
       "Todo-3",
@@ -2179,6 +2257,9 @@
     ],
     "issue_waiting_states": [
       "Waiting3"
+    ],
+    "issue_work_states": [
+      "Working3"
     ],
     "members": [
       "member3"
@@ -2414,11 +2495,17 @@
     "issue_done_states": [
       "Done1"
     ],
+    "issue_merging_states": [
+      "Merging1"
+    ],
     "issue_priorities": [
       "Low-1",
       "Medium-1",
       "High-1",
       "extra-1"
+    ],
+    "issue_review_states": [
+      "Reviewing1"
     ],
     "issue_states": [
       "Todo-1",
@@ -2436,6 +2523,9 @@
     ],
     "issue_waiting_states": [
       "Waiting1"
+    ],
+    "issue_work_states": [
+      "Working1"
     ],
     "members": [
       "member1"
@@ -2617,11 +2707,17 @@
     "issue_done_states": [
       "Done3"
     ],
+    "issue_merging_states": [
+      "Merging3"
+    ],
     "issue_priorities": [
       "Low-3",
       "Medium-3",
       "High-3",
       "extra-3"
+    ],
+    "issue_review_states": [
+      "Reviewing3"
     ],
     "issue_states": [
       "Todo-3",
@@ -2639,6 +2735,9 @@
     ],
     "issue_waiting_states": [
       "Waiting3"
+    ],
+    "issue_work_states": [
+      "Working3"
     ],
     "members": [
       "member3"
@@ -2868,11 +2967,17 @@
     "issue_done_states": [
       "Done3"
     ],
+    "issue_merging_states": [
+      "Merging3"
+    ],
     "issue_priorities": [
       "Low-3",
       "Medium-3",
       "High-3",
       "extra-3"
+    ],
+    "issue_review_states": [
+      "Reviewing3"
     ],
     "issue_states": [
       "Todo-3",
@@ -2890,6 +2995,9 @@
     ],
     "issue_waiting_states": [
       "Waiting3"
+    ],
+    "issue_work_states": [
+      "Working3"
     ],
     "members": [
       "member3"

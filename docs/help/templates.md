@@ -43,15 +43,18 @@ lotar config templates
   - the commented `remotes.jira` and `remotes.github` examples together
 - **agent-pipeline** — Fully automated agent workflow.
   - `issue.states`: Todo, InProgress, Testing, Merging, Done, HelpNeeded
+  - [Status roles](config.md#status-roles): work InProgress, merging Merging; [waiting](config.md#waiting-states) HelpNeeded
   - Agent profiles `@implement`, `@test`, `@merge` (Claude by default)
   - Worktrees on, with the `agent/` branch prefix
   - Automation: Implementation → Testing → Merging → Done
 - **agent-reviewed** — Agent workflow with a human review before merging.
   - `issue.states`: Todo, InProgress, Testing, Review, Merging, Done, HelpNeeded
+  - [Status roles](config.md#status-roles): work InProgress, merging Merging; [waiting](config.md#waiting-states) HelpNeeded
   - Agent profiles `@implement`, `@test`, `@merge` (Claude by default)
   - After testing, the ticket goes to the reporter in `Review`; assigning it to `@merge` merges it
 - **agent-team** — Agent workflow that runs without a person watching each step.
   - `issue.states`: Todo, InProgress, Reviewing, Merging, Blocked, HelpNeeded, Done, WontDo (Done and WontDo are done)
+  - [Status roles](config.md#status-roles): work InProgress, review Reviewing, merging Merging; [waiting](config.md#waiting-states) HelpNeeded, blocked Blocked
   - Agent profiles `@implement`, `@implement-retry`, `@review`, `@merge` (Claude by default)
   - An agent review in a fresh session, rework rounds, one retry, prerequisites and comments that reach the agent (see below)
 

@@ -245,14 +245,35 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
         .aliases(&["issue.waiting_states"])
         .source("issue.waiting_states")
         .resolved()
-        .set(&Setter::new(waiting_states).global(|g| &mut g.issue_waiting_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_waiting_states)))
+        .set(&Setter::new(status_list).global(|g| &mut g.issue_waiting_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_waiting_states)))
         .check(Parse),
     field("issue_blocked_states")
         .both()
         .aliases(&["issue.blocked_states"])
         .source("issue.blocked_states")
         .resolved()
-        .set(&Setter::new(blocked_states).global(|g| &mut g.issue_blocked_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_blocked_states)))
+        .set(&Setter::new(status_list).global(|g| &mut g.issue_blocked_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_blocked_states)))
+        .check(Parse),
+    field("issue_work_states")
+        .both()
+        .aliases(&["issue.work_states"])
+        .source("issue.work_states")
+        .resolved()
+        .set(&Setter::new(status_list).global(|g| &mut g.issue_work_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_work_states)))
+        .check(Parse),
+    field("issue_merging_states")
+        .both()
+        .aliases(&["issue.merging_states"])
+        .source("issue.merging_states")
+        .resolved()
+        .set(&Setter::new(status_list).global(|g| &mut g.issue_merging_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_merging_states)))
+        .check(Parse),
+    field("issue_review_states")
+        .both()
+        .aliases(&["issue.review_states"])
+        .source("issue.review_states")
+        .resolved()
+        .set(&Setter::new(status_list).global(|g| &mut g.issue_review_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_review_states)))
         .check(Parse),
     field("issue_types")
         .both()
@@ -571,6 +592,9 @@ mod tests {
         "issue_done_states",
         "issue_waiting_states",
         "issue_blocked_states",
+        "issue_work_states",
+        "issue_merging_states",
+        "issue_review_states",
         "issue_types",
         "issue_priorities",
         "auto_set_reporter",
@@ -628,6 +652,9 @@ mod tests {
         "issue_done_states",
         "issue_waiting_states",
         "issue_blocked_states",
+        "issue_work_states",
+        "issue_merging_states",
+        "issue_review_states",
         "issue_types",
         "issue_priorities",
         "tags",
@@ -684,6 +711,9 @@ mod tests {
         ("issue.done_states", "issue_done_states"),
         ("issue.waiting_states", "issue_waiting_states"),
         ("issue.blocked_states", "issue_blocked_states"),
+        ("issue.work_states", "issue_work_states"),
+        ("issue.merging_states", "issue_merging_states"),
+        ("issue.review_states", "issue_review_states"),
         ("issue.types", "issue_types"),
         ("issue.priorities", "issue_priorities"),
         ("custom.fields", "custom_fields"),
@@ -740,6 +770,9 @@ mod tests {
         ("issue.done_states", "issue_done_states", "issue_done_states"),
         ("issue.waiting_states", "issue_waiting_states", "issue_waiting_states"),
         ("issue.blocked_states", "issue_blocked_states", "issue_blocked_states"),
+        ("issue.work_states", "issue_work_states", "issue_work_states"),
+        ("issue.merging_states", "issue_merging_states", "issue_merging_states"),
+        ("issue.review_states", "issue_review_states", "issue_review_states"),
         ("issue.types", "issue_types", "issue_types"),
         ("issue.priorities", "issue_priorities", "issue_priorities"),
         ("issue.tags", "issue_tags", "tags"),
@@ -832,6 +865,9 @@ mod tests {
                 "issue_done_states",
                 "issue_waiting_states",
                 "issue_blocked_states",
+                "issue_work_states",
+                "issue_merging_states",
+                "issue_review_states",
                 "issue_types",
                 "issue_priorities",
                 "tags",

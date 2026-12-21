@@ -33,6 +33,10 @@ config:
     done_states:
       - Done
       - WontDo
+    # Status roles: what lotar does in these statuses (DEV-1495).
+    work_states: [InProgress]   # An agent works on it: new findings go to a fresh ticket
+    merging_states: [Merging]   # A job without a profile is a merge job
+    review_states: [Reviewing]  # An agent reviews: its job's verdict counts
     waiting_states:
       - HelpNeeded        # Waits for its assignee; a job hands a ticket back with it
     blocked_states:

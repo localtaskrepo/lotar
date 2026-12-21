@@ -1681,6 +1681,10 @@ export interface ResolvedConfigDTO {
     issue_waiting_states?: string[] | null
     /** Statuses that wait for something other than a person (DEV-1482); null/absent when unset. */
     issue_blocked_states?: string[] | null
+    /** Status roles (DEV-1495): statuses an agent works, reviews or merges in; null/absent when unset. */
+    issue_work_states?: string[] | null
+    issue_review_states?: string[] | null
+    issue_merging_states?: string[] | null
     /** Server-resolved terminal statuses; always present. */
     effective_done_states: string[]
     /** Whether the effective list came from an explicit setting or inference. */
@@ -1779,6 +1783,10 @@ export interface GlobalConfigRaw {
     issue_waiting_states?: string[] | null
     /** Statuses that wait for something other than a person (DEV-1482); null/absent = none. */
     issue_blocked_states?: string[] | null
+    /** Status roles (DEV-1495): statuses an agent works, reviews or merges in; null/absent = off. */
+    issue_work_states?: string[] | null
+    issue_review_states?: string[] | null
+    issue_merging_states?: string[] | null
     tags: string[]
     default_assignee?: string | null
     default_reporter?: string | null
@@ -1840,6 +1848,10 @@ export interface ProjectConfigRaw {
     issue_waiting_states?: string[] | null
     /** Blocked statuses; null/absent = inherit the global setting. */
     issue_blocked_states?: string[] | null
+    /** Status roles (DEV-1495): statuses an agent works, reviews or merges in; null/absent = inherit the global setting. */
+    issue_work_states?: string[] | null
+    issue_review_states?: string[] | null
+    issue_merging_states?: string[] | null
     tags?: string[]
     default_assignee?: string | null
     default_reporter?: string | null

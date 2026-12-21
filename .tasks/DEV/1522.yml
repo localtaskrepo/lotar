@@ -1,0 +1,27 @@
+title: 'Task panel statusBadgeClass: badge--danger from issue.waiting_states/blocked_states, not status.includes(''block'')'
+status: Todo
+priority: Low
+type: Chore
+reporter: antigravity
+created: 2026-12-21T04:24:05.774840+00:00
+modified: 2026-12-21T04:24:18.755779+00:00
+relationships:
+  depends_on:
+  - DEV-1520
+  related:
+  - DEV-1480
+  - DEV-1520
+description: Found during DEV-1520 review. In `view/composables/useTaskPanelState.ts` (`statusBadgeClass`), the task panel header status badge still assigns `badge--danger` via `status.includes('block')` (and `badge--info` via `status.includes('progress')`). Replace the `block` substring guess with `projectWaitingStatesFor(form.project)` (or `statusKind`) so the badge colour agrees with the configured waiting/blocked mark and AGENTS.md (DEV-1480).
+tags:
+- ui
+history:
+- at: 2026-12-21T04:24:06.148509+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480","DEV-1520"]}'
+- at: 2026-12-21T04:24:18.755779+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1520"]}'

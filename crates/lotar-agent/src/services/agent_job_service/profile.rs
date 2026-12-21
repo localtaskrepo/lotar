@@ -490,16 +490,17 @@ pub(super) fn usage_fallback_note(agent: Option<&str>, fallback: &crate::config:
     format!("Runs on {profile}'s usage fallback, {} with {}, in a fresh session with the ticket's handoff: {why}.", fallback.provider, fallback.model)
 }
 
+/// A review job: its profile's name contains `review` anywhere, also where
+/// its kind is another (`fix-review`, `pre-merge-review`, DEV-1497), or its
+/// ticket is in one of its project's `issue.review_states` (DEV-1495).
 pub(super) fn is_review_job(tasks_dir: &std::path::Path, ticket_id: &str, agent: Option<&str>) -> bool {
-    let task = TaskService::get(&Storage::new(tasks_dir), ticket_id, None).ok();
-    review_stage_or_profile(task.as_ref().map_or("", |task| task.status.as_str()), agent)
-}
-
-/// A review job: the ticket's stage is named review, or its profile's name
-/// contains `review` anywhere, also where its kind is another (`fix-review`,
-/// `pre-merge-review`, DEV-1497).
-pub(super) fn review_stage_or_profile(stage: &str, agent: Option<&str>) -> bool {
-    stage.eq_ignore_ascii_case("review") || stage.eq_ignore_ascii_case("reviewing") || agent.is_some_and(|name| name.to_ascii_lowercase().contains("review"))
+    if agent.is_some_and(|name| name.to_ascii_lowercase().contains("review")) {
+        return true;
+    }
+    let Ok(task) = TaskService::get(&Storage::new(tasks_dir), ticket_id, None) else {
+        return false;
+    };
+    super::worktree::ticket_config(tasks_dir, ticket_id).is_some_and(|config| config.is_review_state(task.status.as_str()))
 }
 
 /// The registry's running jobs (slot key, provider) on this machine: not those

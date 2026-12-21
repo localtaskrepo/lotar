@@ -36,6 +36,9 @@ fn test_global_config_validation_valid() {
         issue_done_states: None,
         issue_waiting_states: None,
         issue_blocked_states: None,
+        issue_work_states: None,
+        issue_merging_states: None,
+        issue_review_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Low"), Priority::from("Medium"), Priority::from("High")] },
         tags: StringConfigField::new_wildcard(),
@@ -108,6 +111,9 @@ fn test_global_config_validation_privileged_port_warning() {
         issue_done_states: None,
         issue_waiting_states: None,
         issue_blocked_states: None,
+        issue_work_states: None,
+        issue_merging_states: None,
+        issue_review_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Medium")] },
         tags: StringConfigField::new_wildcard(),
@@ -189,6 +195,9 @@ fn test_global_config_validation_empty_lists_error() {
         issue_done_states: None,
         issue_waiting_states: None,
         issue_blocked_states: None,
+        issue_work_states: None,
+        issue_merging_states: None,
+        issue_review_states: None,
         issue_types: ConfigurableField {
             values: vec![], // Empty list should trigger error
         },
@@ -272,6 +281,9 @@ fn test_global_config_validation_invalid_defaults() {
         issue_done_states: None,
         issue_waiting_states: None,
         issue_blocked_states: None,
+        issue_work_states: None,
+        issue_merging_states: None,
+        issue_review_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature")] },
         issue_priorities: ConfigurableField {
             values: vec![Priority::from("Low")], // Default priority is Medium but only Low is in list
@@ -350,6 +362,9 @@ fn test_global_config_duplicate_entries_warning() {
         issue_done_states: None,
         issue_waiting_states: None,
         issue_blocked_states: None,
+        issue_work_states: None,
+        issue_merging_states: None,
+        issue_review_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("feature")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Low"), Priority::from("Medium")] },
         tags: StringConfigField::new_wildcard(),
@@ -450,6 +465,35 @@ fn test_waiting_states_must_be_configured_statuses() {
     project.issue_blocked_states = Some(ConfigurableField { values: vec![TaskStatus::from("Parked")] });
     let result = validator.validate_project_config(&project);
     assert!(result.errors.iter().any(|err| err.message.contains("issue_blocked_states contains values not present in issue_states: Parked")));
+}
+
+/// DEV-1495: every status role key names configured statuses only.
+#[test]
+fn test_status_roles_must_be_configured_statuses() {
+    let temp_dir = TempDir::new().unwrap();
+    let validator = ConfigValidator::new(temp_dir.path());
+    let statuses = |names: &[&str]| Some(ConfigurableField { values: names.iter().map(|name| TaskStatus::from(*name)).collect() });
+
+    let mut config = base_global_config();
+    config.issue_states = ConfigurableField { values: ["Todo", "Doing", "Check", "Land", "Done"].map(TaskStatus::from).to_vec() };
+    config.issue_work_states = statuses(&["Doing"]);
+    config.issue_review_states = statuses(&["Check"]);
+    config.issue_merging_states = statuses(&["Land"]);
+    assert!(!validator.validate_global_config(&config).has_errors());
+
+    config.issue_work_states = statuses(&["InProgress"]);
+    config.issue_review_states = statuses(&["Reviewing"]);
+    config.issue_merging_states = statuses(&["Merging"]);
+    let result = validator.validate_global_config(&config);
+    for (field, status) in [("issue_work_states", "InProgress"), ("issue_review_states", "Reviewing"), ("issue_merging_states", "Merging")] {
+        let message = format!("{field} contains values not present in issue_states: {status}");
+        assert!(result.errors.iter().any(|err| err.message == message), "{message}: {:?}", result.errors);
+    }
+
+    let mut project = base_project_config();
+    project.issue_states = statuses(&["Todo", "Done"]);
+    project.issue_merging_states = statuses(&["Land"]);
+    assert!(validator.validate_project_config(&project).has_errors());
 }
 
 #[test]

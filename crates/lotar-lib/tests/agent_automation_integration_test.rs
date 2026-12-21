@@ -3624,7 +3624,10 @@ echo '{{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\
     );
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
-        &format!("issue:\n  states: [Todo, Blocked, InProgress, Done]\nagents:\n  fix:\n    runner: command\n    command: \"{}\"\n", script.display()),
+        &format!(
+            "issue:\n  states: [Todo, Blocked, InProgress, Done]\n  blocked_states: [Blocked]\nagents:\n  fix:\n    runner: command\n    command: \"{}\"\n",
+            script.display()
+        ),
     );
     AutomationService::set(
         &fixtures.tasks_root,
@@ -3948,7 +3951,10 @@ fn unblocked_replay_says_no_job_for_the_agent_the_ticket_already_has() {
     );
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
-        &format!("issue:\n  states: [Todo, Blocked, InProgress, Done]\nagents:\n  fix:\n    runner: command\n    command: \"{}\"\n", script.display()),
+        &format!(
+            "issue:\n  states: [Todo, Blocked, InProgress, Done]\n  blocked_states: [Blocked]\nagents:\n  fix:\n    runner: command\n    command: \"{}\"\n",
+            script.display()
+        ),
     );
     AutomationService::set(
         &fixtures.tasks_root,
@@ -4161,7 +4167,7 @@ fn a_held_back_job_is_dropped_when_its_ticket_is_closed() {
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
         &format!(
-            "issue:\n  states: [Todo, Blocked, InProgress, Done, WontDo]\n  done_states: [Done, WontDo]\nagents:\n  review:\n    runner: command\n    command: \"{}\"\n",
+            "issue:\n  states: [Todo, Blocked, InProgress, Done, WontDo]\n  blocked_states: [Blocked]\n  done_states: [Done, WontDo]\nagents:\n  review:\n    runner: command\n    command: \"{}\"\n",
             review.display()
         ),
     );

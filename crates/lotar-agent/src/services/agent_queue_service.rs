@@ -2122,7 +2122,9 @@ pub(crate) fn held_job_refusal(tasks_dir: &Path, entry: &AgentQueueEntry, req: &
     let task = crate::services::task_service::TaskService::get(&crate::storage::manager::Storage::new(tasks_dir), &entry.ticket_id, None).ok()?;
     // A job someone started for another profile than the ticket's starts as
     // asked, unless the ticket moved since or a review blocks its merge.
-    if task.assignee.as_deref() == assignee_at_queue && crate::services::agent_job_service::review_blocks_merge(&task, req.agent.as_deref()).is_none() {
+    if task.assignee.as_deref() == assignee_at_queue
+        && crate::services::agent_job_service::review_blocks_merge(tasks_dir, &task, req.agent.as_deref()).is_none()
+    {
         return None;
     }
     crate::services::automation_service::queued_stage_refusal(tasks_dir, req)

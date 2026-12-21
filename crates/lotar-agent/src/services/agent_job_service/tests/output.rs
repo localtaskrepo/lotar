@@ -323,14 +323,28 @@ fn a_taken_over_job_saves_no_list_price() {
 
 #[test]
 fn a_job_on_a_merging_ticket_is_a_merge_job_only_without_another_profile() {
-    let merging = crate::api_types::TaskDTO { status: crate::types::TaskStatus::from("Merging"), ..sample_task() };
-    assert!(is_merge_job_candidate(&merging, Some("merge")));
-    assert!(is_merge_job_candidate(&merging, None), "no profile: the status decides");
-    assert!(is_merge_job_candidate(&merging, Some(" ")), "a blank profile is none");
-    assert!(!is_merge_job_candidate(&merging, Some("fix")), "a merge's retry assigns @fix and leaves Merging (DEV-886)");
-    assert!(!is_merge_job_candidate(&merging, Some("review")));
-    assert!(is_merge_job_candidate(&sample_task(), Some("Merge")));
-    assert!(!is_merge_job_candidate(&sample_task(), None));
+    let tasks = tempdir().expect("tasks dir");
+    let dir = tasks.path();
+    std::fs::write(dir.join("config.yml"), "issue:\n  states: [Todo, Lands, Done]\n  merging_states: [Lands]\n").unwrap();
+    // The config is the one of the tasks root that holds the ticket.
+    std::fs::create_dir_all(dir.join("TEST")).unwrap();
+    std::fs::write(
+        dir.join("TEST/1.yml"),
+        "title: t\nstatus: Lands\npriority: medium\ntype: task\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n",
+    )
+    .unwrap();
+    let merging = crate::api_types::TaskDTO { status: crate::types::TaskStatus::from("Lands"), ..sample_task() };
+    assert!(is_merge_job_candidate(dir, &merging, Some("merge")));
+    assert!(is_merge_job_candidate(dir, &merging, None), "no profile: the status decides");
+    assert!(is_merge_job_candidate(dir, &merging, Some(" ")), "a blank profile is none");
+    assert!(!is_merge_job_candidate(dir, &merging, Some("fix")), "a merge's retry assigns @fix and leaves the merging status (DEV-886)");
+    assert!(!is_merge_job_candidate(dir, &merging, Some("review")));
+    assert!(is_merge_job_candidate(dir, &sample_task(), Some("Merge")));
+    assert!(!is_merge_job_candidate(dir, &sample_task(), None));
+    // No `issue.merging_states`: no status makes a merge job (DEV-1495).
+    std::fs::write(dir.join("config.yml"), "issue:\n  states: [Todo, Merging, Done]\n").unwrap();
+    let named = crate::api_types::TaskDTO { status: crate::types::TaskStatus::from("Merging"), ..sample_task() };
+    assert!(!is_merge_job_candidate(dir, &named, None));
 }
 
 #[test]

@@ -580,7 +580,7 @@ fn adopt(
                     question: None,
                     stalled_since: None,
                     last_message_at: None,
-                    is_merge_job: is_merge_job_candidate(&task, resumed.agent.as_deref()),
+                    is_merge_job: is_merge_job_candidate(tasks_dir, &task, resumed.agent.as_deref()),
                 },
                 events: Vec::new(),
                 next_sequence: 0,

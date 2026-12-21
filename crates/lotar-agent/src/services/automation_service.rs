@@ -4284,7 +4284,7 @@ pub(crate) fn queued_stage_refusal(tasks_dir: &Path, req: &AgentJobCreateRequest
     let mut storage = Storage::new(tasks_dir);
     // Starting the job reports a ticket that can't be read.
     let task = TaskService::get(&storage, &req.ticket_id, None).ok()?;
-    if let Some(message) = crate::services::agent_job_service::review_blocks_merge(&task, agent) {
+    if let Some(message) = crate::services::agent_job_service::review_blocks_merge(tasks_dir, &task, agent) {
         let _ = append_automation_comment(&mut storage, &task.id, &message);
         return Some(message);
     }
@@ -4759,7 +4759,7 @@ mod dev21_cross_root_dependency_tests {
         let tmp = tempfile::tempdir().unwrap();
         let tasks = tmp.path().join(".tasks");
         std::fs::create_dir_all(tasks.join("PX")).unwrap();
-        std::fs::write(tasks.join("config.yml"), "issue:\n  states: [Todo, Blocked, Reviewing, Done]\n").unwrap();
+        std::fs::write(tasks.join("config.yml"), "issue:\n  states: [Todo, Blocked, Reviewing, Done]\n  blocked_states: [Blocked]\n").unwrap();
         write_task(tmp.path(), "PX", 1, "Reviewing");
         write_task(tmp.path(), "PX", 2, "Reviewing");
         let path = tasks.join("PX/2.yml");
@@ -5984,7 +5984,7 @@ mod pending_outcome_tests {
         std::fs::create_dir_all(tasks_dir.join("PX")).unwrap();
         std::fs::write(
             tasks_dir.join("config.yml"),
-            "issue:\n  states: [Reviewing, Merging, InProgress]\nagents:\n  fix: claude\n  review: claude\n  merge: claude\n",
+            "issue:\n  states: [Reviewing, Merging, InProgress]\n  merging_states: [Merging]\nagents:\n  fix: claude\n  review: claude\n  merge: claude\n",
         )
         .unwrap();
         let ticket = |assignee: &str, tags: &str| {

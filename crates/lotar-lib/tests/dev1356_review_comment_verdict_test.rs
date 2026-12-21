@@ -31,7 +31,7 @@ fn a_review_jobs_own_verdict_comment_counts_as_its_tag() {
     std::fs::write(
         fixtures.tasks_root.join("config.yml"),
         format!(
-            "default:\n  project: REV\nissue:\n  states: [Todo, InProgress, Reviewing, Done]\nagents:\n{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "default:\n  project: REV\nissue:\n  states: [Todo, InProgress, Reviewing, Done]\n  review_states: [Reviewing]\nagents:\n{}{}{}{}{}{}{}{}{}{}{}{}{}",
             reviewer("review-pass", "", "**Review: passed**", ""),
             reviewer("review-block", "", "Review: blocking, the test is missing", ""),
             reviewer("review-quiet", "", "Looked at the branch", ""),

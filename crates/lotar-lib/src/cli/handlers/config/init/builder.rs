@@ -87,8 +87,8 @@ pub fn build_global_config(base: Option<GlobalConfig>, workflow: WorkflowPreset,
     cfg
 }
 
-/// Merge an agent template's statuses (with their done, waiting and blocked
-/// roles), vocabularies, agent profiles and
+/// Merge an agent template's statuses (with their done, waiting, blocked,
+/// work, review and merging roles), vocabularies, agent profiles and
 /// worktree settings into a project config. Explicit `--states`/`--types`/
 /// `--priorities`/`--tags` flags still win.
 pub fn apply_agent_template_project(cfg: &mut ProjectConfig, template: ProjectConfig, o: &InitOverrides) {
@@ -104,6 +104,9 @@ pub fn apply_agent_template_project(cfg: &mut ProjectConfig, template: ProjectCo
         cfg.issue_done_states = template.issue_done_states;
         cfg.issue_waiting_states = template.issue_waiting_states;
         cfg.issue_blocked_states = template.issue_blocked_states;
+        cfg.issue_work_states = template.issue_work_states;
+        cfg.issue_review_states = template.issue_review_states;
+        cfg.issue_merging_states = template.issue_merging_states;
     }
     if o.types.is_none() && template.issue_types.is_some() {
         cfg.issue_types = template.issue_types;
@@ -125,6 +128,9 @@ pub fn apply_agent_template_global(cfg: &mut GlobalConfig, template: GlobalConfi
         cfg.issue_done_states = template.issue_done_states;
         cfg.issue_waiting_states = template.issue_waiting_states;
         cfg.issue_blocked_states = template.issue_blocked_states;
+        cfg.issue_work_states = template.issue_work_states;
+        cfg.issue_review_states = template.issue_review_states;
+        cfg.issue_merging_states = template.issue_merging_states;
     }
     if o.types.is_none() {
         cfg.issue_types = template.issue_types;

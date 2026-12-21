@@ -315,13 +315,14 @@ pub(in crate::services) fn take_merge_slot_back(job_id: &str) -> bool {
     true
 }
 
-/// A job of profile `merge`, or one without a profile on a ticket in
-/// `Merging`. Another profile's job stays its own kind on a Merging ticket:
-/// a merge's `job_failed` retry assigns `@fix` and leaves the status
-/// (DEV-886), and a review can run after the ticket moved on (DEV-566).
-pub fn is_merge_job_candidate(task: &crate::api_types::TaskDTO, agent_profile: Option<&str>) -> bool {
+/// A job of profile `merge`, or one without a profile on a ticket in one of
+/// its project's `issue.merging_states` (DEV-1495). Another profile's job
+/// stays its own kind on a merging ticket: a merge's `job_failed` retry
+/// assigns `@fix` and leaves the status (DEV-886), and a review can run
+/// after the ticket moved on (DEV-566).
+pub fn is_merge_job_candidate(tasks_dir: &std::path::Path, task: &crate::api_types::TaskDTO, agent_profile: Option<&str>) -> bool {
     match agent_profile.map(str::trim).filter(|profile| !profile.is_empty()) {
         Some(profile) => is_merge_profile(Some(profile)),
-        None => task.status.as_str().eq_ignore_ascii_case("Merging"),
+        None => super::worktree::ticket_config(tasks_dir, &task.id).is_some_and(|config| config.is_merging_state(task.status.as_str())),
     }
 }

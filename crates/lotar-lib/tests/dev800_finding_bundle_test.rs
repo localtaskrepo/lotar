@@ -7,7 +7,7 @@ use crate::common::{TestFixtures, cargo_bin_in};
 use lotar::services::agent_active_jobs::{self, ActiveJob};
 use serde_json::{Value, json};
 
-const CONFIG: &str = "default:\n  project: REPO\nissue:\n  states: [Todo, InProgress, Reviewing, Merging, Done, WontDo]\n  done_states: [Done, WontDo]\ncustom:\n  fields: [product]\n";
+const CONFIG: &str = "default:\n  project: REPO\nissue:\n  states: [Todo, InProgress, Reviewing, Merging, Done, WontDo]\n  done_states: [Done, WontDo]\n  work_states: [InProgress]\n  review_states: [Reviewing]\n  merging_states: [Merging]\ncustom:\n  fields: [product]\n";
 
 fn lotar(fixtures: &TestFixtures, args: &[&str]) -> std::process::Output {
     silent_in(fixtures.get_temp_path()).env("LOTAR_DEFAULT_REPORTER", "scanner").args(["--tasks-dir", fixtures.tasks_root.to_str().unwrap()]).output_of(args)

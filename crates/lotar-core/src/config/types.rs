@@ -349,6 +349,18 @@ pub struct ProjectConfig {
     /// empty list switches it off. Entries must be in the effective `issue_states`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_blocked_states: Option<ConfigurableField<TaskStatus>>,
+    /// Statuses of a ticket an agent fixes (DEV-1495): a finding bundle in
+    /// one takes new findings only through its running fix job.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_work_states: Option<ConfigurableField<TaskStatus>>,
+    /// Statuses of a ticket an agent merges (DEV-1495): a job without a
+    /// profile on such a ticket is a merge job. Same inheritance as
+    /// `issue_waiting_states`; unset turns the role off.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_merging_states: Option<ConfigurableField<TaskStatus>>,
+    /// Statuses of a ticket an agent reviews (DEV-1495): its job is a review.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_review_states: Option<ConfigurableField<TaskStatus>>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_types: Option<ConfigurableField<TaskType>>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -457,6 +469,9 @@ impl ProjectConfig {
             issue_done_states: None,
             issue_waiting_states: None,
             issue_blocked_states: None,
+            issue_work_states: None,
+            issue_merging_states: None,
+            issue_review_states: None,
             issue_types: None,
             issue_priorities: None,
             tags: None,
@@ -563,6 +578,18 @@ pub struct GlobalConfig {
     /// empty list switches it off. Entries must be in the effective `issue_states`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_blocked_states: Option<ConfigurableField<TaskStatus>>,
+    /// Statuses of a ticket an agent fixes (DEV-1495): a finding bundle in
+    /// one takes new findings only through its running fix job.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_work_states: Option<ConfigurableField<TaskStatus>>,
+    /// Statuses of a ticket an agent merges (DEV-1495): a job without a
+    /// profile on such a ticket is a merge job. Same inheritance as
+    /// `issue_waiting_states`; unset turns the role off.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_merging_states: Option<ConfigurableField<TaskStatus>>,
+    /// Statuses of a ticket an agent reviews (DEV-1495): its job is a review.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_review_states: Option<ConfigurableField<TaskStatus>>,
     #[serde(default = "default_issue_types")]
     pub issue_types: ConfigurableField<TaskType>,
     #[serde(default = "default_issue_priorities")]
@@ -725,6 +752,11 @@ pub struct ResolvedConfig {
     pub issue_waiting_states: Option<ConfigurableField<TaskStatus>>,
     /// Effective blocked statuses, resolved like the waiting ones (DEV-1482).
     pub issue_blocked_states: Option<ConfigurableField<TaskStatus>>,
+    /// Effective workflow status roles (DEV-1495), resolved like
+    /// `issue_waiting_states`; `None`: the role is off.
+    pub issue_work_states: Option<ConfigurableField<TaskStatus>>,
+    pub issue_merging_states: Option<ConfigurableField<TaskStatus>>,
+    pub issue_review_states: Option<ConfigurableField<TaskStatus>>,
     pub issue_types: ConfigurableField<TaskType>,
     pub issue_priorities: ConfigurableField<Priority>,
     pub tags: StringConfigField,
@@ -824,6 +856,21 @@ impl ResolvedConfig {
     /// than a person (`issue.blocked_states`, DEV-1482); empty when unset.
     pub fn blocked_states(&self) -> &[TaskStatus] {
         self.issue_blocked_states.as_ref().map_or(&[], |states| &states.values)
+    }
+
+    /// Whether `status` is in `issue.work_states`, case aside (DEV-1495).
+    pub fn is_work_state(&self, status: &str) -> bool {
+        states_contain(self.issue_work_states.as_ref(), status)
+    }
+
+    /// Whether `status` is in `issue.merging_states`, case aside (DEV-1495).
+    pub fn is_merging_state(&self, status: &str) -> bool {
+        states_contain(self.issue_merging_states.as_ref(), status)
+    }
+
+    /// Whether `status` is in `issue.review_states`, case aside (DEV-1495).
+    pub fn is_review_state(&self, status: &str) -> bool {
+        states_contain(self.issue_review_states.as_ref(), status)
     }
 
     /// The type of a custom field, by name ignoring case (DEV-373); fields
@@ -928,6 +975,11 @@ impl std::fmt::Display for ConfigError {
 impl std::error::Error for ConfigError {}
 
 // Default value functions
+/// Whether an optional status list holds `status`, case aside.
+fn states_contain(states: Option<&ConfigurableField<TaskStatus>>, status: &str) -> bool {
+    states.is_some_and(|states| states.values.iter().any(|state| state.eq_ignore_case(status)))
+}
+
 fn default_port() -> u16 {
     8080
 }
@@ -987,6 +1039,9 @@ impl Default for GlobalConfig {
             issue_done_states: None,
             issue_waiting_states: None,
             issue_blocked_states: None,
+            issue_work_states: None,
+            issue_merging_states: None,
+            issue_review_states: None,
             issue_types: default_issue_types(),
             issue_priorities: default_issue_priorities(),
             tags: default_tags(),
