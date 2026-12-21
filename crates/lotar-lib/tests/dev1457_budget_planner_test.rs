@@ -80,6 +80,33 @@ fn agent_plan_shows_the_waiting_tickets_and_start_tags_the_first() {
     assert_eq!(after["providers"][0]["tickets"][0]["id"], "TEST-1", "{after}");
 }
 
+/// DEV-1525: an eligible search that excludes a type the project doesn't
+/// have plans instead of failing the provider.
+#[test]
+fn an_excluded_type_the_project_lacks_still_plans() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    std::fs::write(
+        fixtures.tasks_root.join("config.yml"),
+        PLANNER.replace("eligible: \"tag:ready\"", "eligible: \"tag:ready -type:research,epic\"") + "issue:\n  types: [Feature, Bug]\n",
+    )
+    .unwrap();
+    let queue = root.join("queue");
+    std::fs::create_dir_all(&queue).unwrap();
+    let now = jiff::Timestamp::now();
+    let reset = now.checked_add(jiff::SignedDuration::from_hours(72)).unwrap();
+    std::fs::write(
+        queue.join("usage.json"),
+        format!(r#"{{"readings":[{{"provider":"claude","account":null,"window":"seven_day","status":"allowed","used_percent":40.0,"resets_at":"{reset}","read_at":"{now}","job_id":null}}]}}"#),
+    )
+    .unwrap();
+    lotar(root).stdout_ok(&["add", "Ready", "--tag", "ready"]);
+    let planned = plan(root, false);
+    let claude = &planned["providers"][0];
+    assert!(claude["why"].as_str().is_none_or(|why| !why.contains("eligible")), "{planned}");
+    assert_eq!(claude["waiting"], 1, "{planned}");
+}
+
 /// A bad entry fails the command with the key named, instead of turning the
 /// planner off unnoticed.
 #[test]

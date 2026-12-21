@@ -325,10 +325,7 @@ impl TaskQueryInput {
         }
 
         let project = self.project.as_deref().map(str::trim).filter(|p| !p.is_empty()).map(str::to_string);
-        let config = match project.as_deref() {
-            Some(prefix) => crate::config::resolution::config_for_project(tasks_root, Some(prefix)).unwrap_or_else(|_| base.clone()),
-            None => base.clone(),
-        };
+        let config = query_config(project.as_deref(), base, tasks_root);
 
         let mut filter = TaskListFilter {
             project,
@@ -446,6 +443,9 @@ impl TaskQueryInput {
         // the requested project's configuration, as the main query's do.
         let mut exclude = Vec::with_capacity(self.exclude.len());
         for (index, mut exclusion) in self.exclude.into_iter().enumerate() {
+            if !exclusion.keep_known_types(&config, tasks_root) {
+                continue;
+            }
             exclusion.deletion = DeletionFilter::All;
             exclusion.archived = filter.archived;
             match (exclusion.resolve(&config, tasks_root), refused.as_deref_mut()) {
@@ -469,6 +469,30 @@ impl TaskQueryInput {
         let parents = self.parent.iter().map(|raw| raw.trim().to_string()).filter(|raw| !raw.is_empty()).collect();
         let agent = self.agent.as_deref().map(|raw| task_query::parse_agent(raw, crate::hooks::get().work_states())).transpose()?.unwrap_or_default();
         Ok(TaskQuery { filter, field_filters, options, config, exclude, releases, parents, agent, waiting })
+    }
+}
+
+impl TaskQueryInput {
+    /// Drop the types of this exclusion that its project doesn't have: no
+    /// task there holds one, so a shared exclusion such as `-type:epic` works
+    /// in every project (DEV-1525). False when no named type is left: the
+    /// exclusion matches nothing and is left out.
+    fn keep_known_types(&mut self, base: &ResolvedConfig, tasks_root: &Path) -> bool {
+        if self.task_type.is_empty() {
+            return true;
+        }
+        let project = self.project.as_deref().map(str::trim).filter(|p| !p.is_empty());
+        let config = query_config(project, base, tasks_root);
+        self.task_type.retain(|raw| crate::types::TaskType::parse_with_config(raw, &config).is_ok());
+        !self.task_type.is_empty()
+    }
+}
+
+/// The configuration a query's values resolve against: its project's, else `base`.
+fn query_config(project: Option<&str>, base: &ResolvedConfig, tasks_root: &Path) -> ResolvedConfig {
+    match project {
+        Some(prefix) => crate::config::resolution::config_for_project(tasks_root, Some(prefix)).unwrap_or_else(|_| base.clone()),
+        None => base.clone(),
     }
 }
 

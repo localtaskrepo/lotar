@@ -200,3 +200,22 @@ fn search_flag_takes_the_query() {
     assert_eq!(list_ids(&ws, &["login", "--search", "-status:done"]).unwrap(), ids(&[1]));
     assert_eq!(list_ids(&ws, &["--search=-status:done", "--search", "tag:auth"]).unwrap(), ids(&[1]));
 }
+
+/// DEV-1525: an excluded type the project doesn't have holds no task, so it
+/// excludes nothing there instead of failing the list.
+#[test]
+fn an_excluded_type_the_project_lacks_excludes_nothing() {
+    let ws = workspace();
+    std::fs::write(
+        ws.tasks_dir.join("config.yml"),
+        "default:\n  project: CP\nissue:\n  priorities: [P0, P1, P2]\n  states: [Todo, In Progress, Done]\n  types: [Feature, Bug]\n  custom_fields: [area]\n",
+    )
+    .unwrap();
+    assert_eq!(list_ids(&ws, &["-type:epic"]).unwrap(), ids(&[3, 2, 1]));
+    assert_eq!(list_ids(&ws, &["status:todo -type:research,epic"]).unwrap(), ids(&[2]));
+    // A known type next to an unknown one still excludes.
+    assert_eq!(list_ids(&ws, &["-type:epic,feature"]).unwrap(), Vec::<String>::new());
+    // The positive filter still refuses a type the project lacks.
+    let err = list_ids(&ws, &["type:epic"]).unwrap_err();
+    assert!(err.contains("is not enabled"), "{err}");
+}

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-21T08:57:16.425685+00:00
-modified: 2026-12-21T09:17:47.562750+00:00
+modified: 2026-12-21T09:32:22.202593+00:00
 effort: 2.19pt
 comments:
 - date: 2026-12-21T09:14:25.439108+00:00
@@ -65,6 +65,33 @@ comments:
       reason: merge runs full suites
     next: Merge agent/DEV-1524
   job: job-20261221T091442.905Z-4
+- date: 2026-12-21T09:32:20.672648+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1524` is in `main`.
+
+    - Rebase onto `main` changed nothing (`69c7062b6209`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `69c7062b6209`: https://github.com/localtaskrepo/lotar/actions/runs/50768319823
+    - Fast-forwarded `main` to `69c7062b6209`
+    - Amended the pending `.tasks` changes into the merged commit: `5cba28b34a37`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[planner:claude-reading]`
+  report:
+    commits:
+    - hash: 5cba28b34
+      what: 'DEV-1524 Budget planner plans on a stale Claude reading: T3 Code jobs report no windows'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50768319823'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50768319823'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50768319823'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01de5e80bc3970ec8fbc61e573484f0ee6912e086ab37ad4c50a1fdf15cba120
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A268b6e21541afa58b88cd8fd39ff7266ba5115a62a0d103a2997e0d95f105804
@@ -76,6 +103,7 @@ description: |-
   Done: lotar reads Claude's windows from T3 Code's provider logs (~/.t3/userdata/logs/provider/events.*, as it reads Codex's session files), and the planner only plans on a reading of bounded age. Unblocks STD-1175 (retire standards' planner.ts).
 tags:
 - health
+- live-pending
 custom_fields:
   finding: planner:claude-reading
 history:
@@ -132,4 +160,10 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-21T09:32:22.202593+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
 fix_provider: claude

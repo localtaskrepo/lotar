@@ -63,7 +63,7 @@ REST and MCP also accept the whole query as one `query` parameter, written exact
 Rules, the same as in the web UI:
 
 - Values of one filter are ORed (`status:todo,done`, or `status:todo status:done`); different filters are ANDed. There is no OR across different filters.
-- A minus in front of any filter leaves out the tasks that match it: `-status:done` (not done), `-tag:wip,draft` (neither tag), `-has:tag` (no tags), `-mine:true`. In `lotar list` they work as plain arguments (`lotar list -status:done --page-size 50`). A minus on a word (`-oauth`) excludes search text; quote it with other words (`lotar list 'login -oauth'`) so it is not read as a flag. `q=`, `order=`, `sort_by=`, `deletion=` and `archived=` cannot be excluded.
+- A minus in front of any filter leaves out the tasks that match it: `-status:done` (not done), `-tag:wip,draft` (neither tag), `-has:tag` (no tags), `-mine:true`. An excluded type the project doesn't have holds no task, so `-type:epic` lists every task there instead of failing. In `lotar list` they work as plain arguments (`lotar list -status:done --page-size 50`). A minus on a word (`-oauth`) excludes search text; quote it with other words (`lotar list 'login -oauth'`) so it is not read as a flag. `q=`, `order=`, `sort_by=`, `deletion=` and `archived=` cannot be excluded.
 - `key:value` adds to a list filter; `key=value` replaces it. Quote values with spaces: `status:"In Progress"`.
 - Keys are case-insensitive. A word with a colon whose key is not in the table, such as `title:login`, stays search text.
 - A custom field whose name is also a key above must be quoted: `field:"due"=friday`.
