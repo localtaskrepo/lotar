@@ -856,9 +856,7 @@ pub(super) fn hand_back_waiting_job(job_id: &str, ticket_id: &str, message: &str
         let mut patch = crate::api_types::TaskUpdate { status: config.waiting_states().first().map(ToString::to_string), ..Default::default() };
         let reporter = task.reporter.clone().filter(|reporter| !reporter.trim().is_empty());
         let person = match reporter {
-            Some(reporter) if is_agent_identity(&reporter, config) => {
-                crate::utils::identity::resolve_current_user(Some(tasks_dir)).filter(|user| !is_agent_identity(user, config)).map(|user| (reporter, user))
-            }
+            Some(reporter) if is_agent_identity(&reporter, config) => waiting_ticket_person(tasks_dir, config).map(|user| (reporter, user)),
             _ => None,
         };
         patch.assignee = person.as_ref().map(|(_, user)| user.clone()).or_else(|| task.reporter.clone());
@@ -893,6 +891,26 @@ fn waiting_thread_question() -> crate::types::CommentQuestion {
         other: true,
         extra: Default::default(),
     }
+}
+
+/// Who answers a waiting thread on an agent-filed ticket: the person running
+/// lotar, else the project's default assignee, else the person at this machine
+/// (git, OS account). An agent's lotar runs as the agent
+/// (`LOTAR_DEFAULT_REPORTER=claude`), so the current user alone handed the
+/// ticket back to an agent (DEV-1526).
+fn waiting_ticket_person(tasks_dir: &std::path::Path, config: &ResolvedConfig) -> Option<String> {
+    let person = |name: &String| {
+        let name = name.trim();
+        !name.is_empty() && !name.eq_ignore_ascii_case("@me") && !is_agent_identity(name, config)
+    };
+    crate::utils::identity::resolve_current_user(Some(tasks_dir))
+        .filter(person)
+        .or_else(|| config.default_assignee.clone().filter(person))
+        .or_else(|| {
+            let ctx = crate::utils::identity::DetectContext { tasks_root: Some(tasks_dir), project: None };
+            crate::utils::identity_detectors::detect_local_person(&ctx).map(|found| found.user).filter(person)
+        })
+        .map(|name| name.trim().to_string())
 }
 
 /// An agent's name, not a person's: a runner (`claude`, `codex`), lotar's

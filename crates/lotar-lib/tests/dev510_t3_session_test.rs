@@ -230,6 +230,38 @@ fn assert_waiting_question(comment: &lotar::types::TaskComment) {
     assert_eq!(question.recommended.as_deref(), Some("thread"));
 }
 
+/// DEV-1526: standards runs lotar as `LOTAR_DEFAULT_REPORTER=claude`, so the person running lotar resolved to an agent
+/// and STD-988's waiting ticket went back to `claude`. The project's default assignee answers instead.
+#[test]
+fn a_waiting_thread_run_by_an_agent_goes_to_the_default_assignee() {
+    let harness = harness();
+    let config = harness.fixtures.tasks_root.join("config.yml");
+    let text = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(&config, text.replace("default:\n  project: TEST\n", "default:\n  project: TEST\n  assignee: person\n")).unwrap();
+    let update = lotar::api_types::TaskUpdate { reporter: Some("claude".into()), ..Default::default() };
+    TaskService::update(&mut harness.fixtures.create_storage(), "TEST-1", update).unwrap();
+    harness.show("running", "\"r1\"", 1, "Which one?");
+    harness.command().env("LOTAR_DEFAULT_REPORTER", "claude").env("USER", "someone").assert().failure();
+    let task = harness.task();
+    assert_eq!(task.status.as_str(), "HelpNeeded");
+    assert_eq!(task.assignee.as_deref(), Some("person"));
+}
+
+/// DEV-1526: without a default assignee, the person at the machine (the OS account) answers, never the agent.
+#[test]
+fn a_waiting_thread_run_by_an_agent_goes_to_the_person_at_the_machine() {
+    let harness = harness();
+    let update = lotar::api_types::TaskUpdate { reporter: Some("claude".into()), ..Default::default() };
+    TaskService::update(&mut harness.fixtures.create_storage(), "TEST-1", update).unwrap();
+    harness.show("running", "\"r1\"", 1, "Which one?");
+    harness.command().env("LOTAR_DEFAULT_REPORTER", "claude").env("USER", "person").assert().failure();
+    let task = harness.task();
+    assert_eq!(task.status.as_str(), "HelpNeeded");
+    assert_eq!(task.assignee.as_deref(), Some("person"));
+    let last = task.comments.last().expect("a comment");
+    assert!(last.text.starts_with("Its reporter claude is an agent, so the ticket comes to you"), "{}", last.text);
+}
+
 #[test]
 fn a_taken_over_t3_job_ends_with_the_threads_run_without_a_second_turn() {
     let (harness, job) = take_over(false, false, false);

@@ -318,6 +318,21 @@ pub fn detect_identity(ctx: &DetectContext) -> Option<IdentityDetection> {
     None
 }
 
+/// The person at this machine, from git or the OS account, skipping the
+/// configured reporter: an agent's process sets that to its own name with
+/// LOTAR_DEFAULT_REPORTER (DEV-1526).
+pub fn detect_local_person(ctx: &DetectContext) -> Option<IdentityDetection> {
+    let cfg = ctx.config();
+    let auto = cfg.as_ref().map(|c| c.auto_identity).unwrap_or(true);
+    if auto
+        && cfg.as_ref().map(|c| c.auto_identity_git).unwrap_or(true)
+        && let Some(found) = GitConfigDetector.detect(ctx)
+    {
+        return Some(found);
+    }
+    EnvUserDetector.detect(ctx)
+}
+
 /// Detect from common project manifests (package.json, Cargo.toml, .csproj)
 pub struct ProjectManifestDetector;
 
