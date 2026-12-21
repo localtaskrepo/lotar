@@ -5568,6 +5568,11 @@
             "type": ["array", "null"],
             "items": { "type": "string" },
             "description": "Statuses that mean a ticket waits for its assignee (DEV-1480), a subset of the effective issue_states; empty for none. Absent/null project values inherit; unset everywhere, nothing counts as waiting."
+          },
+          "issue_blocked_states": {
+            "type": ["array", "null"],
+            "items": { "type": "string" },
+            "description": "Statuses that mean a ticket waits for something other than a person, such as another ticket (DEV-1482), a subset of the effective issue_states; empty for none. Absent/null project values inherit; unset everywhere, none."
           }
         },
         "additionalProperties": true
@@ -11338,7 +11343,7 @@
           },
           "waiting": {
             "type": "boolean",
-            "description": "In a waiting status: a word of its name starts with block, help or wait (Blocked, HelpNeeded). Absent when false."
+            "description": "In a status its project's issue.waiting_states or issue.blocked_states lists. Absent when false."
           },
           "waiting_since": {
             "type": "integer",
@@ -12338,7 +12343,7 @@
           "generated_at": {"type": "string", "format": "date-time"},
           "running": {"type": "array", "description": "Jobs running now, oldest first.", "items": {"$ref": "#/components/schemas/StatusRunningJob"}},
           "queue": {"$ref": "#/components/schemas/StatusQueue"},
-          "waiting": {"type": "array", "description": "Tickets HelpNeeded or Blocked, longest waiting first.", "items": {"$ref": "#/components/schemas/StatusWaitingTicket"}},
+          "waiting": {"type": "array", "description": "Tickets in a status their project's issue.waiting_states or issue.blocked_states lists, longest waiting first.", "items": {"$ref": "#/components/schemas/StatusWaitingTicket"}},
           "waiting_count": {"type": "object", "description": "Tickets in a status their project's issue.waiting_states lists, by assignee, unassigned under the empty string; assignees with none are left out, and it is empty when no list is set (DEV-1480).", "additionalProperties": {"type": "integer", "minimum": 1}},
           "jobs_24h": {"$ref": "#/components/schemas/StatusJobActivity"},
           "hosts": {"type": "array", "items": {"$ref": "#/components/schemas/StatusAgentHost"}},
@@ -12520,7 +12525,7 @@
         "properties": {
           "ticket_id": {"type": "string"},
           "title": {"type": "string"},
-          "status": {"type": "string", "enum": ["HelpNeeded", "Blocked"]},
+          "status": {"type": "string", "description": "The configured waiting or blocked status it is in."},
           "assignee": {"type": ["string", "null"], "description": "Who it waits on."},
           "since": {"type": "string", "format": "date-time", "description": "When it got that status: the date of its question."},
           "ticket_url": {"type": "string", "format": "uri"}

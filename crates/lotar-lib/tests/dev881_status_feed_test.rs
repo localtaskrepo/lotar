@@ -24,7 +24,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     let queue_dir = root.join("queue");
     std::fs::write(
         fixtures.tasks_root.join("config.yml"),
-        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Blocked, Done]\n  waiting_states: [HelpNeeded]\nui:\n  name: Scenario\nagent:\n  memory_gate:\n    enabled: true\nagents:\n  quick:\n    runner: command\n    command: 'true'\n",
+        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Blocked, Done]\n  waiting_states: [HelpNeeded]\n  blocked_states: [Blocked]\nui:\n  name: Scenario\nagent:\n  memory_gate:\n    enabled: true\nagents:\n  quick:\n    runner: command\n    command: 'true'\n",
     )
     .unwrap();
     let cmd = || {

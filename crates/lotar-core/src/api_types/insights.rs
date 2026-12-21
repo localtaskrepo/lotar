@@ -96,7 +96,7 @@ pub struct InsightsOpenTask {
     /// into an active status, or its creation when created in one. None for work not in progress.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub started_at: Option<i64>,
-    /// In a waiting status (a word of its name starts with block, help or wait: Blocked, HelpNeeded); neither in
+    /// In a status its project's `issue.waiting_states` or `issue.blocked_states` lists (DEV-1482); neither in
     /// progress nor waiting to start (DEV-1466).
     #[serde(skip_serializing_if = "std::ops::Not::not", default)]
     pub waiting: bool,

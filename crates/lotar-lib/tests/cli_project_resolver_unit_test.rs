@@ -15,6 +15,7 @@ fn make_resolver() -> ProjectResolver {
         issue_states: ConfigurableField { values: vec![TaskStatus::from("Todo"), TaskStatus::from("Done")] },
         issue_done_states: None,
         issue_waiting_states: None,
+        issue_blocked_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Low"), Priority::from("High")] },
         tags: StringConfigField::new_wildcard(),

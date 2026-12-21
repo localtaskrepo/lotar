@@ -275,7 +275,8 @@ fn list_on(cli: &T3Cli, project: &Path) -> Option<Vec<serde_json::Value>> {
 
 /// The ticket's running threads, newest job's first: the first is taken over
 /// when no job runs or waits for the ticket and no thread of it waits for an
-/// answer, or left to the job queued for it; the others are stopped. On a Blocked ticket all are stopped; on one
+/// answer, or left to the job queued for it; the others are stopped. On a ticket in
+/// one of its project's `issue.blocked_states` (DEV-1482) all are stopped; on one
 /// assigned to a person only an answered thread is taken over. Under
 /// the ticket's lock, so one process handles them, once per run.
 fn on_ticket(tasks_dir: &Path, ticket_id: &str, threads: Vec<Resumed>) {
@@ -293,11 +294,12 @@ fn on_ticket(tasks_dir: &Path, ticket_id: &str, threads: Vec<Resumed>) {
     if threads.is_empty() || ticket_done_state(tasks_dir, ticket_id) == Some(true) {
         return;
     }
-    // A Blocked ticket waits for another one: none of its threads runs.
-    if super::ticket_state(tasks_dir, ticket_id).is_some_and(|(status, _)| status.eq_ignore_ascii_case("blocked")) {
+    // A blocked ticket waits for something other than a person, such as
+    // another ticket: none of its threads runs.
+    if let Some(status) = blocked_status(tasks_dir, ticket_id) {
         for resumed in threads {
             if crate::services::agent_active_jobs::first_look_at_run(tasks_dir, &resumed.thread, &resumed.run) {
-                stop(tasks_dir, ticket_id, &resumed, &format!("while {ticket_id} is Blocked"));
+                stop(tasks_dir, ticket_id, &resumed, &format!("while {ticket_id} is {status}"));
             }
         }
         return;
@@ -387,6 +389,12 @@ fn assigned_to_person(tasks_dir: &Path, ticket_id: &str) -> bool {
         .is_some_and(|assignee| !assignee.trim().is_empty() && !assignee.starts_with('@'))
 }
 
+/// The ticket's status when its project's `issue.blocked_states` lists it.
+fn blocked_status(tasks_dir: &Path, ticket_id: &str) -> Option<String> {
+    let (status, _) = super::ticket_state(tasks_dir, ticket_id)?;
+    super::ticket_config(tasks_dir, ticket_id)?.blocked_states().iter().any(|state| state.eq_ignore_case(&status)).then_some(status)
+}
+
 /// Whether the ticket's newest job, of any runner, was cancelled.
 fn newest_job_cancelled(tasks_dir: &Path, ticket_id: &str) -> bool {
     saved_job_summaries(tasks_dir)
@@ -400,11 +408,11 @@ fn newest_job_cancelled(tasks_dir: &Path, ticket_id: &str) -> bool {
 /// Stop a thread T3 Code runs again `why` ("beside the job …"), and comment
 /// what lotar did: a ticket runs one thread at a time (DEV-836).
 fn stop(tasks_dir: &Path, ticket_id: &str, resumed: &Resumed, why: &str) {
-    let reason = format!("lotar runs one thread of {ticket_id} at a time, none while it is Blocked");
+    let reason = format!("lotar runs one thread of {ticket_id} at a time, none while it is blocked");
     let stopped = resumed.cli(tasks_dir).ok_or_else(|| "harnessmux has no t3 agent to reach T3 Code with".to_string());
     let text = match stopped.and_then(|cli| super::thread_api::stop_thread(&cli, &resumed.thread, &reason)) {
         Ok(()) => format!(
-            "T3 Code ran the thread {} of the job {} again, {why}. lotar stopped it: a ticket runs one thread at a time, none while it is Blocked.",
+            "T3 Code ran the thread {} of the job {} again, {why}. lotar stopped it: a ticket runs one thread at a time, none while it is blocked.",
             resumed.shown(),
             resumed.job_id
         ),

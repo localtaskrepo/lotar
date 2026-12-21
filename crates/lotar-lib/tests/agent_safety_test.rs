@@ -608,6 +608,8 @@ mod git_required {
         let path = fixture.tasks_root.join("config.yml");
         let mut config: serde_yaml_ng::Value = serde_yaml_ng::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         config["issue"]["states"] = serde_yaml_ng::from_str("[Todo, HelpNeeded, Blocked, Done]").unwrap();
+        config["issue"]["waiting_states"] = serde_yaml_ng::from_str("[HelpNeeded]").unwrap();
+        config["issue"]["blocked_states"] = serde_yaml_ng::from_str("[Blocked]").unwrap();
         fs::write(&path, serde_yaml_ng::to_string(&config).unwrap()).unwrap();
         fs::write(root.join(".gitignore"), "target/\n").unwrap();
         git(root, &["add", "."]);

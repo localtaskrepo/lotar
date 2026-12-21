@@ -1036,7 +1036,7 @@ pub struct StatusFeed {
     /// The jobs running now, oldest first.
     pub running: Vec<StatusRunningJob>,
     pub queue: StatusQueue,
-    /// Tickets HelpNeeded or Blocked, longest waiting first.
+    /// Tickets in a status their project's `issue.waiting_states` or `issue.blocked_states` lists (DEV-1482), longest waiting first.
     pub waiting: Vec<StatusWaitingTicket>,
     /// Tickets in a status their project's `issue.waiting_states` lists, by assignee, unassigned under
     /// `""`; assignees with none are left out, and it is empty when no list is set (DEV-1480).
@@ -1245,7 +1245,7 @@ pub struct StatusQueueEntry {
 pub struct StatusWaitingTicket {
     pub ticket_id: String,
     pub title: String,
-    /// `HelpNeeded` or `Blocked`.
+    /// The configured waiting or blocked status it is in.
     pub status: String,
     /// Who it waits on.
     #[serde(skip_serializing_if = "Option::is_none", default)]

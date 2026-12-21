@@ -24,6 +24,10 @@ issue:
   done_states:
   - Done
   - WontDo
+  waiting_states:
+  - HelpNeeded
+  blocked_states:
+  - Blocked
   types:
   - Feature
   - Bug

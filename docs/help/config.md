@@ -353,6 +353,20 @@ lotar config set issue.waiting_states '' --project=ENG
 
 The last command clears the project override, so the project inherits the global list again.
 
+`issue.blocked_states` names the statuses that mean a ticket waits for something other than a person: another ticket or a date. It follows the same rules (values from `issue.states`, project list replaces the global one, `[]` turns it off, unset means none). The two lists decide:
+
+- Waiting for you (`waiting_count`, the web UI button): `issue.waiting_states` only.
+- The status feed's `waiting` list, the insights' waiting time and the agent worktree's [`waiting_run`](./agent.md#build-output-while-a-ticket-waits): both lists.
+- An agent job's T3 Code thread stays active while its ticket is in a waiting state; a thread that waits for an answer hands the ticket back in the first waiting state.
+- A job held back for open prerequisites ([automation](./automation.md)) sets the first blocked state.
+
+```yaml
+issue:
+  states: [Todo, InProgress, HelpNeeded, Blocked, Done]
+  waiting_states: [HelpNeeded]
+  blocked_states: [Blocked]
+```
+
 ## Configuration Keys
 
 > Legacy note: `issue.categories` is no longer read, and a canonical rewrite drops it. Model the same information with `custom_fields` (the older `custom.fields` alias remains accepted).
@@ -362,6 +376,7 @@ The last command clears the project override, so the project inherits the global
 - `issue.states` - Available task statuses
 - `issue.done_states` - Explicit finished task statuses; a nonempty subset of the effective `issue.states`. Omit or clear the override to inherit.
 - `issue.waiting_states` - Statuses that wait for the assignee; a subset of the effective `issue.states`, `[]` for none. Omit or clear the override to inherit. See [Waiting States](#waiting-states).
+- `issue.blocked_states` - Statuses that wait for something other than a person (another ticket, a date); same rules as `issue.waiting_states`. See [Waiting States](#waiting-states).
 - `issue.types` - Available task types  
 - `issue.priorities` - Available priorities, lowest to highest (sorting by priority and the board use this order)
 - `issue.tags` - Available tags, optionally with properties such as a colour ([Tag colours](#tag-colours))
@@ -420,6 +435,7 @@ Automation (defaults inherited from global):
 - `issue.states` - Default task statuses for all projects
 - `issue.done_states` - Optional default finished task statuses. When unset throughout the precedence chain, use automatic inference for each resolved project workflow.
 - `issue.waiting_states` - Optional default statuses that wait for the assignee. Unset, nothing counts as waiting.
+- `issue.blocked_states` - Optional default statuses that wait for something other than a person. Unset, none.
 - `issue.types` - Default task types for all projects
 - `issue.priorities` - Default priorities for all projects
 - `issue.tags` - Default tags for all projects

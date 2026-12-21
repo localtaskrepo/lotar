@@ -768,7 +768,7 @@ export interface InsightsOpenTask {
     tags?: string[]
     /** Work in progress only (now in an active status): its first move into an active status, or its creation. */
     started_at?: number
-    /** In a waiting status (Blocked, HelpNeeded: a word starting with block, help or wait); absent when false. */
+    /** In a status its project's `issue.waiting_states` or `issue.blocked_states` lists; absent when false. */
     waiting?: boolean
     /** Waiting work only: its last move into a waiting status from one that isn't, or its creation. */
     waiting_since?: number
@@ -1679,6 +1679,8 @@ export interface ResolvedConfigDTO {
     issue_done_states?: string[] | null
     /** Statuses that wait for the assignee (DEV-1480); null/absent when unset. */
     issue_waiting_states?: string[] | null
+    /** Statuses that wait for something other than a person (DEV-1482); null/absent when unset. */
+    issue_blocked_states?: string[] | null
     /** Server-resolved terminal statuses; always present. */
     effective_done_states: string[]
     /** Whether the effective list came from an explicit setting or inference. */
@@ -1775,6 +1777,8 @@ export interface GlobalConfigRaw {
     issue_done_states?: string[] | null
     /** Statuses that wait for the assignee (DEV-1480); null/absent = none. */
     issue_waiting_states?: string[] | null
+    /** Statuses that wait for something other than a person (DEV-1482); null/absent = none. */
+    issue_blocked_states?: string[] | null
     tags: string[]
     default_assignee?: string | null
     default_reporter?: string | null
@@ -1834,6 +1838,8 @@ export interface ProjectConfigRaw {
     issue_done_states?: string[] | null
     /** Waiting statuses; null/absent = inherit the global setting. */
     issue_waiting_states?: string[] | null
+    /** Blocked statuses; null/absent = inherit the global setting. */
+    issue_blocked_states?: string[] | null
     tags?: string[]
     default_assignee?: string | null
     default_reporter?: string | null
@@ -2505,7 +2511,8 @@ export interface StatusQueueEntry {
 export interface StatusWaitingTicket {
     ticket_id: string
     title: string
-    status: 'HelpNeeded' | 'Blocked'
+    /** The configured waiting or blocked status it is in. */
+    status: string
     assignee?: string | null
     since: string
     ticket_url: string

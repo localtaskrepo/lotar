@@ -1,18 +1,95 @@
 title: 'FilterBar syntax help: mention has:waiting'
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: antigravity
+assignee: '@merge'
 created: 2026-12-21T03:01:52.343166+00:00
-modified: 2026-12-21T03:02:08.555956+00:00
+modified: 2026-12-21T04:00:38.188254+00:00
 relationships:
   depends_on:
   - DEV-1488
   related:
   - DEV-1488
-description: 'Found in DEV-1488 review: `view/components/FilterBar.vue:607` (`helpDescriptions.has`) still lists `attachment, image, link, tag, question (unanswered) or sprint (in any sprint)` without `waiting` (a status the task''s own project lists in `issue.waiting_states`). Update the help popover string to include `waiting`.'
+comments:
+- date: 2026-12-21T03:56:52.957842+00:00
+  author: claude
+  text: |-
+    The `has:` row in the filter help now lists `waiting` (commit `d9d55678f`).
+
+    - `view/components/FilterBar.vue:607`: adds "or waiting (a status its project lists in issue.waiting_states)"; the other kinds read as before
+    - `view/__tests__/FilterBar.spec.ts`: help test asserts the new wording; it failed on the old text and passes now
+    - Overlap with main: none (`git log HEAD..main` on both files is empty, `git merge-tree` clean); no running thread touches FilterBar
+    - Screenshots of the help popover (seed data, `lotar serve` + Vite), before and after, light and dark, 1920/1440/390: the 12 `filter-help-<before|after>-<light|dark>-<width>.webp` attachments on this ticket
+    - Added a "## Done when" to the description
+  report:
+    commits:
+    - hash: d9d55678f
+      what: 'has: help row lists waiting, with a FilterBar spec assertion'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: vitest FilterBar.spec.ts
+      result: passed
+      reason: 75/75; the new assertion failed on the old text
+    - command: npm run test:changed
+      result: passed
+    - command: npx prettier --check (changed files)
+      result: passed
+    next: Review, then merge
+  job: job-20261221T035059.115Z-493
+- date: 2026-12-21T03:57:06.983091+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261221T035704.187Z-494
+- date: 2026-12-21T04:00:16.787072+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `d9d55678f` on `agent/DEV-1519` against `main` (`c31f445db`), `DEV-1519` "Done when", and `DEV-1488`: `view/components/FilterBar.vue:607` updates `helpDescriptions.has` to include `or waiting (a status its project lists in issue.waiting_states)` while preserving the other `has:` kinds and leaving all other help rows untouched.
+    - `view/__tests__/FilterBar.spec.ts:811` asserts the new wording; no stray files or unrelated changes.
+    - Reruns after `node ~/Development/standards/scripts/worktree.ts create`: `npm run lint`, `npx vitest run --config view/vitest.config.ts view/__tests__/FilterBar.spec.ts` (75/75), `npm run test:changed`, and Prettier check on both files all passed.
+    - UI check: inspected all 12 attached before/after screenshots (`light`/`dark`, `1920`/`1440`/`390`) and started the app from this worktree (`target/debug/lotar serve` + `target/web`) to capture and inspect fresh after screenshots across both themes and all three widths (`scrollWidth=390` at 390 px, text wraps cleanly, no visual issues).
+    - Findings: none.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/FilterBar.spec.ts
+      result: passed
+      reason: 75/75
+    - command: npm run test:changed
+      result: passed
+    - command: npx prettier --check view/components/FilterBar.vue view/__tests__/FilterBar.spec.ts
+      result: passed
+    next: Merge
+  job: job-20261221T035708.342Z-495
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8102e2adba3acd98322d2077a3bf8595fb4ff69ed2763788d4a7b9bd683fee2c
+- attachment: filter-help-after-dark-1440.451c2584c3cf484ae27292b86cfb4f22.webp
+- attachment: filter-help-after-dark-1920.5a0ce0933f8486d1529b48ff5e9d2da0.webp
+- attachment: filter-help-after-dark-390.fef50a691b491cbee794f579a271abd2.webp
+- attachment: filter-help-after-light-1440.da806c58c508b4863ec73357d644d731.webp
+- attachment: filter-help-after-light-1920.7349275166a91d57d20b0e8d5d43a8b7.webp
+- attachment: filter-help-after-light-390.dbe8f652e3392c1a0cecc85a715abc03.webp
+- attachment: filter-help-before-dark-1440.a5a44e3949f3c9108f2b1baf9c2d8e40.webp
+- attachment: filter-help-before-dark-1920.5f829acadd8687a099a788a55b919656.webp
+- attachment: filter-help-before-dark-390.c4d88833bb9cea91b5ef65005f751d99.webp
+- attachment: filter-help-before-light-1440.6d67874616ff3b70ba1dc18063013deb.webp
+- attachment: filter-help-before-light-1920.fa4c69319e2b19c4b100d67269d219a5.webp
+- attachment: filter-help-before-light-390.2fdfb6bb12886d8c9eb996cab2df438c.webp
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24f81d0aac391e03aa1249ee146bd68e1a32be7e4479ec8fdc65b5a393dc2012
+description: |-
+  Found in DEV-1488 review: `view/components/FilterBar.vue:607` (`helpDescriptions.has`) still lists `attachment, image, link, tag, question (unanswered) or sprint (in any sprint)` without `waiting` (a status the task's own project lists in `issue.waiting_states`). Update the help popover string to include `waiting`.
+
+  ## Done when
+  - [ ] The FilterBar syntax help row for `has:` lists `waiting` and says what it means: the task's status is one its own project lists in `issue.waiting_states`.
+  - [ ] The other `has:` kinds and their wording stay as they were; no other help row changes.
+  - [ ] Lint and the FilterBar unit specs pass.
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-21T03:01:53.193852+00:00
   actor: antigravity
@@ -24,3 +101,129 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1488"]}'
+- at: 2026-12-21T03:50:58.840868+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-21T03:50:58.953719+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-21T03:51:07.178429+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-21T03:51:08.400220+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8102e2adba3acd98322d2077a3bf8595fb4ff69ed2763788d4a7b9bd683fee2c
+- at: 2026-12-21T03:51:21.090518+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -0 lines
+- at: 2026-12-21T03:56:43.603783+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-dark-1440.451c2584c3cf484ae27292b86cfb4f22.webp
+- at: 2026-12-21T03:56:43.708784+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-dark-1920.5a0ce0933f8486d1529b48ff5e9d2da0.webp
+- at: 2026-12-21T03:56:43.813104+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-dark-390.fef50a691b491cbee794f579a271abd2.webp
+- at: 2026-12-21T03:56:43.918145+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-light-1440.da806c58c508b4863ec73357d644d731.webp
+- at: 2026-12-21T03:56:44.019148+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-light-1920.7349275166a91d57d20b0e8d5d43a8b7.webp
+- at: 2026-12-21T03:56:44.115826+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-light-390.dbe8f652e3392c1a0cecc85a715abc03.webp
+- at: 2026-12-21T03:56:44.224118+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-before-dark-1440.a5a44e3949f3c9108f2b1baf9c2d8e40.webp
+- at: 2026-12-21T03:56:44.333656+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-before-dark-1920.5f829acadd8687a099a788a55b919656.webp
+- at: 2026-12-21T03:56:44.444925+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-before-dark-390.c4d88833bb9cea91b5ef65005f751d99.webp
+- at: 2026-12-21T03:56:44.579624+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-before-light-1440.6d67874616ff3b70ba1dc18063013deb.webp
+- at: 2026-12-21T03:56:44.732456+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-before-light-1920.fa4c69319e2b19c4b100d67269d219a5.webp
+- at: 2026-12-21T03:56:44.861133+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-before-light-390.2fdfb6bb12886d8c9eb996cab2df438c.webp
+- at: 2026-12-21T03:57:03.977770+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-21T03:57:08.140767+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-21T03:57:13.750960+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24f81d0aac391e03aa1249ee146bd68e1a32be7e4479ec8fdc65b5a393dc2012
+- at: 2026-12-21T04:00:16.967616+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-21T04:00:38.188254+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

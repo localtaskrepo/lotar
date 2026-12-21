@@ -247,6 +247,13 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
         .resolved()
         .set(&Setter::new(waiting_states).global(|g| &mut g.issue_waiting_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_waiting_states)))
         .check(Parse),
+    field("issue_blocked_states")
+        .both()
+        .aliases(&["issue.blocked_states"])
+        .source("issue.blocked_states")
+        .resolved()
+        .set(&Setter::new(blocked_states).global(|g| &mut g.issue_blocked_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_blocked_states)))
+        .check(Parse),
     field("issue_types")
         .both()
         .aliases(&["issue.types"])
@@ -563,6 +570,7 @@ mod tests {
         "issue_states",
         "issue_done_states",
         "issue_waiting_states",
+        "issue_blocked_states",
         "issue_types",
         "issue_priorities",
         "auto_set_reporter",
@@ -619,6 +627,7 @@ mod tests {
         "issue_states",
         "issue_done_states",
         "issue_waiting_states",
+        "issue_blocked_states",
         "issue_types",
         "issue_priorities",
         "tags",
@@ -674,6 +683,7 @@ mod tests {
         ("issue.states", "issue_states"),
         ("issue.done_states", "issue_done_states"),
         ("issue.waiting_states", "issue_waiting_states"),
+        ("issue.blocked_states", "issue_blocked_states"),
         ("issue.types", "issue_types"),
         ("issue.priorities", "issue_priorities"),
         ("custom.fields", "custom_fields"),
@@ -729,6 +739,7 @@ mod tests {
         ("issue.states", "issue_states", "issue_states"),
         ("issue.done_states", "issue_done_states", "issue_done_states"),
         ("issue.waiting_states", "issue_waiting_states", "issue_waiting_states"),
+        ("issue.blocked_states", "issue_blocked_states", "issue_blocked_states"),
         ("issue.types", "issue_types", "issue_types"),
         ("issue.priorities", "issue_priorities", "issue_priorities"),
         ("issue.tags", "issue_tags", "tags"),
@@ -820,6 +831,7 @@ mod tests {
                 "issue_states",
                 "issue_done_states",
                 "issue_waiting_states",
+                "issue_blocked_states",
                 "issue_types",
                 "issue_priorities",
                 "tags",

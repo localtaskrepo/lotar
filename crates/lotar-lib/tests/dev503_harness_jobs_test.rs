@@ -1600,7 +1600,7 @@ fn t3_harness_and(profiles: &[(&str, &str, &str)], more_agents: &str) -> (TestFi
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
         &format!(
-            "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Done]\nagent:\n  worktree:\n    enabled: true\n    dir: '{}'\nagents:\n{agents}",
+            "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Done]\n  waiting_states: [HelpNeeded]\nagent:\n  worktree:\n    enabled: true\n    dir: '{}'\nagents:\n{agents}",
             root.join("worktrees").display()
         ),
     );

@@ -16,7 +16,7 @@ pub mod run_inputs {
 pub use super::saved::{job_log_dirs, saved_events, saved_job, saved_job_summaries, workspace_root_of};
 pub use super::session::{MILESTONE, SessionLaunch};
 pub use super::transcript::recorded_thread;
-pub use super::worktree::{agent_worktrees, build_worktree_branch, resolve_repo_root, sanitize_worktree_token, ticket_done_state};
+pub use super::worktree::{agent_worktrees, build_worktree_branch, resolve_repo_root, sanitize_worktree_token, ticket_config, ticket_done_state};
 pub use super::{
     AgentJobService, Launch, ModelSelection, RunnerBackend, ThreadHold,
     dispatch::is_merge_job_candidate,

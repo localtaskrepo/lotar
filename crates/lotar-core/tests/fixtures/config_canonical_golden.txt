@@ -46,6 +46,8 @@ issue:
   - Done1
   waiting_states:
   - Waiting1
+  blocked_states:
+  - Blocked1
   types:
   - Feature-1
   - Bug-1
@@ -169,6 +171,8 @@ issue:
   - Done2
   waiting_states:
   - Waiting2
+  blocked_states:
+  - Blocked2
   types:
   - Feature-2
   - Bug-2
@@ -319,6 +323,8 @@ issue:
   - Done3
   waiting_states:
   - Waiting3
+  blocked_states:
+  - Blocked3
   types:
   - Feature-3
   - Bug-3
@@ -438,6 +444,7 @@ default.reporter: default
 default.status: default
 default.strict-members: default
 default.tags: default
+issue.blocked_states: default
 issue.done_states: default
 issue.priorities: default
 issue.states: default
@@ -489,6 +496,7 @@ default.reporter: global
 default.status: global
 default.strict-members: global
 default.tags: global
+issue.blocked_states: global
 issue.done_states: global
 issue.priorities: global
 issue.states: global
@@ -540,6 +548,7 @@ default.reporter: global
 default.status: global
 default.strict-members: global
 default.tags: global
+issue.blocked_states: global
 issue.done_states: global
 issue.priorities: global
 issue.states: global
@@ -591,6 +600,7 @@ default.reporter: default
 default.status: default
 default.strict-members: default
 default.tags: default
+issue.blocked_states: default
 issue.done_states: default
 issue.priorities: default
 issue.states: default
@@ -616,23 +626,23 @@ sync.write_reports: default
 ui.custom-fields-from: default
 
 ## global labels: home sets half the keys over global
-attachments.dir: default
-attachments.max_upload_mb: home
-auto.assign-on-status: global
-auto.branch-infer-priority: home
-auto.branch-infer-status: global
-auto.branch-infer-type: home
-auto.codeowners-assign: home
-auto.identity: global
-auto.identity-git: home
-auto.link-mentions: home
+attachments.dir: home
+attachments.max_upload_mb: default
+auto.assign-on-status: home
+auto.branch-infer-priority: global
+auto.branch-infer-status: home
+auto.branch-infer-type: global
+auto.codeowners-assign: global
+auto.identity: home
+auto.identity-git: global
+auto.link-mentions: global
 auto.populate-members: global
-auto.reciprocal-relationships: global
-auto.set-reporter: home
-auto.tags-from-path: global
-branch.priority-aliases: home
-branch.status-aliases: default
-branch.type-aliases: home
+auto.reciprocal-relationships: home
+auto.set-reporter: global
+auto.tags-from-path: home
+branch.priority-aliases: default
+branch.status-aliases: home
+branch.type-aliases: default
 custom.field-properties: default
 custom.fields: home
 default.assignee: home
@@ -642,28 +652,29 @@ default.reporter: default
 default.status: default
 default.strict-members: home
 default.tags: home
+issue.blocked_states: home
 issue.done_states: home
-issue.priorities: default
+issue.priorities: home
 issue.states: default
 issue.tag-properties: default
 issue.tags: home
-issue.types: home
+issue.types: default
 issue.waiting_states: default
 members: default
 review.reviewers: default
-scan.enable-mentions: home
-scan.enable-ticket-words: global
-scan.signal-words: default
-scan.strip-attributes: global
-scan.ticket-patterns: home
+scan.enable-mentions: global
+scan.enable-ticket-words: home
+scan.signal-words: home
+scan.strip-attributes: home
+scan.ticket-patterns: default
 server.port: home
-sprints.defaults.capacity_hours: home
-sprints.defaults.capacity_points: default
-sprints.defaults.length: default
-sprints.defaults.overdue_after: home
-sprints.notifications.enabled: global
-sync.reports_dir: default
-sync.write_reports: home
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: home
+sprints.defaults.length: home
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: home
+sync.reports_dir: home
+sync.write_reports: global
 ui.custom-fields-from: home
 
 ## global labels: served folder, global sets half the keys
@@ -693,6 +704,7 @@ default.reporter: global
 default.status: global
 default.strict-members: global
 default.tags: global
+issue.blocked_states: global
 issue.done_states: global
 issue.priorities: global
 issue.states: global
@@ -744,6 +756,7 @@ default.reporter: instance
 default.status: instance
 default.strict-members: instance
 default.tags: instance
+issue.blocked_states: instance
 issue.done_states: instance
 issue.priorities: instance
 issue.states: instance
@@ -795,6 +808,7 @@ default.reporter: env
 default.status: env
 default.strict-members: env
 default.tags: env
+issue.blocked_states: env
 issue.done_states: env
 issue.priorities: env
 issue.states: env
@@ -846,6 +860,7 @@ default.reporter: global
 default.status: global
 default.strict-members: global
 default.tags: global
+issue.blocked_states: global
 issue.done_states: global
 issue.priorities: global
 issue.states: global
@@ -897,6 +912,7 @@ default.reporter: global
 default.status: global
 default.strict-members: global
 default.tags: global
+issue.blocked_states: global
 issue.done_states: global
 issue.priorities: global
 issue.states: global
@@ -948,6 +964,7 @@ default.reporter: project
 default.status: project
 default.strict-members: project
 default.tags: project
+issue.blocked_states: project
 issue.done_states: project
 issue.priorities: project
 issue.states: project
@@ -999,6 +1016,7 @@ default.reporter: project
 default.status: project
 default.strict-members: project
 default.tags: project
+issue.blocked_states: project
 issue.done_states: project
 issue.priorities: project
 issue.states: project
@@ -1050,6 +1068,7 @@ default.reporter: global
 default.status: global
 default.strict-members: global
 default.tags: global
+issue.blocked_states: global
 issue.done_states: global
 issue.priorities: global
 issue.states: global
@@ -1101,6 +1120,7 @@ default.reporter: env
 default.status: env
 default.strict-members: env
 default.tags: env
+issue.blocked_states: env
 issue.done_states: env
 issue.priorities: env
 issue.states: env

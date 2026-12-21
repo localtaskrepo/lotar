@@ -29,8 +29,10 @@ fn agents() -> HashSet<String> {
 }
 
 /// Projects whose first configured status is Todo.
-fn todo_first(projects: &[&str]) -> HashMap<String, String> {
-    projects.iter().map(|project| (project.to_string(), "Todo".to_string())).collect()
+/// Each project starts at Todo and waits in Blocked and HelpNeeded.
+fn todo_first(projects: &[&str]) -> HashMap<String, ProjectStatuses> {
+    let statuses = ProjectStatuses { initial: Some("Todo".to_string()), waiting: vec!["Blocked".to_string(), "HelpNeeded".to_string()] };
+    projects.iter().map(|project| (project.to_string(), statuses.clone())).collect()
 }
 
 #[test]
@@ -71,7 +73,7 @@ fn timeline_finds_start_done_and_reopening() {
         ])}),
         true,
     );
-    let timeline = build_timeline(&dto, &[]);
+    let timeline = build_timeline(&dto, &[], &HashSet::new());
     assert_eq!(timeline.started_at, Some(ms("2026-01-02T00:00:00Z")));
     assert_eq!(timeline.done_at, Some(ms("2026-01-06T00:00:00Z")), "the final done stretch");
     assert_eq!(timeline.reopened_at, vec![ms("2026-01-04T00:00:00Z")]);
@@ -82,11 +84,11 @@ fn timeline_finds_start_done_and_reopening() {
 #[test]
 fn created_into_an_active_status_starts_at_creation() {
     let dto = task(&json!({"status": "InProgress"}), false);
-    let timeline = build_timeline(&dto, &["todo".to_string()]);
+    let timeline = build_timeline(&dto, &["todo".to_string()], &HashSet::new());
     assert_eq!(timeline.started_at, Some(ms("2026-01-01T00:00:00Z")));
     assert!(timeline.in_progress);
     // Without a known starting status nothing counts as started.
-    assert_eq!(build_timeline(&dto, &[]).started_at, None);
+    assert_eq!(build_timeline(&dto, &[], &HashSet::new()).started_at, None);
 }
 
 #[test]
@@ -103,7 +105,7 @@ fn due_dates_hold_to_the_end_of_the_local_day() {
     let la = TimeZone::get("America/Los_Angeles").expect("tz");
     // Done 2026-01-10 at 23:00 in Los Angeles (07:00 UTC the next day).
     let dto = task(&json!({"status": "Done", "due_date": "2026-01-10", "history": moves(&[("2026-01-11T07:00:00Z", "Todo", "Done")])}), true);
-    let timeline = build_timeline(&dto, &[]);
+    let timeline = build_timeline(&dto, &[], &HashSet::new());
     assert_eq!(met_due_date(&timeline, &la), Some(true));
     assert_eq!(met_due_date(&timeline, &UTC), Some(false));
 }
@@ -208,7 +210,7 @@ fn open_work_counts_at_each_bucket_end() {
     let done =
         task(&json!({"id": "P-2", "created": "2026-01-02T00:00:00Z", "status": "Done", "history": moves(&[("2026-01-04T00:00:00Z", "Todo", "Done")])}), true);
     let late = task(&json!({"id": "P-3", "created": "2026-01-04T00:00:00Z"}), false);
-    let timelines = [build_timeline(&open, &[]), build_timeline(&done, &[]), build_timeline(&late, &[])];
+    let timelines = [build_timeline(&open, &[], &HashSet::new()), build_timeline(&done, &[], &HashSet::new()), build_timeline(&late, &[], &HashSet::new())];
     assert_eq!(open_at_bucket_ends(&timelines, &buckets, t0 + 10 * day, |_| true), vec![2, 2]);
 }
 
@@ -230,7 +232,7 @@ fn activity_counts_history_and_comments_once_per_actor() {
         }),
         false,
     );
-    let timelines = [build_timeline(&moved, &[]), build_timeline(&commented, &[])];
+    let timelines = [build_timeline(&moved, &[], &HashSet::new()), build_timeline(&commented, &[], &HashSet::new())];
     let counts: Vec<(String, usize)> = activity_by_actor(&timelines, range).into_iter().map(|entry| (entry.key, entry.count)).collect();
     assert_eq!(counts, vec![(String::new(), 1), ("ana".to_string(), 1)]);
 }
@@ -246,7 +248,7 @@ fn time_in_status_averages_over_the_tasks_that_visited_it() {
         true,
     );
     let b = task(&json!({"id": "P-2", "status": "Done", "history": moves(&[("2026-01-02T00:00:00Z", "Todo", "Done")])}), true);
-    let timelines = [build_timeline(&a, &[]), build_timeline(&b, &[])];
+    let timelines = [build_timeline(&a, &[], &HashSet::new()), build_timeline(&b, &[], &HashSet::new())];
     let rows: Vec<(String, f64, f64)> = time_in_status(&timelines, range).into_iter().map(|row| (row.status, row.days, row.share)).collect();
     // Todo: 2 days (P-1) + 1 day (P-2) over the two tasks in it; InProgress: 2 days over the one task in it (DEV-1466:
     // not over both completed tasks).
@@ -286,13 +288,18 @@ fn every_project_without_history_starts_at_its_configured_first_status() {
 }
 
 #[test]
-fn waiting_statuses_are_recognised_by_their_words() {
-    for waiting in ["Blocked", "HelpNeeded", "help_needed", "Waiting for review", "On-Hold-Blocked", "WaitingQA"] {
-        assert!(is_waiting_status(waiting), "{waiting}");
-    }
-    for other in ["Todo", "InProgress", "Unblock", "Done", "Review", "QAReview"] {
-        assert!(!is_waiting_status(other), "{other}");
-    }
+fn waiting_statuses_come_from_the_config_not_their_names() {
+    // DEV-1482: Q waits in NeedsAnswer; its Blocked is a status like any other, and P's help_needed spelling matches.
+    let custom = task(&json!({"id": "Q-1", "status": "NeedsAnswer"}), false);
+    let named_blocked = task(&json!({"id": "Q-2", "status": "Blocked"}), false);
+    let spelled = task(&json!({"id": "P-1", "status": "help_needed"}), false);
+    let mut configured = todo_first(&["P"]);
+    configured.insert("Q".to_string(), ProjectStatuses { initial: Some("Todo".to_string()), waiting: vec!["NeedsAnswer".to_string()] });
+    let answer = compute(&[custom, named_blocked, spelled], &InsightsPeriod::Days(30), &UTC, ms("2026-01-10T00:00:00Z"), &configured, &agents());
+    let waiting = |id: &str| answer.open.iter().find(|row| row.id == id).expect("open row").waiting;
+    assert!(waiting("Q-1"));
+    assert!(!waiting("Q-2"), "Blocked isn't in Q's waiting statuses");
+    assert!(waiting("P-1"));
 }
 
 #[test]
@@ -320,6 +327,7 @@ fn waiting_work_is_neither_in_progress_nor_a_start() {
 #[test]
 fn cycle_time_starts_at_the_first_active_status() {
     let todo = ["todo".to_string()];
+    let waiting: HashSet<String> = ["blocked", "helpneeded"].map(String::from).into();
     // Created Blocked, then Todo, then InProgress: the start is the InProgress move, not Blocked→Todo.
     let created_blocked = task(
         &json!({"id": "P-1", "status": "Done", "history": moves(&[
@@ -329,10 +337,10 @@ fn cycle_time_starts_at_the_first_active_status() {
         ])}),
         true,
     );
-    assert_eq!(build_timeline(&created_blocked, &todo).started_at, Some(ms("2026-01-04T00:00:00Z")));
+    assert_eq!(build_timeline(&created_blocked, &todo, &waiting).started_at, Some(ms("2026-01-04T00:00:00Z")));
     // Created InProgress, first change InProgress→Done: started at creation.
     let created_active = task(&json!({"id": "P-2", "status": "Done", "history": moves(&[("2026-01-03T00:00:00Z", "InProgress", "Done")])}), true);
-    let timeline = build_timeline(&created_active, &todo);
+    let timeline = build_timeline(&created_active, &todo, &waiting);
     assert_eq!(timeline.started_at, Some(ms("2026-01-01T00:00:00Z")));
     assert_eq!(cycle_days(&timeline), Some(2.0));
     // A move into HelpNeeded starts nothing; the later InProgress does.
@@ -344,7 +352,7 @@ fn cycle_time_starts_at_the_first_active_status() {
         ])}),
         true,
     );
-    assert_eq!(build_timeline(&asked_first, &todo).started_at, Some(ms("2026-01-06T00:00:00Z")));
+    assert_eq!(build_timeline(&asked_first, &todo, &waiting).started_at, Some(ms("2026-01-06T00:00:00Z")));
 }
 
 #[test]

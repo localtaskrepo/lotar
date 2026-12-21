@@ -3751,7 +3751,7 @@ fn agent_assignment_with_an_open_prerequisite_blocks_the_ticket_until_it_is_done
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
         &format!(
-            "issue:\n  states: [Todo, Blocked, InProgress, HelpNeeded, Done]\nagents:\n  fix:\n    runner: command\n    command: \"{}\"\n",
+            "issue:\n  states: [Todo, Blocked, InProgress, HelpNeeded, Done]\n  blocked_states: [Blocked]\nagents:\n  fix:\n    runner: command\n    command: \"{}\"\n",
             script.display()
         ),
     );
@@ -3849,7 +3849,7 @@ fn a_failed_dependency_check_queues_the_job_and_the_queue_checks_again() {
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
         &format!(
-            "issue:\n  states: [Todo, Blocked, InProgress, HelpNeeded, Done]\nagents:\n  fix:\n    runner: command\n    command: \"{}\"\n",
+            "issue:\n  states: [Todo, Blocked, InProgress, HelpNeeded, Done]\n  blocked_states: [Blocked]\nagents:\n  fix:\n    runner: command\n    command: \"{}\"\n",
             script.display()
         ),
     );
@@ -4022,7 +4022,7 @@ fn a_held_back_review_job_resumes_with_its_own_prompt_and_status() {
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
         &format!(
-            "issue:\n  states: [Todo, Blocked, InProgress, Reviewing, Done]\nagents:\n  review:\n    runner: command\n    command: \"{}\"\n  fix:\n    runner: command\n    command: \"{}\"\n",
+            "issue:\n  states: [Todo, Blocked, InProgress, Reviewing, Done]\n  blocked_states: [Blocked]\nagents:\n  review:\n    runner: command\n    command: \"{}\"\n  fix:\n    runner: command\n    command: \"{}\"\n",
             review.display(),
             fix.display()
         ),
@@ -4087,7 +4087,7 @@ fn a_held_back_job_on_a_blocked_ticket_resumes_alone() {
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
         &format!(
-            "issue:\n  states: [Todo, Blocked, InProgress, Reviewing, Done]\nagents:\n  review:\n    runner: command\n    command: \"{}\"\n  fix:\n    runner: command\n    command: \"{}\"\n",
+            "issue:\n  states: [Todo, Blocked, InProgress, Reviewing, Done]\n  blocked_states: [Blocked]\nagents:\n  review:\n    runner: command\n    command: \"{}\"\n  fix:\n    runner: command\n    command: \"{}\"\n",
             review.display(),
             fix.display()
         ),

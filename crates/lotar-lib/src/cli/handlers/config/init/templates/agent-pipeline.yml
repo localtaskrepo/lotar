@@ -21,6 +21,8 @@ config:
       - HelpNeeded        # Waiting for a person
     done_states:
       - Done              # Only Done counts as finished; HelpNeeded is a hand-back
+    waiting_states:
+      - HelpNeeded        # Waits for its assignee; a job hands a ticket back with it
     types:
       - Feature
       - Bug

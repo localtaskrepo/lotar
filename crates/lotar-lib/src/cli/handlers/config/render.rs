@@ -139,6 +139,9 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
     if let Some(waiting) = &resolved.issue_waiting_states {
         issue_written |= write_sequence(&mut issue_body, 2, "waiting-states", &waiting.values, sources.get("issue.waiting_states"), options);
     }
+    if let Some(blocked) = &resolved.issue_blocked_states {
+        issue_written |= write_sequence(&mut issue_body, 2, "blocked-states", &blocked.values, sources.get("issue.blocked_states"), options);
+    }
     issue_written |= write_sequence(&mut issue_body, 2, "types", &resolved.issue_types.values, sources.get("issue.types"), options);
     issue_written |= write_sequence(&mut issue_body, 2, "priorities", &resolved.issue_priorities.values, sources.get("issue.priorities"), options);
     issue_written |= write_sequence(&mut issue_body, 2, "tags", &resolved.tags.values, sources.get("issue.tags"), options);

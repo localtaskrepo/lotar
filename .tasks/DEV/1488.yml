@@ -1,11 +1,10 @@
 title: 'Waiting-for-you board: per-project waiting statuses, so the board shows exactly the counted tickets'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-20T02:05:19.190571+00:00
-modified: 2026-12-21T03:31:11.774756+00:00
+modified: 2026-12-21T03:46:50.698716+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -17,6 +16,7 @@ relationships:
   - DEV-1487
   - DEV-1519
   - DEV-1377
+  - DEV-1410
 comments:
 - date: 2026-12-21T02:57:29.528099+00:00
   author: claude
@@ -176,6 +176,40 @@ comments:
       reason: merge runs them
     next: Merge agent/DEV-1488 onto main
   job: job-20261221T032737.778Z-489
+- date: 2026-12-21T03:44:48.871642+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1488` is in `main`.
+
+    - Rebase onto `main` changed nothing (`3b1611e3c94f`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `3b1611e3c94f`: https://github.com/localtaskrepo/lotar/actions/runs/50721753022
+    - Fast-forwarded `main` to `3b1611e3c94f`
+    - Amended the pending `.tasks` changes into the merged commit: `c31f445db4bb`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c31f445db
+      what: 'DEV-1488 Waiting-for-you board: per-project waiting statuses, so the board shows exactly the counted tickets'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50721753022'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50721753022'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50721753022'
+- date: 2026-12-21T03:46:45.920528+00:00
+  author: automation
+  text: DEV-1488 is on main (`@localtaskrepo/lotar` at `c31f445db`, `step lotar` at `c31f445db`). lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: c31f445db4bbfe6d57bc9bae4d32e0ec77a12285
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeabfe7da9c3d3cbab12215c5633abfe06401d4be93213012150bdadfaf874ba1
 - attachment: board-after-dark-1440.26dd269105de97fcfa05cf6b93ea1e46.png
@@ -194,6 +228,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3605c27790295902146eab2ee946fcd9f7682442d47897be5ec8e35e380f0384
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3058fbc47db5df70061f7699e25b98448be13f1020ebaa87fd5c7f52f49d709
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A311a253feb30b6c7bceb2873a7effe081a5e86c993bdc9af1ca16fea7f929414
+releases:
+- 21
 description: |-
   Found in the DEV-1480 review (the fix agent named it as a limit): the badge links to `/boards?assignee=@me&status=<union of every project's issue.waiting_states>` (`crates/lotar-lib/src/services/status_feed.rs` `all_waiting_states`). When projects configure different lists, the board also shows tickets whose status waits only in another project, so it shows more than the count. Fix: a filter that applies each project's own list, or a board query the server resolves per project. Check: smoke with two projects and different waiting_states; board cards equal the count.
 
@@ -206,7 +242,6 @@ tags:
 - ui
 - backend
 - spare
-- live-pending
 history:
 - at: 2026-12-20T02:05:19.528560+00:00
   actor: claude
@@ -446,4 +481,37 @@ history:
   - field: tags
     old: ui, backend, spare, live-pending, review-passed
     new: ui, backend, spare, live-pending
+- at: 2026-12-21T03:46:45.150560+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-21T03:46:46.067662+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-21T03:46:46.782348+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, backend, spare, live-pending
+    new: ui, backend, spare, live-closing
+- at: 2026-12-21T03:46:48.296816+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-21T03:46:50.216431+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-21T03:46:50.698716+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, backend, spare, live-closing
+    new: ui, backend, spare
 fix_provider: claude

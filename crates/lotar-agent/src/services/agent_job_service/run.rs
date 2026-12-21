@@ -844,8 +844,8 @@ pub(super) fn end_job(
 pub const WAITS_FOR_ANSWER: i32 = 2;
 
 /// The agent waits for an answer (a T3 Code thread's question): hand the
-/// ticket back to its reporter (status HelpNeeded where the project has it)
-/// with where to answer, and let the job fail, so `job_completed` rules
+/// ticket back to its reporter (in the project's first `issue.waiting_states`
+/// entry, DEV-1482, when it sets one) with where to answer, and let the job fail, so `job_completed` rules
 /// don't treat it as done. A reporter that is an agent (`claude`,
 /// `automation`, a profile) picks nothing up: the ticket goes to the person
 /// whose lotar runs the job instead (DEV-1407). Either way the hand-back
@@ -853,10 +853,7 @@ pub const WAITS_FOR_ANSWER: i32 = 2;
 pub(super) fn hand_back_waiting_job(job_id: &str, ticket_id: &str, message: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig) {
     let mut storage = Storage::new(tasks_dir);
     if let Ok(task) = TaskService::get(&storage, ticket_id, None) {
-        let mut patch = crate::api_types::TaskUpdate::default();
-        if let Ok(status) = crate::types::TaskStatus::parse_with_config("HelpNeeded", config) {
-            patch.status = Some(status.to_string());
-        }
+        let mut patch = crate::api_types::TaskUpdate { status: config.waiting_states().first().map(ToString::to_string), ..Default::default() };
         let reporter = task.reporter.clone().filter(|reporter| !reporter.trim().is_empty());
         let person = match reporter {
             Some(reporter) if is_agent_identity(&reporter, config) => {

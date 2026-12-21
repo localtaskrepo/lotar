@@ -892,6 +892,7 @@ fn dev56_job_request(ticket: &str) -> AgentJobCreateRequest {
 
 mod dev1022_saved_last_message_tests;
 mod dev1368_avoid_author_tests;
+mod dev1482_waiting_states_tests;
 mod dev21_ticket_done_state_tests;
 mod dev520_session_events_tests;
 mod dev782_logged_question_tests;

@@ -4164,11 +4164,12 @@ fn find_blocked_dependencies(storage: &Storage, task: &TaskDTO) -> LoTaRResult<V
 }
 
 /// Park a ticket whose agent job waits for open prerequisites (DEV-524): it
-/// goes to `Blocked` where the project has it and keeps its agent. The job
+/// goes to the project's first `issue.blocked_states` entry, when it sets one
+/// (DEV-1482), and keeps its agent. The job
 /// waits next to the queue and starts as it was once the last one is done
 /// (DEV-530).
 fn mark_task_blocked(storage: &mut Storage, task: &TaskDTO, config: &ResolvedConfig, entry: &AgentQueueEntry, blocked_by: &[String]) -> LoTaRResult<()> {
-    let blocked = TaskStatus::parse_with_config("Blocked", config).ok();
+    let blocked = config.blocked_states().first().cloned();
     let earlier = (blocked.as_ref() != Some(&task.status)).then(|| task.status.to_string());
     // A job that isn't parked is the caller's to queue, so nothing else
     // changes before it is, and it is taken back when the status can't be set.
@@ -4234,8 +4235,12 @@ fn resume_parked_job(storage: &mut Storage, ticket_id: &str) -> bool {
         }
         return false;
     }
+    // Still in the blocked status the hold set (DEV-1482: one of its
+    // project's `issue.blocked_states`), not moved on by someone meanwhile.
+    let blocked = crate::services::agent_job_service::backend::ticket_config(&tasks_dir, ticket_id)
+        .is_some_and(|config| config.blocked_states().iter().any(|state| state.eq_ignore_case(task.status.as_str())));
     if let Some(status) = parked.status
-        && task.status.as_str().eq_ignore_ascii_case("blocked")
+        && blocked
     {
         let patch = TaskUpdate { status: Some(status), ..Default::default() };
         if let Err(err) = TaskService::update_with_context(storage, ticket_id, patch, TaskUpdateContext::automation_disabled()) {
@@ -4723,7 +4728,7 @@ mod dev21_cross_root_dependency_tests {
         let tmp = tempfile::tempdir().unwrap();
         let tasks = tmp.path().join(".tasks");
         std::fs::create_dir_all(tasks.join("PX")).unwrap();
-        std::fs::write(tasks.join("config.yml"), "issue:\n  states: [Todo, Blocked, Reviewing, Done]\n").unwrap();
+        std::fs::write(tasks.join("config.yml"), "issue:\n  states: [Todo, Blocked, Reviewing, Done]\n  blocked_states: [Blocked]\n").unwrap();
         write_task(tmp.path(), "PX", 1, "Reviewing");
         std::fs::write(
             tasks.join("PX/2.yml"),
@@ -4828,7 +4833,7 @@ mod dev21_cross_root_dependency_tests {
         std::fs::create_dir_all(tasks.join("PX")).unwrap();
         std::fs::write(
             tasks.join("config.yml"),
-            "issue:\n  states: [Todo, Blocked, Reviewing, Done]\nagents:\n  review:\n    runner: command\n    command: /usr/bin/true\n",
+            "issue:\n  states: [Todo, Blocked, Reviewing, Done]\n  blocked_states: [Blocked]\nagents:\n  review:\n    runner: command\n    command: /usr/bin/true\n",
         )
         .unwrap();
         write_task(tmp, "PX", 1, "Done");
@@ -4861,6 +4866,25 @@ mod dev21_cross_root_dependency_tests {
         resume_parked_job(&mut storage, "PX-2");
         assert_eq!(parked_and_pending(&tasks), (0, 1));
         assert_eq!(AgentQueueService::list_pending(&tasks).unwrap()[0].prompt, "Review PX-2");
+        assert_eq!(TaskService::get(&storage, "PX-2", None).unwrap().status.as_str(), "Reviewing");
+    }
+
+    /// DEV-1482: the ticket gets its status back from whichever status its
+    /// project's `issue.blocked_states` names, not only one called Blocked.
+    #[test]
+    fn a_parked_job_restores_the_status_from_a_configured_blocked_state() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks = parked_review(tmp.path(), "Review PX-2");
+        std::fs::write(
+            tasks.join("config.yml"),
+            "issue:\n  states: [Todo, OnHold, Reviewing, Done]\n  blocked_states: [OnHold]\nagents:\n  review:\n    runner: command\n    command: /usr/bin/true\n",
+        )
+        .unwrap();
+        let task = std::fs::read_to_string(tasks.join("PX/2.yml")).unwrap().replace("status: Blocked", "status: OnHold");
+        std::fs::write(tasks.join("PX/2.yml"), task).unwrap();
+        let mut storage = Storage::new(&tasks);
+        resume_parked_job(&mut storage, "PX-2");
+        assert_eq!(parked_and_pending(&tasks), (0, 1));
         assert_eq!(TaskService::get(&storage, "PX-2", None).unwrap().status.as_str(), "Reviewing");
     }
 

@@ -62,7 +62,7 @@ fn harness() -> Harness {
     std::fs::write(home.join("config/agents.toml"), format!("[agents.t3]\nkind = \"t3\"\ncommand = [\"{}\"]\n", script.display())).unwrap();
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
-        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Blocked, Done]\nagents:\n  fixer:\n    runner: t3\n  other:\n    runner: t3\n",
+        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Blocked, OnHold, Done]\n  waiting_states: [HelpNeeded]\n  blocked_states: [Blocked, OnHold]\nagents:\n  fixer:\n    runner: t3\n  other:\n    runner: t3\n",
     );
     // T3 Code's server: its internal API answers only where a test serves it ([`Harness::serve_t3`]).
     let t3_home = root.join("t3-home");
@@ -489,13 +489,13 @@ fn lotar_stops_a_second_running_thread_of_the_ticket() {
     wait_for_end(&job.job_id);
 }
 
-/// DEV-836: a Blocked ticket waits for another one, so lotar takes none of its threads over and stops them all.
+/// DEV-836: a blocked ticket (DEV-1482: in one of `issue.blocked_states`, here OnHold) waits for another one, so lotar takes none of its threads over and stops them all.
 #[test]
 fn every_thread_of_a_blocked_ticket_is_stopped_and_none_is_taken_over() {
     let harness = harness();
     harness.run_job("other", "t1");
     harness.run_job("fixer", "t2");
-    let patch = lotar::api_types::TaskUpdate { status: Some("Blocked".to_string()), ..Default::default() };
+    let patch = lotar::api_types::TaskUpdate { status: Some("OnHold".to_string()), ..Default::default() };
     TaskService::update(&mut harness.fixtures.create_storage(), "TEST-1", patch).unwrap();
     harness.serve_t3();
 
@@ -509,8 +509,8 @@ fn every_thread_of_a_blocked_ticket_is_stopped_and_none_is_taken_over() {
     let mut commands = harness.commands();
     commands.sort();
     assert_eq!(commands, ["thread.stop t1", "thread.stop t2"]);
-    assert_eq!(harness.comments_with("while TEST-1 is Blocked. lotar stopped it"), 2, "{:?}", harness.task().comments);
-    assert_eq!(harness.task().status.as_str(), "Blocked");
+    assert_eq!(harness.comments_with("while TEST-1 is OnHold. lotar stopped it"), 2, "{:?}", harness.task().comments);
+    assert_eq!(harness.task().status.as_str(), "OnHold");
 }
 
 /// DEV-836: a job's retry runs in a new thread; T3 Code would still resume the limited job's failed thread at the

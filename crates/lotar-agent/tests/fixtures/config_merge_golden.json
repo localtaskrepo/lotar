@@ -157,6 +157,9 @@
       "tag1"
     ],
     "instance": "instance1",
+    "issue_blocked_states": [
+      "Blocked1"
+    ],
     "issue_done_states": [
       "Done1"
     ],
@@ -383,6 +386,9 @@
       "tag1"
     ],
     "instance": "instance1",
+    "issue_blocked_states": [
+      "Blocked1"
+    ],
     "issue_done_states": [
       "Done1"
     ],
@@ -625,6 +631,9 @@
     "default_status": "Status1",
     "default_tags": [
       "tag1"
+    ],
+    "issue_blocked_states": [
+      "Blocked1"
     ],
     "issue_done_states": [
       "Done1"
@@ -883,6 +892,9 @@
       "tag2"
     ],
     "instance": "instance1",
+    "issue_blocked_states": [
+      "Blocked2"
+    ],
     "issue_done_states": [
       "Done2"
     ],
@@ -1141,6 +1153,9 @@
     "default_tags": [
       "tag1"
     ],
+    "issue_blocked_states": [
+      "Blocked1"
+    ],
     "issue_done_states": [
       "Done1"
     ],
@@ -1363,6 +1378,9 @@
     "default_status": null,
     "default_tags": [
       "tag1"
+    ],
+    "issue_blocked_states": [
+      "Blocked1"
     ],
     "issue_done_states": [
       "Done1"
@@ -1603,6 +1621,9 @@
     "default_status": "Status1",
     "default_tags": [
       "tag1"
+    ],
+    "issue_blocked_states": [
+      "Blocked1"
     ],
     "issue_done_states": [
       "Done1"
@@ -1866,6 +1887,9 @@
     "default_tags": [
       "tag2"
     ],
+    "issue_blocked_states": [
+      "Blocked2"
+    ],
     "issue_done_states": [
       "Done2"
     ],
@@ -2127,6 +2151,9 @@
     "default_tags": [
       "tag3"
     ],
+    "issue_blocked_states": [
+      "Blocked3"
+    ],
     "issue_done_states": [
       "Done3"
     ],
@@ -2381,6 +2408,9 @@
     "default_tags": [
       "tag1"
     ],
+    "issue_blocked_states": [
+      "Blocked1"
+    ],
     "issue_done_states": [
       "Done1"
     ],
@@ -2580,6 +2610,9 @@
     "default_status": "Status3",
     "default_tags": [
       "tag3"
+    ],
+    "issue_blocked_states": [
+      "Blocked3"
     ],
     "issue_done_states": [
       "Done3"
@@ -2828,6 +2861,9 @@
     "default_status": "Status3",
     "default_tags": [
       "tag3"
+    ],
+    "issue_blocked_states": [
+      "Blocked3"
     ],
     "issue_done_states": [
       "Done3"

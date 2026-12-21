@@ -22,9 +22,6 @@ use std::time::{Duration, Instant};
 /// The format's version: it grows when fields are added.
 pub const VERSION: u32 = 4;
 
-/// The statuses of a ticket that waits for someone.
-const WAITING_STATUSES: [&str; 2] = ["HelpNeeded", "Blocked"];
-
 const FULL_READ_EVERY: Duration = Duration::from_secs(15 * 60);
 
 /// The feed for the tasks directory. `request_base` is the address the
@@ -192,17 +189,25 @@ struct TicketActivity {
     /// The tickets in a status their project's `issue.waiting_states` lists,
     /// with their assignee (`""` for none) (DEV-1480).
     waiting_for: BTreeMap<String, String>,
-    /// Each project's effective `issue.waiting_states`, the global list under
-    /// `""`; a config change reads everything again, which clears it.
-    waiting_states: BTreeMap<String, Vec<String>>,
+    /// Each project's effective `issue.waiting_states` and
+    /// `issue.blocked_states`, the global lists under `""`; a config change
+    /// reads everything again, which clears it.
+    states: BTreeMap<String, ProjectStates>,
+}
+
+/// A project's configured waiting and blocked statuses (DEV-1480, DEV-1482).
+#[derive(Default)]
+struct ProjectStates {
+    waiting: Vec<String>,
+    blocked: Vec<String>,
 }
 
 impl TicketActivity {
     fn update(&mut self, id: String, task: &Task, since: Timestamp) {
         if !task.archived
-            && let Some(waiting) = waiting_ticket(&id, task)
+            && let Some(status) = self.held_status(&id, task.status.as_str())
         {
-            self.waiting.insert(id.clone(), waiting);
+            self.waiting.insert(id.clone(), waiting_ticket(&id, task, &status));
         }
         if !task.archived && self.is_waiting_state(&id, task.status.as_str()) {
             self.waiting_for.insert(id.clone(), task.assignee.clone().map(|assignee| assignee.trim().to_string()).unwrap_or_default());
@@ -221,27 +226,39 @@ impl TicketActivity {
 }
 
 impl TicketActivity {
-    fn waiting_states_of(&mut self, project: &str) -> &[String] {
+    fn states_of(&mut self, project: &str) -> &ProjectStates {
         let tasks_dir = &self.tasks_dir;
-        self.waiting_states.entry(project.to_string()).or_insert_with(|| {
-            crate::config::resolution::config_for_project(tasks_dir, Some(project).filter(|project| !project.is_empty()))
-                .ok()
-                .and_then(|config| config.issue_waiting_states)
-                .map(|states| states.values.iter().map(|state| state.as_str().to_string()).collect())
-                .unwrap_or_default()
+        self.states.entry(project.to_string()).or_insert_with(|| {
+            let Ok(config) = crate::config::resolution::config_for_project(tasks_dir, Some(project).filter(|project| !project.is_empty())) else {
+                return ProjectStates::default();
+            };
+            let names = |list: Option<crate::config::types::ConfigurableField<crate::types::TaskStatus>>| {
+                list.map(|states| states.values.iter().map(|state| state.as_str().to_string()).collect()).unwrap_or_default()
+            };
+            ProjectStates { waiting: names(config.issue_waiting_states), blocked: names(config.issue_blocked_states) }
         })
     }
 
-    fn is_waiting_state(&mut self, id: &str, status: &str) -> bool {
+    fn states_of_ticket(&mut self, id: &str) -> &ProjectStates {
         let project = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default();
-        self.waiting_states_of(&project).iter().any(|state| state.eq_ignore_ascii_case(status))
+        self.states_of(&project)
+    }
+
+    fn is_waiting_state(&mut self, id: &str, status: &str) -> bool {
+        self.states_of_ticket(id).waiting.iter().any(|state| state.eq_ignore_ascii_case(status))
+    }
+
+    /// The configured status, waiting or blocked, that `status` is (DEV-1482).
+    fn held_status(&mut self, id: &str, status: &str) -> Option<String> {
+        let states = self.states_of_ticket(id);
+        states.waiting.iter().chain(&states.blocked).find(|state| state.eq_ignore_ascii_case(status)).cloned()
     }
 
     /// Every project's waiting statuses, the global ones first, each once.
     fn all_waiting_states(&mut self) -> Vec<String> {
-        self.waiting_states_of("");
+        self.states_of("");
         let mut all: Vec<String> = Vec::new();
-        for state in self.waiting_states.values().flatten() {
+        for state in self.states.values().flat_map(|states| &states.waiting) {
             if !all.iter().any(|seen| seen.eq_ignore_ascii_case(state)) {
                 all.push(state.clone());
             }
@@ -355,7 +372,7 @@ fn read_all(tasks_dir: &Path, storage: &Storage, since: Timestamp) -> TicketActi
         waiting: BTreeMap::new(),
         questions: BTreeMap::new(),
         waiting_for: BTreeMap::new(),
-        waiting_states: BTreeMap::new(),
+        states: BTreeMap::new(),
     };
     let filter = TaskFilter { archived: ArchiveFilter::All, ..TaskFilter::default() };
     for (id, task) in storage.search(&filter) {
@@ -373,9 +390,9 @@ pub fn waiting_for_you(tasks_dir: &Path) -> WaitingForYouEvent {
     WaitingForYouEvent { assignee, count, statuses: activity.waiting_states }
 }
 
-/// The ticket as the feed lists it, when its status waits for someone.
-fn waiting_ticket(id: &str, task: &Task) -> Option<StatusWaitingTicket> {
-    let status = WAITING_STATUSES.iter().find(|status| task.status.eq_ignore_case(status))?;
+/// The ticket as the feed lists it, in `status`, a configured waiting or
+/// blocked status.
+fn waiting_ticket(id: &str, task: &Task, status: &str) -> StatusWaitingTicket {
     // The newest change into this status; a ticket created waiting has none.
     let since = task
         .history
@@ -383,12 +400,12 @@ fn waiting_ticket(id: &str, task: &Task) -> Option<StatusWaitingTicket> {
         .rev()
         .find(|entry| entry.changes.iter().any(|change| change.field == "status" && change.new.as_deref().is_some_and(|new| new.eq_ignore_ascii_case(status))))
         .map_or_else(|| task.modified.clone(), |entry| entry.at.clone());
-    Some(StatusWaitingTicket {
+    StatusWaitingTicket {
         ticket_id: id.to_string(),
         title: task.title.clone(),
-        status: (*status).to_string(),
+        status: status.to_string(),
         assignee: task.assignee.clone().filter(|assignee| !assignee.trim().is_empty()),
         since,
         ticket_url: String::new(),
-    })
+    }
 }

@@ -295,6 +295,9 @@ fn agent_team_template_validates_and_names_only_its_own_statuses_and_agents() {
     let shown: serde_json::Value =
         serde_json::from_str(&silent_in(tmp.path()).stdout_ok(&["--format", "json", "config", "show", "--project=TEAM"])).expect("config show json");
     assert_eq!(shown["config"]["issue_done_states"], serde_json::json!(["Done", "WontDo"]));
+    // DEV-1482: the hand-back and held-back statuses come from these roles, not from their names.
+    assert_eq!(shown["config"]["issue_waiting_states"], serde_json::json!(["HelpNeeded"]));
+    assert_eq!(shown["config"]["issue_blocked_states"], serde_json::json!(["Blocked"]));
     let config = yaml(&project_dir.join("config.yml"));
     assert_eq!(config["agent"]["worktree"]["enabled"].as_bool(), Some(true));
     let states: Vec<&str> = config["issue"]["states"].as_sequence().expect("states").iter().filter_map(|v| v.as_str()).collect();

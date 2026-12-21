@@ -25,14 +25,15 @@ pub(crate) fn parse_done_states_value(value: &str) -> Result<Vec<TaskStatus>, Co
     Ok(values)
 }
 
-/// Parse an `issue.waiting_states` list (DEV-1480): duplicate-free
-/// (case-insensitive), every entry a valid task status.
-pub(crate) fn parse_waiting_states_value(value: &str) -> Result<Vec<TaskStatus>, ConfigError> {
+/// Parse an `issue.waiting_states` or `issue.blocked_states` list (DEV-1480,
+/// DEV-1482): duplicate-free (case-insensitive), every entry a valid task status.
+pub(crate) fn parse_status_list_value(value: &str, field: &str) -> Result<Vec<TaskStatus>, ConfigError> {
     let values = parse_token_list::<TaskStatus>(value, "task status")?;
     let mut seen = std::collections::HashSet::new();
     for status in &values {
         if !seen.insert(status.as_str().to_ascii_lowercase()) {
-            return Err(ConfigError::ParseError(format!("Duplicate waiting state '{}' in issue_waiting_states", status.as_str())));
+            let kind = field.trim_start_matches("issue_").trim_end_matches("_states");
+            return Err(ConfigError::ParseError(format!("Duplicate {kind} state '{}' in {field}", status.as_str())));
         }
     }
     Ok(values)

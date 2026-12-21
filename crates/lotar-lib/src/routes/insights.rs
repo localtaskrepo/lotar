@@ -1,6 +1,6 @@
 use super::*;
 use crate::config::AgentConfigExt;
-use crate::services::insights::{InsightsPeriod, compute, projects_of};
+use crate::services::insights::{InsightsPeriod, ProjectStatuses, compute, projects_of};
 use std::collections::{HashMap, HashSet};
 
 pub(super) fn register(api_server: &mut ApiServer) {
@@ -27,21 +27,27 @@ pub(super) fn register(api_server: &mut ApiServer) {
         params.remove("sort_by");
         params.remove("order");
         let tasks: Vec<_> = try_response!(super::tasks::query_tasks(&params, &resolver)).into_iter().map(|(_, task)| task).collect();
-        // Each matched project's first configured status, from the folder that owns it in a hub.
+        // Each matched project's first configured status and its waiting and blocked statuses, from the folder that
+        // owns it in a hub.
         let hub = super::hub::unscoped();
         // Agent runners and every matched project's agent profiles tell agents from people (DEV-1466).
         let mut agents: HashSet<String> = crate::config::types::AgentRunnerKind::NAMES.iter().map(|runner| runner.to_string()).collect();
-        let mut configured_initial: HashMap<String, String> = HashMap::new();
+        let mut configured: HashMap<String, ProjectStatuses> = HashMap::new();
         for prefix in projects_of(&tasks) {
             let root = hub.as_ref().and_then(|hub| hub.project_owner(&prefix)).unwrap_or(&resolver.path);
             let Ok(config) = crate::config::resolution::config_for_project(root, Some(&prefix)) else { continue };
             agents.extend(config.agent().agent_profiles.keys().map(|name| name.to_lowercase()));
-            if let Some(first) = config.issue_states.values.first() {
-                configured_initial.insert(prefix, first.as_str().to_string());
-            }
+            let waiting = config.issue_waiting_states.iter().chain(&config.issue_blocked_states).flat_map(|list| &list.values);
+            configured.insert(
+                prefix,
+                ProjectStatuses {
+                    initial: config.issue_states.values.first().map(|first| first.as_str().to_string()),
+                    waiting: waiting.map(|status| status.as_str().to_string()).collect(),
+                },
+            );
         }
         let now = jiff::Timestamp::now().as_millisecond();
-        let answer = compute(&tasks, &period, &tz, now, &configured_initial, &agents);
+        let answer = compute(&tasks, &period, &tz, now, &configured, &agents);
         ok_json(200, json!({"data": answer}))
     });
 }

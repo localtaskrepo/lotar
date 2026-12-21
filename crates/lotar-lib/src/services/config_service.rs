@@ -377,8 +377,8 @@ impl ConfigService {
             // must survive unrelated global changes (DEV-21), so it is
             // never deduplicated into a clear.
             "issue_done_states" => false,
-            // Same for a waiting-states pin (DEV-1480).
-            "issue_waiting_states" => false,
+            // Same for a waiting- or blocked-states pin (DEV-1480, DEV-1482).
+            "issue_waiting_states" | "issue_blocked_states" => false,
             // enum list overrides
             "issue_states" => {
                 let local: Vec<String> = csv(value).into_iter().filter_map(|s| s.parse::<crate::types::TaskStatus>().ok()).map(|e| e.to_string()).collect();

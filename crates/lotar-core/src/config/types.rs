@@ -341,6 +341,14 @@ pub struct ProjectConfig {
     /// Entries must be in the effective `issue_states`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_waiting_states: Option<ConfigurableField<TaskStatus>>,
+    /// Statuses that mean a ticket waits for something other than a person,
+    /// such as another ticket or a date (DEV-1482). With the waiting statuses
+    /// they make `/api/status` `waiting`, Insights' waiting work and the
+    /// statuses that run `agent.worktree.waiting_run`; a job held back for
+    /// prerequisites sets the first. `None` inherits the global list; an
+    /// empty list switches it off. Entries must be in the effective `issue_states`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_blocked_states: Option<ConfigurableField<TaskStatus>>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_types: Option<ConfigurableField<TaskType>>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -448,6 +456,7 @@ impl ProjectConfig {
             issue_states: None,
             issue_done_states: None,
             issue_waiting_states: None,
+            issue_blocked_states: None,
             issue_types: None,
             issue_priorities: None,
             tags: None,
@@ -546,6 +555,14 @@ pub struct GlobalConfig {
     /// Entries must be in the effective `issue_states`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_waiting_states: Option<ConfigurableField<TaskStatus>>,
+    /// Statuses that mean a ticket waits for something other than a person,
+    /// such as another ticket or a date (DEV-1482). With the waiting statuses
+    /// they make `/api/status` `waiting`, Insights' waiting work and the
+    /// statuses that run `agent.worktree.waiting_run`; a job held back for
+    /// prerequisites sets the first. `None` inherits the global list; an
+    /// empty list switches it off. Entries must be in the effective `issue_states`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_blocked_states: Option<ConfigurableField<TaskStatus>>,
     #[serde(default = "default_issue_types")]
     pub issue_types: ConfigurableField<TaskType>,
     #[serde(default = "default_issue_priorities")]
@@ -706,6 +723,8 @@ pub struct ResolvedConfig {
     /// Effective waiting statuses (project override > env > home > global);
     /// `None` when no layer sets them: nothing counts as waiting.
     pub issue_waiting_states: Option<ConfigurableField<TaskStatus>>,
+    /// Effective blocked statuses, resolved like the waiting ones (DEV-1482).
+    pub issue_blocked_states: Option<ConfigurableField<TaskStatus>>,
     pub issue_types: ConfigurableField<TaskType>,
     pub issue_priorities: ConfigurableField<Priority>,
     pub tags: StringConfigField,
@@ -793,6 +812,18 @@ impl ResolvedConfig {
     /// the registered section, else a name under `agents`.
     pub fn is_agent(&self, name: &str) -> bool {
         crate::config::section::is_agent(&self.agent_section, name)
+    }
+
+    /// The configured statuses in which a ticket waits for its assignee
+    /// (`issue.waiting_states`, DEV-1480); empty when unset.
+    pub fn waiting_states(&self) -> &[TaskStatus] {
+        self.issue_waiting_states.as_ref().map_or(&[], |states| &states.values)
+    }
+
+    /// The configured statuses in which a ticket waits for something other
+    /// than a person (`issue.blocked_states`, DEV-1482); empty when unset.
+    pub fn blocked_states(&self) -> &[TaskStatus] {
+        self.issue_blocked_states.as_ref().map_or(&[], |states| &states.values)
     }
 
     /// The type of a custom field, by name ignoring case (DEV-373); fields
@@ -955,6 +986,7 @@ impl Default for GlobalConfig {
             issue_states: default_issue_states(),
             issue_done_states: None,
             issue_waiting_states: None,
+            issue_blocked_states: None,
             issue_types: default_issue_types(),
             issue_priorities: default_issue_priorities(),
             tags: default_tags(),

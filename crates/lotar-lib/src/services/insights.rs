@@ -68,39 +68,14 @@ pub fn status_key(value: &str) -> String {
     value.chars().filter(|c| !c.is_whitespace() && *c != '_' && *c != '-').flat_map(char::to_lowercase).collect()
 }
 
-/// A status name's words, lower case: CamelCase (also `QAReview`), spaces, `_` and `-` split it; `'` is dropped.
-/// The same split as view/utils/statusKind.ts.
-fn status_words(status: &str) -> Vec<String> {
-    let chars: Vec<char> = status.chars().filter(|c| *c != '\'').collect();
-    let mut words = Vec::new();
-    let mut word = String::new();
-    for (index, &c) in chars.iter().enumerate() {
-        if !c.is_alphanumeric() {
-            if !word.is_empty() {
-                words.push(std::mem::take(&mut word));
-            }
-            continue;
-        }
-        let previous = index.checked_sub(1).map(|i| chars[i]);
-        let next = chars.get(index + 1);
-        let boundary = c.is_uppercase()
-            && previous.is_some_and(|p| p.is_lowercase() || p.is_ascii_digit() || (p.is_uppercase() && next.is_some_and(|n| n.is_lowercase())));
-        if boundary && !word.is_empty() {
-            words.push(std::mem::take(&mut word));
-        }
-        word.extend(c.to_lowercase());
-    }
-    if !word.is_empty() {
-        words.push(word);
-    }
-    words
-}
-
-/// A waiting status (DEV-1466): a word of its name starts with block, help or wait (Blocked, HelpNeeded, Waiting for
-/// review), as the board's `blocked` status mark (view/utils/statusKind.ts). Waiting work is neither in progress nor a
-/// start of work.
-pub fn is_waiting_status(status: &str) -> bool {
-    status_words(status).iter().any(|word| ["block", "help", "wait"].iter().any(|stem| word.starts_with(stem)))
+/// A project's statuses as Insights reads them from its config.
+#[derive(Debug, Clone, Default)]
+pub struct ProjectStatuses {
+    /// Its first configured status: with the starting status its history shows, it is "not started".
+    pub initial: Option<String>,
+    /// Its `issue.waiting_states` and `issue.blocked_states` (DEV-1482): waiting work is neither in progress nor a
+    /// start of work.
+    pub waiting: Vec<String>,
 }
 
 /// What an actor or assignee is (DEV-1466): `@` names are agent queues, `automation` and `lotar` automation, agent
@@ -252,8 +227,10 @@ fn infer_initial_statuses(tasks: &[&TaskDTO]) -> HashMap<String, String> {
 }
 
 /// `not_started` holds the project's starting status keys (its inferred and first configured status); without any the
-/// ticket's own first status stands in. Active statuses are the rest that are neither waiting nor done (DEV-1466).
-fn build_timeline<'a>(task: &'a TaskDTO, not_started: &[String]) -> Timeline<'a> {
+/// ticket's own first status stands in. `waiting` holds the keys of its configured waiting and blocked statuses. Active
+/// statuses are the rest that are neither waiting nor done (DEV-1466).
+fn build_timeline<'a>(task: &'a TaskDTO, not_started: &[String], waiting: &HashSet<String>) -> Timeline<'a> {
+    let is_waiting_status = |status: &str| waiting.contains(&status_key(status));
     let is_done = task.task_state.as_ref().is_some_and(|state| state.is_done);
     let done_keys: HashSet<String> = task.task_state.as_ref().map(|state| state.done_states.iter().map(|s| status_key(s)).collect()).unwrap_or_default();
     let created = parse_ms(&task.created);
@@ -632,26 +609,35 @@ pub fn projects_of(tasks: &[TaskDTO]) -> Vec<String> {
 }
 
 /// Everything the Insights page shows for `tasks` (already filtered, deleted ones too when the filter asks for them).
-/// `configured_initial` holds each project's first configured status: with the starting status its history shows, it
-/// is "not started". `agents` names agent runners and profiles, lower case, for [`actor_kind`].
+/// `configured` holds each project's statuses from its config. `agents` names agent runners and profiles, lower case,
+/// for [`actor_kind`].
 pub fn compute(
     tasks: &[TaskDTO],
     period: &InsightsPeriod,
     tz: &TimeZone,
     now: i64,
-    configured_initial: &HashMap<String, String>,
+    configured: &HashMap<String, ProjectStatuses>,
     agents: &HashSet<String>,
 ) -> InsightsResponse {
     let live: Vec<&TaskDTO> = tasks.iter().collect();
     let mut not_started: HashMap<String, Vec<String>> = infer_initial_statuses(&live).into_iter().map(|(project, key)| (project, vec![key])).collect();
-    for (project, status) in configured_initial {
+    for (project, status) in configured.iter().filter_map(|(project, statuses)| Some((project, statuses.initial.as_ref()?))) {
         let keys = not_started.entry(project.clone()).or_default();
         let key = status_key(status);
         if !key.is_empty() && !keys.contains(&key) {
             keys.push(key);
         }
     }
-    let timelines: Vec<Timeline> = live.iter().map(|task| build_timeline(task, not_started.get(project_of(&task.id)).map_or(&[][..], Vec::as_slice))).collect();
+    let waiting: HashMap<&str, HashSet<String>> =
+        configured.iter().map(|(project, statuses)| (project.as_str(), statuses.waiting.iter().map(|status| status_key(status)).collect())).collect();
+    let no_waiting = HashSet::new();
+    let timelines: Vec<Timeline> = live
+        .iter()
+        .map(|task| {
+            let project = project_of(&task.id);
+            build_timeline(task, not_started.get(project).map_or(&[][..], Vec::as_slice), waiting.get(project).unwrap_or(&no_waiting))
+        })
+        .collect();
 
     let range = period_range(period, now, tz, &timelines);
     let previous = (!matches!(period, InsightsPeriod::All)).then(|| InsightsRange { start: 2 * range.start - range.end, end: range.start });

@@ -9,8 +9,8 @@
 
 use crate::config::operations::{
     parse_alias_map, parse_bool_flag, parse_custom_field_properties, parse_custom_fields_from, parse_done_states_value, parse_optional_bool_flag,
-    parse_optional_string, parse_repos, parse_review_reviewers, parse_serve_folders, parse_simple_csv, parse_sync_remotes, parse_tag_properties,
-    parse_token_list, parse_waiting_states_value, validate_public_url,
+    parse_optional_string, parse_repos, parse_review_reviewers, parse_serve_folders, parse_simple_csv, parse_status_list_value, parse_sync_remotes,
+    parse_tag_properties, parse_token_list, validate_public_url,
 };
 use crate::config::types::*;
 use crate::types::{Priority, TaskStatus, TaskType};
@@ -353,7 +353,16 @@ pub fn waiting_states(_field: &str, value: &str) -> Result<Option<ConfigurableFi
     if value.trim().is_empty() {
         return Ok(None);
     }
-    Ok(Some(ConfigurableField { values: parse_waiting_states_value(value)? }))
+    Ok(Some(ConfigurableField { values: parse_status_list_value(value, "issue_waiting_states")? }))
+}
+
+/// `issue.blocked_states` (DEV-1482): blank unsets the list, as for
+/// [`waiting_states`].
+pub fn blocked_states(_field: &str, value: &str) -> Result<Option<ConfigurableField<TaskStatus>>, ConfigError> {
+    if value.trim().is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(ConfigurableField { values: parse_status_list_value(value, "issue_blocked_states")? }))
 }
 
 pub fn string_list(_field: &str, value: &str) -> Result<StringConfigField, ConfigError> {

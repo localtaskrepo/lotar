@@ -54,7 +54,7 @@ fn harness() -> Harness {
     std::fs::write(home.join("config/agents.toml"), format!("[agents.t3]\nkind = \"t3\"\ncommand = [\"{}\"]\n", script.display())).unwrap();
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
-        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Done]\nagents:\n  fixer:\n    runner: t3\n    provider: claudeAgent\n    model: m\n  named:\n    runner: t3\n    thread_name: \"${{ticket.id}} fix: ${{ticket.title}}\"\n",
+        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Done]\n  waiting_states: [HelpNeeded]\nagents:\n  fixer:\n    runner: t3\n    provider: claudeAgent\n    model: m\n  named:\n    runner: t3\n    thread_name: \"${{ticket.id}} fix: ${{ticket.title}}\"\n",
     );
     let guards = vec![
         EnvVarGuard::set("HARNESSMUX_HOME", home.to_string_lossy().as_ref()),

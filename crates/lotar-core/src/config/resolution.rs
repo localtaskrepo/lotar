@@ -709,7 +709,7 @@ macro_rules! merge_global_layer {
         // issue.done_states is presence-based: an explicit override wins even
         // when it equals the base value, and absence keeps the base setting.
         take_fields!(present $target <- $layer:
-            issue_done_states, issue_waiting_states, default_assignee, default_reporter, server_public_url, scan_ticket_patterns,
+            issue_done_states, issue_waiting_states, issue_blocked_states, default_assignee, default_reporter, server_public_url, scan_ticket_patterns,
         );
         take_fields!(non_empty $target <- $layer: default_tags, members, branch_type_aliases, branch_status_aliases, branch_priority_aliases);
         // Tag and field properties and remotes merge per entry.
@@ -834,7 +834,7 @@ pub(crate) fn apply_project_config_overrides(resolved: &mut ResolvedConfig, proj
     // global list; Some(...) overrides it, including an explicit pin that
     // happens to equal the global value.
     take_fields!(present resolved <- project:
-        issue_done_states, issue_waiting_states, default_assignee, default_reporter, default_status, scan_ticket_patterns,
+        issue_done_states, issue_waiting_states, issue_blocked_states, default_assignee, default_reporter, default_status, scan_ticket_patterns,
     );
     take_fields!(some_extend resolved <- project: tag_properties, custom_field_properties);
     take_fields!(some_non_blank resolved <- project: sync_reports_dir);
@@ -864,6 +864,7 @@ impl ResolvedConfig {
             issue_states: global.issue_states,
             issue_done_states: global.issue_done_states,
             issue_waiting_states: global.issue_waiting_states,
+            issue_blocked_states: global.issue_blocked_states,
             issue_types: global.issue_types,
             issue_priorities: global.issue_priorities,
             tags: global.tags,

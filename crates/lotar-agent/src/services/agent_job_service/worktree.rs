@@ -233,7 +233,9 @@ pub(super) fn resolve_job_worktree(job_id: &str) -> Option<WorktreeCleanupTarget
     Some(WorktreeCleanupTarget { path: std::path::PathBuf::from(path), branch: state.record.worktree_branch.clone() })
 }
 
-pub fn ticket_done_state(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<bool> {
+/// The config of the project that holds the ticket, read from the tasks root
+/// that actually holds it, with that root.
+fn ticket_root_config(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<(std::path::PathBuf, ResolvedConfig)> {
     let (prefix, number) = ticket_id.rsplit_once('-')?;
     if crate::storage::safety::validate_project_prefix(prefix).is_err() || number.parse::<u64>().is_err() {
         return None;
@@ -241,14 +243,23 @@ pub fn ticket_done_state(tasks_dir: &std::path::Path, ticket_id: &str) -> Option
     // DEV-21 review F1: classify against the policy of the tasks root that
     // ACTUALLY holds the ticket, not the issuing workspace — homonymous
     // prefixes across sibling roots carry different completion policies.
+    let storage = crate::storage::manager::Storage::new(tasks_dir);
+    let root = storage.resolve_task_location(ticket_id).ok()?.root;
+    let config = crate::config::resolution::config_for_project(root.as_path(), Some(prefix)).ok()?;
+    Some((root, config))
+}
+
+/// The config of the project that holds the ticket (its waiting and blocked
+/// statuses, DEV-1482), from the tasks root that holds it.
+pub fn ticket_config(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<ResolvedConfig> {
+    ticket_root_config(tasks_dir, ticket_id).map(|(_, config)| config)
+}
+
+pub fn ticket_done_state(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<bool> {
     // A missing or ambiguous identity stays indeterminate (None), which
     // conservatively skips cleanup; every destructive guard is unchanged.
-    let storage = crate::storage::manager::Storage::new(tasks_dir);
-    let root = match storage.resolve_task_location(ticket_id) {
-        Ok(location) => location.root,
-        Err(_) => return None,
-    };
-    let config = crate::config::resolution::config_for_project(root.as_path(), Some(prefix)).ok()?;
+    let (root, config) = ticket_root_config(tasks_dir, ticket_id)?;
+    let (prefix, _) = ticket_id.rsplit_once('-')?;
     // Cleanup must not use the tolerant task parser: damaged files are indeterminate.
     let path = crate::storage::operations::StorageOperations::get_file_path_for_id(&root.join(prefix), ticket_id)?;
     let raw = fs::read_to_string(path).ok()?;
@@ -955,7 +966,8 @@ pub(crate) struct WaitingRunNote {
     pub message: String,
 }
 
-/// A ticket left waiting (HelpNeeded or Blocked) by a job's end or by its
+/// A ticket left waiting (in a status `issue.waiting_states` or
+/// `issue.blocked_states` lists, DEV-1482) by a job's end or by its
 /// held-back start loses its build output: LoTaR runs
 /// `agent.worktree.waiting_run` in each of the ticket's worktrees (DEV-712).
 /// Waits that a rule or LoTaR sets fire no `updated` rule, and a rule's own
@@ -971,8 +983,7 @@ pub(crate) fn run_waiting_command(ticket_id: &str, tasks_dir: &std::path::Path, 
     let Ok(task) = TaskService::get(&Storage::new(tasks_dir), ticket_id, None) else {
         return Vec::new();
     };
-    let waiting =
-        ["HelpNeeded", "Blocked"].iter().find(|name| crate::types::TaskStatus::parse_with_config(name, config).is_ok_and(|status| status == task.status));
+    let waiting = config.waiting_states().iter().chain(config.blocked_states()).find(|status| status.eq_ignore_case(task.status.as_str()));
     let Some(waiting) = waiting else {
         return Vec::new();
     };

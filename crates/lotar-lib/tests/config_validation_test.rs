@@ -35,6 +35,7 @@ fn test_global_config_validation_valid() {
         issue_states: ConfigurableField { values: vec![TaskStatus::from("Todo"), TaskStatus::from("InProgress"), TaskStatus::from("Done")] },
         issue_done_states: None,
         issue_waiting_states: None,
+        issue_blocked_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Low"), Priority::from("Medium"), Priority::from("High")] },
         tags: StringConfigField::new_wildcard(),
@@ -106,6 +107,7 @@ fn test_global_config_validation_privileged_port_warning() {
         issue_states: ConfigurableField { values: vec![TaskStatus::from("Todo")] },
         issue_done_states: None,
         issue_waiting_states: None,
+        issue_blocked_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Medium")] },
         tags: StringConfigField::new_wildcard(),
@@ -186,6 +188,7 @@ fn test_global_config_validation_empty_lists_error() {
         },
         issue_done_states: None,
         issue_waiting_states: None,
+        issue_blocked_states: None,
         issue_types: ConfigurableField {
             values: vec![], // Empty list should trigger error
         },
@@ -268,6 +271,7 @@ fn test_global_config_validation_invalid_defaults() {
         issue_states: ConfigurableField { values: vec![TaskStatus::from("Todo"), TaskStatus::from("InProgress")] },
         issue_done_states: None,
         issue_waiting_states: None,
+        issue_blocked_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature")] },
         issue_priorities: ConfigurableField {
             values: vec![Priority::from("Low")], // Default priority is Medium but only Low is in list
@@ -345,6 +349,7 @@ fn test_global_config_duplicate_entries_warning() {
         issue_states: ConfigurableField { values: vec![TaskStatus::from("Todo"), TaskStatus::from("todo")] },
         issue_done_states: None,
         issue_waiting_states: None,
+        issue_blocked_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("feature")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Low"), Priority::from("Medium")] },
         tags: StringConfigField::new_wildcard(),
@@ -440,6 +445,11 @@ fn test_waiting_states_must_be_configured_statuses() {
     project.issue_states = Some(ConfigurableField { values: vec![TaskStatus::from("Todo"), TaskStatus::from("Done")] });
     project.issue_waiting_states = Some(ConfigurableField { values: vec![TaskStatus::from("NeedsAnswer")] });
     assert!(validator.validate_project_config(&project).has_errors());
+    // DEV-1482: `issue.blocked_states` is checked the same way.
+    project.issue_waiting_states = None;
+    project.issue_blocked_states = Some(ConfigurableField { values: vec![TaskStatus::from("Parked")] });
+    let result = validator.validate_project_config(&project);
+    assert!(result.errors.iter().any(|err| err.message.contains("issue_blocked_states contains values not present in issue_states: Parked")));
 }
 
 #[test]
