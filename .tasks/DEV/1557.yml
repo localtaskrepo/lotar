@@ -1,15 +1,16 @@
 title: sprint normalize --write skips the sprints lock and can overwrite a change made at the same time
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T16:30:29.714920+00:00
-modified: 2026-12-22T22:15:32.946208+00:00
+modified: 2026-12-23T00:33:41.596919+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1550
+  - DEV-1590
 comments:
 - date: 2026-12-22T19:25:57.312622+00:00
   author: claude
@@ -87,10 +88,24 @@ comments:
       reason: the merge runs them
     next: Review again
   job: job-20261222T201850.948Z-658
+- date: 2026-12-23T00:33:31.314416+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** HEAD `c512b5c4f` (the only commit on `main..HEAD`, no newer ticket branch), the ticket, DEV-1550, `AGENTS.md`, `docs/help/sprints.md`, `.config/nextest.toml`. Main's 7 newer commits don't touch the changed files.
+    - **Fix:** `SprintService::normalize` in `crates/lotar-tasks/src/services/sprint_service.rs` reads, canonicalizes and saves under the sprints lock with `atomic_write_file`. `check_normalized` takes no lock and writes nothing. A missing file still comes back as the "Skipping sprint" message. All five "Done when" items hold.
+    - **Last finding (fixed one-second sleep):** fixed. The test now waits for `.tasks/.gitignore` to come back. Only `acquire_storage_lock_within` (`crates/lotar-core/src/storage/safety.rs:163`) restores that file for this command, just before it tries the lock, so the signal is sound. The 120 s limit only catches a hang, so the test doesn't need the `wall-clock` group.
+    - **Failed before the fix:** with main's `normalize.rs` put back, both lock tests failed (`cargo nextest run --workspace -E 'test(sprint_normalize)'`, 2 of 7). I restored the file afterwards.
+    - **Reran:** the sprint tests (`-E 'test(sprint_normalize) | test(/sprint/)'`, 142 tests) passed in 3 runs out of 3. `npm run lint` passed. `npm run test:changed` found no UI or smoke tests that reach the change.
+    - **Setup:** `worktree.ts create` ran without errors.
+    - **Findings:** none. No tickets filed.
+  job: job-20261222T221533.490Z-813
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21bb7ae6e28f7e9986f743e11ccb0bb7e36bbda9904d1e017194cb3fbcb7cc0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26319cf775eb66652958277c21ea735377430df122c75f66337fbdef0dc7c823
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9f6f240b5c44c3374cc0a7a3918d1bf2d90fb946e22fa26adf89c9a1aa22c9f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f8cd469433c0262df5346399863b0cd94a760d5dc0e6d3db2c5f269e63ad9f6
 description: |-
   `lotar sprint normalize --write` reads each sprint file, rewrites it in canonical form and saves it with plain `fs::write` (`crates/lotar-lib/src/cli/handlers/sprint/operations/normalize.rs`, the `SprintNormalizeMode::Write` branch). The sprint writes in `crates/lotar-tasks/src/services/sprint_service.rs` hold the sprints lock (`with_storage_lock` with `sprint_lock_name()`) and save with `atomic_write_file`.
 
@@ -190,4 +205,32 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-23T00:29:12.550648+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f8cd469433c0262df5346399863b0cd94a760d5dc0e6d3db2c5f269e63ad9f6
+- at: 2026-12-23T00:32:30.961665+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1590"]}'
+- at: 2026-12-23T00:33:32.150464+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, review-passed
+- at: 2026-12-23T00:33:41.596919+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, review-passed
+    new: spare, review-returned
 fix_provider: claude

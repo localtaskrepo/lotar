@@ -1,16 +1,16 @@
 title: 'Archiving many tickets is slow: automation run with archive: true takes 1 to 3 s per ticket'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T19:29:16.335968+00:00
-modified: 2026-12-23T00:03:05.015841+00:00
+modified: 2026-12-23T00:21:51.965456+00:00
 effort: 3.96pt
 relationships:
   related:
   - standards:STD-988
   - DEV-1560
+  - DEV-1523
 comments:
 - date: 2026-12-22T20:18:12.515350+00:00
   author: claude
@@ -68,10 +68,49 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1565` onto `main` conflicts in `crates/lotar-agent/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1565` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T00:16:16.959931+00:00
+  author: claude
+  text: |-
+    Merged into main and pushed (`7fed2c7ba`).
+
+    - **Conflict:** `crates/lotar-agent/tests/integration.rs`. Both sides only added a line to the list of test modules (`dev1565_archive_run_cost_test`, `dev1567_env_var_docs_test`). I kept both lines, in sorted order.
+    - **Rebase:** onto `58d94e936`, which gives `8e7157a68`. `worktree.ts create` ran without errors.
+    - **Checks:** all jobs passed in the CI run on GitHub Actions: https://github.com/localtaskrepo/lotar/actions/runs/51204057613. The `merge/DEV-1565` branch has been deleted.
+    - **Main:** fast-forwarded. The pending `.tasks` files are amended into the commit, and it is pushed.
+    - **Trust:** not needed, because no rule or config files changed.
+    - **Health check:** the fix comment already did the timing (about 15 ms per ticket on the INBOX copy). I didn't run it again.
+    - **Follow-ups:** none. The fix and review comments leave no next steps.
+  report:
+    commits:
+    - hash: 7fed2c7ba
+      what: DEV-1565 archive run lists the project folder once and skips epic progress reads (rebased onto main, ticket files amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions run https://github.com/localtaskrepo/lotar/actions/runs/51204057613 on 8e7157a68
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions run https://github.com/localtaskrepo/lotar/actions/runs/51204057613 on 8e7157a68
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions run https://github.com/localtaskrepo/lotar/actions/runs/51204057613 on 8e7157a68
+  job: job-20261222T221535.882Z-814
+- date: 2026-12-23T00:21:41.203797+00:00
+  author: automation
+  text: DEV-1565 is on main (`@localtaskrepo/lotar` at `7fed2c7ba`, `step lotar` at `7fed2c7ba`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 7fed2c7baacb0c6361065d99c201662e3d0f3cc4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad47d9373570d946fe30ea8c1abc741b3ad9015a83c6a99df34c8c9273b9d8cd0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A956c6c211d94f9e997ed6cfba100baa06ee7e428c83bfc1e468c174a564627f2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab946493c7889c89c6b044bc66ee43552cd483135612b889d334079d91d0c1c0e
+releases:
+- 34
 description: |-
   Found 2026-12-22 (STD-988): `lotar automation run "Archive finished tickets"` archived 358 tickets in 300 s in local, and about 81 in 200 s in standards' INBOX (about 3,900 ticket files), on a Mac at load 22.
 
@@ -153,4 +192,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab946493c7889c89c6b044bc66ee43552cd483135612b889d334079d91d0c1c0e
+- at: 2026-12-23T00:16:26.243642+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-23T00:21:40.674932+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T00:21:41.806538+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T00:21:42.773492+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-23T00:21:44.386309+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T00:21:51.601537+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T00:21:51.965456+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

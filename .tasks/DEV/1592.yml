@@ -1,12 +1,56 @@
 title: 'Spare pass (2026-12-22, round 4): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T22:12:01.124236+00:00
-modified: 2026-12-22T23:17:18.632669+00:00
+modified: 2026-12-23T00:22:53.606777+00:00
 effort: 1.28pt
+relationships:
+  related:
+  - DEV-123
+  - DEV-1555
+  - DEV-1561
+  - DEV-1603
+  - DEV-1604
+  - DEV-1605
+comments:
+- date: 2026-12-23T00:22:44.990407+00:00
+  author: claude
+  text: |-
+    Spare pass done: three confirmed bugs filed, no code changed, so nothing to commit.
+
+    - [DEV-1603](https://lotar.pyxzl.net/task/DEV-1603) (Medium): `lotar task diff --fields --commit <sha>` compares with the wrong commit, so it shows wrong changes for every commit but the newest.
+    - [DEV-1604](https://lotar.pyxzl.net/task/DEV-1604) (Medium): `lotar stats effort --transitions` shows other projects' tickets and ignores `--filter` when nothing matches.
+    - [DEV-1605](https://lotar.pyxzl.net/task/DEV-1605) (Low): an effort of `nan` or `inf` is saved and breaks the effort totals.
+
+    Seen, not filed:
+    - `v0.18.0-next.5` has a failed Release run: GitHub had no macOS arm64 runner for it. DEV-1555 added the automatic rerun, DEV-1561 corrects it.
+    - `.tasks/DEV/automation.yml` is behind the copy in standards; `repos.ts` reports it itself.
+    - Newer versions of jscpd, jsdom, knip, vue-router and mermaid (13): for the monthly dependency pass. TypeScript 7 waits in DEV-123.
+
+    Looked at this round: the least-tested command-line code in CI's coverage report (effort, due dates, stats, task history). No full read of the docs against the code.
+
+    Filed: DEV-1603, DEV-1604, DEV-1605
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: GitHub Dependabot, code scanning and secret scanning alerts
+      result: passed
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 1 problem, the shared automation.yml copy is 17 commits behind standards
+    - command: scratch workspace reproduction of the three findings
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+  job: job-20261222T221207.218Z-807
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5399c66a525d71f904c40a0ef3b4310f8376d08256109deaccda65ceb0747de
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -50,3 +94,40 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-23T00:19:20.388114+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass, spare
+    new: spare-pass
+- at: 2026-12-23T00:19:20.707319+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-23T00:20:20.976016+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T00:20:24.702542+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5399c66a525d71f904c40a0ef3b4310f8376d08256109deaccda65ceb0747de
+- at: 2026-12-23T00:22:45.203742+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1555","DEV-1561","DEV-1603","DEV-1604","DEV-1605"]}'
+- at: 2026-12-23T00:22:53.606777+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

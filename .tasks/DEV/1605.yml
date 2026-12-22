@@ -1,0 +1,39 @@
+title: Effort accepts nan and inf, which breaks the effort totals
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-23T00:22:33.985583+00:00
+modified: 2026-12-23T00:22:45.204020+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1592
+description: |-
+  An effort of `nan` or `inf` is accepted and saved, and it breaks the totals of every ticket in the same group.
+
+  **Seen** (0.18.0-next.2, scratch workspace; the code on `main` at `7fed2c7ba` is the same):
+  - `lotar effort DEMO-1 nan` says "effort changed: 2.00h -> NaNpt" and saves `effort: NaNpt`.
+  - `lotar effort DEMO-2 "inf h"` saves `infh`; `lotar add x --effort inf` saves `infpt`.
+  - `lotar --format json stats effort` then gives `"points": null` for that group.
+
+  **Cause**: `parse_token` and `parse_effort` in `crates/lotar-core/src/utils/effort.rs` use Rust's `f64` parser, which reads `nan`, `inf` and `infinity`, and check only `n < 0.0`. The same check is repeated in every branch.
+
+  ## Done when
+  - [ ] Failing tests come first: `nan`, `inf`, `infinity`, `inf h`, `nanpt`, a number too large for `f64` (`1e999h`) and a sum that overflows are refused with a clear message, and the ticket stays unchanged.
+  - [ ] The rule sits in one place in `effort.rs` instead of a check per unit, so the CLI, REST and MCP refuse the same values; a test covers `lotar add`, `lotar effort` and one REST or MCP write.
+  - [ ] A ticket that already holds such a value still loads and can be edited; statistics count it as an invalid effort (0), not as null.
+  - [ ] Valid values keep their result: `1.5h`, `90m`, `1d 4h`, `3`, `3pt`, `0`.
+tags:
+- cli
+history:
+- at: 2026-12-23T00:22:36.071344+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-23T00:22:45.204020+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1592"]}'

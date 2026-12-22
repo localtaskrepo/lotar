@@ -1,0 +1,40 @@
+title: task diff --fields --commit compares with the wrong commit, so it shows wrong changes for all but the newest
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-23T00:22:29.056586+00:00
+modified: 2026-12-23T00:22:45.203897+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1592
+description: |-
+  `lotar task diff <ID> --fields --commit <sha>` compares the chosen commit with the task's second-newest commit, not with the commit before the chosen one. For any commit but the newest, the result is wrong. `docs/help/history.md` says: "The command loads the selected commit and its parent".
+
+  **Seen** (0.18.0-next.2, scratch repository; the code on `main` at `7fed2c7ba` is the same). Four commits: c1 creates the task, c2 changes the title, c3 raises the priority from Medium to High, c4 sets the assignee.
+  - `--fields --commit <c2>`: prints `priority: old High, new Medium`. Expected: title First, new Second.
+  - `--fields --commit <c3>`: prints "No field-level changes detected". Expected: priority Medium, new High.
+  - Without `--fields` the patch for c2 is right.
+
+  **Cause**: `handle_diff` in `crates/lotar-lib/src/cli/handlers/task/history.rs` always takes `commits.get(1)` as the parent.
+
+  ## Done when
+  - [ ] A failing test comes first: `--fields --commit` on a middle commit (also as a short hash) shows that commit's own changes, in text and JSON.
+  - [ ] The comparison uses the next older commit that touched the task file, also across a file move (`path_at_commit`).
+  - [ ] The task's first commit keeps the behaviour documented for a missing side.
+  - [ ] A commit that didn't touch the task file compares with the newest older commit that did, or gives a clear error; `docs/help/history.md` says which.
+  - [ ] Without `--commit`, the output is unchanged.
+tags:
+- cli
+history:
+- at: 2026-12-23T00:22:32.312894+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-23T00:22:45.203897+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1592"]}'

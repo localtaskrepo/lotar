@@ -1,16 +1,54 @@
 title: 'Sprint dates: ''tomorrow'' is saved as text, so the sprint moves every day; unreadable or reversed dates are saved too'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T22:09:30.920547+00:00
-modified: 2026-12-22T23:17:22.261674+00:00
+modified: 2026-12-23T00:32:44.387151+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1589
   - DEV-1575
+  - DEV-1591
+  - DEV-1557
+comments:
+- date: 2026-12-23T00:32:30.238657+00:00
+  author: claude
+  text: |-
+    Sprint dates no longer move, and unreadable or reversed dates are refused with nothing written.
+
+    - **Saved dates:** `tomorrow`, `+2w` or `3 days ago` become a timestamp on create and update; `2026-12-20` stays as given.
+    - **Refused:** unreadable dates, lengths and grace periods, and an end at or before its start. The message names field and value (CLI exit 1, REST 400, MCP invalid params). The check is in `sprint_service.rs`, shared by all three.
+    - **Old files:** still load and warn. An update checks only what it sets, so renaming a broken sprint works; bad `sprints.defaults` still only warn.
+    - **Web form:** shows the refusal and keeps what was typed. It no longer sends a length it worked out itself (such as `2w 1d 2h`) next to an end date, and on edit sends only changed date fields. No page, component or style changed.
+    - **Also changed:** `sprint start` and `sprint close` go through the same check, so closing before the recorded start is refused, even with `--force`.
+    - **Also fixed:** huge offsets such as `+99999999999999999w` crashed the date parser; they are now errors.
+    - **Tests first:** the moving date and bad values failed before the fix (3 of 6 new Rust tests, both new form tests); the other 3 guard behaviour that had to stay.
+    - **Docs:** new "Dates and durations" section in `docs/help/sprints.md`; `docs/openapi.json`, CLI help and MCP descriptions name the accepted forms.
+
+    **Overlap:** `main` has not moved. No text conflict with the ten open branches that share files (DEV-1557, 1574, 1575, 1576, 1578, 1580, 1583, 1584, 1591, 1595). But DEV-1591's new calendar test creates a sprint with an unreadable date through `SprintService::create`, which is now refused: it fails once both are in. Commented there with the fix.
+  report:
+    commits:
+    - hash: 09faac189
+      what: check sprint dates and durations in the service, save relative dates as timestamps
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: all parts, run in parallel
+    - command: cargo nextest run (sprint, dev1590, time, due, release, dev64, dev82, openapi, schema filters)
+      result: passed
+      reason: 258 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 55 tests, includes the new smoke spec
+    - command: npm test and full smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review; if DEV-1591 lands first or second, adjust its calendar test (see overlap)
+  job: job-20261222T221141.977Z-804
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14aac05939891c670d175dd1140d5738f2acde24a6455b7c134f0487b44b47bd
 description: |-
   Found by the spare pass DEV-1589 (binary 0.18.0-next.2, scratch workspace).
 
@@ -67,3 +105,48 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T00:19:19.541131+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: ''
+- at: 2026-12-23T00:19:19.843188+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T00:20:21.399460+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T00:20:24.765978+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14aac05939891c670d175dd1140d5738f2acde24a6455b7c134f0487b44b47bd
+- at: 2026-12-23T00:32:28.835440+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1591"]}'
+- at: 2026-12-23T00:32:30.962246+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1557"]}'
+- at: 2026-12-23T00:32:43.293356+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T00:32:44.387151+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

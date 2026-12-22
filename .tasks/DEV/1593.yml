@@ -1,16 +1,51 @@
 title: T3 Code and Amp jobs pass bans harnessmux can't enforce; the next harnessmux refuses to start them
-status: Todo
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T22:13:41.092646+00:00
-modified: 2026-12-22T23:17:11.320949+00:00
+modified: 2026-12-23T00:33:11.871949+00:00
 effort: 1.28pt
 relationships:
   related:
   - harnessmux:HARN-124
   - DEV-618
+comments:
+- date: 2026-12-23T00:32:27.407720+00:00
+  author: claude
+  text: |-
+    T3 Code and Amp jobs now start without bans harnessmux can't enforce, so the harnessmux of HARN-124 will run them.
+
+    - **New sessions:** `t3` and `amp` get no `git push` or outside-edit rule. Nothing applied those rules there before either, so no protection is lost.
+    - **`tools.disallowed`:** on `t3` it still goes into the worktree's Claude settings, no longer to harnessmux too. On `amp` it is still passed, so the new harnessmux refuses the job and says why.
+    - **Continued sessions:** a saved `t3` or `amp` session takes the job's rules in place of its old bans, also when its last launch made no thread and when a job is taken over after a restart. Claude, Codex and other ACP agents keep theirs.
+    - **`on_permission: deny`** is passed on as before. I found no such profile and no `runner: amp` in the standards configs or the repos' `.tasks/config.yml`. I didn't check `~/.lotar`.
+    - **Evidence:** both new tests failed before the fix. 192 job tests pass with harnessmux 0.6.3 and with the HARN-124 build, which refuses bans.
+    - A first run in the worktree failed 105 tests: its `lotar` binary was a leftover built in the main checkout. After a rebuild all passed.
+    - **Help:** `docs/help/agent.md` (Permissions) and `docs/help/config-reference.md` say all this. No overlap with `main` or running threads.
+  report:
+    commits:
+    - hash: 840e6137a
+      what: no bans on t3 and amp sessions, old records cleaned on resume, help pages
+    checks:
+    - command: npm run lint (its parts in parallel)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: picked no spec for these files
+    - command: cargo nextest dev503, dev510, lotar-agent-t3, agent_runner (192 tests)
+      result: passed
+    - command: the same 192 tests against harnessmux branch agent/HARN-124
+      result: passed
+    - command: cargo nextest hosted, run_inputs, docs tests
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge. A lotar with this commit must be released and installed before harnessmux ships HARN-124
+  job: job-20261222T221439.977Z-810
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa00d13aede9b6cd89b9620b78862ccc2463d49ed16f32da8f4ab6fe2d0a99545
 description: |-
   harnessmux will refuse to start Amp and T3 Code sessions that carry a ban it can't enforce (HARN-124, owner 2026-12-22: "refuse (Refuse to start, after lotar is adapted)"). lotar puts such bans on every T3 Code and Amp job, so its jobs would stop starting with that harnessmux. This ticket adapts lotar first. HARN-124 is built and waits for it.
 
@@ -29,14 +64,14 @@ description: |-
 
   ## Done when
 
-  - [ ] A `t3` job's session has no `deny_commands`, `deny_tools` or `confine_writes`, at `workspace` and `full`, with and without `tools.disallowed`, on Claude and other providers.
-  - [ ] An `amp` job's session has no default ban; with `tools.disallowed` set it still has `deny_tools`.
-  - [ ] A `t3` or `amp` session whose saved record holds those bans resumes without them; the saved record no longer has them. Also when its last launch made no thread, and when it follows a run after a restart.
-  - [ ] `tools.disallowed` still reaches a T3 Claude thread's `.claude/settings.local.json`, here and on another host.
-  - [ ] `on_permission: deny` in a profile is passed on as before: a ban someone wrote, which the new harnessmux refuses.
-  - [ ] ACP agents' rules don't change.
-  - [ ] `docs/help/agent.md` (Permissions) and `docs/help/config-reference.md` say that T3 Code and Amp get no push or outside-edit rule, and that `tools.disallowed` has no effect on a T3 thread of a provider other than Claude.
-  - [ ] Tests fail first.
+  - [x] A `t3` job's session has no `deny_commands`, `deny_tools` or `confine_writes`, at `workspace` and `full`, with and without `tools.disallowed`, on Claude and other providers.
+  - [x] An `amp` job's session has no default ban; with `tools.disallowed` set it still has `deny_tools`.
+  - [x] A `t3` or `amp` session whose saved record holds those bans resumes without them; the saved record no longer has them. Also when its last launch made no thread, and when it follows a run after a restart.
+  - [x] `tools.disallowed` still reaches a T3 Claude thread's `.claude/settings.local.json`, here and on another host.
+  - [x] `on_permission: deny` in a profile is passed on as before: a ban someone wrote, which the new harnessmux refuses.
+  - [x] ACP agents' rules don't change.
+  - [x] `docs/help/agent.md` (Permissions) and `docs/help/config-reference.md` say that T3 Code and Amp get no push or outside-edit rule, and that `tools.disallowed` has no effect on a T3 thread of a provider other than Claude.
+  - [x] Tests fail first.
 tags:
 - agent
 - spare
@@ -74,3 +109,43 @@ history:
   - field: tags
     old: agent
     new: agent, spare
+- at: 2026-12-23T00:19:21.317791+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent
+- at: 2026-12-23T00:19:21.631247+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-23T00:24:15.096655+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T00:24:16.397153+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa00d13aede9b6cd89b9620b78862ccc2463d49ed16f32da8f4ab6fe2d0a99545
+- at: 2026-12-23T00:32:26.935011+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-23T00:33:10.877300+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T00:33:11.871949+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

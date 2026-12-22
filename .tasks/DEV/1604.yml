@@ -1,0 +1,38 @@
+title: stats effort --transitions shows other projects' tickets and ignores --filter when nothing matches
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-23T00:22:31.468411+00:00
+modified: 2026-12-23T00:22:45.203960+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1592
+description: |-
+  `lotar stats effort --transitions <STATUS>` shows other projects' tickets when none in the chosen project match, and it then also ignores `--filter`.
+
+  **Seen** (0.18.0-next.2, scratch repository with projects DEMO and OTH; the code on `main` at `7fed2c7ba` is the same). Only OTH-1 (5h, assignee zed) moved to Done:
+  - `lotar stats effort --transitions Done --since 14d --project DEMO` prints `5.00h  zed`; the JSON says `"project":"DEMO"`. Expected: no rows.
+  - `lotar stats effort --transitions Done --since 14d --global --filter assignee:nobody` prints `5.00h  zed`. Expected: no rows.
+
+  **Cause**: in `crates/lotar-lib/src/cli/handlers/stats/effort.rs`, when the filtered list is empty, a fallback ("if strict listing yielded no tasks (e.g., due to YAML casing)") scans every project folder again and applies neither the project nor the filter. It also repeats the commit walk and builds a `TaskDTO` by hand.
+
+  ## Done when
+  - [ ] Failing tests come first, for both cases above, in text and JSON.
+  - [ ] The fallback is removed. If a test shows a task file the normal listing misses, fix that in the listing instead, so `lotar list` finds it too.
+  - [ ] No matching ticket prints "No tasks with effort found." and gives JSON `count: 0` with empty `items`.
+  - [ ] Tickets that did move to the status in the window are still counted, with `--project`, `--global` and `--filter`.
+tags:
+- cli
+history:
+- at: 2026-12-23T00:22:35.082492+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-23T00:22:45.203960+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1592"]}'

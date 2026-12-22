@@ -1,11 +1,11 @@
 title: Calendar hover card runs off the screen when a ticket has many attachments
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T20:18:39.891273+00:00
-modified: 2026-12-22T22:22:49.333195+00:00
+modified: 2026-12-23T00:36:44.031027+00:00
 effort: 2.19pt
 comments:
 - date: 2026-12-22T20:26:50.423908+00:00
@@ -69,6 +69,19 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261222T202721.655Z-667
+- date: 2026-12-23T00:36:34.001108+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `25b5d1c49` (5 UI files vs merge base), the ticket, comment #1, the 24 screenshots, recent `main` history of the touched files (no newer changes). No related tickets.
+    - Done when: all three met. The hover card shows 6 files then "+N more file(s)". `updateTeleportPosition` now puts the top margin first (`view/components/TaskHoverCard.vue:164`). `max-height` with `overflow: hidden` keeps the card inside the window (content-box, so the card plus padding and border = window − 16 px).
+    - `MarkdownContent.vue` and `Calendar.vue` are the only users; the dependency graph doesn't use the card, as the fix agent said.
+    - Unit test fails on main's `TaskHoverCardBody.vue` (50 rows instead of 6) and passes with the fix: `npm run test:ui:agent -- view/__tests__/attachmentPreviews.spec.ts` (14/14).
+    - Smoke passed: `npm run test:smoke:agent -- smoke/tests/ui.calendar-hover-card.smoke.spec.ts smoke/tests/ui.task-references.smoke.spec.ts` (2/2). Lint passed: `lint:frontend`, eslint, oxlint and prettier on the changed files. The full suites were not run; the merge runs them.
+    - My own screenshots (scratch workspace: 50 attachments, plus a ticket with a 2,500-character title; light and dark at 1920, 1440 and 390 px). The files card is 342 px tall and fully visible. The long-title card starts at y=8 and is cut off 8 px above the bottom, as the ticket asks. Nothing looks wrong.
+    - No stray files, no second copy of the fix. The `white-space: nowrap` change in `AttachmentTile.vue` is a small related fix for the file labels, shown in the screenshots.
+  job: job-20261222T222249.584Z-817
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe3260f38408b3ebc303fe8ef0fd7e006e1bfafbb295e4fe856dd2918517ea51
 - attachment: calendar-hover-after-dark-1440.4b5ed08b4301ef28b0f32e0a473aabbe.png
@@ -95,6 +108,7 @@ references:
 - attachment: reference-hover-before-light-1440.010842c817ae11b484c5abc63ce7b082.png
 - attachment: reference-hover-before-light-1920.5038f46d652d69a0b4a5112241ba3cfa.png
 - attachment: reference-hover-before-light-390.6caab4353930f9e2f77733744f194738.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4143461d2ceada6253bef27b46b3fc20c9362245116fd2e8aea7986356e5032
 description: |-
   ## What happens
 
@@ -279,4 +293,27 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-23T00:34:28.136498+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4143461d2ceada6253bef27b46b3fc20c9362245116fd2e8aea7986356e5032
+- at: 2026-12-23T00:36:43.808735+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, review-passed
+- at: 2026-12-23T00:36:44.031027+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, ui, review-passed
+    new: web-ui, ui
 fix_provider: claude

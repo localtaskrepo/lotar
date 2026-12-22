@@ -1390,12 +1390,12 @@ fn hub_drops_buffered_events_when_a_collision_appears() {
     await_event(&mut reader, "ready");
     let flush_at = Instant::now() + Duration::from_secs(5);
     hub_json(&serve, "POST", "/api/tasks/update", Some(r#"{"id":"FIRST-1","title":"buffered"}"#), 200);
+    // Let the stream buffer the event: one that arrives during the collision is dropped, not buffered.
+    thread::sleep(Duration::from_millis(500));
     std::fs::create_dir(second.join(".tasks/FIRST")).unwrap();
-    let deadline = Instant::now() + RESPONSE_TIMEOUT;
-    while serve.get("/api/tasks/list").0 != 409 {
-        assert!(Instant::now() < deadline, "the collision never reached the hub");
-        thread::sleep(Duration::from_millis(20));
-    }
+    // Every write rescans the served folders, so the hub sees the collision without a file event,
+    // which can come late or never under load (DEV-1559).
+    hub_json(&serve, "POST", "/api/tasks/update", Some(r#"{"id":"FIRST-1","title":"refused"}"#), 409);
     assert!(Instant::now() < flush_at, "the collision arrived after the flush; the test proves nothing");
     // Past the debounce window, the stream must stay silent (the next heartbeat is 15 s away).
     reader.get_ref().set_read_timeout(Some(flush_at - Instant::now() + Duration::from_secs(2))).unwrap();

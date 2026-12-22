@@ -1,16 +1,56 @@
 title: GET /api/status often takes 5 to 33 s on the standards server, while other requests take under 2 s
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-23T00:02:33.582172+00:00
+modified: 2026-12-23T00:26:51.984008+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1386
   - DEV-1423
+comments:
+- date: 2026-12-23T00:26:33.356250+00:00
+  author: claude
+  text: |-
+    The status feed no longer rereads every job log after another folder's feed. The live gain is still to be measured after the release.
+
+    **Cause**
+    - `job_activity` kept the saved logs of one folder only. A hub serves 15: a feed for another folder dropped them, and the next one read all of standards' logs again (2,478 files, 162 MB). That fits the slow and fast answers alternating.
+    - `ticket_activity` had the same fault for the backlog, about 0.1 to 0.2 s.
+
+    **Timings**
+    - Live, `sample` over 55 s: one request spent 156 of 188 samples in `job_activity`, 143 of them in `read` on logs. My own requests with the logs kept took 0.22 to 0.41 s.
+    - Live, asking for DEV, then standards: 3.4 s, 3.3 s, then 0.2 s. With the files in the disk cache: 0.4 to 0.5 s, then 0.2 s.
+    - Copy of the served folders, dev build, another folder's feed before every third request, 3 ticket events before each: before median 190, p95 523, max 532 ms; after median 177, p95 197, max 230 ms. The logs were in the disk cache, so the copy doesn't show the multi-second case.
+
+    **Change**
+    - Both caches are kept per folder; an event reaches every kept folder. A first read of one folder's logs no longer blocks another's.
+    - The test in `dev881_status_feed_test.rs` failed before the fix.
+
+    **Still open**
+    - The 5 to 33 s requests weren't caught in a sample; the slowest live request I measured took 16.7 s. That rereading caused those is my inference.
+    - Another delay remains: one sampled request (about 1.8 s) spent some 60 % waiting for macOS's free-space reading (`disk_gate`, `CacheDelete`). It is normally 25 to 98 ms. If the live check still shows slow answers, look there first.
+    - The first request after a restart still reads all logs, 2 to 3 s here.
+    - The 95 % box stays open until the live check. No overlap with main.
+  report:
+    commits:
+    - hash: d75fe8557
+      what: keep job logs and tickets per folder in the status feed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (43 status feed, activity, anomaly and hub tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: live /api/status within 1 s in 95 %
+      result: not_run
+      reason: needs the release on the standards server
+    next: 'After the release: 50 requests to the live standards server over 10 minutes with agent jobs running; note how many took over 1 s and over 5 s'
+  job: job-20261222T230950.419Z-906
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
 description: |-
@@ -34,9 +74,9 @@ description: |-
   DEV-1386 and DEV-1423 cover this server's memory and idle CPU, not the answer time.
 
   ## Done when
-  - [ ] The part that takes the time is named here, with timings from a build with symbols on a copy of the served folders, or from the live server.
+  - [x] The part that takes the time is named here, with timings from a build with symbols on a copy of the served folders, or from the live server.
   - [ ] `/api/status` answers within 1 s in 95 % of requests, also while agent jobs write tickets, measured before and after.
-  - [ ] A test covers the cause.
+  - [x] A test covers the cause.
   - [ ] After the release, 50 requests to the live standards server over 10 minutes with agent jobs running: how many took over 5 s, noted here.
 tags:
 - backend
@@ -74,3 +114,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
+- at: 2026-12-23T00:26:33.121632+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-23T00:26:51.984008+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

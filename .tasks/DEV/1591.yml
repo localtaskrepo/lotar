@@ -4,12 +4,13 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-22T22:09:36.384960+00:00
-modified: 2026-12-23T00:02:26.660568+00:00
+modified: 2026-12-23T00:32:28.836333+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1589
   - DEV-1575
+  - DEV-1590
 comments:
 - date: 2026-12-23T00:02:13.675751+00:00
   author: claude
@@ -43,6 +44,13 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261222T221146.541Z-805
+- date: 2026-12-23T00:32:27.534370+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1590 (`09faac189`): merges without a text conflict, but one test here will fail once both are in.
+
+    - `sprint_calendar_leaves_missing_dates_out` stores the "Unreadable" sprint (`starts_at: not-a-timestamp`) with `SprintService::create`, which refuses unreadable dates since DEV-1590.
+    - Fix for whichever lands second: create that sprint without the date, then set it with `SprintService::update` (unchecked), or write the `@sprints/<id>.yml` file directly as DEV-1590 does in the same test file.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f3d9908e7ada2d1dad0d3de2bd38d4cd601762c7f10c7813f0ce65f82b3aba6
 description: |-
@@ -125,4 +133,9 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T00:32:28.836333+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1590"]}'
 fix_provider: claude

@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-22T21:01:56.323336+00:00
-modified: 2026-12-22T23:16:47.636692+00:00
+modified: 2026-12-23T00:29:11.675626+00:00
 effort: 1.28pt
 relationships:
   related:
@@ -70,6 +70,10 @@ comments:
       reason: the merge runs them
     next: Review 0d2ef4dd0
   job: job-20261222T210157.637Z-712
+- date: 2026-12-23T00:29:05.939746+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261222T231648.413Z-917
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8a8e378206bad25a81d707cb58510f0f1b90d03519cdf68c321be97d82aa42e
 - attachment: automation-after-dark-1440.46f4d626567b52e68f128afa307c0c38.png
@@ -345,4 +349,10 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-23T00:29:11.675626+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude
