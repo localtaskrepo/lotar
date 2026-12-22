@@ -1,8 +1,8 @@
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::super::{
-    JsonRpcRequest, JsonRpcResponse, MCP_DEFAULT_PROJECT_LIST_LIMIT, MCP_MAX_CURSOR, MCP_MAX_PROJECT_LIST_LIMIT, err, ok, parse_cursor_value,
-    parse_limit_value, resolve_tasks_dir, text_result,
+    JsonRpcRequest, JsonRpcResponse, MCP_DEFAULT_PROJECT_LIST_LIMIT, MCP_MAX_CURSOR, MCP_MAX_PROJECT_LIST_LIMIT, err, parse_cursor_value, parse_limit_value,
+    resolve_tasks_dir, text_result,
 };
 use crate::services::project_service::ProjectService;
 
@@ -45,18 +45,7 @@ pub(crate) fn handle_project_list(req: JsonRpcRequest) -> JsonRpcResponse {
     payload.insert("hasMore".to_string(), Value::Bool(has_more));
     payload.insert("nextCursor".to_string(), next_cursor.map(|pos| Value::String(pos.to_string())).unwrap_or(Value::Null));
     payload.insert("projects".to_string(), serde_json::to_value(&page).unwrap_or_else(|_| Value::Array(Vec::new())));
-    ok(
-        req.id,
-        json!({
-            "content": [
-                {
-                    "type": "text",
-                    "text": serde_json::to_string_pretty(&Value::Object(payload))
-                        .unwrap_or_else(|_| "{}".into())
-                }
-            ]
-        }),
-    )
+    text_result(req.id, &Value::Object(payload))
 }
 
 pub(crate) fn handle_project_stats(req: JsonRpcRequest) -> JsonRpcResponse {

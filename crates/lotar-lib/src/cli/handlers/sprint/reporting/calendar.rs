@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use jiff::SignedDuration;
 use jiff::Timestamp;
 use std::path::Path;
@@ -11,16 +12,16 @@ use crate::storage::manager::Storage;
 
 use super::helpers::format_duration;
 
-pub(crate) fn handle_calendar(calendar_args: &SprintCalendarArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_calendar(calendar_args: &SprintCalendarArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     if let Some(limit) = calendar_args.limit
         && limit == 0
     {
-        return Err("--limit must be greater than zero".to_string());
+        return Err("--limit must be greater than zero".into());
     }
 
     let storage = Storage::try_open(tasks_root).ok_or_else(|| "No sprints found. Create one before running calendar.".to_string())?;
 
-    let records = SprintService::list(&storage).map_err(|err| err.to_string())?;
+    let records = SprintService::list(&storage)?;
     let context = compute_sprint_calendar(&records, calendar_args.include_complete, calendar_args.limit, Timestamp::now());
 
     match renderer.format {

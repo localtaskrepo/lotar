@@ -187,41 +187,43 @@ pub(super) fn not_found(msg: String) -> HttpResponse {
 }
 
 /// Map a typed service error onto the canonical REST error envelope
-/// (DEV-58). Classification is exhaustive over [`LoTaRError`] and never
-/// inspects message text: validation and identifier-syntax faults are
+/// (DEV-58): status and `code` by [`error_class`], and the error itself in
+/// `details`, so a client never reads the message text (DEV-1218).
+#[expect(clippy::needless_pass_by_value, reason = "used as a map_err function")]
+pub(super) fn map_lotar_error(err: LoTaRError) -> HttpResponse {
+    let (status, code) = error_class(&err);
+    let message = match &err {
+        // These diagnostics read best without the enum prefix.
+        LoTaRError::ValidationError(msg) | LoTaRError::Conflict(msg) => msg.clone(),
+        other => other.to_string(),
+    };
+    envelope_json(status, "error", &crate::api_types::ApiErrorPayload { code: code.to_string(), message, details: Some((&err).into()) })
+}
+
+/// Classification is exhaustive over [`LoTaRError`] and never inspects
+/// message text: validation and identifier-syntax faults are
 /// 400 INVALID_ARGUMENT; missing task/sprint/project resources are
-/// 404 NOT_FOUND; serialization, index, and genuine IO faults are
-/// 500 INTERNAL. Two IO-shaped conditions stay client errors because
+/// 404 NOT_FOUND; serialization, index, configuration and genuine IO faults
+/// are 500 INTERNAL. Two IO-shaped conditions stay client errors because
 /// they are coordination states the caller can resolve and retry: lock
 /// contention (io `WouldBlock`) and a pending transaction journal
-/// (typed marker, see [`crate::storage::safety`]); both keep their
-/// exact diagnostics.
-pub(super) fn map_lotar_error(err: LoTaRError) -> HttpResponse {
+/// (typed marker, see [`crate::storage::safety`]).
+fn error_class(err: &LoTaRError) -> (u16, &'static str) {
     match err {
-        // Validation diagnostics read best without the enum prefix; the
-        // InvalidTaskId display keeps its "Invalid task ID: " qualifier.
-        LoTaRError::ValidationError(msg) => bad_request(msg),
-        err @ LoTaRError::InvalidTaskId(_) => bad_request(err.to_string()),
-        err @ (LoTaRError::TaskNotFound(_) | LoTaRError::SprintNotFound(_) | LoTaRError::ReleaseNotFound(_) | LoTaRError::ProjectNotFound(_)) => {
-            not_found(err.to_string())
-        }
-        err @ (LoTaRError::SerializationError(_) | LoTaRError::IndexError(_)) => internal_error(err.to_string()),
-        LoTaRError::Conflict(msg) => conflict(&msg),
+        LoTaRError::ValidationError(_) | LoTaRError::InvalidTaskId(_) | LoTaRError::Message(_) => (400, "INVALID_ARGUMENT"),
+        LoTaRError::TaskNotFound(_)
+        | LoTaRError::SprintNotFound(_)
+        | LoTaRError::ReleaseNotFound(_)
+        | LoTaRError::JobNotFound(_)
+        | LoTaRError::ProjectNotFound(_) => (404, "NOT_FOUND"),
+        LoTaRError::SerializationError(_) | LoTaRError::IndexError(_) | LoTaRError::Config(_) => (500, "INTERNAL"),
+        LoTaRError::Conflict(_) => (409, "CONFLICT"),
         // The whole message names the cleanup; the status is the cause's.
-        LoTaRError::SprintCleanupFailed { sprint, source } => {
-            let message = format!("Sprint #{sprint}{}{source}", crate::errors::SPRINT_CLEANUP_FAILED);
-            match map_lotar_error(*source).status {
-                400 => bad_request(message),
-                404 => not_found(message),
-                409 => conflict(&message),
-                _ => internal_error(message),
-            }
-        }
+        LoTaRError::SprintCleanupFailed { source, .. } => error_class(source),
         LoTaRError::IoError(io_err) => {
             let coordination_refusal = io_err.kind() == std::io::ErrorKind::WouldBlock
                 || io_err.get_ref().is_some_and(|inner| inner.downcast_ref::<crate::storage::safety::PendingJournalRefusal>().is_some());
-            let message = format!("IO error: {io_err}");
-            if coordination_refusal { bad_request(message) } else { internal_error(message) }
+            if coordination_refusal { (400, "INVALID_ARGUMENT") } else { (500, "INTERNAL") }
         }
     }
 }
@@ -288,6 +290,9 @@ mod dev58_error_mapping_cases {
         assert_envelope(&map_lotar_error(LoTaRError::ProjectNotFound("ORPH".into())), 404, "NOT_FOUND", "Project not found: ORPH");
         assert_envelope(&map_lotar_error(LoTaRError::SerializationError("bad yaml".into())), 500, "INTERNAL", "Serialization error: bad yaml");
         assert_envelope(&map_lotar_error(LoTaRError::IndexError("stale".into())), 500, "INTERNAL", "Index error: stale");
+        let config = crate::config::types::ConfigError::ParseError("line 3".into());
+        assert_envelope(&map_lotar_error(config.into()), 500, "INTERNAL", "Parse Error: line 3");
+        assert_envelope(&map_lotar_error("No sprints found.".into()), 400, "INVALID_ARGUMENT", "No sprints found.");
         assert_envelope(&map_lotar_error(LoTaRError::IoError(std::io::Error::other("disk on fire"))), 500, "INTERNAL", "IO error: disk on fire");
         // A failed cleanup after a sprint delete keeps its cause's status (DEV-1253).
         let cleanup = |source| LoTaRError::SprintCleanupFailed { sprint: 7, source: Box::new(source) };

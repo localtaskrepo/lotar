@@ -20,6 +20,7 @@
 //! is over then, so all of it comes back (DEV-931).
 
 use crate::config::types::AgentHostConfig;
+use crate::errors::AgentResult;
 use crate::services::agent_hosts::{Check, Probe, Ssh, quote, stop_child};
 use std::collections::BTreeMap;
 #[cfg(unix)]
@@ -184,17 +185,17 @@ impl Hosted {
         checkout: &Checkout<'_>,
         settings: &ThreadSettings,
         mcp: Option<McpServer>,
-        check: Result<Check, String>,
+        check: AgentResult<Check>,
         cancelled: &dyn Fn() -> bool,
-    ) -> Result<(Self, Vec<String>), String> {
+    ) -> AgentResult<(Self, Vec<String>)> {
         let Checkout { repo_root, worktree, branch } = *checkout;
         let check = check?;
         let thread = matches!(check, Check::Thread(_));
         let go_on = || if cancelled() { Err("the job was cancelled".to_string()) } else { Ok(()) };
         match check.run(host) {
             Probe::Ready => {}
-            Probe::Down(why) | Probe::Refused(why) => return Err(why),
-            Probe::Unknown => return Err("it didn't answer".to_string()),
+            Probe::Down(why) | Probe::Refused(why) => return Err(why.into()),
+            Probe::Unknown => return Err("it didn't answer".into()),
         }
         go_on()?;
         let ssh = Ssh::new(&host.ssh);
@@ -226,8 +227,8 @@ impl Hosted {
         if thread {
             match hosted.ssh.run(&format!("t3 project add {repo}")) {
                 Ok(_) => {}
-                Err(err) if err.contains("already") || err.contains("exists") => {}
-                Err(err) => return Err(format!("`t3 project add` failed there: {err}")),
+                Err(err) if ["already", "exists"].iter().any(|known| err.to_string().contains(known)) => {}
+                Err(err) => return Err(format!("`t3 project add` failed there: {err}").into()),
             }
             go_on()?;
         }
@@ -259,7 +260,7 @@ impl Hosted {
     /// (DEV-911), in the job's worktree there, with its table env and `env`. A profile's own
     /// `command` (already in `table`) runs as it is; else the agent's pinned
     /// adapter through npx.
-    pub fn agent_table(&self, mut table: harnessmux::AgentTable, agent: &str, env: &BTreeMap<String, String>) -> Result<harnessmux::AgentTable, String> {
+    pub fn agent_table(&self, mut table: harnessmux::AgentTable, agent: &str, env: &BTreeMap<String, String>) -> AgentResult<harnessmux::AgentTable> {
         let mut spec = table.get(agent).map_err(|err| err.to_string())?.clone();
         // The agent's env from the table and the profile go there; this machine's
         // own (PATH, LOTAR_*) stays with the local ssh.
@@ -298,14 +299,14 @@ impl Hosted {
 
     /// An earlier job's worktree at the path: it goes when it holds no work
     /// this machine lacks, else the job stays here.
-    fn clear_earlier_worktree(&self) -> Result<Option<String>, String> {
+    fn clear_earlier_worktree(&self) -> AgentResult<Option<String>> {
         let (repo, tree) = (self.remote(&self.repo_root), self.remote(&self.worktree));
         let found = self.ssh.run(&format!("if test -e {tree}; then git -C {tree} status --porcelain; echo '--lotar--'; git -C {tree} rev-parse HEAD; fi"))?;
         let Some((status, head)) = found.split_once("--lotar--") else {
             return Ok(None);
         };
         if !status.trim().is_empty() {
-            return Err(format!("{} has uncommitted work of an earlier job in {}; commit or remove it there first", self.name, self.worktree.display()));
+            return Err(format!("{} has uncommitted work of an earlier job in {}; commit or remove it there first", self.name, self.worktree.display()).into());
         }
         let head = head.trim();
         if !head.is_empty() && !self.mac_has(head) {
@@ -315,7 +316,8 @@ impl Hosted {
                     "the worktree {} on {} has commits this machine lacks ({head}); bring them back first",
                     self.worktree.display(),
                     self.name
-                ));
+                )
+                .into());
             }
         }
         self.ssh.run(&format!("git -C {repo} worktree remove --force {tree}"))?;
@@ -327,20 +329,20 @@ impl Hosted {
         git(&self.worktree, &["merge-base", "--is-ancestor", commit, "HEAD"]).is_ok()
     }
 
-    fn push(&self) -> Result<(), String> {
+    fn push(&self) -> AgentResult<()> {
         let refspec = format!("HEAD:refs/heads/{}", self.branch);
         self.transfer(&["push", "--force", "--quiet", &self.ssh.git_url(&self.repo_root), &refspec])
-            .map_err(|err| format!("pushing {} to {} failed: {err}", self.branch, self.name))
+            .map_err(|err| format!("pushing {} to {} failed: {err}", self.branch, self.name).into())
     }
 
     fn fetched_ref(&self) -> String {
         format!("refs/lotar-host/{}", self.branch)
     }
 
-    fn fetch(&self) -> Result<(), String> {
+    fn fetch(&self) -> AgentResult<()> {
         let refspec = format!("+refs/heads/{}:{}", self.branch, self.fetched_ref());
         self.transfer(&["fetch", "--quiet", &self.ssh.git_url(&self.repo_root), &refspec])
-            .map_err(|err| format!("fetching {} from {} failed: {err}", self.branch, self.name))
+            .map_err(|err| format!("fetching {} from {} failed: {err}", self.branch, self.name).into())
     }
 
     /// `git <args>` that reaches the host over ssh, stopped after
@@ -348,7 +350,7 @@ impl Hosted {
     /// receive-pack or upload-pack that hangs there, and set-up or the job's
     /// end would wait on it and keep the host's slot. A transfer that doesn't
     /// finish in time fails as a host that doesn't answer (DEV-1238).
-    fn transfer(&self, args: &[&str]) -> Result<(), String> {
+    fn transfer(&self, args: &[&str]) -> AgentResult<()> {
         let limit = crate::services::agent_env::t3_limit(TRANSFER_LIMIT);
         let git_ssh = self.git_ssh();
         let args: Vec<&str> = ["-c", git_ssh.as_str()].into_iter().chain(args.iter().copied()).collect();
@@ -362,7 +364,7 @@ impl Hosted {
     }
 
     /// The Claude settings and `.mcp.json` the thread reads, out of its commits.
-    fn write_settings(&self, settings: &ThreadSettings, socket: Option<&str>) -> Result<(), String> {
+    fn write_settings(&self, settings: &ThreadSettings, socket: Option<&str>) -> AgentResult<()> {
         let mut claude = serde_json::json!({});
         crate::services::claude_settings::merge(&mut claude, &settings.deny, &settings.env)?;
         let mut files = vec![];
@@ -407,7 +409,7 @@ impl Hosted {
     /// again at the same socket there, so the thread's settings still reach
     /// lotar's MCP server; `on_lost` takes its next break (DEV-1198).
     /// `Ok(false)`: none to open again. One that can't open stays marked lost.
-    pub fn reopen_lost_bridge(&mut self, on_lost: Box<dyn Fn(&str) + Send>) -> Result<bool, String> {
+    pub fn reopen_lost_bridge(&mut self, on_lost: Box<dyn Fn(&str) + Send>) -> AgentResult<bool> {
         let Some(mut old) = self.bridge.take_if(|bridge| bridge.lost().is_some()) else {
             return Ok(false);
         };
@@ -428,7 +430,7 @@ impl Hosted {
     /// A thread (`thread`) or headless agent (DEV-931) that already runs on
     /// the host in a worktree an earlier job set up, taken over after lotar
     /// restarted: no MCP connection, and its commits come back when it ends.
-    pub(super) fn attach(name: &str, host: &AgentHostConfig, checkout: &Checkout<'_>, thread: bool) -> Result<Self, String> {
+    pub(super) fn attach(name: &str, host: &AgentHostConfig, checkout: &Checkout<'_>, thread: bool) -> AgentResult<Self> {
         let Checkout { repo_root, worktree, branch } = *checkout;
         Ok(Self {
             name: name.to_string(),
@@ -447,7 +449,7 @@ impl Hosted {
     /// after a run that ended well), fetch, fast-forward this machine's worktree
     /// and sign the new commits here. The host's worktree goes once all is
     /// back; else it stays and the error says why.
-    pub fn bring_back(&mut self, ticket_id: &str, commit_leftovers: bool) -> Result<Vec<String>, String> {
+    pub fn bring_back(&mut self, ticket_id: &str, commit_leftovers: bool) -> AgentResult<Vec<String>> {
         self.close();
         let mut notes = self.collect(ticket_id, commit_leftovers)?;
         let tree = self.remote(&self.worktree);
@@ -467,7 +469,7 @@ impl Hosted {
     /// signed here, and the host's branch moves to those signed commits, so
     /// the answered thread goes on from them. Its worktree, uncommitted
     /// changes and MCP connection stay there.
-    pub fn bring_back_so_far(&mut self, ticket_id: &str) -> Result<Vec<String>, String> {
+    pub fn bring_back_so_far(&mut self, ticket_id: &str) -> AgentResult<Vec<String>> {
         let before = self.head_before.clone();
         let notes = self.collect(ticket_id, false)?;
         if self.head_before != before {
@@ -484,7 +486,7 @@ impl Hosted {
 
     /// Commit the leftovers (when asked), fetch the host's branch,
     /// fast-forward this machine's worktree to it and sign its new commits here.
-    fn collect(&mut self, ticket_id: &str, commit_leftovers: bool) -> Result<Vec<String>, String> {
+    fn collect(&mut self, ticket_id: &str, commit_leftovers: bool) -> AgentResult<Vec<String>> {
         let mut notes = Vec::new();
         let tree = self.remote(&self.worktree);
         let status = self.ssh.run(&format!("git -C {tree} status --porcelain"))?;
@@ -503,7 +505,7 @@ impl Hosted {
         let fetched = self.fetched_ref();
         let base = match git(&self.worktree, &["merge", "--ff-only", "--quiet", &fetched]) {
             Ok(_) => self.head_before.clone(),
-            Err(err) => self.take_rewritten(&fetched, &err, &mut notes)?,
+            Err(err) => self.take_rewritten(&fetched, &err.to_string(), &mut notes)?,
         };
         let head = git(&self.worktree, &["rev-parse", "HEAD"])?;
         if head != self.head_before {
@@ -526,10 +528,12 @@ impl Hosted {
     /// `refs/lotar-replaced/<branch>` and the reflog. Returns the commit the
     /// host's own commits start from, to sign them here. Commits only here
     /// are a real divergence: it stops with why.
-    fn take_rewritten(&self, fetched: &str, ff_err: &str, notes: &mut Vec<String>) -> Result<String, String> {
+    fn take_rewritten(&self, fetched: &str, ff_err: &str, notes: &mut Vec<String>) -> AgentResult<String> {
         let cant = format!("the worktree {} on this machine can't fast-forward to {}'s {}", self.worktree.display(), self.name, self.branch);
         if git(&self.worktree, &["merge-base", "--is-ancestor", "HEAD", &self.head_before]).is_err() {
-            return Err(format!("{cant}: it holds commits {} lacks ({}..HEAD); bring them together by hand: {ff_err}", self.name, short(&self.head_before)));
+            return Err(
+                format!("{cant}: it holds commits {} lacks ({}..HEAD); bring them together by hand: {ff_err}", self.name, short(&self.head_before)).into()
+            );
         }
         // The host's own commits: on its branch, neither in what it started
         // from nor on another branch here (the main it rebased onto).
@@ -606,17 +610,17 @@ fn short(commit: &str) -> &str {
 }
 
 /// `git <args>` in `dir`: its trimmed stdout, or its error.
-fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
+fn git(dir: &Path, args: &[&str]) -> AgentResult<String> {
     git_within(dir, args, crate::utils::git::GIT_TIMEOUT * 6, |err| format!("could not run git: {err}"))
 }
 
 /// [`git`] stopped after `limit`; `failed` says why git didn't run or finish.
-fn git_within(dir: &Path, args: &[&str], limit: Duration, failed: impl FnOnce(std::io::Error) -> String) -> Result<String, String> {
+fn git_within(dir: &Path, args: &[&str], limit: Duration, failed: impl FnOnce(std::io::Error) -> String) -> AgentResult<String> {
     use crate::utils::git::{GitError, GitOpts, git_out};
     match git_out(dir, args, GitOpts { timeout: Some(limit), ..GitOpts::default() }) {
         Ok(out) => Ok(out.trim().to_string()),
-        Err(GitError::Run(err)) => Err(failed(err)),
-        Err(GitError::Failed(text)) => Err(crate::services::agent_hosts::last_line(&text).unwrap_or("git failed").to_string()),
+        Err(GitError::Run(err)) => Err(failed(err).into()),
+        Err(GitError::Failed(text)) => Err(crate::services::agent_hosts::last_line(&text).unwrap_or("git failed").to_string().into()),
     }
 }
 
@@ -635,7 +639,7 @@ struct Bridge {
 }
 
 impl Bridge {
-    fn open(ssh: &Ssh, job_id: &str, server: McpServer) -> Result<Self, String> {
+    fn open(ssh: &Ssh, job_id: &str, server: McpServer) -> AgentResult<Self> {
         crate::storage::safety::check_no_storage_lock("ssh bridge");
         let short: String = job_id.chars().filter(char::is_ascii_alphanumeric).rev().take(24).collect::<String>().chars().rev().collect();
         let local = std::env::temp_dir().join(format!("lotar-mcp-{short}.sock"));
@@ -643,7 +647,7 @@ impl Bridge {
     }
 
     /// Forward the host's socket `remote` to a listener at `local`.
-    fn open_at(ssh: &Ssh, local: PathBuf, remote: String, server: McpServer) -> Result<Self, String> {
+    fn open_at(ssh: &Ssh, local: PathBuf, remote: String, server: McpServer) -> AgentResult<Self> {
         let _ = std::fs::remove_file(&local);
         let listener = listen(&local)?;
         if let Err(err) = ssh.run(&format!("rm -f {}", quote(&remote))) {
@@ -665,7 +669,7 @@ impl Bridge {
         loop {
             if let Ok(Some(status)) = child.try_wait() {
                 let _ = std::fs::remove_file(&local);
-                return Err(format!("the ssh forward for lotar's MCP server ended ({status})"));
+                return Err(format!("the ssh forward for lotar's MCP server ended ({status})").into());
             }
             if ssh.run(&format!("test -S {}", quote(&remote))).is_ok() {
                 break;
@@ -673,7 +677,7 @@ impl Bridge {
             if started.elapsed() > Duration::from_secs(15) {
                 stop_child(&mut child);
                 let _ = std::fs::remove_file(&local);
-                return Err("the ssh forward for lotar's MCP server didn't open".to_string());
+                return Err("the ssh forward for lotar's MCP server didn't open".into());
             }
             std::thread::sleep(Duration::from_millis(250));
         }
@@ -725,7 +729,7 @@ impl Bridge {
 /// The listener for the host's socket. A job on an agent host needs Unix
 /// sockets: none on Windows (DEV-938).
 #[cfg(unix)]
-fn listen(local: &Path) -> Result<UnixListener, String> {
+fn listen(local: &Path) -> AgentResult<UnixListener> {
     let listener = UnixListener::bind(local).map_err(|err| format!("could not listen on {}: {err}", local.display()))?;
     listener.set_nonblocking(true).map_err(|err| err.to_string())?;
     Ok(listener)
@@ -735,8 +739,8 @@ fn listen(local: &Path) -> Result<UnixListener, String> {
 struct UnixListener;
 
 #[cfg(not(unix))]
-fn listen(_local: &Path) -> Result<UnixListener, String> {
-    Err("a job on an agent host needs Unix sockets, which this system lacks".to_string())
+fn listen(_local: &Path) -> AgentResult<UnixListener> {
+    Err("a job on an agent host needs Unix sockets, which this system lacks".into())
 }
 
 /// Start lotar's MCP server for each connection until `stop`; the servers

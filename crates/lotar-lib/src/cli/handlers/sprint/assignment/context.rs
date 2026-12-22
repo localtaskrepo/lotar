@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use std::path::Path;
 
 use crate::cli::handlers::sprint::shared::{emit_cleanup_summary, emit_missing_report};
@@ -13,12 +14,12 @@ pub(crate) struct AssignmentContext {
 }
 
 impl AssignmentContext {
-    pub(crate) fn for_mutation(tasks_root: &Path) -> Result<Self, String> {
+    pub(crate) fn for_mutation(tasks_root: &Path) -> LoTaRResult<Self> {
         let storage = Storage::new(tasks_root);
         Self::from_storage(storage)
     }
 
-    pub(crate) fn try_open(tasks_root: &Path) -> Result<Option<Self>, String> {
+    pub(crate) fn try_open(tasks_root: &Path) -> LoTaRResult<Option<Self>> {
         match Storage::try_open(tasks_root) {
             Some(storage) => Self::from_storage(storage).map(Some),
             None => Ok(None),
@@ -38,9 +39,8 @@ impl AssignmentContext {
         cleanup_requested: bool,
         renderer: &OutputRenderer,
         context_label: &str,
-    ) -> Result<Option<SprintCleanupOutcome>, String> {
-        self.integrity =
-            sprint_integrity::check_missing_sprints(&mut self.storage, &mut self.records, cleanup_requested, None).map_err(|err| err.to_string())?;
+    ) -> LoTaRResult<Option<SprintCleanupOutcome>> {
+        self.integrity = sprint_integrity::check_missing_sprints(&mut self.storage, &mut self.records, cleanup_requested, None)?;
         match self.integrity.cleanup.as_ref() {
             Some(outcome) => emit_cleanup_summary(renderer, outcome, context_label),
             None if !self.integrity.after.missing_sprints.is_empty() => {
@@ -51,8 +51,8 @@ impl AssignmentContext {
         Ok(self.integrity.cleanup.clone())
     }
 
-    fn from_storage(storage: Storage) -> Result<Self, String> {
-        let records = SprintService::list(&storage).map_err(|err| err.to_string())?;
+    fn from_storage(storage: Storage) -> LoTaRResult<Self> {
+        let records = SprintService::list(&storage)?;
         // Detection runs in `reconcile_missing`, which every caller invokes
         // before reading the integrity reports.
         Ok(Self { storage, records, integrity: IntegrityCheck::unchanged(MissingSprintReport::default()) })

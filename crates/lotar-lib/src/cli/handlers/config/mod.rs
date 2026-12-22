@@ -1,5 +1,6 @@
 use crate::cli::handlers::{CommandHandler, emit_subcommand_overview};
 use crate::cli::{ConfigAction, ConfigNormalizeArgs, ConfigShowArgs, ConfigValidateArgs};
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -14,7 +15,7 @@ mod validate;
 
 impl CommandHandler for ConfigHandler {
     type Args = Option<ConfigAction>;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let Some(action) = args else {

@@ -124,7 +124,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let outcome =
             match sprint_assignment::assign_tasks(&mut storage, &mut records, &tasks, sprint_reference.as_deref(), body.allow_closed, body.force_single) {
                 Ok(outcome) => outcome,
-                Err(msg) => return bad_request(msg),
+                Err(error) => return map_lotar_error(error),
             };
 
         let messages: Vec<String> = outcome.replaced.iter().filter_map(|info| info.describe()).collect();
@@ -168,7 +168,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let tasks = try_response!(assignment_tasks(&body, &storage, &resolver));
         let outcome = match sprint_assignment::remove_tasks(&mut storage, &mut records, &tasks, sprint_reference.as_deref()) {
             Ok(outcome) => outcome,
-            Err(msg) => return bad_request(msg),
+            Err(error) => return map_lotar_error(error),
         };
 
         let messages: Vec<String> = outcome.replaced.iter().filter_map(|info| info.describe()).collect();
@@ -271,7 +271,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
         let result = match sprint_assignment::fetch_backlog(&storage, &options) {
             Ok(result) => result,
-            Err(msg) => return bad_request(msg),
+            Err(msg) => return bad_request(msg.to_string()),
         };
 
         let tasks: Vec<SprintBacklogItem> = result

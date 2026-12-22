@@ -9,7 +9,9 @@
 //! as before. A request the instance received and failed is not written
 //! again here: that could apply it twice.
 
-use crate::api_types::{JobOutcome, TaskCommentResponse, TaskCreate, TaskDTO, TaskDeleteResponse, TaskMoveRequest, TaskMoveResponse, TaskUpdate};
+use crate::api_types::{
+    ApiErrorDetails, JobOutcome, TaskCommentResponse, TaskCreate, TaskDTO, TaskDeleteResponse, TaskMoveRequest, TaskMoveResponse, TaskUpdate,
+};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::finding_service::{AddOptions, Added, FindingService};
 use crate::services::task_questions::{AddedComment, CommentRequest};
@@ -93,8 +95,7 @@ impl Instance {
         if (200..300).contains(&status) {
             return Ok(json);
         }
-        let message = json["error"]["message"].as_str().unwrap_or("the instance refused the change").to_string();
-        Err(error_from(status, message))
+        Err(error_from(status, &json["error"]))
     }
 
     fn update(&self, id: &str, patch: &TaskUpdate) -> LoTaRResult<(TaskDTO, Option<JobOutcome>)> {
@@ -123,24 +124,19 @@ fn json_error(err: serde_json::Error) -> LoTaRError {
     LoTaRError::SerializationError(err.to_string())
 }
 
-/// The error a REST answer names, as the service here would have returned it.
-fn error_from(status: u16, message: String) -> LoTaRError {
-    let cleanup = message.strip_prefix("Sprint #").and_then(|rest| rest.split_once(crate::errors::SPRINT_CLEANUP_FAILED));
-    if let Some((sprint, cause)) = cleanup
-        && let Ok(sprint) = sprint.parse()
-    {
-        return LoTaRError::SprintCleanupFailed { sprint, source: Box::new(error_from(status, cause.to_string())) };
+/// The error a REST answer names, as the service here would have returned it:
+/// its `details` name the service error. An answer without them comes from
+/// the route itself, so only its status and message tell what failed.
+fn error_from(status: u16, error: &serde_json::Value) -> LoTaRError {
+    if let Ok(details) = serde_json::from_value::<ApiErrorDetails>(error["details"].clone()) {
+        return details.into();
     }
-    let strip = |prefix: &str| message.strip_prefix(prefix).map(str::to_string);
+    let message = error["message"].as_str().unwrap_or("the instance refused the change").to_string();
     match status {
-        404 => strip("Project not found: ")
-            .map_or_else(|| LoTaRError::TaskNotFound(strip("Task not found: ").unwrap_or(message.clone())), LoTaRError::ProjectNotFound),
+        400 => LoTaRError::ValidationError(message),
         409 => LoTaRError::Conflict(message),
-        400 => strip("Invalid task ID: ").map_or_else(|| LoTaRError::ValidationError(message.clone()), LoTaRError::InvalidTaskId),
-        _ => match strip("IO error: ") {
-            Some(io) => LoTaRError::IoError(std::io::Error::other(io)),
-            None => LoTaRError::SerializationError(strip("Serialization error: ").unwrap_or(message)),
-        },
+        500.. => LoTaRError::SerializationError(message),
+        _ => LoTaRError::Message(message),
     }
 }
 
@@ -384,15 +380,15 @@ mod tests {
 
     #[test]
     fn a_rest_error_reads_as_the_service_error() {
-        assert_eq!(error_from(400, "Unknown status 'Nope'".into()).to_string(), "Validation error: Unknown status 'Nope'");
-        assert_eq!(error_from(400, "Invalid task ID: x".into()).to_string(), "Invalid task ID: x");
-        assert_eq!(error_from(404, "Task not found: DEV-9".into()).to_string(), "Task not found: DEV-9");
-        assert_eq!(error_from(404, "Project not found: NOPE".into()).to_string(), "Project not found: NOPE");
-        assert_eq!(error_from(409, "changed".into()).to_string(), "Conflict: changed");
-        assert_eq!(error_from(500, "IO error: disk full".into()).to_string(), "IO error: disk full");
-        let cleanup = error_from(500, "Sprint #3 deleted, but cleaning task references failed: IO error: read-only".into());
-        assert!(matches!(&cleanup, LoTaRError::SprintCleanupFailed { sprint: 3, source } if matches!(**source, LoTaRError::IoError(_))), "{cleanup:?}");
-        assert_eq!(cleanup.to_string(), "Sprint #3 deleted, but cleaning task references failed: IO error: read-only");
+        let read = |status, error| error_from(status, &error);
+        // The details decide, whatever the message says.
+        let missing = read(404, serde_json::json!({"code": "NOT_FOUND", "message": "reworded", "details": {"reason": "sprint_not_found", "sprint": 3}}));
+        assert!(matches!(missing, LoTaRError::SprintNotFound(3)), "{missing:?}");
+        // A route's own refusal has no details.
+        assert_eq!(read(400, serde_json::json!({"message": "Invalid body"})).to_string(), "Validation error: Invalid body");
+        assert_eq!(read(404, serde_json::json!({"message": "Project 'x' not found"})).to_string(), "Project 'x' not found");
+        assert_eq!(read(409, serde_json::json!({"message": "changed"})).to_string(), "Conflict: changed");
+        assert_eq!(read(500, serde_json::json!({"message": "broken"})).to_string(), "Serialization error: broken");
     }
 
     #[test]

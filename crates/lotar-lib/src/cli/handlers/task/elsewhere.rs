@@ -1,6 +1,7 @@
 //! Tickets of another registered repo, named by their ID (DEV-1542): the
 //! commands that only read open them there, all others name the folder to use.
 
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::external_tasks;
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
@@ -17,7 +18,7 @@ pub struct ReadTarget {
 impl ReadTarget {
     /// `raw` in this folder, or in the registered repo that `<repo>:<ID>`
     /// or a project found only there names.
-    pub fn find(raw: &str, resolver: &TasksDirectoryResolver) -> Result<Self, String> {
+    pub fn find(raw: &str, resolver: &TasksDirectoryResolver) -> LoTaRResult<Self> {
         let Some((repo, id)) = repo_and_id(raw, &resolver.path) else {
             return Ok(Self { id: raw.to_string(), resolver: resolver.clone(), repo: None });
         };

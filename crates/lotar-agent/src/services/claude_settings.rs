@@ -3,6 +3,7 @@
 //! so before a new thread starts in the ticket's worktree (DEV-652) the job
 //! writes the profile's `tools.disallowed` and `env` there.
 
+use crate::errors::AgentResult;
 use crate::utils::git::{git_command, verified_common_dir};
 use std::collections::BTreeMap;
 use std::fs;
@@ -27,28 +28,28 @@ pub fn write(worktree: &Path, deny: &[String], env: &BTreeMap<String, String>) -
     })
 }
 
-fn write_settings(worktree: &Path, deny: &[String], env: &BTreeMap<String, String>) -> Result<(), String> {
+fn write_settings(worktree: &Path, deny: &[String], env: &BTreeMap<String, String>) -> AgentResult<()> {
     let common_dir = verified_common_dir(worktree).map_err(|err| format!("no git directory for {}: {err}", worktree.display()))?;
     if git_command(worktree).args(["ls-files", "--error-unmatch", SETTINGS_FILE]).output().is_ok_and(|output| output.status.success()) {
-        return Err(format!("{SETTINGS_FILE} is tracked in git, so it isn't changed"));
+        return Err(format!("{SETTINGS_FILE} is tracked in git, so it isn't changed").into());
     }
     keep_out_of_commits(worktree, &common_dir)?;
     let path = worktree.join(SETTINGS_FILE);
     let mut settings = match fs::read_to_string(&path) {
         Ok(text) => serde_json::from_str::<serde_json::Value>(&text).map_err(|err| format!("{} isn't valid JSON: {err}", path.display()))?,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => serde_json::json!({}),
-        Err(err) => return Err(format!("reading {}: {err}", path.display())),
+        Err(err) => return Err(format!("reading {}: {err}", path.display()).into()),
     };
     merge(&mut settings, deny, env).map_err(|err| format!("{}: {err}", path.display()))?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|err| format!("creating {}: {err}", parent.display()))?;
     }
     let text = serde_json::to_string_pretty(&settings).map_err(|err| err.to_string())?;
-    fs::write(&path, format!("{text}\n")).map_err(|err| format!("writing {}: {err}", path.display()))
+    fs::write(&path, format!("{text}\n")).map_err(|err| format!("writing {}: {err}", path.display()).into())
 }
 
 /// Add the deny rules the file lacks; the profile's env keys win.
-pub(crate) fn merge(settings: &mut serde_json::Value, deny: &[String], env: &BTreeMap<String, String>) -> Result<(), String> {
+pub(crate) fn merge(settings: &mut serde_json::Value, deny: &[String], env: &BTreeMap<String, String>) -> AgentResult<()> {
     let root = settings.as_object_mut().ok_or("the file holds no JSON object")?;
     if !deny.is_empty() {
         let permissions = root.entry("permissions").or_insert_with(|| serde_json::json!({})).as_object_mut().ok_or("permissions isn't an object")?;
@@ -71,7 +72,7 @@ pub(crate) fn merge(settings: &mut serde_json::Value, deny: &[String], env: &BTr
 /// Git must ignore the file, so neither the agent's commit nor LoTaR's commit
 /// of leftovers takes it: when no ignore rule covers it yet, the repository's
 /// `info/exclude` gets one (the worktree's .gitignore stays unchanged).
-fn keep_out_of_commits(worktree: &Path, common_dir: &Path) -> Result<(), String> {
+fn keep_out_of_commits(worktree: &Path, common_dir: &Path) -> AgentResult<()> {
     if git_command(worktree).args(["check-ignore", "-q", SETTINGS_FILE]).output().is_ok_and(|output| output.status.success()) {
         return Ok(());
     }
@@ -84,7 +85,7 @@ fn keep_out_of_commits(worktree: &Path, common_dir: &Path) -> Result<(), String>
     if let Some(parent) = exclude.parent() {
         fs::create_dir_all(parent).map_err(|err| format!("creating {}: {err}", parent.display()))?;
     }
-    fs::write(&exclude, text).map_err(|err| format!("writing {}: {err}", exclude.display()))
+    fs::write(&exclude, text).map_err(|err| format!("writing {}: {err}", exclude.display()).into())
 }
 
 #[cfg(test)]

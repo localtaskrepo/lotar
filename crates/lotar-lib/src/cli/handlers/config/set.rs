@@ -2,6 +2,7 @@ use super::ConfigHandler;
 use crate::config::ConfigManager;
 use crate::config::candidate::{self, ConfigScope, ConfigSetRequest};
 use crate::config::operations::canonicalize_field_name;
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::types::{Priority, TaskStatus};
 use crate::utils::project::resolve_project_input;
@@ -18,7 +19,7 @@ impl ConfigHandler {
         force: bool,
         mut global: bool,
         project: Option<&str>,
-    ) -> Result<(), String> {
+    ) -> LoTaRResult<()> {
         let trimmed_field = field.trim();
 
         // Fields that exist only in the global configuration — including
@@ -50,7 +51,7 @@ impl ConfigHandler {
                 // unknown --project used to leave a new project folder behind.
                 Some(prefix) if !Self::project_folder_exists(&resolver.path, &prefix) => {
                     let name = project.unwrap_or_default().trim();
-                    return Err(format!("Project '{}' not found. Hint: create it first with 'lotar config init --project {}'.", name, name));
+                    return Err(format!("Project '{}' not found. Hint: create it first with 'lotar config init --project {}'.", name, name).into());
                 }
                 Some(prefix) => prefix,
                 None => {
@@ -62,13 +63,14 @@ impl ConfigHandler {
                             return Err(format!(
                                 "Default project '{}' not found. Hint: create it first with 'lotar config init --project {}'.",
                                 default_project, default_project
-                            ));
+                            )
+                            .into());
                         }
                         default_project
                     } else if let Some(detected) = crate::config::persistence::auto_detect_prefix(&resolver.path) {
                         detected
                     } else {
-                        return Err("No default project set. Use --global flag or set a default project first.".to_string());
+                        return Err("No default project set. Use --global flag or set a default project first.".into());
                     }
                 }
             };

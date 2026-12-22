@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 
@@ -8,13 +9,11 @@ use crate::services::sprint_service::SprintService;
 use crate::storage::manager::Storage;
 use serde::Serialize;
 
-use super::super::shared::{
-    SprintAssignmentIntegrityPayload, build_assignment_integrity, emit_cleanup_summary, emit_missing_report, reports_from_diagnostics, sprint_error,
-};
+use super::super::shared::{SprintAssignmentIntegrityPayload, build_assignment_integrity, emit_cleanup_summary, emit_missing_report, reports_from_diagnostics};
 use crate::api_types::{SprintDeleteRequest, SprintDeleteResponse};
 use crate::errors::LoTaRError;
 
-pub(crate) fn handle_delete(delete_args: &SprintDeleteArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_delete(delete_args: &SprintDeleteArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let mut storage = Storage::new(tasks_root);
 
     let sprint_id = delete_args.resolved_sprint_id();
@@ -24,7 +23,7 @@ pub(crate) fn handle_delete(delete_args: &SprintDeleteArgs, tasks_root: &Path, r
 
     if !delete_args.force {
         if matches!(renderer.format, OutputFormat::Json) || !io::stdin().is_terminal() {
-            return Err("Sprint deletion requires --force with JSON output or non-interactive input.".to_string());
+            return Err("Sprint deletion requires --force with JSON output or non-interactive input.".into());
         }
 
         print!("Are you sure you want to delete sprint '{}'? (y/N): ", display_name);
@@ -42,7 +41,7 @@ pub(crate) fn handle_delete(delete_args: &SprintDeleteArgs, tasks_root: &Path, r
     let request = SprintDeleteRequest { sprint: sprint_id, cleanup_missing: delete_args.cleanup_missing };
     let body = serde_json::to_value(&request).map_err(|err| err.to_string())?;
     let answer = match crate::services::instance_writes::send(tasks_root, None, &|note| renderer.log_info(note), "/api/sprints/delete", &body) {
-        Some(answer) => answer.and_then(crate::services::instance_writes::data).map_err(sprint_error),
+        Some(answer) => answer.and_then(crate::services::instance_writes::data),
         None => SprintService::delete_with_cleanup(&mut storage, sprint_id, delete_args.cleanup_missing),
     };
     let response: SprintDeleteResponse = answer.map_err(|err| match err {

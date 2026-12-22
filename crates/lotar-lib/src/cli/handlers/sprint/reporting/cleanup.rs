@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use std::path::Path;
 
 use serde::Serialize;
@@ -9,11 +10,11 @@ use crate::services::sprint_integrity;
 use crate::services::sprint_service::SprintService;
 use crate::storage::manager::Storage;
 
-pub(crate) fn handle_cleanup_refs(cleanup_args: &SprintCleanupRefsArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_cleanup_refs(cleanup_args: &SprintCleanupRefsArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let mut storage = Storage::new(tasks_root);
 
-    let mut records = SprintService::list(&storage).map_err(|err| err.to_string())?;
-    let outcome = sprint_integrity::cleanup_missing_sprint_refs(&mut storage, &mut records, cleanup_args.sprint_id).map_err(|err| err.to_string())?;
+    let mut records = SprintService::list(&storage)?;
+    let outcome = sprint_integrity::cleanup_missing_sprint_refs(&mut storage, &mut records, cleanup_args.sprint_id)?;
 
     if let Some(id) = cleanup_args.sprint_id
         && records.iter().any(|record| record.id == id)

@@ -7,6 +7,7 @@
 
 use crate::config::AgentConfigExt;
 use crate::config::types::{ConfigurableField, GlobalConfig, ProjectConfig, StringConfigField};
+use crate::errors::LoTaRResult;
 use crate::types::{Priority, TaskStatus, TaskType};
 
 /// Overrides supplied on the CLI (after wizard prompts have filled in gaps).
@@ -206,12 +207,12 @@ pub enum WorkflowPreset {
 }
 
 impl WorkflowPreset {
-    pub fn parse(value: &str) -> Result<Self, String> {
+    pub fn parse(value: &str) -> LoTaRResult<Self> {
         match value.trim().to_ascii_lowercase().as_str() {
             "default" | "" => Ok(Self::Default),
             "agile" => Ok(Self::Agile),
             "kanban" => Ok(Self::Kanban),
-            other => Err(format!("Unknown workflow preset '{}'. Expected: default, agile, kanban.", other)),
+            other => Err(format!("Unknown workflow preset '{}'. Expected: default, agile, kanban.", other).into()),
         }
     }
 

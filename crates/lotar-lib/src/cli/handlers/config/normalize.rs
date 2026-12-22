@@ -1,4 +1,5 @@
 use super::ConfigHandler;
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -9,7 +10,7 @@ impl ConfigHandler {
         global: bool,
         project: Option<String>,
         write: bool,
-    ) -> Result<(), String> {
+    ) -> LoTaRResult<()> {
         use crate::utils::paths;
         use std::path::PathBuf;
 
@@ -25,7 +26,7 @@ impl ConfigHandler {
         if let Some(proj) = project {
             let path = paths::project_config_path(&resolver.path, &proj);
             if !path.exists() {
-                return Err(format!("Project config not found: {}", path.display()));
+                return Err(format!("Project config not found: {}", path.display()).into());
             }
             targets.push((format!("project:{}", proj), path));
         } else if !global {
@@ -50,12 +51,12 @@ impl ConfigHandler {
             // Attempt normalization via round-trip through our tolerant parsers,
             // then emit in canonical nested style.
             let canonical = if label == "global" {
-                let parsed = crate::config::normalization::parse_global_from_yaml_str(&content).map_err(|e| e.to_string())?;
+                let parsed = crate::config::normalization::parse_global_from_yaml_str(&content)?;
                 crate::config::normalization::to_canonical_global_yaml(&parsed)
             } else {
                 // label is project:<prefix>
                 let proj = label.split_once(':').map(|(_, p)| p).unwrap_or("");
-                let parsed = crate::config::normalization::parse_project_from_yaml_str(proj, &content).map_err(|e| e.to_string())?;
+                let parsed = crate::config::normalization::parse_project_from_yaml_str(proj, &content)?;
                 crate::config::normalization::to_canonical_project_yaml(&parsed)
             };
 

@@ -4,10 +4,10 @@ mod reporting;
 mod shared;
 
 pub(crate) use assignment::select_task_ids;
-pub(crate) use shared::sprint_error;
 
 use crate::cli::args::sprint::{SprintAction, SprintArgs};
 use crate::cli::handlers::{CommandHandler, emit_subcommand_overview};
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -15,7 +15,7 @@ pub struct SprintHandler;
 
 impl CommandHandler for SprintHandler {
     type Args = SprintArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, _project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let tasks_root = resolver.path.clone();
@@ -30,7 +30,7 @@ impl CommandHandler for SprintHandler {
                 let sprint = match args.sprint.as_deref() {
                     None => None,
                     Some(reference) => {
-                        let records = crate::services::sprint_service::SprintService::list(&storage).map_err(|error| error.to_string())?;
+                        let records = crate::services::sprint_service::SprintService::list(&storage)?;
                         Some(crate::services::sprint_assignment::resolve_sprint_id(&records, Some(reference))?)
                     }
                 };
@@ -40,8 +40,7 @@ impl CommandHandler for SprintHandler {
                 let response: crate::api_types::TaskOrderResponse =
                     crate::services::instance_writes::forward(&storage.root_path, None, &|note| renderer.log_info(note), "/api/sprints/order", &body, || {
                         crate::services::task_order::reorder(&storage, &request)
-                    })
-                    .map_err(|error| sprint_error(error).to_string())?;
+                    })?;
                 if matches!(renderer.format, crate::output::OutputFormat::Json) {
                     renderer.emit_json(&response);
                 } else {

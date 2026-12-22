@@ -202,8 +202,7 @@ fn assign(req: &HttpRequest, action: ReleaseAssignmentAction) -> HttpResponse {
             };
             ok_json(200, json!({"data": payload}))
         }
-        Err(message) if message.starts_with("Release not found") => not_found(message),
-        Err(message) => bad_request(message),
+        Err(error) => map_lotar_error(error),
     }
 }
 

@@ -15,6 +15,7 @@
 
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentHostConfig, AgentProfileDetail, HostHours};
+use crate::errors::AgentResult;
 use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -91,13 +92,13 @@ impl Ssh {
     /// after [`SSH_LIMIT`]: ServerAliveInterval ends a dead connection, not a
     /// command that hangs there (a wedged T3 Code, a stuck git lock), and the
     /// queue worker or a job's host slot waits on it (DEV-1197).
-    pub fn run(&self, script: &str) -> Result<String, String> {
+    pub fn run(&self, script: &str) -> AgentResult<String> {
         self.run_within(script, crate::services::agent_env::t3_limit(SSH_LIMIT))
     }
 
     /// [`Ssh::run`] that stops ssh after `limit`. A host that doesn't answer
     /// in time counts as one that doesn't answer at all (DEV-969, DEV-1197).
-    pub fn run_within(&self, script: &str, limit: Duration) -> Result<String, String> {
+    pub fn run_within(&self, script: &str, limit: Duration) -> AgentResult<String> {
         let output = crate::utils::git::output_within(&mut self.command(script), limit).map_err(|err| match err.kind() {
             std::io::ErrorKind::TimedOut => {
                 format!("{} doesn't answer over ssh: nothing within {}, so ssh was stopped", self.target, crate::services::text::duration_text(limit))
@@ -107,14 +108,14 @@ impl Ssh {
         self.result(&output)
     }
 
-    fn result(&self, output: &std::process::Output) -> Result<String, String> {
+    fn result(&self, output: &std::process::Output) -> AgentResult<String> {
         if output.status.success() {
             return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
         }
         let (stderr, stdout) = (String::from_utf8_lossy(&output.stderr), String::from_utf8_lossy(&output.stdout));
         // t3 prints its errors on stdout, then a stack trace (DEV-1034).
         let line = last_line(&stderr).or_else(|| stdout.lines().map(str::trim).find(|line| line.contains("ERROR"))).unwrap_or("no error output");
-        Err(if output.status.code() == Some(255) { format!("{} doesn't answer over ssh: {line}", self.target) } else { line.to_string() })
+        Err(if output.status.code() == Some(255) { format!("{} doesn't answer over ssh: {line}", self.target).into() } else { line.to_string().into() })
     }
 }
 
@@ -210,27 +211,28 @@ fn clock(at: Timestamp, zone: &TimeZone) -> String {
 
 /// Whether a job may start on the host `name` now, else why not, in the
 /// order: hours, slots, the expected duration, what the host answered.
-pub(crate) fn decide(name: &str, host: &AgentHostConfig, running: usize, probe: &Probe, now: Timestamp, expected: SignedDuration) -> Result<(), String> {
+pub(crate) fn decide(name: &str, host: &AgentHostConfig, running: usize, probe: &Probe, now: Timestamp, expected: SignedDuration) -> AgentResult<()> {
     let zone = host.time_zone().map_err(|err| format!("{name}: {err}"))?;
     let hours = host.host_hours().map_err(|err| format!("{name}: {err}"))?;
     match window(hours, &zone, now) {
-        Window::Closed { opens } => return Err(format!("{name}: quiet hours until {}", clock(opens, &zone))),
+        Window::Closed { opens } => return Err(format!("{name}: quiet hours until {}", clock(opens, &zone)).into()),
         Window::Open { closes } if now.checked_add(expected).is_ok_and(|end| end > closes) => {
             return Err(format!(
                 "{name}: the job takes about {}, past {}",
                 crate::services::text::duration_text(expected.unsigned_abs()),
                 clock(closes, &zone)
-            ));
+            )
+            .into());
         }
         _ => {}
     }
     if running >= host.max_jobs {
-        return Err(format!("{name}: {running} of max_jobs {} running", host.max_jobs));
+        return Err(format!("{name}: {running} of max_jobs {} running", host.max_jobs).into());
     }
     match probe {
         Probe::Ready => Ok(()),
-        Probe::Unknown => Err(format!("{name}: asking whether it answers")),
-        Probe::Down(why) | Probe::Refused(why) => Err(format!("{name}: {why}")),
+        Probe::Unknown => Err(format!("{name}: asking whether it answers").into()),
+        Probe::Down(why) | Probe::Refused(why) => Err(format!("{name}: {why}").into()),
     }
 }
 
@@ -457,8 +459,8 @@ pub(crate) fn probe_programs(host: &AgentHostConfig, programs: &[String]) -> Pro
     let script = format!("for p in {}; do command -v \"$p\" >/dev/null || {{ echo \"$p is not on its PATH\" >&2; exit 3; }}; done", names.join(" "));
     match Ssh::new(&host.ssh).run(&script) {
         Ok(_) => Probe::Ready,
-        Err(err) if err.contains("doesn't answer") => Probe::Down(err),
-        Err(err) => Probe::Refused(err),
+        Err(err) if err.to_string().contains("doesn't answer") => Probe::Down(err.to_string()),
+        Err(err) => Probe::Refused(err.to_string()),
     }
 }
 
@@ -522,14 +524,14 @@ pub fn observed_reachability(name: &str, host: &AgentHostConfig) -> Option<bool>
 
 /// What the host last answered to `check`; asks it again in the background
 /// once that answer is older than a minute.
-pub(crate) fn cached_probe(name: &str, host: &AgentHostConfig, check: Result<Check, String>) -> Probe {
+pub(crate) fn cached_probe(name: &str, host: &AgentHostConfig, check: AgentResult<Check>) -> Probe {
     #[cfg(test)]
     if let Some(probe) = TEST_PROBES.lock().ok().and_then(|probes| probes.get(name).cloned()) {
         return probe;
     }
     let check = match check {
         Ok(check) => check,
-        Err(why) => return Probe::Refused(why),
+        Err(why) => return Probe::Refused(why.to_string()),
     };
     let Ok(mut probes) = PROBES.lock() else {
         return Probe::Unknown;
@@ -793,12 +795,12 @@ pub(crate) fn place(
     agent: Option<&str>,
     taken: &HashMap<String, usize>,
     jobs: impl FnOnce() -> Vec<crate::services::agent_log_service::SavedJob>,
-    check: impl FnOnce(&AgentProfileDetail) -> Result<Check, String>,
+    check: impl FnOnce(&AgentProfileDetail) -> AgentResult<Check>,
     may_wake: bool,
-) -> Option<Result<Placement, String>> {
+) -> Option<AgentResult<Placement>> {
     let (profile, detail, name, host) = profile_host(tasks_dir, ticket_id, agent)?;
     if let Some(repo) = refused_repo(&host, tasks_dir) {
-        return Some(Err(format!("{name}: not for repository {repo}")));
+        return Some(Err(format!("{name}: not for repository {repo}").into()));
     }
     let others = crate::services::agent_active_jobs::list(tasks_dir);
     let running = running_per_host(&others).get(&name).copied().unwrap_or(0) + taken.get(&name).copied().unwrap_or(0);
@@ -807,7 +809,7 @@ pub(crate) fn place(
     let probe = if within_hours(&host, now) && running < host.max_jobs { cached_probe(&name, &host, check(&detail)) } else { Probe::Unknown };
     let decided = decide(&name, &host, running, &probe, now, expected);
     if may_wake && matches!(probe, Probe::Down(_)) && wake(&name, &host, now) {
-        return Some(Err(format!("{name}: doesn't answer; woken at {}", clock(now, &host.time_zone().unwrap_or(TimeZone::UTC)))));
+        return Some(Err(format!("{name}: doesn't answer; woken at {}", clock(now, &host.time_zone().unwrap_or(TimeZone::UTC))).into()));
     }
     Some(decided.map(|()| Placement { name, host }))
 }
@@ -848,32 +850,32 @@ mod tests {
     #[test]
     fn a_job_waits_outside_the_hours_and_says_until_when() {
         let decided = decide("dyson", &host(Some("09:00-21:00")), 0, &Probe::Ready, at("2026-11-26T22:30"), SignedDuration::from_mins(30));
-        assert_eq!(decided, Err("dyson: quiet hours until 09:00".to_string()));
+        assert_eq!(decided.unwrap_err().to_string(), "dyson: quiet hours until 09:00");
         let early = decide("dyson", &host(Some("09:00-21:00")), 0, &Probe::Ready, at("2026-11-26T07:00"), SignedDuration::from_mins(30));
-        assert_eq!(early, Err("dyson: quiet hours until 09:00".to_string()));
+        assert_eq!(early.unwrap_err().to_string(), "dyson: quiet hours until 09:00");
     }
 
     #[test]
     fn a_job_that_would_end_past_the_window_stays_on_the_mac() {
         let host = host(Some("09:00-21:00"));
         let late = decide("dyson", &host, 0, &Probe::Ready, at("2026-11-26T20:15"), SignedDuration::from_mins(50));
-        assert_eq!(late, Err("dyson: the job takes about 50 min, past 21:00".to_string()));
-        assert_eq!(decide("dyson", &host, 0, &Probe::Ready, at("2026-11-26T20:15"), SignedDuration::from_mins(40)), Ok(()));
+        assert_eq!(late.unwrap_err().to_string(), "dyson: the job takes about 50 min, past 21:00");
+        assert!(decide("dyson", &host, 0, &Probe::Ready, at("2026-11-26T20:15"), SignedDuration::from_mins(40)).is_ok());
     }
 
     #[test]
     fn a_full_host_says_how_many_run() {
         let decided = decide("dyson", &host(None), 2, &Probe::Ready, at("2026-11-26T12:00"), SignedDuration::from_mins(10));
-        assert_eq!(decided, Err("dyson: 2 of max_jobs 2 running".to_string()));
+        assert_eq!(decided.unwrap_err().to_string(), "dyson: 2 of max_jobs 2 running");
     }
 
     #[test]
     fn a_host_that_doesnt_answer_or_differs_keeps_the_job() {
         let now = at("2026-11-26T12:00");
         let short = SignedDuration::from_mins(10);
-        assert_eq!(decide("dyson", &host(None), 0, &Probe::Unknown, now, short), Err("dyson: asking whether it answers".to_string()));
+        assert_eq!(decide("dyson", &host(None), 0, &Probe::Unknown, now, short).unwrap_err().to_string(), "dyson: asking whether it answers");
         let refused = Probe::Refused("it runs t3 0.1.12, this machine 0.1.13".to_string());
-        assert_eq!(decide("dyson", &host(None), 0, &refused, now, short), Err("dyson: it runs t3 0.1.12, this machine 0.1.13".to_string()));
+        assert_eq!(decide("dyson", &host(None), 0, &refused, now, short).unwrap_err().to_string(), "dyson: it runs t3 0.1.12, this machine 0.1.13");
     }
 
     #[test]

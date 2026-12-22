@@ -4,6 +4,7 @@ use crate::cli::handlers::CommandHandler;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::errors::TaskStorageAction;
 use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::project;
 use crate::scanner;
@@ -16,7 +17,7 @@ use crate::workspace::TasksDirectoryResolver;
 use std::path::PathBuf;
 // feature-aware custom fields manipulation helpers are implemented below
 
-fn edit_task_with_context<F>(resolver: &TasksDirectoryResolver, task_id: &str, project_hint: Option<&str>, mutator: F) -> Result<(), String>
+fn edit_task_with_context<F>(resolver: &TasksDirectoryResolver, task_id: &str, project_hint: Option<&str>, mutator: F) -> LoTaRResult<()>
 where
     F: FnOnce(&mut crate::storage::task::Task) -> bool,
 {
@@ -39,7 +40,7 @@ pub struct ScanHandler;
 
 impl CommandHandler for ScanHandler {
     type Args = ScanArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, _project: Option<&str>, _resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         renderer.log_info("scan: begin");
@@ -56,7 +57,7 @@ impl CommandHandler for ScanHandler {
         // Validate all roots exist
         for root in &roots {
             if !root.exists() {
-                return Err(format!("Path '{}' does not exist", root.display()));
+                return Err(format!("Path '{}' does not exist", root.display()).into());
             }
         }
 
@@ -231,7 +232,7 @@ impl CommandHandler for ScanHandler {
                                     let code_ref = format!("{}#{}", rel, line_number);
                                     refresh_code_reference(&mut task.references, &code_ref, &[], &task.history)
                                 }) {
-                                    return Err(rollback_created_task(_resolver, &task_id, err));
+                                    return Err(rollback_created_task(_resolver, &task_id, err.to_string()).into());
                                 }
                             }
 
@@ -250,7 +251,9 @@ impl CommandHandler for ScanHandler {
                                     renderer.emit_raw_stdout(&patch);
                                 } else if !args.dry_run {
                                     if let Err(e) = write_source(&entry.file_path, &contents, &updated) {
-                                        return Err(rollback_created_task(_resolver, &task_id, format!("Failed to write {}: {e}", entry.file_path.display())));
+                                        return Err(
+                                            rollback_created_task(_resolver, &task_id, format!("Failed to write {}: {e}", entry.file_path.display())).into()
+                                        );
                                     }
                                     if !json {
                                         renderer.emit_raw_stdout(&patch);
@@ -362,7 +365,7 @@ impl ScanHandler {
         ticket_patterns: Option<&[String]>,
         enable_ticket_words: bool,
         mentions: &[scanner::Reference],
-    ) -> Result<(), String> {
+    ) -> LoTaRResult<()> {
         let line_scanner = configured_line_scanner(ticket_patterns, enable_ticket_words, &[]);
         let mut anchored = 0usize;
         for entry in mentions {
@@ -406,7 +409,7 @@ impl ScanHandler {
         renderer: &crate::output::OutputRenderer,
         args: &ScanArgs,
         scope: &[PathBuf],
-    ) -> Result<(), String> {
+    ) -> LoTaRResult<()> {
         if args.dry_run && !args.reanchor {
             return Ok(());
         }
@@ -422,8 +425,8 @@ impl ScanHandler {
         scope: &[PathBuf],
         prune_dead: bool,
         dry_run: bool,
-        before_apply: impl FnMut(&str) -> Result<(), String>,
-    ) -> Result<(), String> {
+        before_apply: impl FnMut(&str) -> LoTaRResult<()>,
+    ) -> LoTaRResult<()> {
         use crate::services::scan_anchor_service::{AnchorPassOptions, DEFAULT_RELOCATION_WINDOW, run_anchor_pass};
         let mut ctx = match TaskCommandContext::new_read_only(resolver, None, None) {
             Ok(ctx) => ctx,
@@ -437,8 +440,7 @@ impl ScanHandler {
             repo_root.as_deref(),
             &AnchorPassOptions { scope, prune_dead, dry_run, window: DEFAULT_RELOCATION_WINDOW },
             before_apply,
-        )
-        .map_err(|err| err.to_string())?;
+        )?;
         for (task, old, new) in &report.relocated {
             renderer.log_debug(format_args!("reanchor: {task} {old} -> {new}"));
         }
@@ -452,6 +454,7 @@ impl ScanHandler {
 #[cfg(test)]
 mod reanchor_tests {
     use super::ScanHandler;
+    use crate::errors::LoTaRResult;
     use crate::output::{LogLevel, OutputFormat, OutputRenderer};
     use crate::types::ReferenceEntry;
     use crate::workspace::TasksDirectoryResolver;
@@ -485,9 +488,9 @@ mod reanchor_tests {
             self.temp.path().join(".tasks")
         }
 
-        fn run<F>(&self, before_apply: F) -> Result<(), String>
+        fn run<F>(&self, before_apply: F) -> LoTaRResult<()>
         where
-            F: FnMut(&str) -> Result<(), String>,
+            F: FnMut(&str) -> LoTaRResult<()>,
         {
             let original_cwd = std::env::current_dir().unwrap();
             std::env::set_current_dir(self.temp.path()).unwrap();
@@ -512,7 +515,7 @@ mod reanchor_tests {
                 fresh.comments.push(crate::types::TaskComment::new("2026-10-13T00:00:00Z".into(), None, "concurrent note".into()));
                 fresh.references.push(ReferenceEntry { code: Some("other.rs#7".into()), ..Default::default() });
                 fresh.custom_fields.insert("severity".into(), crate::types::custom_value_string("high"));
-                storage.edit(task_id, &fresh).map_err(|e| e.to_string())?;
+                storage.edit(task_id, &fresh)?;
                 Ok(())
             })
             .unwrap();
@@ -532,7 +535,7 @@ mod reanchor_tests {
         let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(946_684_800);
         std::fs::File::options().write(true).open(&task_path).unwrap().set_modified(old).unwrap();
         let before = std::fs::read(&task_path).unwrap();
-        fixture.run(|_| Err("no-op re-anchor must not apply any task write".to_string())).unwrap();
+        fixture.run(|_| Err("no-op re-anchor must not apply any task write".into())).unwrap();
         assert_eq!(std::fs::read(&task_path).unwrap(), before);
         assert_eq!(std::fs::metadata(&task_path).unwrap().modified().unwrap(), old);
     }

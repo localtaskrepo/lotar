@@ -163,7 +163,7 @@ pub fn reorder(storage: &Storage, request: &TaskOrderRequest) -> LoTaRResult<Tas
             let contents = std::fs::read_to_string(path)?;
             let record = SprintRecord { id, sprint: serde_yaml_ng::from_str::<Sprint>(&contents)? };
             if !request.allow_closed {
-                ensure_sprint_is_open(&record).map_err(LoTaRError::ValidationError)?;
+                ensure_sprint_is_open(&record).map_err(|error| LoTaRError::ValidationError(error.to_string()))?;
             }
             let order = canonical_sequence(&moves, record.sprint.tasks.iter().map(|entry| entry.id.clone()))?;
             (order, Some(serde_yaml_ng::from_str::<serde_yaml_ng::Value>(&contents)?), None)

@@ -2,13 +2,14 @@
 
 use crate::api_types::{AgentJob, TaskTimeline, TaskTimelineEntry};
 use crate::cli::handlers::task::elsewhere::ReadTarget;
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::task_timeline::TaskTimelineService;
 use crate::utils::time;
 use crate::workspace::TasksDirectoryResolver;
 use jiff::Timestamp;
 
-pub fn handle_timeline(id: &str, threads: bool, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+pub fn handle_timeline(id: &str, threads: bool, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let target = ReadTarget::find(id, resolver)?;
     let (id, resolver) = (target.id.as_str(), &target.resolver);
     let project = project.map(|p| crate::utils::project::resolve_project_input(p, resolver.path.as_path()));

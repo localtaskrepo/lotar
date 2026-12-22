@@ -8,6 +8,7 @@ use crate::cli::handlers::task::render::{
     render_property_preview, render_property_success,
 };
 use crate::cli::validation::CliValidator;
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::services::running_jobs::running_job_for_ticket;
 use crate::workspace::TasksDirectoryResolver;
@@ -33,7 +34,7 @@ const ASSIGNEE_DRY_RUN_EXPLANATION: &str = "assignee validated against project m
 
 impl CommandHandler for AssigneeHandler {
     type Args = AssigneeArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let AssigneeArgs { task_id, new_assignee, explicit_project, dry_run, explain } = args;
@@ -72,7 +73,7 @@ fn handle_set_assignee(
     mut task: crate::storage::task::Task,
     ctx: &mut TaskCommandContext,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let validator = CliValidator::new(&ctx.config);
     let autop_members_enabled = ctx.config.auto_populate_members;
     renderer.log_debug(format_args!("assignee: validating new_assignee='{}'", candidate));
@@ -127,7 +128,7 @@ fn handle_set_assignee(
     if let Some(job) = running_job.as_ref()
         && !job.takes_ticket_changes(&ctx.tasks_dir.path, full_id)
     {
-        return Err(format!("Ticket '{}' has an active agent job (pid {}). Cancel it before changing assignee.", full_id, job.pid));
+        return Err(format!("Ticket '{}' has an active agent job (pid {}). Cancel it before changing assignee.", full_id, job.pid).into());
     }
 
     if dry_run {
@@ -153,7 +154,7 @@ fn handle_set_assignee(
         sprints: None,
         releases: None,
     };
-    let receipt = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?;
+    let receipt = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?;
     if let Some(outcome) = receipt.deferred.as_ref() {
         crate::cli::handlers::task::render::render_job_outcome(renderer, full_id, outcome);
         return Ok(());

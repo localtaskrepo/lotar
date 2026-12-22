@@ -18,6 +18,7 @@ use super::{
 };
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
+use crate::errors::AgentResult;
 use crate::services::check_gate::{CheckHold, ForJob};
 use crate::trust::{TrustService, TrustState};
 use crate::types::{CommentReport, ReportCheck, ReportCommit, TaskComment};
@@ -81,8 +82,8 @@ enum Stop {
     Cancelled,
 }
 
-fn hand_off(why: impl Into<String>) -> Stop {
-    Stop::HandOff(why.into())
+fn hand_off(why: impl std::fmt::Display) -> Stop {
+    Stop::HandOff(why.to_string())
 }
 
 /// Merge `ticket_id`'s branch as the merge agent would, for a merge job of
@@ -143,7 +144,7 @@ pub(super) fn after_fast_forward(
     settings: &AgentMergeConfig,
     main_before: &str,
     trusted_before: bool,
-) -> Result<String, String> {
+) -> AgentResult<String> {
     let Some(repo_root) = resolve_repo_root(tasks_dir) else {
         return Ok("Fast-forwarded the main checkout; no git repository found for lotar's steps after landing".to_string());
     };
@@ -197,7 +198,7 @@ pub(super) fn after_fast_forward(
     let report = CommentReport { commits: merge.landed.clone(), checks: merge.checks.clone(), ..CommentReport::default() };
     super::comment_merge(job_id, tasks_dir, ticket_id, &Summary { text: text.clone(), report, ci_note: None });
     match unfixed {
-        Some(why) => Err(format!("Merge job finished, but {why}")),
+        Some(why) => Err(format!("Merge job finished, but {why}").into()),
         None => Ok(text.lines().next().unwrap_or_default().to_string()),
     }
 }
@@ -1038,12 +1039,12 @@ impl Merge<'_> {
 }
 
 /// `git` in `dir`: its trimmed output, or its error output.
-fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
+fn git(dir: &Path, args: &[&str]) -> AgentResult<String> {
     use crate::utils::git::{GitError, GitOpts, git_out};
     match git_out(dir, args, GitOpts { no_editor: true, ..GitOpts::default() }) {
         Ok(out) => Ok(out.trim().to_string()),
-        Err(GitError::Run(err)) => Err(format!("git {}: {err}", args.join(" "))),
-        Err(GitError::Failed(text)) => Err(text),
+        Err(GitError::Run(err)) => Err(format!("git {}: {err}", args.join(" ")).into()),
+        Err(GitError::Failed(text)) => Err(text.into()),
     }
 }
 
@@ -1063,7 +1064,7 @@ fn last_lines(text: &str, count: usize) -> String {
 /// Whether `HEAD` is already reachable from the current branch's upstream
 /// (`@{u}..HEAD` is empty; DEV-1393). Branches without an upstream return
 /// `false`.
-fn head_is_pushed(root: &Path) -> Result<bool, String> {
+fn head_is_pushed(root: &Path) -> AgentResult<bool> {
     if git(root, &["rev-parse", "--verify", "--quiet", "@{u}"]).is_err() {
         return Ok(false);
     }

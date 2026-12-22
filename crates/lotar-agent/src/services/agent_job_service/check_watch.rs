@@ -6,6 +6,7 @@
 //! A watch that runs under a held gate puts how long it held and since when
 //! the check made no progress in the holder's line, so waiters can tell.
 
+use crate::errors::AgentResult;
 use crate::services::check_gate::HolderLine;
 use crate::services::text::duration_text;
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -179,7 +180,7 @@ fn exited_children_cpu(_pid: u32) -> u64 {
 /// [`ENDED`] (DEV-1153). It runs in a process group of its own; a signal
 /// [`catch_signals`] caught kills that group and every process below the
 /// command, and it exits with 128 + the signal (DEV-1188).
-pub(crate) fn run_in(line: Option<HolderLine>, env: &[(&str, &str)], command: &[String], limits: Limits, progress: impl Fn(&str)) -> Result<i32, String> {
+pub(crate) fn run_in(line: Option<HolderLine>, env: &[(&str, &str)], command: &[String], limits: Limits, progress: impl Fn(&str)) -> AgentResult<i32> {
     let (program, args) = command.split_first().ok_or("Name the command after `--`")?;
     let mut cmd = std::process::Command::new(program);
     cmd.args(args).envs(env.iter().copied());

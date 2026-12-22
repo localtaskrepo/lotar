@@ -1,5 +1,6 @@
 use crate::cli::TaskArchiveArgs;
 use crate::cli::handlers::task::context::TaskCommandContext;
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::workspace::TasksDirectoryResolver;
 
@@ -12,7 +13,7 @@ pub(crate) fn execute(
     project: Option<&str>,
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let verb = if archive { "archive" } else { "unarchive" };
     let mut ctx = TaskCommandContext::new(resolver, project, args.ids.first().map(String::as_str))?;
 
@@ -23,7 +24,7 @@ pub(crate) fn execute(
     // A blank query would select every task (DEV-282), e.g. an unset
     // `--select "$QUERY"` in a script.
     if args.select.as_deref().is_some_and(|q| q.trim().is_empty()) {
-        return Err("--select is empty: give a query, or name the tasks by ID".to_string());
+        return Err("--select is empty: give a query, or name the tasks by ID".into());
     }
     if let Some(select) = args.select.as_deref() {
         // Unarchive looks inside the archive; the query can still widen it.
@@ -38,7 +39,7 @@ pub(crate) fn execute(
         let selected = crate::services::task_list::select_ids(&ctx.storage, &ctx.config, ctx.storage_root(), &search).map_err(|e| e.cli_message())?;
         ids.extend(selected);
     } else if ids.is_empty() {
-        return Err(format!("Name the tasks to {verb}: task IDs, or --select '<query>' (e.g. --select 'status:done -recent:30d')"));
+        return Err(format!("Name the tasks to {verb}: task IDs, or --select '<query>' (e.g. --select 'status:done -recent:30d')").into());
     }
     let mut seen = std::collections::HashSet::new();
     ids.retain(|id| seen.insert(id.clone()));
@@ -98,5 +99,5 @@ pub(crate) fn execute(
             }
         }
     }
-    if failed.is_empty() { Ok(()) } else { Err(format!("{} task(s) could not be {verb}d", failed.len())) }
+    if failed.is_empty() { Ok(()) } else { Err(format!("{} task(s) could not be {verb}d", failed.len()).into()) }
 }

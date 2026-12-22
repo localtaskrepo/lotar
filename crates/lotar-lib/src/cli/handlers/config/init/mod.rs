@@ -4,6 +4,7 @@ mod builder;
 mod scaffolds;
 mod wizard;
 
+use crate::errors::LoTaRResult;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -20,7 +21,7 @@ use scaffolds::{AgentsScaffold, AutomationScaffold, ScaffoldPlan, SyncRemote};
 use wizard::{WizardInputs, WizardOutcome};
 
 impl ConfigHandler {
-    pub(crate) fn handle_config_init(resolver: &TasksDirectoryResolver, renderer: &OutputRenderer, args: &crate::cli::ConfigInitArgs) -> Result<(), String> {
+    pub(crate) fn handle_config_init(resolver: &TasksDirectoryResolver, renderer: &OutputRenderer, args: &crate::cli::ConfigInitArgs) -> LoTaRResult<()> {
         let tasks_root = resolver.path.clone();
 
         // Resolve workflow / template alias → workflow + implicit scaffolds.
@@ -143,7 +144,7 @@ fn init_global(
     workflow: WorkflowPreset,
     overrides: &mut InitOverrides,
     scaffolds: &ScaffoldPlan,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let global_path = crate::utils::paths::global_config_path(tasks_root);
     validate_init_path(tasks_root, None)?;
     let existing = load_existing_global(&global_path)?;
@@ -157,7 +158,7 @@ fn init_global(
     }
 
     if global_path.exists() && !args.force {
-        return Err(format!("Global config already exists at {}. Use --force to overwrite.", global_path.display()));
+        return Err(format!("Global config already exists at {}. Use --force to overwrite.", global_path.display()).into());
     }
 
     let mut cfg = builder::build_global_config(existing, workflow, overrides);
@@ -165,7 +166,7 @@ fn init_global(
         let template = crate::config::normalization::parse_global_from_yaml_str(&yaml).map_err(|e| format!("Agent template is invalid: {}", e))?;
         builder::apply_agent_template_global(&mut cfg, template, overrides);
     }
-    crate::config::operations::overwrite_global_config(tasks_root, &cfg).map_err(|e| e.to_string())?;
+    crate::config::operations::overwrite_global_config(tasks_root, &cfg)?;
     renderer.emit_success(format_args!("Global configuration initialized at: {}", global_path.display()));
 
     scaffolds::apply(tasks_root, None, scaffolds, args.force, renderer)?;
@@ -173,18 +174,11 @@ fn init_global(
     Ok(())
 }
 
-fn write_project_config(
-    tasks_root: &Path,
-    prefix: &str,
-    project_name: &str,
-    cfg: &ProjectConfig,
-    force: bool,
-    renderer: &OutputRenderer,
-) -> Result<(), String> {
+fn write_project_config(tasks_root: &Path, prefix: &str, project_name: &str, cfg: &ProjectConfig, force: bool, renderer: &OutputRenderer) -> LoTaRResult<()> {
     validate_init_path(tasks_root, Some(prefix))?;
     let path = crate::utils::paths::project_config_path(tasks_root, prefix);
     if path.exists() && !force {
-        return Err(format!("Project config already exists at {}. Use --force to overwrite.", path.display()));
+        return Err(format!("Project config already exists at {}. Use --force to overwrite.", path.display()).into());
     }
     // Validate before writing.
     let validator = crate::config::validation::ConfigValidator::new(tasks_root);
@@ -196,48 +190,48 @@ fn write_project_config(
         for e in &result.errors {
             renderer.emit_error(e.to_string());
         }
-        return Err("Generated project configuration failed validation".to_string());
+        return Err("Generated project configuration failed validation".into());
     }
 
-    crate::config::operations::overwrite_project_config(tasks_root, prefix, cfg).map_err(|e| e.to_string())?;
+    crate::config::operations::overwrite_project_config(tasks_root, prefix, cfg)?;
     renderer.emit_success(format_args!("Project '{}' initialized at: {}", project_name, path.display()));
     Ok(())
 }
 
-fn ensure_global_config_has_default(tasks_root: &Path, prefix: &str, renderer: &OutputRenderer) -> Result<(), String> {
+fn ensure_global_config_has_default(tasks_root: &Path, prefix: &str, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let path = crate::utils::paths::global_config_path(tasks_root);
     if path.exists() {
         match crate::config::persistence::load_global_config(Some(tasks_root)) {
             Ok(mut cfg) => {
                 if cfg.default_project.is_empty() {
                     cfg.default_project = prefix.to_string();
-                    ConfigManager::save_global_config(tasks_root, &cfg).map_err(|e| e.to_string())?;
+                    ConfigManager::save_global_config(tasks_root, &cfg)?;
                     renderer.emit_info(format_args!("Set default_project to '{}' in {}", prefix, path.display()));
                 }
             }
             Err(e) => {
-                return Err(format!("Could not parse existing global config: {}", e));
+                return Err(format!("Could not parse existing global config: {}", e).into());
             }
         }
         return Ok(());
     }
 
     let cfg = GlobalConfig { default_project: prefix.to_string(), ..GlobalConfig::default() };
-    ConfigManager::save_global_config(tasks_root, &cfg).map_err(|e| e.to_string())?;
+    ConfigManager::save_global_config(tasks_root, &cfg)?;
     renderer.emit_success(format_args!("Global configuration created at: {} (default_project={})", path.display(), prefix));
     Ok(())
 }
 
-fn load_existing_global(path: &Path) -> Result<Option<GlobalConfig>, String> {
+fn load_existing_global(path: &Path) -> LoTaRResult<Option<GlobalConfig>> {
     if !path.exists() {
         return Ok(None);
     }
-    crate::config::persistence::load_global_config(path.parent()).map(Some).map_err(|e| e.to_string())
+    crate::config::persistence::load_global_config(path.parent()).map(Some).map_err(Into::into)
 }
 
 // Reject symlinks at and below the selected root, including dangling links.
 // Check before any directories are created.
-fn validate_init_path(tasks_root: &Path, prefix: Option<&str>) -> Result<(), String> {
+fn validate_init_path(tasks_root: &Path, prefix: Option<&str>) -> LoTaRResult<()> {
     if let Some(prefix) = prefix {
         crate::storage::safety::validate_project_prefix(prefix)?;
     }
@@ -250,11 +244,11 @@ fn validate_init_path(tasks_root: &Path, prefix: Option<&str>) -> Result<(), Str
     for candidate in [Some(tasks_root.to_path_buf()), prefix.map(|p| tasks_root.join(p)), Some(path)].into_iter().flatten() {
         match fs::symlink_metadata(&candidate) {
             Ok(meta) if meta.file_type().is_symlink() => {
-                return Err(format!("Config init refuses symlink path: {}", candidate.display()));
+                return Err(format!("Config init refuses symlink path: {}", candidate.display()).into());
             }
             Ok(_) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(format!("Failed to inspect config path: {}", e)),
+            Err(e) => return Err(format!("Failed to inspect config path: {}", e).into()),
         }
     }
     Ok(())
@@ -287,7 +281,7 @@ fn render_scaffold_plan(tasks_root: &Path, prefix: Option<&str>, plan: &Scaffold
     }
 }
 
-fn parse_overrides(args: &crate::cli::ConfigInitArgs) -> Result<InitOverrides, String> {
+fn parse_overrides(args: &crate::cli::ConfigInitArgs) -> LoTaRResult<InitOverrides> {
     let mut o = InitOverrides { default_assignee: args.default_assignee.clone(), default_reporter: args.default_reporter.clone(), ..InitOverrides::default() };
     if let Some(p) = &args.default_priority {
         o.default_priority = Some(p.parse().map_err(|e| format!("Invalid priority: {}", e))?);
@@ -324,7 +318,7 @@ fn parse_overrides(args: &crate::cli::ConfigInitArgs) -> Result<InitOverrides, S
 
 /// Translate a raw workflow / template name into a workflow preset plus any
 /// implicit scaffolds (agent-pipeline etc.).
-fn resolve_template_alias(raw: &str) -> Result<(WorkflowPreset, ScaffoldPlan), String> {
+fn resolve_template_alias(raw: &str) -> LoTaRResult<(WorkflowPreset, ScaffoldPlan)> {
     let lower = raw.trim().to_ascii_lowercase();
     match lower.as_str() {
         "default" | "" | "agile" | "kanban" => Ok((WorkflowPreset::parse(&lower).unwrap_or(WorkflowPreset::Default), ScaffoldPlan::default())),
@@ -352,7 +346,8 @@ fn resolve_template_alias(raw: &str) -> Result<(WorkflowPreset, ScaffoldPlan), S
         other => Err(format!(
             "Unknown workflow/template '{}'. Supported: default, agile, kanban, agent-pipeline, agent-reviewed, agent-team, jira, github, jira-github.",
             other
-        )),
+        )
+        .into()),
     }
 }
 
@@ -370,11 +365,11 @@ fn merge_scaffolds(target: &mut ScaffoldPlan, implicit: ScaffoldPlan) {
     }
 }
 
-fn copy_from_project(tasks_root: &Path, source_prefix: &str, target: &mut ProjectConfig) -> Result<(), String> {
+fn copy_from_project(tasks_root: &Path, source_prefix: &str, target: &mut ProjectConfig) -> LoTaRResult<()> {
     validate_init_path(tasks_root, Some(source_prefix))?;
     let source_path = crate::utils::paths::project_config_path(tasks_root, source_prefix);
     if !source_path.exists() {
-        return Err(format!("Source project '{}' does not exist", source_prefix));
+        return Err(format!("Source project '{}' does not exist", source_prefix).into());
     }
     let text = fs::read_to_string(&source_path).map_err(|e| format!("Failed to read {}: {}", source_path.display(), e))?;
     let parsed =

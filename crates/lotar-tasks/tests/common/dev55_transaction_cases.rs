@@ -144,7 +144,7 @@ fn force_single_assignment_midbatch_failure_keeps_every_membership() {
     // Two sprint files change (remove from #1, add to #2); fail the second.
     fault::fail_publish_at(1);
     let err = sprint_assignment::assign_tasks(&mut storage, &mut records, std::slice::from_ref(&task.id), Some("2"), false, true).unwrap_err();
-    assert!(err.contains("injected publish failure"), "{err}");
+    assert!(err.to_string().contains("injected publish failure"), "{err}");
 
     assert_eq!(read_bytes(&sprint_path(&tasks_dir, 1)).unwrap(), sprint_one_before);
     assert_eq!(read_bytes(&sprint_path(&tasks_dir, 2)).unwrap(), sprint_two_before);

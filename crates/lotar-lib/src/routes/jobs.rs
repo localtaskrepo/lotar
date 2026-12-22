@@ -1,6 +1,7 @@
 use super::*;
 use crate::api_types::{AgentFolderQueue, AgentJob, AgentJobEvent, AgentJobListResponse, AgentQueueOverview, AgentQueueStats};
 use crate::services::{agent_job_service::AgentJobService, agent_queue_service::AgentQueueService};
+use lotar_agent::errors::AgentResult;
 use std::path::Path;
 
 pub(super) fn register(api_server: &mut ApiServer) {
@@ -81,7 +82,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let mut query =
             match crate::services::agent_usage_history::UsageQuery::parse(param("group"), param("split"), param("project"), param("since"), param("until")) {
                 Ok(query) => query,
-                Err(err) => return bad_request(err),
+                Err(err) => return bad_request(err.to_string()),
             };
         if let Some(ticket) = param("ticket").map(str::trim).filter(|ticket| !ticket.is_empty()) {
             query.tickets = crate::services::agent_usage_history::ticket_and_earlier_ids(&resolver.path, ticket);
@@ -114,7 +115,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         };
         match try_response!(job_with_events(&id)) {
             Some((job, _)) => data_json(200, &crate::api_types::AgentJobStatusResponse { job }),
-            None => not_found(format!("Job '{}' not found", id)),
+            None => job_not_found(&id),
         }
     });
 
@@ -127,7 +128,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         };
         match try_response!(job_with_events(&id)) {
             Some((job, events)) => data_json(200, &crate::api_types::AgentJobLogsResponse { job, events }),
-            None => not_found(format!("Job '{}' not found", id)),
+            None => job_not_found(&id),
         }
     });
 
@@ -141,7 +142,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(job_resolver(&id));
         match crate::services::agent_job_service::AgentJobService::run_inputs_in(&resolver.path, &id) {
             Some(inputs) => data_json(200, &crate::api_types::AgentJobInputsResponse { inputs }),
-            None => not_found(format!("Job '{}' not found", id)),
+            None => job_not_found(&id),
         }
     });
 
@@ -168,8 +169,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(job_resolver(&id));
         match crate::services::agent_job_service::AgentJobService::transcript_in(&resolver.path, &id, after, limit) {
             Some(Ok(transcript)) => ok_json(200, json!({"data": {"transcript": transcript}})),
-            Some(Err(err)) => bad_request(err),
-            None => not_found(format!("Job '{}' not found", id)),
+            Some(Err(err)) => bad_request(err.to_string()),
+            None => job_not_found(&id),
         }
     });
 
@@ -183,8 +184,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(job_resolver(&id));
         match t3_thread_in(&resolver.path, &id) {
             Some(Ok(thread)) => data_json(200, &crate::api_types::AgentJobT3ThreadResponse { thread }),
-            Some(Err(err)) => bad_request(err),
-            None => not_found(format!("Job '{}' not found", id)),
+            Some(Err(err)) => bad_request(err.to_string()),
+            None => job_not_found(&id),
         }
     });
 
@@ -198,7 +199,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         };
         match cancelled {
             Ok(Some(job)) => data_json(200, &crate::api_types::AgentJobCancelResponse { cancelled: true, job: Some(job) }),
-            Ok(None) => not_found(format!("Job '{}' not found", payload.id)),
+            Ok(None) => job_not_found(&payload.id),
             Err(err) => bad_request(err.to_string()),
         }
     });
@@ -571,15 +572,14 @@ impl JobQuery {
 
 /// A `t3` job's T3 Code thread and its state now; `None` for an unknown job.
 #[cfg(feature = "t3")]
-fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<Result<crate::api_types::AgentJobT3Thread, String>> {
+fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<AgentResult<crate::api_types::AgentJobT3Thread>> {
     lotar_agent_t3::t3_thread_in(tasks_dir, id)
 }
 
 /// Without the T3 Code runner no job has a thread to show.
 #[cfg(not(feature = "t3"))]
-fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<Result<crate::api_types::AgentJobT3Thread, String>> {
-    AgentJobService::job_with_events_in(tasks_dir, id)
-        .map(|_| Err("this lotar was built without cargo feature `t3`, so it runs no T3 Code threads".to_string()))
+fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<AgentResult<crate::api_types::AgentJobT3Thread>> {
+    AgentJobService::job_with_events_in(tasks_dir, id).map(|_| Err("this lotar was built without cargo feature `t3`, so it runs no T3 Code threads".into()))
 }
 
 /// The provider of a job for the filter: the one its usage names, else its runner.
@@ -781,9 +781,13 @@ pub(super) fn find_hub_job<'a>(hub: &'a hub::Hub, id: &str) -> Result<Option<Fol
     Ok(found)
 }
 
+fn job_not_found(id: &str) -> HttpResponse {
+    map_lotar_error(LoTaRError::JobNotFound(id.to_string()))
+}
+
 fn job_resolver(id: &str) -> Result<TasksDirectoryResolver, HttpResponse> {
     if let Some(hub) = hub::unscoped() {
-        return find_hub_job(&hub, id)?.map(|found| hub::resolver(found.root.to_path_buf())).ok_or_else(|| not_found(format!("Job '{id}' not found")));
+        return find_hub_job(&hub, id)?.map(|found| hub::resolver(found.root.to_path_buf())).ok_or_else(|| job_not_found(id));
     }
     resolve_tasks_dir()
 }

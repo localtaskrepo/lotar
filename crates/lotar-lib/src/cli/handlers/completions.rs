@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use clap_complete::{generate, generate_to};
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -12,7 +13,7 @@ pub struct CompletionsHandler;
 
 impl CommandHandler for CompletionsHandler {
     type Args = CompletionsArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, _project: Option<&str>, _resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         match args.action {
@@ -92,7 +93,7 @@ impl CommandHandler for CompletionsHandler {
                     renderer.emit_info("Restart your shell or source the generated file to enable completions.");
                     Ok(())
                 } else {
-                    Err("No completions were installed. See warnings for details.".to_string())
+                    Err("No completions were installed. See warnings for details.".into())
                 }
             }
         }
@@ -139,13 +140,13 @@ fn write_completion(shell: CompletionShell, target: Option<&Path>) -> io::Result
     }
 }
 
-fn render_completion(shell: CompletionShell) -> Result<String, String> {
+fn render_completion(shell: CompletionShell) -> LoTaRResult<String> {
     let mut cmd = crate::cli::base_command();
     let mut buffer = Vec::new();
     let clap_shell = shell.as_clap_shell();
     let binary_name = cmd.get_name().to_string();
     generate(clap_shell, &mut cmd, &binary_name, &mut buffer);
-    String::from_utf8(buffer).map_err(|err| format!("Completion script is not valid UTF-8: {}", err))
+    String::from_utf8(buffer).map_err(|err| format!("Completion script is not valid UTF-8: {}", err).into())
 }
 
 fn default_install_path(shell: CompletionShell) -> Option<PathBuf> {

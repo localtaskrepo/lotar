@@ -3,6 +3,7 @@ use crate::cli::handlers::CommandHandler;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::errors::TaskStorageAction;
 use crate::cli::handlers::task::mutation::{LoadedDeletedAwareTask, load_task_including_deleted};
+use crate::errors::LoTaRResult;
 use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -17,7 +18,7 @@ pub struct DeleteHandler;
 
 impl CommandHandler for DeleteHandler {
     type Args = TaskDeleteArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &crate::output::OutputRenderer) -> Self::Result {
         renderer.log_info("delete: begin");
@@ -32,19 +33,19 @@ impl CommandHandler for DeleteHandler {
             // Like sprint delete (DEV-282): no prompt that would corrupt JSON
             // output or silently "cancel" with exit 0 in scripts.
             if matches!(renderer.format, crate::output::OutputFormat::Json) || !io::stdin().is_terminal() {
-                return Err("Task deletion requires --force with JSON output or non-interactive input.".to_string());
+                return Err("Task deletion requires --force with JSON output or non-interactive input.".into());
             }
             eprint!("Are you sure you want to {action} task '{}'? (y/N): ", id);
             let _ = io::stderr().flush();
 
             let mut input = String::new();
             if io::stdin().read_line(&mut input).is_err() {
-                return Err("Failed to read input. Deletion cancelled.".to_string());
+                return Err("Failed to read input. Deletion cancelled.".into());
             }
             let decision = input.trim().to_lowercase();
 
             if decision != "y" && decision != "yes" {
-                return Err("Deletion cancelled.".to_string());
+                return Err("Deletion cancelled.".into());
             }
         }
 
@@ -135,7 +136,7 @@ impl CommandHandler for DeleteHandler {
             }
             Ok(())
         } else {
-            Err(format!("Failed to delete task '{}'", id))
+            Err(format!("Failed to delete task '{}'", id).into())
         }
     }
 }

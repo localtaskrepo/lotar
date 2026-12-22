@@ -14,6 +14,7 @@
 use crate::api_types::{TaskDTO, TaskUpdate};
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentPlannerConfig, AgentPlannerStart, ResolvedConfig};
+use crate::errors::AgentResult;
 use crate::services::agent_usage_history::UsageRecord;
 use crate::services::provider_usage::UsageReading;
 use crate::services::task_service::{TaskService, TaskUpdateContext};
@@ -343,13 +344,13 @@ fn load_state() -> PlannerState {
     std::fs::read_to_string(state_path()).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
 }
 
-fn save_state(state: &PlannerState) -> Result<(), String> {
+fn save_state(state: &PlannerState) -> AgentResult<()> {
     let path = state_path();
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|err| format!("Cannot create {}: {err}", dir.display()))?;
     }
     let json = serde_json::to_string_pretty(state).map_err(|err| err.to_string())?;
-    crate::storage::safety::atomic_write_file(&path, &json).map_err(|err| format!("Cannot write {}: {err}", path.display()))
+    crate::storage::safety::atomic_write_file(&path, &json).map_err(|err| format!("Cannot write {}: {err}", path.display()).into())
 }
 
 fn same_reset(a: &str, b: Timestamp) -> bool {
@@ -422,7 +423,7 @@ fn replan(tasks_dir: &Path, ended_job: Option<&str>) {
     RUNNING.store(false, Ordering::SeqCst);
 }
 
-fn plan_locked(tasks_dir: &Path, ended_job: Option<&str>) -> Result<(), String> {
+fn plan_locked(tasks_dir: &Path, ended_job: Option<&str>) -> AgentResult<()> {
     let dir = crate::services::state_dir::machine();
     std::fs::create_dir_all(&dir).map_err(|err| format!("Cannot create {}: {err}", dir.display()))?;
     let _lock = crate::storage::safety::acquire_storage_lock_within(&dir, "planner", LOCK_WAIT).map_err(|err| err.to_string())?;
@@ -437,7 +438,7 @@ fn plan_locked(tasks_dir: &Path, ended_job: Option<&str>) -> Result<(), String> 
 
 /// Plan once and start what the plan admits, under the planner's lock
 /// (`lotar agent plan --start`).
-pub fn start_now(tasks_dir: &Path, provider: Option<&str>) -> Result<PlanOverview, String> {
+pub fn start_now(tasks_dir: &Path, provider: Option<&str>) -> AgentResult<PlanOverview> {
     let dir = crate::services::state_dir::machine();
     std::fs::create_dir_all(&dir).map_err(|err| format!("Cannot create {}: {err}", dir.display()))?;
     let _lock = crate::storage::safety::acquire_storage_lock_within(&dir, "planner", LOCK_WAIT).map_err(|err| err.to_string())?;
@@ -469,10 +470,10 @@ struct Inputs {
 /// The plan of `provider` (else every configured one) for the folders the
 /// queue worker of `tasks_dir` serves. `apply` starts what it admits, sends
 /// drift alarms and saves the planner's state; without it nothing changes.
-pub fn plan(tasks_dir: &Path, provider: Option<&str>, apply: bool, ended_job: Option<&str>) -> Result<PlanOverview, String> {
+pub fn plan(tasks_dir: &Path, provider: Option<&str>, apply: bool, ended_job: Option<&str>) -> AgentResult<PlanOverview> {
     let folders = crate::services::instance::worker_folders(tasks_dir);
     let home = folders.first().cloned().unwrap_or_else(|| tasks_dir.to_path_buf());
-    let config = crate::config::resolution::config_for_project(&home, None).map_err(|err| err.to_string())?;
+    let config = crate::config::resolution::config_for_project(&home, None)?;
     if config.agent().agent_planner.is_empty() {
         return Ok(PlanOverview::default());
     }
@@ -603,11 +604,11 @@ fn find_task(folders: &[PathBuf], id: &str) -> Option<(PathBuf, TaskDTO)> {
 
 /// The eligible tickets in start order: `first` queries, then active sprint
 /// members, then priority, then the oldest.
-fn waiting_tickets(planner: &AgentPlannerConfig, inputs: &Inputs, projects: &mut Projects, skip: &HashSet<String>) -> Result<Vec<Candidate>, String> {
+fn waiting_tickets(planner: &AgentPlannerConfig, inputs: &Inputs, projects: &mut Projects, skip: &HashSet<String>) -> AgentResult<Vec<Candidate>> {
     let mut ranked = Vec::new();
     for folder in &inputs.folders {
         let storage = Storage::new(folder);
-        let base = crate::config::resolution::config_for_project(folder, None).map_err(|err| err.to_string())?;
+        let base = crate::config::resolution::config_for_project(folder, None)?;
         let selected =
             crate::services::task_list::select(&storage, &base, folder, &planner.eligible).map_err(|err| format!("eligible `{}`: {err}", planner.eligible))?;
         let mut first = HashMap::new();
@@ -802,8 +803,8 @@ fn plan_provider(
     let waiting = match waiting_tickets(planner, inputs, &mut projects, &skip) {
         Ok(waiting) => waiting,
         Err(err) => {
-            plan.error = Some(err.clone());
-            plan.why = Some(err);
+            plan.error = Some(err.to_string());
+            plan.why = Some(err.to_string());
             return plan;
         }
     };
@@ -952,16 +953,15 @@ fn holds(provider: &str, overviews: &[crate::api_types::AgentQueueOverview]) -> 
 /// Start a ticket as `agent.planner.<provider>.start` says, through a
 /// normal update so its rules run: the tag removed first when it is there,
 /// so it is added again.
-fn start(folder: &Path, id: &str, how: &AgentPlannerStart) -> Result<(), String> {
+fn start(folder: &Path, id: &str, how: &AgentPlannerStart) -> AgentResult<()> {
     let mut storage = Storage::new(folder);
-    let task = TaskService::get(&storage, id, None).map_err(|err| err.to_string())?;
+    let task = TaskService::get(&storage, id, None)?;
     let context = || TaskUpdateContext { emit_api_event: true, ..TaskUpdateContext::default() };
     let mut patch = TaskUpdate::default();
     if let Some(tag) = &how.tag {
         let mut tags: Vec<String> = task.tags.iter().filter(|existing| !existing.eq_ignore_ascii_case(tag)).cloned().collect();
         if tags.len() != task.tags.len() {
-            TaskService::update_with_context(&mut storage, id, TaskUpdate { tags: Some(tags.clone()), ..TaskUpdate::default() }, context())
-                .map_err(|err| err.to_string())?;
+            TaskService::update_with_context(&mut storage, id, TaskUpdate { tags: Some(tags.clone()), ..TaskUpdate::default() }, context())?;
         }
         tags.push(tag.clone());
         patch.tags = Some(tags);
@@ -969,7 +969,8 @@ fn start(folder: &Path, id: &str, how: &AgentPlannerStart) -> Result<(), String>
     if let Some(assign) = &how.assign {
         patch.assignee = Some(assign.clone());
     }
-    TaskService::update_with_context(&mut storage, id, patch, context()).map(|_| ()).map_err(|err| err.to_string())
+    TaskService::update_with_context(&mut storage, id, patch, context())?;
+    Ok(())
 }
 
 #[cfg(test)]

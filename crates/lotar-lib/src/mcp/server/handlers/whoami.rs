@@ -1,6 +1,6 @@
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use super::super::{JsonRpcRequest, JsonRpcResponse, ok};
+use super::super::{JsonRpcRequest, JsonRpcResponse, text_result};
 use crate::utils::identity;
 
 pub(crate) fn handle_whoami(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -30,15 +30,5 @@ pub(crate) fn handle_whoami(req: JsonRpcRequest) -> JsonRpcResponse {
         payload.insert("explain".to_string(), explain_payload);
     }
 
-    ok(
-        req.id,
-        json!({
-            "content": [
-                {
-                    "type": "text",
-                    "text": serde_json::to_string_pretty(&Value::Object(payload)).unwrap_or_else(|_| "{}".into())
-                }
-            ]
-        }),
-    )
+    text_result(req.id, &Value::Object(payload))
 }

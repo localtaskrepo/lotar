@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use crate::utils::time;
 use jiff::Timestamp;
 use std::path::Path;
@@ -12,15 +13,15 @@ use crate::storage::manager::Storage;
 
 use super::helpers::{format_float, select_sprint_id_for_review};
 
-pub(crate) fn handle_burndown(burndown_args: &SprintBurndownArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_burndown(burndown_args: &SprintBurndownArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let config_root = tasks_root;
     let storage = Storage::try_open(tasks_root).ok_or_else(|| "No sprints found. Create one before running burndown.".to_string())?;
 
-    let resolved_config = load_and_merge_configs(Some(config_root)).map_err(|err| err.to_string())?;
+    let resolved_config = load_and_merge_configs(Some(config_root))?;
 
-    let records = SprintService::list(&storage).map_err(|err| err.to_string())?;
+    let records = SprintService::list(&storage)?;
     if records.is_empty() {
-        return Err("No sprints found. Create one before running burndown.".to_string());
+        return Err("No sprints found. Create one before running burndown.".into());
     }
 
     let target_id = match burndown_args.sprint_id {
@@ -32,7 +33,7 @@ pub(crate) fn handle_burndown(burndown_args: &SprintBurndownArgs, tasks_root: &P
         renderer.emit_info(format_args!("Auto-selected sprint #{} for burndown.", target_id));
     }
 
-    let record = SprintService::get(&storage, target_id).map_err(|err| err.to_string())?;
+    let record = SprintService::get(&storage, target_id)?;
     let context = compute_sprint_burndown(&storage, &record, &resolved_config, Timestamp::now())?;
 
     match renderer.format {

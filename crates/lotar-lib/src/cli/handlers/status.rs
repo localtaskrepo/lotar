@@ -9,6 +9,7 @@ use crate::cli::handlers::task::render::{
 };
 use crate::cli::validation::CliValidator;
 use crate::config::types::ResolvedConfig;
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::services::running_jobs::running_job_for_ticket;
 use crate::types::TaskStatus;
@@ -35,7 +36,7 @@ impl StatusArgs {
 
 impl CommandHandler for StatusHandler {
     type Args = StatusArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let StatusArgs { task_id, new_status, explicit_project, dry_run, explain } = args;
@@ -69,7 +70,7 @@ fn handle_set_status(
     task: &crate::storage::task::Task,
     ctx: &mut TaskCommandContext,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let validator = CliValidator::new(&ctx.config);
     renderer.log_debug(format_args!("status: validating new_status='{}'", candidate));
     let validated_status = validator.validate_status(candidate).map_err(|e| format!("Status validation failed: {}", e))?;
@@ -105,7 +106,7 @@ fn handle_set_status(
     if let Some(job) = running_job.as_ref()
         && !job.takes_ticket_changes(&ctx.tasks_dir.path, full_id)
     {
-        return Err(format!("Ticket '{}' has an active agent job (pid {}). Cancel it before changing status.", full_id, job.pid));
+        return Err(format!("Ticket '{}' has an active agent job (pid {}). Cancel it before changing status.", full_id, job.pid).into());
     }
 
     renderer.log_debug("status: persisting change via TaskService");

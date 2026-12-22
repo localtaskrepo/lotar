@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use jiff::Timestamp;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -64,9 +65,9 @@ pub fn assign_tasks(
     sprint_reference: Option<&str>,
     allow_closed: bool,
     force_single: bool,
-) -> Result<SprintAssignmentOutcome, String> {
+) -> LoTaRResult<SprintAssignmentOutcome> {
     if records.is_empty() {
-        return Err("No sprints found. Create a sprint before assigning tasks.".to_string());
+        return Err("No sprints found. Create a sprint before assigning tasks.".into());
     }
 
     apply_assignment(storage, records, tasks, sprint_reference, allow_closed, force_single, SprintAssignmentAction::Add)
@@ -79,9 +80,9 @@ pub fn remove_tasks(
     records: &mut Vec<SprintRecord>,
     tasks: &[String],
     sprint_reference: Option<&str>,
-) -> Result<SprintAssignmentOutcome, String> {
+) -> LoTaRResult<SprintAssignmentOutcome> {
     if records.is_empty() {
-        return Err("No sprints found. Create a sprint before removing memberships.".to_string());
+        return Err("No sprints found. Create a sprint before removing memberships.".into());
     }
 
     apply_assignment(storage, records, tasks, sprint_reference, true, false, SprintAssignmentAction::Remove)
@@ -95,23 +96,23 @@ fn apply_assignment(
     allow_closed: bool,
     force_single: bool,
     action: SprintAssignmentAction,
-) -> Result<SprintAssignmentOutcome, String> {
+) -> LoTaRResult<SprintAssignmentOutcome> {
     if tasks.is_empty() {
         let message = match action {
             SprintAssignmentAction::Add => "Provide at least one task identifier to assign.".to_string(),
             SprintAssignmentAction::Remove => "Provide at least one task identifier to update.".to_string(),
         };
-        return Err(message);
+        return Err(message.into());
     }
 
     // Coordinated transaction (DEV-55): refresh the sprint state under the
     // sprints lock, compute the full membership batch, then publish every
     // changed sprint file in one staged commit. A mid-batch failure rolls
     // all of them back, so force-single moves cannot lose memberships.
-    let mut txn = crate::storage::transaction::MultiFileTransaction::begin(&storage.root_path, &[]).map_err(|err| err.to_string())?;
-    *records = SprintService::list(storage).map_err(|err| err.to_string())?;
+    let mut txn = crate::storage::transaction::MultiFileTransaction::begin(&storage.root_path, &[])?;
+    *records = SprintService::list(storage)?;
     if records.is_empty() {
-        return Err("No sprints found. Create a sprint before assigning tasks.".to_string());
+        return Err("No sprints found. Create a sprint before assigning tasks.".into());
     }
 
     let sprint_id = resolve_sprint_id(records, sprint_reference)?;
@@ -234,13 +235,13 @@ fn apply_assignment(
     changed.sort_unstable();
     for sprint_id in changed {
         if let Some(sprint) = sprint_map.get(&sprint_id) {
-            SprintService::stage_update(&mut txn, &storage.root_path, sprint_id, sprint.clone()).map_err(|err| err.to_string())?;
+            SprintService::stage_update(&mut txn, &storage.root_path, sprint_id, sprint.clone())?;
         }
     }
-    txn.commit().map_err(|err| err.to_string())?;
+    txn.commit()?;
 
     // Write back the durable post-commit state (canonicalized, fresh stamps).
-    *records = SprintService::list(storage).map_err(|err| err.to_string())?;
+    *records = SprintService::list(storage)?;
 
     Ok(SprintAssignmentOutcome {
         action,
@@ -333,7 +334,7 @@ pub struct SprintBacklogResult {
     pub truncated: bool,
 }
 
-pub fn fetch_backlog(storage: &Storage, options: &SprintBacklogOptions) -> Result<SprintBacklogResult, String> {
+pub fn fetch_backlog(storage: &Storage, options: &SprintBacklogOptions) -> LoTaRResult<SprintBacklogResult> {
     // Tasks the query selects that are in no sprint.
     let mut entries: Vec<SprintBacklogEntry> = crate::services::task_list::run(storage, &options.query, Timestamp::now())
         .into_iter()
@@ -350,8 +351,7 @@ pub fn fetch_backlog(storage: &Storage, options: &SprintBacklogOptions) -> Resul
         .collect();
 
     if options.manual_order {
-        let order =
-            crate::services::task_order::backlog_order_for_ids(storage, entries.iter().map(|entry| entry.id.clone())).map_err(|error| error.to_string())?;
+        let order = crate::services::task_order::backlog_order_for_ids(storage, entries.iter().map(|entry| entry.id.clone()))?;
         let positions: HashMap<_, _> = order.into_iter().enumerate().map(|(index, id)| (id, index)).collect();
         entries.sort_by_key(|entry| positions.get(&entry.id).copied().unwrap_or(usize::MAX));
     }
@@ -365,9 +365,9 @@ pub fn fetch_backlog(storage: &Storage, options: &SprintBacklogOptions) -> Resul
     Ok(SprintBacklogResult { entries, truncated })
 }
 
-pub fn resolve_sprint_id(records: &[SprintRecord], reference: Option<&str>) -> Result<u32, String> {
+pub fn resolve_sprint_id(records: &[SprintRecord], reference: Option<&str>) -> LoTaRResult<u32> {
     if records.is_empty() {
-        return Err("No sprints found.".to_string());
+        return Err("No sprints found.".into());
     }
 
     if let Some(token) = reference {
@@ -385,7 +385,7 @@ pub fn resolve_sprint_id(records: &[SprintRecord], reference: Option<&str>) -> R
                 let parsed = normalized
                     .parse::<u32>()
                     .map_err(|_| format!("Invalid sprint reference '{}'. Expected a numeric identifier or keyword (next/previous).", token))?;
-                records.iter().find(|record| record.id == parsed).map(|record| record.id).ok_or_else(|| format!("Sprint #{} not found.", parsed))
+                records.iter().find(|record| record.id == parsed).map(|record| record.id).ok_or_else(|| format!("Sprint #{} not found.", parsed).into())
             }
         };
     }
@@ -399,34 +399,34 @@ pub fn active_sprint_ids(records: &[SprintRecord]) -> Vec<u32> {
     records.iter().filter(|record| sprint_status::derive_status(&record.sprint, now).state.is_active_or_overdue()).map(|record| record.id).collect()
 }
 
-pub fn resolve_default_sprint(records: &[SprintRecord]) -> Result<u32, String> {
+pub fn resolve_default_sprint(records: &[SprintRecord]) -> LoTaRResult<u32> {
     let active = active_sprint_ids(records);
 
     match active.len() {
-        0 => Err("No active sprint found. Pass the sprint with --sprint <id>.".to_string()),
+        0 => Err("No active sprint found. Pass the sprint with --sprint <id>.".into()),
         1 => Ok(active[0]),
-        _ => Err("Multiple active sprints detected. Pass the sprint with --sprint <id>.".to_string()),
+        _ => Err("Multiple active sprints detected. Pass the sprint with --sprint <id>.".into()),
     }
 }
 
-pub fn resolve_next_sprint(records: &[SprintRecord]) -> Result<u32, String> {
+pub fn resolve_next_sprint(records: &[SprintRecord]) -> LoTaRResult<u32> {
     let base = resolve_default_sprint(records)?;
     let mut ids: Vec<u32> = records.iter().map(|record| record.id).collect();
     ids.sort_unstable();
-    ids.into_iter().find(|id| *id > base).ok_or_else(|| format!("Sprint #{} is already the latest sprint.", base))
+    ids.into_iter().find(|id| *id > base).ok_or_else(|| format!("Sprint #{} is already the latest sprint.", base).into())
 }
 
-pub fn resolve_previous_sprint(records: &[SprintRecord]) -> Result<u32, String> {
+pub fn resolve_previous_sprint(records: &[SprintRecord]) -> LoTaRResult<u32> {
     let base = resolve_default_sprint(records)?;
     let mut ids: Vec<u32> = records.iter().map(|record| record.id).collect();
     ids.sort_unstable();
-    ids.into_iter().rev().find(|id| *id < base).ok_or_else(|| format!("Sprint #{} is the earliest sprint.", base))
+    ids.into_iter().rev().find(|id| *id < base).ok_or_else(|| format!("Sprint #{} is the earliest sprint.", base).into())
 }
 
-pub fn ensure_sprint_is_open(record: &SprintRecord) -> Result<(), String> {
+pub fn ensure_sprint_is_open(record: &SprintRecord) -> LoTaRResult<()> {
     let lifecycle = sprint_status::derive_status(&record.sprint, Timestamp::now());
     if matches!(lifecycle.state, SprintLifecycleState::Complete) {
-        return Err(format!("Sprint #{} ({}) is closed. Pass --allow-closed to override.", record.id, sprint_display_name(record)));
+        return Err(format!("Sprint #{} ({}) is closed. Pass --allow-closed to override.", record.id, sprint_display_name(record)).into());
     }
     Ok(())
 }
@@ -435,10 +435,10 @@ pub fn sprint_display_name(record: &SprintRecord) -> String {
     record.sprint.plan.as_ref().and_then(|plan| plan.label.clone()).unwrap_or_else(|| format!("Sprint {}", record.id))
 }
 
-pub fn resolve_task_identifier(storage: &Storage, raw: &str) -> Result<String, String> {
+pub fn resolve_task_identifier(storage: &Storage, raw: &str) -> LoTaRResult<String> {
     let token = raw.trim();
     if token.is_empty() {
-        return Err("Task identifier cannot be empty.".to_string());
+        return Err("Task identifier cannot be empty.".into());
     }
 
     if token.contains('-') {
@@ -450,17 +450,17 @@ pub fn resolve_task_identifier(storage: &Storage, raw: &str) -> Result<String, S
             // (TP-001) enter assignment flows as TP-1 so memberships are
             // persisted and compared under one identity.
             Ok(parsed) if storage.get(token, &parsed.project).is_some() => Ok(parsed.canonical()),
-            Ok(parsed) => Err(format!("Task {} not found.", parsed.canonical())),
-            Err(err) => Err(format!("Task identifier '{token}' is invalid: {err}")),
+            Ok(parsed) => Err(format!("Task {} not found.", parsed.canonical()).into()),
+            Err(err) => Err(format!("Task identifier '{token}' is invalid: {err}").into()),
         };
     }
 
     match storage.resolve_numeric_id(token) {
         Ok((full_id, _)) => Ok(full_id),
         Err(crate::storage::identity::TaskLookupError::NotFound(_)) => {
-            Err(format!("Task {} not found. Use the fully-qualified identifier (e.g. TEST-123).", token))
+            Err(format!("Task {} not found. Use the fully-qualified identifier (e.g. TEST-123).", token).into())
         }
-        Err(err) => Err(err.to_string()),
+        Err(err) => Err(err.to_string().into()),
     }
 }
 

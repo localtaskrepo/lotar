@@ -1,5 +1,6 @@
 use crate::config::manager::ConfigManager;
 use crate::config::types::ResolvedConfig;
+use crate::errors::LoTaRResult;
 use crate::utils::project::resolve_project_input;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -10,14 +11,14 @@ pub struct ProjectResolver {
 }
 
 impl ProjectResolver {
-    pub fn new(resolver: &TasksDirectoryResolver) -> Result<Self, String> {
+    pub fn new(resolver: &TasksDirectoryResolver) -> LoTaRResult<Self> {
         let config_manager = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path).map_err(|e| format!("Failed to load config: {}", e))?;
 
         Ok(Self { config_manager, tasks_dir: resolver.path.clone() })
     }
 
     /// Resolve project from task ID, explicit project arg, or default
-    pub fn resolve_project(&mut self, task_id: &str, explicit_project: Option<&str>) -> Result<String, String> {
+    pub fn resolve_project(&mut self, task_id: &str, explicit_project: Option<&str>) -> LoTaRResult<String> {
         // Extract project from task ID if present
         let id_project = self.extract_project_from_task_id(task_id);
 
@@ -40,7 +41,7 @@ impl ProjectResolver {
                     if explicit_as_prefix == *id_prefix {
                         Ok(id_prefix.clone()) // Use the prefix from task ID
                     } else {
-                        Err(format!("Project mismatch: task ID '{}' belongs to project '{}', but '{}' was specified", task_id, id_prefix, explicit))
+                        Err(format!("Project mismatch: task ID '{}' belongs to project '{}', but '{}' was specified", task_id, id_prefix, explicit).into())
                     }
                 }
             }
@@ -77,20 +78,22 @@ impl ProjectResolver {
     }
 
     /// Validate project name format
-    fn validate_project_name(&self, project_name: &str) -> Result<(), String> {
+    fn validate_project_name(&self, project_name: &str) -> LoTaRResult<()> {
         if project_name.is_empty() {
-            return Err("Project name cannot be empty".to_string());
+            return Err("Project name cannot be empty".into());
         }
 
         // Project names should be alphanumeric (allowing underscores, hyphens, and spaces)
         // but not special characters like ! ? @ etc.
         if !project_name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == ' ') {
-            return Err(format!("Invalid project name '{}'. Project names can only contain letters, numbers, underscores, hyphens, and spaces", project_name));
+            return Err(
+                format!("Invalid project name '{}'. Project names can only contain letters, numbers, underscores, hyphens, and spaces", project_name).into()
+            );
         }
 
         // Should not start or end with special characters
         if project_name.starts_with('-') || project_name.starts_with('_') || project_name.ends_with('-') || project_name.ends_with('_') {
-            return Err(format!("Invalid project name '{}'. Project names cannot start or end with hyphens or underscores", project_name));
+            return Err(format!("Invalid project name '{}'. Project names cannot start or end with hyphens or underscores", project_name).into());
         }
 
         Ok(())
@@ -111,14 +114,14 @@ impl ProjectResolver {
     }
 
     /// Get project-specific configuration
-    pub fn get_project_config(&self, project_name: &str) -> Result<ResolvedConfig, String> {
-        self.config_manager.get_project_config(project_name).map_err(|e| format!("Failed to get project config for '{}': {}", project_name, e))
+    pub fn get_project_config(&self, project_name: &str) -> LoTaRResult<ResolvedConfig> {
+        self.config_manager.get_project_config(project_name).map_err(|e| format!("Failed to get project config for '{}': {}", project_name, e).into())
     }
 
     /// Validate if a task ID format is valid
-    pub fn validate_task_id_format(&self, task_id: &str) -> Result<(), String> {
+    pub fn validate_task_id_format(&self, task_id: &str) -> LoTaRResult<()> {
         if task_id.is_empty() {
-            return Err("Task ID cannot be empty".to_string());
+            return Err("Task ID cannot be empty".into());
         }
 
         // Check if it has a project prefix
@@ -130,13 +133,13 @@ impl ProjectResolver {
             if task_id.chars().all(|c| c.is_ascii_digit()) {
                 Ok(())
             } else {
-                Err(format!("Invalid task ID format: '{}'. Expected format: PROJECT-NUMBER (e.g., AUTH-123) or NUMBER (e.g., 123)", task_id))
+                Err(format!("Invalid task ID format: '{}'. Expected format: PROJECT-NUMBER (e.g., AUTH-123) or NUMBER (e.g., 123)", task_id).into())
             }
         }
     }
 
     /// Get the full task ID with project prefix
-    pub fn get_full_task_id(&mut self, task_id: &str, explicit_project: Option<&str>) -> Result<String, String> {
+    pub fn get_full_task_id(&mut self, task_id: &str, explicit_project: Option<&str>) -> LoTaRResult<String> {
         // If task ID already has a prefix, use as-is
         if self.extract_project_from_task_id(task_id).is_some() {
             return Ok(self.follow_moves(task_id));
@@ -149,7 +152,7 @@ impl ProjectResolver {
         }
 
         // Invalid format
-        Err(format!("Cannot determine full task ID for: '{}'", task_id))
+        Err(format!("Cannot determine full task ID for: '{}'", task_id).into())
     }
 }
 

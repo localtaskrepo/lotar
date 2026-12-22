@@ -932,7 +932,7 @@ fn a_merge_job_whose_check_failed_and_never_passed_stays_unmerged() {
     let (dir, tasks_dir) = taken_over_merge_job("job-dev793-failed", restored_assignee(Some("sam".to_string())));
     start_now("job-dev793-failed");
     report_checks(&tasks_dir, &[("npm run -s lint", "passed"), ("npm run -s smoke", "failed")]);
-    let err = ensure_branch_merged("job-dev793-failed", "TKO-1", &tasks_dir, "agent/", &[], None).unwrap_err();
+    let err = ensure_branch_merged("job-dev793-failed", "TKO-1", &tasks_dir, "agent/", &[], None).unwrap_err().to_string();
     assert!(err.contains("no report since the job started names `npm run -s smoke` passed after its latest run"), "{err}");
     assert!(!dir.path().join("feature.txt").exists(), "main stays where it was");
 }
@@ -965,7 +965,7 @@ fn a_merge_job_whose_configured_checks_never_passed_stays_unmerged() {
     start_now("job-dev793-conflict");
     report_checks(&tasks_dir, &[("npm run -s lint", "passed")]);
     let required = ["npm run -s lint".to_string(), "npm run -s smoke".to_string()];
-    let err = ensure_branch_merged("job-dev793-conflict", "TKO-1", &tasks_dir, "agent/", &required, None).unwrap_err();
+    let err = ensure_branch_merged("job-dev793-conflict", "TKO-1", &tasks_dir, "agent/", &required, None).unwrap_err().to_string();
     assert!(err.contains("no report since the job started names `npm run -s smoke` passed"), "{err}");
     assert!(!dir.path().join("feature.txt").exists(), "main stays where it was");
 }
@@ -1413,9 +1413,9 @@ fn a_t3_job_fails_at_its_start_where_no_t3_runner_is_registered() {
     };
     let unbuilt = "this lotar was built without cargo feature `t3`, so it runs no T3 Code threads".to_string();
     let backend = runner_backend(AgentRunnerKind::T3);
-    assert_eq!(backend.prepare_launch(&launch, dir.path(), "TEST-1", &profile, &mut session).err(), Some(unbuilt.clone()));
+    assert_eq!(backend.prepare_launch(&launch, dir.path(), "TEST-1", &profile, &mut session).err().map(|err| err.to_string()), Some(unbuilt.clone()));
     #[cfg(feature = "machine")]
-    assert!(matches!(backend.host_check(), Some(Err(err)) if err == unbuilt));
+    assert!(matches!(backend.host_check(), Some(Err(err)) if err.to_string() == unbuilt));
     assert!(thread_backends().is_empty(), "no runner's threads to look after");
     assert!(runner_backend(AgentRunnerKind::Codex).prepare_launch(&launch, dir.path(), "TEST-1", &profile, &mut session).is_ok());
 }

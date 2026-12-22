@@ -11,6 +11,7 @@
 
 use super::{AgentJobService, tools};
 use crate::api_types::{AgentJobEvent, AgentJobTranscript, AgentJobTranscriptRef};
+use crate::errors::AgentResult;
 use crate::utils::time;
 use harnessmux::EventBody;
 use jiff::{SignedDuration, Timestamp};
@@ -32,7 +33,7 @@ const SLACK: SignedDuration = SignedDuration::from_secs(60);
 impl AgentJobService {
     /// The conversation of the job `id`'s turns, the entries after harnessmux `seq` `after`, at most `limit`. `None`
     /// for a job neither this process nor a log knows; `Some(Err)` for a session name harnessmux refuses.
-    pub fn transcript_in(tasks_dir: &Path, id: &str, after: u64, limit: Option<usize>) -> Option<Result<AgentJobTranscript, String>> {
+    pub fn transcript_in(tasks_dir: &Path, id: &str, after: u64, limit: Option<usize>) -> Option<AgentResult<AgentJobTranscript>> {
         let (job, events) = Self::job_with_events_in(tasks_dir, id)?;
         let from = job.started_at.as_deref().unwrap_or(&job.created_at);
         let window = Window::new(from, job.finished_at.as_deref());
@@ -95,7 +96,7 @@ fn pointer(events: &[AgentJobEvent]) -> Option<Pointer> {
     Some(Pointer { session, turns: BTreeSet::new(), agent: None, link: recorded_link() })
 }
 
-fn read(sessions_dir: &Path, events: &[AgentJobEvent], window: &Window, after: u64, limit: usize) -> Result<AgentJobTranscript, String> {
+fn read(sessions_dir: &Path, events: &[AgentJobEvent], window: &Window, after: u64, limit: usize) -> AgentResult<AgentJobTranscript> {
     let Some(pointer) = pointer(events) else {
         let reason = Some("The job's log names no harnessmux session.".to_string());
         return Ok(AgentJobTranscript { state: "unsupported".to_string(), reason, ..AgentJobTranscript::default() });

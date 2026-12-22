@@ -20,7 +20,7 @@ pub struct ReleaseHandler;
 
 impl CommandHandler for ReleaseHandler {
     type Args = ReleaseArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, _project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let root = resolver.path.as_path();
@@ -39,22 +39,20 @@ impl CommandHandler for ReleaseHandler {
             ReleaseAction::Remove(args) => assign(&args, ReleaseAssignmentAction::Remove, root, renderer),
             ReleaseAction::Backlog(args) => backlog(&args, root, renderer),
             ReleaseAction::Release(args) => {
-                let record = ReleaseService::resolve(root, &args.release).map_err(|e| e.to_string())?;
+                let record = ReleaseService::resolve(root, &args.release)?;
                 let body = ReleaseActionRequest { release: ReleaseSelector::Id(record.id), at: args.at.clone() };
                 let response = write(root, renderer, "/api/releases/release", &body, || {
                     ReleaseService::mark_released(root, record.id, args.at).map(|(record, changed)| mutation(root, &record, changed))
-                })
-                .map_err(|e| e.to_string())?;
+                })?;
                 emit_mutation(&response, "Released", renderer);
                 Ok(())
             }
             ReleaseAction::Reopen(args) => {
-                let record = ReleaseService::resolve(root, &args.release).map_err(|e| e.to_string())?;
+                let record = ReleaseService::resolve(root, &args.release)?;
                 let body = ReleaseActionRequest { release: ReleaseSelector::Id(record.id), at: None };
                 let response = write(root, renderer, "/api/releases/reopen", &body, || {
                     ReleaseService::reopen(root, record.id).map(|(record, changed)| mutation(root, &record, changed))
-                })
-                .map_err(|e| e.to_string())?;
+                })?;
                 emit_mutation(&response, "Reopened", renderer);
                 Ok(())
             }
@@ -62,7 +60,7 @@ impl CommandHandler for ReleaseHandler {
     }
 }
 
-fn create(args: &ReleaseCreateArgs, root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+fn create(args: &ReleaseCreateArgs, root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let release = Release {
         version: args.version.clone(),
         label: args.label.clone(),
@@ -78,18 +76,17 @@ fn create(args: &ReleaseCreateArgs, root: &Path, renderer: &OutputRenderer) -> R
         planned_date: release.planned_date.clone(),
         released_at: release.released_at.clone(),
     };
-    let response = write(root, renderer, "/api/releases/create", &body, || ReleaseService::create(root, release).map(|record| mutation(root, &record, true)))
-        .map_err(|e| e.to_string())?;
+    let response = write(root, renderer, "/api/releases/create", &body, || ReleaseService::create(root, release).map(|record| mutation(root, &record, true)))?;
     emit_mutation(&response, "Created", renderer);
     Ok(())
 }
 
-fn update(args: &ReleaseUpdateArgs, root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+fn update(args: &ReleaseUpdateArgs, root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let patch = ReleasePatch::from_text(args.version.clone(), args.label.clone(), args.notes.clone(), args.planned_date.clone(), args.released_at.clone());
     if patch.is_empty() {
-        return Err("Nothing to update: give --version, --label, --notes, --planned or --released-at".to_string());
+        return Err("Nothing to update: give --version, --label, --notes, --planned or --released-at".into());
     }
-    let record = ReleaseService::resolve(root, &args.release).map_err(|e| e.to_string())?;
+    let record = ReleaseService::resolve(root, &args.release)?;
     let body = ReleaseUpdateRequest {
         release: ReleaseSelector::Id(record.id),
         version: args.version.clone(),
@@ -100,15 +97,14 @@ fn update(args: &ReleaseUpdateArgs, root: &Path, renderer: &OutputRenderer) -> R
     };
     let response = write(root, renderer, "/api/releases/update", &body, || {
         ReleaseService::update(root, record.id, &patch).map(|(record, changed)| mutation(root, &record, changed))
-    })
-    .map_err(|e| e.to_string())?;
+    })?;
     emit_mutation(&response, "Updated", renderer);
     Ok(())
 }
 
-fn list(root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+fn list(root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let storage = Storage { root_path: root.to_path_buf() };
-    let releases = ReleaseService::list_items(&storage).map_err(|e| e.to_string())?;
+    let releases = ReleaseService::list_items(&storage)?;
     if matches!(renderer.format, OutputFormat::Json) {
         renderer.emit_json(&ReleaseListResponse { status: "ok".to_string(), total: releases.len(), releases });
         return Ok(());
@@ -123,9 +119,9 @@ fn list(root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
     Ok(())
 }
 
-fn show(reference: &str, root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+fn show(reference: &str, root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let storage = Storage { root_path: root.to_path_buf() };
-    let record = ReleaseService::resolve(root, reference).map_err(|e| e.to_string())?;
+    let record = ReleaseService::resolve(root, reference)?;
     let (item, tasks) = ReleaseService::detail(&storage, &record);
     if matches!(renderer.format, OutputFormat::Json) {
         renderer.emit_json(&ReleaseGetResponse { status: "ok".to_string(), release: item, tasks, history: record.release.history });
@@ -144,12 +140,12 @@ fn show(reference: &str, root: &Path, renderer: &OutputRenderer) -> Result<(), S
     Ok(())
 }
 
-fn delete(reference: &str, force: bool, root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+fn delete(reference: &str, force: bool, root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let mut storage = Storage::new(root);
-    let record = ReleaseService::resolve(root, reference).map_err(|e| e.to_string())?;
+    let record = ReleaseService::resolve(root, reference)?;
     if !force {
         if matches!(renderer.format, OutputFormat::Json) || !io::stdin().is_terminal() {
-            return Err("Release deletion requires --force with JSON output or non-interactive input.".to_string());
+            return Err("Release deletion requires --force with JSON output or non-interactive input.".into());
         }
         print!("Delete release #{} ({}) and take it off its tickets? [y/N]: ", record.id, record.release.display_name());
         let _ = io::stdout().flush();
@@ -168,8 +164,7 @@ fn delete(reference: &str, force: bool, root: &Path, renderer: &OutputRenderer) 
             release_id: record.id,
             removed_from,
         })
-    })
-    .map_err(|e| e.to_string())?;
+    })?;
     if matches!(renderer.format, OutputFormat::Json) {
         renderer.emit_json(&response);
     } else {
@@ -181,9 +176,9 @@ fn delete(reference: &str, force: bool, root: &Path, renderer: &OutputRenderer) 
     Ok(())
 }
 
-fn assign(args: &ReleaseAssignArgs, action: ReleaseAssignmentAction, root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+fn assign(args: &ReleaseAssignArgs, action: ReleaseAssignmentAction, root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let Some((reference, ids)) = args.items.split_first() else {
-        return Err("Name a release: its ID, version or label.".to_string());
+        return Err("Name a release: its ID, version or label.".into());
     };
     let mut storage = Storage::new(root);
     let resolver = TasksDirectoryResolver { path: root.to_path_buf(), source: TasksDirectorySource::CommandLineFlag };
@@ -195,7 +190,7 @@ fn assign(args: &ReleaseAssignArgs, action: ReleaseAssignmentAction, root: &Path
     let body = ReleaseAssignmentRequest { release: ReleaseSelector::Reference(reference.clone()), tasks: tasks.clone(), query: None };
     let path = format!("/api/releases/{}", action.as_str());
     let outcome: ReleaseAssignmentResponse = write(root, renderer, &path, &body, || {
-        ReleaseService::assign(&mut storage, reference, &tasks, action).map_err(LoTaRError::ValidationError).map(|outcome| ReleaseAssignmentResponse {
+        ReleaseService::assign(&mut storage, reference, &tasks, action).map(|outcome| ReleaseAssignmentResponse {
             status: "ok".to_string(),
             action: action.as_str().to_string(),
             release_id: outcome.record.id,
@@ -205,17 +200,15 @@ fn assign(args: &ReleaseAssignArgs, action: ReleaseAssignmentAction, root: &Path
         })
     })
     .map_err(|error| match error {
-        // The service names an assignment problem in plain words; the
-        // instance answers them as a 400, or a 404 for a missing release.
+        // An assignment problem reads in plain words.
         LoTaRError::ValidationError(message) => message,
-        LoTaRError::TaskNotFound(message) if message.starts_with("Release not found") => message,
         error => error.to_string(),
     })?;
     if matches!(renderer.format, OutputFormat::Json) {
         renderer.emit_json(&outcome);
         return Ok(());
     }
-    let record = ReleaseService::resolve(root, &outcome.release_id.to_string()).map_err(|e| e.to_string())?;
+    let record = ReleaseService::resolve(root, &outcome.release_id.to_string())?;
     let name = format!("#{} ({})", record.id, record.release.display_name());
     match action {
         ReleaseAssignmentAction::Add => renderer.emit_success(format_args!("Added {} task(s) to release {name}.", outcome.modified.len())),
@@ -228,9 +221,9 @@ fn assign(args: &ReleaseAssignArgs, action: ReleaseAssignmentAction, root: &Path
     Ok(())
 }
 
-fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     if args.limit == 0 {
-        return Err("--limit must be greater than zero".to_string());
+        return Err("--limit must be greater than zero".into());
     }
     let storage = Storage { root_path: root.to_path_buf() };
     let mut input = crate::services::task_list::TaskQueryInput {

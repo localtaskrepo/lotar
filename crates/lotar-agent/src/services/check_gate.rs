@@ -5,6 +5,7 @@
 //! without it has an open gate: checks run at once, still under their
 //! limits (`agent_job_service::check_watch`).
 
+use crate::errors::AgentResult;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -61,7 +62,7 @@ pub trait CheckGate: Sync {
 
     /// Run `command` under `cores` of the gate (`lotar agent check-lock`):
     /// its exit code, or why it couldn't start.
-    fn run_command(&self, command: &[String], cores: Option<usize>, progress: &dyn Fn(&str)) -> Result<i32, String>;
+    fn run_command(&self, command: &[String], cores: Option<usize>, progress: &dyn Fn(&str)) -> AgentResult<i32>;
 
     /// Who holds the gate and the first run waiting for it; `None` while it is free.
     fn held(&self) -> Option<(String, Option<String>)>;
@@ -102,7 +103,7 @@ impl CheckGate for Open {
         ForJob::Open
     }
 
-    fn run_command(&self, command: &[String], _cores: Option<usize>, progress: &dyn Fn(&str)) -> Result<i32, String> {
+    fn run_command(&self, command: &[String], _cores: Option<usize>, progress: &dyn Fn(&str)) -> AgentResult<i32> {
         crate::services::agent_job_service::check_watch::catch_signals();
         crate::services::agent_job_service::check_watch::run_in(
             None,
@@ -138,6 +139,6 @@ mod tests {
         assert_eq!(Open.waits("TEST-1", None, true, true), None);
         assert_eq!(Open.agent_note(None, None), None);
         let command = ["sh".to_string(), "-c".to_string(), "exit 3".to_string()];
-        assert_eq!(Open.run_command(&command, None, &|_| {}), Ok(3));
+        assert_eq!(Open.run_command(&command, None, &|_| {}).unwrap(), 3);
     }
 }

@@ -5,6 +5,7 @@ use crate::api_types::{
 use crate::config::AgentConfigExt;
 use crate::config::manager::ConfigManager;
 use crate::config::types::AgentUsageFallback;
+use crate::errors::AgentResult;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_job_service::{AgentJobService, QueueRoute};
 use crate::services::launch_gate::{Hold, JobKind};
@@ -2074,7 +2075,8 @@ fn start_entry(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<bool> {
     // until it is done (DEV-530).
     if entry.job_id.is_none()
         && req.agent.is_some()
-        && !crate::services::automation_service::prerequisites_allow_start(tasks_dir, &entry, last_try).map_err(LoTaRError::ValidationError)?
+        && !crate::services::automation_service::prerequisites_allow_start(tasks_dir, &entry, last_try)
+            .map_err(|error| LoTaRError::ValidationError(error.to_string()))?
     {
         return Ok(false);
     }
@@ -2934,7 +2936,7 @@ impl JobSlots {
     /// on now (DEV-901), else why not. `None`: its profile has no host. Only
     /// listings count the entry there; the queue reserves it instead.
     #[cfg(feature = "machine")]
-    fn place(&mut self, tasks_dir: &Path, entry: &AgentQueueEntry, may_wake: bool) -> Option<Result<String, String>> {
+    fn place(&mut self, tasks_dir: &Path, entry: &AgentQueueEntry, may_wake: bool) -> Option<AgentResult<String>> {
         let agent = Some(entry.agent.as_str()).filter(|agent| !agent.is_empty());
         let placed = crate::services::agent_job_service::place_on_host(tasks_dir, &entry.ticket_id, agent, &self.hosts, may_wake)?;
         if let Ok(placement) = &placed {
@@ -2945,7 +2947,7 @@ impl JobSlots {
 
     /// Without feature `machine` no profile has an agent host.
     #[cfg(not(feature = "machine"))]
-    fn place(&mut self, _tasks_dir: &Path, _entry: &AgentQueueEntry, _may_wake: bool) -> Option<Result<String, String>> {
+    fn place(&mut self, _tasks_dir: &Path, _entry: &AgentQueueEntry, _may_wake: bool) -> Option<AgentResult<String>> {
         None
     }
 

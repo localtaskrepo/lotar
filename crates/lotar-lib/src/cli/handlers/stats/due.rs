@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use crate::utils::time;
 use jiff::Timestamp;
 #[expect(clippy::too_many_arguments, reason = "one parameter per CLI flag; this handler forwards them unchanged")]
@@ -10,7 +11,7 @@ pub(crate) fn run(
     project: Option<&str>,
     resolver: &crate::workspace::TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let scope_project = super::common::scope_project(global, project, resolver);
     let tasks = super::common::list_tasks(scope_project.as_deref(), resolver, filter)?;
 
@@ -27,7 +28,7 @@ pub(crate) fn run(
     let mut enabled: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for bucket in buckets_csv.split(',').map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()) {
         if !BUCKETS.contains(&bucket.as_str()) {
-            return Err(format!("Invalid bucket '{bucket}' (expected overdue, today, soon, later)"));
+            return Err(format!("Invalid bucket '{bucket}' (expected overdue, today, soon, later)").into());
         }
         enabled.insert(bucket);
     }
@@ -52,7 +53,7 @@ pub(crate) fn run(
         } else if t.is_empty() || t == "0" || t == "0d" {
             0
         } else {
-            return Err(format!("Invalid threshold '{}'. Use Nd or Nw, e.g., 0d, 7d, 2w", threshold));
+            return Err(format!("Invalid threshold '{}'. Use Nd or Nw, e.g., 0d, 7d, 2w", threshold).into());
         }
     } else {
         0

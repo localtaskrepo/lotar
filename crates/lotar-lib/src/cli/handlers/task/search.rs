@@ -3,6 +3,7 @@ use crate::cli::TaskSearchArgs;
 use crate::cli::handlers::CommandHandler;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::config::types::ResolvedConfig;
+use crate::errors::LoTaRResult;
 use crate::services::task_list::TaskQueryInput;
 use crate::storage::DeletionFilter;
 use crate::workspace::TasksDirectoryResolver;
@@ -14,7 +15,7 @@ pub struct SearchHandler;
 
 impl CommandHandler for SearchHandler {
     type Args = TaskSearchArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &crate::output::OutputRenderer) -> Self::Result {
         renderer.log_info("list: begin");
@@ -44,7 +45,7 @@ impl SearchHandler {
     /// The shared query input: the value flags, then the search text in the
     /// web search-box syntax (DEV-231), which adds to list filters and wins
     /// for single values.
-    fn query_input(args: &TaskSearchArgs, project: Option<String>, config: &ResolvedConfig) -> Result<TaskQueryInput, String> {
+    fn query_input(args: &TaskSearchArgs, project: Option<String>, config: &ResolvedConfig) -> LoTaRResult<TaskQueryInput> {
         let csv = |values: &[String]| (!values.is_empty()).then(|| values.join(","));
         let mut input = TaskQueryInput {
             project,
@@ -82,7 +83,7 @@ impl SearchHandler {
 
     /// `--sort-by` for the shared query. The CLI also accepts a bare declared
     /// (or wildcard) custom field name; any other unknown key is an error.
-    fn sort_key(sort_key: &str, config: &ResolvedConfig) -> Result<String, String> {
+    fn sort_key(sort_key: &str, config: &ResolvedConfig) -> LoTaRResult<String> {
         if crate::services::task_query::parse_sort_by(sort_key).is_ok() {
             return Ok(sort_key.to_string());
         }
@@ -93,7 +94,7 @@ impl SearchHandler {
         if !key.is_empty() && config.custom_fields.values.iter().any(|v| v != "*" && v.eq_ignore_ascii_case(key)) {
             return Ok(format!("field:{key}"));
         }
-        Err(format!("Invalid --sort-by '{key}': not a builtin key or declared custom field (use field:{key} for any custom field)"))
+        Err(format!("Invalid --sort-by '{key}': not a builtin key or declared custom field (use field:{key} for any custom field)").into())
     }
 
     /// Order when `order=` is not given: descending (newest first, best
@@ -103,7 +104,7 @@ impl SearchHandler {
         if reverse { "asc" } else { "desc" }
     }
 
-    fn resolve_pagination(args: &TaskSearchArgs) -> Result<(usize, usize), String> {
+    fn resolve_pagination(args: &TaskSearchArgs) -> LoTaRResult<(usize, usize)> {
         let page_size = args.page_size;
         let offset = if let Some(page) = args.page {
             let page_index = page.checked_sub(1).ok_or_else(|| "--page must be >= 1".to_string())?;

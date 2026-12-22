@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
@@ -9,7 +10,7 @@ use crate::storage::manager::Storage;
 use crate::storage::sprint::Sprint;
 use serde::Serialize;
 
-pub(crate) fn handle_normalize(normalize_args: &SprintNormalizeArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_normalize(normalize_args: &SprintNormalizeArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let mode = resolve_normalize_mode(normalize_args)?;
     let is_json = matches!(renderer.format, OutputFormat::Json);
 
@@ -35,7 +36,7 @@ pub(crate) fn handle_normalize(normalize_args: &SprintNormalizeArgs, tasks_root:
         }
     };
 
-    let records = SprintService::list(&storage).map_err(|err| err.to_string())?;
+    let records = SprintService::list(&storage)?;
     if records.is_empty() {
         if is_json {
             let payload = SprintNormalizeResponse {
@@ -58,7 +59,7 @@ pub(crate) fn handle_normalize(normalize_args: &SprintNormalizeArgs, tasks_root:
     let available: HashSet<u32> = records.iter().map(|record| record.id).collect();
     let target_ids: Vec<u32> = if let Some(requested) = normalize_args.sprint_id {
         if !available.contains(&requested) {
-            return Err(format!("Sprint #{} not found.", requested));
+            return Err(format!("Sprint #{} not found.", requested).into());
         }
         vec![requested]
     } else {
@@ -178,15 +179,15 @@ pub(crate) fn handle_normalize(normalize_args: &SprintNormalizeArgs, tasks_root:
                 if !is_json {
                     renderer.emit_warning("Sprint normalization required.");
                 }
-                Err(format!("Sprint normalization required for: {}. Run with --write to update.", summary))
+                Err(format!("Sprint normalization required for: {}. Run with --write to update.", summary).into())
             }
         }
     }
 }
 
-fn resolve_normalize_mode(args: &SprintNormalizeArgs) -> Result<SprintNormalizeMode, String> {
+fn resolve_normalize_mode(args: &SprintNormalizeArgs) -> LoTaRResult<SprintNormalizeMode> {
     match (args.check, args.write) {
-        (true, true) => Err("--check and --write are mutually exclusive".to_string()),
+        (true, true) => Err("--check and --write are mutually exclusive".into()),
         (false, false) | (true, false) => Ok(SprintNormalizeMode::Check),
         (false, true) => Ok(SprintNormalizeMode::Write),
     }

@@ -1,14 +1,14 @@
-use super::super::{JsonRpcRequest, JsonRpcResponse, domain_service_error, err, ok};
+use super::super::{JsonRpcRequest, JsonRpcResponse, domain_service_error, err, plain_text_result};
 use crate::api_types::{RelationshipGraphRequest, RelationshipMutationRequest, RelationshipRepairRequest};
 use crate::services::relationships;
 use crate::storage::manager::Storage;
 use crate::workspace::TasksDirectoryResolver;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 fn respond<T: serde::Serialize>(id: Option<Value>, result: crate::errors::LoTaRResult<T>) -> JsonRpcResponse {
     match result {
         Ok(response) => match serde_json::to_string(&response) {
-            Ok(text) => ok(id, json!({"content": [{"type": "text", "text": text}]})),
+            Ok(text) => plain_text_result(id, &text),
             Err(error) => err(id, -32603, &error.to_string(), None),
         },
         Err(error) => domain_service_error(id, "Relationship operation failed", &error),

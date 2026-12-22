@@ -1,7 +1,7 @@
 use serde_json::json;
 use std::collections::BTreeMap;
 
-use super::super::{JsonRpcRequest, JsonRpcResponse, err, ok, resolve_tasks_dir, text_result};
+use super::super::{JsonRpcRequest, JsonRpcResponse, err, plain_text_result, resolve_tasks_dir, text_result};
 use crate::services::config_service::ConfigService;
 
 pub(crate) fn handle_config_show(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -45,12 +45,7 @@ pub(crate) fn handle_config_set(req: JsonRpcRequest) -> JsonRpcResponse {
                 }
             }
 
-            ok(
-                req.id,
-                json!({
-                    "content": [ { "type": "text", "text": lines.join("\n") } ]
-                }),
-            )
+            plain_text_result(req.id, &lines.join("\n"))
         }
         Err(e) => err(req.id, -32002, "Config set failed", Some(json!({"message": e.to_string()}))),
     }

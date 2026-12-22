@@ -1,4 +1,5 @@
 use super::{CostMeter, RunEnd, SessionEvents, TurnControl, TurnSettings, drive_turns, is_agent_sign};
+use crate::errors::AgentResult;
 use harnessmux::{Event, EventBody, StopReason, Usage};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -29,12 +30,12 @@ fn event(seq: u64, turn: u64, body: EventBody) -> Event {
 /// Opens `log`, then turn 1 ends with `end` at seq 100 and turn 2 sends 1400 more events (each
 /// written to `written` first) into harnessmux's 1024-event channel before the job reads one, and the session
 /// ends: the channel has dropped turn 1's end, the log has it.
-fn lagged(end: EventBody, log: Result<PathBuf, String>, written: &Path) -> SessionEvents {
+fn lagged(end: EventBody, log: AgentResult<PathBuf>, written: &Path) -> SessionEvents {
     lagged_with(end, log, written, |_| true)
 }
 
 /// [`lagged`], with only the events `logged` accepts written whole to the log; the others as a broken line.
-fn lagged_with(end: EventBody, log: Result<PathBuf, String>, written: &Path, logged: impl Fn(u64) -> bool) -> SessionEvents {
+fn lagged_with(end: EventBody, log: AgentResult<PathBuf>, written: &Path, logged: impl Fn(u64) -> bool) -> SessionEvents {
     let (tx, rx) = tokio::sync::broadcast::channel(1024);
     let (events, _) = SessionEvents::open(log, || rx);
     let mut file = std::fs::OpenOptions::new().create(true).append(true).open(written).unwrap();

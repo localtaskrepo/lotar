@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use jiff::Timestamp;
 use std::path::Path;
 
@@ -11,9 +12,9 @@ use crate::storage::manager::Storage;
 
 use super::helpers::{format_percentage, format_velocity_value, metric_label};
 
-pub(crate) fn handle_velocity(velocity_args: &SprintVelocityArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_velocity(velocity_args: &SprintVelocityArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let limit = match velocity_args.limit {
-        Some(0) => return Err("--limit must be greater than zero".to_string()),
+        Some(0) => return Err("--limit must be greater than zero".into()),
         Some(value) => value,
         None => DEFAULT_VELOCITY_WINDOW,
     };
@@ -21,9 +22,9 @@ pub(crate) fn handle_velocity(velocity_args: &SprintVelocityArgs, tasks_root: &P
     let config_root = tasks_root;
     let storage = Storage::try_open(tasks_root).ok_or_else(|| "No sprints found. Create one before running velocity.".to_string())?;
 
-    let resolved_config = load_and_merge_configs(Some(config_root)).map_err(|err| err.to_string())?;
+    let resolved_config = load_and_merge_configs(Some(config_root))?;
 
-    let records = SprintService::list(&storage).map_err(|err| err.to_string())?;
+    let records = SprintService::list(&storage)?;
     let had_records = !records.is_empty();
 
     let options = VelocityOptions { limit, include_active: velocity_args.include_active, metric: velocity_args.metric };

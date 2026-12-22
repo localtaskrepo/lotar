@@ -4,6 +4,7 @@
 //! All answers can be pre-supplied via flags; the wizard only asks for values
 //! that are still missing.
 
+use crate::errors::LoTaRResult;
 use std::io::{BufRead, IsTerminal, Write};
 
 use super::builder::{InitOverrides, WorkflowPreset};
@@ -41,7 +42,7 @@ pub fn should_prompt(yes: bool, dry_run: bool) -> bool {
 }
 
 /// Execute the wizard, filling in any values the caller didn't provide.
-pub fn run(inputs: WizardInputs, detected_project_name: Option<&str>, renderer: &OutputRenderer) -> Result<WizardOutcome, String> {
+pub fn run(inputs: WizardInputs, detected_project_name: Option<&str>, renderer: &OutputRenderer) -> LoTaRResult<WizardOutcome> {
     renderer.emit_info("Project init wizard — press Enter to accept the [default].");
     let stdin = std::io::stdin();
     let mut stdin = stdin.lock();
@@ -89,7 +90,7 @@ pub fn run(inputs: WizardInputs, detected_project_name: Option<&str>, renderer: 
     Ok(WizardOutcome { project_name, prefix, workflow, overrides, scaffolds })
 }
 
-fn prompt<R: BufRead>(stdin: &mut R, label: &str, default: Option<&str>) -> Result<String, String> {
+fn prompt<R: BufRead>(stdin: &mut R, label: &str, default: Option<&str>) -> LoTaRResult<String> {
     print!("{}: ", label);
     std::io::stdout().flush().map_err(|e| format!("flush stdout: {}", e))?;
     let mut buf = String::new();

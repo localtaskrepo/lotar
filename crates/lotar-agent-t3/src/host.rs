@@ -5,6 +5,7 @@
 use super::local::{CLI_TIMEOUT, LocalT3};
 use crate::config::AgentConfigExt;
 use crate::config::types::AgentHostConfig;
+use crate::errors::AgentResult;
 use crate::services::agent_env::t3_limit;
 use crate::services::agent_hosts::{Probe, Ssh, ThreadHost, last_line, stop_child};
 use std::collections::HashMap;
@@ -14,7 +15,7 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 impl LocalT3 {
-    fn run(&self, args: &[&str]) -> Result<String, String> {
+    fn run(&self, args: &[&str]) -> AgentResult<String> {
         crate::storage::safety::check_no_storage_lock("t3");
         let mut command = Command::new(&self.program);
         command.args(&self.args).args(args).envs(self.env.iter().map(|(key, value)| (key, value)));
@@ -28,7 +29,7 @@ impl LocalT3 {
         if output.status.success() {
             Ok(String::from_utf8_lossy(&output.stdout).into_owned())
         } else {
-            Err(format!("`t3 {}` failed: {}", args.join(" "), last_line(&String::from_utf8_lossy(&output.stderr)).unwrap_or("no error output")))
+            Err(format!("`t3 {}` failed: {}", args.join(" "), last_line(&String::from_utf8_lossy(&output.stderr)).unwrap_or("no error output")).into())
         }
     }
 }
@@ -45,19 +46,19 @@ pub(crate) fn probe(host: &AgentHostConfig, local: &LocalT3) -> Probe {
     let ssh = Ssh::new(&host.ssh);
     let remote = match ssh.run("t3 --version") {
         Ok(output) => last_line(&output).unwrap_or_default().to_string(),
-        Err(err) if err.contains("doesn't answer") => return Probe::Down(err),
+        Err(err) if err.to_string().contains("doesn't answer") => return Probe::Down(err.to_string()),
         Err(err) => return Probe::Refused(format!("`t3 --version` failed there: {err}")),
     };
     let here = match local.run(&["--version"]) {
         Ok(output) => last_line(&output).unwrap_or_default().to_string(),
-        Err(err) => return Probe::Refused(err),
+        Err(err) => return Probe::Refused(err.to_string()),
     };
     if remote != here {
         return Probe::Refused(format!("it runs t3 {remote}, this machine {here}"));
     }
     match local.run(&["environment", "list", "--json"]) {
         Ok(listed) => environment_status(&listed, &host.t3_environment).map_or(Probe::Ready, Probe::Refused),
-        Err(err) => Probe::Refused(err),
+        Err(err) => Probe::Refused(err.to_string()),
     }
 }
 
@@ -85,7 +86,7 @@ pub(crate) struct Forward {
 }
 
 impl Forward {
-    pub fn open(ssh: &Ssh, host: &str, port: u16) -> Result<Self, String> {
+    pub fn open(ssh: &Ssh, host: &str, port: u16) -> AgentResult<Self> {
         crate::storage::safety::check_no_storage_lock("ssh forward");
         let local =
             std::net::TcpListener::bind("127.0.0.1:0").and_then(|listener| listener.local_addr()).map_err(|err| format!("no free local port: {err}"))?.port();
@@ -108,7 +109,7 @@ impl Forward {
                     use std::io::Read as _;
                     let _ = pipe.read_to_string(&mut stderr);
                 }
-                return Err(format!("the ssh forward to {} failed: {}", ssh.target, last_line(&stderr).unwrap_or("no error output")));
+                return Err(format!("the ssh forward to {} failed: {}", ssh.target, last_line(&stderr).unwrap_or("no error output")).into());
             }
             if std::net::TcpStream::connect_timeout(&std::net::SocketAddr::from(([127, 0, 0, 1], local)), Duration::from_millis(200)).is_ok() {
                 return Ok(Self { port: local, child });
@@ -116,7 +117,7 @@ impl Forward {
             std::thread::sleep(Duration::from_millis(100));
         }
         stop_child(&mut child);
-        Err(format!("the ssh forward to {} didn't open", ssh.target))
+        Err(format!("the ssh forward to {} didn't open", ssh.target).into())
     }
 }
 
@@ -230,7 +231,7 @@ mod tests {
             std::env::set_var("LOTAR_TEST_T3_LIMIT_MS", "300");
         }
         let started = Instant::now();
-        let err = Ssh::new("dyson").run("t3 thread list").expect_err("stopped");
+        let err = Ssh::new("dyson").run("t3 thread list").expect_err("stopped").to_string();
         assert!(err.starts_with("dyson doesn't answer over ssh: nothing within"), "{err}");
         let local = fake_ssh(dir.path(), Some("0.1.13"));
         // SAFETY: nextest runs each test in its own process.

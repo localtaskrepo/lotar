@@ -1,9 +1,6 @@
+use crate::config::types::ConfigError;
 use std::error::Error;
 use std::fmt;
-
-/// What follows `Sprint #N` in a `SprintCleanupFailed` message, so a REST
-/// answer reads back as the same error (DEV-1253).
-pub const SPRINT_CLEANUP_FAILED: &str = " deleted, but cleaning task references failed: ";
 
 /// Error types for LoTaR operations
 #[derive(Debug)]
@@ -13,10 +10,16 @@ pub enum LoTaRError {
     TaskNotFound(String),
     SprintNotFound(u32),
     ReleaseNotFound(u32),
+    /// No agent job has this id.
+    JobNotFound(String),
     InvalidTaskId(String),
     ProjectNotFound(String),
     ValidationError(String),
     IndexError(String),
+    /// The configuration could not be read, parsed or resolved.
+    Config(ConfigError),
+    /// A complete message for the reader, shown without a prefix.
+    Message(String),
     /// The task changed since the caller read it (`expected_modified` no
     /// longer matches, DEV-301). Nothing was written.
     Conflict(String),
@@ -37,13 +40,16 @@ impl fmt::Display for LoTaRError {
             LoTaRError::TaskNotFound(id) => write!(f, "Task not found: {}", id),
             LoTaRError::SprintNotFound(id) => write!(f, "Sprint not found: {}", id),
             LoTaRError::ReleaseNotFound(id) => write!(f, "Release not found: #{}", id),
+            LoTaRError::JobNotFound(id) => write!(f, "Job '{}' not found", id),
             LoTaRError::InvalidTaskId(id) => write!(f, "Invalid task ID: {}", id),
             LoTaRError::ProjectNotFound(name) => write!(f, "Project not found: {}", name),
             LoTaRError::ValidationError(msg) => write!(f, "Validation error: {}", msg),
             LoTaRError::IndexError(msg) => write!(f, "Index error: {}", msg),
+            LoTaRError::Config(err) => write!(f, "{}", err),
+            LoTaRError::Message(msg) => f.write_str(msg),
             LoTaRError::Conflict(msg) => write!(f, "Conflict: {}", msg),
             LoTaRError::SprintCleanupFailed { sprint, source } => {
-                write!(f, "Sprint #{sprint}{SPRINT_CLEANUP_FAILED}{source}")
+                write!(f, "Sprint #{sprint} deleted, but cleaning task references failed: {source}")
             }
         }
     }
@@ -53,6 +59,8 @@ impl Error for LoTaRError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             LoTaRError::SprintCleanupFailed { source, .. } => Some(source.as_ref()),
+            LoTaRError::IoError(err) => Some(err),
+            LoTaRError::Config(err) => Some(err),
             _ => None,
         }
     }
@@ -61,6 +69,24 @@ impl Error for LoTaRError {
 impl From<std::io::Error> for LoTaRError {
     fn from(error: std::io::Error) -> Self {
         LoTaRError::IoError(error)
+    }
+}
+
+impl From<ConfigError> for LoTaRError {
+    fn from(error: ConfigError) -> Self {
+        LoTaRError::Config(error)
+    }
+}
+
+impl From<String> for LoTaRError {
+    fn from(message: String) -> Self {
+        LoTaRError::Message(message)
+    }
+}
+
+impl From<&str> for LoTaRError {
+    fn from(message: &str) -> Self {
+        LoTaRError::Message(message.to_string())
     }
 }
 

@@ -3,6 +3,7 @@ use crate::cli::handlers::CommandHandler;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::elsewhere::ReadTarget;
 use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::types::TaskRelationships;
 use crate::workspace::TasksDirectoryResolver;
@@ -13,7 +14,7 @@ pub fn execute_action(
     project: Option<&str>,
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     use crate::api_types::{RelationshipGraphRequest, RelationshipMutationRequest, RelationshipOperation, RelationshipRepairRequest};
     use crate::cli::args::task::TaskRelationshipsAction as Action;
     use crate::services::relationships;
@@ -22,7 +23,7 @@ pub fn execute_action(
     let project = project.map(|value| crate::utils::project::resolve_project_input(value, &resolver.path));
     match action {
         Action::Check => {
-            let report = relationships::check(&storage, project.as_deref()).map_err(|e| e.to_string())?;
+            let report = relationships::check(&storage, project.as_deref())?;
             let blocking = !report.complete || report.issues.iter().any(|i| i.severity == "error");
             render_report(renderer, &report)?;
             if blocking {
@@ -52,8 +53,7 @@ pub fn execute_action(
                     },
                     include_isolated,
                 },
-            )
-            .map_err(|e| e.to_string())?;
+            )?;
             let incomplete =
                 !report.complete || report.truncated || report.nodes.iter().any(|node| matches!(node.state.as_str(), "missing" | "unreadable" | "ambiguous"));
             render_report(renderer, &report)?;
@@ -63,7 +63,7 @@ pub fn execute_action(
         }
         Action::Repair { apply, dry_run: _, expected_revision, issue_ids } => {
             let request = RelationshipRepairRequest { project, apply, revision: expected_revision, issue_ids };
-            let report = repair(&storage, &request, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?;
+            let report = repair(&storage, &request, &|note| renderer.log_info(note))?;
             render_report(renderer, &report)?;
         }
         action => {
@@ -89,8 +89,7 @@ pub fn execute_action(
                     expected_current,
                 },
                 &|note| renderer.log_info(note),
-            )
-            .map_err(|e| e.to_string())?;
+            )?;
             render_report(renderer, &report)?;
         }
     }
@@ -135,9 +134,9 @@ pub(crate) fn repair(
 
 /// The links `lotar add` stores with a new task of `project`, its IDs
 /// resolved as `relationships add` resolves them (DEV-494).
-pub(crate) fn new_task_relationships(args: AddRelationshipArgs, project: &str, resolver: &TasksDirectoryResolver) -> Result<TaskRelationships, String> {
+pub(crate) fn new_task_relationships(args: AddRelationshipArgs, project: &str, resolver: &TasksDirectoryResolver) -> LoTaRResult<TaskRelationships> {
     let one = |raw: String| resolve_target(&raw, project, resolver);
-    let list = |values: Vec<String>| -> Result<Vec<String>, String> {
+    let list = |values: Vec<String>| -> LoTaRResult<Vec<String>> {
         let mut ids = Vec::new();
         for raw in values {
             let id = resolve_target(&raw, project, resolver)?;
@@ -177,18 +176,18 @@ pub(crate) fn describe(relationships: &TaskRelationships) -> Vec<(&'static str, 
 
 /// `repo:ID` names a task in another repo (DEV-386), anything else a task
 /// of `project`.
-fn resolve_target(raw: &str, project: &str, resolver: &TasksDirectoryResolver) -> Result<String, String> {
+fn resolve_target(raw: &str, project: &str, resolver: &TasksDirectoryResolver) -> LoTaRResult<String> {
     match crate::services::external_tasks::canonical(raw) {
         Some(reference) => Ok(reference),
         None => resolve_id(raw, Some(project), resolver),
     }
 }
 
-fn resolve_id(raw: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> Result<String, String> {
+fn resolve_id(raw: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<String> {
     let mut projects = crate::cli::project::ProjectResolver::new(resolver)?;
     projects.validate_task_id_format(raw)?;
     let full = projects.get_full_task_id(raw, project)?;
-    crate::storage::TaskId::parse(&full).map(|id| id.canonical()).map_err(|e| e.to_string())
+    crate::storage::TaskId::parse(&full).map(|id| id.canonical()).map_err(|e| e.to_string().into())
 }
 
 fn relationship_field(kind: RelationshipKind) -> crate::api_types::RelationshipField {
@@ -205,7 +204,7 @@ fn relationship_field(kind: RelationshipKind) -> crate::api_types::RelationshipF
     }
 }
 
-fn render_report(renderer: &OutputRenderer, report: &impl serde::Serialize) -> Result<(), String> {
+fn render_report(renderer: &OutputRenderer, report: &impl serde::Serialize) -> LoTaRResult<()> {
     match renderer.format {
         OutputFormat::Json => renderer.emit_json(report),
         OutputFormat::Text => {
@@ -263,14 +262,14 @@ pub struct RelationshipsArgs {
 
 impl CommandHandler for RelationshipsHandler {
     type Args = RelationshipsArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let project_hint = args.explicit_project.as_deref().or(project);
 
         let target = ReadTarget::find(&args.task_id, resolver)?;
         let mut ctx = TaskCommandContext::new_read_only(&target.resolver, project_hint, Some(&target.id))?;
-        let LoadedTask { full_id, project_prefix, task } = load_task(&mut ctx, &target.id, project_hint).map_err(|e| target.explain(e))?;
+        let LoadedTask { full_id, project_prefix, task } = load_task(&mut ctx, &target.id, project_hint).map_err(|e| target.explain(e.to_string()))?;
         target.announce(renderer);
 
         let filtered = filter_relationships(&task.relationships, &args.kinds);

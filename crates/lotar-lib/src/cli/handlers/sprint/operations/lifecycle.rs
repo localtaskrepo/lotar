@@ -16,7 +16,7 @@ use crate::storage::sprint::{Sprint, SprintActual};
 
 use super::support::{SprintOperationKind, render_operation_response, resolve_sprint_records_context};
 
-pub(crate) fn handle_start(start_args: &SprintStartArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_start(start_args: &SprintStartArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let start_instant = determine_start_timestamp(start_args)?;
 
     let mut context = resolve_sprint_records_context(tasks_root, "starting")?;
@@ -30,15 +30,15 @@ pub(crate) fn handle_start(start_args: &SprintStartArgs, tasks_root: &Path, rend
         renderer.emit_info(format_args!("Auto-selected sprint #{} to start.", target_id));
     }
 
-    let existing = SprintService::get(&context.storage, target_id).map_err(|err| err.to_string())?;
+    let existing = SprintService::get(&context.storage, target_id)?;
     let lifecycle = sprint_status::derive_status(&existing.sprint, start_instant);
 
     if lifecycle.actual_end.is_some() && !start_args.force {
-        return Err("Sprint is already closed. Clear actual.closed_at or pass --force to restart.".to_string());
+        return Err("Sprint is already closed. Clear actual.closed_at or pass --force to restart.".into());
     }
 
     if lifecycle.actual_start.is_some() && !start_args.force {
-        return Err("Sprint already has actual.started_at; use --force to override the recorded start time.".to_string());
+        return Err("Sprint already has actual.started_at; use --force to override the recorded start time.".into());
     }
 
     let mut sprint = existing.sprint.clone();
@@ -69,7 +69,7 @@ pub(crate) fn handle_start(start_args: &SprintStartArgs, tasks_root: &Path, rend
     Ok(())
 }
 
-pub(crate) fn handle_close(close_args: &SprintCloseArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_close(close_args: &SprintCloseArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let close_instant = determine_close_timestamp(close_args)?;
 
     let mut context = resolve_sprint_records_context(tasks_root, "closing")?;
@@ -83,15 +83,15 @@ pub(crate) fn handle_close(close_args: &SprintCloseArgs, tasks_root: &Path, rend
         renderer.emit_info(format_args!("Auto-selected sprint #{} to close.", target_id));
     }
 
-    let existing = SprintService::get(&context.storage, target_id).map_err(|err| err.to_string())?;
+    let existing = SprintService::get(&context.storage, target_id)?;
     let lifecycle = sprint_status::derive_status(&existing.sprint, close_instant);
 
     if lifecycle.actual_end.is_some() && !close_args.force {
-        return Err("Sprint already has actual.closed_at; use --force to override the recorded close time.".to_string());
+        return Err("Sprint already has actual.closed_at; use --force to override the recorded close time.".into());
     }
 
     if lifecycle.actual_start.is_none() && !close_args.force {
-        return Err("Sprint has not been started yet; use --force to close without a recorded start.".to_string());
+        return Err("Sprint has not been started yet; use --force to close without a recorded start.".into());
     }
 
     let mut sprint = existing.sprint.clone();
@@ -154,12 +154,20 @@ fn write(storage: &mut Storage, id: u32, sprint: Sprint, request: &SprintUpdateR
     }
 }
 
-fn determine_start_timestamp(args: &SprintStartArgs) -> Result<Timestamp, String> {
-    if let Some(ref at) = args.at { time::parse_human_datetime_to_utc(at).map_err(|err| format!("Invalid --at value: {}", err)) } else { Ok(Timestamp::now()) }
+fn determine_start_timestamp(args: &SprintStartArgs) -> LoTaRResult<Timestamp> {
+    if let Some(ref at) = args.at {
+        time::parse_human_datetime_to_utc(at).map_err(|err| format!("Invalid --at value: {}", err).into())
+    } else {
+        Ok(Timestamp::now())
+    }
 }
 
-fn determine_close_timestamp(args: &SprintCloseArgs) -> Result<Timestamp, String> {
-    if let Some(ref at) = args.at { time::parse_human_datetime_to_utc(at).map_err(|err| format!("Invalid --at value: {}", err)) } else { Ok(Timestamp::now()) }
+fn determine_close_timestamp(args: &SprintCloseArgs) -> LoTaRResult<Timestamp> {
+    if let Some(ref at) = args.at {
+        time::parse_human_datetime_to_utc(at).map_err(|err| format!("Invalid --at value: {}", err).into())
+    } else {
+        Ok(Timestamp::now())
+    }
 }
 
 fn select_sprint_id_for_start(records: &[SprintRecord], evaluation_time: Timestamp) -> Option<u32> {

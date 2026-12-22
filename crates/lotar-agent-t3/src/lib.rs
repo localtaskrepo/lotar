@@ -6,8 +6,9 @@
 
 // `crate::services` and the like resolve as they did inside lotar-agent.
 use crate::config::AgentConfigExt;
+use crate::errors::AgentResult;
 use lotar_agent::services::agent_job_service::backend::*;
-use lotar_agent::{api_types, automation, config, services, storage, utils};
+use lotar_agent::{api_types, automation, config, errors, services, storage, utils};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::sync::{LazyLock, Mutex};
@@ -86,8 +87,8 @@ pub(crate) fn rename_continued_t3_thread(
             let cli = T3Cli { program, args, env: env.to_vec(), cwd: repo_root.unwrap_or(launch.cwd).to_path_buf() };
             thread_api::rename_thread(&cli, &thread, title).map(|()| thread)
         }
-        (None, _) => Err(format!("the session {} names no T3 Code thread", launch.name)),
-        (_, Err(err)) => Err(err),
+        (None, _) => Err(format!("the session {} names no T3 Code thread", launch.name).into()),
+        (_, Err(err)) => Err(err.into()),
     };
     match renamed {
         Ok(thread) => format!("Renamed the T3 Code thread {thread} to \"{title}\"."),
@@ -416,17 +417,17 @@ pub(crate) fn settle_t3_thread(job_id: &str, ticket_id: &str, tasks_dir: &std::p
 /// Settle the T3 Code thread of the harnessmux session `record`, run by the
 /// agent profile `agent`: its link, or why T3 Code refused or did not answer
 /// within `limit`.
-pub(crate) fn settle_session(record: &harnessmux::SessionRecord, agent: Option<&str>, config: &ResolvedConfig, limit: Duration) -> Result<String, String> {
+pub(crate) fn settle_session(record: &harnessmux::SessionRecord, agent: Option<&str>, config: &ResolvedConfig, limit: Duration) -> AgentResult<String> {
     let table = match agent.and_then(|name| config.agent().agent_profiles.get(name)) {
         Some(profile) => crate::services::agent_runner::job_agent_table(&record.agent, profile),
         None => crate::services::agent_runner::agent_table(),
     };
-    let table = table.map_err(|err| err.to_string())?;
+    let table = table?;
     let spec = table.get(&record.agent).map_err(|err| err.to_string())?;
     // harnessmux's `t3 thread show` and MCP calls have no time limit, and a job's end work waits on them: a candidate
     // for the wait DEV-969 found, though the unsymbolized sample doesn't prove it (DEV-984).
     let settled = crate::services::agent_runner::block_on_within(limit, harnessmux::backend::t3::settle(spec, record));
-    settled.ok_or_else(|| format!("T3 Code did not answer within {}", crate::services::text::duration_text(limit)))?.map_err(|err| err.to_string())
+    settled.ok_or_else(|| format!("T3 Code did not answer within {}", crate::services::text::duration_text(limit)))?.map_err(|err| err.to_string().into())
 }
 
 /// How long settling one T3 Code thread may take.
@@ -531,7 +532,7 @@ impl RunnerBackend for T3 {
         ticket_id: &str,
         profile: &AgentProfileDetail,
         session: &mut harnessmux::Profile,
-    ) -> Result<Launch, String> {
+    ) -> AgentResult<Launch> {
         // A continued t3 session without a thread launches one (DEV-966).
         let new_thread = !launch.resume
             || crate::services::agent_runner::registry()
@@ -682,17 +683,17 @@ impl RunnerBackend for T3 {
     }
 
     #[cfg(feature = "machine")]
-    fn stop_host_thread(&self, thread: &str, why: &str) -> Result<(), String> {
+    fn stop_host_thread(&self, thread: &str, why: &str) -> AgentResult<()> {
         thread_api::stop_thread(&T3Cli::routed(), thread, why)
     }
 
     #[cfg(feature = "machine")]
     /// This machine's T3 Code, whose version the host's must match (DEV-901).
-    fn host_check(&self) -> Option<Result<crate::services::agent_hosts::Check, String>> {
+    fn host_check(&self) -> Option<AgentResult<crate::services::agent_hosts::Check>> {
         Some(
             local_t3()
                 .map(|local| crate::services::agent_hosts::Check::Thread(std::sync::Arc::new(local)))
-                .ok_or_else(|| "no t3 CLI on this machine to compare versions with".to_string()),
+                .ok_or_else(|| "no t3 CLI on this machine to compare versions with".into()),
         )
     }
 

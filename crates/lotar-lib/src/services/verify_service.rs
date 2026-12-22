@@ -135,7 +135,7 @@ fn config_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
         Err(crate::config::types::ConfigError::ParseError(detail)) => {
             findings.push(error("home", "unparsable", format!("Invalid home config (~/.lotar): {detail}")));
         }
-        Err(crate::config::types::ConfigError::IoError(detail)) => {
+        Err(crate::config::types::ConfigError::Io(detail)) => {
             findings.push(error("home", "unreadable", format!("Can't read home config (~/.lotar): {detail}")));
         }
         _ => {}

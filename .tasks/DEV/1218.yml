@@ -1,11 +1,11 @@
 title: 'Refactor 15: one error type per layer, and typed REST error codes instead of message matching'
-status: Reviewing
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-08T10:27:20.835893+00:00
-modified: 2026-12-22T08:46:12.140347+00:00
+modified: 2026-12-22T09:17:04.909740+00:00
 relationships:
   depends_on:
   - DEV-1206
@@ -145,11 +145,95 @@ comments:
       reason: 1880 UI and 96 smoke tests, before the last edit
     next: 'Merge agent: rebase on main, run the full suites and merge'
   job: job-20261222T080513.267Z-280
+- date: 2026-12-22T08:48:49.638168+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `be5731298` against the ticket's Fix list: `From<ConfigError>` and `ConfigError::Io(io::Error)` (`crates/lotar-core/src/errors.rs`, `config/types.rs`), `AgentError` converting into `LoTaRError` (`crates/lotar-agent/src/errors.rs`), CLI handlers on `LoTaRError`, and a stable `error.details.reason` that `instance_writes.rs` `error_from` reads instead of message prefixes. All there.
+    - REST contract agrees: `api_types.rs` `ApiErrorDetails`, `view/api/types.ts`, `docs/openapi.json` (valid JSON, every reason listed), `docs/help/errors.md`. `error.code` and statuses are unchanged, except the disk-fault 400→500 that the fix comment names.
+    - Round-trip test covers every variant, including the busy lock (`WouldBlock`) and `SprintCleanupFailed`. `lotar agent cancel` now matches `JobNotFound`, which `/api/jobs/cancel` sends.
+    - Answers without `details` (for example `Project 'x' not found` from `routes/tasks/crud.rs:151`) now read as the server wrote them. Before, they turned into `Task not found: …`, so this is better.
+    - Reran: `npm run lint` passed; `cargo nextest run -p lotar-core -p lotar-tasks -p lotar-agent` 1196 passed; `cargo nextest run -p lotar-lib -E 'test(/error|instance|mcp|release|sprint|cancel/)'` 379 passed. The full suites and smoke were not rerun: the merge runs them.
+    - `worktree.ts create` ran fine. Backend only (no UI tag, no page changes), so no screenshots needed. No new tickets filed.
+  job: job-20261222T084559.257Z-299
+- date: 2026-12-22T09:07:08.839222+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/51014800250 failed on `c644377129de`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 51014800250 --log-failed`):\n```\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:20.8955036Z ^[[1m^[[96mhelp^[[0m: try wrapping the expression in `errors::AgentError::Message`\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:20.8973686Z     ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:20.9064522Z ^[[1m^[[96m743^[[0m ^[[1m^[[96m| ^[[0m    Err(^[[92merrors::AgentError::Message(^[[0m\"a job on an agent host needs Unix sockets, which this system lacks\".to_string()^[[92m)^[[0m)\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:20.9114774Z     ^[[1m^[[96m|^[[0m         ^[[92m++++++++++++++++++++++++++++^[[0m                                                                                ^[[92m+^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:20.9142469Z \nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.1596858Z ^[[1m^[[91merror[E0308]^[[0m^[[1m^[[97m: mismatched types^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.1717833Z    ^[[1m^[[96m--> ^[[0mcrates\\lotar-agent\\src\\services\\memory_gate.rs:878:9\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.1758042Z     ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.1760485Z ^[[1m^[[96m878^[[0m ^[[1m^[[96m|^[[0m     Err(\"lotar reads no memory state on this system\".to_string())\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.1762244Z     ^[[1m^[[96m|^[[0m     ^[[1m^[[96m---^[[0m ^[[1m^[[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[[0m ^[[1m^[[91mexpected `AgentError`, found `String`^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.1875889Z     ^[[1m^[[96m|^[[0m     ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.1879065Z     ^[[1m^[[96m|^[[0m     ^[[1m^[[96marguments to this enum variant are incorrect^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.1918987Z     ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.1921688Z ^[[1m^[[96mhelp^[[0m: the type constructed contains `std::string::String` due to the type of the argument passed\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.1959272Z    ^[[1m^[[96m--> ^[[0mcrates\\lotar-agent\\src\\services\\memory_gate.rs:878:5\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.2039399Z     ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.2080576Z ^[[1m^[[96m878^[[0m ^[[1m^[[96m|^[[0m     Err(\"lotar reads no memory state on this system\".to_string())\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.2119248Z     ^[[1m^[[96m|^[[0m     ^[[1m^[[96m^^^^--------------------------------------------------------^^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.2201453Z     ^[[1m^[[96m|^[[0m         ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.2233667Z     ^[[1m^[[96m|^[[0m         ^[[1m^[[96mthis argument influences the type of `Err`^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.2241368Z ^[[1m^[[92mnote^[[0m: tuple variant defined here\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.2243591Z    ^[[1m^[[96m--> ^[[0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\\src\\result.rs:567:4\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.2296480Z ^[[1m^[[96mhelp^[[0m: try wrapping the expression in `errors::AgentError::Message`\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.2362440Z     ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.2403331Z ^[[1m^[[96m878^[[0m ^[[1m^[[96m| ^[[0m    Err(^[[92merrors::AgentError::Message(^[[0m\"lotar reads no memory state on this system\".to_string()^[[92m)^[[0m)\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.2463233Z     ^[[1m^[[96m|^[[0m         ^[[92m++++++++++++++++++++++++++++^[[0m                                                        ^[[92m+^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:23.2522997Z \nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4407917Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: variable `exited_by_itself` is assigned to, but never used^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4471252Z    ^[[1m^[[96m--> ^[[0mcrates\\lotar-agent\\src\\services\\agent_job_service\\process.rs:331:9\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4471877Z     ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4473117Z ^[[1m^[[96m331^[[0m ^[[1m^[[96m|^[[0m     let mut exited_by_itself = None;\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4491663Z     ^[[1m^[[96m|^[[0m         ^[[1m^[[93m^^^^^^^^^^^^^^^^^^^^^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4500279Z     ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4568445Z     ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: consider using `_exited_by_itself` instead\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4587935Z     ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4589112Z \nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4589879Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: value assigned to `exited_by_itself` is never read^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4621433Z    ^[[1m^[[96m--> ^[[0mcrates\\lotar-agent\\src\\services\\agent_job_service\\process.rs:360:17\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4648725Z     ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4673309Z ^[[1m^[[96m360^[[0m ^[[1m^[[96m|^[[0m                 exited_by_itself = Some(Instant::now());\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4744651Z     ^[[1m^[[96m|^[[0m                 ^[[1m^[[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4782111Z     ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4810172Z     ^[[1m^[[96m= ^[[0m^[[1m^[[97mhelp^[[0m: maybe it is overwritten before being read?\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4834168Z     ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:27.4920603Z \nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:30.5575160Z ^[[1m^[[97mFor more information about this error, try `rustc --explain E0308`.^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:30.5934532Z ^[[1m^[[93mwarning^[[0m: `lotar-agent` (lib) generated 2 warnings\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:30.5944563Z ^[[1m^[[91merror^[[0m: could not compile `lotar-agent` (lib) due to 2 previous errors; 2 warnings emitted\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:30.5949914Z ^[[1m^[[93mwarning^[[0m: build failed, waiting for other jobs to finish...\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:45.2519551Z ^[[1m^[[93mwarning^[[0m: `lotar-core` (lib) generated 2 warnings (run `cargo fix --lib -p lotar-core` to apply 2 suggestions)\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:52.7256511Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused dependency `libc`^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:52.7257074Z   ^[[1m^[[96m--> ^[[0mcrates\\lotar-core\\Cargo.toml:31:1\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:52.7257402Z    ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:52.7257712Z ^[[1m^[[96m31^[[0m ^[[1m^[[96m|^[[0m libc.workspace = true\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:52.7258095Z    ^[[1m^[[96m|^[[0m ^[[1m^[[93m^^^^^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:52.7258356Z    ^[[1m^[[96m|^[[0m\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:52.7258962Z    ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `cargo::unused_dependencies` is set to `warn` by default\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:52.7259498Z ^[[1m^[[96mhelp^[[0m: consider removing the dependency on `libc`\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:52.7259986Z ^[[1m^[[93mwarning^[[0m: `lotar-core` (manifest) generated 1 warning\nRelease target build (Windows arm64)\tBuild and run (native)\t2026-12-22T09:06:52.7740211Z ##[error]Process completed with exit code 101.\n```.\n\n- Rebased `agent/DEV-1218` onto `main` (`02495052a91c`): `c644377129de`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51014800250'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51014800250'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51014800250'
+    next: The merge agent takes over in a new session
+- date: 2026-12-22T09:07:27.440456+00:00
+  author: claude
+  text: |-
+    Merge stopped: the branch doesn't compile on Windows; back to the fix agent.
+
+    - CI run https://github.com/localtaskrepo/lotar/actions/runs/51014800250 on `c644377129de` failed twice in "Release target build (Windows arm64)". Main `02495052a` passed (run 51014666981), so the branch causes it.
+    - Non-Unix code paths still return `Err(String)` where the function now returns `AgentError` (E0308): `crates/lotar-agent/src/services/agent_job_service/hosted.rs:743` and `crates/lotar-agent/src/services/memory_gate.rs:878`.
+    - Check every other `#[cfg(not(unix))]` / `#[cfg(windows)]` / non-macOS/Linux branch the refactor touched (for example `process.rs`, `build_root.rs`, `merge.rs`, `check_watch.rs`, `load_pause.rs`, `trust.rs`): macOS builds don't compile them. `cargo check --target x86_64-pc-windows-msvc -p lotar-agent` (or `cargo clippy` with that target) catches them locally.
+    - Also a Windows warning: `exited_by_itself` unused in `agent_job_service/process.rs:331`. Probably already on main; fix if cheap.
+    - Nothing merged or pushed. Other checks not run.
+  job: job-20261222T084900.093Z-300
+- date: 2026-12-22T09:14:19.002775+00:00
+  author: claude
+  text: |-
+    The branch compiles for Windows again; the failed merge can be retried after review.
+
+    - **Cause:** two functions built only on other systems still returned plain text instead of `AgentError`: `listen` in `agent_job_service/hosted.rs` and `read_system` in `memory_gate.rs`. Both fixed, the messages are unchanged.
+    - **Also fixed:** the Windows warning about the unused `exited_by_itself` in `agent_job_service/process.rs`. It now exists only on Unix, where it is used.
+    - **No other Windows errors:** I type-checked all crates and their tests for Windows on this Mac. CI had stopped at `lotar-agent`, so `lotar-lib` was unchecked until now.
+    - **How:** the C parts (`blake3`, `ring`) got empty stand-in compilers, enough for type-checking but not for linking. I installed the Rust target `x86_64-pc-windows-msvc` with `rustup` for this; `rustup target remove x86_64-pc-windows-msvc` undoes it.
+    - **Left:** three older Windows warnings in `lotar-core`, not from this branch: unused `File` in `transaction.rs`, `grace` in `git.rs` and the `libc` dependency.
+    - **Overlap with main:** none, main has no newer commits.
+  report:
+    commits:
+    - hash: 0ef2f71b7450
+      what: the refactor, amended with the Windows build fix (replaces c644377129de)
+    checks:
+    - command: cargo check --workspace --target x86_64-pc-windows-msvc (also with --tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: Windows build, link and run
+      result: not_run
+      reason: only CI has Windows
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review the three-file change since c644377129de, then merge
+  job: job-20261222T090738.328Z-301
+- date: 2026-12-22T09:16:57.945089+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `0ef2f71b7` against the reviewed `be5731298` with `git range-diff`. The only change is the Windows fix: `listen` in `hosted.rs` and `read_system` in `memory_gate.rs` now return `AgentResult` through `From<&str>`, with the same messages. `exited_by_itself` in `process.rs` is now Unix-only, and its one reader (line 386) was already `#[cfg(unix)]`.
+    - The rest of the refactor is unchanged from the version that passed review in comment #7. Main has no newer commits.
+    - Reran: `worktree.ts create` ok; `npm run lint` passed; `cargo nextest run -p lotar-agent`: 777 passed.
+    - Windows type-check with the fix agent's stand-in C compilers: `cargo check --workspace --all-targets --all-features --target x86_64-pc-windows-msvc` passed with 0 errors. That matches CI's `Compile-check all Windows targets`. The only remaining warnings are the older `lotar-core` ones plus a few unused imports in Windows test code; CI doesn't fail on warnings.
+    - Not run: a real Windows build and the full suites and smoke tests. The merge runs them. Backend only, so no screenshots were needed. No tickets filed.
+  job: job-20261222T091427.987Z-302
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e2a733d49601d87b8090cba7acc684635c60c9cb9ae5475198375456afe08ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13e19c9976cd04efef5c1c9f474eed289a9c7eb3f0da8441d4fb7efa506a5fd2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A816f2d35c93e565921f7460e4f08e686529c70e6eece15ffc7308be44537684f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c666503e5ec8d1ceb952e837e8809fd34daa8d37c3618db1857bcb00423979a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f90daa167c58b7e94298966341c50630579c936dd4255bdd76da5828040cf2e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae1207481dede07ed5792199ef39c1a9a055d799197508364252f4d7852c4d08f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ffdaad138cb27ec5afa5313e4a6a3b4ee8a65a3bcac4db94d1fc81a464bb420
 description: |-
   Step 15 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 4 (DEV-1206), which touches the same CLI handlers. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -169,6 +253,7 @@ description: |-
 tags:
 - backend
 - spare
+- live-pending
 history:
 - at: 2026-12-08T16:29:36.727872+00:00
   actor: claude
@@ -375,4 +460,79 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c666503e5ec8d1ceb952e837e8809fd34daa8d37c3618db1857bcb00423979a
+- at: 2026-12-22T08:48:59.589729+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-22T08:48:59.859439+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+- at: 2026-12-22T09:07:09.773007+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f90daa167c58b7e94298966341c50630579c936dd4255bdd76da5828040cf2e
+- at: 2026-12-22T09:07:37.606221+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
+- at: 2026-12-22T09:07:37.851132+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-22T09:07:47.762931+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae1207481dede07ed5792199ef39c1a9a055d799197508364252f4d7852c4d08f
+- at: 2026-12-22T09:14:27.593366+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-22T09:14:38.159096+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ffdaad138cb27ec5afa5313e4a6a3b4ee8a65a3bcac4db94d1fc81a464bb420
+- at: 2026-12-22T09:17:04.669359+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-pending, review-passed
+- at: 2026-12-22T09:17:04.909740+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, live-pending, review-passed
+    new: backend, spare, live-pending
 fix_provider: claude

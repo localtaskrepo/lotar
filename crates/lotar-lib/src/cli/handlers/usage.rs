@@ -2,6 +2,7 @@
 //! jobs (DEV-862), or with `--history` every change of one (DEV-1456), for
 //! people and for scripts (`--format json`).
 
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::provider_usage::{self, UsageReading};
 
@@ -17,7 +18,7 @@ impl UsageHandler {
         history: Option<(Option<&str>, Option<&str>)>,
         tasks_dir: Option<&std::path::Path>,
         renderer: &OutputRenderer,
-    ) -> Result<(), String> {
+    ) -> LoTaRResult<()> {
         let registry = crate::services::provider_registry::ProviderRegistry::for_tasks_dir(tasks_dir);
         let since = match history.and_then(|(_, since)| since) {
             Some(since) => Some(crate::services::agent_usage_history::time_bound(since, false)?),

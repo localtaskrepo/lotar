@@ -249,6 +249,12 @@ fn rest_creates_fills_releases_and_marks_them_released() {
     assert_eq!(status, 400);
     let (status, _) = rest("GET", "/api/releases/get", &[("release", "#9")], Value::Null);
     assert_eq!(status, 404);
+    // Assigning says the whole error, and `details` names it (DEV-1218).
+    let (status, body) = rest("POST", "/api/releases/add", &[], json!({"release": "9.9", "tasks": [open]}));
+    let said = body["error"]["message"].as_str().unwrap_or_default();
+    assert!(status == 400 && said.starts_with("Validation error: No release '9.9'"), "{body}");
+    let (status, body) = rest("POST", "/api/releases/add", &[], json!({"release": 9, "tasks": [open]}));
+    assert_eq!((status, &body["error"]["details"]), (404, &json!({"reason": "release_not_found", "release": 9})), "{body}");
 
     let (status, body) = rest("POST", "/api/tasks/update", &[], json!({"id": open, "releases": [1]}));
     assert_eq!(status, 200, "{body}");

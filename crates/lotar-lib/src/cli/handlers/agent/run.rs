@@ -3,9 +3,10 @@
 use super::*;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::config::AgentConfigExt;
+use crate::errors::LoTaRResult;
 
 impl AgentHandler {
-    pub(super) fn run(args: AgentRunArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub(super) fn run(args: AgentRunArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let req = AgentJobCreateRequest {
             ticket_id: args.ticket,
             prompt: args.prompt,
@@ -23,7 +24,7 @@ impl AgentHandler {
             return Self::queue_run(req, resolver, renderer);
         }
 
-        let job = AgentJobService::start_job(req, resolver).map_err(|e| e.to_string())?;
+        let job = AgentJobService::start_job(req, resolver)?;
         if !json {
             renderer.emit_success(format!("Job {} started", job.id));
             renderer.emit_info(format!("Ticket: {}", job.ticket_id));
@@ -41,7 +42,11 @@ impl AgentHandler {
         if json {
             renderer.emit_json(&serde_json::json!({ "job": finished }));
         }
-        if finished.status.eq_ignore_ascii_case("completed") { Ok(()) } else { Err(format!("Job '{}' ended with status {}", finished.id, finished.status)) }
+        if finished.status.eq_ignore_ascii_case("completed") {
+            Ok(())
+        } else {
+            Err(format!("Job '{}' ended with status {}", finished.id, finished.status).into())
+        }
     }
 
     /// Without `--wait`, the job cannot run on a thread of this process: the
@@ -49,11 +54,11 @@ impl AgentHandler {
     /// Validate it here, then hand it to the detached queue worker, without
     /// a job id, as automation queues: why not through
     /// `AgentJobService::queue_job` is said there (DEV-1252).
-    fn queue_run(req: AgentJobCreateRequest, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
-        AgentJobService::preflight(&req, &resolver.path).map_err(|e| e.to_string())?;
+    fn queue_run(req: AgentJobCreateRequest, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+        AgentJobService::preflight(&req, &resolver.path)?;
         let ticket = crate::storage::TaskId::parse(req.ticket_id.trim()).map(|id| id.canonical()).unwrap_or_else(|_| req.ticket_id.trim().to_string());
         let who = req.agent.clone().or_else(|| req.runner.clone()).unwrap_or_default();
-        let queued = AgentQueueService::enqueue(&resolver.path, req).map_err(|e| e.to_string())?;
+        let queued = AgentQueueService::enqueue(&resolver.path, req)?;
 
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&serde_json::json!({
@@ -72,7 +77,7 @@ impl AgentHandler {
         Ok(())
     }
 
-    pub(super) fn status(id: &str, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub(super) fn status(id: &str, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         // Try in-memory registry first
         if let Some(job) = AgentJobService::get_job(id) {
             if matches!(renderer.format, OutputFormat::Json) {
@@ -132,14 +137,14 @@ impl AgentHandler {
         let workspace_root = resolver.path.parent().unwrap_or(&resolver.path);
         let dirs = agent_job_service::job_log_dirs(&resolver.path);
         if dirs.is_empty() {
-            return Err(format!("Job '{id}' not found (agent logging is off)"));
+            return Err(format!("Job '{id}' not found (agent logging is off)").into());
         }
         let (logs_dir, header) = dirs
             .into_iter()
             .find_map(|dir| AgentLogService::load_header(workspace_root, &dir, id).ok().flatten().map(|header| (dir, header)))
             .ok_or_else(|| format!("Job '{id}' not found"))?;
 
-        let status = AgentLogService::load_status(workspace_root, &logs_dir, id).map_err(|e| e.to_string())?;
+        let status = AgentLogService::load_status(workspace_root, &logs_dir, id)?;
 
         if matches!(renderer.format, OutputFormat::Json) {
             let job = serde_json::json!({
@@ -183,7 +188,7 @@ impl AgentHandler {
         Ok(())
     }
 
-    pub(super) fn logs(id: &str, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub(super) fn logs(id: &str, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         // Try in-memory registry first
         let events = AgentJobService::events_for(id);
         if !events.is_empty() {
@@ -208,7 +213,7 @@ impl AgentHandler {
             return Ok(());
         };
 
-        let log_events = AgentLogService::load_events(&workspace_root, &logs_dir, id).map_err(|e| e.to_string())?;
+        let log_events = AgentLogService::load_events(&workspace_root, &logs_dir, id)?;
 
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&serde_json::json!({ "events": log_events }));
@@ -231,7 +236,7 @@ impl AgentHandler {
     }
 
     /// `agent logs --inputs`: the prompt and settings the job's run started with (DEV-767).
-    pub(super) fn run_inputs(id: &str, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub(super) fn run_inputs(id: &str, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let inputs = AgentJobService::run_inputs_in(&resolver.path, id).ok_or_else(|| format!("Job '{id}' not found"))?;
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&serde_json::json!({ "inputs": inputs }));
@@ -270,10 +275,10 @@ impl AgentHandler {
         Ok(())
     }
 
-    pub(super) fn cancel(id: &str, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub(super) fn cancel(id: &str, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let mut job = match cancel_through_instance(&resolver.path, id, &|note| renderer.log_info(note)) {
-            Some(cancelled) => cancelled.map_err(|e| e.to_string())?,
-            None => AgentJobService::cancel_job(id).map_err(|e| e.to_string())?,
+            Some(cancelled) => cancelled?,
+            None => AgentJobService::cancel_job(id)?,
         };
         // Jobs run by another process (server, queue worker, MCP session):
         // ask that process to cancel and wait for it to finish (DEV-279).
@@ -307,7 +312,7 @@ impl AgentHandler {
         Ok(())
     }
 
-    pub(super) fn list_running(args: &AgentListRunningArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub(super) fn list_running(args: &AgentListRunningArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let jobs = if args.all { list_running_jobs_everywhere() } else { list_still_running_jobs(&resolver.path) };
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&serde_json::json!({ "jobs": jobs }));
@@ -337,12 +342,7 @@ impl AgentHandler {
         Ok(())
     }
 
-    pub(super) fn list_jobs(
-        args: &AgentListJobsArgs,
-        project: Option<&str>,
-        resolver: &TasksDirectoryResolver,
-        renderer: &OutputRenderer,
-    ) -> Result<(), String> {
+    pub(super) fn list_jobs(args: &AgentListJobsArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let ticket = args.ticket.as_deref().map(|raw| resolve_ticket(raw.trim(), project, resolver)).transpose()?;
         // The ticket's current and earlier IDs (DEV-183).
         let ticket_ids = ticket.as_deref().map(|id| crate::services::agent_usage_history::ticket_and_earlier_ids(&resolver.path, id));
@@ -461,9 +461,9 @@ impl AgentHandler {
 }
 
 /// The ticket ID `raw` names today: a number gets its project, an ID from before a move the current one.
-fn resolve_ticket(raw: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> Result<String, String> {
+fn resolve_ticket(raw: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<String> {
     let full_id = TaskCommandContext::new_read_only(resolver, project, Some(raw))?.resolve_full_task_id(raw, project)?;
-    crate::storage::TaskId::parse(&full_id).map(|id| id.canonical()).map_err(|e| format!("Invalid ticket ID '{raw}': {e}"))
+    crate::storage::TaskId::parse(&full_id).map(|id| id.canonical()).map_err(|e| format!("Invalid ticket ID '{raw}': {e}").into())
 }
 
 /// Get the logs directory and workspace root from config.
@@ -499,15 +499,14 @@ pub(crate) fn cancel_through_instance(
         Ok(mut answer) => {
             serde_json::from_value(answer["data"]["job"].take()).map(Some).map_err(|e| crate::errors::LoTaRError::SerializationError(e.to_string()))
         }
-        // The instance answers 404 for a job it does not know.
-        Err(crate::errors::LoTaRError::TaskNotFound(_)) => Ok(None),
+        Err(crate::errors::LoTaRError::JobNotFound(_)) => Ok(None),
         Err(error) => Err(error),
     })
 }
 
 /// Poll until the job is terminal and return it. Text output (follow
 /// events and the final status lines) is skipped in JSON mode.
-fn wait_for_job_completion(job_id: &str, follow: bool, timeout_seconds: Option<u64>, renderer: &OutputRenderer) -> Result<crate::api_types::AgentJob, String> {
+fn wait_for_job_completion(job_id: &str, follow: bool, timeout_seconds: Option<u64>, renderer: &OutputRenderer) -> LoTaRResult<crate::api_types::AgentJob> {
     let text = !matches!(renderer.format, OutputFormat::Json);
     let start = Instant::now();
     let mut last_event_count = 0usize;
@@ -528,7 +527,7 @@ fn wait_for_job_completion(job_id: &str, follow: bool, timeout_seconds: Option<u
         }
 
         let Some(job) = AgentJobService::get_job(job_id) else {
-            return Err(format!("Job '{}' not found", job_id));
+            return Err(format!("Job '{}' not found", job_id).into());
         };
 
         // Final status comes before the end automation; the worker is done
@@ -554,7 +553,7 @@ fn wait_for_job_completion(job_id: &str, follow: bool, timeout_seconds: Option<u
         if let Some(timeout) = timeout_seconds
             && start.elapsed().saturating_sub(agent_job_service::paused_time(job_id)) > Duration::from_secs(timeout)
         {
-            return Err(cancel_timed_out_job(job_id));
+            return Err(cancel_timed_out_job(job_id).into());
         }
 
         thread::sleep(Duration::from_millis(if job_is_terminal(job.status.as_str()) { 50 } else { 500 }));

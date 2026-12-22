@@ -1,11 +1,12 @@
 use crate::cli::args::task::HistoryField;
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::utils::project::resolve_project_input;
 use crate::utils::time::Rfc3339;
 use crate::workspace::TasksDirectoryResolver;
 use std::path::PathBuf;
 
-pub fn handle_history(id: &str, limit: usize, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+pub fn handle_history(id: &str, limit: usize, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let context = resolve_task_file(id, project, resolver)?;
 
     let commits = crate::services::git_history::GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
@@ -57,7 +58,7 @@ pub fn handle_history_by_field(
     project: Option<&str>,
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let context = resolve_task_file(id, project, resolver)?;
 
     let commits = crate::services::git_history::GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
@@ -167,7 +168,7 @@ pub fn handle_diff(
     project: Option<&str>,
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let context = resolve_task_file(id, project, resolver)?;
 
     use crate::services::git_history::GitHistory;
@@ -302,7 +303,7 @@ fn format_diff_value(value: &serde_json::Value) -> String {
     }
 }
 
-pub fn handle_at(id: &str, commit: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+pub fn handle_at(id: &str, commit: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let context = resolve_task_file(id, project, resolver)?;
 
     use crate::services::git_history::GitHistory;
@@ -331,7 +332,7 @@ struct TaskFileContext {
     file_repo_path: PathBuf,
 }
 
-fn resolve_task_file(id: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> Result<TaskFileContext, String> {
+fn resolve_task_file(id: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<TaskFileContext> {
     // An old ID of a moved task shows the task it became (DEV-183).
     let current = crate::storage::moves::current_id(&resolver.path, id);
     let id = if current.contains('-') { current.as_str() } else { id };

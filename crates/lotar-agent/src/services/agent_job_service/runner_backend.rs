@@ -6,6 +6,7 @@
 //! (DEV-1516). Without it a `t3` job fails at its start.
 
 use super::*;
+use crate::errors::AgentResult;
 
 /// A runner's provider and model for a job that names none: T3 Code's
 /// default for the project (DEV-987, DEV-1368).
@@ -83,7 +84,7 @@ pub trait RunnerBackend: Sync {
         _ticket_id: &str,
         _profile: &AgentProfileDetail,
         _session: &mut harnessmux::Profile,
-    ) -> Result<Launch, String> {
+    ) -> AgentResult<Launch> {
         Ok(Launch::default())
     }
 
@@ -241,14 +242,14 @@ pub trait RunnerBackend: Sync {
 
     #[cfg(feature = "machine")]
     /// Stop the thread `thread` on the agent host its id routes to.
-    fn stop_host_thread(&self, thread: &str, _why: &str) -> Result<(), String> {
-        Err(format!("this runner has no thread {thread} to stop"))
+    fn stop_host_thread(&self, thread: &str, _why: &str) -> AgentResult<()> {
+        Err(format!("this runner has no thread {thread} to stop").into())
     }
 
     /// What an agent host needs for a job of this runner, if the runner
     /// checks it itself rather than by its programs.
     #[cfg(feature = "machine")]
-    fn host_check(&self) -> Option<Result<crate::services::agent_hosts::Check, String>> {
+    fn host_check(&self) -> Option<AgentResult<crate::services::agent_hosts::Check>> {
         None
     }
 
@@ -295,8 +296,8 @@ impl RunnerBackend for Unbuilt {
         _ticket_id: &str,
         _profile: &AgentProfileDetail,
         _session: &mut harnessmux::Profile,
-    ) -> Result<Launch, String> {
-        Err(UNBUILT.to_string())
+    ) -> AgentResult<Launch> {
+        Err(UNBUILT.to_string().into())
     }
 
     fn runs_on(&self) -> bool {
@@ -308,8 +309,8 @@ impl RunnerBackend for Unbuilt {
     }
 
     #[cfg(feature = "machine")]
-    fn host_check(&self) -> Option<Result<crate::services::agent_hosts::Check, String>> {
-        Some(Err(UNBUILT.to_string()))
+    fn host_check(&self) -> Option<AgentResult<crate::services::agent_hosts::Check>> {
+        Some(Err(UNBUILT.to_string().into()))
     }
 }
 

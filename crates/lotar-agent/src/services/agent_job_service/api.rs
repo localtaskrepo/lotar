@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::config::AgentConfigExt;
+use crate::errors::AgentResult;
 
 impl AgentJobService {
     pub fn set_orchestrator_mode(mode: AgentOrchestratorMode) {
@@ -1147,7 +1148,7 @@ impl AgentJobService {
     /// with `LOTAR_CHECK_LOCK_HELD=1` and free the lock when it ends. The
     /// wait goes to stderr. The command's exit code, or why it couldn't
     /// start.
-    pub fn run_in_check_lock(command: &[String], cores: Option<usize>) -> Result<i32, String> {
+    pub fn run_in_check_lock(command: &[String], cores: Option<usize>) -> AgentResult<i32> {
         let cores = cores.or_else(|| std::env::current_dir().ok().and_then(|dir| repository_check_cores(&dir)));
         // No panic when stderr went with a closed terminal (SIGHUP, DEV-1188).
         crate::services::check_gate::gate().run_command(command, cores, &|line| {

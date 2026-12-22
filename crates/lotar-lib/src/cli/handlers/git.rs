@@ -1,5 +1,6 @@
 use crate::cli::handlers::{CommandHandler, emit_subcommand_overview};
 use crate::cli::{GitAction, GitHooksAction, GitHooksInstallArgs};
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::utils::git::find_repo_root;
 use crate::workspace::TasksDirectoryResolver;
@@ -12,7 +13,7 @@ pub struct GitHandler;
 
 impl CommandHandler for GitHandler {
     type Args = Option<GitAction>;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, _project: Option<&str>, _resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let Some(action) = args else {
@@ -36,19 +37,19 @@ impl CommandHandler for GitHandler {
 }
 
 impl GitHandler {
-    fn handle_hooks_install(args: &GitHooksInstallArgs, renderer: &OutputRenderer) -> Result<(), String> {
+    fn handle_hooks_install(args: &GitHooksInstallArgs, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let cwd = std::env::current_dir().map_err(|err| format!("Failed to determine current directory: {err}"))?;
         let repo_root =
             find_repo_root(&cwd).ok_or_else(|| "Git repository not found. Run this command inside the repository you want to configure.".to_string())?;
 
         let hooks_dir = repo_root.join(".githooks");
         if !hooks_dir.is_dir() {
-            return Err(format!("Hooks directory '{}' not found. Ensure the repository includes a .githooks folder.", hooks_dir.display()));
+            return Err(format!("Hooks directory '{}' not found. Ensure the repository includes a .githooks folder.", hooks_dir.display()).into());
         }
 
         let scripts = Self::collect_hook_scripts(&hooks_dir)?;
         if scripts.is_empty() {
-            return Err(format!("No hook scripts found inside '{}'. Add scripts before installing.", hooks_dir.display()));
+            return Err(format!("No hook scripts found inside '{}'. Add scripts before installing.", hooks_dir.display()).into());
         }
 
         let current_path = Self::read_hooks_path(&repo_root)?;
@@ -69,7 +70,7 @@ impl GitHandler {
             }
 
             if !args.force {
-                return Err(format!("core.hooksPath is currently set to '{}'. Re-run with --force to overwrite.", current));
+                return Err(format!("core.hooksPath is currently set to '{}'. Re-run with --force to overwrite.", current).into());
             }
         }
 
@@ -82,7 +83,8 @@ impl GitHandler {
                 desired_path,
                 active.join(", "),
                 desired_path
-            ));
+            )
+            .into());
         }
 
         Self::ensure_executable(&scripts)?;
@@ -110,7 +112,7 @@ impl GitHandler {
         hooks
     }
 
-    fn collect_hook_scripts(dir: &Path) -> Result<Vec<PathBuf>, String> {
+    fn collect_hook_scripts(dir: &Path) -> LoTaRResult<Vec<PathBuf>> {
         let mut scripts = Vec::new();
         let entries = fs::read_dir(dir).map_err(|err| format!("Failed to read hooks directory '{}': {err}", dir.display()))?;
 
@@ -132,7 +134,7 @@ impl GitHandler {
         Ok(scripts)
     }
 
-    fn read_hooks_path(repo_root: &Path) -> Result<Option<String>, String> {
+    fn read_hooks_path(repo_root: &Path) -> LoTaRResult<Option<String>> {
         let output = crate::utils::git::git_command(repo_root)
             .args(["config", "--local", "--get", "core.hooksPath"])
             .output()
@@ -148,20 +150,20 @@ impl GitHandler {
         } else {
             let stderr = String::from_utf8_lossy(&output.stderr);
             Err(if stderr.trim().is_empty() {
-                "Failed to read git configuration".to_string()
+                "Failed to read git configuration".into()
             } else {
-                format!("Failed to read git configuration: {}", stderr.trim())
+                format!("Failed to read git configuration: {}", stderr.trim()).into()
             })
         }
     }
 
-    fn write_hooks_path(repo_root: &Path, value: &str) -> Result<(), String> {
+    fn write_hooks_path(repo_root: &Path, value: &str) -> LoTaRResult<()> {
         let status = crate::utils::git::git_command(repo_root)
             .args(["config", "--local", "core.hooksPath", value])
             .status()
             .map_err(|err| format!("Failed to execute git: {err}"))?;
 
-        if status.success() { Ok(()) } else { Err("git config returned a non-zero status".to_string()) }
+        if status.success() { Ok(()) } else { Err("git config returned a non-zero status".into()) }
     }
 
     fn emit_summary(renderer: &OutputRenderer, path: &str, script_count: usize, previous: Option<&str>, state: InstallState) {
@@ -212,7 +214,7 @@ impl GitHandler {
         }
     }
 
-    fn ensure_executable(scripts: &[PathBuf]) -> Result<(), String> {
+    fn ensure_executable(scripts: &[PathBuf]) -> LoTaRResult<()> {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

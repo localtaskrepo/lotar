@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use crate::utils::time::Rfc3339;
 pub(crate) fn run(
     since: Option<&str>,
@@ -7,7 +8,7 @@ pub(crate) fn run(
     project: Option<&str>,
     resolver: &crate::workspace::TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let (since_dt, until_dt) = crate::utils::time::parse_since_until(since, until)?;
 
     let scope_project = super::common::scope_project(global, project, resolver);

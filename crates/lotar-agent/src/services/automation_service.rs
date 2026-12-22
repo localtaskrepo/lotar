@@ -7,6 +7,7 @@ use crate::automation::types::{
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::ValidationResult;
+use crate::errors::AgentResult;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
 use crate::services::agent_queue_service::{AgentQueueEntry, AgentQueueService};
@@ -4321,7 +4322,7 @@ pub(crate) fn queued_stage_refusal(tasks_dir: &Path, req: &AgentJobCreateRequest
 /// its open prerequisites are done, DEV-530, or the last try failed and says
 /// so on the ticket), and `Err` puts it back for another try, also when it
 /// can't be parked.
-pub(crate) fn prerequisites_allow_start(tasks_dir: &Path, entry: &AgentQueueEntry, last_try: bool) -> Result<bool, String> {
+pub(crate) fn prerequisites_allow_start(tasks_dir: &Path, entry: &AgentQueueEntry, last_try: bool) -> AgentResult<bool> {
     let mut storage = Storage::new(tasks_dir);
     // Starting the job reports a ticket that can't be read.
     let Ok(task) = TaskService::get(&storage, &entry.ticket_id, None) else {
@@ -4332,8 +4333,8 @@ pub(crate) fn prerequisites_allow_start(tasks_dir: &Path, entry: &AgentQueueEntr
         Ok(blocked_by) if blocked_by.is_empty() => Ok(true),
         Ok(blocked_by) => {
             let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
-            let config = resolve_config_for_project(tasks_dir, Some(&project)).map_err(|err| err.to_string())?;
-            mark_task_blocked(&mut storage, &task, &config, entry, &blocked_by).map_err(|err| err.to_string())?;
+            let config = resolve_config_for_project(tasks_dir, Some(&project))?;
+            mark_task_blocked(&mut storage, &task, &config, entry, &blocked_by)?;
             Ok(false)
         }
         Err(err) if last_try => {
@@ -4342,7 +4343,7 @@ pub(crate) fn prerequisites_allow_start(tasks_dir: &Path, entry: &AgentQueueEntr
             report_automation_failure(&task.id, "agent queue", &message);
             Ok(false)
         }
-        Err(err) => Err(err.to_string()),
+        Err(err) => Err(err.to_string().into()),
     }
 }
 
@@ -4753,7 +4754,7 @@ mod dev21_cross_root_dependency_tests {
         .unwrap();
         let req = AgentJobCreateRequest { ticket_id: "PX-2".into(), prompt: "Review PX-2".into(), agent: Some("review".into()), ..Default::default() };
 
-        assert_eq!(prerequisites_allow_start(&tasks, &AgentQueueEntry::retry_of(&req, None, None), false), Ok(false));
+        assert!(!prerequisites_allow_start(&tasks, &AgentQueueEntry::retry_of(&req, None, None), false).unwrap());
         let storage = Storage::new(&tasks);
         let task = TaskService::get(&storage, "PX-2", None).unwrap();
         assert_eq!(task.status.as_str(), "Blocked");
@@ -4763,7 +4764,7 @@ mod dev21_cross_root_dependency_tests {
         assert_eq!((parked.entry.prompt.as_str(), parked.status.as_deref()), ("Review PX-2", Some("Reviewing")));
 
         write_task(tmp.path(), "PX", 1, "Done");
-        assert_eq!(prerequisites_allow_start(&tasks, &AgentQueueEntry::retry_of(&req, None, None), false), Ok(true), "nothing open: the job starts");
+        assert!(prerequisites_allow_start(&tasks, &AgentQueueEntry::retry_of(&req, None, None), false).unwrap(), "nothing open: the job starts");
     }
 
     /// DEV-530: a job the queue can't park for its reopened prerequisite

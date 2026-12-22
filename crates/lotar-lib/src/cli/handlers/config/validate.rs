@@ -1,6 +1,7 @@
 use super::ConfigHandler;
 use crate::config::validation::errors::ValidationError;
 use crate::config::validation::{ConfigValidator, ValidationSeverity};
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -12,7 +13,7 @@ impl ConfigHandler {
         global: bool,
         fix: bool,
         errors_only: bool,
-    ) -> Result<(), String> {
+    ) -> LoTaRResult<()> {
         let global_config_path = crate::utils::paths::global_config_path(&resolver.path);
         let global_config = if global_config_path.exists() {
             match std::fs::read_to_string(&global_config_path) {
@@ -20,7 +21,7 @@ impl ConfigHandler {
                     crate::config::normalization::parse_global_from_yaml_str(&content).map_err(|e| format!("Failed to parse global config: {}", e))?
                 }
                 Err(e) => {
-                    return Err(format!("Failed to read global config file: {}", e));
+                    return Err(format!("Failed to read global config file: {}", e).into());
                 }
             }
         } else {
@@ -47,7 +48,7 @@ impl ConfigHandler {
                 renderer.emit_error(format_args!("Invalid home config (~/.lotar): {detail}"));
                 has_errors = true;
             }
-            Err(crate::config::types::ConfigError::IoError(detail)) => {
+            Err(crate::config::types::ConfigError::Io(detail)) => {
                 renderer.emit_error(format_args!("Can't read home config (~/.lotar): {detail}"));
                 has_errors = true;
             }
@@ -59,7 +60,7 @@ impl ConfigHandler {
             let path = crate::config::instance::layer_root(&resolver.path).map(|root| crate::utils::paths::global_config_path(&root));
             let path = path.map(|path| path.display().to_string()).unwrap_or_default();
             match err {
-                crate::config::types::ConfigError::IoError(detail) => renderer.emit_error(format_args!("Can't read instance config ({path}): {detail}")),
+                crate::config::types::ConfigError::Io(detail) => renderer.emit_error(format_args!("Can't read instance config ({path}): {detail}")),
                 crate::config::types::ConfigError::ParseError(detail) => renderer.emit_error(format_args!("Invalid instance config ({path}): {detail}")),
                 other => renderer.emit_error(format_args!("Invalid instance config ({path}): {other}")),
             }
@@ -222,7 +223,7 @@ impl ConfigHandler {
                 renderer.emit_info("Please review the suggestions above and make manual corrections");
             }
 
-            return Err("Configuration validation failed".to_string());
+            return Err("Configuration validation failed".into());
         } else {
             renderer.emit_success("All configurations are valid!");
         }

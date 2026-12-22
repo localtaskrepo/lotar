@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::config::AgentConfigExt;
+use crate::errors::LoTaRResult;
 
 /// Information about an agent worktree
 #[derive(Debug, Clone, Serialize)]
@@ -23,8 +24,8 @@ struct WorktreeInfo {
 }
 
 impl AgentHandler {
-    pub(super) fn worktree_list(resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
-        let config_manager = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path).map_err(|e| e.to_string())?;
+    pub(super) fn worktree_list(resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+        let config_manager = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path)?;
         let config = config_manager.get_resolved_config();
 
         let worktrees = list_agent_worktrees(resolver, config)?;
@@ -54,8 +55,8 @@ impl AgentHandler {
         Ok(())
     }
 
-    pub(super) fn worktree_cleanup(args: &WorktreeCleanupArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
-        let config_manager = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path).map_err(|e| e.to_string())?;
+    pub(super) fn worktree_cleanup(args: &WorktreeCleanupArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+        let config_manager = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path)?;
         let config = config_manager.get_resolved_config();
 
         let worktrees = list_agent_worktrees(resolver, config)?;
@@ -244,8 +245,8 @@ impl AgentHandler {
     /// Run a command in each of the ticket's worktrees, such as
     /// `cargo clean --workspace` when the ticket starts to wait (DEV-653).
     /// Runs nothing while a job runs for the ticket: the job shares them.
-    pub(super) fn worktree_run(args: &WorktreeRunArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
-        let config_manager = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path).map_err(|e| e.to_string())?;
+    pub(super) fn worktree_run(args: &WorktreeRunArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+        let config_manager = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path)?;
         let config = config_manager.get_resolved_config();
         let ticket = args.ticket.trim();
         let (program, program_args) = args.command.split_first().ok_or("Name the command after `--`")?;
@@ -301,13 +302,13 @@ impl AgentHandler {
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&serde_json::json!({ "ran_in": ran_in, "errors": errors }));
         }
-        if errors.is_empty() { Ok(()) } else { Err(format!("`{}` failed in {}", args.command.join(" "), errors.join("; "))) }
+        if errors.is_empty() { Ok(()) } else { Err(format!("`{}` failed in {}", args.command.join(" "), errors.join("; ")).into()) }
     }
 }
 
 /// List all agent worktrees, detached ones and those of T3 Code thread
 /// branches included (DEV-476).
-fn list_agent_worktrees(resolver: &TasksDirectoryResolver, config: &crate::config::types::ResolvedConfig) -> Result<Vec<WorktreeInfo>, String> {
+fn list_agent_worktrees(resolver: &TasksDirectoryResolver, config: &crate::config::types::ResolvedConfig) -> LoTaRResult<Vec<WorktreeInfo>> {
     let repo_root = match crate::utils::git::find_repo_root(&resolver.path) {
         Some(root) => root,
         None => return Ok(Vec::new()),
@@ -315,7 +316,7 @@ fn list_agent_worktrees(resolver: &TasksDirectoryResolver, config: &crate::confi
 
     let branch_prefix = &config.agent().agent_worktree.branch_prefix;
     verified_common_dir(&repo_root).map_err(|e| e.to_string())?;
-    let worktrees = crate::services::agent_job_service::agent_worktrees(&repo_root, branch_prefix).map_err(|e| e.to_string())?;
+    let worktrees = crate::services::agent_job_service::agent_worktrees(&repo_root, branch_prefix)?;
 
     // Enrich with task status information
     let mut results = Vec::new();

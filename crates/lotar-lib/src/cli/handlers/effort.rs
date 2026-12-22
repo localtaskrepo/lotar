@@ -6,6 +6,7 @@ use crate::cli::handlers::task::render::{
     ExplainPlacement, PropertyCurrent, PropertyExplain, PropertyNoop, PropertyPreview, PropertySuccess, render_property_current, render_property_noop,
     render_property_preview, render_property_success,
 };
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -31,7 +32,7 @@ const EFFORT_DRY_RUN_EXPLANATION: &str = "effort normalized into canonical units
 
 impl CommandHandler for EffortHandler {
     type Args = EffortArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let EffortArgs { task_id, new_effort, clear, explicit_project, dry_run, explain } = args;
@@ -72,7 +73,7 @@ fn handle_clear_effort(
     mut task: crate::storage::task::Task,
     ctx: &mut TaskCommandContext,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let previous = task.effort.take();
 
     if previous.is_none() {
@@ -93,7 +94,7 @@ fn handle_clear_effort(
         effort: Some(String::new()), // empty string = clear
         ..Default::default()
     };
-    crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?;
+    crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?;
     render_effort_clear_success(renderer, full_id, previous.as_deref());
     Ok(())
 }
@@ -106,7 +107,7 @@ fn handle_set_effort(
     task: &crate::storage::task::Task,
     ctx: &mut TaskCommandContext,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let parsed = crate::utils::effort::parse_effort(candidate).map_err(|e| format!("Effort validation failed: {}", e))?;
     let normalized = parsed.canonical;
 
@@ -138,7 +139,7 @@ fn handle_set_effort(
         sprints: None,
         releases: None,
     };
-    let updated = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?.dto;
+    let updated = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?.dto;
 
     render_effort_set_success(renderer, full_id, previous.as_deref(), updated.effort.as_deref());
     Ok(())

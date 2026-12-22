@@ -19,6 +19,7 @@
 //! its runtime state is read, and the session issued and revoked, over ssh,
 //! and the WebSocket goes through an ssh forward that lasts the command.
 
+use crate::errors::AgentResult;
 use std::io::ErrorKind;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
@@ -67,24 +68,24 @@ impl T3Cli {
 }
 
 /// Rename `thread` to `title`; the error says which step failed.
-pub(crate) fn rename_thread(cli: &T3Cli, thread: &str, title: &str) -> Result<(), String> {
+pub(crate) fn rename_thread(cli: &T3Cli, thread: &str, title: &str) -> AgentResult<()> {
     send(cli, &rename_command(thread, title))
 }
 
 /// Move `thread` to T3 Code's Settled group. T3 Code never resumes a settled
 /// thread at a usage limit's reset: settling turns its auto-resume off.
-pub(crate) fn settle_thread(cli: &T3Cli, thread: &str) -> Result<(), String> {
+pub(crate) fn settle_thread(cli: &T3Cli, thread: &str) -> AgentResult<()> {
     send(cli, &command("thread.settle", thread))
 }
 
 /// Stop the run `thread` is running, as T3 Code's Stop button does.
-pub(crate) fn stop_thread(cli: &T3Cli, thread: &str, reason: &str) -> Result<(), String> {
+pub(crate) fn stop_thread(cli: &T3Cli, thread: &str, reason: &str) -> AgentResult<()> {
     let mut stop = command("thread.stop", thread);
     stop["reason"] = serde_json::Value::from(reason);
     send(cli, &stop)
 }
 
-fn send(cli: &T3Cli, command: &serde_json::Value) -> Result<(), String> {
+fn send(cli: &T3Cli, command: &serde_json::Value) -> AgentResult<()> {
     #[cfg(feature = "machine")]
     let thread = command.get("threadId").and_then(serde_json::Value::as_str).unwrap_or_default();
     #[cfg(feature = "machine")]
@@ -100,7 +101,7 @@ fn send(cli: &T3Cli, command: &serde_json::Value) -> Result<(), String> {
 
 /// Run a request against the T3 Code server of the agent host.
 #[cfg(feature = "machine")]
-fn with_remote_session<T>(ssh: &crate::services::agent_hosts::Ssh, scope: &str, request: impl FnOnce(&str, &str) -> Result<T, String>) -> Result<T, String> {
+fn with_remote_session<T>(ssh: &crate::services::agent_hosts::Ssh, scope: &str, request: impl FnOnce(&str, &str) -> AgentResult<T>) -> AgentResult<T> {
     let limit = t3_limit(CLI_TIMEOUT);
     crate::storage::safety::check_no_storage_lock("remote t3 session");
     let runtime = ssh
@@ -139,31 +140,31 @@ fn rename_command(thread: &str, title: &str) -> serde_json::Value {
 }
 
 /// T3 Code's data directory: `T3CODE_HOME` of `env` or the process, else `~/.t3`.
-fn t3_home(env: &[(String, String)]) -> Result<PathBuf, String> {
+fn t3_home(env: &[(String, String)]) -> AgentResult<PathBuf> {
     env.iter()
         .rev()
         .find(|(key, _)| key == "T3CODE_HOME")
         .map(|(_, value)| PathBuf::from(value))
         .or_else(|| std::env::var_os("T3CODE_HOME").map(PathBuf::from))
         .or_else(|| dirs::home_dir().map(|home| home.join(".t3")))
-        .ok_or_else(|| "no home directory to find T3 Code's data in".to_string())
+        .ok_or_else(|| "no home directory to find T3 Code's data in".into())
 }
 
 /// The running server's origin, from `<T3CODE_HOME>/userdata/server-runtime.json`.
-fn server_origin(env: &[(String, String)]) -> Result<String, String> {
+fn server_origin(env: &[(String, String)]) -> AgentResult<String> {
     let path = t3_home(env)?.join("userdata").join("server-runtime.json");
     let text = std::fs::read_to_string(&path).map_err(|err| format!("T3 Code's server isn't running ({}: {err})", path.display()))?;
     let state: serde_json::Value = serde_json::from_str(&text).map_err(|err| format!("{} isn't JSON: {err}", path.display()))?;
-    state.get("origin").and_then(serde_json::Value::as_str).map(str::to_string).ok_or_else(|| format!("{} names no origin", path.display()))
+    state.get("origin").and_then(serde_json::Value::as_str).map(str::to_string).ok_or_else(|| format!("{} names no origin", path.display()).into())
 }
 
 /// A bearer session that may only operate threads, for two minutes.
-fn issue_session(cli: &T3Cli) -> Result<(String, String), String> {
+fn issue_session(cli: &T3Cli) -> AgentResult<(String, String)> {
     let args = ["auth", "session", "issue", "--scope", "orchestration:operate", "--ttl", "2m", "--label", "lotar thread command", "--json"];
     let output = t3(cli, &args)?;
     let issued: serde_json::Value = serde_json::from_slice(&output).map_err(|err| format!("`t3 auth session issue` printed no JSON: {err}"))?;
     let field = |name: &str| issued.get(name).and_then(serde_json::Value::as_str).map(str::to_string);
-    field("sessionId").zip(field("token")).ok_or_else(|| "`t3 auth session issue` printed no sessionId and token".to_string())
+    field("sessionId").zip(field("token")).ok_or_else(|| "`t3 auth session issue` printed no sessionId and token".into())
 }
 
 /// How long the session a list reuses lasts, and how long before its end a new one is issued.
@@ -174,7 +175,7 @@ const LIST_SESSION_MARGIN: Duration = Duration::from_secs(5 * 60);
 static LIST_SESSIONS: LazyLock<Mutex<std::collections::HashMap<PathBuf, (String, Instant)>>> = LazyLock::new(|| Mutex::new(std::collections::HashMap::new()));
 
 /// The token of the reused read-only session, issued when there is none or it ends soon.
-fn list_session(cli: &T3Cli, home: &Path) -> Result<String, String> {
+fn list_session(cli: &T3Cli, home: &Path) -> AgentResult<String> {
     if let Some((token, _)) = LIST_SESSIONS.lock().ok().and_then(|sessions| sessions.get(home).filter(|(_, until)| Instant::now() < *until).cloned()) {
         return Ok(token);
     }
@@ -192,7 +193,7 @@ fn list_session(cli: &T3Cli, home: &Path) -> Result<String, String> {
 /// The unsettled threads, and the recently settled ones, of the T3 Code project at `project` (the deepest one whose
 /// folder holds it), as `t3 thread list --json` prints them: `threadId`, `status`, `latestRunId`, `link`,
 /// `settled`, `title` and `runtimeMode`. Subagents are left out, as the CLI leaves them out.
-pub(crate) fn list_threads(cli: &T3Cli, project: &Path) -> Result<Vec<serde_json::Value>, String> {
+pub(crate) fn list_threads(cli: &T3Cli, project: &Path) -> AgentResult<Vec<serde_json::Value>> {
     let home = t3_home(&cli.env)?;
     let origin = server_origin(&cli.env)?;
     let token = list_session(cli, &home)?;
@@ -208,17 +209,17 @@ pub(crate) fn list_threads(cli: &T3Cli, project: &Path) -> Result<Vec<serde_json
 }
 
 /// The model T3 Code inherits for new threads in this project; `t3` runs there.
-pub(super) fn project_default(cli: &T3Cli, project: &Path) -> Result<ModelSelection, String> {
+pub(super) fn project_default(cli: &T3Cli, project: &Path) -> AgentResult<ModelSelection> {
     let home = t3_home(&cli.env)?;
     let key = (home, project.canonicalize().unwrap_or_else(|_| project.to_path_buf()));
     if let Some(result) =
         PROJECT_DEFAULTS.lock().ok().and_then(|cache| cache.get(&key).filter(|(at, _)| at.elapsed() < PROJECT_DEFAULT_TTL).map(|(_, result)| result.clone()))
     {
-        return result;
+        return result.map_err(Into::into);
     }
     let result = read_project_default(&cli.in_dir(project), &key.0, &key.1);
     if let Ok(mut cache) = PROJECT_DEFAULTS.lock() {
-        cache.insert(key, (Instant::now(), result.clone()));
+        cache.insert(key, (Instant::now(), result.as_ref().map(Clone::clone).map_err(ToString::to_string)));
     }
     result
 }
@@ -230,7 +231,7 @@ const PROJECT_DEFAULT_TTL: Duration = Duration::from_secs(30);
 // Several tickets can share this selection on each queue-worker tick.
 static PROJECT_DEFAULTS: LazyLock<Mutex<ProjectDefaults>> = LazyLock::new(|| Mutex::new(ProjectDefaults::new()));
 
-fn read_project_default(cli: &T3Cli, home: &Path, project: &Path) -> Result<ModelSelection, String> {
+fn read_project_default(cli: &T3Cli, home: &Path, project: &Path) -> AgentResult<ModelSelection> {
     let origin = server_origin(&cli.env)?;
     let token = list_session(cli, home)?;
     let socket = connect(&origin, &token).inspect_err(|_| {
@@ -257,7 +258,7 @@ fn read_project_default(cli: &T3Cli, home: &Path, project: &Path) -> Result<Mode
         .and_then(|overrides| overrides.get("defaultModelSelection"))
         .or_else(|| project.get("defaultModelSelection").filter(|value| !value.is_null() && settings["projectSettingsFolded"] != true))
         .unwrap_or(&settings["defaultModelSelection"]);
-    serde_json::from_value(selection.clone()).map_err(|err| format!("could not read T3 Code's default model: {err}"))
+    serde_json::from_value(selection.clone()).map_err(|err| format!("could not read T3 Code's default model: {err}").into())
 }
 
 /// The reasoning option advertised by the T3 Code server that will launch the thread.
@@ -267,7 +268,7 @@ pub(crate) fn effort_option(
     #[cfg(feature = "machine")] ssh: Option<&crate::services::agent_hosts::Ssh>,
     provider: &str,
     model: &str,
-) -> Result<Option<String>, String> {
+) -> AgentResult<Option<String>> {
     let config = |origin: &str, token: &str| request_value(origin, token, "server.getConfig", &serde_json::json!({}));
     #[cfg(feature = "machine")]
     let remote = ssh.map(|ssh| with_remote_session(ssh, "orchestration:read", config)).transpose()?;
@@ -288,7 +289,7 @@ pub(crate) fn effort_option(
     model_effort_option(&catalog, provider, model).map(|option| option.map(str::to_string))
 }
 
-fn model_effort_option<'a>(catalog: &'a serde_json::Value, provider: &str, model: &str) -> Result<Option<&'a str>, String> {
+fn model_effort_option<'a>(catalog: &'a serde_json::Value, provider: &str, model: &str) -> AgentResult<Option<&'a str>> {
     let provider = catalog["providers"]
         .as_array()
         .and_then(|providers| providers.iter().find(|candidate| candidate["instanceId"].as_str() == Some(provider)))
@@ -318,7 +319,7 @@ fn model_effort_option<'a>(catalog: &'a serde_json::Value, provider: &str, model
 }
 
 /// The first snapshot `orchestration.subscribeShell` sends, without older settled threads and idle subagents.
-fn shell_snapshot(mut socket: Socket) -> Result<serde_json::Value, String> {
+fn shell_snapshot(mut socket: Socket) -> AgentResult<serde_json::Value> {
     const WHAT: &str = "orchestration.subscribeShell";
     let payload = serde_json::json!({"omitOlderSettled": true, "omitIdleSubagents": true});
     let request = serde_json::json!({"_tag": "Request", "id": "1", "tag": "orchestration.subscribeShell", "payload": payload, "headers": []});
@@ -326,7 +327,7 @@ fn shell_snapshot(mut socket: Socket) -> Result<serde_json::Value, String> {
     let started = Instant::now();
     let answer = loop {
         if started.elapsed() > TIMEOUT {
-            break Err(format!("T3 Code's server didn't answer {WHAT}"));
+            break Err(format!("T3 Code's server didn't answer {WHAT}").into());
         }
         let message = match read_message(&mut socket, WHAT) {
             Ok(Some(message)) => message,
@@ -342,7 +343,7 @@ fn shell_snapshot(mut socket: Socket) -> Result<serde_json::Value, String> {
                     break Ok(snapshot.clone());
                 }
             }
-            Some("Exit") => break exit_result(WHAT, &message).and(Err(format!("T3 Code's server ended {WHAT} without a snapshot"))),
+            Some("Exit") => break exit_result(WHAT, &message).and(Err(format!("T3 Code's server ended {WHAT} without a snapshot").into())),
             _ => {}
         }
     };
@@ -353,7 +354,7 @@ fn shell_snapshot(mut socket: Socket) -> Result<serde_json::Value, String> {
 /// The threads of the snapshot's project at `project`, shaped as `t3 thread list --json` prints them. No project
 /// holding `project` is an error: T3 Code's CLI also finds a project through the repo's other git checkouts, so the
 /// caller falls back to it (DEV-942).
-fn project_threads(snapshot: &serde_json::Value, project: &Path, environment: Option<&str>) -> Result<Vec<serde_json::Value>, String> {
+fn project_threads(snapshot: &serde_json::Value, project: &Path, environment: Option<&str>) -> AgentResult<Vec<serde_json::Value>> {
     let text = |value: &serde_json::Value, key: &str| value.get(key).and_then(serde_json::Value::as_str).map(str::to_string);
     let real = |path: &str| std::fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(path));
     let target = std::fs::canonicalize(project).unwrap_or_else(|_| project.to_path_buf());
@@ -364,7 +365,7 @@ fn project_threads(snapshot: &serde_json::Value, project: &Path, environment: Op
         .max_by_key(|(_, root)| root.as_os_str().len())
         .map(|(id, _)| id)
     else {
-        return Err(format!("no T3 Code project in the snapshot holds {}", project.display()));
+        return Err(format!("no T3 Code project in the snapshot holds {}", project.display()).into());
     };
     let threads = snapshot.get("threads").and_then(serde_json::Value::as_array).into_iter().flatten();
     Ok(threads
@@ -419,17 +420,21 @@ fn revoke_session(cli: &T3Cli, session_id: &str) {
     let _ = t3(cli, &["auth", "session", "revoke", session_id]);
 }
 
-fn t3(cli: &T3Cli, args: &[&str]) -> Result<Vec<u8>, String> {
+fn t3(cli: &T3Cli, args: &[&str]) -> AgentResult<Vec<u8>> {
     t3_within(cli, args, t3_limit(CLI_TIMEOUT))
 }
 
-fn t3_within(cli: &T3Cli, args: &[&str], timeout: Duration) -> Result<Vec<u8>, String> {
+fn t3_within(cli: &T3Cli, args: &[&str], timeout: Duration) -> AgentResult<Vec<u8>> {
     crate::storage::safety::check_no_storage_lock("t3");
     let output = crate::utils::git::output_within(cli.command().args(args), timeout).map_err(|err| match err.kind() {
         ErrorKind::TimedOut => format!("`t3 {}` did not finish within {}s and was stopped", args.join(" "), timeout.as_secs()),
         _ => format!("could not run `t3 {}`: {err}", args.join(" ")),
     })?;
-    if output.status.success() { Ok(output.stdout) } else { Err(format!("`t3 {}` failed: {}", args[..3.min(args.len())].join(" "), failure_text(&output))) }
+    if output.status.success() {
+        Ok(output.stdout)
+    } else {
+        Err(format!("`t3 {}` failed: {}", args[..3.min(args.len())].join(" "), failure_text(&output)).into())
+    }
 }
 
 /// What a failed `t3` call said: stderr without Electron's node_main.cc
@@ -453,14 +458,14 @@ fn is_electron_warning(line: &str) -> bool {
 type Socket = tungstenite::WebSocket<TcpStream>;
 
 /// A WebSocket to the server's `/ws`, signed in with `token`.
-fn connect(origin: &str, token: &str) -> Result<Socket, String> {
+fn connect(origin: &str, token: &str) -> AgentResult<Socket> {
     let url = format!("{}/ws?orchestrationProtocol=2", origin.trim_end_matches('/').replacen("http", "ws", 1));
     let mut request = url.as_str().into_client_request().map_err(|err| format!("bad T3 Code server address {url}: {err}"))?;
     let bearer = HeaderValue::from_str(&format!("Bearer {token}")).map_err(|err| format!("unusable session token: {err}"))?;
     request.headers_mut().insert("Authorization", bearer);
     let uri = request.uri();
     if uri.scheme_str() != Some("ws") {
-        return Err(format!("T3 Code's server at {origin} isn't plain http, which lotar can't reach"));
+        return Err(format!("T3 Code's server at {origin} isn't plain http, which lotar can't reach").into());
     }
     let host = uri.host().unwrap_or("127.0.0.1").to_string();
     let port = uri.port_u16().unwrap_or(80);
@@ -473,15 +478,15 @@ fn connect(origin: &str, token: &str) -> Result<Socket, String> {
 
 /// The next JSON message, `None` for a ping (answered) or other frame; a `Defect`, a close or a timeout is an error,
 /// which names the request `what` waits for.
-fn read_message(socket: &mut Socket, what: &str) -> Result<Option<serde_json::Value>, String> {
+fn read_message(socket: &mut Socket, what: &str) -> AgentResult<Option<serde_json::Value>> {
     let text = match socket.read() {
         Ok(Message::Text(text)) => text,
-        Ok(Message::Close(_)) => return Err("T3 Code's server closed the WebSocket before it answered".to_string()),
+        Ok(Message::Close(_)) => return Err("T3 Code's server closed the WebSocket before it answered".into()),
         Ok(_) => return Ok(None),
         Err(tungstenite::Error::Io(err)) if matches!(err.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
-            return Err(format!("T3 Code's server didn't answer {what}"));
+            return Err(format!("T3 Code's server didn't answer {what}").into());
         }
-        Err(err) => return Err(format!("the WebSocket to T3 Code's server failed: {err}")),
+        Err(err) => return Err(format!("the WebSocket to T3 Code's server failed: {err}").into()),
     };
     let Ok(message) = serde_json::from_str::<serde_json::Value>(text.as_str()) else { return Ok(None) };
     match message.get("_tag").and_then(serde_json::Value::as_str) {
@@ -489,17 +494,17 @@ fn read_message(socket: &mut Socket, what: &str) -> Result<Option<serde_json::Va
             let _ = socket.send(Message::text(r#"{"_tag":"Pong"}"#));
             Ok(None)
         }
-        Some("Defect") => Err(format!("T3 Code's server failed: {}", message.get("defect").unwrap_or(&serde_json::Value::Null))),
+        Some("Defect") => Err(format!("T3 Code's server failed: {}", message.get("defect").unwrap_or(&serde_json::Value::Null)).into()),
         _ => Ok(Some(message)),
     }
 }
 
 /// Send `command` as `orchestration.dispatchCommand` and wait for its answer.
-fn dispatch(origin: &str, token: &str, command: &serde_json::Value) -> Result<(), String> {
+fn dispatch(origin: &str, token: &str, command: &serde_json::Value) -> AgentResult<()> {
     request_value(origin, token, "orchestration.dispatchCommand", command).map(drop)
 }
 
-fn request_value(origin: &str, token: &str, tag: &str, payload: &serde_json::Value) -> Result<serde_json::Value, String> {
+fn request_value(origin: &str, token: &str, tag: &str, payload: &serde_json::Value) -> AgentResult<serde_json::Value> {
     let kind = payload.get("type").and_then(serde_json::Value::as_str).unwrap_or(tag);
     let mut socket = connect(origin, token)?;
     let request = serde_json::json!({"_tag": "Request", "id": "1", "tag": tag, "payload": payload, "headers": []});
@@ -507,7 +512,7 @@ fn request_value(origin: &str, token: &str, tag: &str, payload: &serde_json::Val
     let started = Instant::now();
     let answer = loop {
         if started.elapsed() > TIMEOUT {
-            break Err(format!("T3 Code's server didn't answer {kind}"));
+            break Err(format!("T3 Code's server didn't answer {kind}").into());
         }
         match read_message(&mut socket, kind) {
             Ok(Some(message))
@@ -525,14 +530,14 @@ fn request_value(origin: &str, token: &str, tag: &str, payload: &serde_json::Val
 }
 
 /// The value of a successful exit, else the failure T3 Code gave.
-fn exit_result(kind: &str, message: &serde_json::Value) -> Result<serde_json::Value, String> {
+fn exit_result(kind: &str, message: &serde_json::Value) -> AgentResult<serde_json::Value> {
     let exit = message.get("exit").unwrap_or(&serde_json::Value::Null);
     if exit.get("_tag").and_then(serde_json::Value::as_str) == Some("Success") {
         return Ok(exit["value"].clone());
     }
     let cause = exit.get("cause").unwrap_or(exit);
     let message = cause.as_array().and_then(|causes| causes.iter().find_map(|cause| cause.pointer("/error/message")?.as_str()));
-    Err(format!("T3 Code refused {kind}: {}", message.map_or_else(|| cause.to_string(), str::to_string)))
+    Err(format!("T3 Code refused {kind}: {}", message.map_or_else(|| cause.to_string(), str::to_string)).into())
 }
 
 #[cfg(test)]
@@ -542,13 +547,16 @@ mod tests {
     #[test]
     fn a_success_exit_renamed_the_thread_and_a_failure_says_why() {
         let success = serde_json::json!({"_tag": "Exit", "requestId": "1", "exit": {"_tag": "Success", "value": {"sequence": 7}}});
-        assert_eq!(exit_result("thread.settle", &success), Ok(serde_json::json!({"sequence": 7})));
+        assert_eq!(exit_result("thread.settle", &success).unwrap(), serde_json::json!({"sequence": 7}));
         let failure = serde_json::json!({"_tag": "Exit", "requestId": "1", "exit": {"_tag": "Failure", "cause": [
             {"_tag": "Fail", "error": {"_tag": "OrchestrationV2DispatchCommandError", "message": "No orchestration projection exists for thread t9."}}
         ]}});
-        assert_eq!(exit_result("thread.settle", &failure), Err("T3 Code refused thread.settle: No orchestration projection exists for thread t9.".to_string()));
+        assert_eq!(
+            exit_result("thread.settle", &failure).unwrap_err().to_string(),
+            "T3 Code refused thread.settle: No orchestration projection exists for thread t9."
+        );
         let unknown = serde_json::json!({"_tag": "Exit", "requestId": "1", "exit": {"_tag": "Failure", "cause": {"_tag": "Die"}}});
-        assert!(exit_result("thread.stop", &unknown).is_err_and(|err| err.contains("Die")));
+        assert!(exit_result("thread.stop", &unknown).is_err_and(|err| err.to_string().contains("Die")));
     }
 
     /// DEV-969: a job's end work waits on `t3` calls, so one that never ends is stopped.
@@ -557,7 +565,8 @@ mod tests {
     fn a_t3_call_that_hangs_is_stopped_at_its_timeout() {
         let started = Instant::now();
         let err = t3_within(&T3Cli { program: PathBuf::from("/bin/sleep"), ..T3Cli::routed() }, &["30"], Duration::from_millis(300))
-            .expect_err("a hanging call times out");
+            .expect_err("a hanging call times out")
+            .to_string();
         assert!(err.contains("did not finish within"), "{err}");
         assert!(started.elapsed() < Duration::from_secs(20), "stopped long before the command ends: {:?}", started.elapsed());
     }
@@ -575,7 +584,7 @@ mod tests {
             .expect("t3");
         std::fs::set_permissions(&t3, std::fs::Permissions::from_mode(0o755)).expect("chmod");
         let cli = T3Cli { program: t3, ..T3Cli::routed() };
-        let failed = |arg: &str| t3_within(&cli, &[arg, "session", "issue"], Duration::from_secs(20)).expect_err("t3 exits 1");
+        let failed = |arg: &str| t3_within(&cli, &[arg, "session", "issue"], Duration::from_secs(20)).expect_err("t3 exits 1").to_string();
         assert_eq!(failed("stderr"), "`t3 stderr session issue` failed: unknown scope bogus:scope");
         assert_eq!(failed("stdout"), "`t3 stdout session issue` failed: {\"error\": \"unknown scope\"}");
         assert_eq!(failed("none"), "`t3 none session issue` failed: exit status: 1, no output");
@@ -599,7 +608,7 @@ mod tests {
         }
         super::super::host::route_thread("t-hosted", &crate::services::agent_hosts::Ssh::new("dyson"));
         let started = Instant::now();
-        let err = settle_thread(&T3Cli::routed(), "t-hosted").expect_err("a host that never answers fails the settle");
+        let err = settle_thread(&T3Cli::routed(), "t-hosted").expect_err("a host that never answers fails the settle").to_string();
         assert!(err.contains("dyson doesn't answer over ssh: nothing within 300 ms"), "{err}");
         assert!(started.elapsed() < Duration::from_secs(20), "stopped long before ssh ends: {:?}", started.elapsed());
     }
@@ -644,7 +653,7 @@ mod tests {
     #[test]
     fn a_rename_is_dispatched_as_thread_metadata_update() {
         let (origin, server) = fake_server(serde_json::json!({"_tag": "Success", "value": {"sequence": 7}}));
-        assert_eq!(dispatch(&origin, "secret", &rename_command("mcp:abc", "TEST-1 merge: Title")), Ok(()));
+        assert!(dispatch(&origin, "secret", &rename_command("mcp:abc", "TEST-1 merge: Title")).is_ok());
         let request = server.join().unwrap();
         assert_eq!(request["tag"], "orchestration.dispatchCommand");
         assert_eq!(request["payload"]["title"], "TEST-1 merge: Title");
@@ -657,12 +666,12 @@ mod tests {
         assert_eq!(settle["threadId"], "mcp:abc");
         assert!(settle["commandId"].as_str().is_some_and(|id| id.starts_with("lotar:thread.settle:mcp:abc:")));
         let (origin, server) = fake_server(serde_json::json!({"_tag": "Success", "value": {"sequence": 8}}));
-        assert_eq!(dispatch(&origin, "secret", &settle), Ok(()));
+        assert!(dispatch(&origin, "secret", &settle).is_ok());
         assert_eq!(server.join().unwrap()["payload"]["type"], "thread.settle");
         let (origin, server) =
             fake_server(serde_json::json!({"_tag": "Failure", "cause": [{"_tag": "Fail", "error": {"message": "Thread mcp:abc is archived."}}]}));
         let refused = dispatch(&origin, "secret", &command("thread.stop", "mcp:abc"));
-        assert_eq!(refused, Err("T3 Code refused thread.stop: Thread mcp:abc is archived.".to_string()));
+        assert_eq!(refused.unwrap_err().to_string(), "T3 Code refused thread.stop: Thread mcp:abc is archived.");
         server.join().unwrap();
     }
 
@@ -679,27 +688,27 @@ mod tests {
         std::fs::write(&t3, "case \"$1 $2 $3\" in\n  'auth session issue') echo '{\"sessionId\":\"s1\",\"token\":\"secret\"}' ;;\n  'auth session revoke') ;;\n  *) exit 1 ;;\nesac\n").unwrap();
         let env = vec![("T3CODE_HOME".to_string(), home.path().to_string_lossy().to_string())];
         let cli = T3Cli { program: PathBuf::from("/bin/sh"), args: vec![t3.to_string_lossy().to_string()], env, cwd: home.path().to_path_buf() };
-        assert_eq!(settle_thread(&cli, "mcp:abc"), Ok(()));
+        assert!(settle_thread(&cli, "mcp:abc").is_ok());
         assert_eq!(server.join().unwrap()["payload"]["type"], "thread.settle");
     }
 
     #[test]
     fn a_refused_or_unreachable_rename_says_so() {
         let (origin, server) = fake_server(serde_json::json!({"_tag": "Failure", "cause": [{"_tag": "Fail", "error": {"message": "no such thread"}}]}));
-        assert!(dispatch(&origin, "secret", &rename_command("mcp:abc", "Title")).is_err_and(|err| err.contains("no such thread")));
+        assert!(dispatch(&origin, "secret", &rename_command("mcp:abc", "Title")).is_err_and(|err| err.to_string().contains("no such thread")));
         server.join().unwrap();
         let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-        assert!(dispatch(&format!("http://{closed}"), "secret", &rename_command("mcp:abc", "Title")).is_err_and(|err| err.contains("can't reach")));
+        assert!(dispatch(&format!("http://{closed}"), "secret", &rename_command("mcp:abc", "Title")).is_err_and(|err| err.to_string().contains("can't reach")));
     }
 
     #[test]
     fn the_server_origin_comes_from_t3codes_runtime_state() {
         let home = tempfile::tempdir().unwrap();
         let env = vec![("T3CODE_HOME".to_string(), home.path().to_string_lossy().to_string())];
-        assert!(server_origin(&env).is_err_and(|err| err.contains("isn't running")));
+        assert!(server_origin(&env).is_err_and(|err| err.to_string().contains("isn't running")));
         std::fs::create_dir_all(home.path().join("userdata")).unwrap();
         std::fs::write(home.path().join("userdata/server-runtime.json"), r#"{"origin":"http://127.0.0.1:3773","port":3773}"#).unwrap();
-        assert_eq!(server_origin(&env).as_deref(), Ok("http://127.0.0.1:3773"));
+        assert_eq!(server_origin(&env).unwrap(), "http://127.0.0.1:3773");
     }
 
     /// A shell snapshot with a project, one nested in it, and threads of both: settled, running, a subagent, and one
@@ -760,7 +769,10 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let snapshot = snapshot(&root.path().join("repo"));
         let elsewhere = root.path().join("other-checkout");
-        assert_eq!(project_threads(&snapshot, &elsewhere, None), Err(format!("no T3 Code project in the snapshot holds {}", elsewhere.display())));
+        assert_eq!(
+            project_threads(&snapshot, &elsewhere, None).unwrap_err().to_string(),
+            format!("no T3 Code project in the snapshot holds {}", elsewhere.display())
+        );
     }
 
     #[test]
@@ -808,7 +820,7 @@ mod tests {
             let _ = socket.read();
         });
         let refused = shell_snapshot(connect(&origin, "secret").unwrap());
-        assert!(refused.is_err_and(|err| err.contains("unknown method")));
+        assert!(refused.is_err_and(|err| err.to_string().contains("unknown method")));
         server.join().unwrap();
     }
 }

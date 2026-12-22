@@ -4,6 +4,7 @@
 
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::elsewhere::refusal;
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::workspace::TasksDirectoryResolver;
 
@@ -36,10 +37,10 @@ pub fn clear_task_field(
     field: ClearableField,
     dry_run: bool,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let mut ctx = TaskCommandContext::new(resolver, project, Some(id))?;
     let elsewhere = |error: String| refusal(id, &resolver.path).unwrap_or(error);
-    let full_id = ctx.resolve_full_task_id(id, project).map_err(elsewhere)?;
+    let full_id = ctx.resolve_full_task_id(id, project).map_err(|e| elsewhere(e.to_string()))?;
     let task = crate::services::task_service::TaskService::get(&ctx.storage, &full_id, None).map_err(|e| elsewhere(e.to_string()))?;
     let current = match field {
         ClearableField::DueDate => task.due_date.clone(),
@@ -54,7 +55,7 @@ pub fn clear_task_field(
         && let Some(job) = crate::services::running_jobs::running_job_for_ticket(&ctx.tasks_dir.path, &full_id)
     {
         if !job.takes_ticket_changes(&ctx.tasks_dir.path, &full_id) {
-            return Err(format!("Ticket '{full_id}' has an active agent job (pid {}). Cancel it before changing assignee.", job.pid));
+            return Err(format!("Ticket '{full_id}' has an active agent job (pid {}). Cancel it before changing assignee.", job.pid).into());
         }
         to_job = !dry_run;
     }
@@ -68,8 +69,7 @@ pub fn clear_task_field(
                 ClearableField::DueDate => patch.due_date = Some(String::new()),
                 ClearableField::Assignee => patch.assignee = Some(String::new()),
             }
-            let receipt =
-                crate::services::instance_writes::update(&mut ctx.storage, &full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?;
+            let receipt = crate::services::instance_writes::update(&mut ctx.storage, &full_id, patch, &|note| renderer.log_info(note))?;
             if let Some(outcome) = receipt.deferred.as_ref() {
                 crate::cli::handlers::task::render::render_job_outcome(renderer, &full_id, outcome);
                 return Ok(());

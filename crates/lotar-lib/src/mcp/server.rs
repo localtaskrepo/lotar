@@ -114,7 +114,11 @@ fn resolve_tasks_dir(id: &Option<Value>) -> Result<crate::workspace::TasksDirect
 
 /// Tool result whose single text content is `payload` as pretty JSON.
 fn text_result(id: Option<Value>, payload: &impl Serialize) -> JsonRpcResponse {
-    let text = serde_json::to_string_pretty(payload).unwrap_or_else(|_| "{}".into());
+    plain_text_result(id, &serde_json::to_string_pretty(payload).unwrap_or_else(|_| "{}".into()))
+}
+
+/// A tool result whose text goes out as given.
+fn plain_text_result(id: Option<Value>, text: &str) -> JsonRpcResponse {
     ok(id, json!({"content": [{"type": "text", "text": text}]}))
 }
 
@@ -149,9 +153,11 @@ fn domain_service_error(id: Option<Value>, envelope: &str, error: &crate::errors
         | LoTaRError::TaskNotFound(_)
         | LoTaRError::SprintNotFound(_)
         | LoTaRError::ReleaseNotFound(_)
+        | LoTaRError::JobNotFound(_)
         | LoTaRError::InvalidTaskId(_)
         | LoTaRError::ProjectNotFound(_)
         | LoTaRError::IndexError(_)
+        | LoTaRError::Message(_)
         | LoTaRError::Conflict(_) => err(id, -32000, envelope, Some(json!({ "message": error.to_string() }))),
         // Classified by its cause, with the whole message (DEV-1253).
         LoTaRError::SprintCleanupFailed { source, .. } => {
@@ -161,7 +167,9 @@ fn domain_service_error(id: Option<Value>, envelope: &str, error: &crate::errors
             }
             response
         }
-        _ => err(id, -32603, envelope, Some(json!({ "message": error.to_string() }))),
+        LoTaRError::IoError(_) | LoTaRError::SerializationError(_) | LoTaRError::Config(_) => {
+            err(id, -32603, envelope, Some(json!({ "message": error.to_string() })))
+        }
     }
 }
 
@@ -499,17 +507,7 @@ fn handle_schema_discover(id: Value, params: &Value) -> JsonRpcResponse {
         "tools": tools,
     });
 
-    ok(
-        Some(id),
-        json!({
-            "content": [
-                {
-                    "type": "text",
-                    "text": serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".into())
-                }
-            ]
-        }),
-    )
+    text_result(Some(id), &payload)
 }
 
 /// Registry handler adapter: `schema_discover` is an advertised tool and this

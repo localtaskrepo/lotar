@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use std::collections::HashMap;
 
 use super::common::{emit_items, header, list_tasks, ranked_counts, scope_project};
@@ -11,7 +12,7 @@ struct CommentRanking {
 }
 
 /// Tasks in scope ranked by comment count.
-fn rank_by_comments(global: bool, project: Option<&str>, limit: usize, filter: &str, resolver: &TasksDirectoryResolver) -> Result<CommentRanking, String> {
+fn rank_by_comments(global: bool, project: Option<&str>, limit: usize, filter: &str, resolver: &TasksDirectoryResolver) -> LoTaRResult<CommentRanking> {
     let scope = scope_project(global, project, resolver);
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
     let rows = ranked_counts(tasks.iter().map(|(id, task)| (id.clone(), crate::types::live_comments(&task.comments).count())), limit);
@@ -26,7 +27,7 @@ pub(crate) fn run_top(
     project: Option<&str>,
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let ranking = rank_by_comments(global, project, limit, filter, resolver)?;
     emit_items(
         renderer,
@@ -48,7 +49,7 @@ pub(crate) fn run_by_author(
     project: Option<&str>,
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let scope = scope_project(global, project, resolver);
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
     let mut counts: HashMap<Option<String>, usize> = HashMap::new();

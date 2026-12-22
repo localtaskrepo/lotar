@@ -1,6 +1,7 @@
 //! ACP and T3 sessions: launching, driving turns, recording session events.
 
 use super::*;
+use crate::errors::AgentResult;
 use crate::services::agent_runner::Open;
 
 /// How a job's harnessmux session starts.
@@ -68,7 +69,7 @@ pub(super) fn run_session(
     let backend = runner_backend(launch.runner_kind);
     let prepared = match backend.prepare_launch(launch, tasks_dir, ticket_id, profile, &mut session_profile) {
         Ok(prepared) => prepared,
-        Err(err) => return RunEnd::Failed(err),
+        Err(err) => return RunEnd::Failed(err.to_string()),
     };
     notes.extend(prepared.notes.iter().cloned());
     #[cfg_attr(not(feature = "machine"), expect(unused_mut, reason = "only a headless agent on a host changes it"))]
@@ -457,7 +458,7 @@ pub(super) fn drive_session(
     let status = block_on(session.status()).map_err(|err| err.to_string());
     let agent = status.as_ref().map(|status| status.agent.clone()).unwrap_or_default();
     let agent_session = status.as_ref().ok().and_then(|status| status.agent_session.clone());
-    let (mut events, earlier) = SessionEvents::open(status.map(|status| status.events), || session.events());
+    let (mut events, earlier) = SessionEvents::open(status.map(|status| status.events).map_err(Into::into), || session.events());
     // A resumed session starts before the job listens: its start is only in the log.
     let link = last_session_link(&earlier);
     let mut meter = CostMeter::after(&earlier);
@@ -966,7 +967,7 @@ pub(super) fn drive_turns(
 pub(super) struct SessionEvents {
     pub(super) live: tokio::sync::broadcast::Receiver<harnessmux::Event>,
     /// The log, or why lotar doesn't know where it is.
-    pub(super) log: Result<harnessmux::follow::Follower, String>,
+    pub(super) log: AgentResult<harnessmux::follow::Follower>,
     /// Events read but not handed out yet, by seq.
     pub(super) pending: std::collections::BTreeMap<u64, harnessmux::Event>,
     /// The last event handed out, or the log's last when it opened; none while the log is unknown.
@@ -989,7 +990,7 @@ impl SessionEvents {
     /// event is in the log, the channel or both.
     /// Also returns the log's events so far.
     pub(super) fn open(
-        log: Result<std::path::PathBuf, String>,
+        log: AgentResult<std::path::PathBuf>,
         subscribe: impl FnOnce() -> tokio::sync::broadcast::Receiver<harnessmux::Event>,
     ) -> (Self, Vec<harnessmux::Event>) {
         let mut earlier = Vec::new();
@@ -1005,7 +1006,7 @@ impl SessionEvents {
 
     /// The next event, none when nothing came within `wait`. The error ends
     /// "The session <name> …": it ended, or lotar missed events it can't read back.
-    pub(super) fn next(&mut self, wait: Duration) -> Result<Option<harnessmux::Event>, String> {
+    pub(super) fn next(&mut self, wait: Duration) -> AgentResult<Option<harnessmux::Event>> {
         use tokio::sync::broadcast::error::RecvError;
         let mut read_log = false;
         loop {
@@ -1018,7 +1019,9 @@ impl SessionEvents {
                     }
                     Some(last) if seq > last + 1 => {
                         if read_log {
-                            return Err(format!("sent events {} to {} lotar missed and can't read back: its event log doesn't have them", last + 1, seq - 1));
+                            return Err(
+                                format!("sent events {} to {} lotar missed and can't read back: its event log doesn't have them", last + 1, seq - 1).into()
+                            );
                         }
                         self.read_log(seq - last - 1)?;
                         read_log = true;
@@ -1037,7 +1040,7 @@ impl SessionEvents {
             }
             match block_on(async { tokio::time::timeout(wait, self.live.recv()).await }) {
                 Err(_) => return Ok(None),
-                Ok(Err(RecvError::Closed)) => return Err("ended before the job's turn did.".to_string()),
+                Ok(Err(RecvError::Closed)) => return Err("ended before the job's turn did.".into()),
                 // The owner appends each event to the log before it sends it.
                 Ok(Err(RecvError::Lagged(missed))) => self.read_log(missed)?,
                 Ok(Ok(event)) => {
@@ -1048,7 +1051,7 @@ impl SessionEvents {
     }
 
     /// Adds the log's new events to the pending ones.
-    pub(super) fn read_log(&mut self, missed: u64) -> Result<(), String> {
+    pub(super) fn read_log(&mut self, missed: u64) -> AgentResult<()> {
         let read = match &mut self.log {
             Ok(log) => log.read_new().map_err(|err| err.to_string()),
             Err(why) => Err(format!("its event log is unknown: {why}")),

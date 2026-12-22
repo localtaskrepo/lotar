@@ -61,7 +61,8 @@ fn edit_midpublish_failure_rolls_back_config_and_task_bytes() {
 
     fault::fail_publish_at(1);
     let err = EditHandler::execute(edit_args("TEST-1", Some("Renamed"), Some("bob")), Some("TEST"), &resolver, &renderer)
-        .expect_err("mid-publish failure must fail the edit");
+        .expect_err("mid-publish failure must fail the edit")
+        .to_string();
 
     assert!(err.contains("injected publish failure"), "unexpected error: {err}");
     assert_eq!(std::fs::read(&config_path).unwrap(), config_before, "config bytes must be unchanged after the failed edit");

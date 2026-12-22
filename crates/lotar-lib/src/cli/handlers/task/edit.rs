@@ -3,6 +3,7 @@ use crate::cli::handlers::CommandHandler;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::mutation::{LoadedTask, ensure_membership, load_task, plan_auto_populate_members, render_edit_preview};
 use crate::cli::validation::CliValidator;
+use crate::errors::LoTaRResult;
 use crate::types::custom_value_string;
 use crate::utils::identity::resolve_me_alias_for_project;
 use crate::workspace::TasksDirectoryResolver;
@@ -12,7 +13,7 @@ pub struct EditHandler;
 
 impl CommandHandler for EditHandler {
     type Args = TaskEditArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(mut args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &crate::output::OutputRenderer) -> Self::Result {
         renderer.log_info("edit: begin");
@@ -40,7 +41,7 @@ impl CommandHandler for EditHandler {
         // `lotar sprint add --select` and `task archive --select` do.
         // A blank query would select every task (DEV-282).
         if select.trim().is_empty() {
-            return Err("--select is empty: give a query, or name the task by ID".to_string());
+            return Err("--select is empty: give a query, or name the task by ID".into());
         }
         let mut ctx = TaskCommandContext::new(resolver, project, args.id.as_deref())?;
         let mut ids: Vec<String> = Vec::new();
@@ -63,7 +64,7 @@ impl CommandHandler for EditHandler {
             match edit_one(&args, id, project, resolver, renderer) {
                 Ok(Some((full_id, _))) => updated.push(full_id),
                 Ok(None) => {}
-                Err(error) => failed.push((id.clone(), error)),
+                Err(error) => failed.push((id.clone(), error.to_string())),
             }
         }
         match renderer.format {
@@ -89,7 +90,7 @@ impl CommandHandler for EditHandler {
                 }
             }
         }
-        if failed.is_empty() { Ok(()) } else { Err(format!("{} task(s) could not be edited", failed.len())) }
+        if failed.is_empty() { Ok(()) } else { Err(format!("{} task(s) could not be edited", failed.len()).into()) }
     }
 }
 
@@ -101,7 +102,7 @@ fn edit_one(
     project: Option<&str>,
     resolver: &TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
-) -> Result<Option<(String, crate::api_types::TaskDTO)>, String> {
+) -> LoTaRResult<Option<(String, crate::api_types::TaskDTO)>> {
     let TaskEditArgs { title, task_type, priority, reporter, assignee, effort, due, description, tags, untag, fields, dry_run, .. } = args;
     let dry_run = *dry_run;
     let mut ctx = TaskCommandContext::new(resolver, project, Some(id))?;
@@ -218,7 +219,7 @@ fn edit_one(
     }
 
     renderer.log_debug("edit: persisting edits via TaskService");
-    let updated = crate::services::instance_writes::update(&mut ctx.storage, &full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?.dto;
+    let updated = crate::services::instance_writes::update(&mut ctx.storage, &full_id, patch, &|note| renderer.log_info(note))?.dto;
     Ok(Some((full_id, updated)))
 }
 

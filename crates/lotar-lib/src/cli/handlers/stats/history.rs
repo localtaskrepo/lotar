@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use crate::utils::time::Rfc3339;
 #[expect(clippy::too_many_arguments, reason = "one parameter per CLI flag; this handler forwards them unchanged")]
 pub(crate) fn run_changed(
@@ -10,7 +11,7 @@ pub(crate) fn run_changed(
     project: Option<&str>,
     resolver: &crate::workspace::TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     // Resolve time window
     let (since_dt, until_dt) = crate::utils::time::parse_since_until(since, until)?;
 
@@ -65,7 +66,7 @@ pub(crate) fn run_churn(
     project: Option<&str>,
     resolver: &crate::workspace::TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let (since_dt, until_dt) = crate::utils::time::parse_since_until(since, until)?;
 
     let mut scope_project = super::common::scope_project(global, project, resolver);

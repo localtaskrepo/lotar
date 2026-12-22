@@ -4,6 +4,7 @@ use crate::cli::handlers::task::errors::TaskStorageAction;
 use crate::cli::project::ProjectResolver;
 use crate::cli::validation::CliValidator;
 use crate::config::types::ResolvedConfig;
+use crate::errors::LoTaRResult;
 use crate::output::{LogLevel, OutputFormat, OutputRenderer};
 use crate::storage::{manager::Storage, task::Task};
 use crate::types::{Priority, TaskStatus, TaskType};
@@ -90,7 +91,7 @@ pub struct AddHandler;
 
 impl CommandHandler for AddHandler {
     type Args = AddArgs;
-    type Result = Result<String, String>;
+    type Result = LoTaRResult<String>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         Self::execute_with_finding(args, project, resolver, renderer).map(|added| added.task_id)
@@ -110,21 +111,21 @@ impl AddHandler {
         project: Option<&str>,
         resolver: &TasksDirectoryResolver,
         renderer: &OutputRenderer,
-    ) -> Result<AddedTask, String> {
+    ) -> LoTaRResult<AddedTask> {
         use crate::services::finding_service::{AddOptions, FindingService};
         renderer.log_info("add: begin validation and project resolution");
         // Like REST and MCP: no task without a title (DEV-285).
         if args.title.trim().is_empty() {
-            return Err("Title cannot be empty.".to_string());
+            return Err("Title cannot be empty.".into());
         }
         args.description = description_from_stdin(args.description)?;
-        let finding_key = args.finding.as_deref().map(FindingService::validate_key).transpose().map_err(|e| e.to_string())?;
-        let bundle = args.bundle.as_deref().map(FindingService::validate_bundle).transpose().map_err(|e| e.to_string())?;
+        let finding_key = args.finding.as_deref().map(FindingService::validate_key).transpose()?;
+        let bundle = args.bundle.as_deref().map(FindingService::validate_bundle).transpose()?;
         // Create project resolver and validator
         let mut project_resolver = ProjectResolver::new(resolver).map_err(|e| format!("Failed to initialize project resolver: {}", e))?;
         // A broken instance config fails the write, as it does over REST (DEV-1303).
         if let Some(Err(err)) = crate::config::instance::layer_config(&resolver.path) {
-            return Err(format!("Invalid instance config: {err}"));
+            return Err(format!("Invalid instance config: {err}").into());
         }
         let had_configured_default_project = !project_resolver.get_config().default_project.trim().is_empty();
 
@@ -496,7 +497,7 @@ impl AddHandler {
 /// `-D -` reads the description from stdin, like `comment -F -` (DEV-842):
 /// trailing newlines are trimmed, any other value is kept as given. Read
 /// before anything is written, so a failed read changes nothing.
-pub(crate) fn description_from_stdin(description: Option<String>) -> Result<Option<String>, String> {
+pub(crate) fn description_from_stdin(description: Option<String>) -> LoTaRResult<Option<String>> {
     use std::io::Read;
     if description.as_deref() != Some("-") {
         return Ok(description);
@@ -726,13 +727,13 @@ impl AddHandler {
     /// 2. Global default (if valid in project values)
     /// 3. First in project values
     /// 4. Crash if empty (user configuration error)
-    fn get_smart_default<T>(project_explicit: Option<&T>, global_default: &T, project_values: &[T], field_name: &str) -> Result<T, String>
+    fn get_smart_default<T>(project_explicit: Option<&T>, global_default: &T, project_values: &[T], field_name: &str) -> LoTaRResult<T>
     where
         T: Clone + PartialEq + std::fmt::Debug + std::fmt::Display,
     {
         // Error if project has no values configured (user configuration error)
         if project_values.is_empty() {
-            return Err(format!("Project configuration error: {} list is empty. Please configure at least one {} value.", field_name, field_name));
+            return Err(format!("Project configuration error: {} list is empty. Please configure at least one {} value.", field_name, field_name).into());
         }
 
         // 1. Use project explicit default if set and valid in project values
@@ -825,7 +826,7 @@ pub mod test_support {
         global_default: &String,
         project_values: &[String],
         field_name: &str,
-    ) -> Result<String, String> {
+    ) -> LoTaRResult<String> {
         AddHandler::get_smart_default(project_explicit, global_default, project_values, field_name)
     }
 

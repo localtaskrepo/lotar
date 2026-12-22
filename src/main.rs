@@ -567,7 +567,7 @@ fn main() {
             } else {
                 renderer.emit_error("Could not resolve current user");
                 renderer.log_info("END WHOAMI status=err");
-                Err("no-identity".to_string())
+                Err("no-identity".into())
             }
         }
         Commands::Git { action } => {

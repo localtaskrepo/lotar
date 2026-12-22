@@ -1,4 +1,5 @@
 use crate::cli::args::stats::StatsAgeDistribution;
+use crate::errors::LoTaRResult;
 use crate::utils::time;
 use jiff::Timestamp;
 
@@ -11,7 +12,7 @@ pub(crate) fn run(
     project: Option<&str>,
     resolver: &crate::workspace::TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let scope_project = super::common::scope_project(global, project, resolver);
 
     let tasks = super::common::list_tasks(scope_project.as_deref(), resolver, filter)?;

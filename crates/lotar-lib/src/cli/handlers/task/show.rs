@@ -6,6 +6,7 @@ use crate::cli::handlers::comment::numbered_comment_json;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::elsewhere::ReadTarget;
 use crate::cli::handlers::task::mutation::load_task_including_deleted;
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::types::TaskComment;
 use crate::workspace::TasksDirectoryResolver;
@@ -13,17 +14,17 @@ use crate::workspace::TasksDirectoryResolver;
 /// How long a comment's line in `--brief` may get (DEV-884).
 const BRIEF_COMMENT_CHARS: usize = 200;
 
-pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let target = ReadTarget::find(&args.id, resolver)?;
     let mut ctx = TaskCommandContext::for_reading(&target.resolver, project, Some(&target.id))?;
-    let loaded = load_task_including_deleted(&mut ctx, &target.id, project).map_err(|e| target.explain(e))?;
+    let loaded = load_task_including_deleted(&mut ctx, &target.id, project).map_err(|e| target.explain(e.to_string()))?;
     let mut task = loaded.task;
     if let Some(number) = args.comment {
         let open = crate::types::open_questions(&task.comments);
         let index = number.checked_sub(1).filter(|&index| task.comments.get(index).is_some_and(|comment| !comment.is_deleted()));
         let Some(index) = index else {
             let range = if task.comments.is_empty() { "it has no comments".to_string() } else { format!("comments are #1 to #{}", task.comments.len()) };
-            return Err(format!("{} has no comment #{number}: {range}, deleted ones left out", task.id));
+            return Err(format!("{} has no comment #{number}: {range}, deleted ones left out", task.id).into());
         };
         let comment = &task.comments[index];
         target.announce(renderer);

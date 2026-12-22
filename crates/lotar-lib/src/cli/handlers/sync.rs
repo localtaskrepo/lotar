@@ -1,5 +1,6 @@
 use crate::cli::args::{SyncArgs, SyncCheckArgs};
 use crate::cli::project::ProjectResolver;
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::sync_service::{SyncDirection, SyncOptions, SyncService};
 use crate::workspace::TasksDirectoryResolver;
@@ -13,7 +14,7 @@ impl SyncHandler {
         project: Option<&str>,
         resolver: &TasksDirectoryResolver,
         renderer: &OutputRenderer,
-    ) -> Result<(), String> {
+    ) -> LoTaRResult<()> {
         let mut project_resolver = ProjectResolver::new(resolver).map_err(|e| format!("Failed to initialize project resolver: {}", e))?;
 
         let project_prefix = if let Some(explicit) = project {
@@ -31,7 +32,7 @@ impl SyncHandler {
             task_id: args.task_id.as_deref(),
             ..SyncOptions::default()
         };
-        let result = SyncService::run(resolver, direction, options).map_err(|e| e.to_string())?;
+        let result = SyncService::run(resolver, direction, options)?;
         // Failed items do not stop the run, but they fail the command so
         // scripts and cron notice (DEV-300).
         let outcome = if result.summary.failed > 0 {
@@ -47,7 +48,7 @@ impl SyncHandler {
 
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&result);
-            return outcome;
+            return outcome.map_err(Into::into);
         }
 
         renderer.emit_success(format!("Sync {} complete ({})", result.direction, result.remote));
@@ -66,10 +67,10 @@ impl SyncHandler {
             renderer.emit_notice(note);
         }
 
-        outcome
+        outcome.map_err(Into::into)
     }
 
-    pub fn check(args: &SyncCheckArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub fn check(args: &SyncCheckArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let mut project_resolver = ProjectResolver::new(resolver).map_err(|e| format!("Failed to initialize project resolver: {}", e))?;
 
         let project_prefix = if let Some(explicit) = project {
@@ -79,8 +80,7 @@ impl SyncHandler {
             if default_project.is_empty() { None } else { Some(default_project) }
         };
 
-        let result =
-            SyncService::validate(resolver, project_prefix.as_deref(), Some(&args.remote), None, args.auth_profile.as_deref()).map_err(|e| e.to_string())?;
+        let result = SyncService::validate(resolver, project_prefix.as_deref(), Some(&args.remote), None, args.auth_profile.as_deref())?;
 
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&result);

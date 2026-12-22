@@ -4,6 +4,7 @@ use crate::cli::args::{
     AgentUsageArgs, AgentWorkerArgs, WorktreeAction, WorktreeCleanupArgs, WorktreeRunArgs,
 };
 use crate::config::manager::ConfigManager;
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::agent_job_service::{self, AgentJobService};
 use crate::services::agent_log_service::AgentLogService;
@@ -27,7 +28,7 @@ pub(crate) use run::cancel_through_instance;
 pub struct AgentHandler;
 
 impl AgentHandler {
-    pub fn execute(action: AgentAction, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub fn execute(action: AgentAction, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         match action {
             AgentAction::Run(args) => Self::run(args, resolver, renderer),
             AgentAction::Status { id } => Self::status(&id, resolver, renderer),
@@ -55,20 +56,20 @@ impl AgentHandler {
     /// with the command's exit code. `--cores` takes that share of it
     /// (DEV-1078), else the current folder's `agent.merge.check_cores`
     /// (DEV-1223).
-    fn check_lock(args: &AgentCheckLockArgs) -> Result<(), String> {
+    fn check_lock(args: &AgentCheckLockArgs) -> LoTaRResult<()> {
         match AgentJobService::run_in_check_lock(&args.command, args.cores)? {
             0 => Ok(()),
             code => std::process::exit(code),
         }
     }
 
-    fn check(args: &AgentCheckArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
-        let config = crate::config::resolution::config_for_project(&resolver.path, project).map_err(|e| e.to_string())?;
+    fn check(args: &AgentCheckArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+        let config = crate::config::resolution::config_for_project(&resolver.path, project)?;
 
         let statuses = if args.statuses.is_empty() {
-            let derived = derive_default_statuses(resolver.path.as_path(), project, &config).map_err(|e| e.to_string())?;
+            let derived = derive_default_statuses(resolver.path.as_path(), project, &config)?;
             if derived.is_empty() {
-                return Err("No automation status configured; pass --status to check.".to_string());
+                return Err("No automation status configured; pass --status to check.".into());
             }
             derived
         } else {
@@ -120,7 +121,7 @@ impl AgentHandler {
             }
         }
 
-        Err("Agent check failed: matching tasks found.".to_string())
+        Err("Agent check failed: matching tasks found.".into())
     }
 }
 
@@ -128,8 +129,8 @@ fn derive_default_statuses(
     tasks_dir: &std::path::Path,
     project: Option<&str>,
     config: &crate::config::types::ResolvedConfig,
-) -> Result<Vec<crate::types::TaskStatus>, String> {
-    let file = AutomationService::effective_rules(tasks_dir, project).map_err(|e| e.to_string())?;
+) -> LoTaRResult<Vec<crate::types::TaskStatus>> {
+    let file = AutomationService::effective_rules(tasks_dir, project)?;
     let mut statuses = Vec::new();
     for rule in file.automation.rules() {
         let action = rule.on.job_started.as_ref().or(rule.on.start.as_ref());

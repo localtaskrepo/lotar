@@ -952,7 +952,7 @@ pub fn normalize_review_reviewers(values: &[String]) -> Result<Vec<String>, Conf
 
 #[derive(Debug)]
 pub enum ConfigError {
-    IoError(String),
+    Io(std::io::Error),
     ParseError(String),
     FileNotFound(String),
     /// An effective configuration value is invalid at read time (DEV-21:
@@ -964,7 +964,7 @@ pub enum ConfigError {
 impl std::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ConfigError::IoError(msg) => write!(f, "IO Error: {}", msg),
+            ConfigError::Io(err) => write!(f, "IO Error: {}", err),
             ConfigError::ParseError(msg) => write!(f, "Parse Error: {}", msg),
             ConfigError::FileNotFound(msg) => write!(f, "Config file not found: {}", msg),
             ConfigError::PolicyError(msg) => write!(f, "Invalid configuration policy: {}", msg),
@@ -972,7 +972,21 @@ impl std::fmt::Display for ConfigError {
     }
 }
 
-impl std::error::Error for ConfigError {}
+impl std::error::Error for ConfigError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            ConfigError::Io(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
+impl ConfigError {
+    /// `err` with what failed in front of its message; its kind stays.
+    pub(crate) fn io(context: &str, err: &std::io::Error) -> Self {
+        ConfigError::Io(std::io::Error::new(err.kind(), format!("{context}: {err}")))
+    }
+}
 
 // Default value functions
 /// Whether an optional status list holds `status`, case aside.

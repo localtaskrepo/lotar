@@ -19,6 +19,7 @@ use crate::api_types::{AgentMemoryHold, StatusGate};
 use crate::config::AgentConfigExt;
 use crate::config::manager::ConfigManager;
 use crate::config::types::AgentMemoryGateConfig;
+use crate::errors::AgentResult;
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -355,7 +356,7 @@ pub fn status(tasks_dir: &Path) -> GateStatus {
     status_of(load(&state_path()), || read_memory(&config), Timestamp::now(), &config)
 }
 
-fn status_of(saved: GateState, read: impl FnOnce() -> Result<MemoryReading, String>, now: Timestamp, config: &AgentMemoryGateConfig) -> GateStatus {
+fn status_of(saved: GateState, read: impl FnOnce() -> AgentResult<MemoryReading>, now: Timestamp, config: &AgentMemoryGateConfig) -> GateStatus {
     let state = if is_stale(&saved, now) {
         let fresh = decide(&GateState { cpu_samples: saved.cpu_samples.clone(), ..GateState::default() }, read(), now, config);
         GateState { held_since: fresh.held_since.and(saved.held_since).or(fresh.held_since), ..fresh }
@@ -389,7 +390,7 @@ fn observe_state(state: &GateState, now: Timestamp) -> serde_json::Value {
     })
 }
 
-fn decide(previous: &GateState, reading: Result<MemoryReading, String>, now: Timestamp, config: &AgentMemoryGateConfig) -> GateState {
+fn decide(previous: &GateState, reading: AgentResult<MemoryReading>, now: Timestamp, config: &AgentMemoryGateConfig) -> GateState {
     let ticks = reading.as_ref().ok().and_then(|reading| reading.cpu);
     let cpu = reading.as_ref().ok().and_then(|reading| cpu_use(reading, &previous.cpu_samples, now, CPU_WINDOW_SECS));
     let mut next = decide_hold(previous, reading, cpu, now, config);
@@ -433,14 +434,14 @@ fn next_samples(samples: &[CpuSample], ticks: Option<CpuTicks>, now: Timestamp) 
     kept
 }
 
-fn decide_hold(previous: &GateState, reading: Result<MemoryReading, String>, cpu: Option<CpuUse>, now: Timestamp, config: &AgentMemoryGateConfig) -> GateState {
+fn decide_hold(previous: &GateState, reading: AgentResult<MemoryReading>, cpu: Option<CpuUse>, now: Timestamp, config: &AgentMemoryGateConfig) -> GateState {
     // A hold ends when its memory settled or a reading failed.
     let ended = |previous: &GateState| {
         previous.held_since.map(|since| EndedHold { reason: previous.short_reason(), since, until: now }).or_else(|| previous.last_hold.clone())
     };
     let reading = match reading {
         Ok(reading) => reading,
-        Err(error) => return GateState { checked_at: Some(now), error: Some(error), last_hold: ended(previous), ..GateState::default() },
+        Err(error) => return GateState { checked_at: Some(now), error: Some(error.to_string()), last_hold: ended(previous), ..GateState::default() },
     };
     if let Some((reason, gate)) = short_of_memory(&reading, cpu, config) {
         return GateState {
@@ -671,7 +672,7 @@ pub fn machine(tasks_dir: &Path) -> (StatusGate, StatusGate) {
 
 fn machine_of(
     config: &AgentMemoryGateConfig,
-    reading: Result<MemoryReading, String>,
+    reading: AgentResult<MemoryReading>,
     saved: Option<&MemoryHold>,
     samples: &[CpuSample],
     now: Timestamp,
@@ -694,9 +695,9 @@ fn machine_of(
     let reading = match reading {
         Ok(reading) => reading,
         Err(error) => {
-            memory.error = Some(error.clone());
+            memory.error = Some(error.to_string());
             if load_on {
-                load.error = Some(error);
+                load.error = Some(error.to_string());
             }
             return (load, memory);
         }
@@ -734,7 +735,7 @@ fn machine_of(
 /// (swap in GB, free memory in percent, the 5-minute load average on cores,
 /// the 1-minute one, else the same, the CPU busy in percent; without `free`,
 /// `load` or `cpu` it is unknown).
-fn read_memory(config: &AgentMemoryGateConfig) -> Result<MemoryReading, String> {
+fn read_memory(config: &AgentMemoryGateConfig) -> AgentResult<MemoryReading> {
     if let Ok(fake) = std::env::var("LOTAR_MEMORY_READING") {
         return parse_fake(&fake);
     }
@@ -851,11 +852,11 @@ fn parse_loadavg(raw: &str) -> Option<(f64, f64)> {
 }
 
 #[cfg(target_os = "macos")]
-fn read_system() -> Result<MemoryReading, String> {
-    let sysctl = |names: &[&str]| -> Result<String, String> {
+fn read_system() -> AgentResult<MemoryReading> {
+    let sysctl = |names: &[&str]| -> AgentResult<String> {
         let output = std::process::Command::new("/usr/sbin/sysctl").arg("-n").args(names).output().map_err(|err| format!("sysctl did not run: {err}"))?;
         if !output.status.success() {
-            return Err(format!("sysctl failed: {}", String::from_utf8_lossy(&output.stderr).trim()));
+            return Err(format!("sysctl failed: {}", String::from_utf8_lossy(&output.stderr).trim()).into());
         }
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
     };
@@ -867,14 +868,14 @@ fn read_system() -> Result<MemoryReading, String> {
 }
 
 #[cfg(target_os = "linux")]
-fn read_system() -> Result<MemoryReading, String> {
+fn read_system() -> AgentResult<MemoryReading> {
     let meminfo = std::fs::read_to_string("/proc/meminfo").map_err(|err| format!("/proc/meminfo: {err}"))?;
     parse_meminfo(&meminfo)
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn read_system() -> Result<MemoryReading, String> {
-    Err("lotar reads no memory state on this system".to_string())
+fn read_system() -> AgentResult<MemoryReading> {
+    Err("lotar reads no memory state on this system".into())
 }
 
 /// `sysctl -n kern.memorystatus_vm_pressure_level vm.swapusage
@@ -882,7 +883,7 @@ fn read_system() -> Result<MemoryReading, String> {
 /// `total = 9216.00M  used = 7894.81M  free = 1321.19M  (encrypted)`, then
 /// free memory in percent; free memory missing or unreadable is unknown.
 #[cfg(any(target_os = "macos", test))]
-fn parse_sysctl(output: &str) -> Result<MemoryReading, String> {
+fn parse_sysctl(output: &str) -> AgentResult<MemoryReading> {
     let mut lines = output.lines().map(str::trim).filter(|line| !line.is_empty());
     let level = lines.next().ok_or("sysctl printed nothing")?;
     let pressure = match level.parse::<u32>().map_err(|_| format!("unknown memory pressure level '{level}'"))? {
@@ -891,9 +892,9 @@ fn parse_sysctl(output: &str) -> Result<MemoryReading, String> {
         _ => Pressure::Normal,
     };
     let swap = lines.next().ok_or("sysctl printed no vm.swapusage")?;
-    let size_after = |key: &str| -> Result<u64, String> {
+    let size_after = |key: &str| -> AgentResult<u64> {
         let rest = swap.split_once(key).map(|(_, rest)| rest.trim_start()).ok_or_else(|| format!("vm.swapusage has no '{key}': {swap}"))?;
-        parse_size(rest.split_whitespace().next().unwrap_or_default()).ok_or_else(|| format!("vm.swapusage: unreadable size after '{key}': {swap}"))
+        parse_size(rest.split_whitespace().next().unwrap_or_default()).ok_or_else(|| format!("vm.swapusage: unreadable size after '{key}': {swap}").into())
     };
     let free_percent = lines.next().and_then(|free| free.parse::<u8>().ok()).map(|free| free.min(100));
     Ok(MemoryReading {
@@ -924,15 +925,15 @@ fn parse_size(raw: &str) -> Option<u64> {
 }
 
 #[cfg(any(target_os = "linux", test))]
-fn parse_meminfo(meminfo: &str) -> Result<MemoryReading, String> {
-    let kib = |key: &str| -> Result<u64, String> {
+fn parse_meminfo(meminfo: &str) -> AgentResult<MemoryReading> {
+    let kib = |key: &str| -> AgentResult<u64> {
         meminfo
             .lines()
             .find_map(|line| line.strip_prefix(key))
             .and_then(|rest| rest.trim_start_matches(':').split_whitespace().next())
             .and_then(|value| value.parse::<u64>().ok())
             .map(|value| value * 1024)
-            .ok_or_else(|| format!("/proc/meminfo has no {key}"))
+            .ok_or_else(|| format!("/proc/meminfo has no {key}").into())
     };
     let (total, free) = (kib("SwapTotal")?, kib("SwapFree")?);
     let free_percent = match (kib("MemTotal"), kib("MemAvailable")) {
@@ -942,7 +943,7 @@ fn parse_meminfo(meminfo: &str) -> Result<MemoryReading, String> {
     Ok(MemoryReading { pressure: None, swap_used: total.saturating_sub(free), swap_total: total, free_percent, load: None, cpu: None, cpu_busy: None })
 }
 
-fn parse_fake(raw: &str) -> Result<MemoryReading, String> {
+fn parse_fake(raw: &str) -> AgentResult<MemoryReading> {
     let mut reading =
         MemoryReading { pressure: Some(Pressure::Normal), swap_used: 0, swap_total: 0, free_percent: None, load: None, cpu: None, cpu_busy: None };
     let mut one_minute = None;
@@ -980,7 +981,7 @@ fn parse_fake(raw: &str) -> Result<MemoryReading, String> {
                 one_minute =
                     Some(load.trim().parse::<f64>().ok().filter(|load| *load >= 0.0).ok_or_else(|| format!("LOTAR_MEMORY_READING: bad load1 '{load}'"))?);
             }
-            _ => return Err(format!("LOTAR_MEMORY_READING: unknown reading '{part}'")),
+            _ => return Err(format!("LOTAR_MEMORY_READING: unknown reading '{part}'").into()),
         }
     }
     if let (Some(load), Some(one_minute)) = (reading.load.as_mut(), one_minute) {
@@ -1001,7 +1002,7 @@ mod tests {
         Timestamp::from_second(1_800_000_000 + secs).unwrap()
     }
 
-    fn reading(fake: &str) -> Result<MemoryReading, String> {
+    fn reading(fake: &str) -> AgentResult<MemoryReading> {
         parse_fake(fake)
     }
 
@@ -1037,7 +1038,7 @@ mod tests {
 
     #[test]
     fn a_failed_or_switched_off_reading_shows_no_value() {
-        let (load, memory) = machine_of(&config(), Err("sysctl failed".to_string()), None, &[], at(0));
+        let (load, memory) = machine_of(&config(), Err("sysctl failed".into()), None, &[], at(0));
         assert_eq!((load.error.as_deref(), load.value), (Some("sysctl failed"), None));
         assert_eq!((memory.error.as_deref(), memory.value, memory.enabled), (Some("sysctl failed"), None, true));
 
@@ -1214,7 +1215,7 @@ mod tests {
         let stat = "cpu  100 10 50 800 40 5 5 0 0 0\ncpu0 50 5 25 400 20 2 3 0 0 0\n";
         assert_eq!(parse_proc_stat(stat), Some(CpuTicks { busy: 170, total: 1010 }));
         assert_eq!(parse_proc_stat("intr 1 2 3\n"), None);
-        assert_eq!(parse_fake("cpu=101").unwrap_err(), "LOTAR_MEMORY_READING: bad cpu '101'");
+        assert_eq!(parse_fake("cpu=101").unwrap_err().to_string(), "LOTAR_MEMORY_READING: bad cpu '101'");
     }
 
     #[test]
@@ -1508,7 +1509,7 @@ mod tests {
         assert!(holds[1].to_json()["until"].is_null());
 
         // Ended by two processes at once, the hold is listed once; a failed reading ends one too.
-        let failed = decide(&held_again, Err("sysctl failed".to_string()), at(400), &config());
+        let failed = decide(&held_again, Err("sysctl failed".into()), at(400), &config());
         record_if_ended(&held_again, &failed);
         record_if_ended(&held_again, &failed);
         std::fs::write(&path, serde_json::to_string(&failed).unwrap()).unwrap();

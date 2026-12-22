@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use crate::storage::task::parse_status_from_yaml;
 use crate::utils::time::Rfc3339;
 use jiff::Timestamp;
@@ -10,10 +11,10 @@ pub(crate) fn run_status(
     project: Option<&str>,
     resolver: &crate::workspace::TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     // Only --time-in-status is supported for now
     if !time_in_status {
-        return Err("stats status: please pass --time-in-status".to_string());
+        return Err("stats status: please pass --time-in-status".into());
     }
 
     // Resolve time window
@@ -113,7 +114,7 @@ pub(crate) fn run_time_in_status(
     project: Option<&str>,
     resolver: &crate::workspace::TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     // Resolve time window
     let (since_dt, until_dt) = crate::utils::time::parse_since_until(since, until)?;
 
@@ -222,7 +223,7 @@ fn status_durations(
     file_rel: &std::path::Path,
     since_dt: Timestamp,
     until_dt: Timestamp,
-) -> Result<Option<std::collections::BTreeMap<String, i64>>, String> {
+) -> LoTaRResult<Option<std::collections::BTreeMap<String, i64>>> {
     use crate::services::git_history::GitHistory;
 
     // A moved task's history includes its time under earlier IDs (DEV-183).

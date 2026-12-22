@@ -13543,6 +13543,61 @@
           "data"
         ]
       },
+      "ApiErrorDetails": {
+        "type": "object",
+        "description": "Which service error the answer names, present on failures a service reported. Read `reason`, not the message text; the other fields depend on it. Further reasons may be added.",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "validation",
+              "invalid_task_id",
+              "task_not_found",
+              "sprint_not_found",
+              "release_not_found",
+              "job_not_found",
+              "project_not_found",
+              "conflict",
+              "serialization",
+              "index",
+              "config",
+              "io",
+              "message",
+              "sprint_cleanup_failed"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The error's own text, on `validation`, `conflict`, `serialization`, `index`, `config`, `io` and `message`."
+          },
+          "id": {
+            "type": "string",
+            "description": "The task id, on `invalid_task_id` and `task_not_found`; the job id, on `job_not_found`."
+          },
+          "sprint": {
+            "type": "integer",
+            "description": "The sprint number, on `sprint_not_found` and `sprint_cleanup_failed`."
+          },
+          "release": {
+            "type": "integer",
+            "description": "The release number, on `release_not_found`."
+          },
+          "project": {
+            "type": "string",
+            "description": "The project prefix, on `project_not_found`."
+          },
+          "busy": {
+            "type": "boolean",
+            "description": "On `io`: true when another writer holds the storage lock, so the same request can succeed later."
+          },
+          "source": {
+            "$ref": "#/components/schemas/ApiErrorDetails"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "ApiError": {
         "type": "object",
         "properties": {
@@ -13555,7 +13610,9 @@
               "message": {
                 "type": "string"
               },
-              "details": {}
+              "details": {
+                "$ref": "#/components/schemas/ApiErrorDetails"
+              }
             },
             "required": [
               "code",

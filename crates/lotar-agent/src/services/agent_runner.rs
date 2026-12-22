@@ -3,6 +3,7 @@
 //! turns its output into one event stream. `command` runs a program of the profile's own.
 
 use crate::config::types::{AgentPermissionPolicy, AgentPermissions, AgentProfileDetail, AgentRunnerKind};
+use crate::errors::AgentResult;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_env;
 use crate::utils::time;
@@ -151,7 +152,7 @@ pub const KEPT_BASE_CHARS: usize = 64 - "YYYYmmddTHHMMSSZ".len() - 1;
 /// Keeps a session that a new one of the same name is about to replace (DEV-611): its record and event log move to
 /// `<name>.<last used>`, closed, so the next job's prompt can still point at that round. Returns the kept record and
 /// its event log.
-pub fn keep_session(name: &str) -> Result<(harnessmux::SessionRecord, std::path::PathBuf), String> {
+pub fn keep_session(name: &str) -> AgentResult<(harnessmux::SessionRecord, std::path::PathBuf)> {
     let registry = registry();
     let mut record = registry.load(name).map_err(|err| err.to_string())?;
     let stamp = time::parse_rfc3339(&record.last_used).unwrap_or_else(|_| Timestamp::now()).strftime("%Y%m%dT%H%M%SZ").to_string();
@@ -183,7 +184,7 @@ pub fn send_to_session(name: &str, message: &str) -> bool {
 static OWNED: LazyLock<Mutex<HashMap<String, harnessmux::Session>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// The ticket's session a `session: continue` job can take its next turn in, or why it can't (for the job log).
-pub fn continuable_session(name: &str, agent: &str, tasks_dir: &std::path::Path) -> Result<harnessmux::SessionRecord, String> {
+pub fn continuable_session(name: &str, agent: &str, tasks_dir: &std::path::Path) -> AgentResult<harnessmux::SessionRecord> {
     let record = registry().load(name).map_err(|_| format!("No earlier session {name}; this job starts a new one."))?;
     // The repository as harnessmux records it for a session: none outside git.
     let canonical = |path: &std::path::Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
@@ -194,16 +195,17 @@ pub fn continuable_session(name: &str, agent: &str, tasks_dir: &std::path::Path)
             "The session {name} belongs to {}, not {}; this job starts a new one.",
             show(record.project.as_deref()),
             show(expected.as_deref())
-        ));
+        )
+        .into());
     }
     if record.state == harnessmux::SessionState::Ended {
-        return Err(format!("The session {name} was closed; this job starts a new one."));
+        return Err(format!("The session {name} was closed; this job starts a new one.").into());
     }
     if record.agent != agent {
-        return Err(format!("The session {name} runs the {} agent, not {agent}; this job starts a new one.", record.agent));
+        return Err(format!("The session {name} runs the {} agent, not {agent}; this job starts a new one.", record.agent).into());
     }
     if !record.cwd.is_dir() {
-        return Err(format!("The working directory {} of the session {name} is gone; this job starts a new one.", record.cwd.display()));
+        return Err(format!("The working directory {} of the session {name} is gone; this job starts a new one.", record.cwd.display()).into());
     }
     Ok(record)
 }

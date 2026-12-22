@@ -19,6 +19,7 @@
 use super::{AgentJobService, MILESTONE, job_t3_cli, saved_job, t3_thread_waits};
 use crate::api_types::{AgentJobEvent, AgentJobT3Thread};
 use crate::config::types::AgentRunnerKind;
+use crate::errors::AgentResult;
 use lotar_agent::services::agent_job_service::backend::recorded_thread;
 use std::collections::HashMap;
 use std::path::Path;
@@ -46,10 +47,10 @@ static ANSWERS: LazyLock<Mutex<HashMap<String, (Instant, Answer)>>> = LazyLock::
 /// The T3 Code thread of the job `id` and its state now. `None` for a job
 /// neither this process nor a log knows; `Some(Err)` for a job of another
 /// runner.
-pub fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<Result<AgentJobT3Thread, String>> {
+pub fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<AgentResult<AgentJobT3Thread>> {
     let (job, events) = AgentJobService::job_with_events_in(tasks_dir, id)?;
     if job.runner != AgentRunnerKind::T3.as_str() {
-        return Some(Err(format!("The job {id} runs on {}, not in a T3 Code thread", job.runner)));
+        return Some(Err(format!("The job {id} runs on {}, not in a T3 Code thread", job.runner).into()));
     }
     let recorded = recorded_thread(&events);
     let thread = recorded.as_ref().map(|(thread, _)| thread.clone()).or_else(|| saved_job(tasks_dir, id)?.status?.agent_session);
@@ -87,22 +88,22 @@ impl From<AgentJobT3Thread> for Answer {
 
 /// Runs `t3 thread show` and reads its answer.
 fn ask(command: &mut Command, thread: &str, link: Option<String>) -> Answer {
-    asked(command, thread, link.clone()).unwrap_or_else(|reason| unavailable(Some(thread.to_string()), link, &reason).into())
+    asked(command, thread, link.clone()).unwrap_or_else(|reason| unavailable(Some(thread.to_string()), link, &reason.to_string()).into())
 }
 
 /// `t3 thread show`'s answer, or why there is none.
-fn asked(command: &mut Command, thread: &str, link: Option<String>) -> Result<Answer, String> {
+fn asked(command: &mut Command, thread: &str, link: Option<String>) -> AgentResult<Answer> {
     crate::storage::safety::check_no_storage_lock("t3 thread show");
     let output = match crate::utils::git::output_within(command, TIMEOUT) {
         Ok(output) => output,
         Err(err) if err.kind() == std::io::ErrorKind::TimedOut => {
-            return Err(format!("T3 Code didn't answer within {} seconds.", TIMEOUT.as_secs()));
+            return Err(format!("T3 Code didn't answer within {} seconds.", TIMEOUT.as_secs()).into());
         }
-        Err(err) => return Err(format!("Could not run T3 Code's CLI: {err}")),
+        Err(err) => return Err(format!("Could not run T3 Code's CLI: {err}").into()),
     };
     if !output.status.success() {
         let why = first_error_line(&String::from_utf8_lossy(&output.stderr)).unwrap_or_else(|| "it exited with an error".to_string());
-        return Err(format!("T3 Code can't show the thread (is the T3 Code server running, and does the thread still exist?): {why}"));
+        return Err(format!("T3 Code can't show the thread (is the T3 Code server running, and does the thread still exist?): {why}").into());
     }
     let shown = serde_json::from_slice::<serde_json::Value>(&output.stdout).ok().and_then(|mut shown| shown.get_mut("thread").map(serde_json::Value::take));
     let shown = shown.ok_or("T3 Code's answer has no thread in it.")?;

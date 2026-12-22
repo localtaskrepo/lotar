@@ -1,11 +1,12 @@
 //! `agent queue`, `agent plan`, `agent usage` and the queue worker.
 
 use super::*;
+use crate::errors::LoTaRResult;
 
 impl AgentHandler {
     /// `lotar agent plan` (DEV-1457): the budget planner's plan; `--start`
     /// also starts what it admits.
-    pub(super) fn plan(args: &AgentPlanArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub(super) fn plan(args: &AgentPlanArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         use crate::services::budget_planner;
         let overview = if args.start {
             budget_planner::start_now(&resolver.path, args.provider.as_deref())?
@@ -85,7 +86,7 @@ impl AgentHandler {
     }
 
     /// `lotar agent usage` (DEV-1293): the usage history summed like `GET /api/agent-usage`.
-    pub(super) fn usage(args: &AgentUsageArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub(super) fn usage(args: &AgentUsageArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         use crate::services::agent_usage_history::{UsageQuery, ticket_and_earlier_ids, usage_report};
         let mut query = UsageQuery::parse(Some(&args.by), args.split.as_deref(), project, args.since.as_deref(), args.until.as_deref())?;
         if let Some(ticket) = args.ticket.as_deref() {
@@ -143,12 +144,12 @@ impl AgentHandler {
         Ok(())
     }
 
-    pub(super) fn queue(args: AgentQueueArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub(super) fn queue(args: AgentQueueArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let tasks_dir = &resolver.path;
 
         match args.action {
             Some(AgentQueueAction::Flush) => {
-                let count = AgentQueueService::flush(tasks_dir).map_err(|e| e.to_string())?;
+                let count = AgentQueueService::flush(tasks_dir)?;
                 if matches!(renderer.format, OutputFormat::Json) {
                     renderer.emit_json(&serde_json::json!({ "flushed": count }));
                 } else if count > 0 {
@@ -159,7 +160,7 @@ impl AgentHandler {
                 Ok(())
             }
             Some(AgentQueueAction::Remove { ticket }) => {
-                let removed = AgentQueueService::remove(tasks_dir, &ticket).map_err(|e| e.to_string())?;
+                let removed = AgentQueueService::remove(tasks_dir, &ticket)?;
                 if matches!(renderer.format, OutputFormat::Json) {
                     renderer.emit_json(&serde_json::json!({
                         "ticket": ticket,
@@ -179,10 +180,10 @@ impl AgentHandler {
                     (_, _, true) => AgentQueueMove::Down,
                     _ => AgentQueueMove::Last,
                 };
-                let moved = AgentQueueService::move_entry(tasks_dir, &args.ticket, args.agent.as_deref(), to).map_err(|e| e.to_string())?;
+                let moved = AgentQueueService::move_entry(tasks_dir, &args.ticket, args.agent.as_deref(), to)?;
                 if matches!(renderer.format, OutputFormat::Json) {
                     // The same answer as `POST /api/agent-queue/move`.
-                    let overview = AgentQueueService::overview(tasks_dir).map_err(|e| e.to_string())?;
+                    let overview = AgentQueueService::overview(tasks_dir)?;
                     renderer.emit_json(&moved.to_api(&overview));
                 } else {
                     renderer.emit_success(format!(
@@ -197,7 +198,7 @@ impl AgentHandler {
                 Ok(())
             }
             Some(AgentQueueAction::Resume) => {
-                let outcome = AgentQueueService::resume(tasks_dir).map_err(|e| e.to_string())?;
+                let outcome = AgentQueueService::resume(tasks_dir)?;
                 let pending = outcome.pending;
                 let state = if outcome.started || AgentQueueService::is_worker_running(tasks_dir) {
                     WorkerState::Active
@@ -231,8 +232,8 @@ impl AgentHandler {
                 let single = provider.zip(until).map(|(provider, until)| HoldUpdate { provider, until, function, reason });
                 let (pairs, _) = holds.as_chunks::<2>();
                 let batch = pairs.iter().map(|[provider, until]| HoldUpdate::provider(provider, until));
-                AgentQueueService::set_holds(tasks_dir, single.into_iter().chain(batch).collect()).map_err(|e| e.to_string())?;
-                let overview = AgentQueueService::overview(tasks_dir).map_err(|e| e.to_string())?;
+                AgentQueueService::set_holds(tasks_dir, single.into_iter().chain(batch).collect())?;
+                let overview = AgentQueueService::overview(tasks_dir)?;
                 if matches!(renderer.format, OutputFormat::Json) {
                     renderer.emit_json(&overview.to_api());
                 } else {
@@ -265,7 +266,7 @@ impl AgentHandler {
             }
             None => {
                 // Default: list pending entries + worker status
-                let overview = AgentQueueService::overview(tasks_dir).map_err(|e| e.to_string())?;
+                let overview = AgentQueueService::overview(tasks_dir)?;
                 let (stats, state, reason, memory) = (&overview.stats, overview.state, &overview.reason, &overview.memory);
                 let load_paused = crate::services::load_supervisor::paused();
                 let queue = overview.to_api();
@@ -360,16 +361,16 @@ impl AgentHandler {
         }
     }
 
-    pub(super) fn worker(_args: AgentWorkerArgs, resolver: &TasksDirectoryResolver) -> Result<(), String> {
+    pub(super) fn worker(_args: AgentWorkerArgs, resolver: &TasksDirectoryResolver) -> LoTaRResult<()> {
         AgentJobService::set_orchestrator_mode(crate::services::agent_job_service::AgentOrchestratorMode::Worker);
         let tasks_dir = resolver.path.as_path();
-        if AgentQueueService::run_worker_process(tasks_dir).map_err(|e| e.to_string())? {
+        if AgentQueueService::run_worker_process(tasks_dir)? {
             return Ok(());
         }
         // A served folder's queue runs in its `lotar serve` instance's worker (DEV-1145).
         let folders = crate::services::instance::worker_folders(tasks_dir);
         if folders.len() > 1 {
-            return Err(format!("The queue worker of the lotar serve instance of {} runs this folder's queue already", folders[0].display()));
+            return Err(format!("The queue worker of the lotar serve instance of {} runs this folder's queue already", folders[0].display()).into());
         }
         Ok(())
     }

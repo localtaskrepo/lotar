@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use jiff::Timestamp;
 use serde::Serialize;
 use std::path::Path;
@@ -25,11 +26,11 @@ const COLUMN_GAP_COUNT: usize = 4; // spaces between the five table columns
 const MIN_TABLE_TOTAL_WIDTH: usize =
     MIN_ID_COL_WIDTH + MIN_STATUS_COL_WIDTH + MIN_LABEL_COL_WIDTH + MIN_WINDOW_COL_WIDTH + MIN_GOAL_COL_WIDTH + COLUMN_GAP_COUNT;
 
-pub(crate) fn handle_list(list_args: &SprintListArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_list(list_args: &SprintListArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     if let Some(limit) = list_args.limit
         && limit == 0
     {
-        return Err("--limit must be greater than zero".to_string());
+        return Err("--limit must be greater than zero".into());
     }
 
     let mut storage_opt = Storage::try_open(tasks_root);
@@ -37,8 +38,8 @@ pub(crate) fn handle_list(list_args: &SprintListArgs, tasks_root: &Path, rendere
     let mut check = sprint_integrity::IntegrityCheck::unchanged(MissingSprintReport::default());
 
     if let Some(storage) = storage_opt.as_mut() {
-        records = SprintService::list(storage).map_err(|err| err.to_string())?;
-        check = sprint_integrity::check_missing_sprints(storage, &mut records, list_args.cleanup_missing, None).map_err(|err| err.to_string())?;
+        records = SprintService::list(storage)?;
+        check = sprint_integrity::check_missing_sprints(storage, &mut records, list_args.cleanup_missing, None)?;
         if let Some(outcome) = check.cleanup.as_ref() {
             emit_cleanup_summary(renderer, outcome, "listing sprints");
         }

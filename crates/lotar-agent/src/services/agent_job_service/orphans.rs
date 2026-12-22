@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::config::AgentConfigExt;
+use crate::errors::AgentResult;
 use crate::services::agent_runner::Open;
 
 /// The branch of a ticket, other than `except`, whose work missing from the
@@ -70,7 +71,7 @@ pub(super) fn holds_logged_work(repo_root: &std::path::Path, branch: &str, ticke
 /// one that builds on superseded commits gets them named
 /// (`superseded_under`, DEV-1437). `Ok(Some(note))` when it moved or for the
 /// job log; `Err` when git refused to move it to a holder.
-pub(super) fn follow_ticket_work(tasks_dir: &std::path::Path, ticket_id: &str, config: &ResolvedConfig) -> Result<Option<String>, String> {
+pub(super) fn follow_ticket_work(tasks_dir: &std::path::Path, ticket_id: &str, config: &ResolvedConfig) -> AgentResult<Option<String>> {
     if !config.agent().agent_worktree.enabled {
         return Ok(None);
     }
@@ -227,11 +228,11 @@ pub(super) fn move_ticket_branch(
     thread_branch: &str,
     started_from: Option<&str>,
     ending: Option<&str>,
-) -> Result<BranchMove, String> {
-    let git_output = |args: &[&str]| -> Result<String, String> {
+) -> AgentResult<BranchMove> {
+    let git_output = |args: &[&str]| -> AgentResult<String> {
         let output = git_command(repo_root).args(args).output().map_err(|err| format!("git {}: {err}", args.join(" ")))?;
         if !output.status.success() {
-            return Err(format!("git {} failed: {}", args.join(" "), String::from_utf8_lossy(&output.stderr).trim()));
+            return Err(format!("git {} failed: {}", args.join(" "), String::from_utf8_lossy(&output.stderr).trim()).into());
         }
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
     };
@@ -247,15 +248,15 @@ pub(super) fn move_ticket_branch(
         if lacks && !branch_landed(repo_root, ticket_branch).unwrap_or(false) {
             kept = branch_keeping(tasks_dir, repo_root, &ticket_tip, ticket_id, ticket_branch);
             if kept.is_none() {
-                return Err(format!("it has commits that {thread_branch} lacks"));
+                return Err(format!("it has commits that {thread_branch} lacks").into());
             }
         }
-        let worktrees = linked_worktrees(repo_root).map_err(|err| err.to_string())?;
+        let worktrees = linked_worktrees(repo_root)?;
         if let Some((path, _)) = worktrees.iter().find(|(path, on)| on.as_deref() == Some(ticket_branch) && finished_job_worktree(tasks_dir, path, ending)) {
-            let in_worktree = |args: &[&str]| -> Result<String, String> {
+            let in_worktree = |args: &[&str]| -> AgentResult<String> {
                 let output = git_command(path).args(args).output().map_err(|err| format!("git {} in {}: {err}", args.join(" "), path.display()))?;
                 if !output.status.success() {
-                    return Err(format!("git {} in {} failed: {}", args.join(" "), path.display(), String::from_utf8_lossy(&output.stderr).trim()));
+                    return Err(format!("git {} in {} failed: {}", args.join(" "), path.display(), String::from_utf8_lossy(&output.stderr).trim()).into());
                 }
                 Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
             };
@@ -653,7 +654,7 @@ pub fn resume_session_to_end(
         let table = crate::services::agent_runner::job_agent_table(agent, profile)?;
         #[cfg(feature = "machine")]
         let table = match on_host.as_ref().filter(|_| headless) {
-            Some(hosted) => host_agent_table(hosted, table, agent, profile).map_err(LoTaRError::ValidationError)?,
+            Some(hosted) => host_agent_table(hosted, table, agent, profile).map_err(|error| LoTaRError::ValidationError(error.to_string()))?,
             None => table,
         };
         // The turn it finishes keeps the environment the job gave it.
@@ -817,14 +818,14 @@ pub(super) const THREAD_STOP_FOR: Duration = if cfg!(test) { Duration::from_secs
 /// Stop the job's T3 Code thread on its host, with a note, trying again
 /// for [`THREAD_STOP_FOR`]; why not. The job keeps its slot there meanwhile.
 #[cfg(feature = "machine")]
-pub(super) fn stop_host_thread(job_id: &str, tasks_dir: &std::path::Path, session: &str, hosted: &hosted::Hosted) -> Result<(), String> {
+pub(super) fn stop_host_thread(job_id: &str, tasks_dir: &std::path::Path, session: &str, hosted: &hosted::Hosted) -> AgentResult<()> {
     let thread = host_thread(session, &hosted.ssh).ok_or_else(|| format!("Its thread on {} isn't known, so it may still run there", hosted.name))?;
     let started = std::time::Instant::now();
     loop {
         match host_thread_backend().stop_host_thread(&thread, "lotar's job runs again") {
             Ok(_) => break,
             Err(err) if started.elapsed() >= THREAD_STOP_FOR || wait_cancelled(job_id, tasks_dir) => {
-                return Err(format!("Its thread {thread} on {} didn't stop, so it may still run there: {err}", hosted.name));
+                return Err(format!("Its thread {thread} on {} didn't stop, so it may still run there: {err}", hosted.name).into());
             }
             Err(_) => std::thread::sleep(HOST_WAIT_STEP * 12),
         }

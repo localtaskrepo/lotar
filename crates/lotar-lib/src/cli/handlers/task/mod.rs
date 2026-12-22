@@ -8,6 +8,7 @@ use crate::cli::handlers::{
     assignee::{AssigneeArgs, AssigneeHandler},
     duedate::{DueDateArgs, DueDateHandler},
 };
+use crate::errors::LoTaRResult;
 use crate::workspace::TasksDirectoryResolver;
 
 mod archive;
@@ -39,7 +40,7 @@ pub struct TaskHandler;
 
 impl CommandHandler for TaskHandler {
     type Args = Option<TaskAction>;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &crate::output::OutputRenderer) -> Self::Result {
         let Some(action) = args else {

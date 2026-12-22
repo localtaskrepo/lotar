@@ -1,5 +1,4 @@
 use crate::api_types::SprintIntegrityDiagnostics;
-use crate::errors::LoTaRError;
 use crate::output::OutputRenderer;
 use crate::services::sprint_integrity::{MissingSprintReport, SprintCleanupOutcome, SprintMissingReference};
 use serde::Serialize;
@@ -93,18 +92,6 @@ pub(crate) fn build_assignment_integrity(
     }
 
     Some(SprintAssignmentIntegrityPayload { missing_sprints, tasks_with_missing: (tasks_with_missing > 0).then_some(tasks_with_missing), auto_cleanup })
-}
-
-/// The instance answers a missing sprint as a 404 that reads as a missing
-/// task: name the sprint again, as the service here does (DEV-1171).
-pub(crate) fn sprint_error(error: LoTaRError) -> LoTaRError {
-    match error {
-        LoTaRError::TaskNotFound(message) => match message.strip_prefix("Sprint not found: ").and_then(|id| id.parse().ok()) {
-            Some(id) => LoTaRError::SprintNotFound(id),
-            None => LoTaRError::TaskNotFound(message),
-        },
-        other => other,
-    }
 }
 
 /// The integrity diagnostics the instance answers, as the missing-sprint

@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::config::AgentConfigExt;
+use crate::errors::AgentResult;
 
 /// The end of a session run on a host: cut off by its hours (DEV-998), the
 /// job waits for them and resumes its session there to its end (`None`);
@@ -139,7 +140,7 @@ pub(super) fn host_agent_table(
     table: harnessmux::AgentTable,
     agent: &str,
     profile: &AgentProfileDetail,
-) -> Result<harnessmux::AgentTable, String> {
+) -> AgentResult<harnessmux::AgentTable> {
     let env = crate::services::agent_runner::expand_env_map(&profile.env).into_iter().collect();
     hosted.agent_table(table, agent, &env)
 }
@@ -580,14 +581,14 @@ pub(crate) fn place_on_host(
     agent: Option<&str>,
     taken: &HashMap<String, usize>,
     may_wake: bool,
-) -> Option<Result<crate::services::agent_hosts::Placement, String>> {
+) -> Option<AgentResult<crate::services::agent_hosts::Placement>> {
     crate::services::agent_hosts::place(tasks_dir, ticket_id, agent, taken, || saved_job_summaries(tasks_dir), host_check, may_wake)
 }
 
 /// What a host needs to take a job of the profile: this machine's T3 Code for a
 /// `t3` thread (DEV-901), the programs of a `claude`/`codex` agent run there
 /// over ssh (DEV-911). Else what is missing for it (DEV-931).
-pub(super) fn host_check(profile: &AgentProfileDetail) -> Result<crate::services::agent_hosts::Check, String> {
+pub(super) fn host_check(profile: &AgentProfileDetail) -> AgentResult<crate::services::agent_hosts::Check> {
     let kind: AgentRunnerKind = profile.runner.parse().map_err(|_| format!("lotar has no runner {}", profile.runner))?;
     if let Some(check) = runner_backend(kind).host_check() {
         return check;

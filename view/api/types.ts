@@ -1487,8 +1487,19 @@ export type ConfigShowResponse = Record<string, unknown>
 export interface ApiEnvelope<T> {
     data: T
     meta?: unknown
-    error?: { code: string; message: string }
+    error?: { code: string; message: string; details?: ApiErrorDetails }
 }
+
+/** `error.details`: which service error the answer names. Read `reason`, not the message text. */
+export type ApiErrorDetails =
+    | { reason: 'validation' | 'conflict' | 'serialization' | 'index' | 'config' | 'message'; message: string }
+    | { reason: 'invalid_task_id' | 'task_not_found' | 'job_not_found'; id: string }
+    | { reason: 'sprint_not_found'; sprint: number }
+    | { reason: 'release_not_found'; release: number }
+    | { reason: 'project_not_found'; project: string }
+    /** `busy`: another writer holds the storage lock; the same request can succeed later. */
+    | { reason: 'io'; message: string; busy?: boolean }
+    | { reason: 'sprint_cleanup_failed'; sprint: number; source: ApiErrorDetails }
 
 export type ConfigSource = 'project' | 'global' | 'built_in'
 

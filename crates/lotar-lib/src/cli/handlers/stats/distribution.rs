@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 #[expect(clippy::needless_pass_by_value, reason = "parsed CLI arguments are moved in from the command")]
 pub(crate) fn run(
     field: crate::cli::args::stats::StatsDistributionField,
@@ -7,7 +8,7 @@ pub(crate) fn run(
     project: Option<&str>,
     resolver: &crate::workspace::TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let scope_project = super::common::scope_project(global, project, resolver);
     let tasks = super::common::list_tasks(scope_project.as_deref(), resolver, filter)?;
 

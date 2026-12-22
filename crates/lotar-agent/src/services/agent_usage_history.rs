@@ -16,6 +16,7 @@
 
 use crate::api_types::{AgentUsageReport, AgentUsageRow, AgentUsageTotals};
 use crate::config::AgentConfigExt;
+use crate::errors::AgentResult;
 use crate::services::agent_log_service::{JobLogLine, is_job_log};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -312,7 +313,7 @@ impl UsageDimension {
     pub const NAMES: [&'static str; 12] =
         ["day", "week", "project", "ticket", "profile", "kind", "runner", "provider", "model", "outcome", "sprint", "release"];
 
-    pub fn parse(value: &str) -> Result<Self, String> {
+    pub fn parse(value: &str) -> AgentResult<Self> {
         Ok(match value.trim().to_ascii_lowercase().as_str() {
             "day" => Self::Day,
             "week" => Self::Week,
@@ -326,7 +327,7 @@ impl UsageDimension {
             "outcome" | "status" => Self::Outcome,
             "sprint" => Self::Sprint,
             "release" => Self::Release,
-            other => return Err(format!("Unknown grouping '{other}': use one of {}", Self::NAMES.join(", "))),
+            other => return Err(format!("Unknown grouping '{other}': use one of {}", Self::NAMES.join(", ")).into()),
         })
     }
 
@@ -495,7 +496,7 @@ impl UsageQuery {
 
     /// A query from text, as the REST endpoint and `lotar agent usage` take it: `since` and `until` are RFC 3339
     /// times or days (`2026-12-09`, UTC), `until` a day counting in full.
-    pub fn parse(group: Option<&str>, split: Option<&str>, project: Option<&str>, since: Option<&str>, until: Option<&str>) -> Result<Self, String> {
+    pub fn parse(group: Option<&str>, split: Option<&str>, project: Option<&str>, since: Option<&str>, until: Option<&str>) -> AgentResult<Self> {
         let mut query = UsageQuery::new(group.map(UsageDimension::parse).transpose()?.unwrap_or(UsageDimension::Day));
         query.split = split.filter(|split| !split.trim().is_empty()).map(UsageDimension::parse).transpose()?;
         query.project = project.map(str::trim).filter(|project| !project.is_empty()).map(str::to_string);
@@ -524,14 +525,14 @@ impl UsageQuery {
 }
 
 /// A time from an RFC 3339 timestamp or a UTC day; `end` turns a day into the next day's start.
-pub fn time_bound(value: &str, end: bool) -> Result<jiff::Timestamp, String> {
+pub fn time_bound(value: &str, end: bool) -> AgentResult<jiff::Timestamp> {
     let value = value.trim();
     if let Ok(at) = value.parse::<jiff::Timestamp>() {
         return Ok(at);
     }
     let day: jiff::civil::Date = value.parse().map_err(|_| format!("'{value}' is no time: use a day such as 2026-12-09 or an RFC 3339 time"))?;
     let day = if end { day.tomorrow().map_err(|err| err.to_string())? } else { day };
-    jiff::tz::Offset::UTC.to_timestamp(day.to_datetime(jiff::civil::Time::midnight())).map_err(|err| err.to_string())
+    jiff::tz::Offset::UTC.to_timestamp(day.to_datetime(jiff::civil::Time::midnight())).map_err(|err| err.to_string().into())
 }
 
 #[derive(Default)]
@@ -920,7 +921,7 @@ mod tests {
         let kinds = report(&records, &one_ticket, same_id, &Memberships::default());
         assert_eq!(kinds.rows.iter().map(|row| (row.key.as_str(), row.totals.list_price_cost_usd)).collect::<Vec<_>>(), [("fix", 1.0), ("review", 0.5)]);
 
-        assert!(UsageDimension::parse("colour").is_err_and(|err| err.contains("day, week")));
+        assert!(UsageDimension::parse("colour").is_err_and(|err| err.to_string().contains("day, week")));
 
         let parsed = UsageQuery::parse(Some("model"), Some("outcome"), Some("DEV"), Some("2026-12-08"), Some("2026-12-08")).unwrap();
         assert_eq!((parsed.group, parsed.split, parsed.project.as_deref()), (UsageDimension::Model, Some(UsageDimension::Outcome), Some("DEV")));

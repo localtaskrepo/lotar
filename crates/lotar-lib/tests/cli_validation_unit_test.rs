@@ -102,7 +102,7 @@ fn validate_assignee_enforces_members_when_strict() {
     let validator = CliValidator::new(&conf);
 
     assert!(validator.validate_assignee("allowed@example.com").is_ok());
-    let err = validator.validate_assignee("someone@example.com").unwrap_err();
+    let err = validator.validate_assignee("someone@example.com").unwrap_err().to_string();
     assert!(err.contains("not in configured members"));
 }
 
@@ -143,7 +143,7 @@ fn validate_reporter_enforces_members_when_strict() {
     let validator = CliValidator::new(&conf);
 
     assert!(validator.validate_reporter("allowed@example.com").is_ok());
-    let err = validator.validate_reporter("someone@example.com").unwrap_err();
+    let err = validator.validate_reporter("someone@example.com").unwrap_err().to_string();
     assert!(err.contains("not in configured members"));
 }
 
@@ -212,7 +212,7 @@ fn ensure_task_membership_rejects_unlisted_member() {
     let mut task = Task::new(PathBuf::from("."), "demo".to_string(), Priority::from("Medium"));
     task.reporter = Some("bob@example.com".to_string());
 
-    let err = validator.ensure_task_membership(&task).unwrap_err();
+    let err = validator.ensure_task_membership(&task).unwrap_err().to_string();
     assert!(err.contains("Reporter 'bob@example.com'"));
 }
 
@@ -224,7 +224,7 @@ fn ensure_task_membership_requires_configured_members() {
     let validator = CliValidator::new(&conf);
     let task = Task::new(PathBuf::from("."), "demo".to_string(), Priority::from("Medium"));
 
-    let err = validator.ensure_task_membership(&task).unwrap_err();
+    let err = validator.ensure_task_membership(&task).unwrap_err().to_string();
     assert!(err.contains("Strict members are enabled"));
 }
 

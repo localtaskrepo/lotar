@@ -1,4 +1,5 @@
 use crate::cli::args::{AutomationAction, AutomationRunArgs, AutomationSimulateArgs};
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::automation_service::{AutomationEvent, AutomationService};
 use crate::workspace::TasksDirectoryResolver;
@@ -6,7 +7,7 @@ use crate::workspace::TasksDirectoryResolver;
 pub struct AutomationHandler;
 
 impl AutomationHandler {
-    pub fn execute(action: AutomationAction, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub fn execute(action: AutomationAction, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         match action {
             AutomationAction::Simulate(args) => Self::simulate(&args, resolver, renderer),
             AutomationAction::Run(args) => Self::run(&args, project, resolver, renderer),
@@ -15,7 +16,7 @@ impl AutomationHandler {
 
     /// `lotar automation run` (DEV-241): the way to run automations on a
     /// schedule is to call this from cron or CI.
-    fn run(args: &AutomationRunArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    fn run(args: &AutomationRunArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
         // The global -p scopes the run to one project (DEV-283), as it does
         // for `task archive --select`.
@@ -26,8 +27,7 @@ impl AutomationHandler {
                 None => format!("project={prefix}"),
             }
         });
-        let report =
-            AutomationService::run_manual(&mut storage, &args.rules, scoped.as_deref().or(args.select.as_deref()), args.dry_run).map_err(|e| e.to_string())?;
+        let report = AutomationService::run_manual(&mut storage, &args.rules, scoped.as_deref().or(args.select.as_deref()), args.dry_run)?;
         let failed = report.entries.iter().filter(|e| e.error.is_some()).count();
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&serde_json::json!({
@@ -57,15 +57,15 @@ impl AutomationHandler {
             }
         }
         if failed > 0 {
-            return Err(format!("{failed} automation action(s) failed"));
+            return Err(format!("{failed} automation action(s) failed").into());
         }
         Ok(())
     }
 
-    fn simulate(args: &AutomationSimulateArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    fn simulate(args: &AutomationSimulateArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let event: AutomationEvent = args.event.parse()?;
 
-        let result = AutomationService::simulate(resolver.path.as_path(), &args.ticket, event).map_err(|e| e.to_string())?;
+        let result = AutomationService::simulate(resolver.path.as_path(), &args.ticket, event)?;
         let project = crate::storage::TaskId::parse(&args.ticket).ok().map(|parsed| parsed.project);
         let shared_note = AutomationService::shared_rules_note(resolver.path.as_path(), project.as_deref()).ok().flatten();
 

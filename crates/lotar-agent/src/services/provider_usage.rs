@@ -12,6 +12,7 @@
 //! and from T3 Code's provider logs, where each Claude turn's
 //! `rate_limit_event` carries its windows' used share (DEV-1524).
 
+use crate::errors::AgentResult;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -128,7 +129,7 @@ pub fn file_path() -> PathBuf {
 
 /// The saved readings by provider, account and window, after the session
 /// readers of `registry`'s providers ran; none when there is no file yet.
-pub fn readings(registry: &ProviderRegistry) -> Result<Vec<UsageReading>, String> {
+pub fn readings(registry: &ProviderRegistry) -> AgentResult<Vec<UsageReading>> {
     refresh_sessions(registry);
     readings_in(&file_path())
 }
@@ -369,18 +370,18 @@ fn codex_window(window: &serde_json::Value, read_at: Timestamp, provider: &str) 
     })
 }
 
-fn readings_in(path: &std::path::Path) -> Result<Vec<UsageReading>, String> {
+fn readings_in(path: &std::path::Path) -> AgentResult<Vec<UsageReading>> {
     let mut readings = load(path)?.readings;
     readings.sort_by_key(UsageReading::key);
     Ok(readings)
 }
 
-fn load(path: &std::path::Path) -> Result<UsageFile, String> {
+fn load(path: &std::path::Path) -> AgentResult<UsageFile> {
     match std::fs::read_to_string(path) {
         Ok(content) if content.trim().is_empty() => Ok(UsageFile::default()),
-        Ok(content) => serde_json::from_str(&content).map_err(|err| format!("{} is not a usage file: {err}", path.display())),
+        Ok(content) => serde_json::from_str(&content).map_err(|err| format!("{} is not a usage file: {err}", path.display()).into()),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(UsageFile::default()),
-        Err(err) => Err(format!("Cannot read {}: {err}", path.display())),
+        Err(err) => Err(format!("Cannot read {}: {err}", path.display()).into()),
     }
 }
 
@@ -419,7 +420,7 @@ pub fn record(reading: UsageReading) {
 }
 
 /// Whether the reading is new to the history.
-fn save(path: &std::path::Path, reading: &UsageReading) -> Result<bool, String> {
+fn save(path: &std::path::Path, reading: &UsageReading) -> AgentResult<bool> {
     let dir = path.parent().map(std::path::Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
     std::fs::create_dir_all(&dir).map_err(|err| format!("Cannot create {}: {err}", dir.display()))?;
     let _lock = crate::storage::safety::acquire_storage_lock_within(&dir, "usage", Duration::from_secs(5)).map_err(|err| err.to_string())?;
@@ -475,26 +476,26 @@ pub fn history_path() -> PathBuf {
     crate::services::state_dir::machine().join(HISTORY_FILE)
 }
 
-fn append_history(path: &std::path::Path, reading: &UsageReading) -> Result<(), String> {
+fn append_history(path: &std::path::Path, reading: &UsageReading) -> AgentResult<()> {
     use std::io::Write;
     let line = serde_json::to_string(reading).map_err(|err| err.to_string())?;
     let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path).map_err(|err| format!("Cannot open {}: {err}", path.display()))?;
-    writeln!(file, "{line}").map_err(|err| format!("Cannot write {}: {err}", path.display()))
+    writeln!(file, "{line}").map_err(|err| format!("Cannot write {}: {err}", path.display()).into())
 }
 
 /// The stored readings, oldest first: only `provider`'s when given, only
 /// those read at or after `since`. No file yet is no readings; a line that
 /// isn't a reading (a write cut short) is skipped.
-pub fn history(registry: &ProviderRegistry, provider: Option<&str>, since: Option<Timestamp>) -> Result<Vec<UsageReading>, String> {
+pub fn history(registry: &ProviderRegistry, provider: Option<&str>, since: Option<Timestamp>) -> AgentResult<Vec<UsageReading>> {
     refresh_sessions(registry);
     history_in(&history_path(), provider, since)
 }
 
-fn history_in(path: &std::path::Path, provider: Option<&str>, since: Option<Timestamp>) -> Result<Vec<UsageReading>, String> {
+fn history_in(path: &std::path::Path, provider: Option<&str>, since: Option<Timestamp>) -> AgentResult<Vec<UsageReading>> {
     let content = match std::fs::read_to_string(path) {
         Ok(content) => content,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(err) => return Err(format!("Cannot read {}: {err}", path.display())),
+        Err(err) => return Err(format!("Cannot read {}: {err}", path.display()).into()),
     };
     Ok(content
         .lines()
@@ -550,10 +551,10 @@ struct AgyUsageBucket {
 /// Parses `agy usage --json` stdout into [`UsageReading`] entries. Gemini buckets are recorded under
 /// the source's provider (`antigravity`) and third-party (`3p-*`, Claude/GPT) buckets under `third_party`
 /// (`antigravity-3p`) so they never hold each other.
-pub fn parse_antigravity_usage(raw: &str, source: &Source, third_party: &str, job_id: Option<&str>, now: Timestamp) -> Result<Vec<UsageReading>, String> {
+pub fn parse_antigravity_usage(raw: &str, source: &Source, third_party: &str, job_id: Option<&str>, now: Timestamp) -> AgentResult<Vec<UsageReading>> {
     let envelope: AgyUsageEnvelope = serde_json::from_str(raw.trim()).map_err(|err| format!("invalid agy usage JSON: {err}"))?;
     if !envelope.status.is_empty() && !envelope.status.eq_ignore_ascii_case("SUCCESS") {
-        return Err(format!("agy usage returned status {}", envelope.status));
+        return Err(format!("agy usage returned status {}", envelope.status).into());
     }
     let groups = envelope.command.and_then(|cmd| cmd.data).map(|data| data.groups).unwrap_or_default();
     let mut readings = Vec::new();
@@ -636,7 +637,7 @@ pub fn probe_antigravity_usage(
     third_party: &str,
     job_id: Option<&str>,
     now: Timestamp,
-) -> Result<Vec<UsageReading>, String> {
+) -> AgentResult<Vec<UsageReading>> {
     let mut child = std::process::Command::new(program)
         .args(["usage", "--json"])
         .stdin(std::process::Stdio::null())
@@ -674,16 +675,16 @@ pub fn probe_antigravity_usage(
             Ok(None) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!("{} usage --json timed out after {}s", program.display(), AGY_USAGE_TIMEOUT.as_secs()));
+                return Err(format!("{} usage --json timed out after {}s", program.display(), AGY_USAGE_TIMEOUT.as_secs()).into());
             }
-            Err(err) => return Err(format!("waiting for {} usage --json: {err}", program.display())),
+            Err(err) => return Err(format!("waiting for {} usage --json: {err}", program.display()).into()),
         }
     };
     let stdout = String::from_utf8_lossy(&out_handle.join().unwrap_or_default()).into_owned();
     let stderr = String::from_utf8_lossy(&err_handle.join().unwrap_or_default()).into_owned();
     if !status.success() {
         let detail = if stderr.trim().is_empty() { stdout.trim() } else { stderr.trim() };
-        return Err(format!("{} usage --json exited with {status}: {detail}", program.display()));
+        return Err(format!("{} usage --json exited with {status}: {detail}", program.display()).into());
     }
     parse_antigravity_usage(&stdout, source, third_party, job_id, now)
 }
@@ -717,7 +718,7 @@ pub fn record_agy_usage(registry: &ProviderRegistry, source: &Source, profile: &
 /// Refreshes the readings of each provider whose usage reader is `agy`
 /// (Antigravity) on demand (for `lotar usage --refresh`). Returns `Ok(0)`
 /// when `agy` is not installed.
-pub fn refresh_agy_usage(registry: &ProviderRegistry) -> Result<usize, String> {
+pub fn refresh_agy_usage(registry: &ProviderRegistry) -> AgentResult<usize> {
     let Some(program) = find_agy_program(None) else {
         return Ok(0);
     };
@@ -968,7 +969,7 @@ mod tests {
         let statuses: Vec<_> = saved.iter().map(|r| (r.window.clone().unwrap_or_default(), r.status.clone())).collect();
         assert_eq!(statuses, [("five_hour".to_string(), "rejected".to_string()), ("seven_day".to_string(), "allowed_warning".to_string())]);
         std::fs::write(&path, "not json").unwrap();
-        assert!(readings_in(&path).is_err_and(|err| err.contains("usage.json")));
+        assert!(readings_in(&path).is_err_and(|err| err.to_string().contains("usage.json")));
     }
 
     #[test]

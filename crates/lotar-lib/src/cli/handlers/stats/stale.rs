@@ -1,6 +1,7 @@
 /// Tasks not changed for at least `threshold` (DEV-3): the shared task query
 /// with `-recent:<threshold>`, measured from each task's `modified` time
 /// (not git history), oldest change first.
+use crate::errors::LoTaRResult;
 use crate::utils::time;
 use jiff::Timestamp;
 pub(crate) fn run(
@@ -11,7 +12,7 @@ pub(crate) fn run(
     project: Option<&str>,
     resolver: &crate::workspace::TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let scope_project = super::common::scope_project(global, project, resolver);
     let mut header = super::common::header("stats.stale", global, scope_project.as_deref());
     header.insert("threshold".into(), serde_json::json!(threshold));

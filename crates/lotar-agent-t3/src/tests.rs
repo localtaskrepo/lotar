@@ -133,7 +133,7 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
     unsafe { std::env::set_var("LOTAR_SSH", root.join("ssh")) };
     host::route_thread("thread-asked", &crate::services::agent_hosts::Ssh::new("dyson"));
 
-    let refused = T3.stop_host_thread("thread-asked", "a new job of the ticket").expect_err("no T3 Code there");
+    let refused = T3.stop_host_thread("thread-asked", "a new job of the ticket").expect_err("no T3 Code there").to_string();
     assert!(refused.starts_with("T3 Code's server on dyson isn't running"), "{refused}");
 
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -160,7 +160,7 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
         let _ = socket.read();
         request
     });
-    assert_eq!(T3.stop_host_thread("thread-asked", "a new job of the ticket"), Ok(()));
+    assert!(T3.stop_host_thread("thread-asked", "a new job of the ticket").is_ok());
     let request = server.join().expect("the stop reached T3 Code on the host");
     assert_eq!((request["payload"]["type"].as_str(), request["payload"]["threadId"].as_str()), (Some("thread.stop"), Some("thread-asked")));
 }

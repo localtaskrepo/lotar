@@ -19,6 +19,7 @@
 
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentDiskGateConfig, ResolvedConfig};
+use crate::errors::AgentResult;
 use crate::services::agent_job_service as jobs;
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -195,9 +196,9 @@ impl Gate {
 
     /// The fullest volume's reading; a volume that can't be read is skipped,
     /// and only none read is an error.
-    fn free(&self) -> Result<Free, String> {
+    fn free(&self) -> AgentResult<Free> {
         let mut readings = self.volumes.iter().map(|volume| read_free(&volume.path).map(|free| free.on(volume)));
-        let first = readings.next().unwrap_or_else(|| Err("no folder to read".to_string()));
+        let first = readings.next().unwrap_or_else(|| Err("no folder to read".into()));
         readings.fold(first, |least, next| match (least, next) {
             (Ok(least), Ok(next)) => Ok(if next.bytes < least.bytes { next } else { least }),
             (Err(_), next) => next,
@@ -300,7 +301,7 @@ pub fn machine(tasks_dir: &Path) -> crate::api_types::StatusGate {
     machine_of(status(tasks_dir), gate.free(), Timestamp::now(), &gate.config)
 }
 
-fn machine_of(saved: Option<DiskHold>, free: Result<Free, String>, now: Timestamp, config: &AgentDiskGateConfig) -> crate::api_types::StatusGate {
+fn machine_of(saved: Option<DiskHold>, free: AgentResult<Free>, now: Timestamp, config: &AgentDiskGateConfig) -> crate::api_types::StatusGate {
     let hold = saved.or_else(|| hold_of(&decide(&GateState::default(), free.as_ref().ok().cloned(), now, config)));
     let mut machine = crate::api_types::StatusGate {
         enabled: true,
@@ -314,7 +315,7 @@ fn machine_of(saved: Option<DiskHold>, free: Result<Free, String>, now: Timestam
             machine.value = Some(free.bytes as f64 / GIB);
             machine.detail = machine.detail.or_else(|| Some(format!("free on the {}", disk_of(&free))));
         }
-        Err(error) => machine.error = Some(error),
+        Err(error) => machine.error = Some(error.to_string()),
     }
     machine
 }
@@ -579,7 +580,7 @@ impl Free {
 /// at most statvfs's, which counts the quota (DEV-1041). A quota that can't be
 /// read counts as none, as most volumes have none (DEV-1204).
 /// `LOTAR_DISK_FREE_GB` replaces the reading, for tests: free GB, as `12.5`.
-fn read_free(volume: &Path) -> Result<Free, String> {
+fn read_free(volume: &Path) -> AgentResult<Free> {
     if let Ok(fake) = std::env::var("LOTAR_DISK_FREE_GB") {
         let gb = fake.trim().parse::<f64>().ok().filter(|gb| *gb >= 0.0).ok_or_else(|| format!("LOTAR_DISK_FREE_GB: bad value '{fake}'"))?;
         return Ok(Free::new((gb * GIB) as u64, "LOTAR_DISK_FREE_GB"));
@@ -587,7 +588,7 @@ fn read_free(volume: &Path) -> Result<Free, String> {
     read_volume(volume)
 }
 
-fn read_volume(volume: &Path) -> Result<Free, String> {
+fn read_volume(volume: &Path) -> AgentResult<Free> {
     // The volume folder may not exist yet: its nearest existing parent is on the same disk.
     let existing = volume.ancestors().find(|dir| dir.is_dir()).unwrap_or(volume);
     let statvfs = fs2::available_space(existing).map_err(|err| format!("free space of {}: {err}", existing.display()))?;
@@ -622,7 +623,7 @@ struct Shared {
 /// read (`Err`) counts as none and its error goes into the reading's text:
 /// capping at statvfs then dropped the purgeable space, about 148 GB (DEV-1204).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "only macOS reads the important-use figure"))]
-fn choose(important: u64, statvfs: u64, quota: Result<i64, String>, shared: impl FnOnce() -> Result<Shared, String>) -> Free {
+fn choose(important: u64, statvfs: u64, quota: AgentResult<i64>, shared: impl FnOnce() -> AgentResult<Shared>) -> Free {
     match quota {
         Ok(size) if size > 0 => match shared() {
             Ok(Shared { quota_left, purgeable }) => {
@@ -698,16 +699,16 @@ mod important_usage {
 
     /// What the quota leaves on `dir`'s volume and the purgeable space of its
     /// container, read on the Data volume when it shares the container.
-    pub(super) fn shared(dir: &Path) -> Result<super::Shared, String> {
+    pub(super) fn shared(dir: &Path) -> super::AgentResult<super::Shared> {
         let (device, _) = mount(dir)?;
         let data = Path::new(DATA_VOLUME);
         let (data_device, _) = mount(data)?;
         let container = super::container_of(&device).ok_or_else(|| format!("no APFS container for {device}"))?;
         if super::container_of(&data_device) != Some(container) {
-            return Err(format!("{DATA_VOLUME} is not in {container}"));
+            return Err(format!("{DATA_VOLUME} is not in {container}").into());
         }
         if quota_size(data)? > 0 {
-            return Err(format!("{DATA_VOLUME} has a quota"));
+            return Err(format!("{DATA_VOLUME} has a quota").into());
         }
         let important = available(data).ok_or_else(|| format!("no important-use reading for {DATA_VOLUME}"))?;
         let statvfs = fs2::available_space(data).map_err(|err| format!("free space of {DATA_VOLUME}: {err}"))?;
@@ -718,14 +719,14 @@ mod important_usage {
     }
 
     /// The device and mount point of the volume holding `dir`.
-    fn mount(dir: &Path) -> Result<(String, std::ffi::CString), String> {
+    fn mount(dir: &Path) -> super::AgentResult<(String, std::ffi::CString)> {
         let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).map_err(|err| err.to_string())?;
         // SAFETY: `fs` is written by the kernel within its size; the names
         // are NUL-terminated by statfs.
         unsafe {
             let mut fs: libc::statfs = std::mem::zeroed();
             if libc::statfs(path.as_ptr(), &raw mut fs) != 0 {
-                return Err(format!("statfs: {}", std::io::Error::last_os_error()));
+                return Err(format!("statfs: {}", std::io::Error::last_os_error()).into());
             }
             let device = std::ffi::CStr::from_ptr(fs.f_mntfromname.as_ptr()).to_string_lossy().into_owned();
             Ok((device, std::ffi::CStr::from_ptr(fs.f_mntonname.as_ptr()).to_owned()))
@@ -735,13 +736,13 @@ mod important_usage {
     /// The quota of the APFS volume holding `dir` (`ATTR_VOL_QUOTA_SIZE`),
     /// 0 without one, also when the volume doesn't report the attribute;
     /// the error when `statfs` or `getattrlist` fails.
-    pub(super) fn quota_size(dir: &Path) -> Result<i64, String> {
+    pub(super) fn quota_size(dir: &Path) -> super::AgentResult<i64> {
         Ok(volume_attr(dir, libc::ATTR_VOL_QUOTA_SIZE)?.unwrap_or(0))
     }
 
     /// One `off_t` volume attribute of the volume holding `dir`; `None` when
     /// the volume doesn't report it.
-    fn volume_attr(dir: &Path, attr: libc::attrgroup_t) -> Result<Option<i64>, String> {
+    fn volume_attr(dir: &Path, attr: libc::attrgroup_t) -> super::AgentResult<Option<i64>> {
         #[repr(C, packed(4))]
         struct Reply {
             length: u32,
@@ -763,7 +764,7 @@ mod important_usage {
             let mut reply: Reply = std::mem::zeroed();
             let read = libc::getattrlist(mount_point.as_ptr(), (&raw mut request).cast(), (&raw mut reply).cast(), std::mem::size_of::<Reply>(), 0);
             if read != 0 {
-                return Err(format!("getattrlist: {}", std::io::Error::last_os_error()));
+                return Err(format!("getattrlist: {}", std::io::Error::last_os_error()).into());
             }
             // A volume without the attribute leaves it out of the reply.
             if (reply.length as usize) < std::mem::size_of::<Reply>() {
@@ -829,11 +830,11 @@ mod tests {
     fn the_machine_holds_under_the_floor_without_a_saved_hold() {
         // DEV-1491: no check saved a hold, yet the reading now would hold the next job.
         let config = AgentDiskGateConfig::default();
-        let free = gb(41.5).ok_or_else(String::new);
+        let free = gb(41.5).ok_or_else(|| "".into());
         let machine = machine_of(None, free, at(0), &config);
         assert!(machine.holds);
         assert_eq!(machine.detail.as_deref(), Some("41.5 GB free on the job worktrees' disk (statvfs), under the floor of 60 GB"));
-        let machine = machine_of(None, gb(60.0).ok_or_else(String::new), at(0), &config);
+        let machine = machine_of(None, gb(60.0).ok_or_else(|| "".into()), at(0), &config);
         assert!(!machine.holds);
         assert_eq!(machine.detail.as_deref(), Some("free on the job worktrees' disk"));
     }
@@ -903,8 +904,8 @@ mod tests {
         assert_eq!(read_free(dir.path()).unwrap().reading, "LOTAR_DISK_FREE_GB");
     }
 
-    fn unread() -> Result<Shared, String> {
-        Err("no important-use reading for /System/Volumes/Data".to_string())
+    fn unread() -> AgentResult<Shared> {
+        Err("no important-use reading for /System/Volumes/Data".into())
     }
 
     /// Without a purgeable reading a quota volume reads statvfs, whichever
@@ -972,7 +973,7 @@ mod tests {
     #[test]
     fn an_unreadable_quota_counts_as_none_and_names_its_error() {
         let gib = 1u64 << 30;
-        let free = choose(231 * gib, 84 * gib, Err("getattrlist: Operation not permitted (os error 1)".to_string()), || panic!("read without a quota"));
+        let free = choose(231 * gib, 84 * gib, Err("getattrlist: Operation not permitted (os error 1)".into()), || panic!("read without a quota"));
         assert_eq!(free.bytes, 231 * gib);
         assert_eq!(free.reading, format!("{IMPORTANT_USAGE}; quota unread: getattrlist: Operation not permitted (os error 1)"));
         assert!(hold_of(&decide(&GateState::default(), Some(free), at(0), &AgentDiskGateConfig::default())).is_none());
@@ -990,7 +991,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn the_boot_volume_has_no_quota() {
-        assert_eq!(important_usage::quota_size(Path::new("/")), Ok(0));
+        assert_eq!(important_usage::quota_size(Path::new("/")).unwrap(), 0);
     }
 
     #[test]

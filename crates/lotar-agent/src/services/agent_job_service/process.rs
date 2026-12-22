@@ -328,6 +328,7 @@ pub(super) fn run_command(
 
     let mut watch = watch::JobWatch::new(job_id, tasks_dir, ticket_id, profile.stall_timeout_seconds).with_max_runtime(profile.max_runtime_minutes);
     let mut stalled = None;
+    #[cfg(unix)]
     let mut exited_by_itself = None;
     let status = loop {
         // A cancel asked for by another process (`lotar agent cancel`).
@@ -357,7 +358,10 @@ pub(super) fn run_command(
         let status = child.lock().map_err(|_| std::io::Error::other("Job process unavailable")).and_then(|mut c| c.try_wait());
         match status {
             Ok(Some(status)) => {
-                exited_by_itself = Some(Instant::now());
+                #[cfg(unix)]
+                {
+                    exited_by_itself = Some(Instant::now());
+                }
                 break Ok(status);
             }
             Ok(None) => {}

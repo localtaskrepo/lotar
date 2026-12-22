@@ -2,7 +2,6 @@ use std::path::Path;
 
 use crate::api_types::{SprintCreateRequest, SprintCreateResponse, SprintUpdateRequest, SprintUpdateResponse};
 use crate::cli::args::sprint::{SprintCreateArgs, SprintUpdateArgs};
-use crate::cli::handlers::sprint::shared::sprint_error;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::output::OutputRenderer;
 use crate::services::instance_writes;
@@ -12,10 +11,10 @@ use crate::storage::sprint::SprintCanonicalizationWarning;
 
 use super::support::{SprintOperationKind, render_operation_response};
 
-pub(crate) fn handle_create(create_args: &SprintCreateArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_create(create_args: &SprintCreateArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let mut storage = Storage::new(tasks_root);
 
-    let resolved_config = crate::config::resolution::load_and_merge_configs(Some(tasks_root)).map_err(|err| err.to_string())?;
+    let resolved_config = crate::config::resolution::load_and_merge_configs(Some(tasks_root))?;
 
     let request = create_request(create_args);
     let defaults = if create_args.no_defaults { None } else { Some(&resolved_config.sprint_defaults) };
@@ -40,14 +39,14 @@ pub(crate) fn handle_create(create_args: &SprintCreateArgs, tasks_root: &Path, r
     Ok(())
 }
 
-pub(crate) fn handle_update(update_args: &SprintUpdateArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_update(update_args: &SprintUpdateArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     if !update_args.has_mutations() {
-        return Err("No updates provided; specify fields to mutate.".to_string());
+        return Err("No updates provided; specify fields to mutate.".into());
     }
 
     let mut storage = Storage::new(tasks_root);
 
-    let resolved_config = crate::config::resolution::load_and_merge_configs(Some(tasks_root)).map_err(|err| err.to_string())?;
+    let resolved_config = crate::config::resolution::load_and_merge_configs(Some(tasks_root))?;
 
     let sprint_id = update_args.resolved_sprint_id();
 
@@ -68,7 +67,7 @@ pub(crate) fn handle_update(update_args: &SprintUpdateArgs, tasks_root: &Path, r
 
     let warnings_enabled = resolved_config.sprint_notifications.enabled;
 
-    let fail = |err: LoTaRError| match sprint_error(err) {
+    let fail = |err: LoTaRError| match err {
         err @ LoTaRError::SprintNotFound(_) => err.to_string(),
         other => format!("Failed to update sprint: {}", other),
     };
@@ -104,7 +103,6 @@ pub(super) fn update_through_instance(
     Some(
         answer
             .and_then(instance_writes::data)
-            .map_err(sprint_error)
             .and_then(|response: SprintUpdateResponse| Ok((written_record(storage, response.sprint.id)?, canonical_warnings(&response.warnings)))),
     )
 }

@@ -14,6 +14,7 @@ use super::{
 };
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentProfileDetail, AgentRunnerKind};
+use crate::errors::AgentResult;
 use crate::services::task_service::{CommentContext, TaskService, TaskUpdateContext};
 use crate::storage::manager::Storage;
 use crate::utils::time;
@@ -409,7 +410,7 @@ fn newest_job_cancelled(tasks_dir: &Path, ticket_id: &str) -> bool {
 /// what lotar did: a ticket runs one thread at a time (DEV-836).
 fn stop(tasks_dir: &Path, ticket_id: &str, resumed: &Resumed, why: &str) {
     let reason = format!("lotar runs one thread of {ticket_id} at a time, none while it is blocked");
-    let stopped = resumed.cli(tasks_dir).ok_or_else(|| "harnessmux has no t3 agent to reach T3 Code with".to_string());
+    let stopped = resumed.cli(tasks_dir).ok_or_else(|| "harnessmux has no t3 agent to reach T3 Code with".into());
     let text = match stopped.and_then(|cli| super::thread_api::stop_thread(&cli, &resumed.thread, &reason)) {
         Ok(()) => format!(
             "T3 Code ran the thread {} of the job {} again, {why}. lotar stopped it: a ticket runs one thread at a time, none while it is blocked.",
@@ -510,15 +511,15 @@ fn adopt(
     resumed: &Resumed,
     retried: Option<crate::api_types::AgentJobCreateRequest>,
     carried_outcome: Option<crate::services::agent_queue_service::CarriedOutcome>,
-) -> Result<String, String> {
+) -> AgentResult<String> {
     let parsed = crate::storage::TaskId::parse(ticket_id).map_err(|err| err.to_string())?;
-    let config = crate::config::resolution::config_for_project(tasks_dir, Some(&parsed.project)).map_err(|err| err.to_string())?;
+    let config = crate::config::resolution::config_for_project(tasks_dir, Some(&parsed.project))?;
     let profile = match resumed.agent.as_deref() {
         Some(name) => config.agent().agent_profiles.get(name).cloned().ok_or_else(|| format!("its profile {name} is no longer configured"))?,
         None => AgentProfileDetail { runner: AgentRunnerKind::T3.as_str().to_string(), ..Default::default() },
     };
     if profile.runner != AgentRunnerKind::T3.as_str() {
-        return Err(format!("its profile {} runs on {} now", resumed.agent.as_deref().unwrap_or_default(), profile.runner));
+        return Err(format!("its profile {} runs on {} now", resumed.agent.as_deref().unwrap_or_default(), profile.runner).into());
     }
     let mut record = session_of(&resumed.thread).ok_or_else(|| "no harnessmux session has the thread".to_string())?;
     let name = record.name.clone();
@@ -529,13 +530,13 @@ fn adopt(
     crate::services::agent_runner::registry().save(&record).map_err(|err| err.to_string())?;
 
     let mut storage = Storage::new(tasks_dir);
-    let task = TaskService::get(&storage, ticket_id, None).map_err(|err| err.to_string())?;
+    let task = TaskService::get(&storage, ticket_id, None)?;
     let assignee = resumed.agent.as_deref().map(|agent| format!("@{agent}"));
     // The ticket goes back to the job's profile, so its rules match as they
     // did while the job ran; no assignment rule starts another job.
     if let Some(assignee) = assignee.as_ref().filter(|assignee| task.assignee.as_deref() != Some(assignee.as_str())) {
         let patch = crate::api_types::TaskUpdate { assignee: Some(assignee.clone()), ..Default::default() };
-        TaskService::update_with_context(&mut storage, ticket_id, patch, TaskUpdateContext::automation_disabled()).map_err(|err| err.to_string())?;
+        TaskService::update_with_context(&mut storage, ticket_id, patch, TaskUpdateContext::automation_disabled())?;
     }
 
     let job_id = make_job_id();

@@ -200,7 +200,7 @@ fn assign(req: JsonRpcRequest, action: ReleaseAssignmentAction) -> JsonRpcRespon
     };
     let body = ReleaseAssignmentRequest { release: ReleaseSelector::Reference(reference.clone()), tasks: tasks.clone(), query: None };
     let result: LoTaRResult<ReleaseAssignmentResponse> = write(&resolver.path, &format!("/api/releases/{}", action.as_str()), &body, || {
-        ReleaseService::assign(&mut storage, &reference, &tasks, action).map_err(LoTaRError::ValidationError).map(|outcome| ReleaseAssignmentResponse {
+        ReleaseService::assign(&mut storage, &reference, &tasks, action).map(|outcome| ReleaseAssignmentResponse {
             status: "ok".to_string(),
             action: action.as_str().to_string(),
             release_id: outcome.record.id,
@@ -211,8 +211,6 @@ fn assign(req: JsonRpcRequest, action: ReleaseAssignmentAction) -> JsonRpcRespon
     });
     match result {
         Ok(response) => text_result(req.id, &response),
-        // The instance answers a missing release as a 404.
-        Err(LoTaRError::TaskNotFound(message)) if message.starts_with("Release not found") => domain_error(req.id, &LoTaRError::ValidationError(message)),
         Err(error) => domain_error(req.id, &error),
     }
 }

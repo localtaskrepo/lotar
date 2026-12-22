@@ -1,4 +1,5 @@
 use super::common::{emit_items, header, list_tasks, ranked_counts, scope_project, tally};
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::utils::version::Version;
 use crate::workspace::TasksDirectoryResolver;
@@ -10,7 +11,7 @@ pub(crate) fn run_keys(
     project: Option<&str>,
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let scope = scope_project(global, project, resolver);
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
     let counts = tally(tasks.into_iter().flat_map(|(_, task)| task.custom_fields.into_keys()));
@@ -34,7 +35,7 @@ pub(crate) fn run_field(
     project: Option<&str>,
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let scope = scope_project(global, project, resolver);
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
     // A list value counts once for each item (DEV-391).

@@ -504,8 +504,9 @@ pub fn config_for_project_strict(tasks_dir: &Path, project: Option<&str>) -> Res
     let check = |result: Result<_, ConfigError>, what: &str| match result {
         Ok(_) | Err(ConfigError::FileNotFound(_)) => Ok(()),
         Err(ConfigError::ParseError(detail)) => Err(ConfigError::ParseError(format!("Invalid {what}: {detail}"))),
-        Err(ConfigError::IoError(detail)) => {
-            Err(ConfigError::IoError(format!("Can't read {what}: {detail}. Rerun outside the agent's sandbox or fix the file's permissions")))
+        Err(ConfigError::Io(err)) => {
+            let detail = format!("Can't read {what}: {err}. Rerun outside the agent's sandbox or fix the file's permissions");
+            Err(ConfigError::Io(std::io::Error::new(err.kind(), detail)))
         }
         Err(err) => Err(ConfigError::ParseError(format!("Invalid {what}: {err}"))),
     };

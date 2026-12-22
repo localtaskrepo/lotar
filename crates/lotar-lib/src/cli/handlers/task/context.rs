@@ -1,5 +1,6 @@
 use crate::cli::project::ProjectResolver;
 use crate::config::types::ResolvedConfig;
+use crate::errors::LoTaRResult;
 use crate::storage::manager::Storage;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -14,17 +15,17 @@ pub struct TaskCommandContext {
 }
 
 impl TaskCommandContext {
-    pub fn new(resolver: &TasksDirectoryResolver, project: Option<&str>, task_id_hint: Option<&str>) -> Result<Self, String> {
+    pub fn new(resolver: &TasksDirectoryResolver, project: Option<&str>, task_id_hint: Option<&str>) -> LoTaRResult<Self> {
         Self::with_storage_mode(resolver, project, task_id_hint, true)
     }
 
-    pub fn new_read_only(resolver: &TasksDirectoryResolver, project: Option<&str>, task_id_hint: Option<&str>) -> Result<Self, String> {
+    pub fn new_read_only(resolver: &TasksDirectoryResolver, project: Option<&str>, task_id_hint: Option<&str>) -> LoTaRResult<Self> {
         Self::with_storage_mode(resolver, project, task_id_hint, false)
     }
 
     /// For commands that only read (list, show): never creates the tasks
     /// directory or its config, and a missing workspace has no tasks.
-    pub fn for_reading(resolver: &TasksDirectoryResolver, project: Option<&str>, task_id_hint: Option<&str>) -> Result<Self, String> {
+    pub fn for_reading(resolver: &TasksDirectoryResolver, project: Option<&str>, task_id_hint: Option<&str>) -> LoTaRResult<Self> {
         Self::with_storage(resolver, project, task_id_hint, Storage::open_read_only(&resolver.path))
     }
 
@@ -42,11 +43,11 @@ impl TaskCommandContext {
         }
     }
 
-    pub fn resolve_full_task_id(&mut self, raw_id: &str, project: Option<&str>) -> Result<String, String> {
+    pub fn resolve_full_task_id(&mut self, raw_id: &str, project: Option<&str>) -> LoTaRResult<String> {
         self.project_resolver.get_full_task_id(raw_id, project)
     }
 
-    pub fn update_effective_project(&mut self, project_prefix: Option<&str>) -> Result<(), String> {
+    pub fn update_effective_project(&mut self, project_prefix: Option<&str>) -> LoTaRResult<()> {
         match project_prefix {
             Some(prefix) if !prefix.trim().is_empty() => {
                 let cfg = self.project_resolver.get_project_config(prefix).map_err(|e| format!("Failed to get project configuration: {}", e))?;
@@ -65,7 +66,7 @@ impl TaskCommandContext {
         self.effective_project.as_deref()
     }
 
-    fn with_storage_mode(resolver: &TasksDirectoryResolver, project: Option<&str>, task_id_hint: Option<&str>, create_storage: bool) -> Result<Self, String> {
+    fn with_storage_mode(resolver: &TasksDirectoryResolver, project: Option<&str>, task_id_hint: Option<&str>, create_storage: bool) -> LoTaRResult<Self> {
         let storage = if create_storage {
             // These commands change a task that must already exist, so the
             // workspace exists too: bootstrapping its root config here only
@@ -78,7 +79,7 @@ impl TaskCommandContext {
         Self::with_storage(resolver, project, task_id_hint, storage)
     }
 
-    fn with_storage(resolver: &TasksDirectoryResolver, project: Option<&str>, task_id_hint: Option<&str>, storage: Storage) -> Result<Self, String> {
+    fn with_storage(resolver: &TasksDirectoryResolver, project: Option<&str>, task_id_hint: Option<&str>, storage: Storage) -> LoTaRResult<Self> {
         let mut project_resolver = ProjectResolver::new(resolver).map_err(|e| format!("Failed to initialize project resolver: {}", e))?;
         let hint = task_id_hint.unwrap_or("");
         let resolved_prefix = project_resolver.resolve_project(hint, project).map_err(|e| format!("Failed to resolve project context: {}", e))?;

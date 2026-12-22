@@ -204,7 +204,7 @@ pub(super) fn run_job(
             &tasks_dir,
         ) {
             Ok(record) => (Some(record), None),
-            Err(reason) => (None, Some(reason)),
+            Err(reason) => (None, Some(reason.to_string())),
         },
     };
     // A session idle past the agent's prompt cache costs a full cache write
@@ -413,8 +413,8 @@ pub(super) fn run_job(
     #[cfg(feature = "machine")]
     if let Some((host_name, host)) = placed {
         let set_up = match (host.as_ref(), worktree_context.worktree_path.as_ref(), worktree_context.worktree_branch.as_ref(), resolve_repo_root(&tasks_dir)) {
-            _ if commit_retry.is_some() => Err("the job only makes a commit".to_string()),
-            (None, ..) => Err("the config no longer names the host".to_string()),
+            _ if commit_retry.is_some() => Err("the job only makes a commit".into()),
+            (None, ..) => Err("the config no longer names the host".into()),
             (Some(host), Some(worktree), Some(branch), Some(root)) => hosted::Hosted::set_up(
                 &job_id,
                 &host_name,
@@ -429,7 +429,7 @@ pub(super) fn run_job(
                 host_check(&profile),
                 &|| wait_cancelled(&job_id, &tasks_dir),
             ),
-            _ => Err("the job has no worktree to push there".to_string()),
+            _ => Err("the job has no worktree to push there".into()),
         };
         match set_up {
             Ok((hosted, notes)) => {

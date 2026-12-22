@@ -2,6 +2,7 @@ use crate::cli::args::task::CommentAskArgs;
 use crate::cli::handlers::CommandHandler;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::instance_writes;
 use crate::services::task_questions::{AddedComment, AnswerInput, CommentRequest, OPTION_SET_FIELDS};
@@ -58,14 +59,14 @@ enum CommentKind {
 
 impl CommentKind {
     /// `None` lists the comments.
-    fn from_args(text: Option<String>, ask: CommentAskArgs) -> Result<Option<Self>, String> {
+    fn from_args(text: Option<String>, ask: CommentAskArgs) -> LoTaRResult<Option<Self>> {
         if let Some(target) = ask.edit {
             let text = text.ok_or("--edit needs the new text (as the comment text, -m or -F)")?;
             return Ok(Some(Self::Edit { target, text }));
         }
         for (flag, target) in [("--delete", &ask.delete), ("--restore", &ask.restore)] {
             if target.is_some() && text.is_some() {
-                return Err(format!("{flag} takes the comment's number or date; leave out the comment text"));
+                return Err(format!("{flag} takes the comment's number or date; leave out the comment text").into());
             }
         }
         if let Some(target) = ask.delete {
@@ -76,7 +77,7 @@ impl CommentKind {
         }
         if let Some(prompt) = ask.question {
             if text.is_some() {
-                return Err("--question takes the question; leave out the comment text".to_string());
+                return Err("--question takes the question; leave out the comment text".into());
             }
             return Ok(Some(Self::Question { prompt, question: question_from_args(&ask.options, &ask.sets, ask.recommend, ask.multiple, !ask.no_other)? }));
         }
@@ -94,7 +95,7 @@ impl CommentKind {
 }
 
 /// The question that `--option` and `--set` describe.
-fn question_from_args(options: &[String], sets: &[String], recommended: Option<String>, multiple: bool, other: bool) -> Result<CommentQuestion, String> {
+fn question_from_args(options: &[String], sets: &[String], recommended: Option<String>, multiple: bool, other: bool) -> LoTaRResult<CommentQuestion> {
     let mut parsed: Vec<QuestionOption> = Vec::new();
     for raw in options {
         let (key, label) = raw.split_once(':').ok_or_else(|| format!("--option '{raw}' needs the form \"<key>: <label>\""))?;
@@ -116,7 +117,7 @@ fn question_from_args(options: &[String], sets: &[String], recommended: Option<S
             "due_date" | "due" => set.due_date = Some(value),
             "effort" => set.effort = Some(value),
             "tags" | "tag" => set.tags = Some(value.split(',').map(str::trim).filter(|tag| !tag.is_empty()).map(str::to_string).collect()),
-            other => return Err(format!("--set '{raw}': an option cannot set '{other}' (fields: {})", OPTION_SET_FIELDS.join(", "))),
+            other => return Err(format!("--set '{raw}': an option cannot set '{other}' (fields: {})", OPTION_SET_FIELDS.join(", ")).into()),
         }
     }
     Ok(CommentQuestion { options: parsed, recommended, multiple, other, extra: Default::default() })
@@ -124,7 +125,7 @@ fn question_from_args(options: &[String], sets: &[String], recommended: Option<S
 
 impl CommandHandler for CommentHandler {
     type Args = CommentArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let CommentArgs { task_id, text, explicit_project, dry_run, explain, mut ask, mut report } = args;
@@ -137,7 +138,7 @@ impl CommandHandler for CommentHandler {
             && let Some(value) = &mut report
         {
             if value.commits.len() > 1 || value.commits.iter().any(|commit| commit.what.is_some()) {
-                return Err("A review takes one --commit hash without a description".to_string());
+                return Err("A review takes one --commit hash without a description".into());
             }
             ask.commit = value.commits.pop().map(|commit| commit.hash);
             if value.is_empty() {
@@ -148,10 +149,11 @@ impl CommandHandler for CommentHandler {
         // A report goes with a plain comment, whose text is the prose summary.
         if report.is_some() && !matches!(comment, Some(CommentKind::Plain(_))) {
             return Err("A report comment needs its text, the prose summary, and goes without --question, --answer, --review, --edit, --delete or --restore"
-                .to_string());
+                .to_string()
+                .into());
         }
         if include_deleted && comment.is_some() {
-            return Err("--deleted lists the comments; leave out the comment text".to_string());
+            return Err("--deleted lists the comments; leave out the comment text".into());
         }
 
         let mut ctx = if comment.is_some() {
@@ -185,12 +187,12 @@ impl CommandHandler for CommentHandler {
                 | CommentKind::Edit { .. }
                 | CommentKind::Delete(_)
                 | CommentKind::Restore(_),
-            ) if dry_run => Err("--dry-run does not apply to --question, --answer, --review, --edit, --delete or --restore".to_string()),
+            ) if dry_run => Err("--dry-run does not apply to --question, --answer, --review, --edit, --delete or --restore".into()),
             Some(CommentKind::Edit { target, text }) => {
                 let index = resolve_comment_target(&task.comments, &target)?;
                 let text = text.trim();
                 if text.is_empty() {
-                    return Err("--edit needs the new text".to_string());
+                    return Err("--edit needs the new text".into());
                 }
                 let receipt = change_comment(&mut ctx, renderer, &full_id, index, instance_writes::CommentChange::Edit(text))?;
                 render_comment_change(renderer, &full_id, resolved_project.as_deref(), &receipt, index, CommentChange::Edit);
@@ -241,14 +243,14 @@ struct CommentAddInputs {
     explain: bool,
 }
 
-fn handle_add_comment(ctx: &mut TaskCommandContext, renderer: &OutputRenderer, full_id: &str, inputs: CommentAddInputs) -> Result<(), String> {
+fn handle_add_comment(ctx: &mut TaskCommandContext, renderer: &OutputRenderer, full_id: &str, inputs: CommentAddInputs) -> LoTaRResult<()> {
     renderer.log_debug("comment: preparing new comment entry");
     if inputs.dry_run {
         let timestamp = time::now_rfc3339();
         let prefix = crate::storage::TaskId::parse(full_id).ok().map(|parsed| parsed.project);
         let author = crate::utils::identity::resolve_current_user_for_project(Some(ctx.storage.root_path.as_path()), prefix.as_deref());
-        let text = crate::services::task_service::strip_author_prefix(&inputs.text, author.as_deref()).map_err(|e| e.to_string())?.to_string();
-        let report = inputs.report.map(crate::services::task_service::normalize_report).transpose().map_err(|e| e.to_string())?.flatten();
+        let text = crate::services::task_service::strip_author_prefix(&inputs.text, author.as_deref())?.to_string();
+        let report = inputs.report.map(crate::services::task_service::normalize_report).transpose()?.flatten();
         let entry = TaskComment { report, ..TaskComment::new(timestamp, author, text) };
         render_comment_preview(renderer, full_id, inputs.project.as_deref(), &entry, live_count(&inputs.task.comments) + 1, inputs.explain);
         return Ok(());
@@ -263,8 +265,8 @@ fn handle_add_comment(ctx: &mut TaskCommandContext, renderer: &OutputRenderer, f
 }
 
 /// Add the comment, through the running instance when one serves the folder (DEV-1030).
-fn add_comment(ctx: &mut TaskCommandContext, renderer: &OutputRenderer, full_id: &str, request: CommentRequest) -> Result<AddedComment, String> {
-    crate::services::instance_writes::comment(&mut ctx.storage, full_id, request, &|note| renderer.log_info(note)).map_err(|e| e.to_string())
+fn add_comment(ctx: &mut TaskCommandContext, renderer: &OutputRenderer, full_id: &str, request: CommentRequest) -> LoTaRResult<AddedComment> {
+    crate::services::instance_writes::comment(&mut ctx.storage, full_id, request, &|note| renderer.log_info(note))
 }
 
 /// Edit, delete or restore a comment, through the running instance when one serves the folder (DEV-1171).
@@ -274,8 +276,8 @@ fn change_comment(
     full_id: &str,
     index: usize,
     change: instance_writes::CommentChange<'_>,
-) -> Result<crate::services::task_service::TaskUpdateReceipt, String> {
-    instance_writes::change_comment(&mut ctx.storage, full_id, index, change, &|note| renderer.log_info(note)).map_err(|e| e.to_string())
+) -> LoTaRResult<crate::services::task_service::TaskUpdateReceipt> {
+    instance_writes::change_comment(&mut ctx.storage, full_id, index, change, &|note| renderer.log_info(note))
 }
 
 /// Report the newest comment of the kind just added: rules the answer's
@@ -286,7 +288,7 @@ fn render_last_comment(
     project: Option<&str>,
     dto: &crate::api_types::TaskDTO,
     kind: impl Fn(&TaskComment) -> bool,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let entry = dto.comments.iter().rev().find(|comment| kind(comment)).ok_or("comment was not stored")?;
     render_comment_success(renderer, task_id, project, entry, live_count(&dto.comments));
     Ok(())
@@ -390,16 +392,16 @@ fn render_comment_list(
 
 /// The comment `target` names: its number as listed (1-based) or its
 /// date, exact or a unique start of it.
-fn resolve_comment_target(comments: &[TaskComment], target: &str) -> Result<usize, String> {
+fn resolve_comment_target(comments: &[TaskComment], target: &str) -> LoTaRResult<usize> {
     let target = target.trim();
     if let Ok(number) = target.parse::<usize>() {
         return match number {
             1.. if number <= comments.len() => Ok(number - 1),
-            _ => Err(format!("No comment #{number}: the ticket has {} comments (lotar comment <ID> --deleted lists them all)", comments.len())),
+            _ => Err(format!("No comment #{number}: the ticket has {} comments (lotar comment <ID> --deleted lists them all)", comments.len()).into()),
         };
     }
     if target.is_empty() {
-        return Err("Give the comment's number (as listed) or its date".to_string());
+        return Err("Give the comment's number (as listed) or its date".into());
     }
     if let Some(index) = comments.iter().position(|comment| comment.date == target) {
         return Ok(index);
@@ -407,8 +409,8 @@ fn resolve_comment_target(comments: &[TaskComment], target: &str) -> Result<usiz
     let mut matches = comments.iter().enumerate().filter(|(_, comment)| comment.date.starts_with(target));
     match (matches.next(), matches.next()) {
         (Some((index, _)), None) => Ok(index),
-        (Some(_), Some(_)) => Err(format!("Several comments were written at '{target}'; give the full date or the number")),
-        (None, _) => Err(format!("No comment was written at '{target}'")),
+        (Some(_), Some(_)) => Err(format!("Several comments were written at '{target}'; give the full date or the number").into()),
+        (None, _) => Err(format!("No comment was written at '{target}'").into()),
     }
 }
 
@@ -537,7 +539,7 @@ fn insert_optional_string(payload: &mut Map<String, Value>, key: &str, value: Op
 /// with exit 0). Piped stdin is only read when data shows up promptly, so
 /// listing comments never hangs on a pipe that stays open with nothing in
 /// it (agents, CI, `ssh -T`).
-pub fn resolve_comment_text(file: Option<String>, message: Option<String>, text: Option<String>) -> Result<String, String> {
+pub fn resolve_comment_text(file: Option<String>, message: Option<String>, text: Option<String>) -> LoTaRResult<String> {
     use std::io::Read;
     let trim = |s: String| s.trim_end_matches(['\n', '\r']).to_string();
     let given: Vec<&str> =
@@ -546,7 +548,7 @@ pub fn resolve_comment_text(file: Option<String>, message: Option<String>, text:
         return Err(format!(
             "Give the comment once, not with {}: only one of them would be saved. Hint: use one of -m <text>, -F <file>, -F - (stdin), or TEXT (a lone - reads stdin).",
             given.join(" and ")
-        ));
+        ).into());
     }
     let (file, text) = match (file, text) {
         (None, Some(text)) if text == "-" => (Some(text), None),
@@ -558,7 +560,7 @@ pub fn resolve_comment_text(file: Option<String>, message: Option<String>, text:
             std::io::stdin().read_to_string(&mut buffer).map_err(|e| format!("Failed to read the comment from stdin: {e}"))?;
             return Ok(trim(buffer));
         }
-        return std::fs::read_to_string(&path).map(trim).map_err(|e| format!("Failed to read --file '{path}': {e}"));
+        return std::fs::read_to_string(&path).map(trim).map_err(|e| format!("Failed to read --file '{path}': {e}").into());
     }
     if let Some(message) = message {
         return Ok(message);

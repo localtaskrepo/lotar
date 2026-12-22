@@ -2,6 +2,7 @@ use crate::api_server;
 use crate::cli::ServeArgs;
 use crate::cli::handlers::CommandHandler;
 use crate::config::persistence;
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::routes;
 use crate::web_server::{self, WebServerConfig};
@@ -110,7 +111,7 @@ fn select_port(
 /// or an invalid `LOTAR_PORT`) are propagated so serve fails before binding
 /// instead of silently moving ports; a merely missing optional config is the
 /// normal implicit-default case.
-fn resolve_serve_port(cli_port: Option<u16>, tasks_root: &Path) -> Result<ServePortSelection, String> {
+fn resolve_serve_port(cli_port: Option<u16>, tasks_root: &Path) -> LoTaRResult<ServePortSelection> {
     if let Some(port) = cli_port {
         return Ok(select_port(Some(port), None, None, None, None));
     }
@@ -119,7 +120,7 @@ fn resolve_serve_port(cli_port: Option<u16>, tasks_root: &Path) -> Result<ServeP
 
     let env_snapshot = crate::config::env_overrides::capture_env_override_snapshot();
     if let Some(err) = env_snapshot.report.errors.iter().find(|err| err.key == "server_port") {
-        return Err(format!("Invalid port configured in {}: {}", err.env_var, err.message));
+        return Err(format!("Invalid port configured in {}: {}", err.env_var, err.message).into());
     }
     let env = env_snapshot.report.applied_keys.contains("server_port").then_some(env_snapshot.resolved.server_port);
 
@@ -200,9 +201,9 @@ pub(crate) struct BoundPort {
 }
 
 impl BoundPort {
-    fn new(mut listeners: Vec<TcpListener>, preferred_port: u16, fell_back: bool) -> Result<Self, String> {
+    fn new(mut listeners: Vec<TcpListener>, preferred_port: u16, fell_back: bool) -> LoTaRResult<Self> {
         if listeners.is_empty() {
-            return Err("No socket was bound".to_string());
+            return Err("No socket was bound".into());
         }
         let listener = listeners.remove(0);
         let extra = listeners;
@@ -219,7 +220,7 @@ impl BoundPort {
 /// failure — including permission errors and unresolvable hosts — aborts
 /// with the established `Failed to bind` error prefix. No probe/close dance
 /// happens here: the successful listener itself is kept and served on.
-fn bind_server_socket(host: &str, preferred_port: u16, allow_fallback: bool, source_note: &str) -> Result<BoundPort, String> {
+fn bind_server_socket(host: &str, preferred_port: u16, allow_fallback: bool, source_note: &str) -> LoTaRResult<BoundPort> {
     match web_server::bind_host(host, preferred_port) {
         Ok(listeners) => BoundPort::new(listeners, preferred_port, false),
         Err(err) if allow_fallback && err.kind() == std::io::ErrorKind::AddrInUse => {
@@ -227,7 +228,7 @@ fn bind_server_socket(host: &str, preferred_port: u16, allow_fallback: bool, sou
                 .map_err(|fallback_err| format!("Failed to bind to {}:0 (fallback after port {} was in use): {}", host, preferred_port, fallback_err))?;
             BoundPort::new(listener, preferred_port, true)
         }
-        Err(err) => Err(format!("Failed to bind to {}:{}{}: {}", host, preferred_port, source_note, err)),
+        Err(err) => Err(format!("Failed to bind to {}:{}{}: {}", host, preferred_port, source_note, err).into()),
     }
 }
 
@@ -236,7 +237,7 @@ pub struct ServeHandler;
 
 impl CommandHandler for ServeHandler {
     type Args = ServeArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, _project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let ServeArgs { port, host, open, web_ui_path, web_ui_embedded, allow_host, exit_on_upgrade, .. } = args;
@@ -363,7 +364,7 @@ impl CommandHandler for ServeHandler {
     }
 }
 
-fn pin_process_tasks_dir(resolver: &TasksDirectoryResolver) -> Result<(), String> {
+fn pin_process_tasks_dir(resolver: &TasksDirectoryResolver) -> LoTaRResult<()> {
     let tasks_dir = resolver.absolute_path()?;
     let tasks_dir_value = tasks_dir.to_string_lossy().into_owned();
     unsafe {
@@ -373,7 +374,7 @@ fn pin_process_tasks_dir(resolver: &TasksDirectoryResolver) -> Result<(), String
 }
 
 /// Opens the URL in the default browser (cross-platform).
-fn open_browser(url: &str) -> Result<(), String> {
+fn open_browser(url: &str) -> LoTaRResult<()> {
     #[cfg(target_os = "macos")]
     spawn_reaped(std::process::Command::new("open").arg(url))?;
 
@@ -388,7 +389,7 @@ fn open_browser(url: &str) -> Result<(), String> {
 
 /// Spawns the command and waits for it on a thread, so a long-lived serve
 /// keeps no zombie child (DEV-1351).
-fn spawn_reaped(cmd: &mut std::process::Command) -> Result<std::thread::JoinHandle<Option<std::process::ExitStatus>>, String> {
+fn spawn_reaped(cmd: &mut std::process::Command) -> LoTaRResult<std::thread::JoinHandle<Option<std::process::ExitStatus>>> {
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
     Ok(std::thread::spawn(move || child.wait().ok()))
 }
@@ -530,7 +531,8 @@ mod tests {
     #[test]
     fn bind_strict_failure_reports_failed_to_bind_with_note() {
         let (_holder, held) = held_ephemeral_port();
-        let err = bind_server_socket("127.0.0.1", held, false, " (port set by --config server.port)").expect_err("strict bind on a held port must fail");
+        let err =
+            bind_server_socket("127.0.0.1", held, false, " (port set by --config server.port)").expect_err("strict bind on a held port must fail").to_string();
         assert!(err.starts_with("Failed to bind"), "prefix preserved: {err}");
         assert!(err.contains(&held.to_string()), "names the port: {err}");
         assert!(err.contains("(port set by --config server.port)"), "carries source note: {err}");
@@ -556,7 +558,7 @@ mod tests {
     fn bind_non_addr_in_use_errors_never_fall_back() {
         // An unresolvable host fails for a non-AddrInUse reason; even with
         // fallback allowed the error must surface, not move ports.
-        let err = bind_server_socket("lotar-invalid-host.invalid", DEFAULT_SERVE_PORT, true, "").expect_err("invalid host must fail");
+        let err = bind_server_socket("lotar-invalid-host.invalid", DEFAULT_SERVE_PORT, true, "").expect_err("invalid host must fail").to_string();
         assert!(err.starts_with("Failed to bind"), "prefix preserved: {err}");
     }
 }

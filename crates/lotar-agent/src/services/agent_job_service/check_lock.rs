@@ -41,6 +41,7 @@
 //! same settings.
 
 use super::check_watch::{Limits, catch_signals, run_in, signalled};
+use crate::errors::AgentResult;
 use crate::services::check_gate::{CheckGate, CheckHold, ForJob, HolderLine};
 use crate::services::text::duration_text;
 use std::io::{ErrorKind, Read, Write};
@@ -63,7 +64,7 @@ impl CheckGate for MachineLock {
         for_job(job_id, tasks_dir, ticket_id, cores, holder, progress)
     }
 
-    fn run_command(&self, command: &[String], cores: Option<usize>, progress: &dyn Fn(&str)) -> Result<i32, String> {
+    fn run_command(&self, command: &[String], cores: Option<usize>, progress: &dyn Fn(&str)) -> AgentResult<i32> {
         run_command(command, cores, progress)
     }
 
@@ -266,7 +267,7 @@ fn waiting_line(ports: Ports, cores: usize, wait: &Waiting) -> String {
 /// lock. `progress` hears the wait. A command that holds the lock past its
 /// [`Limits`] is ended (DEV-1153). The command's exit code (128 + the
 /// signal that ended it, [`ENDED`] past a limit), or why it couldn't start.
-fn run_command(command: &[String], cores: Option<usize>, progress: &dyn Fn(&str)) -> Result<i32, String> {
+fn run_command(command: &[String], cores: Option<usize>, progress: &dyn Fn(&str)) -> AgentResult<i32> {
     catch_signals();
     if crate::services::agent_env::is_one(HELD_ENV) {
         return run_in(None, &[(HELD_ENV, "1")], command, Limits::from_env(), progress);
@@ -275,7 +276,7 @@ fn run_command(command: &[String], cores: Option<usize>, progress: &dyn Fn(&str)
     run_on(ports, ports.share(cores), &crate::services::state_dir::check_lock_line(ports.port), command, Limits::from_env(), progress)
 }
 
-fn run_on(ports: Ports, cores: usize, queue: &Path, command: &[String], limits: Limits, progress: impl Fn(&str)) -> Result<i32, String> {
+fn run_on(ports: Ports, cores: usize, queue: &Path, command: &[String], limits: Limits, progress: impl Fn(&str)) -> AgentResult<i32> {
     let dir = std::env::current_dir().map(|dir| dir.display().to_string()).unwrap_or_default();
     let holder = format!("the check `{}` in {dir} (pid {}), since {}", command.join(" "), std::process::id(), jiff::Timestamp::now().strftime("%H:%M UTC"));
     let waiting = |wait: Waiting| progress(&waiting_line(ports, cores, &wait));
@@ -290,8 +291,8 @@ fn run_on(ports: Ports, cores: usize, queue: &Path, command: &[String], limits: 
             progress(&format!("Running without the machine's check lock: port {} can't be opened ({err})", ports.port));
             None
         }
-        Acquired::Cancelled => return Err("the wait for the machine's check lock was cancelled".to_string()),
-        Acquired::TimedOut(why) => return Err(why),
+        Acquired::Cancelled => return Err("the wait for the machine's check lock was cancelled".into()),
+        Acquired::TimedOut(why) => return Err(why.into()),
     };
     let code = run_in(lock.as_ref().map(CheckHold::line), &[(HELD_ENV, "1")], command, limits, progress);
     drop(lock);
@@ -559,7 +560,7 @@ fn take(ports: Ports, cores: usize) -> Take {
         Ok(Some(listener)) if cores >= ports.budget => held.push(listener),
         Ok(Some(_)) => {}
         Ok(None) => return Take::Busy,
-        Err(err) => return Take::Unavailable(err),
+        Err(err) => return Take::Unavailable(err.to_string()),
     }
     let mut taken = 0;
     for core in ports.cores() {
@@ -572,22 +573,22 @@ fn take(ports: Ports, cores: usize) -> Take {
                 taken += 1;
             }
             Ok(None) => {}
-            Err(err) => return Take::Unavailable(err),
+            Err(err) => return Take::Unavailable(err.to_string()),
         }
     }
     if taken == cores { Take::Held(held) } else { Take::Busy }
 }
 
 /// Listen on `port`: `None` when another run does, or it can't for now.
-fn bind(port: u16) -> Result<Option<TcpListener>, String> {
+fn bind(port: u16) -> AgentResult<Option<TcpListener>> {
     TcpListener::bind(address(port)).map(Some).or_else(|err| bind_failed(&err))
 }
 
 /// A failed bind: only a sandbox that forbids listening (EPERM, EACCES)
 /// runs without the lock; anything else (in use, EMFILE, EADDRNOTAVAIL) is
 /// tried again, up to [`MAX_WAIT`] (DEV-1192).
-fn bind_failed(err: &std::io::Error) -> Result<Option<TcpListener>, String> {
-    if err.kind() == ErrorKind::PermissionDenied { Err(err.to_string()) } else { Ok(None) }
+fn bind_failed(err: &std::io::Error) -> AgentResult<Option<TcpListener>> {
+    if err.kind() == ErrorKind::PermissionDenied { Err(err.to_string().into()) } else { Ok(None) }
 }
 
 fn address(port: u16) -> SocketAddr {
@@ -1112,7 +1113,7 @@ mod tests {
         assert!(lines.lock().expect("lines")[0].ends_with("held by OTHER-1's merge checks (pid 1); next in line"), "{lines:?}");
         assert!(!file.exists(), "the check ran while another run held the lock");
         drop(other);
-        assert_eq!(check.join().expect("check"), Ok(3), "the check's exit code");
+        assert_eq!(check.join().expect("check").unwrap(), 3, "the check's exit code");
         assert_eq!(std::fs::read_to_string(&file).expect("the check ran"), "held=1\n");
         assert!(lines.lock().expect("lines").iter().any(|line| line.starts_with("Took the check lock after")), "{lines:?}");
         assert!(matches!(acquire(port, port.budget, queue.path(), "next", |_| {}, || true), Acquired::Held(_)), "the check freed the lock");
@@ -1139,7 +1140,7 @@ mod tests {
         let lines = Mutex::new(Vec::<String>::new());
         let started = Instant::now();
         let code = run_on(port, port.budget, queue.path(), &command, limits, |line| lines.lock().expect("lines").push(line.to_string()));
-        assert_eq!(code, Ok(ENDED));
+        assert_eq!(code.unwrap(), ENDED);
         assert!(started.elapsed() < Duration::from_secs(30), "ended at its limit, not when it finished");
         let lines = lines.into_inner().expect("lines");
         assert!(lines.iter().any(|line| line.contains("it ran past LOTAR_CHECK_LOCK_MAX (1 s)")), "{lines:?}");
@@ -1165,7 +1166,7 @@ mod tests {
         let mut lines = Vec::new();
         let waiter = acquire(port, port.budget, queue.path(), "next", |wait| lines.push(waiting_line(port, port.budget, &wait)), || false);
         assert!(matches!(waiter, Acquired::Held(_)), "the waiter took the lock once the check ended");
-        assert_eq!(check.join().expect("check"), Ok(ENDED));
+        assert_eq!(check.join().expect("check").unwrap(), ENDED);
         assert!(lines.iter().any(|line| line.contains("the check `sh -c sleep 60`") && line.contains("no CPU progress since")), "{lines:?}");
     }
 
@@ -1175,7 +1176,7 @@ mod tests {
         let (port, queue) = (free_port(), queue());
         let limits = Limits { stall: Some(Duration::from_secs(1)), ..NO_LIMITS };
         let busy = sh("end=$(($(date +%s) + 3)); while [ $(date +%s) -lt $end ]; do i=0; while [ $i -lt 1000 ]; do i=$((i + 1)); done; done; exit 5");
-        assert_eq!(run_on(port, port.budget, queue.path(), &busy, limits, |_| {}), Ok(5));
+        assert_eq!(run_on(port, port.budget, queue.path(), &busy, limits, |_| {}).unwrap(), 5);
     }
 
     /// DEV-1189: a check whose compiles run in the compile cache's server, a
@@ -1199,7 +1200,7 @@ mod tests {
             client.display()
         );
         let limits = Limits { stall: Some(Duration::from_secs(1)), ..NO_LIMITS };
-        assert_eq!(run_on(port, port.budget, queue.path(), &sh(&script), limits, |_| {}), Ok(5));
+        assert_eq!(run_on(port, port.budget, queue.path(), &sh(&script), limits, |_| {}).unwrap(), 5);
     }
 
     #[test]

@@ -385,7 +385,7 @@ fn write_global_config(tasks_dir: &Path, config: &GlobalConfig, port_intent: Ser
 
     // Ensure the tasks directory exists
     if let Some(parent) = config_path.parent() {
-        fs::create_dir_all(parent).map_err(|e| ConfigError::IoError(format!("Failed to create tasks directory: {}", e)))?;
+        fs::create_dir_all(parent).map_err(|e| ConfigError::io("Failed to create tasks directory", &e))?;
     }
 
     let explicit_server_port = match port_intent {
@@ -404,7 +404,7 @@ fn write_global_config(tasks_dir: &Path, config: &GlobalConfig, port_intent: Ser
     // Agent profiles are command sources (DEV-259): the hook keeps a
     // trusted workspace trusted across LoTaR's own config writes.
     crate::config::write_hook::write(tasks_dir, || crate::storage::safety::atomic_write_file(&config_path, &config_yaml))
-        .map_err(|e| ConfigError::IoError(format!("Failed to write global config: {}", e)))?;
+        .map_err(|e| ConfigError::io("Failed to write global config", &e))?;
 
     // Invalidate cache for this tasks_dir
     crate::config::resolution::invalidate_config_cache_for(Some(tasks_dir));
@@ -426,19 +426,19 @@ pub fn overwrite_project_config(tasks_dir: &Path, project_prefix: &str, config: 
 
 fn write_project_config(tasks_dir: &Path, project_prefix: &str, config: &ProjectConfig, patch: bool) -> Result<(), ConfigError> {
     if let Err(e) = crate::storage::safety::validate_project_prefix(project_prefix) {
-        return Err(ConfigError::IoError(e));
+        return Err(ConfigError::Io(std::io::Error::new(std::io::ErrorKind::InvalidInput, e)));
     }
     let project_dir = crate::utils::paths::project_dir(tasks_dir, project_prefix);
     let config_path = crate::utils::paths::project_config_path(tasks_dir, project_prefix);
 
     // Ensure the project directory exists
-    fs::create_dir_all(&project_dir).map_err(|e| ConfigError::IoError(format!("Failed to create project directory: {}", e)))?;
+    fs::create_dir_all(&project_dir).map_err(|e| ConfigError::io("Failed to create project directory", &e))?;
 
     let config_yaml =
         if patch { preserving_project_yaml(tasks_dir, project_prefix, config) } else { crate::config::normalization::to_canonical_project_yaml(config) };
 
     crate::config::write_hook::write(tasks_dir, || crate::storage::safety::atomic_write_file(&config_path, &config_yaml))
-        .map_err(|e| ConfigError::IoError(format!("Failed to write project config: {}", e)))?;
+        .map_err(|e| ConfigError::io("Failed to write project config", &e))?;
 
     // Invalidate cache for this tasks_dir
     crate::config::resolution::invalidate_config_cache_for(Some(tasks_dir));

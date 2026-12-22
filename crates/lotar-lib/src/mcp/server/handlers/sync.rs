@@ -1,4 +1,4 @@
-use super::super::{JsonRpcRequest, JsonRpcResponse, err, ok, resolve_tasks_dir};
+use super::super::{JsonRpcRequest, JsonRpcResponse, err, resolve_tasks_dir, text_result};
 use crate::errors::LoTaRError;
 use crate::services::sync_service::{SyncDirection, SyncOptions, SyncService};
 use serde_json::json;
@@ -35,15 +35,7 @@ fn handle_sync(req: JsonRpcRequest, direction: SyncDirection) -> JsonRpcResponse
     let outcome = SyncService::run(&resolver, direction, options);
 
     match outcome {
-        Ok(result) => {
-            let payload = serde_json::to_string_pretty(&result).unwrap_or_else(|_| "{}".into());
-            ok(
-                req.id,
-                json!({
-                    "content": [ { "type": "text", "text": payload } ]
-                }),
-            )
-        }
+        Ok(result) => text_result(req.id, &result),
         Err(sync_error) => {
             let code = match sync_error {
                 LoTaRError::ValidationError(_) => -32602,

@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use std::path::Path;
 
 use serde::Serialize;
@@ -9,9 +10,9 @@ use crate::services::sprint_assignment::{self, SprintBacklogEntry};
 
 use super::context::AssignmentContext;
 
-pub(crate) fn handle_backlog(backlog_args: &SprintBacklogArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_backlog(backlog_args: &SprintBacklogArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     if backlog_args.limit == 0 {
-        return Err("--limit must be greater than zero".to_string());
+        return Err("--limit must be greater than zero".into());
     }
 
     let mut context = match AssignmentContext::try_open(tasks_root)? {

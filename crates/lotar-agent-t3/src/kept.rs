@@ -13,6 +13,7 @@
 use super::{SETTLE_TIMEOUT, resumed, settle_session, ticket_done_state, workspace_root_of};
 use crate::config::AgentConfigExt;
 use crate::config::types::AgentRunnerKind;
+use crate::errors::AgentResult;
 use crate::services::agent_log_service::{AgentLogService, JobLogEntry};
 use crate::utils::time;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -279,7 +280,7 @@ fn settle_ticket(tasks_dir: &Path, ticket_id: &str, threads: &[(&Thread, &resume
             _ if shown.status != "completed" => settle_ended(tasks_dir, thread).map(|()| link.unwrap_or(&thread.thread).to_string()),
             Some(config) => record_for(tasks_dir, &thread.thread, record, thread.agent.as_deref(), config)
                 .and_then(|record| settle_session(&record, thread.agent.as_deref(), config, limit)),
-            None => Err(format!("{ticket_id}'s configuration can't be read")),
+            None => Err(format!("{ticket_id}'s configuration can't be read").into()),
         };
         match settled {
             Ok(settled_link) => note(tasks_dir, thread, format!("Settled the T3 Code thread {settled_link}")),
@@ -294,7 +295,7 @@ fn settle_ticket(tasks_dir: &Path, ticket_id: &str, threads: &[(&Thread, &resume
 
 /// Settle `thread`, whose run ended otherwise than `completed`, through the internal API (`thread.settle`) of the T3
 /// Code server its job's profile ran it on (DEV-1021).
-fn settle_ended(tasks_dir: &Path, thread: &Thread) -> Result<(), String> {
+fn settle_ended(tasks_dir: &Path, thread: &Thread) -> AgentResult<()> {
     let cli = super::job_t3_cli(tasks_dir, &thread.ticket_id, thread.agent.as_deref())
         .ok_or_else(|| "harnessmux has no t3 agent to reach T3 Code with".to_string())?;
     super::thread_api::settle_thread(&cli, &thread.thread)
@@ -309,13 +310,13 @@ fn record_for(
     record: Option<harnessmux::SessionRecord>,
     agent: Option<&str>,
     config: &crate::config::types::ResolvedConfig,
-) -> Result<harnessmux::SessionRecord, String> {
+) -> AgentResult<harnessmux::SessionRecord> {
     let checkout = || super::resolve_repo_root(tasks_dir).unwrap_or_else(|| workspace_root_of(tasks_dir));
     let mut record = match record {
         Some(record) => record,
         None => {
             let profile = match agent.and_then(|name| config.agent().agent_profiles.get(name)) {
-                Some(profile) => crate::services::agent_runner::session_profile(profile, HashMap::new()).map_err(|err| err.to_string())?,
+                Some(profile) => crate::services::agent_runner::session_profile(profile, HashMap::new())?,
                 None => harnessmux::Profile::default(),
             };
             harnessmux::SessionRecord::new("lotar-settle", AgentRunnerKind::T3.as_str(), &checkout(), profile).map_err(|err| err.to_string())?

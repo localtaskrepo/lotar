@@ -289,20 +289,27 @@ impl ReleaseService {
 
     /// Add tickets to a release, move them into it (leaving their other
     /// releases), or remove them from it.
-    pub fn assign(storage: &mut Storage, reference: &str, tasks: &[String], action: ReleaseAssignmentAction) -> Result<ReleaseAssignmentOutcome, String> {
+    pub fn assign(storage: &mut Storage, reference: &str, tasks: &[String], action: ReleaseAssignmentAction) -> LoTaRResult<ReleaseAssignmentOutcome> {
+        // Callers show a ValidationError's bare text here: a refused lookup or
+        // update keeps its "Validation error: ".
+        let in_full = |error| match error {
+            LoTaRError::ValidationError(_) => LoTaRError::Message(error.to_string()),
+            error => error,
+        };
         if tasks.is_empty() {
-            return Err("Provide at least one task identifier via arguments or --select filters.".to_string());
+            return Err(LoTaRError::ValidationError("Provide at least one task identifier via arguments or --select filters.".to_string()));
         }
-        let record = Self::resolve(&storage.root_path, reference).map_err(|error| error.to_string())?;
+        let record = Self::resolve(&storage.root_path, reference).map_err(in_full)?;
         let mut modified = Vec::new();
         let mut unchanged = Vec::new();
         let mut seen = BTreeSet::new();
         for raw in tasks {
-            let task_id = crate::services::sprint_assignment::resolve_task_identifier(storage, raw)?;
+            let task_id =
+                crate::services::sprint_assignment::resolve_task_identifier(storage, raw).map_err(|error| LoTaRError::ValidationError(error.to_string()))?;
             if !seen.insert(task_id.clone()) {
                 continue;
             }
-            let task = TaskService::get(storage, &task_id, None).map_err(|error| error.to_string())?;
+            let task = TaskService::get(storage, &task_id, None).map_err(in_full)?;
             let mut releases: Vec<u32> = match action {
                 ReleaseAssignmentAction::Add => task.releases.iter().copied().chain([record.id]).collect(),
                 ReleaseAssignmentAction::Move => vec![record.id],
@@ -314,7 +321,7 @@ impl ReleaseService {
                 unchanged.push(task_id);
                 continue;
             }
-            TaskService::update_with_receipt(storage, &task_id, releases_patch(releases), TaskUpdateContext::default()).map_err(|error| error.to_string())?;
+            TaskService::update_with_receipt(storage, &task_id, releases_patch(releases), TaskUpdateContext::default()).map_err(in_full)?;
             modified.push(task_id);
         }
         Ok(ReleaseAssignmentOutcome { action, record, modified, unchanged })

@@ -95,7 +95,7 @@ fn smart_default_basic_string_cases() {
 
     // 5: empty values -> error
     let empty: Vec<String> = vec![];
-    let err = add_test_support::smart_default_string(None, &global_default, &empty, "test_field").unwrap_err();
+    let err = add_test_support::smart_default_string(None, &global_default, &empty, "test_field").unwrap_err().to_string();
     assert!(err.contains("configuration error"));
 }
 

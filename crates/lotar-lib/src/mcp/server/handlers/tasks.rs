@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use super::super::hints::{EnumHints, enum_hints_to_value, make_enum_error_data};
 use super::super::{
-    JsonRpcRequest, JsonRpcResponse, MCP_DEFAULT_TASK_LIST_LIMIT, MCP_MAX_TASK_LIST_LIMIT, err, internal_error, ok, parse_cursor_value, parse_limit_value,
+    JsonRpcRequest, JsonRpcResponse, MCP_DEFAULT_TASK_LIST_LIMIT, MCP_MAX_TASK_LIST_LIMIT, err, internal_error, parse_cursor_value, parse_limit_value,
     resolve_tasks_dir, text_result,
 };
 use crate::api_types::{TaskCreate, TaskDTO, TaskUpdate};
@@ -350,6 +350,17 @@ pub(crate) fn handle_task_update(req: JsonRpcRequest) -> JsonRpcResponse {
     }
 }
 
+/// A failed comment change on task `id`.
+fn comment_error(req_id: Option<Value>, id: &str, error: &LoTaRError) -> JsonRpcResponse {
+    match error {
+        LoTaRError::TaskNotFound(_) | LoTaRError::ProjectNotFound(_) => {
+            err(req_id, -32004, "Task not found", Some(json!({"message": format!("Task '{id}' not found")})))
+        }
+        LoTaRError::ValidationError(message) if message.starts_with("Invalid comment index") => err(req_id, -32602, "Invalid comment index", None),
+        error => internal_error(req_id, error),
+    }
+}
+
 pub(crate) fn handle_task_comment_add(req: JsonRpcRequest) -> JsonRpcResponse {
     let id = match req.params.get("id").and_then(|v| v.as_str()) {
         Some(s) if !s.trim().is_empty() => s.trim().to_string(),
@@ -368,13 +379,7 @@ pub(crate) fn handle_task_comment_add(req: JsonRpcRequest) -> JsonRpcResponse {
     let added = match crate::services::instance_writes::comment(&mut storage, &id, request, &|_| {}) {
         Ok(added) => added,
         Err(LoTaRError::ValidationError(message)) => return err(req.id, -32602, &message, None),
-        Err(error) => {
-            let msg = error.to_string();
-            if msg.contains("not found") {
-                return err(req.id, -32004, "Task not found", Some(json!({"message": format!("Task '{}' not found", id)})));
-            }
-            return internal_error(req.id, msg);
-        }
+        Err(error) => return comment_error(req.id, &id, &error),
     };
 
     // An identical open question writes nothing (DEV-949).
@@ -424,16 +429,7 @@ pub(crate) fn handle_task_comment_update(req: JsonRpcRequest) -> JsonRpcResponse
         match crate::services::instance_writes::change_comment(&mut storage, &id, index, crate::services::instance_writes::CommentChange::Edit(&text), &|_| {})
         {
             Ok(receipt) => receipt.dto,
-            Err(error) => {
-                let msg = error.to_string();
-                if msg.contains("not found") {
-                    return err(req.id, -32004, "Task not found", Some(json!({"message": format!("Task '{}' not found", id)})));
-                }
-                if msg.contains("Invalid comment index") {
-                    return err(req.id, -32602, "Invalid comment index", None);
-                }
-                return internal_error(req.id, msg);
-            }
+            Err(error) => return comment_error(req.id, &id, &error),
         };
 
     let payload = json!({
@@ -475,16 +471,7 @@ fn comment_deleted(req: JsonRpcRequest, delete: bool) -> JsonRpcResponse {
     let result = crate::services::instance_writes::change_comment(&mut storage, &id, index, change, &|_| {});
     let receipt = match result {
         Ok(receipt) => receipt,
-        Err(error) => {
-            let msg = error.to_string();
-            if msg.contains("not found") {
-                return err(req.id, -32004, "Task not found", Some(json!({"message": format!("Task '{}' not found", id)})));
-            }
-            if msg.contains("Invalid comment index") {
-                return err(req.id, -32602, "Invalid comment index", None);
-            }
-            return internal_error(req.id, msg);
-        }
+        Err(error) => return comment_error(req.id, &id, &error),
     };
     let payload = json!({
         "status": "ok",
@@ -664,7 +651,7 @@ fn handle_task_bulk_reference_mutation(req: JsonRpcRequest, is_add: bool) -> Jso
             match project_resolver.get_full_task_id(&id, Some(project_override)) {
                 Ok(full) => full,
                 Err(e) => {
-                    failed.push(json!({"id": id, "error": e}));
+                    failed.push(json!({"id": id, "error": e.to_string()}));
                     if stop_on_error {
                         break;
                     }
@@ -807,7 +794,7 @@ fn handle_task_reference_mutation(req: JsonRpcRequest, is_add: bool) -> JsonRpcR
     let full_id = match project_resolver.get_full_task_id(&id, project) {
         Ok(v) => v,
         Err(e) => {
-            return err(req.id, -32602, "Invalid task id", Some(json!({"message": e})));
+            return err(req.id, -32602, "Invalid task id", Some(json!({"message": e.to_string()})));
         }
     };
 
@@ -1232,10 +1219,5 @@ pub(crate) fn handle_task_list(req: JsonRpcRequest) -> JsonRpcResponse {
         payload.insert("enumHints".into(), enum_hints_to_value(&hints));
     }
 
-    ok(
-        req.id,
-        json!({
-            "content": [ { "type": "text", "text": serde_json::to_string_pretty(&Value::Object(payload)).unwrap_or_else(|_| "{}".into()) } ]
-        }),
-    )
+    text_result(req.id, &Value::Object(payload))
 }

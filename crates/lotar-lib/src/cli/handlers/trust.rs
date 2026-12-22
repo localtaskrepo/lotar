@@ -2,6 +2,7 @@
 //! profiles (DEV-259), like `direnv allow`.
 
 use crate::automation::types::{AutomationRunAction, AutomationRunCommand};
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::automation_service::AutomationService;
 use crate::trust::{TrustService, TrustState};
@@ -11,12 +12,12 @@ use std::path::Path;
 pub struct TrustHandler;
 
 impl TrustHandler {
-    pub fn execute(status: bool, revoke: bool, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub fn execute(status: bool, revoke: bool, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let tasks_dir = resolver.path.as_path();
         let json = matches!(renderer.format, OutputFormat::Json);
 
         if revoke {
-            let removed = TrustService::revoke(tasks_dir).map_err(|e| e.to_string())?;
+            let removed = TrustService::revoke(tasks_dir)?;
             if json {
                 renderer.emit_json(&serde_json::json!({ "revoked": removed }));
             } else if removed {
@@ -51,7 +52,7 @@ impl TrustHandler {
             return Ok(());
         }
 
-        let trusted = TrustService::trust(tasks_dir).map_err(|e| e.to_string())?;
+        let trusted = TrustService::trust(tasks_dir)?;
         let skipped_runs = if trusted { AutomationService::rerun_skipped_runs(tasks_dir) } else { Vec::new() };
         if json {
             renderer.emit_json(&serde_json::json!({

@@ -90,14 +90,14 @@ fn resolve_project_scenarios() {
     assert_eq!(resolver.resolve_project("AUTH-123", Some("auth")).unwrap(), "AUTH");
     let result = resolver.resolve_project("AUTH-123", Some("FRONTEND"));
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("Project mismatch"));
+    assert!(result.unwrap_err().to_string().contains("Project mismatch"));
     assert_eq!(resolver.resolve_project("123", Some("MOBILE")).unwrap(), "MOBI");
     assert_eq!(resolver.resolve_project("AUTH-123", None).unwrap(), "AUTH");
     assert_eq!(resolver.resolve_project("123", None).unwrap(), "TEST");
     assert_eq!(resolver.resolve_project("", None).unwrap(), "TEST");
     let result = resolver.resolve_project("123", Some("INVALID!"));
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("Invalid project name"));
+    assert!(result.unwrap_err().to_string().contains("Invalid project name"));
 }
 
 #[test]

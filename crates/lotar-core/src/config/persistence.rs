@@ -53,14 +53,12 @@ pub fn load_home_config() -> Result<GlobalConfig, ConfigError> {
     if !home_config_honored() {
         return Err(ConfigError::FileNotFound("Home config ignored in test mode".to_string()));
     }
-    let path = crate::utils::paths::home_config_path().ok_or(ConfigError::IoError("Home directory not found".to_string()))?;
+    let path = crate::utils::paths::home_config_path().ok_or(ConfigError::Io(std::io::Error::new(std::io::ErrorKind::NotFound, "Home directory not found")))?;
     warn_insecure_home_config_permissions(&path);
     let mut loaded = load_config_file(&path);
     match &loaded {
         Err(ConfigError::ParseError(detail)) => warn_ignored_home_config(&path, &format!("{detail}. Run lotar config validate")),
-        Err(ConfigError::IoError(detail)) => {
-            warn_ignored_home_config(&path, &format!("{detail}. Rerun outside the agent's sandbox or fix the file's permissions"))
-        }
+        Err(ConfigError::Io(detail)) => warn_ignored_home_config(&path, &format!("{detail}. Rerun outside the agent's sandbox or fix the file's permissions")),
         _ => {}
     }
     if let Ok(config) = &mut loaded {
@@ -87,7 +85,9 @@ pub fn load_home_config_with_override(home_config_path: Option<&Path>) -> Result
     }
     let path = match home_config_path {
         Some(override_path) => override_path.to_path_buf(),
-        None => crate::utils::paths::home_config_path().ok_or(ConfigError::IoError("Home directory not found".to_string()))?,
+        None => {
+            crate::utils::paths::home_config_path().ok_or(ConfigError::Io(std::io::Error::new(std::io::ErrorKind::NotFound, "Home directory not found")))?
+        }
     };
     warn_insecure_home_config_permissions(&path);
     let mut loaded = load_config_file(&path);
@@ -167,7 +167,7 @@ pub fn load_project_config_from_dir(project_name: &str, tasks_dir: &Path) -> Res
         return Ok(ProjectConfig::new(project_name.to_string()));
     }
 
-    let content = fs::read_to_string(&path).map_err(|e| ConfigError::IoError(format!("Failed to read project config: {}", e)))?;
+    let content = fs::read_to_string(&path).map_err(|e| ConfigError::io("Failed to read project config", &e))?;
 
     // Prefer normalization-aware parse so dotted/nested canonical YAML is supported everywhere
     crate::config::normalization::parse_project_from_yaml_str(project_name, &content)
@@ -178,7 +178,7 @@ fn load_config_file(path: &Path) -> Result<GlobalConfig, ConfigError> {
     // Not `path.exists()`: a sandbox that denies the file would make it look absent (DEV-1170).
     let content = fs::read_to_string(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => ConfigError::FileNotFound(path.to_string_lossy().to_string()),
-        _ => ConfigError::IoError(format!("Failed to read config: {}", e)),
+        _ => ConfigError::io("Failed to read config", &e),
     })?;
 
     // Prefer normalization-aware parse so dotted/nested canonical YAML is supported everywhere
@@ -201,7 +201,7 @@ fn create_default_global_config(tasks_dir: Option<&Path>) -> Result<(), ConfigEr
     if let Some(parent) = config_path.parent()
         && !parent.exists()
     {
-        fs::create_dir_all(parent).map_err(|e| ConfigError::IoError(format!("Failed to create tasks directory: {}", e)))?;
+        fs::create_dir_all(parent).map_err(|e| ConfigError::io("Failed to create tasks directory", &e))?;
     }
 
     // Create default config with auto-detected prefix
@@ -220,7 +220,7 @@ fn create_default_global_config(tasks_dir: Option<&Path>) -> Result<(), ConfigEr
     // Write in canonical nested format
     let config_yaml = crate::config::normalization::to_canonical_global_yaml(&default_config);
 
-    fs::write(&config_path, config_yaml).map_err(|e| ConfigError::IoError(format!("Failed to write default global config: {}", e)))?;
+    fs::write(&config_path, config_yaml).map_err(|e| ConfigError::io("Failed to write default global config", &e))?;
 
     // Invalidate cache for this tasks_dir after creation
     if let Some(dir) = tasks_dir {

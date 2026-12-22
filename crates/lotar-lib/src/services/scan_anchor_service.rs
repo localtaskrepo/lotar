@@ -78,7 +78,7 @@ pub fn run_anchor_pass(
     line_scanner: &crate::scanner::Scanner,
     repo_root: Option<&Path>,
     options: &AnchorPassOptions<'_>,
-    mut before_apply: impl FnMut(&str) -> Result<(), String>,
+    mut before_apply: impl FnMut(&str) -> LoTaRResult<()>,
 ) -> LoTaRResult<AnchorPassReport> {
     let mut report = AnchorPassReport::default();
     let tasks = storage.search(&TaskFilter::default());
@@ -191,7 +191,7 @@ pub fn run_anchor_pass(
             report.updated_tasks += 1;
             continue;
         }
-        before_apply(&task_id).map_err(crate::errors::LoTaRError::ValidationError)?;
+        before_apply(&task_id).map_err(|error| crate::errors::LoTaRError::ValidationError(error.to_string()))?;
         let outcome = storage.mutate_task(&task_id, |fresh| {
             let changed = apply_plan(&mut fresh.references, &plan);
             if changed {

@@ -5,14 +5,13 @@ use std::fmt::Write as _;
 use super::super::hints::{EnumHints, enum_hints_to_value};
 use super::super::{
     JsonRpcRequest, JsonRpcResponse, MCP_DEFAULT_BACKLOG_LIMIT, MCP_DEFAULT_SPRINT_LIST_LIMIT, MCP_MAX_BACKLOG_LIMIT, MCP_MAX_CURSOR,
-    MCP_MAX_SPRINT_LIST_LIMIT, domain_service_error, err, integrity_value, internal_error, ok, parse_cursor_value, parse_limit_value, resolve_tasks_dir,
-    text_result,
+    MCP_MAX_SPRINT_LIST_LIMIT, domain_service_error, err, integrity_value, internal_error, ok, parse_cursor_value, parse_limit_value, plain_text_result,
+    resolve_tasks_dir, text_result,
 };
 use crate::api_types::{
     SprintAssignmentRequest, SprintAssignmentResponse, SprintCreateRequest, SprintCreateResponse, SprintDeleteRequest, SprintDeleteResponse,
     SprintIntegrityDiagnostics, SprintListItem, SprintSelector, SprintUpdateRequest, SprintUpdateResponse,
 };
-use crate::cli::handlers::sprint::sprint_error;
 use crate::config::resolution;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::sprint_assignment::{self, SprintBacklogOptions};
@@ -310,12 +309,7 @@ pub(crate) fn handle_sprint_summary(req: JsonRpcRequest) -> JsonRpcResponse {
     };
 
     let summary = compute_sprint_summary(&storage, &record, &resolved_config, Timestamp::now());
-    ok(
-        req.id,
-        json!({
-            "content": [ { "type": "text", "text": serde_json::to_string_pretty(&summary.payload).unwrap_or_else(|_| "{}".into()) } ]
-        }),
-    )
+    text_result(req.id, &summary.payload)
 }
 
 pub(crate) fn handle_sprint_burndown(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -346,15 +340,10 @@ pub(crate) fn handle_sprint_burndown(req: JsonRpcRequest) -> JsonRpcResponse {
 
     let ctx = match compute_sprint_burndown(&storage, &record, &resolved_config, Timestamp::now()) {
         Ok(ctx) => ctx,
-        Err(msg) => return err(req.id, -32602, msg.as_str(), None),
+        Err(error) => return err(req.id, -32602, &error.to_string(), None),
     };
 
-    ok(
-        req.id,
-        json!({
-            "content": [ { "type": "text", "text": serde_json::to_string_pretty(&ctx.payload).unwrap_or_else(|_| "{}".into()) } ]
-        }),
-    )
+    text_result(req.id, &ctx.payload)
 }
 
 pub(crate) fn handle_sprint_velocity(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -429,7 +418,7 @@ fn write<B: serde::Serialize, T: serde::de::DeserializeOwned>(
     local: impl FnOnce() -> LoTaRResult<T>,
 ) -> LoTaRResult<T> {
     let body = serde_json::to_value(body).map_err(|error| LoTaRError::SerializationError(error.to_string()))?;
-    crate::services::instance_writes::forward(root, None, &|_| {}, path, &body, local).map_err(sprint_error)
+    crate::services::instance_writes::forward(root, None, &|_| {}, path, &body, local)
 }
 
 /// What sprint membership tools (add/remove) share: storage, sprint
@@ -496,10 +485,7 @@ impl MembershipRequest {
         let path = if remove { "/api/sprints/remove" } else { "/api/sprints/add" };
         let body = serde_json::to_value(&request).map_err(|error| MembershipError::Internal(error.to_string()))?;
         if let Some(answer) = crate::services::instance_writes::send(&self.storage.root_path, None, &|_| {}, path, &body) {
-            return answer.and_then(crate::services::instance_writes::data).map_err(|error| match error {
-                LoTaRError::ValidationError(message) => MembershipError::Refused(message),
-                error => MembershipError::Internal(error.to_string()),
-            });
+            return answer.and_then(crate::services::instance_writes::data).map_err(MembershipError::from);
         }
         let integrity = sprint_integrity::check_missing_sprints(&mut self.storage, &mut self.records, self.cleanup_missing, None)
             .map_err(|error| MembershipError::Internal(format!("Failed to clean up sprint references: {}", error)))?;
@@ -507,8 +493,7 @@ impl MembershipRequest {
             sprint_assignment::remove_tasks(&mut self.storage, &mut self.records, &self.tasks, self.sprint_ref.as_deref())
         } else {
             sprint_assignment::assign_tasks(&mut self.storage, &mut self.records, &self.tasks, self.sprint_ref.as_deref(), allow_closed, force_single)
-        }
-        .map_err(MembershipError::Refused)?;
+        }?;
         Ok(SprintAssignmentResponse {
             status: "ok".to_string(),
             action: outcome.action.as_str().to_string(),
@@ -532,6 +517,17 @@ enum MembershipError {
     /// The service refused it: an invalid parameter.
     Refused(String),
     Internal(String),
+}
+
+impl From<LoTaRError> for MembershipError {
+    fn from(error: LoTaRError) -> Self {
+        match error {
+            LoTaRError::ValidationError(message) | LoTaRError::Message(message) => MembershipError::Refused(message),
+            // A busy storage lock: the caller can retry.
+            LoTaRError::IoError(err) if err.kind() == std::io::ErrorKind::WouldBlock => MembershipError::Refused(format!("IO error: {err}")),
+            error => MembershipError::Internal(error.to_string()),
+        }
+    }
 }
 
 impl MembershipError {
@@ -674,7 +670,7 @@ pub(crate) fn handle_sprint_delete(req: JsonRpcRequest) -> JsonRpcResponse {
         Err(error) => return internal_error(req.id, error.to_string()),
     };
     let answer = match crate::services::instance_writes::send(&resolver.path, None, &|_| {}, "/api/sprints/delete", &body) {
-        Some(answer) => answer.and_then(crate::services::instance_writes::data::<SprintDeleteResponse>).map_err(sprint_error),
+        Some(answer) => answer.and_then(crate::services::instance_writes::data::<SprintDeleteResponse>),
         None => SprintService::delete_with_cleanup(&mut storage, sprint_id, cleanup_missing),
     };
     let response = match answer {
@@ -728,7 +724,7 @@ pub(crate) fn handle_sprint_reorder(req: JsonRpcRequest) -> JsonRpcResponse {
     };
     let storage = Storage { root_path: resolver.path };
     match write(&storage.root_path, "/api/sprints/order", &request, || crate::services::task_order::reorder(&storage, &request)) {
-        Ok(response) => ok(req.id, json!({"content": [{"type": "text", "text": serde_json::to_string(&response).expect("serializable order")}]})),
+        Ok(response) => plain_text_result(req.id, &serde_json::to_string(&response).expect("serializable order")),
         Err(error) => {
             let code = match &error {
                 crate::errors::LoTaRError::ValidationError(_)
@@ -817,7 +813,7 @@ pub(crate) fn handle_sprint_backlog(req: JsonRpcRequest) -> JsonRpcResponse {
 
     let result = match sprint_assignment::fetch_backlog(&storage, &options) {
         Ok(result) => result,
-        Err(msg) => return err(req.id, -32602, msg.as_str(), None),
+        Err(error) => return err(req.id, -32602, &error.to_string(), None),
     };
     let total_entries = result.entries.len();
     let start = cursor.min(total_entries);

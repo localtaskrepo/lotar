@@ -1,4 +1,5 @@
 use crate::cli::handlers::CommandHandler;
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::utils::resolve_project_input;
 use crate::workspace::TasksDirectoryResolver;
@@ -16,12 +17,12 @@ pub struct ChangelogHandler;
 
 impl CommandHandler for ChangelogHandler {
     type Args = ChangelogArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let ChangelogArgs { since, global } = args;
         renderer.log_info("BEGIN CHANGELOG");
-        let outcome = (|| -> Result<(), String> {
+        let outcome = (|| -> LoTaRResult<()> {
             let cwd = std::env::current_dir().map_err(|e| format!("Failed to resolve current directory: {}", e))?;
             let maybe_repo = crate::utils::git::find_repo_root(&cwd);
             if let Some(repo_root) = maybe_repo {
@@ -63,9 +64,9 @@ impl CommandHandler for ChangelogHandler {
                         // A ref git doesn't know is an error, not "no
                         // changes" (DEV-283).
                         Ok(o) => {
-                            return Err(format!("git diff {}..HEAD failed: {}", ref_base, String::from_utf8_lossy(&o.stderr).trim()));
+                            return Err(format!("git diff {}..HEAD failed: {}", ref_base, String::from_utf8_lossy(&o.stderr).trim()).into());
                         }
-                        Err(e) => return Err(format!("Failed to run git: {e}")),
+                        Err(e) => return Err(format!("Failed to run git: {e}").into()),
                     }
                 } else {
                     // Working + staged vs HEAD, use porcelain to detect .tasks changes
@@ -106,9 +107,9 @@ impl CommandHandler for ChangelogHandler {
                             iter.collect()
                         }
                         Ok(o) => {
-                            return Err(format!("git status failed: {}", String::from_utf8_lossy(&o.stderr).trim()));
+                            return Err(format!("git status failed: {}", String::from_utf8_lossy(&o.stderr).trim()).into());
                         }
-                        Err(e) => return Err(format!("Failed to run git: {e}")),
+                        Err(e) => return Err(format!("Failed to run git: {e}").into()),
                     }
                 };
 

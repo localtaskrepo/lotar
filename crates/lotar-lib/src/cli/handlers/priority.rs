@@ -5,6 +5,7 @@ use crate::cli::handlers::task::render::{
     PropertyCurrent, PropertyNoop, PropertySuccess, render_property_current, render_property_noop, render_property_success,
 };
 use crate::cli::validation::CliValidator;
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::storage::task::Task;
 use crate::types::Priority;
@@ -15,7 +16,7 @@ pub struct PriorityHandler;
 
 impl CommandHandler for PriorityHandler {
     type Args = PriorityArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let PriorityArgs { task_id, new_priority, explicit_project, dry_run, explain } = args;
@@ -50,7 +51,7 @@ fn handle_set_priority(
     renderer: &OutputRenderer,
     dry_run: bool,
     explain: bool,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let validator = CliValidator::new(&ctx.config);
     renderer.log_debug(format_args!("priority: validating new_priority='{}'", candidate));
 
@@ -82,7 +83,7 @@ fn handle_set_priority(
 
     renderer.log_debug("priority: persisting change via TaskService");
     let patch = crate::api_types::TaskUpdate { priority: Some(validated_priority.to_string()), ..Default::default() };
-    crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?;
+    crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?;
     renderer.log_info("priority: updated successfully");
 
     render_priority_success(renderer, full_id, &old_priority, &validated_priority);

@@ -14,6 +14,7 @@ mod tags;
 
 use crate::cli::args::stats::{StatsAction, StatsArgs};
 use crate::cli::handlers::CommandHandler;
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -21,7 +22,7 @@ pub struct StatsHandler;
 
 impl CommandHandler for StatsHandler {
     type Args = StatsArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         match args.action {

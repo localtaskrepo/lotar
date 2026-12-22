@@ -1,6 +1,7 @@
 use crate::api_types::TaskDTO;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::elsewhere::refusal;
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::services::task_service::TaskService;
 use crate::storage::task::Task;
@@ -23,7 +24,7 @@ pub struct LoadedDeletedAwareTask {
 /// fallback, effective-project update) but resolving through
 /// `TaskService::get_including_deleted` so soft-deleted tasks remain
 /// addressable for delete/restore flows.
-pub fn load_task_including_deleted(ctx: &mut TaskCommandContext, raw_id: &str, project: Option<&str>) -> Result<LoadedDeletedAwareTask, String> {
+pub fn load_task_including_deleted(ctx: &mut TaskCommandContext, raw_id: &str, project: Option<&str>) -> LoTaRResult<LoadedDeletedAwareTask> {
     ctx.project_resolver
         .validate_task_id_format(raw_id)
         .map_err(|e| refusal(raw_id, ctx.storage_root()).unwrap_or_else(|| format!("Invalid task ID: {}", e)))?;
@@ -45,7 +46,7 @@ pub fn load_task_including_deleted(ctx: &mut TaskCommandContext, raw_id: &str, p
                 task_opt = TaskService::get_including_deleted(&ctx.storage, &full_id, Some(project_prefix.as_str())).ok();
             }
             Err(err) => {
-                return Err(format!("Task '{}' not found: {}", raw_id, err));
+                return Err(format!("Task '{}' not found: {}", raw_id, err).into());
             }
         }
     }
@@ -57,7 +58,7 @@ pub fn load_task_including_deleted(ctx: &mut TaskCommandContext, raw_id: &str, p
     Ok(LoadedDeletedAwareTask { full_id, project_prefix, task })
 }
 
-pub fn load_task(ctx: &mut TaskCommandContext, raw_id: &str, project: Option<&str>) -> Result<LoadedTask, String> {
+pub fn load_task(ctx: &mut TaskCommandContext, raw_id: &str, project: Option<&str>) -> LoTaRResult<LoadedTask> {
     ctx.project_resolver
         .validate_task_id_format(raw_id)
         .map_err(|e| refusal(raw_id, ctx.storage_root()).unwrap_or_else(|| format!("Invalid task ID: {}", e)))?;
@@ -77,7 +78,7 @@ pub fn load_task(ctx: &mut TaskCommandContext, raw_id: &str, project: Option<&st
                 task_opt = Some(task);
             }
             Err(err) => {
-                return Err(format!("Task '{}' not found: {}", raw_id, err));
+                return Err(format!("Task '{}' not found: {}", raw_id, err).into());
             }
         }
     }
@@ -85,7 +86,7 @@ pub fn load_task(ctx: &mut TaskCommandContext, raw_id: &str, project: Option<&st
     let task = task_opt.ok_or_else(|| missing_task_message(ctx, raw_id, &full_id))?;
 
     if task.deleted_at.is_some() {
-        return Err(format!("Task '{}' is soft-deleted; restore it before reading or editing it", raw_id));
+        return Err(format!("Task '{}' is soft-deleted; restore it before reading or editing it", raw_id).into());
     }
 
     ctx.update_effective_project(Some(project_prefix.as_str()))?;
@@ -111,8 +112,8 @@ pub fn plan_auto_populate_members(ctx: &mut TaskCommandContext, task: &Task) {
     ctx.config.members = merged;
 }
 
-pub fn ensure_membership(ctx: &TaskCommandContext, task: &Task, project_prefix: &str) -> Result<(), String> {
-    TaskService::enforce_membership(task, &ctx.config, project_prefix).map_err(|e| format!("Member validation failed: {}", e))
+pub fn ensure_membership(ctx: &TaskCommandContext, task: &Task, project_prefix: &str) -> LoTaRResult<()> {
+    TaskService::enforce_membership(task, &ctx.config, project_prefix).map_err(|e| format!("Member validation failed: {}", e).into())
 }
 
 pub fn render_edit_preview(renderer: &OutputRenderer, id: &str, task: &Task) {

@@ -1,6 +1,7 @@
 //! Helpers shared by the `lotar stats` subcommands: project scoping, task
 //! loading, the git window for history-based stats, and list output.
 
+use crate::errors::LoTaRResult;
 use crate::utils::time::Rfc3339;
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
@@ -24,7 +25,7 @@ pub(crate) fn scope_project(global: bool, project: Option<&str>, resolver: &Task
 /// Current task snapshot for the scope (all projects when `None`).
 /// Tasks in scope that match `filter`, a query in the web search syntax,
 /// run as the shared task query (DEV-238). An empty filter keeps every task.
-pub(crate) fn list_tasks(scope_project: Option<&str>, resolver: &TasksDirectoryResolver, filter: &str) -> Result<Vec<(String, TaskDTO)>, String> {
+pub(crate) fn list_tasks(scope_project: Option<&str>, resolver: &TasksDirectoryResolver, filter: &str) -> LoTaRResult<Vec<(String, TaskDTO)>> {
     let base = crate::config::resolution::load_and_merge_configs(Some(resolver.path.as_path())).map_err(|e| format!("Failed to load config: {e}"))?;
     let mut input = crate::services::task_list::TaskQueryInput { project: scope_project.map(str::to_string), ..Default::default() };
     input.add_search(&crate::utils::search_syntax::parse(filter)).map_err(|e| e.cli_message())?;
@@ -39,7 +40,7 @@ pub(crate) fn filter_ids(
     scope_project: Option<&str>,
     resolver: &TasksDirectoryResolver,
     filter: &str,
-) -> Result<Option<std::collections::HashSet<String>>, String> {
+) -> LoTaRResult<Option<std::collections::HashSet<String>>> {
     if filter.trim().is_empty() {
         return Ok(None);
     }
@@ -91,7 +92,7 @@ impl GitWindow {
 
 /// Locate the git repository for history-based stats. Outside a repository
 /// this emits an empty result (`header` plus a note) and returns `None`.
-pub(crate) fn git_window(resolver: &TasksDirectoryResolver, renderer: &OutputRenderer, header: Map<String, Value>) -> Result<Option<GitWindow>, String> {
+pub(crate) fn git_window(resolver: &TasksDirectoryResolver, renderer: &OutputRenderer, header: Map<String, Value>) -> LoTaRResult<Option<GitWindow>> {
     const NOTE: &str = "Not in a git repository; returning empty set";
     let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
     let Some(repo_root) = crate::utils::git::find_repo_root(&cwd) else {

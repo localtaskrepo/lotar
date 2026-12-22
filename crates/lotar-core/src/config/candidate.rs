@@ -442,7 +442,7 @@ fn enumerate_project_tasks(project_dir: &Path, prefix: &str) -> Result<Vec<(Stri
     for path in files {
         let numeric = crate::utils::filesystem::file_numeric_stem(&path).unwrap_or_default();
         let content = std::fs::read_to_string(&path)
-            .map_err(|e| ConfigError::IoError(format!("Failed to read task file {} during conflict validation: {}", path.display(), e)))?;
+            .map_err(|e| ConfigError::io(&format!("Failed to read task file {} during conflict validation", path.display()), &e))?;
         let task: Task = serde_yaml_ng::from_str(&content)
             .map_err(|e| ConfigError::ParseError(format!("Malformed task file {} during conflict validation: {}", path.display(), e)))?;
         tasks.push((format!("{}-{}", prefix, numeric), task));

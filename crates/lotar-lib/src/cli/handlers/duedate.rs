@@ -7,6 +7,7 @@ use crate::cli::handlers::task::render::{
     render_property_preview, render_property_success,
 };
 use crate::cli::validation::CliValidator;
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::Value;
@@ -32,7 +33,7 @@ const DUEDATE_DRY_RUN_EXPLANATION: &str = "due date validated against project se
 
 impl CommandHandler for DueDateHandler {
     type Args = DueDateArgs;
-    type Result = Result<(), String>;
+    type Result = LoTaRResult<()>;
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let DueDateArgs { task_id, new_due_date, explicit_project, dry_run, explain } = args;
@@ -66,7 +67,7 @@ fn handle_set_due_date(
     mut task: crate::storage::task::Task,
     ctx: &mut TaskCommandContext,
     renderer: &OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let validator = CliValidator::new(&ctx.config);
     renderer.log_debug(format_args!("duedate: validating new_due_date='{}'", candidate));
 
@@ -103,7 +104,7 @@ fn handle_set_due_date(
         sprints: None,
         releases: None,
     };
-    let updated = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?.dto;
+    let updated = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?.dto;
 
     render_due_date_success(renderer, full_id, previous.as_deref(), updated.due_date.as_deref());
     Ok(())

@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use jiff::Timestamp;
 use std::path::Path;
 
@@ -21,7 +22,7 @@ use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 
 use super::context::AssignmentContext;
 
-pub(crate) fn handle_add(add_args: &SprintAddArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_add(add_args: &SprintAddArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let change = Change {
         sprint: &add_args.sprint,
         items: &add_args.items,
@@ -74,7 +75,7 @@ pub(crate) fn handle_add(add_args: &SprintAddArgs, tasks_root: &Path, renderer: 
     Ok(())
 }
 
-pub(crate) fn handle_move(move_args: &SprintMoveArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_move(move_args: &SprintMoveArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let change = Change {
         sprint: &move_args.sprint,
         items: &move_args.items,
@@ -122,7 +123,7 @@ pub(crate) fn handle_move(move_args: &SprintMoveArgs, tasks_root: &Path, rendere
     Ok(())
 }
 
-pub(crate) fn handle_remove(remove_args: &SprintRemoveArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_remove(remove_args: &SprintRemoveArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let change = Change {
         sprint: &remove_args.sprint,
         items: &remove_args.items,
@@ -198,7 +199,7 @@ impl Change<'_> {
     /// Apply the change through the running instance when one serves the
     /// folder, else to the files here (DEV-1171). The tasks are chosen here
     /// either way; the instance cleans up missing sprint references itself.
-    fn apply(&self, tasks_root: &Path, renderer: &OutputRenderer) -> Result<Changed, String> {
+    fn apply(&self, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<Changed> {
         let resolver = local_resolver(tasks_root);
         let resolved_config = load_resolved_config(&resolver)?;
         let mut context = AssignmentContext::for_mutation(tasks_root)?;
@@ -208,7 +209,7 @@ impl Change<'_> {
         tasks.sort();
         tasks.dedup();
         if tasks.is_empty() {
-            return Err("Provide at least one task identifier via arguments or --select filters.".to_string());
+            return Err("Provide at least one task identifier via arguments or --select filters.".into());
         }
 
         let request = SprintAssignmentRequest {
@@ -265,7 +266,7 @@ impl Change<'_> {
     }
 }
 
-fn split_assignment_inputs(records: &[SprintRecord], explicit: &Option<String>, items: &[String]) -> Result<(Option<String>, Vec<String>), String> {
+fn split_assignment_inputs(records: &[SprintRecord], explicit: &Option<String>, items: &[String]) -> LoTaRResult<(Option<String>, Vec<String>)> {
     if items.is_empty() {
         return Ok((explicit.clone(), Vec::new()));
     }
@@ -282,7 +283,7 @@ fn split_assignment_inputs(records: &[SprintRecord], explicit: &Option<String>, 
     if sprint_assignment::likely_sprint_reference(records, first) {
         let remaining = items[1..].to_vec();
         if remaining.is_empty() {
-            Err("Provide at least one task identifier after the sprint reference.".to_string())
+            Err("Provide at least one task identifier after the sprint reference.".into())
         } else {
             Ok((Some(items[0].clone()), remaining))
         }
@@ -295,7 +296,7 @@ fn local_resolver(tasks_root: &Path) -> TasksDirectoryResolver {
     TasksDirectoryResolver { path: tasks_root.to_path_buf(), source: TasksDirectorySource::CommandLineFlag }
 }
 
-fn load_resolved_config(resolver: &TasksDirectoryResolver) -> Result<ResolvedConfig, String> {
+fn load_resolved_config(resolver: &TasksDirectoryResolver) -> LoTaRResult<ResolvedConfig> {
     let manager = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path).map_err(|e| format!("Failed to load config: {}", e))?;
     Ok(manager.get_resolved_config().clone())
 }
@@ -308,7 +309,7 @@ pub(crate) fn select_task_ids(
     storage: &Storage,
     resolver: &TasksDirectoryResolver,
     config: &ResolvedConfig,
-) -> Result<Vec<String>, String> {
+) -> LoTaRResult<Vec<String>> {
     if !args.is_active() {
         return Ok(Vec::new());
     }

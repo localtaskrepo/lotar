@@ -1,3 +1,4 @@
+use crate::errors::LoTaRResult;
 use crate::utils::time::Rfc3339;
 use jiff::Timestamp;
 use std::path::Path;
@@ -15,10 +16,10 @@ use crate::storage::manager::Storage;
 
 use crate::cli::handlers::sprint::operations::resolve_sprint_records_context;
 
-pub(crate) fn handle_show(show_args: &SprintShowArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_show(show_args: &SprintShowArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let storage = Storage::try_open(tasks_root).ok_or_else(|| "No sprints found. Create one before showing details.".to_string())?;
 
-    let record = SprintService::get(&storage, show_args.sprint_id).map_err(|err| err.to_string())?;
+    let record = SprintService::get(&storage, show_args.sprint_id)?;
 
     let lifecycle = sprint_status::derive_status(&record.sprint, Timestamp::now());
     let summary = SprintSummary::from_record(&record, &lifecycle);
@@ -71,7 +72,7 @@ pub(crate) fn handle_show(show_args: &SprintShowArgs, tasks_root: &Path, rendere
     Ok(())
 }
 
-pub(crate) fn handle_review(review_args: &SprintReviewArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_review(review_args: &SprintReviewArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let context = resolve_sprint_records_context(tasks_root, "running a review")?;
 
     let target_id = match review_args.sprint_id {
@@ -83,13 +84,13 @@ pub(crate) fn handle_review(review_args: &SprintReviewArgs, tasks_root: &Path, r
         renderer.emit_info(format_args!("Auto-selected sprint #{} for review.", target_id));
     }
 
-    let record = SprintService::get(&context.storage, target_id).map_err(|err| err.to_string())?;
+    let record = SprintService::get(&context.storage, target_id)?;
     render_sprint_review(&context.storage, &record, &context.resolved_config, renderer);
 
     Ok(())
 }
 
-pub(crate) fn handle_stats(stats_args: &SprintStatsArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_stats(stats_args: &SprintStatsArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let context = resolve_sprint_records_context(tasks_root, "running stats")?;
 
     let target_id = match stats_args.sprint_id {
@@ -101,13 +102,13 @@ pub(crate) fn handle_stats(stats_args: &SprintStatsArgs, tasks_root: &Path, rend
         renderer.emit_info(format_args!("Auto-selected sprint #{} for stats.", target_id));
     }
 
-    let record = SprintService::get(&context.storage, target_id).map_err(|err| err.to_string())?;
+    let record = SprintService::get(&context.storage, target_id)?;
     render_sprint_stats(&context.storage, &record, &context.resolved_config, renderer);
 
     Ok(())
 }
 
-pub(crate) fn handle_summary(summary_args: &SprintSummaryArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
+pub(crate) fn handle_summary(summary_args: &SprintSummaryArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let context = resolve_sprint_records_context(tasks_root, "running summary")?;
 
     let target_id = match summary_args.sprint_id {
@@ -119,7 +120,7 @@ pub(crate) fn handle_summary(summary_args: &SprintSummaryArgs, tasks_root: &Path
         renderer.emit_info(format_args!("Auto-selected sprint #{} for summary.", target_id));
     }
 
-    let record = SprintService::get(&context.storage, target_id).map_err(|err| err.to_string())?;
+    let record = SprintService::get(&context.storage, target_id)?;
     let summary_context = compute_sprint_summary(&context.storage, &record, &context.resolved_config, Timestamp::now());
 
     match renderer.format {

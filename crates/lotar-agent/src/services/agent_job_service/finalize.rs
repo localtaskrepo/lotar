@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::config::AgentConfigExt;
+use crate::errors::AgentResult;
 
 pub(super) fn finalize_cancelled_job(job_id: &str) {
     let record = {
@@ -51,7 +52,7 @@ pub(super) fn finalize_cancelled_job(job_id: &str) {
 /// Commit whatever a successful worktree job left uncommitted on its
 /// branch. `Ok(Some(note))` when LoTaR made a commit, `Ok(None)` when there
 /// was nothing to commit or the job has no worktree.
-pub(super) fn commit_leftover_work(job_id: &str) -> Result<Option<String>, String> {
+pub(super) fn commit_leftover_work(job_id: &str) -> AgentResult<Option<String>> {
     let Some((worktree, ticket_id, profile)) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let record = &registry.jobs.get(job_id)?.record;
         Some((record.worktree_path.clone()?, record.ticket_id.clone(), record.agent_profile.clone()))
@@ -72,17 +73,17 @@ pub(super) fn commit_leftover_work(job_id: &str) -> Result<Option<String>, Strin
     };
     // A mass deletion the agent didn't commit is a worktree that lost its
     // files, not work: committing it would wipe main at the merge (DEV-1037).
-    let deleted = deleted_files(&worktree).map_err(|err| err.to_string())?;
+    let deleted = deleted_files(&worktree)?;
     if deleted.len() > MASS_DELETION {
         return Err(format!(
             "The agent left {} tracked files deleted and uncommitted in {}; LoTaR doesn't commit a deletion that large. Commit it yourself if it is the agent's work, else restore the files (git restore --source=HEAD --staged --worktree .).",
             deleted.len(),
             worktree.display()
-        ));
+        ).into());
     }
     let added = git(&["add", "--all"])?;
     if !added.status.success() {
-        return Err(failed(added));
+        return Err(failed(added).into());
     }
     let message = match profile.as_deref() {
         Some(profile) => format!("{ticket_id}: changes from the {profile} agent"),
@@ -90,7 +91,7 @@ pub(super) fn commit_leftover_work(job_id: &str) -> Result<Option<String>, Strin
     };
     let committed = git(&["commit", "--quiet", "-m", &message])?;
     if !committed.status.success() {
-        return Err(failed(committed));
+        return Err(failed(committed).into());
     }
     Ok(Some(format!("Committed changes the agent left uncommitted: {message}")))
 }
@@ -121,7 +122,7 @@ pub(super) fn ensure_branch_merged(
     prefix: &str,
     required_checks: &[String],
     lotar_merge: Option<(&ResolvedConfig, &crate::config::types::AgentMergeConfig)>,
-) -> Result<Option<String>, String> {
+) -> AgentResult<Option<String>> {
     let Some((branch, start, assignee_at_start, started_at)) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         registry.jobs.get(job_id).filter(|state| state.record.is_merge_job).and_then(|state| {
             state.record.worktree_branch.clone().map(|branch| (branch, state.main_head_at_start.clone(), state.assignee_at_start.clone(), checks_since(state)))
@@ -160,7 +161,7 @@ pub(super) fn ensure_branch_merged(
     if let Some(elsewhere) = merge::work_elsewhere(tasks_dir, ticket_id, &repo_root, &branch, &[]) {
         return match handed_back() {
             Some(handed_back) => Ok(Some(handed_back)),
-            None => Err(format!("Merge job finished, but {ticket_id}'s work is in another repository: {elsewhere}")),
+            None => Err(format!("Merge job finished, but {ticket_id}'s work is in another repository: {elsewhere}").into()),
         };
     }
     if landed {
@@ -170,7 +171,7 @@ pub(super) fn ensure_branch_merged(
         if brought_nothing && let Some(holder) = unlanded_ticket_branch(tasks_dir, ticket_id, prefix, Some(&branch)) {
             return Err(format!(
                 "Merge job finished, but {branch} has nothing beyond the main checkout's branch, while {holder} holds {ticket_id}'s work that isn't in it: the merge missed the fix"
-            ));
+            ).into());
         }
         // The branch brought nothing and no commit names the ticket on any
         // main it names: the fix job wrote nothing, so the ticket goes back
@@ -180,7 +181,7 @@ pub(super) fn ensure_branch_merged(
                 Some(handed_back) => Ok(Some(handed_back)),
                 None => Err(format!(
                     "Merge job finished, but no commit named after {ticket_id} is on the main checkout's branch, here or in a repository the ticket names: nothing was built, so {ticket_id} isn't done"
-                )),
+                ).into()),
             };
         }
         record_landing(&repo_root, &branch);
@@ -218,7 +219,7 @@ pub(super) fn ensure_branch_merged(
         let checks = unpassed.iter().map(|check| format!("`{check}`")).collect::<Vec<_>>().join(", ");
         return Err(format!(
             "Merge job finished, but no report since the job started names {checks} passed after its latest run (the agent's turn may have ended while a check still ran): LoTaR leaves {branch} unmerged"
-        ));
+        ).into());
     }
     let main_before = rev_parse(&repo_root, "HEAD");
     let trusted_before = crate::trust::TrustService::state(tasks_dir) == crate::trust::TrustState::Trusted;
@@ -237,7 +238,8 @@ pub(super) fn ensure_branch_merged(
     Err(format!(
         "Merge job finished, but {branch} is not merged into the main checkout's current branch and can't be fast-forwarded: {}",
         String::from_utf8_lossy(&output.stderr).trim()
-    ))
+    )
+    .into())
 }
 
 /// Since when a merge job counts check reports: its start, or for a commit
@@ -335,7 +337,7 @@ pub(super) fn finalize_job(
                 record_and_emit(state, "agent_job_progress", Some(message.clone()));
             }),
             Ok(None) => {}
-            Err(message) => commit_failure = Some(message),
+            Err(error) => commit_failure = Some(error.to_string()),
         }
     }
     // A retry of that commit only can't fail later than the commit (DEV-604).
@@ -366,7 +368,7 @@ pub(super) fn finalize_job(
                 None
             }
             Ok(None) => None,
-            Err(message) => Some(message),
+            Err(error) => Some(error.to_string()),
         }
     } else {
         commit_failure

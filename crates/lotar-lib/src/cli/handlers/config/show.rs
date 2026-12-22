@@ -2,6 +2,7 @@ use super::ConfigHandler;
 use super::render::{YamlRenderOptions, emit_config_yaml};
 use crate::config::ConfigManager;
 use crate::config::source_labels::{Layers, build_global_source_labels_with_port, build_project_source_labels_with_port};
+use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::services::attachment_service::AttachmentService;
 use crate::workspace::TasksDirectoryResolver;
@@ -14,7 +15,7 @@ impl ConfigHandler {
         project: Option<String>,
         explain: bool,
         full: bool,
-    ) -> Result<(), String> {
+    ) -> LoTaRResult<()> {
         let effective_read_root = resolver.path.clone();
 
         let config_manager = ConfigManager::new_manager_with_tasks_dir_readonly(&effective_read_root).map_err(|e| format!("Failed to load config: {}", e))?;

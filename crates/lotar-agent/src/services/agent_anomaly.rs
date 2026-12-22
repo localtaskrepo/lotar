@@ -6,6 +6,7 @@
 use crate::api_types::{StatusJobActivity, StatusOdd};
 use crate::config::AgentConfigExt;
 use crate::config::types::AgentAnomalyConfig;
+use crate::errors::AgentResult;
 use crate::services::automation_service::{AutomationEvent, AutomationService, report_automation_failure};
 use crate::storage::manager::Storage;
 use jiff::{SignedDuration, Timestamp};
@@ -143,13 +144,13 @@ pub fn check_job_start(tasks_dir: &Path, ticket_id: &str, profile: Option<&str>)
 /// Records an event for each of `found` whose subject has none within its
 /// window, and returns those. The record is locked, so processes starting
 /// jobs at once send each event once.
-fn note_events(tasks_dir: &Path, found: &[StatusOdd], now: Timestamp) -> Result<Vec<StatusOdd>, String> {
+fn note_events(tasks_dir: &Path, found: &[StatusOdd], now: Timestamp) -> AgentResult<Vec<StatusOdd>> {
     let path = crate::services::agent_queue_service::anomaly_state_path(tasks_dir);
     crate::services::locked_file::locked_json_file(&path, crate::services::locked_file::STATE_LOCK_WAIT, |sent| {
         prune(sent, now);
         fresh_events(sent, found, now)
     })
-    .map_err(|err| format!("Cannot update {}: {err}", path.display()))
+    .map_err(|err| format!("Cannot update {}: {err}", path.display()).into())
 }
 
 /// Forgets the events sent over a day before `now`: no window is longer.

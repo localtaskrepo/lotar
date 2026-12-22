@@ -1,4 +1,5 @@
 use crate::cli::args::stats::StatsEffortUnit;
+use crate::errors::LoTaRResult;
 use crate::utils::time::Rfc3339;
 use std::collections::BTreeMap;
 
@@ -19,7 +20,7 @@ pub(crate) fn run(
     project: Option<&str>,
     resolver: &crate::workspace::TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
-) -> Result<(), String> {
+) -> LoTaRResult<()> {
     let scope_project = super::common::scope_project(global, project, resolver);
 
     // The tasks to aggregate: the scope plus `--filter` (DEV-232/238).

@@ -1,6 +1,7 @@
 use super::super::RunnerBackend;
 use super::*;
 use crate::config::AgentConfigExt;
+use crate::errors::AgentResult;
 use crate::services::agent_hosts::{self, ThreadHost};
 use std::io::{Read as _, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
@@ -48,7 +49,7 @@ impl RunnerBackend for HostThreads {
         THREAD_ROUTES.lock().expect("routes").insert(thread.to_string(), ssh.clone());
     }
 
-    fn stop_host_thread(&self, thread: &str, _why: &str) -> Result<(), String> {
+    fn stop_host_thread(&self, thread: &str, _why: &str) -> AgentResult<()> {
         let ssh = THREAD_ROUTES.lock().expect("routes").get(thread).cloned().ok_or_else(|| format!("{thread} runs on no host"))?;
         ssh.run(r#"cat "$T3CODE_HOME/userdata/server-runtime.json""#).map_err(|err| format!("T3 Code's server on {} isn't running: {err}", ssh.target))?;
         STOPPED.lock().expect("stopped").push(thread.to_string());
@@ -177,7 +178,7 @@ fn dyson() -> AgentHostConfig {
     }
 }
 
-fn set_up(fixture: &Fixture) -> Result<(Hosted, Vec<String>), String> {
+fn set_up(fixture: &Fixture) -> AgentResult<(Hosted, Vec<String>)> {
     let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
     let settings =
         ThreadSettings { deny: vec!["mcp__claude_ai_Gmail".to_string()], env: BTreeMap::from([("LOTAR_DEFAULT_REPORTER".to_string(), "claude".to_string())]) };
@@ -201,7 +202,7 @@ fn a_headless_agents_host_job_gets_the_worktree_without_thread_settings() {
     assert!(!fixture.root.join("t3-called").exists(), "no `t3 project add` for a headless agent");
 
     let refused = Hosted::set_up("job-2", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["no-such-agent".to_string()])), &|| false);
-    assert_eq!(refused.err().as_deref(), Some("no-such-agent is not on its PATH"));
+    assert_eq!(refused.err().map(|err| err.to_string()).as_deref(), Some("no-such-agent is not on its PATH"));
 }
 
 /// DEV-1197: a job cancelled while the host is readied stops between the
@@ -218,7 +219,7 @@ fn a_cancelled_set_up_stops_between_steps() {
         asked.get() > 1
     };
     let failed = Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])), &cancelled);
-    assert_eq!(failed.err().as_deref(), Some("the job was cancelled"));
+    assert_eq!(failed.err().map(|err| err.to_string()).as_deref(), Some("the job was cancelled"));
     let log = std::fs::read_to_string(fixture.root.join("ssh.log")).unwrap_or_default();
     assert!(log.contains("git init") && !log.contains("worktree add"), "{log}");
 }
@@ -236,9 +237,9 @@ fn a_push_or_fetch_that_hangs_on_the_host_ends_at_its_limit() {
         std::env::set_var("LOTAR_TEST_T3_LIMIT_MS", "300");
     }
     let started = Instant::now();
-    let pushed = hosted.push().expect_err("push stopped");
+    let pushed = hosted.push().expect_err("push stopped").to_string();
     assert!(pushed.starts_with("pushing agent/DEV-1 to dyson failed: dyson doesn't answer over ssh: nothing within"), "{pushed}");
-    let fetched = hosted.fetch().expect_err("fetch stopped");
+    let fetched = hosted.fetch().expect_err("fetch stopped").to_string();
     assert!(fetched.starts_with("fetching agent/DEV-1 from dyson failed: dyson doesn't answer over ssh: nothing within"), "{fetched}");
     assert!(started.elapsed() < Duration::from_secs(20), "took {:?}", started.elapsed());
 }
@@ -260,7 +261,7 @@ fn t3_project_add_reads_its_error_from_stdout() {
     set_up(&fixture).expect("an existing project is no failure");
 
     script(&host_t3, &t3("ProjectAddError: the disk is full."));
-    let failed = set_up(&fixture).err().expect("fails");
+    let failed = set_up(&fixture).err().expect("fails").to_string();
     assert!(failed.starts_with("`t3 project add` failed there: ") && failed.contains("the disk is full"), "{failed}");
 }
 
@@ -478,7 +479,7 @@ fn commits_that_cant_come_back_keep_the_hosts_worktree() {
     std::fs::write(mac.join("mac.txt"), "here\n").expect("write");
     run_git(&mac, &["add", "mac.txt"]);
     run_git(&mac, &["commit", "-q", "-m", "on the Mac meanwhile"]);
-    let err = hosted.bring_back("DEV-1", true).expect_err("can't fast-forward");
+    let err = hosted.bring_back("DEV-1", true).expect_err("can't fast-forward").to_string();
     assert!(err.contains("can't fast-forward") && err.contains("holds commits dyson lacks"), "{err}");
     assert!(fixture.root.join("host/wt/work.txt").is_file(), "the host's worktree stays");
 }
@@ -534,7 +535,7 @@ fn a_branch_the_host_rebased_stops_when_the_mac_has_commits_of_its_own() {
     run_git(&mac, &["commit", "-q", "-m", "on the Mac meanwhile"]);
     let mine = run_git(&mac, &["rev-parse", "HEAD"]);
 
-    let err = hosted.bring_back("DEV-1", true).expect_err("a real divergence stops");
+    let err = hosted.bring_back("DEV-1", true).expect_err("a real divergence stops").to_string();
     assert!(err.contains("can't fast-forward") && err.contains("holds commits dyson lacks"), "{err}");
     assert_eq!(run_git(&mac, &["rev-parse", "HEAD"]), mine, "the Mac's commits stay");
     assert!(git(&mac, &["rev-parse", "--verify", "refs/lotar-replaced/agent/DEV-1"]).is_err(), "nothing was replaced");
@@ -548,7 +549,7 @@ fn an_earlier_jobs_worktree_with_work_the_mac_lacks_keeps_the_job_here() {
     drop(hosted);
     std::fs::write(fixture.root.join("host/wt/README"), "changed there\n").expect("write");
     let Err(err) = set_up(&fixture) else { panic!("refused") };
-    assert!(err.contains("uncommitted work of an earlier job"), "{err}");
+    assert!(err.to_string().contains("uncommitted work of an earlier job"), "{err}");
     run_git(&fixture.root.join("host/wt"), &["checkout", "--", "README"]);
     let (_, notes) = set_up(&fixture).expect("an earlier clean worktree goes");
     assert!(notes.iter().any(|note| note.starts_with("Removed the worktree of an earlier job")), "{notes:?}");
@@ -1619,9 +1620,9 @@ fn a_thread_taken_over_without_an_mcp_connection_fails() {
 fn a_host_check_names_what_is_missing() {
     use crate::services::agent_job_service::host_check;
     let profile = |runner: &str| crate::config::types::AgentProfileDetail { runner: runner.to_string(), ..Default::default() };
-    assert_eq!(host_check(&profile("command")).err().as_deref(), Some("a command job doesn't run on an agent host"));
+    assert_eq!(host_check(&profile("command")).err().map(|err| err.to_string()).as_deref(), Some("a command job doesn't run on an agent host"));
     assert!(matches!(host_check(&profile("claude")), Ok(Check::Programs(_))));
-    let refused = agent_hosts::cached_probe("dyson", &dyson(), Err("no codex agent command to run there".to_string()));
+    let refused = agent_hosts::cached_probe("dyson", &dyson(), Err("no codex agent command to run there".into()));
     assert_eq!(refused, Probe::Refused("no codex agent command to run there".to_string()));
 }
 

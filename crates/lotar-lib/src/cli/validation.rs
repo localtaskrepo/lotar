@@ -1,5 +1,6 @@
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
+use crate::errors::LoTaRResult;
 use crate::storage::task::Task;
 use crate::types::{Priority, TaskStatus, TaskType};
 use crate::utils::time;
@@ -20,25 +21,25 @@ impl<'a> CliValidator<'a> {
     }
 
     /// Validate status against project configuration (case-insensitive, returns canonical form)
-    pub fn validate_status(&self, status: &str) -> Result<TaskStatus, String> {
-        TaskStatus::parse_with_config(status, self.config)
+    pub fn validate_status(&self, status: &str) -> LoTaRResult<TaskStatus> {
+        TaskStatus::parse_with_config(status, self.config).map_err(Into::into)
     }
 
     /// Validate task type against project configuration (case-insensitive, returns canonical form)
-    pub fn validate_task_type(&self, task_type: &str) -> Result<TaskType, String> {
-        TaskType::parse_with_config(task_type, self.config)
+    pub fn validate_task_type(&self, task_type: &str) -> LoTaRResult<TaskType> {
+        TaskType::parse_with_config(task_type, self.config).map_err(Into::into)
     }
 
     /// Validate priority against project configuration (case-insensitive, returns canonical form)
-    pub fn validate_priority(&self, priority: &str) -> Result<Priority, String> {
-        Priority::parse_with_config(priority, self.config)
+    pub fn validate_priority(&self, priority: &str) -> LoTaRResult<Priority> {
+        Priority::parse_with_config(priority, self.config).map_err(Into::into)
     }
 
     /// Validate tag against project configuration
-    pub fn validate_tag(&self, tag: &str) -> Result<String, String> {
+    pub fn validate_tag(&self, tag: &str) -> LoTaRResult<String> {
         let normalized = tag.trim();
         if normalized.is_empty() {
-            return Err("Tag cannot be empty or whitespace".to_string());
+            return Err("Tag cannot be empty or whitespace".into());
         }
 
         if self.config.tags.has_wildcard() {
@@ -53,18 +54,18 @@ impl<'a> CliValidator<'a> {
                 None => String::new(),
             };
 
-            Err(format!("Tag '{}' is not allowed in this project. Valid tags: {}.{}", normalized, self.config.tags.values.join(", "), suggestion_text))
+            Err(format!("Tag '{}' is not allowed in this project. Valid tags: {}.{}", normalized, self.config.tags.values.join(", "), suggestion_text).into())
         }
     }
 
     /// Validate custom field name against project configuration
-    pub fn validate_custom_field_name(&self, field_name: &str) -> Result<String, String> {
-        crate::services::task_validation::validate_custom_field_name(field_name, self.config)
+    pub fn validate_custom_field_name(&self, field_name: &str) -> LoTaRResult<String> {
+        crate::services::task_validation::validate_custom_field_name(field_name, self.config).map_err(Into::into)
     }
 
     /// Validate a custom field key-value pair: the name against the project's
     /// fields, the value against the field's type (DEV-373).
-    pub fn validate_custom_field(&self, field_name: &str, field_value: &str) -> Result<(String, crate::types::CustomFieldValue), String> {
+    pub fn validate_custom_field(&self, field_name: &str, field_value: &str) -> LoTaRResult<(String, crate::types::CustomFieldValue)> {
         let validated_name = self.validate_custom_field_name(field_name)?;
         let value =
             crate::services::task_validation::normalize_custom_field_value(&validated_name, &crate::types::custom_value_string(field_value), self.config)?;
@@ -72,22 +73,22 @@ impl<'a> CliValidator<'a> {
     }
 
     /// Validate assignee format (basic email validation) and enforce configured members
-    pub fn validate_assignee(&self, assignee: &str) -> Result<String, String> {
+    pub fn validate_assignee(&self, assignee: &str) -> LoTaRResult<String> {
         self.validate_member_value("Assignee", assignee, false)
     }
 
     /// Validate assignee but allow values not yet registered as members.
-    pub fn validate_assignee_allow_unknown(&self, assignee: &str) -> Result<String, String> {
+    pub fn validate_assignee_allow_unknown(&self, assignee: &str) -> LoTaRResult<String> {
         self.validate_member_value("Assignee", assignee, true)
     }
 
     /// Validate reporter format (basic email validation) and enforce configured members
-    pub fn validate_reporter(&self, reporter: &str) -> Result<String, String> {
+    pub fn validate_reporter(&self, reporter: &str) -> LoTaRResult<String> {
         self.validate_member_value("Reporter", reporter, false)
     }
 
     /// Validate reporter but allow values not yet registered as members.
-    pub fn validate_reporter_allow_unknown(&self, reporter: &str) -> Result<String, String> {
+    pub fn validate_reporter_allow_unknown(&self, reporter: &str) -> LoTaRResult<String> {
         self.validate_member_value("Reporter", reporter, true)
     }
 
@@ -104,7 +105,7 @@ impl<'a> CliValidator<'a> {
     /// Date-like inputs normalize to a local YYYY-MM-DD string; datetime-like
     /// inputs normalize to RFC3339. Parsing itself is delegated to
     /// [`crate::utils::time::parse_human_datetime_to_utc`].
-    pub fn parse_due_date(&self, due_date: &str) -> Result<String, String> {
+    pub fn parse_due_date(&self, due_date: &str) -> LoTaRResult<String> {
         let s_raw = due_date.trim();
 
         let invalid = || {
@@ -119,29 +120,29 @@ impl<'a> CliValidator<'a> {
 
         crate::utils::time::parse_human_datetime_to_utc(s_raw)
             .map(|dt| if datetime_like { dt.to_rfc3339() } else { time::local_date(dt).strftime("%Y-%m-%d").to_string() })
-            .map_err(|_| invalid())
+            .map_err(|_| invalid().into())
     }
 
     /// Validate effort estimate format
-    pub fn validate_effort(&self, effort: &str) -> Result<String, String> {
+    pub fn validate_effort(&self, effort: &str) -> LoTaRResult<String> {
         // Accept both time and points units as valid effort formats.
         let t = effort.trim().to_lowercase();
         match crate::utils::effort::parse_effort(&t) {
             Ok(_) => Ok(effort.to_string()),
             Err(_) => {
-                Err("Invalid effort format. Use a number followed by a valid unit (h, d, w, m, pt, points, etc.), e.g., 2h, 1.5d, 1w, 5pt, 3points".to_string())
+                Err("Invalid effort format. Use a number followed by a valid unit (h, d, w, m, pt, points, etc.), e.g., 2h, 1.5d, 1w, 5pt, 3points".into())
             }
         }
     }
 
-    pub fn ensure_task_membership(&self, task: &Task) -> Result<(), String> {
+    pub fn ensure_task_membership(&self, task: &Task) -> LoTaRResult<()> {
         if !self.config.strict_members {
             return Ok(());
         }
 
         let allowed = self.normalized_members();
         if allowed.is_empty() {
-            return Err(Self::strict_members_misconfiguration_error());
+            return Err(Self::strict_members_misconfiguration_error().into());
         }
 
         self.enforce_member_value("Reporter", task.reporter.as_deref(), &allowed)?;
@@ -149,26 +150,26 @@ impl<'a> CliValidator<'a> {
         Ok(())
     }
 
-    fn enforce_member_for_value(&self, field_label: &str, value: &str) -> Result<(), String> {
+    fn enforce_member_for_value(&self, field_label: &str, value: &str) -> LoTaRResult<()> {
         if !self.config.strict_members {
             return Ok(());
         }
 
         let allowed = self.normalized_members();
         if allowed.is_empty() {
-            return Err(Self::strict_members_misconfiguration_error());
+            return Err(Self::strict_members_misconfiguration_error().into());
         }
 
         self.enforce_member_value(field_label, Some(value), &allowed)
     }
 
-    fn validate_member_value(&self, field_label: &str, raw_value: &str, allow_unknown: bool) -> Result<String, String> {
+    fn validate_member_value(&self, field_label: &str, raw_value: &str, allow_unknown: bool) -> LoTaRResult<String> {
         use crate::utils::member::{is_builtin_directive, is_email_like, is_valid_username, normalize_member_value};
 
         let trimmed = raw_value.trim();
 
         if trimmed.is_empty() {
-            return Err(format!("{} cannot be empty or whitespace", field_label));
+            return Err(format!("{} cannot be empty or whitespace", field_label).into());
         }
 
         // Built-in directives (@me) are returned as-is.
@@ -179,10 +180,10 @@ impl<'a> CliValidator<'a> {
         // @-prefixed: validate the name portion, then normalize.
         if let Some(username) = trimmed.strip_prefix('@') {
             if username.is_empty() || !is_valid_username(username) {
-                return Err("Invalid username format. Usernames can only contain letters, numbers, underscore, dash, and period.".to_string());
+                return Err("Invalid username format. Usernames can only contain letters, numbers, underscore, dash, and period.".into());
             }
             if self.config.agent().agent_profiles_written.get(username).is_some_and(|profile| profile.is_abstract) {
-                return Err(format!("'@{username}' is an abstract agent profile: assign a profile that extends it"));
+                return Err(format!("'@{username}' is an abstract agent profile: assign a profile that extends it").into());
             }
             // Normalize: strip @ for non-directive / non-agent values.
             let result = normalize_member_value(trimmed, |name| self.config.is_agent(name));
@@ -208,10 +209,10 @@ impl<'a> CliValidator<'a> {
             return Ok(trimmed.to_string());
         }
 
-        Err(format!("{} must be a username, email address, or @directive", field_label))
+        Err(format!("{} must be a username, email address, or @directive", field_label).into())
     }
 
-    fn enforce_member_value(&self, field_label: &str, value: Option<&str>, allowed: &[String]) -> Result<(), String> {
+    fn enforce_member_value(&self, field_label: &str, value: Option<&str>, allowed: &[String]) -> LoTaRResult<()> {
         let Some(raw) = value else {
             return Ok(());
         };
@@ -229,7 +230,7 @@ impl<'a> CliValidator<'a> {
         }
 
         let preview = self.member_preview(allowed);
-        Err(format!("{} '{}' is not in configured members. Allowed members: {}.", field_label, trimmed, preview))
+        Err(format!("{} '{}' is not in configured members. Allowed members: {}.", field_label, trimmed, preview).into())
     }
 
     fn normalized_members(&self) -> Vec<String> {
