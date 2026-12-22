@@ -1,0 +1,53 @@
+title: 'Automation: a misspelled event or action key passes config validate, and the rule silently does nothing'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T21:37:27.568294+00:00
+modified: 2026-12-22T21:51:44.622553+00:00
+relationships:
+  related:
+  - DEV-1570
+  - DEV-1165
+  - DEV-993
+description: |-
+  Found by the spare pass DEV-1570 (binary 0.18.0-next.2, scratch workspace).
+
+  `lotar config validate` says "Automation (global) rules are valid" for each of these, and the rule runs without its misspelled part:
+
+  - event: `on: { creatd: { add: { tags: [a] } } }`
+  - action: `created: { comments: hi }`, `created: { add_tag: auto }`
+  - inside an action: `add: { tag: a }`, `set: { statuss: Done }`, `agent: { efort: high }`, `tell_agent: { message: hi, agnt: x }`, `run: { command: "true", arg: [a] }`
+
+  `lotar add` with the `add_tag` rule printed no warning and added no tag. A misspelled key in a condition or beside `on:` is reported (DEV-993, DEV-1165). DEV-1165 asked for actions too, but the types from `AutomationAction` down in `crates/lotar-agent/src/automation/types.rs`, and `AutomationRuleActions`, have no `deny_unknown_fields`. `AutomationComment` already reports its own unknown fields.
+
+  Saving the same rule (`POST /api/automation/set`) can answer `updated: false`, because the unknown key is dropped before the comparison.
+
+  ## Done when
+
+  - [ ] Failing tests first: one case per type above.
+  - [ ] `lotar config validate` fails on an unknown key under `on:` and at every level of an action, naming the key and the rule.
+  - [ ] At runtime such a rule is skipped with the DEV-1165 warning; the file's other rules still run.
+  - [ ] Saving rules (REST) refuses such a key.
+  - [ ] Every documented key and alias still loads (`label`/`labels`, the event names in `docs/help/automation.md`), and lotar's own `.tasks/automation.yml` and `.tasks/DEV/automation.yml` validate; a key they turn out to misspell is named in the hand-off.
+  - [ ] The Validation section of `docs/help/automation.md` says so.
+tags:
+- spare
+history:
+- at: 2026-12-22T21:37:30.948517+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1165","DEV-993"]}'
+- at: 2026-12-22T21:51:35.938981+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T21:51:44.622553+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

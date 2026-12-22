@@ -3100,6 +3100,8 @@ fn a_queue_entry_held_by_a_waiting_thread_says_so_once() {
     let _no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
     let tasks_dir = fixtures.tasks_root.clone();
     let req = AgentJobCreateRequest { ticket_id: "TEST-1".into(), prompt: "Review it".into(), agent: Some("review".into()), ..Default::default() };
+    let refused = AgentJobService::start_job_with_tasks_dir(req.clone(), &tasks_dir).unwrap_err();
+    assert!(matches!(&refused, lotar::errors::LoTaRError::TicketBusy(busy) if busy.held_by.is_some()), "{refused:?}");
     assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
     let comments = || {
         let task = TaskService::get(&fixtures.create_storage(), "TEST-1", None).unwrap();

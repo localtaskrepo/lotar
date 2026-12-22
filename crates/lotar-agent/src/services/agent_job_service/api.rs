@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::config::AgentConfigExt;
-use crate::errors::AgentResult;
+use crate::errors::{AgentResult, TicketBusy};
 
 impl AgentJobService {
     pub fn set_orchestrator_mode(mode: AgentOrchestratorMode) {
@@ -310,14 +310,14 @@ impl AgentJobService {
         let has_active_job = |registry: &JobRegistry| {
             registry.active_by_ticket.contains_key(&ticket_id) || crate::services::agent_active_jobs::for_ticket_elsewhere(tasks_dir, &ticket_id).is_some()
         };
-        let active_job_error = || LoTaRError::ValidationError(format!("Ticket '{}' already has an active job", ticket_id));
+        let busy = |held_by| LoTaRError::TicketBusy(TicketBusy { ticket: ticket_id.clone(), held_by });
         // Before T3 Code is asked: a queue entry waiting for the ticket's
         // running job retries every few hundred milliseconds (DEV-599).
         if has_active_job(&*JOB_REGISTRY.lock().map_err(|_| LoTaRError::ValidationError("Job registry unavailable".to_string()))?) {
-            return Err(active_job_error());
+            return Err(busy(None));
         }
         if let Some(hold) = thread_hold(tasks_dir, &ticket_id) {
-            return Err(LoTaRError::ValidationError(format!("Ticket '{ticket_id}' already has an active job: {}", hold.describe())));
+            return Err(busy(Some(hold.describe())));
         }
 
         if mode == JobStartMode::PersistWhenUsageHeld
@@ -325,7 +325,7 @@ impl AgentJobService {
         {
             let req = AgentJobCreateRequest { ticket_id: ticket_id.clone(), ..req };
             if !AgentQueueService::enqueue_job(tasks_dir, &req, &job_id, &created_at)? {
-                return Err(active_job_error());
+                return Err(busy(None));
             }
             return Ok(queued_job(job_id, req, profile, created_at, Some(pause.waits_for_scope(&scope))));
         }
@@ -355,7 +355,7 @@ impl AgentJobService {
             let mut registry = wait_for_cleanup(registry, &ticket_id);
 
             if has_active_job(&registry) {
-                return Err(active_job_error());
+                return Err(busy(None));
             }
 
             // The limits are the queue worker's, counting every process's jobs (DEV-646).

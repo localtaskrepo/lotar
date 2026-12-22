@@ -1,0 +1,29 @@
+title: Scan, Config and Automation on a hub don't say which folder they act on
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T21:01:56.323336+00:00
+modified: 2026-12-22T21:01:59.524713+00:00
+effort: 1.28pt
+description: |-
+  ## Problem
+  On a hub, three pages act on the hub root's folder when no project is picked, without saying so (checked on https://standards.pyxzl.net 2026-12-22):
+  - Scan: `POST /api/scan/run` without a project scans the standards repo only.
+  - Config: the global settings shown and edited are the hub root's (standards') global config.
+  - Automation: `/api/automation/show` without a project shows the hub root's global rules.
+  A user expects either every repo or a clear scope.
+
+  ## Done when
+  - [ ] On a hub, Scan asks for a project (or defaults to one and names its repo) instead of silently scanning the hub root.
+  - [ ] Config and Automation say, when no project is picked, that they show the hub's own global settings (with the folder's path or name) and point to picking a project for a repo's settings.
+  - [ ] A single-folder server looks as before; component tests cover the hub labels.
+tags:
+- web-ui
+history:
+- at: 2026-12-22T21:01:59.524713+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.28pt

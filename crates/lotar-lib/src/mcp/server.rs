@@ -150,6 +150,7 @@ fn domain_service_error(id: Option<Value>, envelope: &str, error: &crate::errors
     use crate::errors::LoTaRError;
     match error {
         LoTaRError::ValidationError(_)
+        | LoTaRError::TicketBusy(_)
         | LoTaRError::TaskNotFound(_)
         | LoTaRError::SprintNotFound(_)
         | LoTaRError::ReleaseNotFound(_)

@@ -1,0 +1,46 @@
+title: Rust CLI tests call a fresh lotar binary stale in a new job checkout
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T21:24:04.820400+00:00
+modified: 2026-12-22T21:24:40.336690+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1574
+description: |-
+  Found during DEV-1574 (2026-12-22), seen once.
+
+  - In a new job worktree the tests refused `target/debug/lotar`: "is stale (built as .../lotar/target/debug/lotar, in another checkout)", although it had just been built there.
+  - Likely cause: the job's target folder is seeded from the main checkout, including `target/debug/lotar.d`, and cargo did not rewrite that file. I moved the file away; a later build wrote a correct one.
+  - Check: seed a new target folder, run `cargo build`, then one test of `cli_serve_features_test`.
+  - Done when: that test runs in a freshly seeded checkout without touching files by hand.
+tags:
+- health
+- spare
+custom_fields:
+  finding: stale-binary-check:seeded-target
+history:
+- at: 2026-12-22T21:24:05.752424+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1574"]}'
+- at: 2026-12-22T21:24:06.920745+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-22T21:24:40.092792+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-22T21:24:40.336690+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

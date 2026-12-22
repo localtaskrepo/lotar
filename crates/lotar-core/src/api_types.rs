@@ -100,6 +100,7 @@ impl From<&LoTaRError> for ApiErrorDetails {
     fn from(error: &LoTaRError) -> Self {
         match error {
             LoTaRError::ValidationError(message) => Self::Validation { message: message.clone() },
+            LoTaRError::TicketBusy(busy) => Self::Validation { message: busy.to_string() },
             LoTaRError::InvalidTaskId(id) => Self::InvalidTaskId { id: id.clone() },
             LoTaRError::TaskNotFound(id) => Self::TaskNotFound { id: id.clone() },
             LoTaRError::SprintNotFound(sprint) => Self::SprintNotFound { sprint: *sprint },
@@ -150,6 +151,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::errors::TicketBusy;
     use serde_json::json;
 
     #[test]
@@ -165,6 +167,7 @@ mod tests {
         use std::io::{Error, ErrorKind};
         let errors = [
             LoTaRError::ValidationError("bad enum".into()),
+            LoTaRError::TicketBusy(TicketBusy { ticket: "DEV-9".into(), held_by: Some("the thread t1".into()) }),
             LoTaRError::InvalidTaskId("x: nope".into()),
             LoTaRError::TaskNotFound("DEV-9".into()),
             LoTaRError::SprintNotFound(4),
@@ -188,6 +191,11 @@ mod tests {
                 assert_eq!(read.kind(), sent.kind());
             }
         }
+        let busy = LoTaRError::TicketBusy(TicketBusy { ticket: "DEV-9".into(), held_by: None });
+        assert_eq!(
+            serde_json::to_value(ApiErrorDetails::from(&busy)).unwrap(),
+            json!({"reason": "validation", "message": "Ticket 'DEV-9' already has an active job"})
+        );
         let missing = serde_json::to_value(ApiErrorDetails::from(&LoTaRError::SprintNotFound(4))).unwrap();
         assert_eq!(missing, json!({"reason": "sprint_not_found", "sprint": 4}));
     }

@@ -1,15 +1,46 @@
 title: 'Tests: REST code references, jobs/answer and failed sync pulls have no test'
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T19:45:34.309366+00:00
-modified: 2026-12-22T19:49:39.691421+00:00
+modified: 2026-12-22T22:10:32.949081+00:00
 effort: 1.27pt
 relationships:
   related:
   - DEV-1564
+  - DEV-1589
+comments:
+- date: 2026-12-22T21:42:52.775354+00:00
+  author: claude
+  text: |-
+    All the listed cases now have a test. They found no bug, so only test files changed.
+
+    - **Code and platform references**: three new tests in `dev61_reference_kinds_test.rs`. They also read the ticket back after each call.
+    - **`/api/jobs/answer`**: the existing permission test in `dev503_harness_jobs_test.rs` now answers over REST. After each of the three 400s the question is still open and the agent got nothing; the right answer lets the job complete.
+    - **Failed pulls**: two new tests in `dev300_cli_sync_followups_test.rs` run the real `lotar pull` against a stub GitHub. A milestone that is no version makes saving one ticket fail.
+    - **Create failure**: the next pull stays blocked even when the issue has become valid, and creates no duplicate.
+    - **Do they catch breakage?** I broke the pull and the two `remove` routes on purpose: the four tests for them failed. The code is restored. I did not do this for `/api/jobs/answer`.
+    - No overlap with `main`.
+  report:
+    commits:
+    - hash: b3692f738
+      what: tests for the reference routes, jobs/answer and failed pulls
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:rust -- -E (dev300, dev61, dev503 files, 131 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: it picked no UI or smoke spec
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261222T194940.453Z-636
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afabed9323bc747fb1123a049fd090e25865ed0f41961cd74dfb76fa44808887e
 description: |-
   No Rust test or smoke spec names these REST routes, and no test covers these sync failures. Found by a text search on 2026-12-22 and by reading the code; no bug is known.
 
@@ -21,12 +52,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Code reference add and remove over REST: added, added again (`added: false`), removed, removed again (`removed: false`), an empty `id` and an empty `code` (400), and add without a git repository (400).
-  - [ ] `/api/tasks/references/remove` for `jira` and `github`: removed, not there (`removed: false`), and another `kind` (400).
-  - [ ] `/api/jobs/answer`: an answer reaches the waiting job and it goes on. An unknown job, a wrong `request` and an unknown `option` each give 400 and leave the question open.
-  - [ ] A pull of several issues where updating one ticket fails: the others are still applied, and the report has one failed entry with the reason.
-  - [ ] A pull where creating a ticket fails: the report has a failed entry, `.sync-pending.json` keeps the intent, and the next pull stops with "Indeterminate sync creation" and creates no duplicate.
-  - [ ] A bug these tests show is fixed here when small, otherwise it gets its own ticket.
+  - [x] Code reference add and remove over REST: added, added again (`added: false`), removed, removed again (`removed: false`), an empty `id` and an empty `code` (400), and add without a git repository (400).
+  - [x] `/api/tasks/references/remove` for `jira` and `github`: removed, not there (`removed: false`), and another `kind` (400).
+  - [x] `/api/jobs/answer`: an answer reaches the waiting job and it goes on. An unknown job, a wrong `request` and an unknown `option` each give 400 and leave the question open.
+  - [x] A pull of several issues where updating one ticket fails: the others are still applied, and the report has one failed entry with the reason.
+  - [x] A pull where creating a ticket fails: the report has a failed entry, `.sync-pending.json` keeps the intent, and the next pull stops with "Indeterminate sync creation" and creates no duplicate.
+  - [x] A bug these tests show is fixed here when small, otherwise it gets its own ticket.
 tags:
 - spare
 history:
@@ -46,3 +77,48 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T20:49:59.239650+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: ''
+- at: 2026-12-22T20:49:59.479301+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T21:34:06.125113+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T21:34:11.167364+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afabed9323bc747fb1123a049fd090e25865ed0f41961cd74dfb76fa44808887e
+- at: 2026-12-22T21:42:58.074718+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-22T21:43:13.963217+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-22T21:43:14.519432+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-22T22:10:32.949081+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1589"]}'
+fix_provider: claude

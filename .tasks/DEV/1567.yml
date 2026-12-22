@@ -1,17 +1,69 @@
 title: Docs miss five LOTAR_ISSUE_* variables and POST /api/jobs/answer, and nothing checks them against the code
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-22T19:45:27.183202+00:00
-modified: 2026-12-22T19:48:59.667070+00:00
+modified: 2026-12-22T22:10:32.947819+00:00
 effort: 1.27pt
 relationships:
   related:
   - DEV-1564
   - DEV-1537
   - DEV-1550
+  - DEV-1589
+comments:
+- date: 2026-12-22T21:32:04.545483+00:00
+  author: claude
+  text: |-
+    The help docs now cover the five missing variables and `POST /api/jobs/answer`, and a test catches the next missing variable.
+
+    - `docs/help/environment.md`: rows for `LOTAR_ISSUE_WAITING_STATES`, `_BLOCKED_`, `_WORK_`, `_REVIEW_` and `_MERGING_STATES`, linked to the sections in `config.md`.
+    - `docs/help/api-quick-reference.md`: `POST /api/jobs/answer` with its request and response types and when it answers 400.
+    - `docs/architecture-decisions.md`: the three links point to `crates/lotar-core/src/storage/`; nothing else changed there.
+    - New test `crates/lotar-agent/tests/dev1567_env_var_docs_test.rs` covers the core and agent variables. Before the docs fix it failed and named exactly these five.
+    - The first run of the `lotar-lib` tests failed because the worktree's `lotar` binary was a stale copy from another checkout. After `cargo build` all 44 passed.
+    - The test covers variables only: a missing REST endpoint in the quick reference is still not caught (not asked for here).
+    - No overlap with `main`, no other running threads.
+  report:
+    commits:
+    - hash: 1ac9f1139
+      what: docs fixes and the env var docs test
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/^dev1567/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: lotar-lib help, dev82_contract and dev280_mcp_docs tests
+      result: passed
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T194901.112Z-633
+- date: 2026-12-22T22:04:00.497978+00:00
+  author: claude
+  text: 'Stalled since 2026-12-22T21:32Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-22T22:07:00.268889+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `1ac9f1139` (only commit on `main..agent/DEV-1567`), against the ticket's four "Done when" points.
+    - `environment.md`: the five rows match `env_overrides.rs` and `config.md` (comma strings and `[]` are accepted, see `parse_token_list`); anchors `#waiting-states` and `#status-roles` exist.
+    - `api-quick-reference.md`: `POST /api/jobs/answer` matches `AgentJobAnswerRequest`, the route in `routes/jobs.rs` (errors give 400) and `docs/openapi.json`.
+    - `architecture-decisions.md`: only the three links changed; `crates/lotar-core/src/storage/{transaction,search}.rs` exist.
+    - Test `dev1567_env_var_docs_test.rs`: passes; with `main`'s `environment.md` it fails and names exactly the five variables. Covers core and agent sections (asserts `LOTAR_AGENT_LOGS_DIR`).
+    - Reran: `cargo nextest run -p lotar-agent --test integration dev1567`, `cargo clippy -p lotar-agent --tests` (no warnings), `rustfmt --check`, `prettier --check` on the changed docs: all passed. `worktree.ts create` passed.
+    - No stray files, nothing beyond the ticket. No UI change, so no screenshots needed.
+  job: job-20261222T220555.785Z-95
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec54ec323fbff882fb4c49e4a3ddc650b38ebbd43f5410b0073e1926ca1d8c79
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58bd5c4693b1c09b74d7725ea13555caa1f12dfe6a39a5e89290dec77b05c7b2
 description: |-
   The help docs lag behind the code in three places. Both earlier spare passes (DEV-1537, DEV-1550) saw part of this and filed nothing.
 
@@ -51,3 +103,80 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T20:49:28.367143+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: ''
+- at: 2026-12-22T20:49:28.568313+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T21:26:01.041261+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T21:26:04.448519+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec54ec323fbff882fb4c49e4a3ddc650b38ebbd43f5410b0073e1926ca1d8c79
+- at: 2026-12-22T21:32:29.016765+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-22T21:32:30.508517+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-22T22:03:54.523148+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-22T22:03:55.567309+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-22T22:06:15.168732+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58bd5c4693b1c09b74d7725ea13555caa1f12dfe6a39a5e89290dec77b05c7b2
+- at: 2026-12-22T22:07:10.877133+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-22T22:07:12.905963+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-22T22:10:32.947819+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1589"]}'
+fix_provider: claude

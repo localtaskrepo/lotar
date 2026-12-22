@@ -3,15 +3,18 @@ status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-22T19:45:32.512189+00:00
-modified: 2026-12-22T20:04:58.979174+00:00
+modified: 2026-12-22T22:10:32.948596+00:00
 effort: 1.27pt
 relationships:
   related:
   - DEV-1564
   - DEV-1556
   - DEV-1559
+  - DEV-1560
+  - DEV-952
+  - DEV-1589
 comments:
 - date: 2026-12-22T20:04:51.601987+00:00
   author: claude
@@ -44,8 +47,31 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261222T194927.822Z-634
+- date: 2026-12-22T22:09:28.597917+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    Removing `type-fest` breaks lint after a fresh install. Everything else is right.
+
+    - **Blocker, `package.json:100` and `package-lock.json`:** `type-fest` isn't dead. `node_modules/mermaid/dist/diagram-api/types.d.ts:2` imports `SetOptional` and `SetRequired` from it, and mermaid 12.4.1 lists `type-fest` only under `devDependencies`. `756337fb9` (DEV-952) added it for exactly this. After `worktree.ts create` reinstalled from the new lockfile, `npm run lint:frontend` fails: `TS2307: Cannot find module 'type-fest'`. The fix run passed only because its cloned `node_modules` still had the package. CI's fresh install fails the same way.
+    - **Fix:** keep `type-fest` in `package.json` and the lockfile. Add `"ignoreDependencies": ["type-fest"]` to `knip.json`, with a note that mermaid's types need it. The count stays 8, because `type-fest` was already one of the 22.
+    - **Checked and fine:**
+      - knip now reports only the 8 REST types, `--max-issues 8` passes and 7 fails.
+      - The 7 specs import Playwright from `@playwright/test`, and `initializeFramedMcp` is gone.
+      - No users are left of `smoke/helpers/index.ts`, the `@smoke` aliases, `withFramedMcpClient` or the two option lists and their types.
+      - The fixture is a knip entry now.
+      - The two `wall-clock` moves follow AGENTS.md.
+      - `main`'s newer `27d12aee5` (DEV-1560) only touches Rust and docs, so it doesn't overlap.
+    - **Checks rerun:**
+      - The smoke `tsc`, `oxlint`, `eslint`, `fmt:js:check` and `lint:gates:js` passed.
+      - `vitest` on `mcp.protocol`, `harness.failed-test-cleanup` and `ui.board-state` passed: 6 tests.
+      - Not rerun: Clippy (no Rust changed) and `test:changed`.
+    - No UI screenshots: no page, component or style changed, only an unused export in `view/utils/automationRules.ts`.
+  job: job-20261222T200459.267Z-650
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae1685e7f353d18db4c5f3eb40bb9c1c005fa21b773a9ce30467d58eb99ad0d5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5eef87a571060bca78328d29f288397d96459375a2c1e9ce5f95374c1bb9ed15
 description: |-
   `npm run lint:gates:js` allows 22 knip issues and the repo has exactly 22 (`knip --max-issues 21` fails). The next unused export or file in any branch fails lint, although that branch only added one. Run `npx knip --no-progress --reporter compact` for the list.
 
@@ -72,6 +98,7 @@ description: |-
   - [ ] No behaviour changes: `npm run lint` and `npm run test:changed` pass, and so do the changed smoke specs.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-22T19:45:42.165484+00:00
   actor: claude
@@ -114,4 +141,34 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-22T22:07:46.175673+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5eef87a571060bca78328d29f288397d96459375a2c1e9ce5f95374c1bb9ed15
+- at: 2026-12-22T22:09:29.332666+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1560","DEV-952"]}'
+- at: 2026-12-22T22:09:31.083108+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-22T22:09:42.101007+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
+- at: 2026-12-22T22:10:32.948596+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1589"]}'
 fix_provider: claude

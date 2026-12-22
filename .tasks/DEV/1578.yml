@@ -1,0 +1,39 @@
+title: 'Queue settings: edit the provider, memory/load, disk and planner limits from the UI'
+status: InProgress
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T20:43:06.934471+00:00
+modified: 2026-12-22T22:12:30.031490+00:00
+effort: 3.88pt
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2af3b3f672bf72ba78c9a7a76bf8710277604a1f484727a28938b4230a9ebcc
+description: |-
+  ## Problem
+  The Agents page can move and cancel queued work, but the queue's limits can't be changed from the UI. The Config page (Agents) edits only `agent.worktree.max_parallel_jobs`. These settings are global-only, `config set` doesn't take them, so they need hand edits of the global config: `agent.provider_gate` (max_parallel_jobs, max_used_percent, reserve_window_hours), `agent.provider_health` (failures, window, hold), `agent.memory_gate` (enabled, max_swap_percent, warn_min_free_percent, max_load_per_core, settle_seconds), `agent.disk_gate` (min_free_gb, idle_hours, clean_below_gb) and `agent.planner`. The owner asked for a way to configure the queue's parameters (2026-12-22).
+
+  ## Done when
+  - [ ] The global config API reads and writes these settings with validation (same rules as the config file), and `config set` takes them.
+  - [ ] A queue settings section (Config page, linked from the Agents page's Queue/Hosts area) edits them, grouped by gate, each with its default, a one-line meaning, and the current reading next to its limit (provider usage %, swap %, load per core, free disk GB, running per provider).
+  - [ ] Changes apply to the running hub and its queue worker without a restart, or the section says what needs one.
+  - [ ] Tests for the API round trip and the form; docs/help/agent.md updated where it says `config set` doesn't take them.
+tags:
+- web-ui
+history:
+- at: 2026-12-22T20:43:59.331461+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-22T22:12:27.874032+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T22:12:30.031490+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2af3b3f672bf72ba78c9a7a76bf8710277604a1f484727a28938b4230a9ebcc

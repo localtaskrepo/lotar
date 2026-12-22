@@ -1,0 +1,56 @@
+title: 'lotar list: one search over every registered repo, instead of a shell loop over folders'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T21:30:42.935830+00:00
+modified: 2026-12-22T21:32:04.878186+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1566
+  - DEV-1542
+description: |-
+  `lotar list` reads one tasks folder. An agent that asks "is this filed in any repo?" or "what is open everywhere?" writes a shell loop over a hand-typed list of repo folders. From 2026-12-18 to 2026-12-22, about 39 Claude and Codex sessions on this Mac did that (64 calls), and up to 39 more listed several folders one after another in one command (counted by command pattern, so approximate). The typed lists differ, so a repo is easily left out.
+
+  ## Context
+
+  - lotar already knows the folders: the `repos` registry, which `lotar show <ID>` uses for a ticket of another repo since DEV-1542 (`crates/lotar-lib/src/cli/handlers/task/elsewhere.rs`, `crates/lotar-tasks/src/services/external_tasks.rs`).
+  - A hub (`server.serve`) already lists tickets of every served folder through `GET /api/tasks/list`. The CLI has no such option (`docs/help/list.md`, `crates/lotar-lib/src/cli/handlers/task/search.rs`).
+  - Typical loops: `status:HelpNeeded`, `tag:proposal -status:Done,WontDo`, a search word before filing a ticket.
+
+  ## Plan
+
+  One flag on `lotar list`, for example `--all-repos`, that runs the same query over this folder and every registered repo. Reuse the registry lookup and the hub's list code where they fit.
+
+  ## Done when
+
+  - [ ] `lotar list --all-repos '<query>'` lists the matches of this folder and every registered repo in one result, with one order, one total and one page size. Each folder counts once, also when it is registered under two names or is the current one.
+  - [ ] Text output shows which repo a ticket is in; JSON has it as a field on each task. Without the flag, text and JSON output stay as they are.
+  - [ ] A status, type or priority that one repo doesn't configure gives no matches there. One that no repo configures is an error, as today.
+  - [ ] A registered folder that is missing or unreadable is named in a warning on stderr (a field in JSON); the other repos are still listed.
+  - [ ] `--all-repos` with `--tasks-dir`: that folder counts as the current one, and its registry applies. With `--project`, only that project's tickets are listed, whichever repo holds them.
+  - [ ] It works without a running server and changes no file.
+  - [ ] Without any registered repo it lists the current folder only and says so.
+  - [ ] `docs/help/list.md` describes it, and tests cover the cases above in temporary workspaces.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-22T21:30:50.797326+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-22T21:32:04.479362+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-22T21:32:04.878186+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

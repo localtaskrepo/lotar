@@ -584,7 +584,8 @@ fn padded_job_start_registers_canonical_and_holds_back_canonical_updates() {
 
     // Duplicate alias jobs are refused.
     let err = AgentJobService::start_job_with_tasks_dir(dev56_job_request("AJB-1"), &tasks_dir).unwrap_err();
-    assert!(err.to_string().contains("already has an active job"), "{err}");
+    assert_eq!(err.to_string(), "Validation error: Ticket 'AJB-1' already has an active job");
+    assert!(matches!(&err, LoTaRError::TicketBusy(busy) if busy.held_by.is_none()), "{err:?}");
 
     // Canonical and padded status/assignee updates from unrelated callers
     // don't touch the ticket; they become the job's outcome (DEV-320).

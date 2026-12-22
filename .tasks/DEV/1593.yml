@@ -1,0 +1,64 @@
+title: T3 Code and Amp jobs pass bans harnessmux can't enforce; the next harnessmux refuses to start them
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T22:13:41.092646+00:00
+modified: 2026-12-22T22:14:38.372413+00:00
+effort: 1.28pt
+relationships:
+  related:
+  - harnessmux:HARN-124
+  - DEV-618
+description: |-
+  harnessmux will refuse to start Amp and T3 Code sessions that carry a ban it can't enforce (HARN-124, owner 2026-12-22: "refuse (Refuse to start, after lotar is adapted)"). lotar puts such bans on every T3 Code and Amp job, so its jobs would stop starting with that harnessmux. This ticket adapts lotar first. HARN-124 is built and waits for it.
+
+  ## Found (2026-12-22, reading `27d12aee5`, not run)
+
+  - `session_rules` in `crates/lotar-agent/src/services/agent_runner.rs` sets `deny_commands: ["git push"]` and `confine_writes` at workspace permissions for every runner. On `t3` and `amp` harnessmux never applied them.
+  - It also passes `tools.disallowed` as `deny_tools`. The owner's shared agent profile in standards (`runner: t3`) sets that list at `full` permissions, so **every** agent job there would be refused, not only the workspace ones.
+  - On T3 Code, lotar applies that list itself: it writes it to the worktree's `.claude/settings.local.json` for Claude providers (DEV-618, `claude_settings.rs`). So harnessmux doesn't need it.
+  - `open_session` resumes with the rules saved in the session's record: only `profile.env` is replaced. Records saved before this change hold the bans, so continuing those threads would be refused too.
+
+  ## Plan
+
+  - `t3`: `session_rules` sets no `deny_commands`, `confine_writes` or `deny_tools`.
+  - `amp`: it sets no default `deny_commands` or `confine_writes`. `tools.disallowed` is still passed, so a ban someone wrote fails the job with harnessmux's message: nothing applies it there.
+  - On resume, a `t3` or `amp` record takes the job profile's rules in place of the saved ones, on every path in `open_session` that resumes.
+
+  ## Done when
+
+  - [ ] A `t3` job's session has no `deny_commands`, `deny_tools` or `confine_writes`, at `workspace` and `full`, with and without `tools.disallowed`, on Claude and other providers.
+  - [ ] An `amp` job's session has no default ban; with `tools.disallowed` set it still has `deny_tools`.
+  - [ ] A `t3` or `amp` session whose saved record holds those bans resumes without them; the saved record no longer has them. Also when its last launch made no thread, and when it follows a run after a restart.
+  - [ ] `tools.disallowed` still reaches a T3 Claude thread's `.claude/settings.local.json`, here and on another host.
+  - [ ] `on_permission: deny` in a profile is passed on as before: a ban someone wrote, which the new harnessmux refuses.
+  - [ ] ACP agents' rules don't change.
+  - [ ] `docs/help/agent.md` (Permissions) and `docs/help/config-reference.md` say that T3 Code and Amp get no push or outside-edit rule, and that `tools.disallowed` has no effect on a T3 thread of a provider other than Claude.
+  - [ ] Tests fail first.
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-22T22:13:43.611338+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-618"]}'
+- at: 2026-12-22T22:13:46.987270+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.28pt
+- at: 2026-12-22T22:14:38.016011+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-22T22:14:38.372413+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

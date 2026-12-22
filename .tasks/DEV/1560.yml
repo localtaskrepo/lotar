@@ -1,11 +1,10 @@
 title: Loop guard counts jobs without a model (runner command), so screenshot checks use up max_iterations
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T17:17:49.655701+00:00
-modified: 2026-12-22T20:22:49.583944+00:00
+modified: 2026-12-22T22:15:23.802256+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -14,6 +13,10 @@ relationships:
   - DEV-1555
   - DEV-1495
   - DEV-1530
+  - DEV-1558
+  - DEV-1523
+  - DEV-1568
+  - DEV-1565
 comments:
 - date: 2026-12-22T18:45:06.397310+00:00
   author: claude
@@ -83,11 +86,49 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51142429201, on `ed5d3a2f6406` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-22T20:23:24.994610+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `27d12aee5`.
+
+    - **Landed by LoTaR:** fast-forward to `7b611d9f7`, then `.tasks` amended in (`bb310bc0d`). I amended the newer `.tasks` edits (`DEV/1560.yml`, `DEV/1574.yml`) too: `27d12aee5`.
+    - **Pushed:** `git push` ran `2bf9ee305..27d12aee5`, hooks passed; the main checkout is clean.
+    - **Checks:** lint, test and smoke passed on CI run `51142429201` on `ed5d3a2f6406`; the rebase onto `2bf9ee305` was clean, so no new run.
+    - **Flake in the first CI attempt:** `serve_streams_the_count_of_tickets_waiting_for_you` timed out. That run's base lacked DEV-1558 (`b60c7f5a2`), which fixes that hang and is now under this commit: no new ticket.
+    - **Trust:** not needed; no rules or config changed.
+    - **Left over:** nothing from the fix or review comments.
+  report:
+    commits:
+    - hash: 27d12aee5
+      what: loop guard counts command jobs apart from agent jobs
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51142429201 on ed5d3a2f6406; clean rebase to 7b611d9f7
+    - command: npm run -s test:agent
+      result: passed
+      reason: same run, after a rerun of the timed-out test
+    - command: npm run -s smoke
+      result: passed
+      reason: same run
+  job: job-20261222T185627.382Z-14
+- date: 2026-12-22T20:30:44.376385+00:00
+  author: automation
+  text: DEV-1560 is on main (`@localtaskrepo/lotar` at `27d12aee5`, `step lotar` at `27d12aee5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 27d12aee5a5a756056c1369fe264a7dce99bf8b5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fd2e1e08ccb2230277926fe8df03bdff56fec5bb2a6641498251176697f6c56
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09e4393c6821c443dbae01bac29b42de67be1311aac2e51358fcfa8ee72d4456
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A269b1377d910afe6a7ea370145dd0b0eec30894776ac3102a42f757c48a9802e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad95f4f984854cf8fd60f264fbe26f11a831c9b9cd9edff0ee8c129ee248ef375
+releases:
+- 34
 description: |-
   Found by STD-1298 (standards). loop_guard_count in crates/lotar-agent/src/services/automation_service.rs counts every ended job on the ticket, also those of command profiles (@review-shots, @review-shots-retry, @review-docs: scripts, no model, no cost). DEV-1480 was refused its review on 2026-12-20 at 10 jobs, some of them screenshot checks (4 on the ticket in all), and stood still until 2026-12-21; OPGA-10 was refused too, with 3 screenshot checks among its jobs.
 
@@ -102,7 +143,6 @@ description: |-
 tags:
 - agents
 - spare
-- job-paused
 history:
 - at: 2026-12-22T17:17:55.280389+00:00
   actor: claude
@@ -218,4 +258,58 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad95f4f984854cf8fd60f264fbe26f11a831c9b9cd9edff0ee8c129ee248ef375
+- at: 2026-12-22T20:23:25.320015+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1558"]}'
+- at: 2026-12-22T20:23:40.335704+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, job-paused
+    new: agents, spare, live-pending
+- at: 2026-12-22T20:30:43.079440+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T20:30:44.925579+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T20:30:46.893559+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, live-pending
+    new: agents, spare, live-closing
+- at: 2026-12-22T20:30:58.991563+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T20:31:11.775285+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T20:31:12.448274+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, live-closing
+    new: agents, spare
+- at: 2026-12-22T22:09:29.331721+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1568"]}'
+- at: 2026-12-22T22:15:23.802256+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1565"]}'
 fix_provider: claude

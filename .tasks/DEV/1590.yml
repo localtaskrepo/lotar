@@ -1,0 +1,57 @@
+title: 'Sprint dates: ''tomorrow'' is saved as text, so the sprint moves every day; unreadable or reversed dates are saved too'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T22:09:30.920547+00:00
+modified: 2026-12-22T22:11:41.045517+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1589
+  - DEV-1575
+description: |-
+  Found by the spare pass DEV-1589 (binary 0.18.0-next.2, scratch workspace).
+
+  **Relative dates move.** `lotar sprint create --starts-at tomorrow --ends-at +2w` writes `starts_at: tomorrow` and `ends_at: +2w` to the sprint file. Every read works them out again from the current time, so the sprint always starts tomorrow and never gets overdue. With `--starts-at now --length 1d`, two `sprint show` calls 3 s apart gave computed ends 3 s apart. `sprint update --actual-started-at "3 days ago"` is saved as text too. `sprint start --at "2 days ago"` is right: it saves a timestamp.
+
+  **Bad values are saved.** The CLI and REST (`/api/sprints/create`, HTTP 200) accept:
+
+  - `--starts-at garbage`, `--length banana`, `--overdue-after xx`: only a warning
+  - `--ends-at` before `--starts-at`, `--length=-2w`, `--length 0d`, `--actual-closed-at` before `--actual-started-at`: no warning; a sprint of the first three kinds is overdue as soon as its end has passed
+
+  `lotar verify` passes with these files.
+
+  Cause: `sprint_from_create_request` and `SprintMetadataPatch` in `crates/lotar-tasks/src/services/sprint_service.rs` copy the text unchecked. `parse_human_datetime_to_utc`, `parse_sprint_length` and `parse_sprint_overdue_after` exist in `crates/lotar-core/src/utils/time.rs`; the sprint defaults in the config use the last two since DEV-111, which left explicit sprint values out of scope.
+
+  ## Done when
+
+  - [ ] Failing tests first, for the moving date and for each kind of bad value.
+  - [ ] Create and update save a relative or keyword date as an absolute timestamp, for `starts_at`, `ends_at`, `actual_started_at` and `actual_closed_at`. An absolute date or timestamp is saved as given (`2026-12-20` stays `2026-12-20`).
+  - [ ] An unreadable date, length or grace period is an error that names the field and the value, and nothing is written: CLI exit 1, REST 400 `INVALID_ARGUMENT`, MCP invalid params. Lengths and grace periods follow the DEV-111 rules.
+  - [ ] An end at or before its start is refused the same way, for plan and actual dates. A plan end may come before an actual start (a sprint started late).
+  - [ ] The check sits in the service, so CLI, REST and MCP share it.
+  - [ ] Existing files with such values still load and warn as today. An update checks only the fields it sets (and the start/end pair they belong to), so renaming an old broken sprint works, and an empty value still clears a date.
+  - [ ] Bad `sprints.defaults` in an existing config keep today's warning and don't block `sprint create` (DEV-111).
+  - [ ] The web sprint form shows the refusal and keeps what was typed.
+  - [ ] `docs/help/sprints.md` says which date forms are accepted and that relative ones are saved as timestamps.
+tags:
+- spare
+history:
+- at: 2026-12-22T22:09:38.404598+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-22T22:11:40.804944+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T22:11:41.045517+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

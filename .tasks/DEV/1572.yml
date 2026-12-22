@@ -1,12 +1,78 @@
 title: Calendar days show open tickets first; done ones go last and dim, overdue ones stand out
-status: Todo
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-22T20:19:09.348048+00:00
-modified: 2026-12-22T20:19:18.279285+00:00
+modified: 2026-12-22T21:18:23.984577+00:00
 effort: 3.88pt
+relationships:
+  related:
+  - DEV-1581
+comments:
+- date: 2026-12-22T21:18:11.134445+00:00
+  author: claude
+  text: |-
+    Calendar days now list open tickets first; done ones are dimmed at the end, overdue ones are red.
+
+    - Changed: `view/pages/Calendar.vue`, for the day cells and the "N more tickets" dialog alike. The order inside each group is unchanged.
+    - Done and overdue come from the server's `task_state`, through the same helper the hover card uses (`useCompletionPolicy`), so configured `done_states` count, not status names.
+    - Screen readers hear "Done" or "Overdue" after the title (seen in the browser's accessibility tree).
+    - The new test in `view/__tests__/Calendar.spec.ts` failed before the change and passes now.
+    - Overlap with `main`: none in these two files; `git merge-tree` is clean.
+    - Older bug found, not fixed here: the "N more tickets" row itself is squashed or cut off, also before this change. Filed as DEV-1581. The dialog opens when the row is reached.
+
+    Screenshots (example data, December 2026, widths in px):
+
+    - calendar, light, before: [1920](attachment:calendar-before-light-1920.0382ab346a20e365e0600fdd373a582e.png), [1440](attachment:calendar-before-light-1440.95aebf0113e4747b3470d4b3af1761fe.png), [390](attachment:calendar-before-light-390.107730a3d3f53bcbda588eb642875773.png)
+    - calendar, light, after: [1920](attachment:calendar-after-light-1920.e6cabf830da285dea6740868f12dd16f.png), [1440](attachment:calendar-after-light-1440.95a351306615c9655737042cdab2d86a.png), [390](attachment:calendar-after-light-390.ce3297e6ca1f2347d4392fa835e6f230.png)
+    - calendar, dark, before: [1920](attachment:calendar-before-dark-1920.67386d8d0eacafcb94ad347705bbe839.png), [1440](attachment:calendar-before-dark-1440.32ac2dfa00e2227f711e2d3130ca74a5.png), [390](attachment:calendar-before-dark-390.27b7379100f97c546ea8c9e295baa824.png)
+    - calendar, dark, after: [1920](attachment:calendar-after-dark-1920.189b930de83b1b4b98618a6d6cd5dedd.png), [1440](attachment:calendar-after-dark-1440.f840165a4b5239f60dd27c954233ee84.png), [390](attachment:calendar-after-dark-390.90015876f6b0077f7128bd521c0d073c.png)
+    - day-dialog, light, before: [1920](attachment:day-dialog-before-light-1920.605264e111346f4ff742702840c05e23.png), [1440](attachment:day-dialog-before-light-1440.119cd155ed000134e761ffdba29579ec.png), [390](attachment:day-dialog-before-light-390.c408e2e12483cb83c367415addf4838b.png)
+    - day-dialog, light, after: [1920](attachment:day-dialog-after-light-1920.cbe5df5f3615308223d6a376cdd4c4a6.png), [1440](attachment:day-dialog-after-light-1440.3e16bff216ed73a31b0ada73be50b9fd.png), [390](attachment:day-dialog-after-light-390.eda809eaf5236ff72cc1d0ffebb305e6.png)
+    - day-dialog, dark, before: [1920](attachment:day-dialog-before-dark-1920.58efbb04712399a183b5afd084ee30e5.png), [1440](attachment:day-dialog-before-dark-1440.7aedc145f95f619334d71524f51880af.png), [390](attachment:day-dialog-before-dark-390.73b9574cca75cb5a1731970e8ff2d93d.png)
+    - day-dialog, dark, after: [1920](attachment:day-dialog-after-dark-1920.03b98ffdb89ce52e95430bc1d5bcd5c5.png), [1440](attachment:day-dialog-after-dark-1440.5c6108c6814f940dd3a9bc3643877143.png), [390](attachment:day-dialog-after-dark-390.7a6cf10f4c235eea1f640eb8e1af2194.png)
+  report:
+    commits:
+    - hash: 92d84e2df
+      what: open tickets first, done dimmed, overdue red in calendar days and day dialog
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed -- --no-build (after npm run build:smoke; 1 unit spec, 11 smoke specs)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model, then merge
+  job: job-20261222T201914.007Z-659
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae6c456f1ac20ae902148ecb0ba856fd68ceb26e830109b3010e9f00ad11add7
+- attachment: calendar-after-dark-1440.f840165a4b5239f60dd27c954233ee84.png
+- attachment: calendar-after-dark-1920.189b930de83b1b4b98618a6d6cd5dedd.png
+- attachment: calendar-after-dark-390.90015876f6b0077f7128bd521c0d073c.png
+- attachment: calendar-after-light-1440.95a351306615c9655737042cdab2d86a.png
+- attachment: calendar-after-light-1920.e6cabf830da285dea6740868f12dd16f.png
+- attachment: calendar-after-light-390.ce3297e6ca1f2347d4392fa835e6f230.png
+- attachment: calendar-before-dark-1440.32ac2dfa00e2227f711e2d3130ca74a5.png
+- attachment: calendar-before-dark-1920.67386d8d0eacafcb94ad347705bbe839.png
+- attachment: calendar-before-dark-390.27b7379100f97c546ea8c9e295baa824.png
+- attachment: calendar-before-light-1440.95aebf0113e4747b3470d4b3af1761fe.png
+- attachment: calendar-before-light-1920.0382ab346a20e365e0600fdd373a582e.png
+- attachment: calendar-before-light-390.107730a3d3f53bcbda588eb642875773.png
+- attachment: day-dialog-after-dark-1440.5c6108c6814f940dd3a9bc3643877143.png
+- attachment: day-dialog-after-dark-1920.03b98ffdb89ce52e95430bc1d5bcd5c5.png
+- attachment: day-dialog-after-dark-390.7a6cf10f4c235eea1f640eb8e1af2194.png
+- attachment: day-dialog-after-light-1440.3e16bff216ed73a31b0ada73be50b9fd.png
+- attachment: day-dialog-after-light-1920.cbe5df5f3615308223d6a376cdd4c4a6.png
+- attachment: day-dialog-after-light-390.eda809eaf5236ff72cc1d0ffebb305e6.png
+- attachment: day-dialog-before-dark-1440.7aedc145f95f619334d71524f51880af.png
+- attachment: day-dialog-before-dark-1920.58efbb04712399a183b5afd084ee30e5.png
+- attachment: day-dialog-before-dark-390.73b9574cca75cb5a1731970e8ff2d93d.png
+- attachment: day-dialog-before-light-1440.119cd155ed000134e761ffdba29579ec.png
+- attachment: day-dialog-before-light-1920.605264e111346f4ff742702840c05e23.png
+- attachment: day-dialog-before-light-390.c408e2e12483cb83c367415addf4838b.png
 description: |-
   ## Why
 
@@ -29,9 +95,162 @@ description: |-
   - [ ] Before/after screenshots of a busy month, light and dark theme.
 tags:
 - web-ui
+- ui
 history:
 - at: 2026-12-22T20:19:18.279285+00:00
   actor: claude
   changes:
   - field: effort
     new: 3.88pt
+- at: 2026-12-22T21:11:45.678538+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T21:11:53.369824+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae6c456f1ac20ae902148ecb0ba856fd68ceb26e830109b3010e9f00ad11add7
+- at: 2026-12-22T21:16:34.632517+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1581"]}'
+- at: 2026-12-22T21:17:56.646086+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1440.f840165a4b5239f60dd27c954233ee84.png
+- at: 2026-12-22T21:17:56.782928+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1920.189b930de83b1b4b98618a6d6cd5dedd.png
+- at: 2026-12-22T21:17:56.913735+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-390.90015876f6b0077f7128bd521c0d073c.png
+- at: 2026-12-22T21:17:57.045430+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1440.95a351306615c9655737042cdab2d86a.png
+- at: 2026-12-22T21:17:57.178081+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1920.e6cabf830da285dea6740868f12dd16f.png
+- at: 2026-12-22T21:17:57.313418+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-390.ce3297e6ca1f2347d4392fa835e6f230.png
+- at: 2026-12-22T21:17:57.448465+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1440.32ac2dfa00e2227f711e2d3130ca74a5.png
+- at: 2026-12-22T21:17:57.590124+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1920.67386d8d0eacafcb94ad347705bbe839.png
+- at: 2026-12-22T21:17:57.729533+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-390.27b7379100f97c546ea8c9e295baa824.png
+- at: 2026-12-22T21:17:57.872345+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1440.95aebf0113e4747b3470d4b3af1761fe.png
+- at: 2026-12-22T21:17:58.007987+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1920.0382ab346a20e365e0600fdd373a582e.png
+- at: 2026-12-22T21:17:58.156522+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-390.107730a3d3f53bcbda588eb642875773.png
+- at: 2026-12-22T21:17:58.296258+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:day-dialog-after-dark-1440.5c6108c6814f940dd3a9bc3643877143.png
+- at: 2026-12-22T21:17:58.439571+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:day-dialog-after-dark-1920.03b98ffdb89ce52e95430bc1d5bcd5c5.png
+- at: 2026-12-22T21:17:58.590947+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:day-dialog-after-dark-390.7a6cf10f4c235eea1f640eb8e1af2194.png
+- at: 2026-12-22T21:17:58.729768+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:day-dialog-after-light-1440.3e16bff216ed73a31b0ada73be50b9fd.png
+- at: 2026-12-22T21:17:58.885483+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:day-dialog-after-light-1920.cbe5df5f3615308223d6a376cdd4c4a6.png
+- at: 2026-12-22T21:17:59.062756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:day-dialog-after-light-390.eda809eaf5236ff72cc1d0ffebb305e6.png
+- at: 2026-12-22T21:17:59.247027+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:day-dialog-before-dark-1440.7aedc145f95f619334d71524f51880af.png
+- at: 2026-12-22T21:17:59.433740+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:day-dialog-before-dark-1920.58efbb04712399a183b5afd084ee30e5.png
+- at: 2026-12-22T21:17:59.615021+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:day-dialog-before-dark-390.73b9574cca75cb5a1731970e8ff2d93d.png
+- at: 2026-12-22T21:17:59.807584+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:day-dialog-before-light-1440.119cd155ed000134e761ffdba29579ec.png
+- at: 2026-12-22T21:18:00.010256+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:day-dialog-before-light-1920.605264e111346f4ff742702840c05e23.png
+- at: 2026-12-22T21:18:00.182398+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:day-dialog-before-light-390.c408e2e12483cb83c367415addf4838b.png
+- at: 2026-12-22T21:18:00.441199+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, ui
+- at: 2026-12-22T21:18:23.984577+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: triage
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-22T19:32:53.316903+00:00
+modified: 2026-12-22T20:29:46.150799+00:00
 due_date: 2026-12-23T03:00:00+00:00
 relationships:
   blocks:
@@ -443,6 +443,14 @@ comments:
       reason: the server was busy with a triage burst
     next: 'After 2026-12-23 03:00 UTC: confirm the uptime is 24 h or more, read footprint and idle CPU, record both on DEV-1386'
   job: job-20261222T025627.413Z-1
+- date: 2026-12-22T20:29:46.150799+00:00
+  author: claude
+  text: |-
+    Live reading on 2026-12-22 20:30 UTC, standards server (pid 90527, lotar-next, up 17 h 28 min): 400 MB resident, 111% CPU in `top`, 5 h 41 min of CPU time (about a third of a core on average).
+
+    - `sample` over 3 s: 15 `notify-rs fsevents loop` threads; the busy frames are `stat` and `__getdirentries64`, so it is scanning folders.
+    - It also holds about 80 queued jobs in memory for 11 repos (`lotar agent queue`).
+    - The Mac's `fseventsd` is at 121% CPU and 7.9 GB (standards STD-1270), which may feed the scans.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871

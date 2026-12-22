@@ -1,15 +1,37 @@
 title: 'Spare pass (2026-12-22): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T19:42:15.038828+00:00
-modified: 2026-12-22T19:42:16.805346+00:00
+modified: 2026-12-22T21:31:23.218144+00:00
 effort: 1.27pt
 relationships:
   related:
   - DEV-1551
+  - DEV-1583
+  - DEV-1584
+  - DEV-1542
+  - DEV-1554
+comments:
+- date: 2026-12-22T21:31:00.848447+00:00
+  author: claude
+  text: |-
+    Two lotar tickets filed for searches that agents do with shell loops. No code changed, nothing to commit.
+
+    - Read `session-corrections.md`, `communication.md` and `scorecard.ts`, then searched this Mac's Claude and Codex sessions from 2026-12-18 to 2026-12-22 (about 2,000 used lotar). The counts come from command patterns, so they are approximate.
+    - [DEV-1583](https://lotar.pyxzl.net/task/DEV-1583): `lotar list` reads one repo, so agents loop over a typed list of folders to search them all (39 sessions, up to 39 more without a loop).
+    - [DEV-1584](https://lotar.pyxzl.net/task/DEV-1584): agents run one search per word (about 100 sessions). `lotar list '/a|b/'` already finds any of several words, but the help and the empty result don't say so.
+    - Already fixed, not in the installed `0.18.0-next.2` yet: `show` for another repo's ticket (DEV-1542) and several tickets in one `show` (DEV-1554).
+    - Not filed: `--next` given twice in a comment, which refuses the whole comment (10 sessions). The pass in DEV-1551 judged that too rare, and most of these are the same cases.
+    - Not covered: Antigravity sessions and outside sources.
+
+    Checks not run: no code changed.
+
+    Filed: DEV-1583, DEV-1584
+  job: job-20261222T194217.086Z-622
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeca17ad5b736374fc5f4f2cf020784ef13dd93952a3172a0b4fd4afcf7427217
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -40,3 +62,50 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T20:45:42.523066+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass, spare
+    new: spare-pass
+- at: 2026-12-22T20:45:42.968798+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-22T21:27:51.424360+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T21:27:54.146978+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeca17ad5b736374fc5f4f2cf020784ef13dd93952a3172a0b4fd4afcf7427217
+- at: 2026-12-22T21:30:49.328500+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1583"]}'
+- at: 2026-12-22T21:30:52.033642+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1584"]}'
+- at: 2026-12-22T21:31:02.262320+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1542","DEV-1554"]}'
+- at: 2026-12-22T21:31:23.218144+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

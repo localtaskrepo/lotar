@@ -1686,9 +1686,9 @@ impl AgentQueueService {
                     // The ticket's previous job is still running
                     // (maybe in another process): wait for it rather
                     // than spend retries (DEV-279).
-                    Err(err) if is_ticket_busy(&err) => {
+                    Err(LoTaRError::TicketBusy(busy)) => {
                         let mut entry = entry;
-                        if err.to_string().contains("the T3 Code thread") {
+                        if busy.held_by.is_some() {
                             say_why_entry_waits(tasks_dir, &mut entry);
                         }
                         settle_taken(tasks_dir, &entry, Some(&entry))?;
@@ -2256,10 +2256,6 @@ fn queue_entry(req: &AgentJobCreateRequest) -> LoTaRResult<AgentQueueEntry> {
         return Err(LoTaRError::ValidationError("Prompt cannot be empty".to_string()));
     }
     Ok(AgentQueueEntry { ticket_id, agent, runner, prompt, ..AgentQueueEntry::retry_of(req, None, None) })
-}
-
-fn is_ticket_busy(err: &LoTaRError) -> bool {
-    err.to_string().contains("already has an active job")
 }
 
 /// Comment on the ticket why its entry waits when an earlier job's T3 Code

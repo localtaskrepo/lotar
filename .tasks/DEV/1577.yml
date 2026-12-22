@@ -1,0 +1,237 @@
+title: Agents page says Nothing waits while the queue is still loading
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-shots'
+created: 2026-12-22T20:42:46.356996+00:00
+modified: 2026-12-22T21:17:35.956893+00:00
+effort: 2.19pt
+comments:
+- date: 2026-12-22T21:17:26.069805+00:00
+  author: claude
+  text: |-
+    Queue and Running now say "Loading…" until their first reply; "Nothing waits" shows only after an empty one.
+
+    - A failed read shows the error with **Retry** in both cards. A failed background read (15 s poll, live events) keeps the lists on screen.
+    - The counts ("0 waiting") are hidden until the first reply too.
+    - History's error text now uses the same red as the other cards.
+    - Tests: 3 new ones in `view/__tests__/AgentJobs.spec.ts`; all failed before the fix. The smoke test "renders page heading and queue stats" read "Nothing is running." before the data arrived, so it now waits for it.
+    - Files: `view/features/agents/AgentJobs.vue`, `docs/help/agent.md`, `smoke/tests/ui.agent-jobs.smoke.spec.ts`.
+    - Overlap with main: none, merges cleanly.
+    - No sideways scrolling at 390 px. Retry checked in a real browser at 1440 px.
+
+    Screenshots (`/api/jobs?active` held open, or answered with 503). The loading and error "before" shots are identical per size: the old page showed the same false "Nothing waits" for both.
+
+    - loading, before: [light 1920](attachment:agents-loading-before-light-1920.77686508857da6bc4afa0a21d57fbfea.png) · [light 1440](attachment:agents-loading-before-light-1440.9f69aa55dca859ac6a92829adf7048c9.png) · [light 390](attachment:agents-loading-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png) · [dark 1920](attachment:agents-loading-before-dark-1920.ba6a3500ac0f5fc06ab6f8a765f2fc4b.png) · [dark 1440](attachment:agents-loading-before-dark-1440.0f753fb40cdde95a90e0daf52d48ed72.png) · [dark 390](attachment:agents-loading-before-dark-390.e9e9a83b3aeedf390e31175370f74053.png)
+    - loading, after: [light 1920](attachment:agents-loading-after-light-1920.57573eb5e98f366909b0470665eeab83.png) · [light 1440](attachment:agents-loading-after-light-1440.749c7e608d22315f92282caa392e5894.png) · [light 390](attachment:agents-loading-after-light-390.a09e0a49ef2f9f2381766c768748e202.png) · [dark 1920](attachment:agents-loading-after-dark-1920.ce5dc8e2aa9f745f30976481717970b8.png) · [dark 1440](attachment:agents-loading-after-dark-1440.c6f8752af2b2e6bcec40afbc8e5e3833.png) · [dark 390](attachment:agents-loading-after-dark-390.de3e1b716bdc2ebbcc6d601157fa083d.png)
+    - error, before: [light 1920](attachment:agents-error-before-light-1920.77686508857da6bc4afa0a21d57fbfea.png) · [light 1440](attachment:agents-error-before-light-1440.9f69aa55dca859ac6a92829adf7048c9.png) · [light 390](attachment:agents-error-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png) · [dark 1920](attachment:agents-error-before-dark-1920.ba6a3500ac0f5fc06ab6f8a765f2fc4b.png) · [dark 1440](attachment:agents-error-before-dark-1440.0f753fb40cdde95a90e0daf52d48ed72.png) · [dark 390](attachment:agents-error-before-dark-390.e9e9a83b3aeedf390e31175370f74053.png)
+    - error, after: [light 1920](attachment:agents-error-after-light-1920.25a1391b2a2f49495aa936feb77b20af.png) · [light 1440](attachment:agents-error-after-light-1440.596894faaa931fd4a3beae4954367c1e.png) · [light 390](attachment:agents-error-after-light-390.447cd7070b33281743c77ab85f687e04.png) · [dark 1920](attachment:agents-error-after-dark-1920.0c83d0cc7ec755ca627e07567923e1e1.png) · [dark 1440](attachment:agents-error-after-dark-1440.15a9f57770448006e3ff6fd9d52ad9ba.png) · [dark 390](attachment:agents-error-after-dark-390.6734bb570210144b3195ef2400de5e27.png)
+  report:
+    commits:
+    - hash: db41acb0d
+      what: loading and error states for Running now and Queue
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its 7 parts run separately; frontend and JS again after the last edit
+    - command: npm run test:changed
+      result: failed
+      reason: 1 smoke test relied on the bug; fixed, then its spec file passed (23 of 23); the whole command was not rerun
+    - command: vitest AgentJobs and related specs
+      result: passed
+      reason: 386 tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T204252.111Z-679
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c1d8934c5f07ce15616e7ea93b3f7f0d8110e37e68e924c4812d5316c0c48df
+- attachment: agents-error-after-dark-1440.15a9f57770448006e3ff6fd9d52ad9ba.png
+- attachment: agents-error-after-dark-1920.0c83d0cc7ec755ca627e07567923e1e1.png
+- attachment: agents-error-after-dark-390.6734bb570210144b3195ef2400de5e27.png
+- attachment: agents-error-after-light-1440.596894faaa931fd4a3beae4954367c1e.png
+- attachment: agents-error-after-light-1920.25a1391b2a2f49495aa936feb77b20af.png
+- attachment: agents-error-after-light-390.447cd7070b33281743c77ab85f687e04.png
+- attachment: agents-error-before-dark-1440.0f753fb40cdde95a90e0daf52d48ed72.png
+- attachment: agents-error-before-dark-1920.ba6a3500ac0f5fc06ab6f8a765f2fc4b.png
+- attachment: agents-error-before-dark-390.e9e9a83b3aeedf390e31175370f74053.png
+- attachment: agents-error-before-light-1440.9f69aa55dca859ac6a92829adf7048c9.png
+- attachment: agents-error-before-light-1920.77686508857da6bc4afa0a21d57fbfea.png
+- attachment: agents-error-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png
+- attachment: agents-loading-after-dark-1440.c6f8752af2b2e6bcec40afbc8e5e3833.png
+- attachment: agents-loading-after-dark-1920.ce5dc8e2aa9f745f30976481717970b8.png
+- attachment: agents-loading-after-dark-390.de3e1b716bdc2ebbcc6d601157fa083d.png
+- attachment: agents-loading-after-light-1440.749c7e608d22315f92282caa392e5894.png
+- attachment: agents-loading-after-light-1920.57573eb5e98f366909b0470665eeab83.png
+- attachment: agents-loading-after-light-390.a09e0a49ef2f9f2381766c768748e202.png
+- attachment: agents-loading-before-dark-1440.0f753fb40cdde95a90e0daf52d48ed72.png
+- attachment: agents-loading-before-dark-1920.ba6a3500ac0f5fc06ab6f8a765f2fc4b.png
+- attachment: agents-loading-before-dark-390.e9e9a83b3aeedf390e31175370f74053.png
+- attachment: agents-loading-before-light-1440.9f69aa55dca859ac6a92829adf7048c9.png
+- attachment: agents-loading-before-light-1920.77686508857da6bc4afa0a21d57fbfea.png
+- attachment: agents-loading-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png
+description: |-
+  ## Problem
+  On first load of the Agents page (Core hub, under load) the Queue section shows "0 waiting / Nothing waits" while `/api/jobs` is still loading (it took about 6 s); 80 jobs were queued. "Last 24 hours", "Hosts" and "History" correctly say "Loading…" for the same 8 s. A confident empty state before the data arrives is misleading.
+
+  ## Done when
+  - [ ] Queue and Running show a loading state until their first data arrives, and an error state when the request fails; "Nothing waits" only after a reply with an empty queue.
+  - [ ] A component test with a pending `/api/jobs` request fails before the fix.
+tags:
+- web-ui
+- ui
+history:
+- at: 2026-12-22T20:43:09.502578+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T21:10:26.105547+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T21:10:34.312600+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c1d8934c5f07ce15616e7ea93b3f7f0d8110e37e68e924c4812d5316c0c48df
+- at: 2026-12-22T21:17:07.775212+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-after-dark-1440.15a9f57770448006e3ff6fd9d52ad9ba.png
+- at: 2026-12-22T21:17:07.973620+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-after-dark-1920.0c83d0cc7ec755ca627e07567923e1e1.png
+- at: 2026-12-22T21:17:08.164694+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-after-dark-390.6734bb570210144b3195ef2400de5e27.png
+- at: 2026-12-22T21:17:08.391354+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-after-light-1440.596894faaa931fd4a3beae4954367c1e.png
+- at: 2026-12-22T21:17:08.620611+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-after-light-1920.25a1391b2a2f49495aa936feb77b20af.png
+- at: 2026-12-22T21:17:08.836919+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-after-light-390.447cd7070b33281743c77ab85f687e04.png
+- at: 2026-12-22T21:17:09.022395+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-before-dark-1440.0f753fb40cdde95a90e0daf52d48ed72.png
+- at: 2026-12-22T21:17:09.195243+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-before-dark-1920.ba6a3500ac0f5fc06ab6f8a765f2fc4b.png
+- at: 2026-12-22T21:17:09.365149+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-before-dark-390.e9e9a83b3aeedf390e31175370f74053.png
+- at: 2026-12-22T21:17:09.544458+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-before-light-1440.9f69aa55dca859ac6a92829adf7048c9.png
+- at: 2026-12-22T21:17:09.703464+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-before-light-1920.77686508857da6bc4afa0a21d57fbfea.png
+- at: 2026-12-22T21:17:09.865305+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png
+- at: 2026-12-22T21:17:10.028474+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-after-dark-1440.c6f8752af2b2e6bcec40afbc8e5e3833.png
+- at: 2026-12-22T21:17:10.198739+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-after-dark-1920.ce5dc8e2aa9f745f30976481717970b8.png
+- at: 2026-12-22T21:17:10.392061+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-after-dark-390.de3e1b716bdc2ebbcc6d601157fa083d.png
+- at: 2026-12-22T21:17:10.582933+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-after-light-1440.749c7e608d22315f92282caa392e5894.png
+- at: 2026-12-22T21:17:10.780606+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-after-light-1920.57573eb5e98f366909b0470665eeab83.png
+- at: 2026-12-22T21:17:10.945863+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-after-light-390.a09e0a49ef2f9f2381766c768748e202.png
+- at: 2026-12-22T21:17:11.112864+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-before-dark-1440.0f753fb40cdde95a90e0daf52d48ed72.png
+- at: 2026-12-22T21:17:11.281923+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-before-dark-1920.ba6a3500ac0f5fc06ab6f8a765f2fc4b.png
+- at: 2026-12-22T21:17:11.448911+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-before-dark-390.e9e9a83b3aeedf390e31175370f74053.png
+- at: 2026-12-22T21:17:11.600113+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-before-light-1440.9f69aa55dca859ac6a92829adf7048c9.png
+- at: 2026-12-22T21:17:11.735110+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-before-light-1920.77686508857da6bc4afa0a21d57fbfea.png
+- at: 2026-12-22T21:17:11.891313+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png
+- at: 2026-12-22T21:17:25.733927+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, ui
+- at: 2026-12-22T21:17:35.956893+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

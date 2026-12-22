@@ -1,15 +1,83 @@
 title: Waiting-for-you badge counts only the server's own repo, while its board link lists every registered repo
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-22T20:22:29.461083+00:00
-modified: 2026-12-22T20:22:33.445424+00:00
+modified: 2026-12-22T21:24:16.380681+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1480
+  - DEV-1573
+  - DEV-1579
+  - DEV-1582
+comments:
+- date: 2026-12-22T21:24:02.941083+00:00
+  author: claude
+  text: |-
+    **The waiting-for-you badge on a hub now counts every repo the server serves, like the board it opens.**
+
+    - `/api/waiting-for-you` and the live `waiting_for_you` event add up all served folders. Each uses its own waiting statuses and its own `@me`.
+    - A change in another repo updates the badge without a reload.
+    - `/api/status` still reports only its own folder, on purpose.
+    - A single-repo server counts as before.
+    - The new test failed first (count 1, expected 2). It also compares the count with the board's list: 2, then 3 after a change in the second repo.
+    - That test, `hub_counts_the_tickets_waiting_for_you_in_every_served_folder`, waits on the clock, so it is in the serial `wall-clock` group in `.config/nextest.toml`.
+    - **Still open:** the third "Done when" point (badge matches the board on the real hub) can only be checked once this is live. The hub's board list got no answer in 50 s today; that is DEV-1573.
+    - DEV-1579 reports the same bug; I left a note there.
+    - Overlap with `main`: none, no new commits since the branch started.
+
+    **Screenshots:** sample hub with two repos, one waiting ticket in each. Badge 1 before, 2 after. "Before" is the installed `0.18.0-next.2`. No styles changed. At 390 px the board opens on its empty first column; the tickets are under the other column tabs.
+
+    - [boards-after-dark-1440](attachment:boards-after-dark-1440.5546840b6dafb5fdc61597314e1352f4.png)
+    - [boards-after-dark-1920](attachment:boards-after-dark-1920.33468f14df4ddd66b4131b9d6fe2ce0f.png)
+    - [boards-after-dark-390](attachment:boards-after-dark-390.80414bbce6625e46b887eda33f7c38f2.png)
+    - [boards-after-light-1440](attachment:boards-after-light-1440.f792e68e5664c0bbd0d5994c8ad4e049.png)
+    - [boards-after-light-1920](attachment:boards-after-light-1920.43f8eaf6457f1baef37e0be89b41b5e2.png)
+    - [boards-after-light-390](attachment:boards-after-light-390.43fbb359b2cd2c9fab1e3bb596bf4cff.png)
+    - [boards-before-dark-1440](attachment:boards-before-dark-1440.4fef615f1953ae58ed867f53b9044ad8.png)
+    - [boards-before-dark-1920](attachment:boards-before-dark-1920.a53e350b8ab2df7fc1041d396276fd1e.png)
+    - [boards-before-dark-390](attachment:boards-before-dark-390.2c21812475ab87a658de3d1fc06298bf.png)
+    - [boards-before-light-1440](attachment:boards-before-light-1440.6afa5df256111b597a3e0d70e8051f11.png)
+    - [boards-before-light-1920](attachment:boards-before-light-1920.f6365e1d09ed1bce1523085207d22235.png)
+    - [boards-before-light-390](attachment:boards-before-light-390.69ad639249d0f87f16e12ae6d23421e1.png)
+  report:
+    commits:
+    - hash: 648a1d97a
+      what: hub-wide waiting-for-you count, test and docs
+    checks:
+    - command: npm run test:rust (new test, SSE, status feed, openapi, API contract)
+      result: passed
+    - command: npm run lint (all parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: browser check on a two-repo sample hub, light and dark, 1920/1440/390
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    - command: badge against board on the real hub
+      result: not_run
+      reason: needs the merged build live
+    next: Review; once live, compare the badge with the board on the hub
+  job: job-20261222T202230.688Z-664
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59001f5558f4cd962228c6bec8431b79edde96cac788a46caa0cd46643df929c
+- attachment: boards-after-dark-1440.5546840b6dafb5fdc61597314e1352f4.png
+- attachment: boards-after-dark-1920.33468f14df4ddd66b4131b9d6fe2ce0f.png
+- attachment: boards-after-dark-390.80414bbce6625e46b887eda33f7c38f2.png
+- attachment: boards-after-light-1440.f792e68e5664c0bbd0d5994c8ad4e049.png
+- attachment: boards-after-light-1920.43f8eaf6457f1baef37e0be89b41b5e2.png
+- attachment: boards-after-light-390.43fbb359b2cd2c9fab1e3bb596bf4cff.png
+- attachment: boards-before-dark-1440.4fef615f1953ae58ed867f53b9044ad8.png
+- attachment: boards-before-dark-1920.a53e350b8ab2df7fc1041d396276fd1e.png
+- attachment: boards-before-dark-390.2c21812475ab87a658de3d1fc06298bf.png
+- attachment: boards-before-light-1440.6afa5df256111b597a3e0d70e8051f11.png
+- attachment: boards-before-light-1920.f6365e1d09ed1bce1523085207d22235.png
+- attachment: boards-before-light-390.69ad639249d0f87f16e12ae6d23421e1.png
 description: |-
   Found 2026-12-22 by the owner: the badge showed 1, while many more HelpNeeded tickets wait for him.
 
@@ -31,3 +99,94 @@ history:
   changes:
   - field: effort
     new: 2.19pt
+- at: 2026-12-22T21:07:16.560365+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T21:07:26.096760+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59001f5558f4cd962228c6bec8431b79edde96cac788a46caa0cd46643df929c
+- at: 2026-12-22T21:21:10.482776+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-dark-1440.5546840b6dafb5fdc61597314e1352f4.png
+- at: 2026-12-22T21:21:10.699043+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-dark-1920.33468f14df4ddd66b4131b9d6fe2ce0f.png
+- at: 2026-12-22T21:21:10.885219+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-dark-390.80414bbce6625e46b887eda33f7c38f2.png
+- at: 2026-12-22T21:21:11.059400+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-light-1440.f792e68e5664c0bbd0d5994c8ad4e049.png
+- at: 2026-12-22T21:21:11.217707+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-light-1920.43f8eaf6457f1baef37e0be89b41b5e2.png
+- at: 2026-12-22T21:21:11.388288+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-light-390.43fbb359b2cd2c9fab1e3bb596bf4cff.png
+- at: 2026-12-22T21:21:11.557434+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-before-dark-1440.4fef615f1953ae58ed867f53b9044ad8.png
+- at: 2026-12-22T21:21:11.735567+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-before-dark-1920.a53e350b8ab2df7fc1041d396276fd1e.png
+- at: 2026-12-22T21:21:11.910364+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-before-dark-390.2c21812475ab87a658de3d1fc06298bf.png
+- at: 2026-12-22T21:21:12.083033+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-before-light-1440.6afa5df256111b597a3e0d70e8051f11.png
+- at: 2026-12-22T21:21:12.267221+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-before-light-1920.f6365e1d09ed1bce1523085207d22235.png
+- at: 2026-12-22T21:21:12.436463+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-before-light-390.69ad639249d0f87f16e12ae6d23421e1.png
+- at: 2026-12-22T21:24:03.856435+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1573","DEV-1579"]}'
+- at: 2026-12-22T21:24:05.752089+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1582"]}'
+- at: 2026-12-22T21:24:16.380681+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

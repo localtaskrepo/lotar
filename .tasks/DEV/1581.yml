@@ -1,0 +1,52 @@
+title: 'Calendar: the "N more tickets" row is squashed to 4 px (desktop) or cut off (phone), so hidden tickets look missing'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T21:16:29.643755+00:00
+modified: 2026-12-22T21:22:47.714318+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1572
+description: |-
+  Found while working on DEV-1572; also on main before that change.
+
+  **Found:** on a day with more than 5 tickets, the "N more tickets" row is in the page but can't be seen. Measured in a December calendar with 191 example tickets, 18 days with hidden tickets: at 1440 px the row is 4 px high; at 390 px it lies below the visible part of the cell on all 18 days.
+
+  **Likely cause (read, not proven):** in `view/pages/Calendar.vue`, `setTasksListRef` accepts only an `HTMLElement`, but a ref on `<TransitionGroup>` is a component instance (its element is `$el`). So the row capacity is never measured and stays at the default of 5. The estimate (26 px a row) is also below the real 28 px, and 39 px on a phone, where a chip takes two lines.
+
+  **Check:** `/calendar` on a month with a day of 7 or more tickets, at 1440 and 390 px.
+
+  **Done when**
+
+  - [ ] A failing test first (a smoke spec: the row's height and position need a real browser).
+  - [ ] The "N more tickets" row is fully visible at 1920, 1440 and 390 px, and its count matches the hidden tickets.
+tags:
+- web-ui
+- spare
+custom_fields:
+  finding: calendar:more-row-hidden
+history:
+- at: 2026-12-22T21:16:34.639364+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1572"]}'
+- at: 2026-12-22T21:16:40.489493+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-22T21:22:47.377512+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-22T21:22:47.714318+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,0 +1,33 @@
+title: 'Agents page counts disagree: 13 running when 4 run, holds listed once per folder'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T20:41:44.138470+00:00
+modified: 2026-12-22T20:42:49.635147+00:00
+effort: 2.19pt
+description: |-
+  ## Problem
+  The Agents page on the Core hub (standards, 15 served folders) shows numbers that disagree with each other and with what runs. Measured 2026-12-22:
+  - Queued jobs say "waiting for a free slot (13 running, the load supervisor allows 1 now…)", in one folder "16 running", while 4 jobs run (`queue_stats.running` 4) and only 3 active-job records on disk have a live owner (`~/Library/Caches/lotar/agent-queue/active-*`). The count comes from `supervised_slots`/`mac_running` in `crates/lotar-agent/src/services/agent_queue_service.rs`.
+  - Running: `queue_stats.running` 4, jobs with status running in the same `/api/jobs` reply 2, `/api/status` `running: []` and `hosts: []` while the page shows this Mac's host card.
+  - Waiting: page header 81, `queue_stats.queued` 80–82, `status_counts.queued` 77, `/api/status` queue count 3.
+  - One Antigravity usage hold appears 15 times in `queue.pauses` and `provider_holds`, once per served folder; `/api/status` reports `held: true` for the whole queue though only that provider is held.
+  - `queue.reason` lists every folder's "queued in a lotar process's memory … in lotar process 90527", too long to read.
+  - Usage panel: Claude's 5-hour window last read before Dec 2, Antigravity before Dec 3 and Dec 10, with no sign that the readings are stale.
+
+  ## Done when
+  - [ ] The "N running" in waiting reasons counts the jobs that really run on this machine (no double counting across a hub's folders or of ended jobs); a failing test first.
+  - [ ] `queue_stats`, `status_counts`, the job list and `/api/status` agree on running and waiting counts for a hub, or the page labels what each number counts.
+  - [ ] A machine-wide hold (provider usage/health, memory, disk) is listed once, not once per folder; `/api/status` doesn't call the queue held when only one provider is.
+  - [ ] The queue reason stays short on a hub (summarised, details on demand).
+  - [ ] A usage reading older than its freshness limit (6 h, as the provider gate uses) is shown as stale, with its age.
+tags:
+- web-ui
+history:
+- at: 2026-12-22T20:42:49.635147+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt

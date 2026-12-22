@@ -2,6 +2,23 @@ use crate::config::types::ConfigError;
 use std::error::Error;
 use std::fmt;
 
+/// Why a job can't start on a ticket now: another one has it. Its text is
+/// the whole message, without [`LoTaRError`]'s prefix.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TicketBusy {
+    pub ticket: String,
+    /// What an ended job left running that holds the ticket; `None` when a
+    /// job itself is active.
+    pub held_by: Option<String>,
+}
+
+impl fmt::Display for TicketBusy {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "Ticket '{}' already has an active job", self.ticket)?;
+        self.held_by.as_ref().map_or(Ok(()), |held_by| write!(f, ": {held_by}"))
+    }
+}
+
 /// Error types for LoTaR operations
 #[derive(Debug)]
 pub enum LoTaRError {
@@ -15,6 +32,9 @@ pub enum LoTaRError {
     InvalidTaskId(String),
     ProjectNotFound(String),
     ValidationError(String),
+    /// A validation error to its readers; the queue worker waits on it
+    /// instead of counting a failed start.
+    TicketBusy(TicketBusy),
     IndexError(String),
     /// The configuration could not be read, parsed or resolved.
     Config(ConfigError),
@@ -44,6 +64,7 @@ impl fmt::Display for LoTaRError {
             LoTaRError::InvalidTaskId(id) => write!(f, "Invalid task ID: {}", id),
             LoTaRError::ProjectNotFound(name) => write!(f, "Project not found: {}", name),
             LoTaRError::ValidationError(msg) => write!(f, "Validation error: {}", msg),
+            LoTaRError::TicketBusy(busy) => write!(f, "Validation error: {}", busy),
             LoTaRError::IndexError(msg) => write!(f, "Index error: {}", msg),
             LoTaRError::Config(err) => write!(f, "{}", err),
             LoTaRError::Message(msg) => f.write_str(msg),

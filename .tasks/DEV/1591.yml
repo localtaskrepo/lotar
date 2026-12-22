@@ -1,0 +1,54 @@
+title: 'Sprint calendar and velocity make up dates: a sprint without dates shows today and ''starts overdue by 0m'''
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T22:09:36.384960+00:00
+modified: 2026-12-22T22:11:45.864796+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1589
+  - DEV-1575
+description: |-
+  Found by the spare pass DEV-1589 (binary 0.18.0-next.2, scratch workspace).
+
+  `lotar sprint calendar` fills missing dates with the time the sprint's file was created or last changed:
+
+  - A pending sprint with no dates shows `2026-12-22 -> 2026-12-22 (n/a)` and "starts overdue by 0m". `sprint list` shows `-` for the same sprint.
+  - A started sprint with no end and no length shows "end overdue by 0m" and its last change as the end. `sprint list` and the state say it is active.
+  - The JSON has the made-up `start`, `end` and `time_until_*_days`, so a script can't tell them from real dates.
+  - `lotar sprint velocity --include-active` shows the same text.
+
+  Cause: the last `or_else` in `resolve_calendar_start` (`created`) and `resolve_calendar_end` (`modified`), `crates/lotar-tasks/src/services/sprint_timing.rs`, used by `sprint_reports.rs` and `sprint_velocity.rs`. The right texts exist ("start date tbd", "in progress", "window pending", `-> ?`) but are practically never reached, because every sprint has both timestamps. The help says the calendar shows "the observed/plan window" and doesn't mention this fallback.
+
+  `crates/lotar-lib/src/cli/handlers/sprint/reporting/calendar.rs` also has its own copy of `format_calendar_window` and `format_calendar_date` from `sprint_timing.rs`.
+
+  ## Done when
+
+  - [ ] Failing tests first: a pending sprint without dates, a started one without an end, and one whose start date can't be read.
+  - [ ] Calendar and velocity use only actual and planned dates (with the end computed from the length). Without a start: "start date tbd". Started without an end: "in progress" and `<start> -> ?`. Without both: "window pending".
+  - [ ] In CLI JSON, REST and MCP the missing `start`, `end` and `time_until_*_days` are left out, and `docs/openapi.json` and `view/api/types.ts` allow that.
+  - [ ] Sprints without a start sort after the dated ones, by ID. A completed sprint keeps its real dates. Which sprints velocity includes, and their order, stays the same where dates exist; a change for undated ones is named in the hand-off.
+  - [ ] The burndown, which has its own window, is unchanged.
+  - [ ] One copy of `format_calendar_window` is left.
+tags:
+- spare
+history:
+- at: 2026-12-22T22:09:41.546981+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-22T22:11:45.323697+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T22:11:45.864796+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

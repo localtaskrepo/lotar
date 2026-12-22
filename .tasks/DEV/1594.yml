@@ -1,0 +1,32 @@
+title: 'Check: agents read several tickets or comments with one lotar show call instead of a shell loop'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-22T22:16:16.012021+00:00
+modified: 2026-12-22T22:16:17.640020+00:00
+due_date: 2027-01-04
+relationships:
+  depends_on:
+  - DEV-1562
+  related:
+  - DEV-1554
+  - DEV-1523
+  - DEV-1551
+description: |-
+  DEV-1562 names `--comment 3,5-7`, `--last <N>` and several IDs for `lotar show` in the agent job prompt and the skills. Whether agents then stop looping could not be seen in that job.
+
+  Before (DEV-1551, Claude transcripts on this Mac, 2026-12-15 to 12-22, counted by command pattern): about 660 of 2,059 sessions that used lotar showed two or more tickets in one shell command, by name or in a loop; about 260 read several comments with repeated `--comment <N>` calls.
+
+  ## Done when
+
+  - [ ] The same two counts for the 7 days after v0.18.0 (DEV-1523) is installed are commented here, as a share of the sessions that used lotar, next to the numbers above. If v0.18.0 is not installed for 7 days yet, move the due date.
+  - [ ] Both shares dropped: close. If not, comment two or three of the remaining commands and why the agent did not use one call, and file a ticket for the cause.
+tags:
+- waits
+history:
+- at: 2026-12-22T22:16:17.640020+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523","DEV-1551"]}'

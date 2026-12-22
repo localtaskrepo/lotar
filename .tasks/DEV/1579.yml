@@ -1,0 +1,42 @@
+title: Waiting for you on a hub counts only the hub folder's tickets (2 of 23)
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T21:01:53.026261+00:00
+modified: 2026-12-22T21:24:04.200225+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1574
+comments:
+- date: 2026-12-22T21:24:04.200225+00:00
+  author: claude
+  text: |-
+    **Same bug as DEV-1574, fixed there in `648a1d97a` (not merged yet).**
+
+    - Covered: the count over every served folder, each with its own waiting statuses, with a test that failed first; a single-folder server is unchanged.
+    - Not covered: the endpoint returns a count, not the tickets. The badge links to the board, which lists them.
+    - Check after DEV-1574 merges whether anything is left here.
+description: |-
+  ## Problem
+  The header's "Waiting for you" on a hub counts only the hub root's tickets. On https://standards.pyxzl.net (2026-12-22) `/api/waiting-for-you` returns `count: 2` (STD-1270, STD-609), while `/api/tasks/list?status=HelpNeeded&assignee=mallox` on the same hub returns 23 across QIS, GLIT, MGP, OPGA, LOCA, FND, HARN, G and STD. The route (`crates/lotar-lib/src/routes/status.rs`) calls `status_feed::waiting_for_you(&resolver.path)` with the primary folder only; the owner's main pointer to tickets waiting on him misses 21 of them.
+
+  ## Done when
+  - [ ] On a hub, `/api/waiting-for-you` counts and lists the matching tickets of every served folder, each folder with its own waiting statuses and owner settings; a failing test first.
+  - [ ] The header badge and its list (`view/components/WaitingForYou.vue`) show the full count and link each ticket.
+  - [ ] A single-folder server behaves as before.
+tags:
+- web-ui
+history:
+- at: 2026-12-22T21:01:56.850760+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T21:24:03.856720+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1574"]}'

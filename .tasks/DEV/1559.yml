@@ -1,11 +1,11 @@
 title: Test hub_drops_buffered_events_when_a_collision_appears fails under load, and test:agent runs it without its retries
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-light'
+assignee: '@merge'
 created: 2026-12-22T17:03:53.833386+00:00
-modified: 2026-12-22T20:04:52.043969+00:00
+modified: 2026-12-22T22:08:41.199222+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -50,8 +50,19 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261222T191436.573Z-559
+- date: 2026-12-22T22:08:12.680972+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `109dd9dd6`: only `crates/lotar-lib/tests/cli_serve_features_test.rs` changed (5+/5-); no stray files.
+    - The test now sends a write (expects `409`) instead of waiting for a file event, so it no longer depends on watcher timing; a 0.5 s sleep keeps the event buffered first.
+    - Reran `cargo nextest run -p lotar-lib --test integration hub_drops_buffered --retries 0`: passed. I did not repeat the 10 loaded runs; I relied on the fix agent's 12/12 and its mutation check.
+    - Not a rule/instruction change, so no Predicts / Must not change lines needed.
+  job: job-20261222T195815.607Z-647
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2de60266a08dfc084b2122a7d28597e2d8848772b359e02ede748efd38d37899
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A292d3a5696842fcc0a4b781a4aad8e52b9e9469ee59b35a6f2f0b20504a59a78
 description: |-
   Found in the fresh-credits checks (STD-404) on 2026-12-22, main at 7d2585f8e.
 
@@ -122,4 +133,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1568"]}'
+- at: 2026-12-22T22:07:40.402616+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A292d3a5696842fcc0a4b781a4aad8e52b9e9469ee59b35a6f2f0b20504a59a78
+- at: 2026-12-22T22:08:17.460056+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, review-passed
+- at: 2026-12-22T22:08:41.199222+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: health, spare, small-diff, review-passed
+    new: health, spare, small-diff
 fix_provider: claude

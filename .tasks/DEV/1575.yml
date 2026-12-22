@@ -1,0 +1,744 @@
+title: Releases, Sprints and sync reports on a hub show none of the served folders' records
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-shots'
+created: 2026-12-22T20:39:43.652776+00:00
+modified: 2026-12-22T22:09:38.134309+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1460
+  - DEV-997
+  - DEV-1590
+  - DEV-1591
+comments:
+- date: 2026-12-22T22:00:45.789715+00:00
+  author: claude
+  text: |-
+    Releases, Sprints and Sync on a hub now show every served folder's records, and edits go to the folder a record belongs to. A single-folder server shows what it did before.
+
+    **What changed**
+    - `/api/releases/list`, `/api/sprints/list`, the backlog and `/api/sync/reports/list` gather the hub root and every served folder; each record names its folder and project. `?project=` reads only that project's folder.
+    - Release, sprint and report details open from their own folder, and the pages send `?folder=` with every edit.
+    - Two folders may both have a sprint or release `#1`: the pages keep them apart. Before, DOCS tickets showed up in PLAT's sprint 1.
+    - A sprint or release holds tickets of its own folder only, so the pages refuse a drag across folders, and the bulk sprint and release actions ask for tickets of one project.
+    - Small flaw fixed on the way: report cards on the Sync page cut off their date.
+    - API description and help pages updated.
+
+    **Evidence**
+    - `dev1575_hub_records_test.rs` failed before the fix and passes now; new smoke spec `ui.hub-records.smoke.spec.ts` goes through the pages on a hub.
+    - Overlap: `main` has no commits this branch lacks; no conflict.
+    - Not in the screenshots: the bulk sprint and release dialogs, where only the offered options change.
+
+    **Screenshots** (demo hub with two folders, Platform and Handbook)
+
+    Releases: every folder's releases, each with its project
+    - light: 1920 [before](attachment:releases-before-light-1920.c6e424a185bea309ed971f3d081e5535.png) / [after](attachment:releases-after-light-1920.35ff4ef7cb19b4be710a8311bf011135.png) · 1440 [before](attachment:releases-before-light-1440.72c9ebd34943d5deba05c011801768e0.png) / [after](attachment:releases-after-light-1440.3647fbacff826eef42144e027ea5a68e.png) · 390 [before](attachment:releases-before-light-390.5ae9777c75fe50ed1d1438e61fc363b7.png) / [after](attachment:releases-after-light-390.86c31bb9c983f15d456e4bd4a685b5a8.png)
+    - dark: 1920 [before](attachment:releases-before-dark-1920.668701428bf6292392587f61b12e4863.png) / [after](attachment:releases-after-dark-1920.b7a06db5f0dfcb8329f2762e3c3eef25.png) · 1440 [before](attachment:releases-before-dark-1440.5410ba043422841875407e6b7b31c3c2.png) / [after](attachment:releases-after-dark-1440.1db1e790316aa633953326627ce34356.png) · 390 [before](attachment:releases-before-dark-390.df67b8f4e67d940e2afb870ddc12faa3.png) / [after](attachment:releases-after-dark-390.7b5636331074cebaf7f852bb371ac48c.png)
+
+    Sprints: the same; tickets no longer land in another project's sprint 1
+    - light: 1920 [before](attachment:sprints-before-light-1920.46ad99eb875babdbbac75fe9b4880170.png) / [after](attachment:sprints-after-light-1920.7382e449260025772f0cd98f23c4da33.png) · 1440 [before](attachment:sprints-before-light-1440.5a8862d090dbd708b50369d7f5b67a0b.png) / [after](attachment:sprints-after-light-1440.8c570fe06be46072abb6446e7c695598.png) · 390 [before](attachment:sprints-before-light-390.3228139a34022bbf26ed51cf712a71aa.png) / [after](attachment:sprints-after-light-390.6f8410988b7d933ded9856d76260f90a.png)
+    - dark: 1920 [before](attachment:sprints-before-dark-1920.431665a592647d507f16a92fc3943939.png) / [after](attachment:sprints-after-dark-1920.fcfe25aaa47bc58a011e9e0f266a9cc3.png) · 1440 [before](attachment:sprints-before-dark-1440.10829cc8cd1583a877cf6d5c3075261b.png) / [after](attachment:sprints-after-dark-1440.e75d5fbfbb551593633ae41e287c4426.png) · 390 [before](attachment:sprints-before-dark-390.9d8a24a38789664d8018568105ab894d.png) / [after](attachment:sprints-after-dark-390.d363a2d18bf427a0b976b96130285ced.png)
+
+    Sync: reports of every folder; the date is no longer cut off
+    - light: 1920 [before](attachment:sync-before-light-1920.6f7c68289e92d93db5cf80541f0bb7f1.png) / [after](attachment:sync-after-light-1920.9748af07a320c07fa6ec42cbf1655888.png) · 1440 [before](attachment:sync-before-light-1440.5958586fbffc7af7197cda447f164561.png) / [after](attachment:sync-after-light-1440.8f6057882e68367bdce517f84c698bcf.png) · 390 [before](attachment:sync-before-light-390.d03c6c9c3ef724cb174936fc5c2de597.png) / [after](attachment:sync-after-light-390.62948f89b44ab782daf3690cf333c3ac.png)
+    - dark: 1920 [before](attachment:sync-before-dark-1920.cdf2e32fb62a797d7e86f43d7453faba.png) / [after](attachment:sync-after-dark-1920.db1fe6c1a9c41ffb865da9e9bce39cc9.png) · 1440 [before](attachment:sync-before-dark-1440.d1ddfb0a008c7543e750079559002a46.png) / [after](attachment:sync-after-dark-1440.9df2593cb2ff26da0875d63ae70ec3a2.png) · 390 [before](attachment:sync-before-dark-390.9980c31e68ad79f7c74eb313eb9c44bc.png) / [after](attachment:sync-after-dark-390.73b42b40f10a88cbe35e60e8c72cad8a.png)
+
+    Create release: pick the project
+    - light: 1920 [before](attachment:release-create-before-light-1920.913a80c1683a5c6d69099a753ff64ede.png) / [after](attachment:release-create-after-light-1920.028a551e7ad4a1c51394d187d0478695.png) · 1440 [before](attachment:release-create-before-light-1440.4483c34e4341b947cae421ea58dea626.png) / [after](attachment:release-create-after-light-1440.682b2031c10a8493045d0c74a601bb6a.png) · 390 [before](attachment:release-create-before-light-390.fde09a08674ffdf8b9fe1a98becd1746.png) / [after](attachment:release-create-after-light-390.658632608309447be4fc7c489c3d52db.png)
+    - dark: 1920 [before](attachment:release-create-before-dark-1920.0a931cf0e14b6cd72eddd531866240c9.png) / [after](attachment:release-create-after-dark-1920.90805ef543bbe0c6cd9d1ff19d2a9fda.png) · 1440 [before](attachment:release-create-before-dark-1440.923afb52e755fe686d1a75406448c8ed.png) / [after](attachment:release-create-after-dark-1440.e7c270d6a69bb0bf0597389fbeade29d.png) · 390 [before](attachment:release-create-before-dark-390.0a32a147f79d88699a41438a577d844c.png) / [after](attachment:release-create-after-dark-390.17c9e79437f2818d625fb3ab6605e51b.png)
+
+    Create sprint: pick the project
+    - light: 1920 [before](attachment:sprint-create-before-light-1920.1cd82c1e2964b485b288f49a526a8a71.png) / [after](attachment:sprint-create-after-light-1920.29a7e67e7934b64ea8fb52e0b78c9417.png) · 1440 [before](attachment:sprint-create-before-light-1440.d94a7d2edf5667ffc7fd158cbdd41c97.png) / [after](attachment:sprint-create-after-light-1440.0c53ef3a46da89d38bbad1f91fe3d2c5.png) · 390 [before](attachment:sprint-create-before-light-390.89b0d30d76b86b54f8fe2b524149647a.png) / [after](attachment:sprint-create-after-light-390.840af53ab62625d91270fee66553b87c.png)
+    - dark: 1920 [before](attachment:sprint-create-before-dark-1920.b4a09405fabdb018a0ec215516c1af67.png) / [after](attachment:sprint-create-after-dark-1920.e9063afaed739847e6cc4943240272ef.png) · 1440 [before](attachment:sprint-create-before-dark-1440.5ac27de508e5e1b24a770c0bf2dc4b5c.png) / [after](attachment:sprint-create-after-dark-1440.cdf4ccf1ede73eaab4800020afa0f5ac.png) · 390 [before](attachment:sprint-create-before-dark-390.95c6920f58fcc98aa7ca5b5960e0cb50.png) / [after](attachment:sprint-create-after-dark-390.6f31644a73d10024a6d6a257c68ef7cd.png)
+
+    Tasks: the sprint chip names the ticket's own sprint
+    - light: 1920 [before](attachment:tasks-before-light-1920.ba06fbc0c70302ce580cf021be2cb66b.png) / [after](attachment:tasks-after-light-1920.369e9f178c313cbbc2692ba98ba12b4d.png) · 1440 [before](attachment:tasks-before-light-1440.8f603a8bbaf872bcd026c43016031325.png) / [after](attachment:tasks-after-light-1440.e897b695bd6b48f395cc8e2e4038c204.png) · 390 [before](attachment:tasks-before-light-390.727e7d390d78eea116c55c6214085f42.png) / [after](attachment:tasks-after-light-390.b3a195def682fd89a61f460c3da4872a.png)
+    - dark: 1920 [before](attachment:tasks-before-dark-1920.8f768bb6630d668bc1a2fc0e208f9fd9.png) / [after](attachment:tasks-after-dark-1920.3ed42fb430d25f9c60951301c33adcad.png) · 1440 [before](attachment:tasks-before-dark-1440.dff9ad981486130b2a49c841de9719bd.png) / [after](attachment:tasks-after-dark-1440.9bac337cc5b46888a8f027fa6b24375f.png) · 390 [before](attachment:tasks-before-dark-390.865edf0d685c1acb4adff3584776faf2.png) / [after](attachment:tasks-after-dark-390.428f87eab3e82f52c08de349596e5061.png)
+
+    Calendar: every folder's sprints and releases
+    - light: 1920 [before](attachment:calendar-before-light-1920.ea0ceb8b3b4e72093ebbfc0e2f38ae90.png) / [after](attachment:calendar-after-light-1920.3c60684eb84fcf7c7bf15605b53b9fce.png) · 1440 [before](attachment:calendar-before-light-1440.378a74c6c0a36b8b6739a3b858f335aa.png) / [after](attachment:calendar-after-light-1440.96f77a8324f0b8172112f6e8623162aa.png) · 390 [before](attachment:calendar-before-light-390.ce7c6ba66e8720c8045264b65ec1908c.png) / [after](attachment:calendar-after-light-390.26ba98b580fa00a140ef19e59be6f352.png)
+    - dark: 1920 [before](attachment:calendar-before-dark-1920.64e7946daa4c92e04fbfc2a531abf1c7.png) / [after](attachment:calendar-after-dark-1920.e0ccbaaf0595c204f52f83756edc1c52.png) · 1440 [before](attachment:calendar-before-dark-1440.c95f731f272ad8f25f6adc37db3f2bfa.png) / [after](attachment:calendar-after-dark-1440.5f395d4b90258993ca0f5ddaa8ba1f0b.png) · 390 [before](attachment:calendar-before-dark-390.46015c07def3f09691ad41b32787df53.png) / [after](attachment:calendar-after-dark-390.4de368c2e8a013f1e2dec4f3e8d016a2.png)
+
+    Ticket panel: its own project's sprint and release
+    - light: 1920 [before](attachment:task-panel-before-light-1920.b70d4c53971b642ff143aa8f6abc2750.png) / [after](attachment:task-panel-after-light-1920.954fe8febd558a66ff408761e7b246dc.png) · 1440 [before](attachment:task-panel-before-light-1440.30df85074431210569a29dcbd123b80f.png) / [after](attachment:task-panel-after-light-1440.1a29887e491378810083a0c84be9a061.png) · 390 [before](attachment:task-panel-before-light-390.55f961c430c0752619364a945bf5e70e.png) / [after](attachment:task-panel-after-light-390.ad91d8066f546ba6196cd941ea920408.png)
+    - dark: 1920 [before](attachment:task-panel-before-dark-1920.18972469a8c839bb1e60963c144e2989.png) / [after](attachment:task-panel-after-dark-1920.51c263298cd8fc9c2f622ffd94d97fbc.png) · 1440 [before](attachment:task-panel-before-dark-1440.662697d9a4bfa78788aa194dcaa6f514.png) / [after](attachment:task-panel-after-dark-1440.8a30ffd8c089f7e2143f830e8b6b3d79.png) · 390 [before](attachment:task-panel-before-dark-390.b4da6d651d6f2690a444b62dda46e4a0.png) / [after](attachment:task-panel-after-dark-390.a24d23666422df5f3ef3da9e3a6e8055.png)
+  report:
+    commits:
+    - hash: f160460ba
+      what: DEV-1575 hub lists and pages read every served folder
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: 'cargo nextest run (277 tests: hub, sprint, release, sync report, API)'
+      result: passed
+    - command: npm run test:ui:agent (2062 tests)
+      result: passed
+    - command: npm run test:changed -- --no-build (1891 unit, 133 smoke)
+      result: passed
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review the screenshots and the change, then merge
+  job: job-20261222T204012.957Z-676
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e4f23addec24a8449115e5772fd5f41e4245c1d6e2d4abb77b63175719faf75
+- attachment: calendar-after-dark-1440.5f395d4b90258993ca0f5ddaa8ba1f0b.png
+- attachment: calendar-after-dark-1920.e0ccbaaf0595c204f52f83756edc1c52.png
+- attachment: calendar-after-dark-390.4de368c2e8a013f1e2dec4f3e8d016a2.png
+- attachment: calendar-after-light-1440.96f77a8324f0b8172112f6e8623162aa.png
+- attachment: calendar-after-light-1920.3c60684eb84fcf7c7bf15605b53b9fce.png
+- attachment: calendar-after-light-390.26ba98b580fa00a140ef19e59be6f352.png
+- attachment: calendar-before-dark-1440.c95f731f272ad8f25f6adc37db3f2bfa.png
+- attachment: calendar-before-dark-1920.64e7946daa4c92e04fbfc2a531abf1c7.png
+- attachment: calendar-before-dark-390.46015c07def3f09691ad41b32787df53.png
+- attachment: calendar-before-light-1440.378a74c6c0a36b8b6739a3b858f335aa.png
+- attachment: calendar-before-light-1920.ea0ceb8b3b4e72093ebbfc0e2f38ae90.png
+- attachment: calendar-before-light-390.ce7c6ba66e8720c8045264b65ec1908c.png
+- attachment: release-create-after-dark-1440.e7c270d6a69bb0bf0597389fbeade29d.png
+- attachment: release-create-after-dark-1920.90805ef543bbe0c6cd9d1ff19d2a9fda.png
+- attachment: release-create-after-dark-390.17c9e79437f2818d625fb3ab6605e51b.png
+- attachment: release-create-after-light-1440.682b2031c10a8493045d0c74a601bb6a.png
+- attachment: release-create-after-light-1920.028a551e7ad4a1c51394d187d0478695.png
+- attachment: release-create-after-light-390.658632608309447be4fc7c489c3d52db.png
+- attachment: release-create-before-dark-1440.923afb52e755fe686d1a75406448c8ed.png
+- attachment: release-create-before-dark-1920.0a931cf0e14b6cd72eddd531866240c9.png
+- attachment: release-create-before-dark-390.0a32a147f79d88699a41438a577d844c.png
+- attachment: release-create-before-light-1440.4483c34e4341b947cae421ea58dea626.png
+- attachment: release-create-before-light-1920.913a80c1683a5c6d69099a753ff64ede.png
+- attachment: release-create-before-light-390.fde09a08674ffdf8b9fe1a98becd1746.png
+- attachment: releases-after-dark-1440.1db1e790316aa633953326627ce34356.png
+- attachment: releases-after-dark-1920.b7a06db5f0dfcb8329f2762e3c3eef25.png
+- attachment: releases-after-dark-390.7b5636331074cebaf7f852bb371ac48c.png
+- attachment: releases-after-light-1440.3647fbacff826eef42144e027ea5a68e.png
+- attachment: releases-after-light-1920.35ff4ef7cb19b4be710a8311bf011135.png
+- attachment: releases-after-light-390.86c31bb9c983f15d456e4bd4a685b5a8.png
+- attachment: releases-before-dark-1440.5410ba043422841875407e6b7b31c3c2.png
+- attachment: releases-before-dark-1920.668701428bf6292392587f61b12e4863.png
+- attachment: releases-before-dark-390.df67b8f4e67d940e2afb870ddc12faa3.png
+- attachment: releases-before-light-1440.72c9ebd34943d5deba05c011801768e0.png
+- attachment: releases-before-light-1920.c6e424a185bea309ed971f3d081e5535.png
+- attachment: releases-before-light-390.5ae9777c75fe50ed1d1438e61fc363b7.png
+- attachment: sprint-create-after-dark-1440.cdf4ccf1ede73eaab4800020afa0f5ac.png
+- attachment: sprint-create-after-dark-1920.e9063afaed739847e6cc4943240272ef.png
+- attachment: sprint-create-after-dark-390.6f31644a73d10024a6d6a257c68ef7cd.png
+- attachment: sprint-create-after-light-1440.0c53ef3a46da89d38bbad1f91fe3d2c5.png
+- attachment: sprint-create-after-light-1920.29a7e67e7934b64ea8fb52e0b78c9417.png
+- attachment: sprint-create-after-light-390.840af53ab62625d91270fee66553b87c.png
+- attachment: sprint-create-before-dark-1440.5ac27de508e5e1b24a770c0bf2dc4b5c.png
+- attachment: sprint-create-before-dark-1920.b4a09405fabdb018a0ec215516c1af67.png
+- attachment: sprint-create-before-dark-390.95c6920f58fcc98aa7ca5b5960e0cb50.png
+- attachment: sprint-create-before-light-1440.d94a7d2edf5667ffc7fd158cbdd41c97.png
+- attachment: sprint-create-before-light-1920.1cd82c1e2964b485b288f49a526a8a71.png
+- attachment: sprint-create-before-light-390.89b0d30d76b86b54f8fe2b524149647a.png
+- attachment: sprints-after-dark-1440.e75d5fbfbb551593633ae41e287c4426.png
+- attachment: sprints-after-dark-1920.fcfe25aaa47bc58a011e9e0f266a9cc3.png
+- attachment: sprints-after-dark-390.d363a2d18bf427a0b976b96130285ced.png
+- attachment: sprints-after-light-1440.8c570fe06be46072abb6446e7c695598.png
+- attachment: sprints-after-light-1920.7382e449260025772f0cd98f23c4da33.png
+- attachment: sprints-after-light-390.6f8410988b7d933ded9856d76260f90a.png
+- attachment: sprints-before-dark-1440.10829cc8cd1583a877cf6d5c3075261b.png
+- attachment: sprints-before-dark-1920.431665a592647d507f16a92fc3943939.png
+- attachment: sprints-before-dark-390.9d8a24a38789664d8018568105ab894d.png
+- attachment: sprints-before-light-1440.5a8862d090dbd708b50369d7f5b67a0b.png
+- attachment: sprints-before-light-1920.46ad99eb875babdbbac75fe9b4880170.png
+- attachment: sprints-before-light-390.3228139a34022bbf26ed51cf712a71aa.png
+- attachment: sync-after-dark-1440.9df2593cb2ff26da0875d63ae70ec3a2.png
+- attachment: sync-after-dark-1920.db1fe6c1a9c41ffb865da9e9bce39cc9.png
+- attachment: sync-after-dark-390.73b42b40f10a88cbe35e60e8c72cad8a.png
+- attachment: sync-after-light-1440.8f6057882e68367bdce517f84c698bcf.png
+- attachment: sync-after-light-1920.9748af07a320c07fa6ec42cbf1655888.png
+- attachment: sync-after-light-390.62948f89b44ab782daf3690cf333c3ac.png
+- attachment: sync-before-dark-1440.d1ddfb0a008c7543e750079559002a46.png
+- attachment: sync-before-dark-1920.cdf2e32fb62a797d7e86f43d7453faba.png
+- attachment: sync-before-dark-390.9980c31e68ad79f7c74eb313eb9c44bc.png
+- attachment: sync-before-light-1440.5958586fbffc7af7197cda447f164561.png
+- attachment: sync-before-light-1920.6f7c68289e92d93db5cf80541f0bb7f1.png
+- attachment: sync-before-light-390.d03c6c9c3ef724cb174936fc5c2de597.png
+- attachment: task-panel-after-dark-1440.8a30ffd8c089f7e2143f830e8b6b3d79.png
+- attachment: task-panel-after-dark-1920.51c263298cd8fc9c2f622ffd94d97fbc.png
+- attachment: task-panel-after-dark-390.a24d23666422df5f3ef3da9e3a6e8055.png
+- attachment: task-panel-after-light-1440.1a29887e491378810083a0c84be9a061.png
+- attachment: task-panel-after-light-1920.954fe8febd558a66ff408761e7b246dc.png
+- attachment: task-panel-after-light-390.ad91d8066f546ba6196cd941ea920408.png
+- attachment: task-panel-before-dark-1440.662697d9a4bfa78788aa194dcaa6f514.png
+- attachment: task-panel-before-dark-1920.18972469a8c839bb1e60963c144e2989.png
+- attachment: task-panel-before-dark-390.b4da6d651d6f2690a444b62dda46e4a0.png
+- attachment: task-panel-before-light-1440.30df85074431210569a29dcbd123b80f.png
+- attachment: task-panel-before-light-1920.b70d4c53971b642ff143aa8f6abc2750.png
+- attachment: task-panel-before-light-390.55f961c430c0752619364a945bf5e70e.png
+- attachment: tasks-after-dark-1440.9bac337cc5b46888a8f027fa6b24375f.png
+- attachment: tasks-after-dark-1920.3ed42fb430d25f9c60951301c33adcad.png
+- attachment: tasks-after-dark-390.428f87eab3e82f52c08de349596e5061.png
+- attachment: tasks-after-light-1440.e897b695bd6b48f395cc8e2e4038c204.png
+- attachment: tasks-after-light-1920.369e9f178c313cbbc2692ba98ba12b4d.png
+- attachment: tasks-after-light-390.b3a195def682fd89a61f460c3da4872a.png
+- attachment: tasks-before-dark-1440.dff9ad981486130b2a49c841de9719bd.png
+- attachment: tasks-before-dark-1920.8f768bb6630d668bc1a2fc0e208f9fd9.png
+- attachment: tasks-before-dark-390.865edf0d685c1acb4adff3584776faf2.png
+- attachment: tasks-before-light-1440.8f603a8bbaf872bcd026c43016031325.png
+- attachment: tasks-before-light-1920.ba06fbc0c70302ce580cf021be2cb66b.png
+- attachment: tasks-before-light-390.727e7d390d78eea116c55c6214085f42.png
+description: |-
+  ## Problem
+  On a hub (`server.serve`), the Releases and Sprints pages show none of the served folders' records, and the Sync reports list without a project shows only the hub root's reports. Measured on https://standards.pyxzl.net 2026-12-22: `/api/releases/list` returns `{"releases":[],"total":0}` though lotar's `.tasks/@releases` holds 34; `/api/sprints/list` (also with `?project=DEV`) returns 0 though lotar's `.tasks/@sprints` holds 12; `/api/sync/reports/list` without a project lists only standards' `@reports`.
+
+  Cause: `Hub::dispatch` (`crates/lotar-lib/src/routes/hub.rs`) routes every read under `/api/sprints/` and `/api/releases/` to the primary folder (`selected = None`), and the routes read `resolve_tasks_dir()` only. Writes already reach the served folder (DEV-997, DEV-1460 via `?folder=`); reads don't. Unscoped sync report reads take the primary folder too.
+
+  ## Done when
+  - [x] `/api/releases/list` and `/api/sprints/list` on a hub return the records of the hub root and every served folder (`config::instance::served_folders`), each with its folder/project; with `?project=` only that project's folder. The pages show which project a release or sprint belongs to.
+  - [x] Release and sprint detail, backlog and sprint task reads find the record in the folder it belongs to; the pages' edits send `?folder=` so writes land there (no CROSS_FOLDER errors for a served folder's sprint).
+  - [x] `/api/sync/reports/list` without a project lists every served folder's reports; `/api/sync/reports/get` opens a report from its folder.
+  - [x] Failing tests first: a hub serving a folder with a release, a sprint and a sync report lists each (next to `dev1460_release_through_hub_test.rs`).
+  - [x] A single-folder server behaves as before.
+tags:
+- web-ui
+- ui
+history:
+- at: 2026-12-22T20:40:08.659047+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1460"]}'
+- at: 2026-12-22T20:41:48.524860+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T21:01:52.086537+00:00
+  actor: claude
+  changes:
+  - field: title
+    old: Releases page on a hub shows none of the served folders' releases
+    new: Releases, Sprints and sync reports on a hub show none of the served folders' records
+  - field: description
+    new: +7 -4 lines
+- at: 2026-12-22T21:01:52.588119+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-997"]}'
+- at: 2026-12-22T21:27:00.921764+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T21:27:05.290399+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e4f23addec24a8449115e5772fd5f41e4245c1d6e2d4abb77b63175719faf75
+- at: 2026-12-22T22:00:13.867875+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, ui
+- at: 2026-12-22T22:00:14.163480+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1440.5f395d4b90258993ca0f5ddaa8ba1f0b.png
+- at: 2026-12-22T22:00:14.354727+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1920.e0ccbaaf0595c204f52f83756edc1c52.png
+- at: 2026-12-22T22:00:14.528695+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-390.4de368c2e8a013f1e2dec4f3e8d016a2.png
+- at: 2026-12-22T22:00:14.686508+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1440.96f77a8324f0b8172112f6e8623162aa.png
+- at: 2026-12-22T22:00:14.853272+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1920.3c60684eb84fcf7c7bf15605b53b9fce.png
+- at: 2026-12-22T22:00:15.012801+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-390.26ba98b580fa00a140ef19e59be6f352.png
+- at: 2026-12-22T22:00:15.180914+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1440.c95f731f272ad8f25f6adc37db3f2bfa.png
+- at: 2026-12-22T22:00:15.338056+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1920.64e7946daa4c92e04fbfc2a531abf1c7.png
+- at: 2026-12-22T22:00:15.511038+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-390.46015c07def3f09691ad41b32787df53.png
+- at: 2026-12-22T22:00:15.694077+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1440.378a74c6c0a36b8b6739a3b858f335aa.png
+- at: 2026-12-22T22:00:15.854065+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1920.ea0ceb8b3b4e72093ebbfc0e2f38ae90.png
+- at: 2026-12-22T22:00:16.024340+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-390.ce7c6ba66e8720c8045264b65ec1908c.png
+- at: 2026-12-22T22:00:16.186316+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-create-after-dark-1440.e7c270d6a69bb0bf0597389fbeade29d.png
+- at: 2026-12-22T22:00:16.365849+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-create-after-dark-1920.90805ef543bbe0c6cd9d1ff19d2a9fda.png
+- at: 2026-12-22T22:00:16.534935+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-create-after-dark-390.17c9e79437f2818d625fb3ab6605e51b.png
+- at: 2026-12-22T22:00:16.710730+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-create-after-light-1440.682b2031c10a8493045d0c74a601bb6a.png
+- at: 2026-12-22T22:00:16.896804+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-create-after-light-1920.028a551e7ad4a1c51394d187d0478695.png
+- at: 2026-12-22T22:00:17.082323+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-create-after-light-390.658632608309447be4fc7c489c3d52db.png
+- at: 2026-12-22T22:00:17.262956+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-create-before-dark-1440.923afb52e755fe686d1a75406448c8ed.png
+- at: 2026-12-22T22:00:17.430255+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-create-before-dark-1920.0a931cf0e14b6cd72eddd531866240c9.png
+- at: 2026-12-22T22:00:17.618266+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-create-before-dark-390.0a32a147f79d88699a41438a577d844c.png
+- at: 2026-12-22T22:00:17.800079+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-create-before-light-1440.4483c34e4341b947cae421ea58dea626.png
+- at: 2026-12-22T22:00:17.965263+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-create-before-light-1920.913a80c1683a5c6d69099a753ff64ede.png
+- at: 2026-12-22T22:00:18.120287+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-create-before-light-390.fde09a08674ffdf8b9fe1a98becd1746.png
+- at: 2026-12-22T22:00:18.270232+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1440.1db1e790316aa633953326627ce34356.png
+- at: 2026-12-22T22:00:18.417935+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1920.b7a06db5f0dfcb8329f2762e3c3eef25.png
+- at: 2026-12-22T22:00:18.588337+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-390.7b5636331074cebaf7f852bb371ac48c.png
+- at: 2026-12-22T22:00:18.737392+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-1440.3647fbacff826eef42144e027ea5a68e.png
+- at: 2026-12-22T22:00:18.917375+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-1920.35ff4ef7cb19b4be710a8311bf011135.png
+- at: 2026-12-22T22:00:19.084487+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-390.86c31bb9c983f15d456e4bd4a685b5a8.png
+- at: 2026-12-22T22:00:19.263596+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-1440.5410ba043422841875407e6b7b31c3c2.png
+- at: 2026-12-22T22:00:19.451390+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-1920.668701428bf6292392587f61b12e4863.png
+- at: 2026-12-22T22:00:19.653686+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-390.df67b8f4e67d940e2afb870ddc12faa3.png
+- at: 2026-12-22T22:00:19.839838+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1440.72c9ebd34943d5deba05c011801768e0.png
+- at: 2026-12-22T22:00:20.021337+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1920.c6e424a185bea309ed971f3d081e5535.png
+- at: 2026-12-22T22:00:20.193296+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-390.5ae9777c75fe50ed1d1438e61fc363b7.png
+- at: 2026-12-22T22:00:20.375853+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-create-after-dark-1440.cdf4ccf1ede73eaab4800020afa0f5ac.png
+- at: 2026-12-22T22:00:20.561244+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-create-after-dark-1920.e9063afaed739847e6cc4943240272ef.png
+- at: 2026-12-22T22:00:20.746010+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-create-after-dark-390.6f31644a73d10024a6d6a257c68ef7cd.png
+- at: 2026-12-22T22:00:20.925847+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-create-after-light-1440.0c53ef3a46da89d38bbad1f91fe3d2c5.png
+- at: 2026-12-22T22:00:21.101416+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-create-after-light-1920.29a7e67e7934b64ea8fb52e0b78c9417.png
+- at: 2026-12-22T22:00:21.278753+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-create-after-light-390.840af53ab62625d91270fee66553b87c.png
+- at: 2026-12-22T22:00:21.475167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-create-before-dark-1440.5ac27de508e5e1b24a770c0bf2dc4b5c.png
+- at: 2026-12-22T22:00:21.663137+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-create-before-dark-1920.b4a09405fabdb018a0ec215516c1af67.png
+- at: 2026-12-22T22:00:21.843034+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-create-before-dark-390.95c6920f58fcc98aa7ca5b5960e0cb50.png
+- at: 2026-12-22T22:00:22.018146+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-create-before-light-1440.d94a7d2edf5667ffc7fd158cbdd41c97.png
+- at: 2026-12-22T22:00:22.176482+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-create-before-light-1920.1cd82c1e2964b485b288f49a526a8a71.png
+- at: 2026-12-22T22:00:22.351699+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-create-before-light-390.89b0d30d76b86b54f8fe2b524149647a.png
+- at: 2026-12-22T22:00:22.526645+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1440.e75d5fbfbb551593633ae41e287c4426.png
+- at: 2026-12-22T22:00:22.711094+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1920.fcfe25aaa47bc58a011e9e0f266a9cc3.png
+- at: 2026-12-22T22:00:22.890467+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-390.d363a2d18bf427a0b976b96130285ced.png
+- at: 2026-12-22T22:00:23.085519+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1440.8c570fe06be46072abb6446e7c695598.png
+- at: 2026-12-22T22:00:23.270591+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1920.7382e449260025772f0cd98f23c4da33.png
+- at: 2026-12-22T22:00:23.454561+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-390.6f8410988b7d933ded9856d76260f90a.png
+- at: 2026-12-22T22:00:23.632034+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1440.10829cc8cd1583a877cf6d5c3075261b.png
+- at: 2026-12-22T22:00:23.818139+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1920.431665a592647d507f16a92fc3943939.png
+- at: 2026-12-22T22:00:23.998706+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-390.9d8a24a38789664d8018568105ab894d.png
+- at: 2026-12-22T22:00:24.169962+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1440.5a8862d090dbd708b50369d7f5b67a0b.png
+- at: 2026-12-22T22:00:24.338604+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1920.46ad99eb875babdbbac75fe9b4880170.png
+- at: 2026-12-22T22:00:24.512050+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-390.3228139a34022bbf26ed51cf712a71aa.png
+- at: 2026-12-22T22:00:24.677837+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-dark-1440.9df2593cb2ff26da0875d63ae70ec3a2.png
+- at: 2026-12-22T22:00:24.848548+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-dark-1920.db1fe6c1a9c41ffb865da9e9bce39cc9.png
+- at: 2026-12-22T22:00:25.015372+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-dark-390.73b42b40f10a88cbe35e60e8c72cad8a.png
+- at: 2026-12-22T22:00:25.192333+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-light-1440.8f6057882e68367bdce517f84c698bcf.png
+- at: 2026-12-22T22:00:25.371312+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-light-1920.9748af07a320c07fa6ec42cbf1655888.png
+- at: 2026-12-22T22:00:25.536030+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-light-390.62948f89b44ab782daf3690cf333c3ac.png
+- at: 2026-12-22T22:00:25.716500+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-dark-1440.d1ddfb0a008c7543e750079559002a46.png
+- at: 2026-12-22T22:00:25.893179+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-dark-1920.cdf2e32fb62a797d7e86f43d7453faba.png
+- at: 2026-12-22T22:00:26.062378+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-dark-390.9980c31e68ad79f7c74eb313eb9c44bc.png
+- at: 2026-12-22T22:00:26.240532+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-light-1440.5958586fbffc7af7197cda447f164561.png
+- at: 2026-12-22T22:00:26.441965+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-light-1920.6f7c68289e92d93db5cf80541f0bb7f1.png
+- at: 2026-12-22T22:00:26.625831+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-light-390.d03c6c9c3ef724cb174936fc5c2de597.png
+- at: 2026-12-22T22:00:26.808670+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-dark-1440.8a30ffd8c089f7e2143f830e8b6b3d79.png
+- at: 2026-12-22T22:00:26.990407+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-dark-1920.51c263298cd8fc9c2f622ffd94d97fbc.png
+- at: 2026-12-22T22:00:27.173528+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-dark-390.a24d23666422df5f3ef3da9e3a6e8055.png
+- at: 2026-12-22T22:00:27.367314+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-light-1440.1a29887e491378810083a0c84be9a061.png
+- at: 2026-12-22T22:00:27.539508+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-light-1920.954fe8febd558a66ff408761e7b246dc.png
+- at: 2026-12-22T22:00:27.702672+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-light-390.ad91d8066f546ba6196cd941ea920408.png
+- at: 2026-12-22T22:00:27.875239+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-dark-1440.662697d9a4bfa78788aa194dcaa6f514.png
+- at: 2026-12-22T22:00:28.035162+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-dark-1920.18972469a8c839bb1e60963c144e2989.png
+- at: 2026-12-22T22:00:28.172565+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-dark-390.b4da6d651d6f2690a444b62dda46e4a0.png
+- at: 2026-12-22T22:00:28.317635+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-light-1440.30df85074431210569a29dcbd123b80f.png
+- at: 2026-12-22T22:00:28.464168+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-light-1920.b70d4c53971b642ff143aa8f6abc2750.png
+- at: 2026-12-22T22:00:28.606495+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-light-390.55f961c430c0752619364a945bf5e70e.png
+- at: 2026-12-22T22:00:28.753739+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.9bac337cc5b46888a8f027fa6b24375f.png
+- at: 2026-12-22T22:00:28.895865+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.3ed42fb430d25f9c60951301c33adcad.png
+- at: 2026-12-22T22:00:29.042882+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.428f87eab3e82f52c08de349596e5061.png
+- at: 2026-12-22T22:00:29.188860+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.e897b695bd6b48f395cc8e2e4038c204.png
+- at: 2026-12-22T22:00:29.342493+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.369e9f178c313cbbc2692ba98ba12b4d.png
+- at: 2026-12-22T22:00:29.483567+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.b3a195def682fd89a61f460c3da4872a.png
+- at: 2026-12-22T22:00:29.622729+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.dff9ad981486130b2a49c841de9719bd.png
+- at: 2026-12-22T22:00:29.764816+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.8f768bb6630d668bc1a2fc0e208f9fd9.png
+- at: 2026-12-22T22:00:29.904756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.865edf0d685c1acb4adff3584776faf2.png
+- at: 2026-12-22T22:00:30.053562+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.8f603a8bbaf872bcd026c43016031325.png
+- at: 2026-12-22T22:00:30.186304+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.ba06fbc0c70302ce580cf021be2cb66b.png
+- at: 2026-12-22T22:00:30.323407+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.727e7d390d78eea116c55c6214085f42.png
+- at: 2026-12-22T22:00:45.636459+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-22T22:01:00.961135+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-22T22:09:34.741583+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1590"]}'
+- at: 2026-12-22T22:09:38.134309+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1591"]}'
+fix_provider: claude

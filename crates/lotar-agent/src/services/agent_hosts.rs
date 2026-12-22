@@ -15,7 +15,7 @@
 
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentHostConfig, AgentProfileDetail, HostHours};
-use crate::errors::AgentResult;
+use crate::errors::{AgentError, AgentResult};
 use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -100,10 +100,12 @@ impl Ssh {
     /// in time counts as one that doesn't answer at all (DEV-969, DEV-1197).
     pub fn run_within(&self, script: &str, limit: Duration) -> AgentResult<String> {
         let output = crate::utils::git::output_within(&mut self.command(script), limit).map_err(|err| match err.kind() {
-            std::io::ErrorKind::TimedOut => {
-                format!("{} doesn't answer over ssh: nothing within {}, so ssh was stopped", self.target, crate::services::text::duration_text(limit))
-            }
-            _ => format!("could not run {}: {err}", Self::program().display()),
+            std::io::ErrorKind::TimedOut => AgentError::HostDown(format!(
+                "{} doesn't answer over ssh: nothing within {}, so ssh was stopped",
+                self.target,
+                crate::services::text::duration_text(limit)
+            )),
+            _ => format!("could not run {}: {err}", Self::program().display()).into(),
         })?;
         self.result(&output)
     }
@@ -115,7 +117,11 @@ impl Ssh {
         let (stderr, stdout) = (String::from_utf8_lossy(&output.stderr), String::from_utf8_lossy(&output.stdout));
         // t3 prints its errors on stdout, then a stack trace (DEV-1034).
         let line = last_line(&stderr).or_else(|| stdout.lines().map(str::trim).find(|line| line.contains("ERROR"))).unwrap_or("no error output");
-        Err(if output.status.code() == Some(255) { format!("{} doesn't answer over ssh: {line}", self.target).into() } else { line.to_string().into() })
+        Err(if output.status.code() == Some(255) {
+            AgentError::HostDown(format!("{} doesn't answer over ssh: {line}", self.target))
+        } else {
+            line.to_string().into()
+        })
     }
 }
 
@@ -459,7 +465,7 @@ pub(crate) fn probe_programs(host: &AgentHostConfig, programs: &[String]) -> Pro
     let script = format!("for p in {}; do command -v \"$p\" >/dev/null || {{ echo \"$p is not on its PATH\" >&2; exit 3; }}; done", names.join(" "));
     match Ssh::new(&host.ssh).run(&script) {
         Ok(_) => Probe::Ready,
-        Err(err) if err.to_string().contains("doesn't answer") => Probe::Down(err.to_string()),
+        Err(AgentError::HostDown(why)) => Probe::Down(why),
         Err(err) => Probe::Refused(err.to_string()),
     }
 }
@@ -1022,6 +1028,9 @@ mod tests {
         let programs = |list: &[&str]| Check::Programs(list.iter().map(|program| (*program).to_string()).collect());
         assert_eq!(programs(&["python3", "claude"]).run(&host(None)), Probe::Ready);
         assert_eq!(programs(&["python3", "codex"]).run(&host(None)), Probe::Refused("codex is not on its PATH".to_string()));
+        // DEV-1556: ssh's exit code says whether the host is down, not the command's text.
+        std::fs::write(&ssh, "#!/bin/sh\necho \"python3 doesn't answer\" >&2; exit 3\n").expect("ssh");
+        assert_eq!(programs(&["python3"]).run(&host(None)), Probe::Refused("python3 doesn't answer".to_string()));
     }
 
     #[cfg(unix)]

@@ -1,14 +1,96 @@
 title: Calendar hover card runs off the screen when a ticket has many attachments
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-22T20:18:39.891273+00:00
-modified: 2026-12-22T20:19:23.879797+00:00
+modified: 2026-12-22T20:27:14.560653+00:00
 effort: 2.19pt
+comments:
+- date: 2026-12-22T20:26:50.423908+00:00
+  author: claude
+  text: |-
+    The hover card now stays inside the window and lists at most six files.
+
+    - Files: the first 6, then a muted "+44 more files" (`view/components/TaskHoverCardBody.vue`). The task panel still lists them all.
+    - Safety net for very long titles or fields: the card never starts above the window and is clipped at the window's height (`view/components/TaskHoverCard.vue`).
+    - Measured with 50 attachments at 1440x900: before 1,391 px tall at `top: -499`, after 342 px, fully visible.
+    - Also fixed: the tiny CSV/TXT/PDF labels in the card broke across lines (`view/components/AttachmentTile.vue`).
+    - The card is used in the calendar and on ticket links in text; both checked. The dependency graph doesn't use it, so nothing changes there.
+    - New tests: a unit test (6 rows, "+44 more files") and `smoke/tests/ui.calendar-hover-card.smoke.spec.ts`; both failed before the fix.
+    - No overlap with `main`: `git merge-tree` is clean and no newer commit there touches these files.
+    - The "before" shots show the old label flaw too. At 390 px the card was opened with a mouse pointer; touch was not tested.
+
+    Screenshots (made-up data):
+    - [calendar-hover-after-dark-1440](attachment:calendar-hover-after-dark-1440.4b5ed08b4301ef28b0f32e0a473aabbe.png)
+    - [calendar-hover-after-dark-1920](attachment:calendar-hover-after-dark-1920.13e73369235f7e8b5c9bffaee35cd8c0.png)
+    - [calendar-hover-after-dark-390](attachment:calendar-hover-after-dark-390.8c74a32a6175945283a8e513e50c7df0.png)
+    - [calendar-hover-after-light-1440](attachment:calendar-hover-after-light-1440.db216350f8b0fa3b6e87d91c9e845b16.png)
+    - [calendar-hover-after-light-1920](attachment:calendar-hover-after-light-1920.a7554b54accf32592fc41cfb737cdb20.png)
+    - [calendar-hover-after-light-390](attachment:calendar-hover-after-light-390.336dc39a8c4cb81434eab5a95984431e.png)
+    - [calendar-hover-before-dark-1440](attachment:calendar-hover-before-dark-1440.1588320ecaa6daa62aaa80f91c20892c.png)
+    - [calendar-hover-before-dark-1920](attachment:calendar-hover-before-dark-1920.a201fa14c1277b89e05d65592ac9092a.png)
+    - [calendar-hover-before-dark-390](attachment:calendar-hover-before-dark-390.f7c58a27e60f4d5289e06778f3f79b07.png)
+    - [calendar-hover-before-light-1440](attachment:calendar-hover-before-light-1440.869d9f58b3669f05eb352deac706165e.png)
+    - [calendar-hover-before-light-1920](attachment:calendar-hover-before-light-1920.af405422dca467788a0a12600b05f143.png)
+    - [calendar-hover-before-light-390](attachment:calendar-hover-before-light-390.0e637ccaa420c18c02a6b0c965b541fa.png)
+    - [reference-hover-after-dark-1440](attachment:reference-hover-after-dark-1440.8855a0cedf2457673396abbafe62edc6.png)
+    - [reference-hover-after-dark-1920](attachment:reference-hover-after-dark-1920.5152d2e0b0dbb056792e3a7c0c9df7b1.png)
+    - [reference-hover-after-dark-390](attachment:reference-hover-after-dark-390.782cb5502d58adbfd61d9a75fa823ad6.png)
+    - [reference-hover-after-light-1440](attachment:reference-hover-after-light-1440.7b006945ead2876a78ffedc7a7aefd87.png)
+    - [reference-hover-after-light-1920](attachment:reference-hover-after-light-1920.4108dc1559b73b7cb2d4ee700b2c6fa5.png)
+    - [reference-hover-after-light-390](attachment:reference-hover-after-light-390.ee2e45ae5b524b5935db25327cda1ac5.png)
+    - [reference-hover-before-dark-1440](attachment:reference-hover-before-dark-1440.644ab5cd4e39c906e1a33d159dddee4f.png)
+    - [reference-hover-before-dark-1920](attachment:reference-hover-before-dark-1920.5d34f9cf7da2330e0c7a51544cf96bf6.png)
+    - [reference-hover-before-dark-390](attachment:reference-hover-before-dark-390.206b2a830e5caaced172b1b60d1d82ce.png)
+    - [reference-hover-before-light-1440](attachment:reference-hover-before-light-1440.010842c817ae11b484c5abc63ce7b082.png)
+    - [reference-hover-before-light-1920](attachment:reference-hover-before-light-1920.5038f46d652d69a0b4a5112241ba3cfa.png)
+    - [reference-hover-before-light-390](attachment:reference-hover-before-light-390.6caab4353930f9e2f77733744f194738.png)
+  report:
+    commits:
+    - hash: 25b5d1c49
+      what: hover card limits files and stays in the window
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: UI unit specs picked by test:changed (66 files, 839 tests)
+      result: passed
+    - command: 'smoke: calendar-hover-card, task-references, attachment-previews'
+      result: passed
+    - command: 'smoke: perf.budgets (run alone)'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T201842.972Z-656
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe3260f38408b3ebc303fe8ef0fd7e006e1bfafbb295e4fe856dd2918517ea51
+- attachment: calendar-hover-after-dark-1440.4b5ed08b4301ef28b0f32e0a473aabbe.png
+- attachment: calendar-hover-after-dark-1920.13e73369235f7e8b5c9bffaee35cd8c0.png
+- attachment: calendar-hover-after-dark-390.8c74a32a6175945283a8e513e50c7df0.png
+- attachment: calendar-hover-after-light-1440.db216350f8b0fa3b6e87d91c9e845b16.png
+- attachment: calendar-hover-after-light-1920.a7554b54accf32592fc41cfb737cdb20.png
+- attachment: calendar-hover-after-light-390.336dc39a8c4cb81434eab5a95984431e.png
+- attachment: calendar-hover-before-dark-1440.1588320ecaa6daa62aaa80f91c20892c.png
+- attachment: calendar-hover-before-dark-1920.a201fa14c1277b89e05d65592ac9092a.png
+- attachment: calendar-hover-before-dark-390.f7c58a27e60f4d5289e06778f3f79b07.png
+- attachment: calendar-hover-before-light-1440.869d9f58b3669f05eb352deac706165e.png
+- attachment: calendar-hover-before-light-1920.af405422dca467788a0a12600b05f143.png
+- attachment: calendar-hover-before-light-390.0e637ccaa420c18c02a6b0c965b541fa.png
+- attachment: reference-hover-after-dark-1440.8855a0cedf2457673396abbafe62edc6.png
+- attachment: reference-hover-after-dark-1920.5152d2e0b0dbb056792e3a7c0c9df7b1.png
+- attachment: reference-hover-after-dark-390.782cb5502d58adbfd61d9a75fa823ad6.png
+- attachment: reference-hover-after-light-1440.7b006945ead2876a78ffedc7a7aefd87.png
+- attachment: reference-hover-after-light-1920.4108dc1559b73b7cb2d4ee700b2c6fa5.png
+- attachment: reference-hover-after-light-390.ee2e45ae5b524b5935db25327cda1ac5.png
+- attachment: reference-hover-before-dark-1440.644ab5cd4e39c906e1a33d159dddee4f.png
+- attachment: reference-hover-before-dark-1920.5d34f9cf7da2330e0c7a51544cf96bf6.png
+- attachment: reference-hover-before-dark-390.206b2a830e5caaced172b1b60d1d82ce.png
+- attachment: reference-hover-before-light-1440.010842c817ae11b484c5abc63ce7b082.png
+- attachment: reference-hover-before-light-1920.5038f46d652d69a0b4a5112241ba3cfa.png
+- attachment: reference-hover-before-light-390.6caab4353930f9e2f77733744f194738.png
 description: |-
   ## What happens
 
@@ -24,11 +106,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing unit test first: a task with 50 attachments renders 6 file rows and "+44 more files" (`view/__tests__/TaskHoverCard.spec.ts` or `attachmentPreviews.spec.ts`).
-  - [ ] The teleported card's top is never above the window and its height never exceeds it (unit test or smoke).
-  - [ ] Before/after screenshots of a calendar hover on a ticket with many attachments.
+  - [x] A failing unit test first: a task with 50 attachments renders 6 file rows and "+44 more files" (`view/__tests__/TaskHoverCard.spec.ts` or `attachmentPreviews.spec.ts`).
+  - [x] The teleported card's top is never above the window and its height never exceeds it (unit test or smoke).
+  - [x] Before/after screenshots of a calendar hover on a ticket with many attachments.
 tags:
 - web-ui
+- ui
 history:
 - at: 2026-12-22T20:18:47.332160+00:00
   actor: claude
@@ -46,3 +129,144 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe3260f38408b3ebc303fe8ef0fd7e006e1bfafbb295e4fe856dd2918517ea51
+- at: 2026-12-22T20:25:22.482992+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-after-dark-1440.4b5ed08b4301ef28b0f32e0a473aabbe.png
+- at: 2026-12-22T20:25:22.682682+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-after-dark-1920.13e73369235f7e8b5c9bffaee35cd8c0.png
+- at: 2026-12-22T20:25:22.853564+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-after-dark-390.8c74a32a6175945283a8e513e50c7df0.png
+- at: 2026-12-22T20:25:23.032089+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-after-light-1440.db216350f8b0fa3b6e87d91c9e845b16.png
+- at: 2026-12-22T20:25:23.279762+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-after-light-1920.a7554b54accf32592fc41cfb737cdb20.png
+- at: 2026-12-22T20:25:23.502229+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-after-light-390.336dc39a8c4cb81434eab5a95984431e.png
+- at: 2026-12-22T20:25:23.793998+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-before-dark-1440.1588320ecaa6daa62aaa80f91c20892c.png
+- at: 2026-12-22T20:25:24.014634+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-before-dark-1920.a201fa14c1277b89e05d65592ac9092a.png
+- at: 2026-12-22T20:25:24.219958+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-before-dark-390.f7c58a27e60f4d5289e06778f3f79b07.png
+- at: 2026-12-22T20:25:24.578491+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-before-light-1440.869d9f58b3669f05eb352deac706165e.png
+- at: 2026-12-22T20:25:24.956368+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-before-light-1920.af405422dca467788a0a12600b05f143.png
+- at: 2026-12-22T20:25:25.218615+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-before-light-390.0e637ccaa420c18c02a6b0c965b541fa.png
+- at: 2026-12-22T20:25:25.542959+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-hover-after-dark-1440.8855a0cedf2457673396abbafe62edc6.png
+- at: 2026-12-22T20:25:25.735120+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-hover-after-dark-1920.5152d2e0b0dbb056792e3a7c0c9df7b1.png
+- at: 2026-12-22T20:25:25.963845+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-hover-after-dark-390.782cb5502d58adbfd61d9a75fa823ad6.png
+- at: 2026-12-22T20:25:26.154058+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-hover-after-light-1440.7b006945ead2876a78ffedc7a7aefd87.png
+- at: 2026-12-22T20:25:26.412562+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-hover-after-light-1920.4108dc1559b73b7cb2d4ee700b2c6fa5.png
+- at: 2026-12-22T20:25:26.642299+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-hover-after-light-390.ee2e45ae5b524b5935db25327cda1ac5.png
+- at: 2026-12-22T20:25:26.959790+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-hover-before-dark-1440.644ab5cd4e39c906e1a33d159dddee4f.png
+- at: 2026-12-22T20:25:27.189589+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-hover-before-dark-1920.5d34f9cf7da2330e0c7a51544cf96bf6.png
+- at: 2026-12-22T20:25:27.480908+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-hover-before-dark-390.206b2a830e5caaced172b1b60d1d82ce.png
+- at: 2026-12-22T20:25:27.696337+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-hover-before-light-1440.010842c817ae11b484c5abc63ce7b082.png
+- at: 2026-12-22T20:25:27.962945+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-hover-before-light-1920.5038f46d652d69a0b4a5112241ba3cfa.png
+- at: 2026-12-22T20:25:28.193579+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-hover-before-light-390.6caab4353930f9e2f77733744f194738.png
+- at: 2026-12-22T20:26:49.671838+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, ui
+- at: 2026-12-22T20:26:58.928591+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-22T20:27:14.560653+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

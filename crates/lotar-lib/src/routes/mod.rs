@@ -195,6 +195,7 @@ pub(super) fn map_lotar_error(err: LoTaRError) -> HttpResponse {
     let message = match &err {
         // These diagnostics read best without the enum prefix.
         LoTaRError::ValidationError(msg) | LoTaRError::Conflict(msg) => msg.clone(),
+        LoTaRError::TicketBusy(busy) => busy.to_string(),
         other => other.to_string(),
     };
     envelope_json(status, "error", &crate::api_types::ApiErrorPayload { code: code.to_string(), message, details: Some((&err).into()) })
@@ -210,7 +211,7 @@ pub(super) fn map_lotar_error(err: LoTaRError) -> HttpResponse {
 /// (typed marker, see [`crate::storage::safety`]).
 fn error_class(err: &LoTaRError) -> (u16, &'static str) {
     match err {
-        LoTaRError::ValidationError(_) | LoTaRError::InvalidTaskId(_) | LoTaRError::Message(_) => (400, "INVALID_ARGUMENT"),
+        LoTaRError::ValidationError(_) | LoTaRError::TicketBusy(_) | LoTaRError::InvalidTaskId(_) | LoTaRError::Message(_) => (400, "INVALID_ARGUMENT"),
         LoTaRError::TaskNotFound(_)
         | LoTaRError::SprintNotFound(_)
         | LoTaRError::ReleaseNotFound(_)
@@ -284,6 +285,8 @@ mod dev58_error_mapping_cases {
     #[test]
     fn map_lotar_error_is_exhaustive_and_typed() {
         assert_envelope(&map_lotar_error(LoTaRError::ValidationError("bad enum".into())), 400, "INVALID_ARGUMENT", "bad enum");
+        let busy = crate::errors::TicketBusy { ticket: "TP-1".into(), held_by: Some("the thread t1".into()) };
+        assert_envelope(&map_lotar_error(LoTaRError::TicketBusy(busy)), 400, "INVALID_ARGUMENT", "Ticket 'TP-1' already has an active job: the thread t1");
         assert_envelope(&map_lotar_error(LoTaRError::InvalidTaskId("TP-x: nope".into())), 400, "INVALID_ARGUMENT", "Invalid task ID: TP-x: nope");
         assert_envelope(&map_lotar_error(LoTaRError::TaskNotFound("TP-9".into())), 404, "NOT_FOUND", "Task not found: TP-9");
         assert_envelope(&map_lotar_error(LoTaRError::SprintNotFound(42)), 404, "NOT_FOUND", "Sprint not found: 42");

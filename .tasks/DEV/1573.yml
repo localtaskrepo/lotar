@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-22T20:22:17.291802+00:00
-modified: 2026-12-22T20:22:21.070131+00:00
+modified: 2026-12-22T21:24:03.856328+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1488
+  - DEV-1574
 description: |-
   Found 2026-12-22 by the owner: filtering the board with `has:waiting` (the waiting-for-you button's link, `/boards?assignee=@me&has=waiting`) never shows tickets.
 
@@ -31,3 +32,8 @@ history:
   changes:
   - field: effort
     new: 2.19pt
+- at: 2026-12-22T21:24:03.856328+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1574"]}'

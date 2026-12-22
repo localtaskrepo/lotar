@@ -1,0 +1,47 @@
+title: config normalize --write drops an explicit server.port 8080 and reports unchanged files as updated
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T21:39:36.353040+00:00
+modified: 2026-12-22T21:52:23.768375+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1570
+description: |-
+  Found by the spare pass DEV-1570 (binary 0.18.0-next.2, scratch workspace).
+
+  - `server: { port: 8080 }` in `.tasks/config.yml` is gone after `lotar config normalize --write`. That changes behaviour: an explicit port is strict, while without one `lotar serve` moves to another port when 8080 is busy (`docs/help/serve.md`, Default-port fallback). `config set` keeps it.
+  - A second run, with nothing left to change, writes both files again and says "2 file(s) updated".
+  - Cause: `crates/lotar-lib/src/cli/handlers/config/normalize.rs` writes with plain `std::fs::write` instead of the shared path in `crates/lotar-core/src/config/operations.rs` (`overwrite_global_config`, `overwrite_project_config`, `ServerPortSaveIntent::PreserveExisting`), which also writes atomically and clears the caches.
+
+  Not a bug: normalize drops comments and unknown keys (documented in `docs/help/config.md`). Workspace trust survived in the test.
+
+  ## Done when
+
+  - [ ] Failing tests first for the port and for the second run.
+  - [ ] An explicit `server.port`, also 8080, survives `--write` and shows in the preview.
+  - [ ] `--write` goes through the shared config write; the plain `std::fs::write` in `normalize.rs` is gone.
+  - [ ] A file that is already canonical is not written and is reported as unchanged; the count covers only changed files.
+  - [ ] Tests cover a single project (`--project`) and a project that doesn't exist, which no test reaches today.
+tags:
+- spare
+history:
+- at: 2026-12-22T21:41:05.331189+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-22T21:52:23.602692+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T21:52:23.768375+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

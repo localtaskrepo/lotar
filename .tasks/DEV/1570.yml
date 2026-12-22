@@ -1,12 +1,57 @@
 title: 'Spare pass (2026-12-22, round 2): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T19:47:27.722358+00:00
-modified: 2026-12-22T19:47:33.837079+00:00
+modified: 2026-12-22T21:42:08.728236+00:00
 effort: 1.27pt
+relationships:
+  related:
+  - DEV-1586
+  - DEV-1587
+  - DEV-1588
+comments:
+- date: 2026-12-22T21:41:06.490367+00:00
+  author: claude
+  text: |-
+    Spare pass done: three confirmed bugs filed, no code changed.
+
+    - [DEV-1586](https://lotar.pyxzl.net/task/DEV-1586) (Medium): a misspelled event or action key in an automation rule passes `config validate`, and the rule silently does nothing.
+    - [DEV-1587](https://lotar.pyxzl.net/task/DEV-1587) (Medium): saving rules over REST deletes a rule lotar can't parse, and the file's comments.
+    - [DEV-1588](https://lotar.pyxzl.net/task/DEV-1588) (Low): `config normalize --write` drops an explicit `server.port: 8080` and counts unchanged files as updated.
+
+    Seen, not filed:
+    - `.tasks/DEV/automation.yml` is behind the copy in standards (17 commits); `repos.ts` reports it itself.
+    - Newer minor versions of jscpd, jsdom, knip and vue-router, and mermaid 13: for the monthly dependency pass.
+    - Low line coverage in CI's report: MCP sprint tools (65%), `stats effort` (53%), `useSprintDialogs.ts` (15%). I didn't check whether smoke tests reach them.
+    - The ticket server on port 19305 took up to two minutes per new ticket at 13:40; the Mac's load average was 113.
+
+    Docs: checked the CLI flags, and the REST spec roughly; no full read against the code.
+
+    Filed: DEV-1586, DEV-1587, DEV-1588
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: GitHub Dependabot, code scanning and secret scanning alerts
+      result: passed
+      reason: none open
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 1 problem, the shared automation.yml copy is behind standards
+    - command: scratch workspace reproduction of the three findings
+      result: passed
+    - command: scripts/scorecard.ts, cargo outdated
+      result: not_run
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+  job: job-20261222T194734.097Z-629
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae417678de78bc6f7442f91f0dd79b6b8b73c5b648820a0c62921fa80a716bbf2
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +83,50 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T20:49:28.947472+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass, spare
+    new: spare-pass
+- at: 2026-12-22T20:49:29.176166+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-22T21:32:31.452233+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T21:32:38.321531+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae417678de78bc6f7442f91f0dd79b6b8b73c5b648820a0c62921fa80a716bbf2
+- at: 2026-12-22T21:37:29.547797+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1586"]}'
+- at: 2026-12-22T21:37:39.227683+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1587"]}'
+- at: 2026-12-22T21:40:33.765057+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1588"]}'
+- at: 2026-12-22T21:42:08.728236+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

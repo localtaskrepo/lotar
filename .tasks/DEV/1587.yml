@@ -1,0 +1,46 @@
+title: 'Automation: saving rules over REST deletes a rule lotar can''t parse, and all comments in the file'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T21:37:32.091732+00:00
+modified: 2026-12-22T21:52:02.961204+00:00
+relationships:
+  related:
+  - DEV-1570
+  - DEV-811
+description: |-
+  Found by the spare pass DEV-1570 (binary 0.18.0-next.2, scratch workspace).
+
+  An `automation.yml` with a comment line, a good rule and a second rule with a typo (`when: { status: { equls: Done } }`): `POST /api/automation/set` with only the good rule, changed, answers `updated: true` with no warning. The typo rule and the comment are gone from the file.
+
+  - Cause: `AutomationService::set` (`crates/lotar-agent/src/services/automation_service.rs`) reads the current file with the lenient loader, which skips such a rule. Its own comment says a malformed current file blocks the change. `inspect` already reads strictly for this reason, so the web UI's editor normally stops earlier; a REST client, or an editor opened before the file changed, does not.
+  - `write_automation_file` (`crates/lotar-agent/src/automation/persistence.rs`) uses plain `fs::write`: a crash can leave a cut file, and a reader can see one (from reading the code, not reproduced). `storage::safety::atomic_write_file` exists.
+  - Every save rewrites the whole file, so comments go. `config set` keeps them since DEV-811 (`crates/lotar-core/src/config/yaml_patch.rs`); `docs/help/automation.md` doesn't mention the loss.
+
+  ## Done when
+
+  - [ ] Failing tests first: a save over a file with an unparseable rule, and a save over a file with comments.
+  - [ ] `set` refuses, for the project's and the repository's file, when the current file doesn't parse strictly; the error names the rule and the file stays byte for byte the same.
+  - [ ] The file is written with the atomic write, and a trusted workspace stays trusted after a save.
+  - [ ] Changing one rule keeps the comments elsewhere in the file, reusing `yaml_patch` if it fits. If it doesn't, the docs and the web UI's editor say that saving drops comments, and the hand-off says why.
+tags:
+- spare
+history:
+- at: 2026-12-22T21:39:31.788015+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-811"]}'
+- at: 2026-12-22T21:52:02.734359+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T21:52:02.961204+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

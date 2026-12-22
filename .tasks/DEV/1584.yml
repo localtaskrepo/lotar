@@ -1,0 +1,49 @@
+title: 'lotar list: show how to search for any of several words, in the help and after an empty result'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T21:30:50.434349+00:00
+modified: 2026-12-22T21:32:09.371327+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1566
+  - DEV-1441
+description: |-
+  Agents look for an existing ticket with several words, one `lotar list` call per word: `for q in 'send-as' 'sender' 'footer'; do lotar list "$q"; done`. From 2026-12-18 to 2026-12-22, about 100 Claude and Codex sessions on this Mac did that (158 calls, counted by command pattern, so approximate), and tickets that match two words are printed twice.
+
+  One call can already do it: `lotar list '/send-as|sender|footer/ -status:Done,WontDo'` (checked with 0.18.0-next.2). Nothing tells them:
+
+  - `docs/help/list.md` says "There is no OR across different filters", and its regular expression examples don't show several words.
+  - An empty result prints only `No tasks found matching the search criteria.`, also when each word alone has matches (every word must match).
+  - `docs/help/skills/lotar-workflow/SKILL.md` shows only `"search words"`.
+
+  ## Done when
+
+  - [ ] `docs/help/list.md` shows the search for any of several words (`/a|b/`) in Quick Start and next to "Every word must match", and says that special characters such as `.` need a backslash.
+  - [ ] The bundled `lotar-workflow` skill's search step uses it for "search before you file".
+  - [ ] `lotar list` with two or more plain search words and no match adds one hint line with the working command for any of the words, with the words escaped and the query's filters kept, such as `Every word must match; for any of them: lotar list '/hub|zebra/ -status:Done'`.
+  - [ ] No hint for a single word, a query with only filters, a phrase or a query that already has a regular expression. JSON output stays as it is.
+  - [ ] Tests cover the hint, a word with special characters, and the cases without a hint.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-22T21:30:54.987294+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-22T21:32:08.783202+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-22T21:32:09.371327+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

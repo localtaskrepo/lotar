@@ -5,7 +5,7 @@
 use super::local::{CLI_TIMEOUT, LocalT3};
 use crate::config::AgentConfigExt;
 use crate::config::types::AgentHostConfig;
-use crate::errors::AgentResult;
+use crate::errors::{AgentError, AgentResult};
 use crate::services::agent_env::t3_limit;
 use crate::services::agent_hosts::{Probe, Ssh, ThreadHost, last_line, stop_child};
 use std::collections::HashMap;
@@ -46,7 +46,7 @@ pub(crate) fn probe(host: &AgentHostConfig, local: &LocalT3) -> Probe {
     let ssh = Ssh::new(&host.ssh);
     let remote = match ssh.run("t3 --version") {
         Ok(output) => last_line(&output).unwrap_or_default().to_string(),
-        Err(err) if err.to_string().contains("doesn't answer") => return Probe::Down(err.to_string()),
+        Err(AgentError::HostDown(why)) => return Probe::Down(why),
         Err(err) => return Probe::Refused(format!("`t3 --version` failed there: {err}")),
     };
     let here = match local.run(&["--version"]) {
@@ -212,6 +212,18 @@ mod tests {
         assert_eq!(probe(&host(), &local), Probe::Refused("it runs t3 0.1.12, this machine 0.1.13".to_string()));
         let local = fake_ssh(dir.path(), None);
         assert_eq!(probe(&host(), &local), Probe::Down("dyson doesn't answer over ssh: connect: down".to_string()));
+    }
+
+    #[cfg(unix)]
+    /// DEV-1556: a host that ran the command is not down, whatever the
+    /// command's own error says.
+    #[test]
+    fn a_failed_command_on_the_host_is_refused_whatever_its_text() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let local = fake_ssh(dir.path(), Some("0.1.13"));
+        std::fs::write(dir.path().join("ssh"), "#!/bin/sh\necho \"the T3 Code server doesn't answer\" >&2; exit 1\n").expect("script");
+        let refused = Probe::Refused("`t3 --version` failed there: the T3 Code server doesn't answer".to_string());
+        assert_eq!(probe(&host(), &local), refused);
     }
 
     #[cfg(unix)]
