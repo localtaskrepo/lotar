@@ -36,11 +36,24 @@ pub fn qualify(local_root: &Path, raw: &str) -> Option<String> {
     if has_project(local_root, &id.project) {
         return None;
     }
-    let mut repos = registry(local_root).into_keys().filter(|name| tasks_dir(local_root, name).is_ok_and(|root| has_project(&root, &id.project)));
-    match (repos.next(), repos.next()) {
-        (Some(repo), None) => Some(format!("{repo}:{}", id.canonical())),
+    match repos_with(local_root, &id.project).as_slice() {
+        [repo] => Some(format!("{repo}:{}", id.canonical())),
         _ => None,
     }
+}
+
+/// The registered repos a bare ID could name (DEV-1542): empty when its
+/// project is in a local tasks folder, which always wins, or in no repo.
+pub fn candidates(local_root: &Path, raw: &str) -> Vec<String> {
+    match TaskId::parse(raw.trim()) {
+        Ok(id) if !has_project(local_root, &id.project) => repos_with(local_root, &id.project),
+        _ => Vec::new(),
+    }
+}
+
+/// The registered repos that hold `project`; one that can't be read holds none.
+fn repos_with(local_root: &Path, project: &str) -> Vec<String> {
+    registry(local_root).into_keys().filter(|name| tasks_dir(local_root, name).is_ok_and(|root| has_project(&root, project))).collect()
 }
 
 /// Whether a tasks folder, or a sibling workspace root of it, holds `project`.

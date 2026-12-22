@@ -75,7 +75,7 @@ lotar --format json show <TASK_ID>
 ```
 
 - Prints the task's fields, relationships, description, acceptance criteria, references and comments. Empty sections are left out.
-- Accepts the same IDs as other commands: `DEV-12`, `12` inside a project, an old ID of a moved task, or a soft-deleted task.
+- Accepts the same IDs as other commands: `DEV-12`, `12` inside a project, an old ID of a moved task, or a soft-deleted task. A ticket of another registered repo works too, see [Tasks in another repo](#tasks-in-another-repo).
 - `--format json` prints the full task as the REST API returns it, with its history.
 - `--brief` prints each comment as one line: `#N`, date, author and the comment's first line, cut at 200 characters; `…` marks a comment that goes on. Report details (commits, checks, next step) are left out, and a last line names `--comment <N>`. With `--format json` the task has no `history`, each comment's `text` is cut the same way, and `report` and `review` are left out. This is the form agent jobs read a ticket in (DEV-884): the full form of a long-running ticket runs to tens of thousands of characters.
 - A task with children prints a `Children (2 of 3 done)` section after its relationships: one line per child with its ID, status and title. `--format json` has the same as `child_progress` (`done`, `total`, `children` with `id`, `title`, `status`, `done`).
@@ -256,6 +256,23 @@ one registered repo: it is stored as `lotar:DEV-374`, also through a
 [hub](./serve.md#hub) and by [`lotar add`](./add.md). `task relationships`, `show`
 and `task relationships --format json` (as `cross_repo`) show its status,
 title and link (the other repo's `server.public_url`).
+
+```bash
+lotar show DEV-374            # from the standards repo
+# From repo lotar: /home/ann/Development/lotar/.tasks
+# DEV-374  Release v0.15.0
+```
+
+`lotar show`, `lotar task timeline` and `lotar task relationships <ID>` read a
+ticket of another repo the same way, by `<repo>:<ID>` or a plain ID. Text output
+starts with the repo and tasks folder it came from; `--format json` prints the
+same JSON as in that repo. A project in a tasks folder of this repo always wins:
+a number it lacks is `not found`, without a look elsewhere. So is a ticket whose
+project is in no registered repo, or in several (the error names them; use
+`<repo>:<ID>`). Registered folders that are missing or unreadable are skipped.
+Commands that change a ticket (`status`, `assignee`, `comment`, `task edit`, ...)
+refuse one of another repo and write nothing; the error names the repo and the
+`--tasks-dir <folder>` to use.
 
 Dependency evaluation reads the other repo's task each time, by that repo's
 done-state policy, so a dependent counts as unblocked once the other ticket is

@@ -4,6 +4,7 @@ use crate::api_types::TaskDTO;
 use crate::cli::args::TaskShowArgs;
 use crate::cli::handlers::comment::numbered_comment_json;
 use crate::cli::handlers::task::context::TaskCommandContext;
+use crate::cli::handlers::task::elsewhere::ReadTarget;
 use crate::cli::handlers::task::mutation::load_task_including_deleted;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::types::TaskComment;
@@ -13,8 +14,9 @@ use crate::workspace::TasksDirectoryResolver;
 const BRIEF_COMMENT_CHARS: usize = 200;
 
 pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
-    let mut ctx = TaskCommandContext::for_reading(resolver, project, Some(&args.id))?;
-    let loaded = load_task_including_deleted(&mut ctx, &args.id, project)?;
+    let target = ReadTarget::find(&args.id, resolver)?;
+    let mut ctx = TaskCommandContext::for_reading(&target.resolver, project, Some(&target.id))?;
+    let loaded = load_task_including_deleted(&mut ctx, &target.id, project).map_err(|e| target.explain(e))?;
     let mut task = loaded.task;
     if let Some(number) = args.comment {
         let open = crate::types::open_questions(&task.comments);
@@ -24,6 +26,7 @@ pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksD
             return Err(format!("{} has no comment #{number}: {range}, deleted ones left out", task.id));
         };
         let comment = &task.comments[index];
+        target.announce(renderer);
         match renderer.format {
             OutputFormat::Json => renderer.emit_json(comment),
             OutputFormat::Text => renderer.emit_raw_stdout(comment_text(index, comment, open.contains(&index)).trim()),
@@ -31,7 +34,8 @@ pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksD
         return Ok(());
     }
     if matches!(renderer.format, OutputFormat::Text) {
-        renderer.emit_raw_stdout(render_task_text(&task, &resolver.path, args.brief));
+        target.announce(renderer);
+        renderer.emit_raw_stdout(render_task_text(&task, &target.resolver.path, args.brief));
         return Ok(());
     }
     if args.brief {

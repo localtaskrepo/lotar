@@ -3,6 +3,7 @@
 //! requiring `edit` or hand-edited YAML.
 
 use crate::cli::handlers::task::context::TaskCommandContext;
+use crate::cli::handlers::task::elsewhere::refusal;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::workspace::TasksDirectoryResolver;
 
@@ -37,8 +38,9 @@ pub fn clear_task_field(
     renderer: &OutputRenderer,
 ) -> Result<(), String> {
     let mut ctx = TaskCommandContext::new(resolver, project, Some(id))?;
-    let full_id = ctx.resolve_full_task_id(id, project)?;
-    let task = crate::services::task_service::TaskService::get(&ctx.storage, &full_id, None).map_err(|e| e.to_string())?;
+    let elsewhere = |error: String| refusal(id, &resolver.path).unwrap_or(error);
+    let full_id = ctx.resolve_full_task_id(id, project).map_err(elsewhere)?;
+    let task = crate::services::task_service::TaskService::get(&ctx.storage, &full_id, None).map_err(|e| elsewhere(e.to_string()))?;
     let current = match field {
         ClearableField::DueDate => task.due_date.clone(),
         ClearableField::Assignee => task.assignee.clone(),

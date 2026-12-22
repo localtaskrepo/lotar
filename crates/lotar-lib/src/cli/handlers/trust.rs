@@ -180,7 +180,7 @@ fn describe_run_command(run: &AutomationRunCommand) -> String {
 }
 
 /// Single-quotes a word a shell would split or unquote.
-fn quote_word(word: &str) -> String {
+pub(crate) fn quote_word(word: &str) -> String {
     if !word.is_empty() && !word.chars().any(|c| c.is_whitespace() || c == '\'' || c == '"') {
         return word.to_string();
     }

@@ -1,5 +1,6 @@
 use crate::api_types::TaskDTO;
 use crate::cli::handlers::task::context::TaskCommandContext;
+use crate::cli::handlers::task::elsewhere::refusal;
 use crate::output::OutputRenderer;
 use crate::services::task_service::TaskService;
 use crate::storage::task::Task;
@@ -23,7 +24,9 @@ pub struct LoadedDeletedAwareTask {
 /// `TaskService::get_including_deleted` so soft-deleted tasks remain
 /// addressable for delete/restore flows.
 pub fn load_task_including_deleted(ctx: &mut TaskCommandContext, raw_id: &str, project: Option<&str>) -> Result<LoadedDeletedAwareTask, String> {
-    ctx.project_resolver.validate_task_id_format(raw_id).map_err(|e| format!("Invalid task ID: {}", e))?;
+    ctx.project_resolver
+        .validate_task_id_format(raw_id)
+        .map_err(|e| refusal(raw_id, ctx.storage_root()).unwrap_or_else(|| format!("Invalid task ID: {}", e)))?;
 
     let mut full_id = ctx.resolve_full_task_id(raw_id, project)?;
     let mut project_prefix = crate::storage::TaskId::parse(&full_id).map(|parsed| parsed.project).unwrap_or_default();
@@ -55,7 +58,9 @@ pub fn load_task_including_deleted(ctx: &mut TaskCommandContext, raw_id: &str, p
 }
 
 pub fn load_task(ctx: &mut TaskCommandContext, raw_id: &str, project: Option<&str>) -> Result<LoadedTask, String> {
-    ctx.project_resolver.validate_task_id_format(raw_id).map_err(|e| format!("Invalid task ID: {}", e))?;
+    ctx.project_resolver
+        .validate_task_id_format(raw_id)
+        .map_err(|e| refusal(raw_id, ctx.storage_root()).unwrap_or_else(|| format!("Invalid task ID: {}", e)))?;
 
     let mut full_id = ctx.resolve_full_task_id(raw_id, project)?;
     let mut project_prefix = crate::storage::TaskId::parse(&full_id).map(|parsed| parsed.project).unwrap_or_default();
@@ -140,10 +145,11 @@ pub fn render_edit_preview(renderer: &OutputRenderer, id: &str, task: &Task) {
 }
 
 /// Why a task could not be loaded: a duplicated ID names every file that
-/// stores it (DEV-4), anything else is "not found".
+/// stores it (DEV-4), one of another registered repo names its folder
+/// (DEV-1542), anything else is "not found".
 fn missing_task_message(ctx: &TaskCommandContext, raw_id: &str, full_id: &str) -> String {
     match ctx.storage.resolve_task_location(full_id) {
         Err(error @ crate::storage::identity::TaskLookupError::Ambiguous { .. }) => error.to_string(),
-        _ => format!("Task '{}' not found", raw_id),
+        _ => refusal(raw_id, ctx.storage_root()).unwrap_or_else(|| format!("Task '{}' not found", raw_id)),
     }
 }

@@ -1,6 +1,7 @@
 //! `lotar task timeline <id>` (DEV-518): what happened on a task, oldest first.
 
 use crate::api_types::{AgentJob, TaskTimeline, TaskTimelineEntry};
+use crate::cli::handlers::task::elsewhere::ReadTarget;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::task_timeline::TaskTimelineService;
 use crate::utils::time;
@@ -8,6 +9,8 @@ use crate::workspace::TasksDirectoryResolver;
 use jiff::Timestamp;
 
 pub fn handle_timeline(id: &str, threads: bool, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    let target = ReadTarget::find(id, resolver)?;
+    let (id, resolver) = (target.id.as_str(), &target.resolver);
     let project = project.map(|p| crate::utils::project::resolve_project_input(p, resolver.path.as_path()));
     // A bare number means a task of the current project, as everywhere else (DEV-283).
     let id = if !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) {
@@ -16,7 +19,8 @@ pub fn handle_timeline(id: &str, threads: bool, project: Option<&str>, resolver:
     } else {
         id.to_string()
     };
-    let timeline = TaskTimelineService::build(&resolver.path, &id, project.as_deref(), threads).map_err(|e| e.to_string())?;
+    let timeline = TaskTimelineService::build(&resolver.path, &id, project.as_deref(), threads).map_err(|e| target.explain(e.to_string()))?;
+    target.announce(renderer);
     match renderer.format {
         OutputFormat::Json => renderer.emit_json(&timeline),
         OutputFormat::Text => renderer.emit_raw_stdout(render_timeline_text(&timeline)),

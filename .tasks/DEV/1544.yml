@@ -1,11 +1,11 @@
 title: 'CLI: assignee "" clears, and agent list-jobs takes --ticket'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T03:32:36.482805+00:00
-modified: 2026-12-22T04:22:23.021383+00:00
+modified: 2026-12-22T05:34:25.195863+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -41,8 +41,34 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261222T033412.335Z-62
+- date: 2026-12-22T05:33:58.415332+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `4b77c254b` on `agent/DEV-1544` (12 files), `DEV-1544`, related `DEV-1538`/`DEV-1539`, `clear_field.rs`, `src/main.rs`, `agent/queue.rs`, and `docs/help/{assignee,agent}.md`. Merges cleanly with `main` (`bd9fc886a`).
+    - **Done when:** all 5 items met. Empty/whitespace assignee delegates to `clear_task_field` matching `--clear` (including `--dry-run`, running-job outcome recording, and `lotar task assignee`). `agent list-jobs --ticket` filters newest-first before `-n`, matches moved tickets by old or new ID (and fixes `ticket_and_earlier_ids` leaving out `task.id` when queried by an old ID), returns empty/exit 0 on no jobs and errors on invalid IDs, and emits the truncation notice to stderr in text mode only.
+    - **Checks rerun:** `worktree.ts create`, `npm run lint`, `npm run test:rust:agent` (40 targeted tests covering `dev1544_cli_forms_test`, `dev320_job_outcome_test`, `agent_usage_history`, `assignee`, `list_jobs`), and `npm run test:changed` all passed; working tree clean.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:rust:agent (40 targeted tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 0 UI/smoke specs mapped
+    - command: full test:agent and smoke
+      result: not_run
+      reason: merge runs them
+    next: Merge agent/DEV-1544 (4b77c254b) into main
+  job: job-20261222T042223.315Z-145
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7f42afd2d776d2b3817c13ae11e8c4cf2b7086eadb1ad075474654544c5f247
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c0a9725a0b9c3fcdd69b11c0f4940438914a0c3998f897a56cb3d17bfceb2aa
 description: |-
   Agents keep trying the same CLI forms that lotar refuses or doesn't have. Evidence (spare pass DEV-1538, Claude transcripts, 2026-12-15 to 12-22):
 
@@ -102,4 +128,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-22T05:29:46.062162+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c0a9725a0b9c3fcdd69b11c0f4940438914a0c3998f897a56cb3d17bfceb2aa
+- at: 2026-12-22T05:34:02.025038+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-22T05:34:25.195863+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

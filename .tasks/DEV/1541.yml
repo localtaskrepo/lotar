@@ -1,11 +1,11 @@
 title: 'Sprint analytics: an older reply overwrites refreshed data, and its loader has no unit tests'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T03:32:06.572852+00:00
-modified: 2026-12-22T04:40:01.226628+00:00
+modified: 2026-12-22T05:36:20.761905+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -42,8 +42,30 @@ comments:
       reason: covered by unit tests only
     next: Review, then merge
   job: job-20261222T033420.687Z-67
+- date: 2026-12-22T05:36:00.786281+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Diff (`77fd5baa0`):** `view/composables/useSprintAnalytics.ts` collapses the three duplicated loaders into a private `createReportLoader` helper where `isNewest = () => pending.get(key) === request` prevents stale replies or errors from touching `cache`, `errors`, `loading`, or the newer `pending` entry. The exported types and `useSprintAnalytics()` return surface used by `view/pages/SprintsList.vue` are unchanged. Merge-tree check against `main` is clean.
+    - **Tests:** `view/__tests__/useSprintAnalytics.spec.ts` (24 tests) covers all "Done when" cases across summary, burndown, and velocity: stale replies/errors during and after a newer request, cache hits, in-flight deduplication, `force` refresh, error setting/fallback/clearing, sprint IDs `<= 0`, and key isolation.
+    - **Checks:** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, and `npx vitest run view/__tests__/useSprintAnalytics.spec.ts` all passed. In `npm run test:changed`, all 108 UI unit tests and 53/54 smoke tests passed; `smoke/tests/ui.live-update-requests.smoke.spec.ts` failed once under parallel load (concurrent with `npm run lint`) on an unrelated `/api/releases/list` request on the `tasks` page and passed immediately when rerun alone (`npx vitest run --config smoke/vitest.config.ts smoke/tests/ui.live-update-requests.smoke.spec.ts`). No ticket filed per AGENTS.md.
+    - **Findings:** none.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run view/__tests__/useSprintAnalytics.spec.ts
+      result: passed
+      reason: 24/24 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 108/108 UI unit, 53/54 smoke under parallel load (ui.live-update-requests failed once on unrelated tasks /api/releases/list and passed 1/1 alone)
+    next: Merge agent/DEV-1541 to main
+  job: job-20261222T044001.867Z-164
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c6bc87959d0723719385637ec880874aecf29d615a8b44a7f4001fe95300193
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa97dfb6e3998949f5248a73afc21aefbfd668e5f11ad6ff064a7e99cf678c149
 description: |-
   `view/composables/useSprintAnalytics.ts` can show old sprint numbers after a refresh. When a forced load starts while an earlier one is still running, the reply that arrives last wins, also when it is the older one.
 
@@ -108,4 +130,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-22T05:32:47.093320+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa97dfb6e3998949f5248a73afc21aefbfd668e5f11ad6ff064a7e99cf678c149
+- at: 2026-12-22T05:36:01.146576+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: frontend, spare
+    new: frontend, spare, review-passed
+- at: 2026-12-22T05:36:20.761905+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: frontend, spare, review-passed
+    new: frontend, spare
 fix_provider: claude

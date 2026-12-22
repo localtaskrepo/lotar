@@ -1,6 +1,7 @@
 use crate::cli::args::task::{AddRelationshipArgs, RelationshipKind};
 use crate::cli::handlers::CommandHandler;
 use crate::cli::handlers::task::context::TaskCommandContext;
+use crate::cli::handlers::task::elsewhere::ReadTarget;
 use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::types::TaskRelationships;
@@ -267,11 +268,13 @@ impl CommandHandler for RelationshipsHandler {
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let project_hint = args.explicit_project.as_deref().or(project);
 
-        let mut ctx = TaskCommandContext::new_read_only(resolver, project_hint, Some(&args.task_id))?;
-        let LoadedTask { full_id, project_prefix, task } = load_task(&mut ctx, &args.task_id, project_hint)?;
+        let target = ReadTarget::find(&args.task_id, resolver)?;
+        let mut ctx = TaskCommandContext::new_read_only(&target.resolver, project_hint, Some(&target.id))?;
+        let LoadedTask { full_id, project_prefix, task } = load_task(&mut ctx, &target.id, project_hint).map_err(|e| target.explain(e))?;
+        target.announce(renderer);
 
         let filtered = filter_relationships(&task.relationships, &args.kinds);
-        render_relationships(renderer, &resolver.path, &full_id, &project_prefix, &args.kinds, &filtered);
+        render_relationships(renderer, &target.resolver.path, &full_id, &project_prefix, &args.kinds, &filtered);
         Ok(())
     }
 }
