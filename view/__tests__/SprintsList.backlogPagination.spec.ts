@@ -99,6 +99,7 @@ vi.mock('../composables/useSprints', () => ({
     useSprints: () => ({
         sprints: sprintsRef,
         loading: ref(false),
+        error: ref(null),
         refresh: vi.fn(async () => {}),
         missingSprints: ref<any[]>([]),
         hasMissing: ref(false),
@@ -292,7 +293,6 @@ describe('SprintsList pagination', () => {
     it('keeps a raised limit on live refreshes, resets it for another project and clears the count on a failed load (DEV-1367)', async () => {
         routeState.query = { project: 'PRJ' }
         const { api } = await import('../api/client')
-        const { showToast } = await import('../components/toast')
         vi.mocked(api.showConfig).mockResolvedValue({ effective_done_states: ['done'] })
         const done = Array.from({ length: 250 }, (_, index) => ({ ...makeTask(index + 100), status: 'done' }))
         let failDone = false
@@ -331,9 +331,42 @@ describe('SprintsList pagination', () => {
         failDone = true
         await wrapper.find('[data-testid="backlog-load-older-done"]').trigger('click')
         await flushPromises()
-        expect(showToast).toHaveBeenCalledWith('Service unavailable')
+        expect(wrapper.find('[data-testid="sprint-tasks-load-error"]').text()).toContain('Service unavailable')
         expect(wrapper.find('[data-testid="backlog-older-done"]').exists()).toBe(false)
         wrapper.unmount()
+    })
+
+    it('keeps the load error, never the empty text, until a retry or a task event has loaded the tasks (DEV-1547)', async () => {
+        const { api } = await import('../api/client')
+        const alert = '[data-testid="sprint-tasks-load-error"]'
+        ;(api.listTasks as any).mockRejectedValue(new Error('Service unavailable'))
+        const wrapper = mount(SprintsList)
+        await flushPromises()
+        expect(wrapper.find(alert).text()).toContain('Service unavailable')
+        expect(wrapper.text()).not.toContain('Backlog is clear.')
+        expect(wrapper.find('.empty').exists()).toBe(false)
+        expect(wrapper.find('#backlog .backlog-count').exists()).toBe(false)
+
+        // The retry runs: still the error.
+        let answer!: (response: unknown) => void
+        ;(api.listTasks as any).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+        await wrapper.find(`${alert} button`).trigger('click')
+        await flushPromises()
+        expect(wrapper.find(alert).exists()).toBe(true)
+        expect(wrapper.text()).not.toContain('Backlog is clear.')
+        answer({ total: 0, tasks: [] })
+        await flushPromises()
+        expect(wrapper.find(alert).exists()).toBe(false)
+        expect(wrapper.text()).toContain('Backlog is clear.')
+
+        // After a failed load, an event for one task loads all of them.
+        wrapper.findComponent({ name: 'PageHeader' }).vm.$emit('reload')
+        await flushPromises()
+        expect(wrapper.find(alert).exists()).toBe(true)
+        ;(api.listTasks as any).mockResolvedValue({ total: 2, tasks: [makeTask(1), makeTask(2)] })
+        orderEvents.handlers.get('task_updated')!(new MessageEvent('task_updated', { data: '{"id":"PRJ-001"}' }))
+        await vi.waitFor(() => expect(wrapper.find(alert).exists()).toBe(false), { timeout: 5_000 })
+        expect(wrapper.findAll('#backlog tbody tr.task-row')).toHaveLength(2)
     })
 
     it('shows the first page of backlog tasks using the tasks page-size preference', async () => {

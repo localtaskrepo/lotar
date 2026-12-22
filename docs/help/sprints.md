@@ -114,6 +114,9 @@ the 100 are the newest across all projects in view; done tasks in a sprint
 always load. If a project's done statuses are unknown, the page loads every
 task.
 
+When the sprints, the tasks or the manual backlog order can't be loaded, the page
+shows the error with **Retry** and keeps showing what did load.
+
 Moves specify a task and one relative anchor, not a replacement list from the
 visible page. Project/status filters and pagination therefore leave hidden
 tasks in their existing relative order. A same-table reorder updates only the

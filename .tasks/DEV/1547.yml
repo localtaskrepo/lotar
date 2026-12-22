@@ -1,17 +1,18 @@
 title: 'Sprints page: a failed load shows an empty page and a toast instead of an inline error with retry'
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-22T07:18:01.059990+00:00
-modified: 2026-12-22T07:20:33.948521+00:00
+modified: 2026-12-22T08:26:35.156840+00:00
 effort: 2.19pt
 relationships:
   depends_on:
   - DEV-1217
   related:
   - DEV-1217
+  - DEV-1548
   parent: DEV-1489
 comments:
 - date: 2026-12-22T07:20:26.995129+00:00
@@ -24,8 +25,204 @@ comments:
     - Not run yet: the 503 check, tests and screenshots.
     - Next, once DEV-1217 is on main: rebase, show an inline error with retry for each of the three loads (sprints, tasks, backlog order), add tests and before/after screenshots.
   job: job-20261222T071925.855Z-271
+- date: 2026-12-22T08:16:54.222765+00:00
+  author: claude
+  text: |-
+    A failed load on the Sprints page now shows an inline error with **Retry**; the page no longer looks empty.
+
+    - **Sprints or tasks fail:** an error card at the top of the page. When the tasks fail, each group says "Tasks not loaded." and shows no count.
+    - **Backlog order fails:** the card sits in the Backlog section, and the tasks stay listed below it.
+    - The other loads keep showing their data. The toasts for these three failures are gone.
+    - Also changed: an older sprints load that ends late no longer overwrites a newer one (`view/composables/useSprints.ts`), and after a failed tasks load the next task change reloads the whole list.
+    - New `view/components/LoadErrorCard.vue`; `docs/help/sprints.md` describes it.
+    - Tests: new `smoke/tests/ui.sprints-load-error.smoke.spec.ts` (3 cases, each answers 503 and then retries; all 3 failed on the old build) and two unit tests.
+    - `npm run test:changed` had one failure, `ui.live-update-requests`. It also fails now and then on unchanged main (2 of 6 runs), so it is filed as DEV-1548.
+    - No overlap: main has no commits beyond this branch's base.
+
+    Screenshots, 36 in all, no byte-identical files and no sideways scroll at 390:
+
+    - Sprints, before: [light 1920](attachment:sprints-list-error-before-light-1920.534e2a03b4b528cb4ad9f06275d6bb3d.png) [light 1440](attachment:sprints-list-error-before-light-1440.957e79e623270835f5075018b999b83c.png) [light 390](attachment:sprints-list-error-before-light-390.e9b4d19ca6b7b8d19de774ba90632b21.png) [dark 1920](attachment:sprints-list-error-before-dark-1920.551feb8678badf1fdf06220726e75ddd.png) [dark 1440](attachment:sprints-list-error-before-dark-1440.e4df74f8ff60e31b49a7d65686a84e7d.png) [dark 390](attachment:sprints-list-error-before-dark-390.61e2baa7a1a5f83e8552516830fb3fc2.png)
+    - Sprints, after: [light 1920](attachment:sprints-list-error-after-light-1920.f8b9710ec39fa28499281fe56c26a6f8.png) [light 1440](attachment:sprints-list-error-after-light-1440.d8793c8e7c0c474a78c52cb095bc87e0.png) [light 390](attachment:sprints-list-error-after-light-390.1e5474125a4983b410c3c20427dbafd8.png) [dark 1920](attachment:sprints-list-error-after-dark-1920.ba1cb4951a8919eafa358e00d3d3a954.png) [dark 1440](attachment:sprints-list-error-after-dark-1440.c8aa5f7571de691d6985328a7d9a2f7e.png) [dark 390](attachment:sprints-list-error-after-dark-390.c93b3c93a1d499d8967cbc7870699368.png)
+    - Tasks, before: [light 1920](attachment:sprints-tasks-error-before-light-1920.720f4dea84906f0addbf2e5537d073e0.png) [light 1440](attachment:sprints-tasks-error-before-light-1440.9aeda9186152c802b8bc2778cd31fb7e.png) [light 390](attachment:sprints-tasks-error-before-light-390.6d2411f628db48a22b566f12d4d232e1.png) [dark 1920](attachment:sprints-tasks-error-before-dark-1920.79d835a36de746dc08e697100d02fd51.png) [dark 1440](attachment:sprints-tasks-error-before-dark-1440.d3166cf00bc2981cc40209c0841a3281.png) [dark 390](attachment:sprints-tasks-error-before-dark-390.3768edaab15f38a186d657f716d966bc.png)
+    - Tasks, after: [light 1920](attachment:sprints-tasks-error-after-light-1920.4f88f57e366fcd2410ae1fad464a3749.png) [light 1440](attachment:sprints-tasks-error-after-light-1440.c1c69556770cd876b5d917d6af7cae11.png) [light 390](attachment:sprints-tasks-error-after-light-390.8d2d880470318d53c017f3035bedcd4e.png) [dark 1920](attachment:sprints-tasks-error-after-dark-1920.12d2535b73fa6e0d3732d08effe04918.png) [dark 1440](attachment:sprints-tasks-error-after-dark-1440.374b0c9494671bef24ee62caca406ac4.png) [dark 390](attachment:sprints-tasks-error-after-dark-390.dd7c7329cae35ba4ebb72e04d4599b59.png)
+    - Backlog order, before: [light 1920](attachment:sprints-order-error-before-light-1920.b6247556bea48e499cc6f699d8c47d5a.png) [light 1440](attachment:sprints-order-error-before-light-1440.711f04fad2a336341821c303c0a6d0ff.png) [light 390](attachment:sprints-order-error-before-light-390.cee45b18c1298c9101e3b944fcaaa65e.png) [dark 1920](attachment:sprints-order-error-before-dark-1920.baf8465ee37dbe92a2e9f507082cc9bc.png) [dark 1440](attachment:sprints-order-error-before-dark-1440.575bac062ed908d3c04fec436c614477.png) [dark 390](attachment:sprints-order-error-before-dark-390.1d68598ae31dfad2b74cfe79bfd1c385.png)
+    - Backlog order, after: [light 1920](attachment:sprints-order-error-after-light-1920.f5daee62104d91c2ff44b0fe25c141ba.png) [light 1440](attachment:sprints-order-error-after-light-1440.72c3195898f1828762adeb40ba5d8df7.png) [light 390](attachment:sprints-order-error-after-light-390.0590f8621a2ef05b21aadd0c453d2b44.png) [dark 1920](attachment:sprints-order-error-after-dark-1920.15a05f0e2fec04c4895f5693a2541fae.png) [dark 1440](attachment:sprints-order-error-after-dark-1440.618e272de9560a2563f83d01f935569f.png) [dark 390](attachment:sprints-order-error-after-dark-390.2a5d84d698dd8c4e9f505a9fa19c043e.png)
+  report:
+    commits:
+    - hash: 6afb7b51f71704c6b1403740465257048d9bbbb5
+      what: inline load errors with retry on the Sprints page
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: failed
+      reason: UI unit 473 of 473 and smoke 51 of 52 passed; the one failure, ui.live-update-requests, also fails on unchanged main (DEV-1548)
+    - command: npm run test:agent
+      result: not_run
+      reason: left to the merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite left to the merge
+    - command: Lighthouse agentic check
+      result: not_run
+      reason: not run in this job
+    next: Merge agent lands agent/DEV-1547; rerun ui.live-update-requests if it fails there (DEV-1548)
+  job: job-20261222T080516.337Z-281
+- date: 2026-12-22T08:17:13.702729+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261222T081709.122Z-287
+- date: 2026-12-22T08:19:44.484107+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `view/components/sprints/SprintGroup.vue:16-17` hides the error slot with the rows. I collapsed Backlog, returned 503 for `/api/sprints/backlog/order` and clicked Refresh sprints. The alert existed but neither it nor Retry was visible. Move the slot above the collapse transition.
+    - `view/pages/SprintsList.vue:142` ignores the order error. With successful empty sprint and task lists and that same 503, I saw “No sprints yet” above Retry and “Backlog is clear” below it (`SprintGroup.vue:18`). Guard both empty messages while the order error is present. Keep any loaded rows visible. Test both cases through recovery.
+    - Reviewed `9ce4fbbd0..6afb7b51f`, file history, help, DEV-1217 and DEV-1548. Setup passed. Changed tests passed (473 unit, 52 smoke including the live-update case), plus all 3 new 503 cases.
+    - Inspected 36 attachments and 18 fresh captures, both themes at 1920/1440/390. With sections open, 429 and disconnected requests recovered via each inline Retry at 390, scroll width 390. No new tickets.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.sprints-load-error.smoke.spec.ts
+      result: passed
+    - command: Playwright backlog order failure with collapsed or empty groups
+      result: failed
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Keep the order error visible across collapse and suppress the empty view during order failures. Cover both cases in smoke.
+  job: job-20261222T081715.557Z-288
+- date: 2026-12-22T08:23:46.836853+00:00
+  author: claude
+  text: |-
+    Both review findings are fixed: a failed backlog order stays visible with Retry when Backlog is collapsed, and no empty message appears beside it.
+
+    - **Collapsed Backlog:** the error card now sits above the collapsing part (`view/components/sprints/SprintGroup.vue`).
+    - **Empty messages:** "No sprints yet" (`view/pages/SprintsList.vue`) and "Backlog is clear." (`SprintBacklogSection.vue`) are hidden while the order error shows, and return once Retry works. Loaded rows stay visible. The "0 tasks" count stays, because the tasks did load.
+    - **Tests:** two new cases in `smoke/tests/ui.sprints-load-error.smoke.spec.ts`, both through recovery. Both failed on `6afb7b51f` and pass now.
+    - `ui.live-update-requests` passed this time; DEV-1548 stays open for its occasional failure.
+
+    24 new screenshots, no byte-identical files, no sideways scroll at 390. The 12 earlier backlog order shots came out byte-identical when retaken, so they stay.
+
+    - Collapsed Backlog, before: [light 1920](attachment:sprints-order-collapsed-error-before-light-1920.9873d1654591c67f88e8799529a9f52d.png) [light 1440](attachment:sprints-order-collapsed-error-before-light-1440.95e755e218a3a8ec27f1b952584f4f06.png) [light 390](attachment:sprints-order-collapsed-error-before-light-390.c1525f1f20b97bb1d5ec6b1dc7d018e7.png) [dark 1920](attachment:sprints-order-collapsed-error-before-dark-1920.7d23b6642ca87423194e63e221103483.png) [dark 1440](attachment:sprints-order-collapsed-error-before-dark-1440.8603f8cc810a48961194262a9e9029e4.png) [dark 390](attachment:sprints-order-collapsed-error-before-dark-390.adbfba26ece1c23e31908409c51398f6.png)
+    - Collapsed Backlog, after: [light 1920](attachment:sprints-order-collapsed-error-after-light-1920.66d5b8c1c8cf80ae56680c76f35a8f01.png) [light 1440](attachment:sprints-order-collapsed-error-after-light-1440.d4efdd370cc67f24982483de7faa7e0e.png) [light 390](attachment:sprints-order-collapsed-error-after-light-390.29fc04d40b4b2a68e313da0db2ad419a.png) [dark 1920](attachment:sprints-order-collapsed-error-after-dark-1920.ac367ff4023ef3b375eefe9bc29f143f.png) [dark 1440](attachment:sprints-order-collapsed-error-after-dark-1440.ff7dfa5deb19bdc43686c3296c73d3b7.png) [dark 390](attachment:sprints-order-collapsed-error-after-dark-390.a6c48954856895a74a826b1ff379c516.png)
+    - No sprints or tasks, before: [light 1920](attachment:sprints-order-empty-error-before-light-1920.988b040b51d8e49513a09c06eab0322a.png) [light 1440](attachment:sprints-order-empty-error-before-light-1440.5f32dd4c96c293000a0a578fc65d77a7.png) [light 390](attachment:sprints-order-empty-error-before-light-390.b96efb1bf80eadc8a8d8e941f5cecfe1.png) [dark 1920](attachment:sprints-order-empty-error-before-dark-1920.edb4c5292c96756b6ec0834bf303dc0c.png) [dark 1440](attachment:sprints-order-empty-error-before-dark-1440.13be77e083efa77e5fbe4e3952283370.png) [dark 390](attachment:sprints-order-empty-error-before-dark-390.45d50bb064297d1920bb04047cd696a8.png)
+    - No sprints or tasks, after: [light 1920](attachment:sprints-order-empty-error-after-light-1920.a35ae1b8480a42b32e3abfe543767e81.png) [light 1440](attachment:sprints-order-empty-error-after-light-1440.17c3b4773077e092d671f1e1c9602691.png) [light 390](attachment:sprints-order-empty-error-after-light-390.d2483b6e6017fa7cdaae3d76d148868c.png) [dark 1920](attachment:sprints-order-empty-error-after-dark-1920.e7163b6bcc11d1016759b59090d7a1d7.png) [dark 1440](attachment:sprints-order-empty-error-after-dark-1440.c37a504fdf89c58eaa151425457cd289.png) [dark 390](attachment:sprints-order-empty-error-after-dark-390.03c8db404d8fad8a6aeebc4004c0d064.png)
+  report:
+    commits:
+    - hash: ae5111c6ff2f53649e960fe96a395159e6084883
+      what: inline load errors with retry on the Sprints page, review findings fixed (replaces 6afb7b51f)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 473 UI unit and 54 smoke tests
+    - command: npm run test:agent
+      result: not_run
+      reason: left to the merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite left to the merge
+    next: Review again, then the merge agent lands agent/DEV-1547
+  job: job-20261222T081954.335Z-289
+- date: 2026-12-22T08:24:03.748031+00:00
+  author: automation
+  text: 'Screenshot check passed: 60 shots, 5 views; the review starts (STD-1041)'
+  job: job-20261222T082357.485Z-290
+- date: 2026-12-22T08:26:26.266029+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `9ce4fbbd0..ae5111c6f`, touched-file history, sprint help, DEV-1217 and DEV-1548. Both earlier blockers are fixed. No new findings or tickets.
+    - In `SprintGroup.vue`, Retry stayed visible after collapsing Backlog and refreshing into a 503. With empty lists, both empty messages stayed hidden until Retry succeeded.
+    - Failed each of the three requests separately with 503, 429 and a dropped connection. Other data stayed visible. At 390 px I used each named Retry directly on its card. Scroll width stayed 390.
+    - Inspected 60 attachments and 30 fresh captures in both themes at 1920, 1440 and 390. Lighthouse agentic browsing scored 98. The initial `agent-browser` network-idle wait timed out. Waiting for `#backlog` gave the interactive snapshot.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 473 unit and 54 smoke including ui.live-update-requests
+    - command: Playwright error and recovery checks
+      result: passed
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Merge ae5111c6f through the normal checks
+  job: job-20261222T082405.038Z-291
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0b6cacaa5d2e83deba3a6edb69d96f940ffe5bf2df8a3dfc478bed08e3c8945a
+- attachment: sprints-list-error-after-dark-1440.c8aa5f7571de691d6985328a7d9a2f7e.png
+- attachment: sprints-list-error-after-dark-1920.ba1cb4951a8919eafa358e00d3d3a954.png
+- attachment: sprints-list-error-after-dark-390.c93b3c93a1d499d8967cbc7870699368.png
+- attachment: sprints-list-error-after-light-1440.d8793c8e7c0c474a78c52cb095bc87e0.png
+- attachment: sprints-list-error-after-light-1920.f8b9710ec39fa28499281fe56c26a6f8.png
+- attachment: sprints-list-error-after-light-390.1e5474125a4983b410c3c20427dbafd8.png
+- attachment: sprints-list-error-before-dark-1440.e4df74f8ff60e31b49a7d65686a84e7d.png
+- attachment: sprints-list-error-before-dark-1920.551feb8678badf1fdf06220726e75ddd.png
+- attachment: sprints-list-error-before-dark-390.61e2baa7a1a5f83e8552516830fb3fc2.png
+- attachment: sprints-list-error-before-light-1440.957e79e623270835f5075018b999b83c.png
+- attachment: sprints-list-error-before-light-1920.534e2a03b4b528cb4ad9f06275d6bb3d.png
+- attachment: sprints-list-error-before-light-390.e9b4d19ca6b7b8d19de774ba90632b21.png
+- attachment: sprints-order-error-after-dark-1440.618e272de9560a2563f83d01f935569f.png
+- attachment: sprints-order-error-after-dark-1920.15a05f0e2fec04c4895f5693a2541fae.png
+- attachment: sprints-order-error-after-dark-390.2a5d84d698dd8c4e9f505a9fa19c043e.png
+- attachment: sprints-order-error-after-light-1440.72c3195898f1828762adeb40ba5d8df7.png
+- attachment: sprints-order-error-after-light-1920.f5daee62104d91c2ff44b0fe25c141ba.png
+- attachment: sprints-order-error-after-light-390.0590f8621a2ef05b21aadd0c453d2b44.png
+- attachment: sprints-order-error-before-dark-1440.575bac062ed908d3c04fec436c614477.png
+- attachment: sprints-order-error-before-dark-1920.baf8465ee37dbe92a2e9f507082cc9bc.png
+- attachment: sprints-order-error-before-dark-390.1d68598ae31dfad2b74cfe79bfd1c385.png
+- attachment: sprints-order-error-before-light-1440.711f04fad2a336341821c303c0a6d0ff.png
+- attachment: sprints-order-error-before-light-1920.b6247556bea48e499cc6f699d8c47d5a.png
+- attachment: sprints-order-error-before-light-390.cee45b18c1298c9101e3b944fcaaa65e.png
+- attachment: sprints-tasks-error-after-dark-1440.374b0c9494671bef24ee62caca406ac4.png
+- attachment: sprints-tasks-error-after-dark-1920.12d2535b73fa6e0d3732d08effe04918.png
+- attachment: sprints-tasks-error-after-dark-390.dd7c7329cae35ba4ebb72e04d4599b59.png
+- attachment: sprints-tasks-error-after-light-1440.c1c69556770cd876b5d917d6af7cae11.png
+- attachment: sprints-tasks-error-after-light-1920.4f88f57e366fcd2410ae1fad464a3749.png
+- attachment: sprints-tasks-error-after-light-390.8d2d880470318d53c017f3035bedcd4e.png
+- attachment: sprints-tasks-error-before-dark-1440.d3166cf00bc2981cc40209c0841a3281.png
+- attachment: sprints-tasks-error-before-dark-1920.79d835a36de746dc08e697100d02fd51.png
+- attachment: sprints-tasks-error-before-dark-390.3768edaab15f38a186d657f716d966bc.png
+- attachment: sprints-tasks-error-before-light-1440.9aeda9186152c802b8bc2778cd31fb7e.png
+- attachment: sprints-tasks-error-before-light-1920.720f4dea84906f0addbf2e5537d073e0.png
+- attachment: sprints-tasks-error-before-light-390.6d2411f628db48a22b566f12d4d232e1.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af13308d801aacb225876d6b6f171b09fa7f9214b7292de403da2adeadc5692eb
+- attachment: sprints-order-collapsed-error-after-dark-1440.ff7dfa5deb19bdc43686c3296c73d3b7.png
+- attachment: sprints-order-collapsed-error-after-dark-1920.ac367ff4023ef3b375eefe9bc29f143f.png
+- attachment: sprints-order-collapsed-error-after-dark-390.a6c48954856895a74a826b1ff379c516.png
+- attachment: sprints-order-collapsed-error-after-light-1440.d4efdd370cc67f24982483de7faa7e0e.png
+- attachment: sprints-order-collapsed-error-after-light-1920.66d5b8c1c8cf80ae56680c76f35a8f01.png
+- attachment: sprints-order-collapsed-error-after-light-390.29fc04d40b4b2a68e313da0db2ad419a.png
+- attachment: sprints-order-collapsed-error-before-dark-1440.8603f8cc810a48961194262a9e9029e4.png
+- attachment: sprints-order-collapsed-error-before-dark-1920.7d23b6642ca87423194e63e221103483.png
+- attachment: sprints-order-collapsed-error-before-dark-390.adbfba26ece1c23e31908409c51398f6.png
+- attachment: sprints-order-collapsed-error-before-light-1440.95e755e218a3a8ec27f1b952584f4f06.png
+- attachment: sprints-order-collapsed-error-before-light-1920.9873d1654591c67f88e8799529a9f52d.png
+- attachment: sprints-order-collapsed-error-before-light-390.c1525f1f20b97bb1d5ec6b1dc7d018e7.png
+- attachment: sprints-order-empty-error-after-dark-1440.c37a504fdf89c58eaa151425457cd289.png
+- attachment: sprints-order-empty-error-after-dark-1920.e7163b6bcc11d1016759b59090d7a1d7.png
+- attachment: sprints-order-empty-error-after-dark-390.03c8db404d8fad8a6aeebc4004c0d064.png
+- attachment: sprints-order-empty-error-after-light-1440.17c3b4773077e092d671f1e1c9602691.png
+- attachment: sprints-order-empty-error-after-light-1920.a35ae1b8480a42b32e3abfe543767e81.png
+- attachment: sprints-order-empty-error-after-light-390.d2483b6e6017fa7cdaae3d76d148868c.png
+- attachment: sprints-order-empty-error-before-dark-1440.13be77e083efa77e5fbe4e3952283370.png
+- attachment: sprints-order-empty-error-before-dark-1920.edb4c5292c96756b6ec0834bf303dc0c.png
+- attachment: sprints-order-empty-error-before-dark-390.45d50bb064297d1920bb04047cd696a8.png
+- attachment: sprints-order-empty-error-before-light-1440.5f32dd4c96c293000a0a578fc65d77a7.png
+- attachment: sprints-order-empty-error-before-light-1920.988b040b51d8e49513a09c06eab0322a.png
+- attachment: sprints-order-empty-error-before-light-390.b96efb1bf80eadc8a8d8e941f5cecfe1.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9531c7b5cf2f1275511e24df66471d685e2e82988e12fe9609f5178f420bf59c
 description: |-
   Found while splitting the Sprints page (DEV-1217, left as it was because it changes what the user sees).
 
@@ -39,7 +236,7 @@ tags:
 - health
 - ui
 - spare
-- waits
+- review-returned
 custom_fields:
   finding: ui-errors:sprints-load
 history:
@@ -87,4 +284,397 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-22T08:05:16.106090+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, ui, spare, waits
+    new: health, ui, spare
+- at: 2026-12-22T08:15:01.575440+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1548"]}'
+- at: 2026-12-22T08:16:39.199347+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-list-error-after-dark-1440.c8aa5f7571de691d6985328a7d9a2f7e.png
+- at: 2026-12-22T08:16:39.327686+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-list-error-after-dark-1920.ba1cb4951a8919eafa358e00d3d3a954.png
+- at: 2026-12-22T08:16:39.456131+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-list-error-after-dark-390.c93b3c93a1d499d8967cbc7870699368.png
+- at: 2026-12-22T08:16:39.591427+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-list-error-after-light-1440.d8793c8e7c0c474a78c52cb095bc87e0.png
+- at: 2026-12-22T08:16:39.719246+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-list-error-after-light-1920.f8b9710ec39fa28499281fe56c26a6f8.png
+- at: 2026-12-22T08:16:39.846548+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-list-error-after-light-390.1e5474125a4983b410c3c20427dbafd8.png
+- at: 2026-12-22T08:16:39.977113+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-list-error-before-dark-1440.e4df74f8ff60e31b49a7d65686a84e7d.png
+- at: 2026-12-22T08:16:40.104623+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-list-error-before-dark-1920.551feb8678badf1fdf06220726e75ddd.png
+- at: 2026-12-22T08:16:40.237409+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-list-error-before-dark-390.61e2baa7a1a5f83e8552516830fb3fc2.png
+- at: 2026-12-22T08:16:40.364221+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-list-error-before-light-1440.957e79e623270835f5075018b999b83c.png
+- at: 2026-12-22T08:16:40.491888+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-list-error-before-light-1920.534e2a03b4b528cb4ad9f06275d6bb3d.png
+- at: 2026-12-22T08:16:40.619608+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-list-error-before-light-390.e9b4d19ca6b7b8d19de774ba90632b21.png
+- at: 2026-12-22T08:16:40.752768+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-error-after-dark-1440.618e272de9560a2563f83d01f935569f.png
+- at: 2026-12-22T08:16:40.883829+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-error-after-dark-1920.15a05f0e2fec04c4895f5693a2541fae.png
+- at: 2026-12-22T08:16:41.015258+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-error-after-dark-390.2a5d84d698dd8c4e9f505a9fa19c043e.png
+- at: 2026-12-22T08:16:41.147717+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-error-after-light-1440.72c3195898f1828762adeb40ba5d8df7.png
+- at: 2026-12-22T08:16:41.290118+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-error-after-light-1920.f5daee62104d91c2ff44b0fe25c141ba.png
+- at: 2026-12-22T08:16:41.432972+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-error-after-light-390.0590f8621a2ef05b21aadd0c453d2b44.png
+- at: 2026-12-22T08:16:41.601483+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-error-before-dark-1440.575bac062ed908d3c04fec436c614477.png
+- at: 2026-12-22T08:16:41.745290+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-error-before-dark-1920.baf8465ee37dbe92a2e9f507082cc9bc.png
+- at: 2026-12-22T08:16:41.892164+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-error-before-dark-390.1d68598ae31dfad2b74cfe79bfd1c385.png
+- at: 2026-12-22T08:16:42.029766+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-error-before-light-1440.711f04fad2a336341821c303c0a6d0ff.png
+- at: 2026-12-22T08:16:42.162107+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-error-before-light-1920.b6247556bea48e499cc6f699d8c47d5a.png
+- at: 2026-12-22T08:16:42.299854+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-error-before-light-390.cee45b18c1298c9101e3b944fcaaa65e.png
+- at: 2026-12-22T08:16:42.431463+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-tasks-error-after-dark-1440.374b0c9494671bef24ee62caca406ac4.png
+- at: 2026-12-22T08:16:42.559678+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-tasks-error-after-dark-1920.12d2535b73fa6e0d3732d08effe04918.png
+- at: 2026-12-22T08:16:42.685973+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-tasks-error-after-dark-390.dd7c7329cae35ba4ebb72e04d4599b59.png
+- at: 2026-12-22T08:16:42.815273+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-tasks-error-after-light-1440.c1c69556770cd876b5d917d6af7cae11.png
+- at: 2026-12-22T08:16:42.943312+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-tasks-error-after-light-1920.4f88f57e366fcd2410ae1fad464a3749.png
+- at: 2026-12-22T08:16:43.077163+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-tasks-error-after-light-390.8d2d880470318d53c017f3035bedcd4e.png
+- at: 2026-12-22T08:16:43.215772+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-tasks-error-before-dark-1440.d3166cf00bc2981cc40209c0841a3281.png
+- at: 2026-12-22T08:16:43.347012+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-tasks-error-before-dark-1920.79d835a36de746dc08e697100d02fd51.png
+- at: 2026-12-22T08:16:43.489074+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-tasks-error-before-dark-390.3768edaab15f38a186d657f716d966bc.png
+- at: 2026-12-22T08:16:43.627966+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-tasks-error-before-light-1440.9aeda9186152c802b8bc2778cd31fb7e.png
+- at: 2026-12-22T08:16:43.769451+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-tasks-error-before-light-1920.720f4dea84906f0addbf2e5537d073e0.png
+- at: 2026-12-22T08:16:43.901642+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-tasks-error-before-light-390.6d2411f628db48a22b566f12d4d232e1.png
+- at: 2026-12-22T08:17:08.688895+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-22T08:17:15.097715+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-22T08:17:25.227371+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af13308d801aacb225876d6b6f171b09fa7f9214b7292de403da2adeadc5692eb
+- at: 2026-12-22T08:19:45.031155+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, review-blocked
+- at: 2026-12-22T08:19:54.112554+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, ui, spare, review-blocked
+    new: health, ui, spare, review-returned
+- at: 2026-12-22T08:20:00.908976+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-22T08:23:43.314873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-collapsed-error-after-dark-1440.ff7dfa5deb19bdc43686c3296c73d3b7.png
+- at: 2026-12-22T08:23:43.443756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-collapsed-error-after-dark-1920.ac367ff4023ef3b375eefe9bc29f143f.png
+- at: 2026-12-22T08:23:43.576397+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-collapsed-error-after-dark-390.a6c48954856895a74a826b1ff379c516.png
+- at: 2026-12-22T08:23:43.700943+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-collapsed-error-after-light-1440.d4efdd370cc67f24982483de7faa7e0e.png
+- at: 2026-12-22T08:23:43.820975+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-collapsed-error-after-light-1920.66d5b8c1c8cf80ae56680c76f35a8f01.png
+- at: 2026-12-22T08:23:43.941515+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-collapsed-error-after-light-390.29fc04d40b4b2a68e313da0db2ad419a.png
+- at: 2026-12-22T08:23:44.066048+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-collapsed-error-before-dark-1440.8603f8cc810a48961194262a9e9029e4.png
+- at: 2026-12-22T08:23:44.188148+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-collapsed-error-before-dark-1920.7d23b6642ca87423194e63e221103483.png
+- at: 2026-12-22T08:23:44.310807+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-collapsed-error-before-dark-390.adbfba26ece1c23e31908409c51398f6.png
+- at: 2026-12-22T08:23:44.431107+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-collapsed-error-before-light-1440.95e755e218a3a8ec27f1b952584f4f06.png
+- at: 2026-12-22T08:23:44.554899+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-collapsed-error-before-light-1920.9873d1654591c67f88e8799529a9f52d.png
+- at: 2026-12-22T08:23:44.696344+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-collapsed-error-before-light-390.c1525f1f20b97bb1d5ec6b1dc7d018e7.png
+- at: 2026-12-22T08:23:44.846437+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-empty-error-after-dark-1440.c37a504fdf89c58eaa151425457cd289.png
+- at: 2026-12-22T08:23:44.975387+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-empty-error-after-dark-1920.e7163b6bcc11d1016759b59090d7a1d7.png
+- at: 2026-12-22T08:23:45.101707+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-empty-error-after-dark-390.03c8db404d8fad8a6aeebc4004c0d064.png
+- at: 2026-12-22T08:23:45.224040+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-empty-error-after-light-1440.17c3b4773077e092d671f1e1c9602691.png
+- at: 2026-12-22T08:23:45.351481+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-empty-error-after-light-1920.a35ae1b8480a42b32e3abfe543767e81.png
+- at: 2026-12-22T08:23:45.475919+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-empty-error-after-light-390.d2483b6e6017fa7cdaae3d76d148868c.png
+- at: 2026-12-22T08:23:45.606434+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-empty-error-before-dark-1440.13be77e083efa77e5fbe4e3952283370.png
+- at: 2026-12-22T08:23:45.732490+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-empty-error-before-dark-1920.edb4c5292c96756b6ec0834bf303dc0c.png
+- at: 2026-12-22T08:23:45.860004+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-empty-error-before-dark-390.45d50bb064297d1920bb04047cd696a8.png
+- at: 2026-12-22T08:23:46.001442+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-empty-error-before-light-1440.5f32dd4c96c293000a0a578fc65d77a7.png
+- at: 2026-12-22T08:23:46.142829+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-empty-error-before-light-1920.988b040b51d8e49513a09c06eab0322a.png
+- at: 2026-12-22T08:23:46.288961+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-order-empty-error-before-light-390.b96efb1bf80eadc8a8d8e941f5cecfe1.png
+- at: 2026-12-22T08:23:56.781549+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-22T08:24:04.789807+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-22T08:24:12.079468+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9531c7b5cf2f1275511e24df66471d685e2e82988e12fe9609f5178f420bf59c
+- at: 2026-12-22T08:26:34.794235+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare, review-returned
+    new: health, ui, spare, review-returned, review-passed
+- at: 2026-12-22T08:26:35.156840+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, ui, spare, review-returned, review-passed
+    new: health, ui, spare, review-returned
 fix_provider: claude

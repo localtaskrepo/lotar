@@ -118,11 +118,30 @@
       window. Choose "All time" to include every sprint.
     </p>
 
+    <LoadErrorCard
+      v-if="sprintsError"
+      what="the sprints"
+      :message="sprintsError"
+      :loading="sprintsLoading"
+      data-testid="sprints-load-error"
+      @retry="handleManualRefresh"
+    />
+    <LoadErrorCard
+      v-if="tasksError"
+      what="the tasks"
+      :message="tasksError"
+      :loading="tasksLoading"
+      data-testid="sprint-tasks-load-error"
+      @retry="refreshTasks"
+    />
+
     <UiLoader v-if="!initialized" size="md" />
 
     <template v-else>
       <UiEmptyState
-        v-if="!visibleSprints.length && !sortedBacklogTasks.length"
+        v-if="
+          !sprintsError && !tasksError && !backlogOrderError && !visibleSprints.length && !sortedBacklogTasks.length
+        "
         title="No sprints yet"
         description="Create a sprint to start planning work."
         primary-label="Create sprint"
@@ -164,6 +183,7 @@ import type { TaskOrderChangedEvent } from '../api/types'
 import ColumnsMenu from '../components/ColumnsMenu.vue'
 import FilterBar from '../components/FilterBar.vue'
 import IconGlyph from '../components/IconGlyph.vue'
+import LoadErrorCard from '../components/LoadErrorCard.vue'
 import PageHeader from '../components/PageHeader.vue'
 import SprintViewSettings from '../components/SprintViewSettings.vue'
 import UiButton from '../components/UiButton.vue'
@@ -174,7 +194,6 @@ import SprintBacklogSection from '../components/sprints/SprintBacklogSection.vue
 import SprintDeleteDialog from '../components/sprints/SprintDeleteDialog.vue'
 import SprintFormDialog from '../components/sprints/SprintFormDialog.vue'
 import SprintSection from '../components/sprints/SprintSection.vue'
-import { showToast } from '../components/toast'
 import type { SprintBoard } from '../composables/sprints/sprintBoard'
 import { useMultiSprintHints } from '../composables/sprints/useMultiSprintHints'
 import { automaticOrderHint, useReorderHint } from '../composables/sprints/useReorderHint'
@@ -195,7 +214,6 @@ import { useReleaseFilterOptions, useReleases } from '../composables/useReleases
 import { useSprintFilterOptions, useSprints } from '../composables/useSprints'
 import { useSse } from '../composables/useSse'
 import { featureSprintMeta } from '../features/registry'
-import { errorMessage } from '../utils/errors'
 import { onJson } from '../utils/sseJson'
 import { eventTaskId } from '../utils/taskEventBatch'
 
@@ -204,6 +222,7 @@ const route = useRoute()
 const {
   sprints,
   loading: sprintsLoading,
+  error: sprintsError,
   refresh: refreshSprints,
   missingSprints,
   hasMissing: hasMissingSprints,
@@ -250,8 +269,16 @@ const {
 } = sprintWindow
 
 const taskState = useSprintTasks(filter, project, sprints)
-const { tasks, tasksLoading, initialized, taskChanged, refreshTasks, scheduleTasksRefresh, supersedeTaskLoads } =
-  taskState
+const {
+  tasks,
+  tasksLoading,
+  tasksError,
+  initialized,
+  taskChanged,
+  refreshTasks,
+  scheduleTasksRefresh,
+  supersedeTaskLoads,
+} = taskState
 const filterOptions = useFilterOptions(
   () => tasks.value,
   () => project.value,
@@ -266,7 +293,7 @@ const filterOptions = useFilterOptions(
 const hint = useReorderHint()
 const { reorderHint } = hint
 const lists = useSprintTaskLists({ tasks, visibleSprints, versionFields, hideReorderHint: hint.hideReorderHint })
-const { sortedBacklogTasks, backlogOrderLoading, refreshBacklogOrder, resetAllPagingOffsets } = lists
+const { sortedBacklogTasks, backlogOrderLoading, backlogOrderError, refreshBacklogOrder, resetAllPagingOffsets } = lists
 const sections = useSprintSections(visibleSprints)
 const columns = useSprintColumns(lists.sortContainer)
 const { columnMenuOpen, columnOptions, isColumnVisible, toggleColumn, resetColumns } = columns
@@ -399,8 +426,8 @@ function clearFilters() {
 async function refreshAll(force: boolean | 'recent' = false) {
   try {
     await refreshSprints(force)
-  } catch (error: unknown) {
-    showToast(errorMessage(error) || 'Failed to load sprints')
+  } catch {
+    // The page shows useSprints' error with a retry; the tasks load all the same.
   }
   await Promise.all([refreshTasks(), refreshBacklogOrder(), ...featureSprintMeta.value.map((meta) => meta.refresh())])
 }

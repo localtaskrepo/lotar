@@ -1,7 +1,6 @@
 import { onUnmounted, ref, type Ref } from 'vue'
 import { api } from '../../api/client'
 import type { SprintListItem, TaskDTO, TaskListResponse } from '../../api/types'
-import { showToast } from '../../components/toast'
 import { errorMessage } from '../../utils/errors'
 import { normalizeTaskRecord } from '../../utils/sprintPlanning'
 import { RECENT_PAGE_SIZE, loadSprintPageTasks } from '../../utils/sprintTaskLoading'
@@ -21,6 +20,8 @@ export function useSprintTasks(
 ) {
     const tasks = ref<TaskDTO[]>([])
     const tasksLoading = ref(false)
+    /** Why the last load failed; stays until one succeeds, so that a retry doesn't show the empty view meanwhile. */
+    const tasksError = ref<string | null>(null)
     const initialized = ref(false)
 
     // DEV-21: shared per-project completion policy for row overdue styling and
@@ -136,10 +137,13 @@ export function useSprintTasks(
             // and row styling agree with the server buckets for this exact result.
             await ensureCompletionPolicies(normalized)
             const filtered = inDueBucket(normalized, due)
-            if (generation === taskGeneration) tasks.value = filtered
+            if (generation === taskGeneration) {
+                tasks.value = filtered
+                tasksError.value = null
+            }
         } catch (error: unknown) {
             if (generation === taskGeneration) {
-                showToast(errorMessage(error) || 'Failed to load sprint tasks')
+                tasksError.value = errorMessage(error) || 'Failed to load sprint tasks'
                 tasks.value = []
                 unloadedDoneCount.value = 0
             }
@@ -156,6 +160,11 @@ export function useSprintTasks(
         // A full load that runs may have read these tasks before they changed: ask after it.
         if (tasksLoading.value) {
             for (const id of ids) taskEvents.add(id)
+            return
+        }
+        // After a failed load there are no rows to patch: load them all.
+        if (tasksError.value) {
+            await refreshTasks()
             return
         }
         const generation = taskGeneration
@@ -205,6 +214,7 @@ export function useSprintTasks(
     return {
         tasks,
         tasksLoading,
+        tasksError,
         initialized,
         unloadedDoneCount,
         isRowOverdue,

@@ -11,6 +11,8 @@ const missingSprints = ref<number[]>([])
 let initialized = false
 let pending: Promise<void> | null = null
 let loadedAt = 0
+/** The newest load's number: an older one that ends after it changes nothing. */
+let generation = 0
 
 /**
  * How old a list a page that just opened takes as it is (DEV-1359): the app shell and the page each ask for the
@@ -28,11 +30,16 @@ async function load(force: boolean | 'recent' = false): Promise<void> {
     if (pending && !force) {
         return pending
     }
+    const own = ++generation
     pending = (async () => {
         loading.value = true
-        error.value = null
         try {
             const response = await api.sprintList()
+            // A newer load's list counts, also for who waits for this one.
+            if (own !== generation) {
+                if (pending) await pending
+                return
+            }
             const normalized = Array.isArray(response.sprints)
                 ? response.sprints.map((item) => ({
                       ...item,
@@ -43,15 +50,19 @@ async function load(force: boolean | 'recent' = false): Promise<void> {
             missingSprints.value = Array.isArray(response.missing_sprints) ? response.missing_sprints : []
             integrity.value = response.integrity ?? null
             loadedAt = Date.now()
+            // Not earlier: a retry keeps showing the error until the sprints are there.
+            error.value = null
         } catch (err: unknown) {
-            error.value = errorMessage(err) || 'Failed to load sprints'
+            if (own === generation) error.value = errorMessage(err) || 'Failed to load sprints'
             if (force) {
                 throw err
             }
         } finally {
-            loading.value = false
-            pending = null
-            initialized = true
+            if (own === generation) {
+                loading.value = false
+                pending = null
+                initialized = true
+            }
         }
     })()
     return pending

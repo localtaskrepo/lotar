@@ -1,7 +1,6 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch, type Ref } from 'vue'
 import { api } from '../../api/client'
 import type { SprintListItem, TaskDTO } from '../../api/types'
-import { showToast } from '../../components/toast'
 import { errorMessage } from '../../utils/errors'
 import { onPreferencesChanged, readTasksPageSizePreference } from '../../utils/preferences'
 import { clampPageOffset, pageOffset, pageSlice } from '../../utils/sprintPlanning'
@@ -46,6 +45,8 @@ export function useSprintTaskLists(options: {
     const manualSprints = ref<number[]>(storedSprintOrder())
     const backlogOrder = ref<string[]>([])
     const backlogOrderLoading = ref(false)
+    /** Why the last load of the backlog order failed; stays until one succeeds. */
+    const backlogOrderError = ref<string | null>(null)
     const orderGenerations = new Map<number | null, number>()
     let disposed = false
     function advanceOrderGeneration(sprint: number | null) {
@@ -224,18 +225,20 @@ export function useSprintTaskLists(options: {
         backlogOrderLoading.value = true
         try {
             const response = await api.getBacklogOrder()
-            if (!disposed && generation === orderGenerations.get(null)) backlogOrder.value = response.tasks
+            if (!disposed && generation === orderGenerations.get(null)) applyTaskOrder(null, response.tasks)
         } catch (error: unknown) {
             if (!disposed && generation === orderGenerations.get(null))
-                showToast(errorMessage(error) || 'Failed to load backlog order')
+                backlogOrderError.value = errorMessage(error) || 'Failed to load backlog order'
         } finally {
             if (!disposed && generation === orderGenerations.get(null)) backlogOrderLoading.value = false
         }
     }
 
     function applyTaskOrder(sprint: number | null, ids: string[]) {
-        if (sprint === null) backlogOrder.value = ids
-        else {
+        if (sprint === null) {
+            backlogOrder.value = ids
+            backlogOrderError.value = null
+        } else {
             const positions = new Map(ids.map((id, index) => [id, index]))
             tasks.value = tasks.value.map((task) => {
                 const position = positions.get(task.id)
@@ -307,6 +310,7 @@ export function useSprintTaskLists(options: {
         isContainerManual,
         toggleSprintManual,
         backlogOrderLoading,
+        backlogOrderError,
         refreshBacklogOrder,
         supersedeOrderLoads,
         isLatestOrder,

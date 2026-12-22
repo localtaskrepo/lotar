@@ -28,7 +28,7 @@
           :overdue-limit="overdueLimitLookup.get(sprint.id)"
         />
       </div>
-      <span class="group-count">{{ total }} task{{ total === 1 ? '' : 's' }}</span>
+      <span v-if="!tasksError" class="group-count">{{ total }} task{{ total === 1 ? '' : 's' }}</span>
       <div class="group-actions">
         <UiButton
           class="small"
@@ -142,6 +142,7 @@ const {
 } = props.board.lists
 const { overdueLimitLookup, startDelayLookup } = props.board.sprintWindow
 const { taskPanelOpen, sprintAddDisabled, sprintAddTitle, openCreateForSprint } = props.board.taskPanel
+const { tasksError } = props.board.taskState
 
 const total = computed(() => getTasksForSprint(props.sprint.id).length)
 

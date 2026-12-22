@@ -1,0 +1,427 @@
+title: 'Smoke ui.live-update-requests fails alone on macOS: a late release event reloads every page''s release list'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-22T08:15:00.918525+00:00
+modified: 2026-12-22T08:36:06.996754+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1547
+comments:
+- date: 2026-12-22T08:27:24.548181+00:00
+  author: claude
+  text: |-
+    Fixed: the spec passes 10 of 10 runs alone. It had two causes, not one.
+
+    **1. Late release event (the ticket's guess)**
+    - Measured in 8 runs: `release_changed` came 1.8 to 4.7 s after the test created the release. The pages count as quiet after 2 s, so a late one makes them reload their release list. None of these 8 runs failed this way; the delay is measured, the link to the failure follows from `useReleases.ts`.
+    - `fseventsd` is at about 100% CPU, which likely causes the delay (`STD-1270`: restart the Mac).
+    - Fix: the test creates the release with the CLI before the server starts, as it does the sprint. No event is sent for it.
+
+    **2. A real weakness in the app**
+    - 1 of the 8 runs failed because the Tasks page reloaded its list. Tickets were written faster than their events arrived; the page asked again once, then reloaded.
+    - Fix: it asks again while new tickets keep coming, and reloads after 5 misses in a row or when nothing new came. The Releases page had the same rule and got the same fix (`createGapRetry` in `view/utils/taskEventBatch.ts`).
+    - Trade-off: in a steady stream of changes, a row's position can be stale for about 5 s instead of 2 s.
+    - New unit tests for both pages failed before the fix.
+
+    **Overlap:** nothing new on `main`; merges cleanly with `agent/DEV-1547`.
+
+    **Releases page:** looks the same; each before and after pair is byte-identical. The Tasks page change is in `useTaskStore.ts` only, no shots taken.
+    - Before, light: [1920](attachment:releases-before-light-1920.76a12519ab67551026ad76d18df14b1e.png), [1440](attachment:releases-before-light-1440.12d35ada50ec590713044a6567191302.png), [390](attachment:releases-before-light-390.490b69053a4dbda20431921435cac01a.png)
+    - Before, dark: [1920](attachment:releases-before-dark-1920.d7c2f6231b62be06ba0f8ab66cfca589.png), [1440](attachment:releases-before-dark-1440.dff6dec095c5711297d0ccd762872143.png), [390](attachment:releases-before-dark-390.b5758b420f4767b0828709ab881fd0f6.png)
+    - After, light: [1920](attachment:releases-after-light-1920.76a12519ab67551026ad76d18df14b1e.png), [1440](attachment:releases-after-light-1440.12d35ada50ec590713044a6567191302.png), [390](attachment:releases-after-light-390.490b69053a4dbda20431921435cac01a.png)
+    - After, dark: [1920](attachment:releases-after-dark-1920.d7c2f6231b62be06ba0f8ab66cfca589.png), [1440](attachment:releases-after-dark-1440.dff6dec095c5711297d0ccd762872143.png), [390](attachment:releases-after-dark-390.b5758b420f4767b0828709ab881fd0f6.png)
+  report:
+    commits:
+    - hash: 41732642a
+      what: release created before the server starts; Tasks and Releases pages keep placing changed rows during a burst instead of reloading
+    checks:
+    - command: npm run test:smoke:quick -- smoke/tests/ui.live-update-requests.smoke.spec.ts (10 runs alone)
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui:agent -- useTaskStore, ReleasesList, taskEventBatch specs
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T081620.061Z-286
+- date: 2026-12-22T08:27:38.799450+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261222T082735.674Z-293
+- date: 2026-12-22T08:30:37.805718+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - Missing Tasks screenshots. `view/composables/useTaskStore.ts:937` changes how long Tasks keeps rows in their old positions during a burst. `view/pages/TasksList.vue:575` uses that window. Comment #1 confirms no Tasks shots. Attach and link before and after in light and dark at 1920, 1440 and 390 px. No code defect found.
+    - Reviewed `9ce4fbbd0..41732642a`, file history and DEV-1547. Creating a release after quiet reproduced `/api/releases/list` on all five pages after 2.53 s. Setup now precedes the watcher. All 10 isolated spec runs passed.
+    - Inspected all six matching Releases pairs and captured both pages locally in both themes at all three widths. No visible regression. At 390 px both measured 390 px wide, with search and filters directly available. Local captures do not supply the missing ticket evidence.
+    - The smoke setup changed with request assertions intact. Comment #1 lacks the Predicts / Must not change / Check on lines. No follow-ups filed.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- useTaskStore ReleasesList taskEventBatch
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.live-update-requests.smoke.spec.ts x10
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Attach and link the Tasks before and after screenshots, then re-review.
+  job: job-20261222T082740.484Z-294
+- date: 2026-12-22T08:32:47.329291+00:00
+  author: claude
+  text: |-
+    **The missing Tasks page screenshots are attached; the page looks the same before and after the fix. No code changed.**
+
+    - **Blocking finding, screenshots:** taken after six quick ticket updates in an example workspace, once the list had settled.
+      - Before, light: [1920](attachment:tasks-before-light-1920.fcc6e78a1a4e34196d6cfd795f6de173.png), [1440](attachment:tasks-before-light-1440.fc43e965e4fde2a844b45196226141e2.png), [390](attachment:tasks-before-light-390.035e850f8367e4fd36e30e8da93ad70f.png)
+      - After, light: [1920](attachment:tasks-after-light-1920.d335ff0ecef6d6eddd3557f93b46a2ec.png), [1440](attachment:tasks-after-light-1440.1e0dc937af6413017d91888ae0874eb4.png), [390](attachment:tasks-after-light-390.b674f0428f75505d7eef3899b9192046.png)
+      - Before, dark: [1920](attachment:tasks-before-dark-1920.1cf9e84e8534d87a967a01975269667e.png), [1440](attachment:tasks-before-dark-1440.8f5709544eb76c4769a81b7d8a50f3c5.png), [390](attachment:tasks-before-dark-390.91f5c65679d2ca2a310e64d6da9d3bfd.png)
+      - After, dark: [1920](attachment:tasks-after-dark-1920.f8b9b4c3b8dbc4b33d455be1825ac635.png), [1440](attachment:tasks-after-dark-1440.73674cd0c59cb06288cba534746cfd9e.png), [390](attachment:tasks-after-dark-390.b65370694c2de5fddf825b5aeb314144.png)
+    - **What differs:** only the age shown on the six unchanged tickets (7 against 19 seconds), because the two example workspaces were created at different times. Row order is the same, and nothing overflows the page at 390 px.
+    - **What the pictures can't show:** the fix removes extra list requests during a burst. The unit tests and the smoke spec cover that.
+    - **Side remark, "Predicts / Must not change / Check on":** not needed here. Those lines are for changed instructions, skills, rules, automation rules or health checks (STD-390), and this change touches none.
+  report:
+    commits:
+    - hash: 41732642a
+      what: unchanged since the review
+    checks:
+    - command: Tasks screenshots, 12 compared before and after
+      result: passed
+    - command: spec alone, 10 runs on 41732642a (round 1)
+      result: passed
+    - command: npm run lint:agent (round 1)
+      result: passed
+    - command: npm run test:changed (round 1)
+      result: passed
+    - command: npm run test:agent and full smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T083049.675Z-295
+- date: 2026-12-22T08:32:59.622642+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261222T083256.262Z-296
+- date: 2026-12-22T08:35:57.403060+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Previous blocker resolved. Inspected all 24 linked shots including the six identical Releases pairs. Captured Tasks and Releases after six updates in light and dark at 1920, 1440 and 390 px. No visual regression. Both measured 390 px on mobile, with search, Tasks filter toggle and release status directly available.
+    - Reviewed `9ce4fbbd0..41732642a`, file history, DEV-1547 and the prior reproduction in #3. Release setup now precedes the watcher. The smoke request assertions are intact. `view/utils/taskEventBatch.ts` bounds retries at five misses and stops earlier when the ID count stops growing.
+    - All 10 isolated runs passed. One agent-browser network idle wait timed out on Tasks. Waiting for the updated row succeeded, as did Playwright and both Lighthouse audits.
+    - The fix comment omits Predicts / Must not change / Check on. Only fixture setup changed in the smoke check. No follow-ups.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- useTaskStore ReleasesList taskEventBatch
+      result: passed
+      reason: 127 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 557 UI and 8 smoke
+    - command: npm run test:smoke:quick -- smoke/tests/ui.live-update-requests.smoke.spec.ts x10
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Merge 41732642a through the normal gates.
+  job: job-20261222T083300.879Z-297
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cfbbf9df193490ce9adc2aa21f702fc955422c41e29018e6aea06099f8f49a7
+- attachment: releases-after-dark-1440.dff6dec095c5711297d0ccd762872143.png
+- attachment: releases-after-dark-1920.d7c2f6231b62be06ba0f8ab66cfca589.png
+- attachment: releases-after-dark-390.b5758b420f4767b0828709ab881fd0f6.png
+- attachment: releases-after-light-1440.12d35ada50ec590713044a6567191302.png
+- attachment: releases-after-light-1920.76a12519ab67551026ad76d18df14b1e.png
+- attachment: releases-after-light-390.490b69053a4dbda20431921435cac01a.png
+- attachment: releases-before-dark-1440.dff6dec095c5711297d0ccd762872143.png
+- attachment: releases-before-dark-1920.d7c2f6231b62be06ba0f8ab66cfca589.png
+- attachment: releases-before-dark-390.b5758b420f4767b0828709ab881fd0f6.png
+- attachment: releases-before-light-1440.12d35ada50ec590713044a6567191302.png
+- attachment: releases-before-light-1920.76a12519ab67551026ad76d18df14b1e.png
+- attachment: releases-before-light-390.490b69053a4dbda20431921435cac01a.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04ee92953cc5f84f71bbd89c652a0fe9c3a129f1a70aa461c63258aa9c3dd535
+- attachment: tasks-before-light-1920.fcc6e78a1a4e34196d6cfd795f6de173.png
+- attachment: tasks-before-light-1440.fc43e965e4fde2a844b45196226141e2.png
+- attachment: tasks-before-light-390.035e850f8367e4fd36e30e8da93ad70f.png
+- attachment: tasks-before-dark-1920.1cf9e84e8534d87a967a01975269667e.png
+- attachment: tasks-before-dark-1440.8f5709544eb76c4769a81b7d8a50f3c5.png
+- attachment: tasks-before-dark-390.91f5c65679d2ca2a310e64d6da9d3bfd.png
+- attachment: tasks-after-light-1920.d335ff0ecef6d6eddd3557f93b46a2ec.png
+- attachment: tasks-after-light-1440.1e0dc937af6413017d91888ae0874eb4.png
+- attachment: tasks-after-light-390.b674f0428f75505d7eef3899b9192046.png
+- attachment: tasks-after-dark-1920.f8b9b4c3b8dbc4b33d455be1825ac635.png
+- attachment: tasks-after-dark-1440.73674cd0c59cb06288cba534746cfd9e.png
+- attachment: tasks-after-dark-390.b65370694c2de5fddf825b5aeb314144.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6540ad61aeed1a7a6f42425d149f3c6be5687ab2a8eebff308747cd4dde703d6
+description: |-
+  Found while fixing DEV-1547; not caused by it.
+
+  - `smoke/tests/ui.live-update-requests.smoke.spec.ts` failed 2 of 6 runs alone on macOS with the build of main `9ce4fbbd0`: `tasks sent more than the changed tasks: expected [ '/api/releases/list' ]`.
+  - In a failed run every open page asks for `/api/releases/list` once, just after the task updates start.
+  - Likely cause, not proven: the file watcher reports the release the test creates in its setup late, after the pages went quiet, and `view/composables/useReleases.ts` reloads on `release_changed`.
+
+  Check: run `npm run test:smoke:quick -- smoke/tests/ui.live-update-requests.smoke.spec.ts` 10 times.
+
+  Done when: the cause is confirmed and fixed and 10 runs alone pass.
+tags:
+- health
+- spare
+- ui
+- review-returned
+custom_fields:
+  finding: smoke:live-update-requests-releases
+history:
+- at: 2026-12-22T08:15:01.575888+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1547"]}'
+- at: 2026-12-22T08:15:02.208343+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T08:16:19.536649+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-22T08:16:19.672698+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T08:16:30.829685+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T08:16:33.827720+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cfbbf9df193490ce9adc2aa21f702fc955422c41e29018e6aea06099f8f49a7
+- at: 2026-12-22T08:27:06.408198+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, ui
+- at: 2026-12-22T08:27:06.720151+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1440.dff6dec095c5711297d0ccd762872143.png
+- at: 2026-12-22T08:27:06.876009+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1920.d7c2f6231b62be06ba0f8ab66cfca589.png
+- at: 2026-12-22T08:27:07.036600+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-390.b5758b420f4767b0828709ab881fd0f6.png
+- at: 2026-12-22T08:27:07.219331+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-1440.12d35ada50ec590713044a6567191302.png
+- at: 2026-12-22T08:27:07.389798+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-1920.76a12519ab67551026ad76d18df14b1e.png
+- at: 2026-12-22T08:27:07.561853+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-390.490b69053a4dbda20431921435cac01a.png
+- at: 2026-12-22T08:27:07.729243+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-1440.dff6dec095c5711297d0ccd762872143.png
+- at: 2026-12-22T08:27:07.887097+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-1920.d7c2f6231b62be06ba0f8ab66cfca589.png
+- at: 2026-12-22T08:27:08.063602+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-390.b5758b420f4767b0828709ab881fd0f6.png
+- at: 2026-12-22T08:27:08.250562+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1440.12d35ada50ec590713044a6567191302.png
+- at: 2026-12-22T08:27:08.454999+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1920.76a12519ab67551026ad76d18df14b1e.png
+- at: 2026-12-22T08:27:08.627164+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-390.490b69053a4dbda20431921435cac01a.png
+- at: 2026-12-22T08:27:34.855974+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-22T08:27:40.051703+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-22T08:27:47.799833+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04ee92953cc5f84f71bbd89c652a0fe9c3a129f1a70aa461c63258aa9c3dd535
+- at: 2026-12-22T08:30:38.397115+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, review-blocked
+- at: 2026-12-22T08:30:49.206310+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, spare, ui, review-blocked
+    new: health, spare, ui, review-returned
+- at: 2026-12-22T08:30:55.854447+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-22T08:32:36.682585+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.fcc6e78a1a4e34196d6cfd795f6de173.png
+- at: 2026-12-22T08:32:36.821545+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.fc43e965e4fde2a844b45196226141e2.png
+- at: 2026-12-22T08:32:36.941557+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.035e850f8367e4fd36e30e8da93ad70f.png
+- at: 2026-12-22T08:32:37.064873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.1cf9e84e8534d87a967a01975269667e.png
+- at: 2026-12-22T08:32:37.191639+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.8f5709544eb76c4769a81b7d8a50f3c5.png
+- at: 2026-12-22T08:32:37.325842+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.91f5c65679d2ca2a310e64d6da9d3bfd.png
+- at: 2026-12-22T08:32:37.455966+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.d335ff0ecef6d6eddd3557f93b46a2ec.png
+- at: 2026-12-22T08:32:37.585848+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.1e0dc937af6413017d91888ae0874eb4.png
+- at: 2026-12-22T08:32:37.713443+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.b674f0428f75505d7eef3899b9192046.png
+- at: 2026-12-22T08:32:37.840522+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.f8b9b4c3b8dbc4b33d455be1825ac635.png
+- at: 2026-12-22T08:32:37.968386+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.73674cd0c59cb06288cba534746cfd9e.png
+- at: 2026-12-22T08:32:38.100686+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.b65370694c2de5fddf825b5aeb314144.png
+- at: 2026-12-22T08:32:56.067976+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-22T08:33:00.624889+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-22T08:33:06.442202+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6540ad61aeed1a7a6f42425d149f3c6be5687ab2a8eebff308747cd4dde703d6
+- at: 2026-12-22T08:36:06.518684+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, ui, review-returned
+    new: health, spare, ui, review-returned, review-passed
+- at: 2026-12-22T08:36:06.996754+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, ui, review-returned, review-passed
+    new: health, spare, ui, review-returned
+fix_provider: claude

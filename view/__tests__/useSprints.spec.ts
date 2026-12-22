@@ -87,6 +87,30 @@ describe('useSprints', () => {
         wrapper.unmount()
     })
 
+    it('keeps the error until a retry has loaded, and ignores an older load that fails after a newer one (DEV-1547)', async () => {
+        const { api } = await import('../api/client')
+        const sprint = { id: 1, label: 'One', display_name: 'One', state: 'active' }
+        const pending: { resolve: (value: unknown) => void; reject: (error: Error) => void }[] = []
+        ;(api.sprintList as any).mockImplementation(
+            () => new Promise((resolve, reject) => pending.push({ resolve, reject })),
+        )
+        const { exposed } = await mountHarness()
+        pending[0]!.reject(new Error('boom'))
+        await vi.waitFor(() => expect(exposed.error.value).toBe('boom'))
+
+        const older = exposed.refresh(true)
+        const newer = exposed.refresh(true)
+        expect(exposed.error.value).toBe('boom')
+        pending[2]!.resolve({ status: 'ok', count: 1, sprints: [sprint] })
+        await newer
+        expect(exposed.error.value).toBeNull()
+
+        pending[1]!.reject(new Error('too late'))
+        await expect(older).rejects.toThrow('too late')
+        expect(exposed.error.value).toBeNull()
+        expect(exposed.sprints.value).toHaveLength(1)
+    })
+
     it('reuses a list a page just loaded when another asks for a recent one, and asks again once it is old (DEV-1359)', async () => {
         vi.useFakeTimers()
         try {

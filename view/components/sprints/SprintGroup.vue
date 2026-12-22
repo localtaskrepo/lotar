@@ -12,10 +12,12 @@
       </button>
       <slot name="header" />
     </header>
+    <!-- Outside the collapsing part: a collapsed list still shows its failed load. -->
+    <slot name="error" />
     <transition name="collapse">
       <div v-show="isExpanded(key)" class="group-body">
-        <p v-if="!total" class="muted empty-placeholder">{{ emptyText }}</p>
-        <SprintTaskTable v-else :board="board" :sprint-id="sprintId" :tasks="tasks" />
+        <p v-if="placeholder" class="muted empty-placeholder">{{ placeholder }}</p>
+        <SprintTaskTable v-if="total" :board="board" :sprint-id="sprintId" :tasks="tasks" />
         <UiPagination
           :offset="offset"
           :total="total"
@@ -50,6 +52,7 @@ const props = defineProps<{
   /** Tasks on all pages. */
   total: number
   offset: number
+  /** Shown when there are no tasks; empty shows nothing. */
   emptyText: string
   paginationLabel: string
 }>()
@@ -59,7 +62,12 @@ const { busy } = props.board
 const { hideReorderHint } = props.board.hint
 const { tasksPageSize } = props.board.lists
 const { isExpanded, toggleSection } = props.board.sections
+const { tasksError } = props.board.taskState
 const key = computed(() => sectionKey(props.sprintId))
+const placeholder = computed(() => {
+  if (props.total) return ''
+  return tasksError.value ? 'Tasks not loaded.' : props.emptyText
+})
 </script>
 
 <style scoped>

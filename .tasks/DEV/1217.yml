@@ -1,11 +1,10 @@
 title: 'Refactor 14: split the oversized web UI components and load data the same way everywhere'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:27:08.240241+00:00
-modified: 2026-12-22T07:30:00.912440+00:00
+modified: 2026-12-22T08:05:19.356898+00:00
 relationships:
   depends_on:
   - DEV-1215
@@ -28,6 +27,7 @@ relationships:
   - DEV-1537
   - DEV-1547
   - DEV-1546
+  - DEV-1523
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:31.632788+00:00
@@ -403,6 +403,35 @@ comments:
       result: passed
       reason: scrollWidth 390 on all mobile views, no page errors
   job: job-20261222T072207.343Z-96
+- date: 2026-12-22T07:59:13.750524+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-1217` is in `main`.\n\n- Rebased `agent/DEV-1217` onto `main` (`800bed511cc2`): `a61e89ff5411`\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 29 min on `a61e89ff5411`: https://github.com/localtaskrepo/lotar/actions/runs/51000755327\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt's log:\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t\uFEFF2026-12-22T07:32:41.4209863Z ##[group]Run cargo nextest run \\\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4210466Z ^[[36;1mcargo nextest run \\^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4212340Z ^[[36;1m  --cargo-profile ci \\^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4212889Z ^[[36;1m  --all-features \\^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4213474Z ^[[36;1m  --failure-output=immediate-final \\^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4214094Z ^[[36;1m  --retries 0 \\^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4214609Z ^[[36;1m  --lib --bins --tests^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4247284Z shell: /usr/bin/bash -e {0}\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4247817Z env:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4248234Z   CARGO_TERM_COLOR: always\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4248737Z   RUST_BACKTRACE: 1\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4249224Z   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4249825Z   RUST_TOOLCHAIN: 1.100.1\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4250308Z   CARGO_INCREMENTAL: 0\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4250868Z   USER: mallox\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4251300Z   USERNAME: mallox\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4251757Z   LOTAR_REQUIRE_GIT: 1\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4252308Z   SCCACHE_DIR: /home/runner/work/lotar/lotar/.sccache\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4253017Z   SCCACHE_CACHE_SIZE: 256M\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4253513Z   RUSTC_WRAPPER: sccache\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4254005Z   CARGO_HOME: /home/runner/.cargo\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4254545Z   CACHE_ON_FAILURE: true\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.4255013Z ##[endgroup]\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.9081556Z ^[[1m^[[92m   Compiling^[[0m lotar-core v0.18.0 (/home/runner/work/lotar/lotar/crates/lotar-core)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.9117202Z ^[[1m^[[92m   Compiling^[[0m lotar-agent v0.18.0 (/home/runner/work/lotar/lotar/crates/lotar-agent)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.9178377Z ^[[1m^[[92m   Compiling^[[0m lotar-lib v0.18.0 (/home/runner/work/lotar/lotar/crates/lotar-lib)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:41.9233077Z ^[[1m^[[92m   Compiling^[[0m lotar-web-assets v0.18.0 (/home/runner/work/lotar/lotar/crates/lotar-web-assets)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:42.8361650Z ^[[1m^[[92m   Compiling^[[0m lotar-tasks v0.18.0 (/home/runner/work/lotar/lotar/crates/lotar-tasks)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:32:44.7362787Z ^[[1m^[[92m   Compiling^[[0m lotar-agent-t3 v0.18.0 (/home/runner/work/lotar/lotar/crates/lotar-agent-t3)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:35:06.1562669Z ^[[1m^[[92m   Compiling^[[0m lotar v0.18.0 (/home/runner/work/lotar/lotar)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:36:38.3694181Z ^[[1m^[[92m    Finished^[[0m `ci` profile [optimized] target(s) in 3m 56s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:36:38.4459052Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:36:38.4460698Z ^[[32;1m Nextest run^[[0m ID ^[[1mba2314ac-79a7-42f4-9698-5bc82bd017f2^[[0m with nextest profile: ^[[1mdefault^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:36:38.4463042Z ^[[32;1m    Starting^[[0m ^[[1m3570^[[0m tests across ^[[1m14^[[0m binaries (^[[1m1^[[0m binary ^[[33;1mskipped^[[0m via ^[[1mprofile.default.default-filter^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0012290Z ^[[31;1m TERMINATING^[[0m [>360.000s] (─────────) ^[[35;1mlotar-lib::integration^[[0m ^[[36mcli_serve_features_test^[[0m^[[36m::^[[0m^[[34;1mserve_streams_the_count_of_tickets_waiting_for_you^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0021305Z ^[[31;1m     TIMEOUT^[[0m [ 360.007s] (3540/3570) ^[[35;1mlotar-lib::integration^[[0m ^[[36mcli_serve_features_test^[[0m^[[36m::^[[0m^[[34;1mserve_streams_the_count_of_tickets_waiting_for_you^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0023637Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0024297Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0024521Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0026297Z     test cli_serve_features_test::serve_streams_the_count_of_tickets_waiting_for_you has been running for over 60 seconds^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0027384Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0027813Z     (test ^[[31;1mtimed out^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0028376Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0029027Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0029948Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0032597Z ^[[31;1m     Summary^[[0m [ 639.557s] ^[[1m3540^[[0m/^[[1m3570^[[0m tests run: ^[[1m3539^[[0m ^[[32;1mpassed^[[0m (^[[1m1^[[0m ^[[33;1mslow^[[0m, ^[[1m2^[[0m ^[[33;1mleaky^[[0m), ^[[1m1^[[0m ^[[31;1mtimed out^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0036067Z ^[[31;1m     TIMEOUT^[[0m [ 360.007s] (3540/3570) ^[[35;1mlotar-lib::integration^[[0m ^[[36mcli_serve_features_test^[[0m^[[36m::^[[0m^[[34;1mserve_streams_the_count_of_tickets_waiting_for_you^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0038098Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0038966Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0039339Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0041040Z     test cli_serve_features_test::serve_streams_the_count_of_tickets_waiting_for_you has been running for over 60 seconds^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0042084Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0042441Z     (test ^[[31;1mtimed out^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0042836Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0044587Z ^[[33;1mwarning^[[0m: ^[[1m30^[[0m/^[[1m3570^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0198190Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-22T07:47:18.0231439Z ##[error]Process completed with exit code 100.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1217` onto `main` (`3bfc66be039d`): `00fe2681ee5a`\n- The CI run passed on `a61e89ff5411`, and the rebase onto `main` was clean: `00fe2681ee5a` landed without a new run\n- Fast-forwarded `main` to `00fe2681ee5a`\n- Amended the pending `.tasks` changes into the merged commit: `9ce4fbbd05bf`\n- Pushed 2 commits to `origin/main`"
+  report:
+    commits:
+    - hash: 3bfc66be0
+      what: 'DEV-1546 Flaky smoke: live log of a job another process runs misses appended lines when run with the other agent specs'
+    - hash: 9ce4fbbd0
+      what: 'DEV-1217 Refactor 14: split the oversized web UI components and load data the same way everywhere'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51000755327, on `a61e89ff5411` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51000755327, on `a61e89ff5411` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51000755327, on `a61e89ff5411` before a clean rebase'
+- date: 2026-12-22T08:05:02.838418+00:00
+  author: automation
+  text: DEV-1217 is on main (`@localtaskrepo/lotar` at `9ce4fbbd0`, `step lotar` at `9ce4fbbd0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9ce4fbbd05bf9996198599bce572fa67a9cfa379
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01f15049ee7bd6ba1f8fcafb8cc42d4555e8e9a011d386043254fdbb5fe5afb7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abe540ac87ecae64e8236d361accc3951e9a2863bb5ea8d63822b8212f5578827
@@ -623,6 +652,8 @@ references:
 - attachment: tasks-sprint-dialog-before-light-1920.ae0435992af6789aaa700626260fa33a.png
 - attachment: tasks-sprint-dialog-before-light-390.a31d35ce956e88cf628fc83bb15d60c7.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46236d7b5e1b7ba5b56c2ddcd42c9a4921d54151d0ea3334f875909d4fb6c0b0
+releases:
+- 34
 description: |-
   Step 14 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 12 (DEV-1215). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -1905,5 +1936,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-22T07:59:15.888253+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-22T08:05:01.339366+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T08:05:03.167487+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T08:05:04.392555+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-22T08:05:07.174210+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T08:05:18.911125+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T08:05:19.356898+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude

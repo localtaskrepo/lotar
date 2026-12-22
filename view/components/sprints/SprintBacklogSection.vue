@@ -9,7 +9,7 @@
     :tasks="pagedBacklogTasks"
     :total="backlogTotalCount"
     :offset="backlogOffset"
-    empty-text="Backlog is clear."
+    :empty-text="backlogOrderError ? '' : 'Backlog is clear.'"
     pagination-label="Backlog pagination"
     data-sprint-id="backlog"
     @dragenter.prevent="onBacklogDragEnter($event)"
@@ -26,7 +26,7 @@
           <span v-if="backlogManualOrder" class="muted">Drag rows to reorder</span>
         </div>
       </div>
-      <div class="group-count backlog-count">
+      <div v-if="!tasksError" class="group-count backlog-count">
         <span class="backlog-count__text">
           <template v-if="backlogTotalCount === 0">0 tasks</template>
           <template v-else-if="backlogOffset === 0 && backlogPageEnd === backlogTotalCount">
@@ -67,6 +67,17 @@
         </UiButton>
       </div>
     </template>
+    <template #error>
+      <LoadErrorCard
+        v-if="backlogOrderError"
+        class="backlog-order-error"
+        what="the manual backlog order"
+        :message="backlogOrderError"
+        :loading="backlogOrderLoading"
+        data-testid="backlog-order-load-error"
+        @retry="refreshBacklogOrder"
+      />
+    </template>
     <p v-if="unloadedDoneCount > 0" class="backlog-older muted" data-testid="backlog-older-done">
       {{ unloadedDoneCount }} older done task{{ unloadedDoneCount === 1 ? '' : 's' }} not loaded.
       <UiButton
@@ -85,6 +96,7 @@
 <script setup lang="ts">
 import type { SprintBoard } from '../../composables/sprints/sprintBoard'
 import IconGlyph from '../IconGlyph.vue'
+import LoadErrorCard from '../LoadErrorCard.vue'
 import UiButton from '../UiButton.vue'
 import SprintGroup from './SprintGroup.vue'
 
@@ -94,6 +106,9 @@ const { busy } = props.board
 const { hoverBacklog, onBacklogDragEnter, onBacklogDragLeave, onBacklogDragOver, onBacklogDrop } = props.board.drag
 const {
   backlogManualOrder,
+  backlogOrderLoading,
+  backlogOrderError,
+  refreshBacklogOrder,
   backlogOffset,
   backlogTotalCount,
   backlogPageStart,
@@ -102,10 +117,14 @@ const {
   goToBacklogPage,
 } = props.board.lists
 const { taskPanelOpen, openCreateForBacklog } = props.board.taskPanel
-const { unloadedDoneCount, loadOlderDoneTasks } = props.board.taskState
+const { tasksError, unloadedDoneCount, loadOlderDoneTasks } = props.board.taskState
 </script>
 
 <style scoped>
+.backlog-order-error {
+  margin-top: 12px;
+}
+
 .backlog-count {
   display: inline-flex;
   align-items: center;
