@@ -1,11 +1,11 @@
 title: Test hub_drops_buffered_events_when_a_collision_appears fails under load, and test:agent runs it without its retries
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-22T17:03:53.833386+00:00
-modified: 2026-12-22T19:14:36.066447+00:00
+modified: 2026-12-22T19:47:38.188945+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -19,6 +19,8 @@ comments:
     - On branch `agent/DEV-1558` (this test unchanged there) it failed 1 of 5 runs alone and in 2 full runs of its file: `the collision never reached the hub`.
     - `wait_for_watcher_settled` in `web_server/sse.rs` gives up after 5 s and `ready` goes out anyway. In a two-folder hub that wait took 0.06 to 2.4 s, and up to 4.7 s with `LOTAR_ENABLE_POLL_WATCH=1` (12 starts each, 3 at a time). A folder created before the watcher's first snapshot is never announced.
     - Tried and dropped: `LOTAR_ENABLE_POLL_WATCH=1` for this test. 20 runs alone passed, each about 12.1 s, then it failed at 20.2 s (5 s + the 15 s limit) in a run of its file.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2de60266a08dfc084b2122a7d28597e2d8848772b359e02ede748efd38d37899
 description: |-
   Found in the fresh-credits checks (STD-404) on 2026-12-22, main at 7d2585f8e.
 
@@ -57,3 +59,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T19:47:34.642221+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T19:47:38.188945+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2de60266a08dfc084b2122a7d28597e2d8848772b359e02ede748efd38d37899

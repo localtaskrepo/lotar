@@ -1,0 +1,68 @@
+title: 'Leftover worktree: /Users/mallox/.t3/worktrees/lotar/t3-b798c984-a0203974177e48f1'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-11-13T08:17:34.413111+00:00
+modified: 2026-11-13T09:19:32.790133+00:00
+relationships:
+  related:
+  - DEV-364
+comments:
+- date: 2026-11-13T08:25:49.905732+00:00
+  author: claude
+  text: 'Removed the worktree with git worktree remove. Nothing was lost: it was clean (only ignored node_modules/), HEAD 71cde544 is on main, no commits beyond main. Its T3 thread (DEV-364 job) is completed and settled, DEV-364 is Done, and no process had files open in it (lsof). Also deleted the merged branch t3/clean-agent-worktree-build-output (git branch -d). No files changed, so no commit. Check: repos.ts localtaskrepo/lotar no longer lists worktree:...t3-b798c984-a0203974177e48f1.'
+- date: 2026-11-13T09:19:32.637978+00:00
+  author: claude
+  text: 'claude: Filed by mistake: a manual repos.ts --report run on 2026-11-13 without --fix filed this safe-removal leftover as a ticket. repos.ts --fix removed it (or the fix agent did); the check no longer reports it. Closed, nothing else to do.'
+references:
+- link: mcp:15ecc1ce-72e4-4b05-ac3d-65ebe3c58585
+description: |-
+  /Users/mallox/.t3/worktrees/lotar/t3-b798c984-a0203974177e48f1 (t3/clean-agent-worktree-build-output) is clean and merged into main: safe to remove (--fix)
+
+  Filed by the daily repo-health run (`repos.ts --report`, finding `worktree:/Users/mallox/.t3/worktrees/lotar/t3-b798c984-a0203974177e48f1`).
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[worktree:/Users/mallox/.t3/worktrees/lotar/t3-b798c984-a0203974177e48f1]` while the problem is there.
+
+  ## Done when
+
+  The worktree is removed (git worktree remove) and nothing in it was lost: its commits are merged or on a pushed branch, its uncommitted changes committed or dropped with the owner's OK. A worktree a tool still uses stays; say so in a comment and ask the owner (HelpNeeded) whether to keep it.
+tags:
+- health
+custom_fields:
+  finding: worktree:/Users/mallox/.t3/worktrees/lotar/t3-b798c984-a0203974177e48f1
+history:
+- at: 2026-11-13T08:17:34.561672+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-13T08:17:35.251923+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-13T08:18:27.844417+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:mcp:15ecc1ce-72e4-4b05-ac3d-65ebe3c58585
+- at: 2026-11-13T08:25:50.173582+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-364"]}'
+- at: 2026-11-13T09:19:32.790133+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-22T19:40:28.979071+00:00
+  actor: claude
+  changes:
+  - field: archived

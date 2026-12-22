@@ -1,0 +1,68 @@
+title: 'Leftover worktree: /Users/mallox/.t3/worktrees/lotar/t3-22269ca8-8bed03410f195fb0'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-11-13T08:17:25.386915+00:00
+modified: 2026-11-13T09:18:44.981119+00:00
+relationships:
+  related:
+  - DEV-358
+comments:
+- date: 2026-11-13T08:24:07.037260+00:00
+  author: claude
+  text: 'Removed the worktree with git worktree remove. Nothing was lost: it was clean (no uncommitted or untracked files), and its HEAD aa8cbc47 (t3/fix-flaky-worker-stderr-drain) is already in main. Its T3 thread (DEV-358) finished and settled on 2026-11-12, so no tool still uses it. I left the merged branch ref alone. No files changed, so there is no commit. Check: repos.ts localtaskrepo/lotar no longer lists worktree:/Users/mallox/.t3/worktrees/lotar/t3-22269ca8-8bed03410f195fb0.'
+- date: 2026-11-13T09:18:44.859070+00:00
+  author: claude
+  text: 'claude: Filed by mistake: a manual repos.ts --report run on 2026-11-13 without --fix filed this safe-removal leftover as a ticket. repos.ts --fix removed it (or the fix agent did); the check no longer reports it. Closed, nothing else to do.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A30c57cf8-4060-4c0e-a0eb-642bd1e73413
+description: |-
+  /Users/mallox/.t3/worktrees/lotar/t3-22269ca8-8bed03410f195fb0 (t3/fix-flaky-worker-stderr-drain) is clean and merged into main: safe to remove (--fix)
+
+  Filed by the daily repo-health run (`repos.ts --report`, finding `worktree:/Users/mallox/.t3/worktrees/lotar/t3-22269ca8-8bed03410f195fb0`).
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[worktree:/Users/mallox/.t3/worktrees/lotar/t3-22269ca8-8bed03410f195fb0]` while the problem is there.
+
+  ## Done when
+
+  The worktree is removed (git worktree remove) and nothing in it was lost: its commits are merged or on a pushed branch, its uncommitted changes committed or dropped with the owner's OK. A worktree a tool still uses stays; say so in a comment and ask the owner (HelpNeeded) whether to keep it.
+tags:
+- health
+custom_fields:
+  finding: worktree:/Users/mallox/.t3/worktrees/lotar/t3-22269ca8-8bed03410f195fb0
+history:
+- at: 2026-11-13T08:17:25.594067+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-13T08:17:26.010827+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-13T08:17:45.315445+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A30c57cf8-4060-4c0e-a0eb-642bd1e73413
+- at: 2026-11-13T08:24:07.247278+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-358"]}'
+- at: 2026-11-13T09:18:44.981119+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-22T19:40:21.491295+00:00
+  actor: claude
+  changes:
+  - field: archived

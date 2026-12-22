@@ -1,0 +1,683 @@
+title: 'A blocking review is ignored: the fix job''s end rule moves Reviewing on to Merging while the review still runs'
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-15T17:44:03.850220+00:00
+modified: 2026-12-17T20:43:17.612152+00:00
+relationships:
+  related:
+  - DEV-524
+  - DEV-574
+  - DEV-582
+  - DEV-583
+  - DEV-588
+  - DEV-593
+  - DEV-594
+  - DEV-601
+  - DEV-605
+  - DEV-886
+  - DEV-1438
+comments:
+- date: 2026-11-15T18:13:42.492529+00:00
+  author: claude
+  text: |-
+    Fixed: a job's end rules no longer move a ticket that was reassigned while the job ran.
+
+    - Cause (LOCA-333): fix job `job-20261115T173815.583Z-7` started with the ticket on `mallox`. The agent ran `lotar automation run "Answered in the thread: review on Codex"`, which sets Reviewing/@review at once (not a deferred job outcome). At the job's end the rules matched the *new* assignee @review, so "Review passed: merge" set Merging/@merge and queued merge job `…174245.273Z-26`. The review job `…174010.077Z-13` was then created while the ticket was Merging, so lotar judged it a merge job.
+    - Fix: every job now records its ticket's assignee after its start rules (before: merge jobs only). `apply_job_event` skips the end rules when the assignee changed since; a recorded outcome still applies. The job log says `… was reassigned (to @review) while the job ran: its end rules don't move it again`.
+    - Second "Done when" item: in this flow the merge job came only from that end rule, so it isn't queued now; the review's end then sees @review plus `review-blocked` and sends it back to @fix.
+    - Files: `crates/lotar-lib/src/services/automation_service.rs` (`reassigned_during_job`), `agent_job_service.rs`, `AutomationJobContext.assignee_at_start`. Docs: `docs/help/agent.md`, `docs/help/automation.md`.
+    - Test: `crates/lotar-lib/tests/dev566_moved_during_job_test.rs`.
+  report:
+    commits:
+    - hash: 1dc53b41
+      what: a job's end rules skip a ticket reassigned while the job ran; start assignee recorded for every job
+    checks:
+    - command: cargo nextest dev566_moved_during_job_test
+      result: passed
+      reason: main case failed with the skip disabled
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2209 Rust, 1547 UI
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 404 tests
+    - command: LOCA-333 replay with the new build
+      result: not_run
+      reason: needs a live fix job that runs lotar automation run
+    next: Review on another model, then merge
+- date: 2026-11-15T18:16:19.539453+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - Missing acceptance condition: `crates/lotar-lib/src/services/agent_job_service.rs:272` admits merge jobs without checking `review-blocked`; `is_merge_job_candidate` at line 4017 accepts any Merging ticket or merge profile. The new guard at `automation_service.rs:602` compares assignees only. A queued/requested merge can therefore still start with a blocked review. Add protection at the merge-start boundary (or equivalent configured enforcement), with a regression proving no merge starts until rework. The implementation comment acknowledges this protection was not added.
+    - Read full `main..HEAD` diff/commit `1dc53b41`, ticket/comments/relationships (none), recent main history for touched services, repo/backend/testing guidance, LOCA-333 history and its project automation. History confirms the reported jump. Review-passed rules exclude the tag, but the job-start boundary does not. No `docs/decisions` exists here.
+    - Focused rerun passed 3 tests with `RUSTC_WRAPPER=` after both initial and approved cache-enabled retries hit sccache permissions. Diff whitespace check passed. Full lint/test/smoke not rerun; implementation reports passed. No UI changes, file edits, commits, minor findings or guidance correction. Status and assignee unchanged.
+  report:
+    checks:
+    - command: RUSTC_WRAPPER= npm run test:rust:agent -- dev566_moved_during_job_test
+      result: passed
+      reason: 3 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: full lint/test/smoke
+      result: not_run
+      reason: focused review; implementation reports passed
+    next: Add merge-start protection for review-blocked and regression coverage
+- date: 2026-11-15T18:23:53.361982+00:00
+  author: claude
+  text: |-
+    Reworked for the review: a queued merge job no longer starts after a blocking review sent the ticket back.
+
+    - Finding (merge starts while `review-blocked`): fixed at the start boundary. On LOCA-333 the merge job `…174245.273Z-26` sat in the agent queue while the review ran, then started after the ticket had gone back to @fix with `review-blocked`. Now the queue worker checks just before it starts an entry (next to DEV-524's prerequisite check): when the ticket is assigned to *another agent profile* than the entry's, the job doesn't start and the ticket gets `The queued @merge job didn't start: <ID> is assigned to @fix now.` Assigned to a person, or still to its own profile: it starts as before.
+    - Why the assignee, not the tag: lotar gives `review-blocked` no meaning. The repo's rules do: "Review passed: merge" already excludes it, and a blocking review always sends the ticket to a fix profile. So "moved to another agent" covers the stale merge without lotar hard-coding a tag.
+    - Gap left in the rules, filed as STD-139 (standards): "Review failed: merge without it" merges a ticket that a failed reviewer had already tagged `review-blocked`. That's a rule change in `configs/lotar/automation.yml`, not lotar.
+    - Code: `queued_stage_allows_start` in `crates/lotar-lib/src/services/automation_service.rs`, called from `start_entry` in `agent_queue_service.rs`. Docs: `docs/help/agent.md` (queue worker). Commit amended.
+  report:
+    commits:
+    - hash: b3168b0f
+      what: end rules skip a ticket reassigned during the job; a queued job doesn't start once its ticket is assigned to another agent profile
+    checks:
+    - command: cargo nextest a_queued_job_does_not_start_after_its_ticket_moved_to_another_agent
+      result: passed
+      reason: failed with the guard disabled
+    - command: cargo nextest dev566_moved_during_job_test
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2210 Rust, 1547 UI
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 404 tests
+    - command: LOCA-333 replay with the new build
+      result: not_run
+      reason: needs live fix, review and merge jobs
+    next: Review again on another model, then merge
+- date: 2026-11-15T18:41:50.804636+00:00
+  author: claude
+  text: |-
+    Another case, other trigger: STD-45 (standards) went to Done unmerged with a blocking review.
+    - Not an `automation run`: a second @fix job `job-20261115T072832.176Z-373` (same owner answer, queued twice) started at 07:28:32.47, 0.3 s after the first fix job's end set Reviewing/@review. So its start assignee was already @review.
+    - Its end matched "Review passed: merge" (Merging/@merge). The review job `…072848.852Z-408` then blocked, and its end matched "Merge agent lifecycle": Done, `review-blocked` removed, no merge ran.
+    - The first fix (assignee after start rules) doesn't catch this, since the assignee didn't change during the job. The queue-start check (entry @fix, ticket @review) should. Please cover this order in a test.
+    - Check: `lotar --tasks-dir ~/Development/standards/.tasks agent logs job-20261115T072832.176Z-373`
+- date: 2026-11-15T19:10:49.361087+00:00
+  author: claude
+  text: 'Restarted after the full disk (DEV-574): the review job failed at workspace setup on ENOSPC; queued the review on agent/DEV-566 (b3168b0f) again.'
+- date: 2026-11-15T19:11:58.589376+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-lib/src/services/automation_service.rs:2909` allows a queued merge when the current assignee remains @merge, regardless of `review-blocked`. The new regression at lines 3753–3760 explicitly asserts that a blocked @merge ticket may start. This still violates the second acceptance condition; reassignment protection fixes only one route. Enforce the blocked-review condition at the merge-start boundary (or equivalent configured enforcement) and test rejection until rework.
+    - The external dependency is confirmed: `standards/configs/lotar/automation.yml:378–392` still sends failed reviews to merge without excluding `review-blocked`. Filing STD-139 does not make the required behavior hold in this change.
+    - Read amended commit b3168b0f, service/test/docs diff, ticket comments, DEV-524 and DEV-574, recent main service history and review guidance. The end-rule reassignment guard addresses the original double advance. No UI changes.
+    - Whitespace check passed. Focused Rust rerun was cancelled during a cold compile; no tests completed. Full gates not rerun; implementation reports passes. No source edits, commits, status or assignee changes. No new minor tickets or guidance correction.
+  report:
+    checks:
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: focused Rust regressions
+      result: not_run
+      reason: cancelled during cold compilation; no test results
+    - command: full lint/test/smoke
+      result: not_run
+      reason: review only
+    next: Resolve remaining merge-start acceptance gap before merging
+- date: 2026-11-15T19:12:03.577270+00:00
+  author: automation
+  text: |-
+    The review found blocking problems again after one rework (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-15T20:11:10.033422+00:00
+  author: claude
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    Chief of staff for the owner, 2026-11-15 ("If they're just try again request can you just tell the waiting threads to try again. Maybe using fable if the problem is difficult"). One more rework.
+  answer:
+    to: 2026-11-15T19:12:03.577270+00:00
+    choice:
+    - fix
+    note: Chief of staff for the owner, 2026-11-15 ("If they're just try again request can you just tell the waiting threads to try again. Maybe using fable if the problem is difficult"). One more rework.
+- date: 2026-11-15T20:42:36.196822+00:00
+  author: claude
+  text: |-
+    Rework 2: a merge job no longer starts while `review-blocked` is set, whether queued or started directly.
+
+    - **Finding 1 (merge allowed with @merge + review-blocked):** fixed. `review_blocks_merge` in `crates/lotar-lib/src/services/agent_job_service.rs` refuses a job of profile `merge` while the ticket has tag `review-blocked`. It runs in `start_job` (every start path) and in `queued_stage_allows_start` (`automation_service.rs`), which drops the queue entry and comments `The @merge job didn't start: <ID> carries tag review-blocked, and no rework has removed it.` The rework rules remove the tag, so a reworked ticket merges as before.
+    - The tag name is now known to lotar, next to the `merge` profile and the `Merging` status it already treats specially. `docs/help/agent.md` documents it.
+    - **Finding 2 (`Review failed: merge without it` ignores the tag):** covered by finding 1: that rule's merge job now refuses to start. Upstream rule fix still tracked in STD-139.
+    - **STD-45 order (comment 18:41):** the unit test now covers an @fix entry while the ticket is at @review. It doesn't start.
+    - **Tests:** `a_queued_job_does_not_start_after_its_ticket_moved_on` (unit, replaces the test that allowed the blocked merge) and `merge_job_does_not_start_while_review_blocked` (integration, direct start). Both fail with the check turned off and pass with it on.
+  report:
+    commits:
+    - hash: 9b70f43d
+      what: a @merge job never starts while the ticket carries review-blocked; queue-start check covers the STD-45 order
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2211 Rust, 1547 UI
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 403/404 in the full run; ui.backlog-order dragTo timed out under load, passed on its own rerun
+    - command: live LOCA-333/STD-45 replay
+      result: not_run
+      reason: needs real fix, review and merge jobs
+    next: Second review, then merge
+- date: 2026-11-15T20:53:24.299001+00:00
+  author: codex
+  text: |-
+    Review: blocking — this review checkout contains the superseded fix, not the latest handoff.
+
+    - `HEAD` is `b3168b0f`; `git log main..HEAD` contains that one commit. Latest ticket handoff names `9b70f43d`, which exists locally but is absent from this branch. No checkout or branch changes made.
+    - `crates/lotar-lib/src/services/automation_service.rs:3760` explicitly permits queued @merge with `review-blocked`; its fixture sets that tag. This is the previously blocked implementation, so this branch cannot satisfy the second acceptance condition.
+    - Restart review on `9b70f43d` before merging. This finding does not assess that newer commit. Read ticket/comments, related tickets and recent main history; whitespace check passed. Runtime gates were not rerun against obsolete code; this checkout also lacks generated `target/web-embed`.
+    - No source files, status or assignee changed. No new bug ticket: this is the existing DEV-566 finding and a review checkout mismatch.
+  report:
+    checks:
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: focused Rust regressions
+      result: not_run
+      reason: checkout holds obsolete b3168b0f; target/web-embed absent
+    - command: full lint/test/smoke
+      result: not_run
+      reason: review checkout does not contain handed-off commit
+    next: Restart review in a checkout containing 9b70f43d; preserve both branches
+- date: 2026-11-15T20:53:41.380946+00:00
+  author: automation
+  text: |-
+    The review found blocking problems again after one rework (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-15T21:28:20.770994+00:00
+  author: triage
+  text: |-
+    Answer: fix, no new decision needed. The last blocking review judged the wrong commit; it isn't a verdict on `9b70f43d`.
+
+    - Owner 2026-11-15 (quoted in the 20:11 comment): "If they're just try again request can you just tell the waiting threads to try again." This is a try-again.
+    - `9b70f43d` sits only on branch `t3/fix-blocking-review-end-rule-2`; `agent/DEV-566` still points at `b3168b0f`, so the review (20:53) read the old code (same mismatch as DEV-583/DEV-582).
+    - To do: put `9b70f43d` on `agent/DEV-566` (worktree `~/.t3/worktrees/lotar/agent-DEV-566-7288458cdef30afb`), then hand to Reviewing again. Fix the real review result if it blocks.
+- date: 2026-11-15T21:33:02.222112+00:00
+  author: claude
+  text: |-
+    `agent/DEV-566` now holds the rework `9b70f43d`; review restarts on it.
+
+    - Moved the branch in `~/.t3/worktrees/lotar/agent-DEV-566-7288458cdef30afb` with `git reset --keep 9b70f43d` (worktree was clean). `b3168b0f` stays on `t3/fix-blocking-review-end-rule-1` and two other branches.
+    - Verified: `review_blocks_merge` is in that worktree's `agent_job_service.rs`.
+    - No code change: `9b70f43d` passed `npm run lint:agent`, `npm run test:agent` and `npm run test:smoke:agent` (see the 20:4x hand-off comment).
+- date: 2026-11-15T21:33:15.349140+00:00
+  author: claude
+  text: 'No new commit: the review on Codex follows when this @fix job ends (rule `Fix done: review on Codex`); `automation run` matched nothing while the job runs.'
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+      reason: on 9b70f43d, earlier this thread
+    - command: npm run test:agent
+      result: passed
+      reason: on 9b70f43d, earlier this thread
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: on 9b70f43d, ui.backlog-order passed on rerun
+    next: Codex review of agent/DEV-566 at 9b70f43d
+- date: 2026-11-15T22:06:25.332575+00:00
+  author: codex
+  text: 'Review: blocking — on 9b70f43d, agent_job_service.rs:4030 guards only profile merge, whereas line 4021 classifies any job on a Merging ticket as a merge job. A direct start with another/no profile on Merging + review-blocked bypasses the guard when worktrees are enabled. Use consistent merge classification and add status-based regression coverage. Whitespace check passed; runtime gates not rerun (target/web-embed absent). No files, status or assignee changed.'
+- date: 2026-11-15T22:06:32.678627+00:00
+  author: automation
+  text: |-
+    The review found blocking problems again after one rework (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-15T22:06:49.967099+00:00
+  author: triage
+  text: |-
+    Answer: fix, no new decision needed. The review is real this time, on the right commit `9b70f43d`, and the finding is narrow.
+
+    - Owner 2026-11-15 (quoted in the 20:11 comment): "If they're just try again request can you just tell the waiting threads to try again. Maybe using fable if the problem is difficult". This is a rework request, not a design choice.
+    - To do: use one merge classification in `agent_job_service.rs` (line 4021 treats any job on a Merging ticket as a merge job, line 4030 guards only profile `merge`), and add a status-based regression test: Merging + `review-blocked` + other or no profile does not start.
+- date: 2026-11-15T22:40:57.441479+00:00
+  author: claude
+  text: |-
+    Rework 3: the `review-blocked` guard now covers every job lotar runs as a merge job, not only profile `merge`.
+
+    - **Finding (Merging ticket, other or no profile bypassed the guard):** fixed. `review_blocks_merge` in `crates/lotar-lib/src/services/agent_job_service.rs` uses `is_merge_job_candidate`, the same classification that gives a job the merge worktree and checks. The comment names the job: `The @fix job didn't start: <ID> carries tag review-blocked, …`, or `The merge job …` without a profile.
+    - The queue check in `automation_service.rs` `queued_stage_allows_start` now runs it before the profile early return, so an entry without a profile is covered too.
+    - **Tests:** the unit test adds Merging + `review-blocked` with `@fix` and with no profile. The integration test `merge_job_does_not_start_while_review_blocked` adds a direct `@fix` start on a Merging ticket. Both fail under the old profile-only guard and pass now.
+    - Removed the unit assertion that a `@fix` job on a blocked Merging ticket starts: lotar runs that job as a merge job. The rework rules set @fix and remove the tag together, so a real rework still starts.
+    - `docs/help/agent.md` says which jobs the guard covers.
+    - `agent/DEV-566` (`~/.t3/worktrees/lotar/agent-DEV-566-7288458cdef30afb`) moved to `eadf0315` with `git reset --keep`; `9b70f43d` stays on `t3/fix-blocking-review-end-rule-3`.
+  report:
+    commits:
+    - hash: eadf0315
+      what: the review-blocked guard uses lotar's one merge classification (profile merge or a Merging ticket)
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2211 Rust, 1547 UI
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: '404'
+    - command: live LOCA-333/STD-45 replay
+      result: not_run
+      reason: needs real fix, review and merge jobs
+    next: Codex review of agent/DEV-566 at eadf0315
+- date: 2026-11-15T23:08:41.442604+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `eadf0315`, full code/test/docs diff against `main`, ticket comments, related tickets, recent main history and shared automation rules. No blocking or minor findings; no UI changes.
+    - Merge guard now uses the same classification as job creation: profile `merge` or status `Merging`, including queued jobs with other or absent profiles. Reassignment protection addresses the original double advance.
+    - Five focused nextest regressions passed with `RUSTC_WRAPPER=` after sandbox sccache denial. Web build and whitespace check passed. Full lint/test/smoke and live incident replay not rerun; implementation reports full gates passed.
+    - No source edits, commits, status or assignee changes. No new tickets or guidance finding. Next: normal merge automation for `eadf0315`.
+- date: 2026-11-15T23:33:28.684961+00:00
+  author: codex
+  text: |-
+    Merge blocked by a required test failure; main was not changed.
+
+    - Rebased `eadf0315` to `52098f98`; kept both independent test registrations in the only conflict (`tests/integration.rs`). No lockfile change. Work remains on `t3/stop-end-rule-overriding-review`.
+    - Lint passed. Initial sandbox test stopped in embedded server test; approved retry passed 2213 tests but timed out in `dev510_t3_session_test::a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads` at line 122. Full gates therefore did not pass. Smoke runner stopped; no checks remain running.
+    - No fast-forward, task amend, trust change or push performed. Please resolve the takeover-test timeout before retrying the merge. Live incident replay not run.
+  report:
+    commits:
+    - hash: 52098f98
+      what: reviewed fix rebased onto main; not landed
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: failed
+      reason: approved retry timed out in dev510_t3_session_test takeover test; 2213 passed, 19 not run; UI/release/hooks not reached
+    - command: npm run test:smoke:agent
+      result: not_run
+      reason: stopped after test gate failed
+    next: Investigate takeover timeout, rerun gates, then retry merge
+- date: 2026-11-16T02:59:27.952621+00:00
+  author: mallox
+  text: 'Answer: retry (Retry the merge once (assignee @merge)) (answered in INBOX-329)'
+- date: 2026-11-16T04:21:26.419450+00:00
+  author: claude
+  text: |-
+    Retrying the merge once, as answered in INBOX-329: handed to Merging/@merge.
+
+    - No code change: the reviewed work is `52098f98` on `agent/DEV-566` (rebased `eadf0315`, review passed).
+    - `main` moved on since (`1b6c7857`, 10 commits incl. DEV-593, DEV-594, DEV-588), so the merge job rebases and reruns the checks; the earlier failure was a timeout in `dev510_t3_session_test` after 2213 passes, not in this ticket's tests.
+- date: 2026-11-16T04:55:40.320661+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `8da72b93` on GitHub.
+
+    - Rebased `52098f98` onto `1b6c7857`. The one conflict was in `docs/help/agent.md`: main (DEV-593/594) and this fix had each added a sentence to the same queue paragraph. I kept both.
+    - No lockfile changed. Lint, test (2247 Rust, 1548 UI) and smoke (405) all passed on the rebased commit `9eea131b`. The T3 test that timed out last time passed.
+    - `git merge --ff-only` landed it. I amended the open `.tasks` changes into the commit, then pushed `1b6c7857..8da72b93`, the only unpushed commit.
+    - No rules or config files changed, so `lotar trust` wasn't needed.
+    - No check to rerun: the ticket's check (`lotar show LOCA-333` history) only records the incident. The new regression tests cover the finding.
+    - `agent/DEV-566` now points at `8da72b93`.
+  report:
+    commits:
+    - hash: 8da72b93
+      what: DEV-566 fix, rebased onto 1b6c7857, with the open .tasks changes amended in
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2247 Rust, 1548 UI
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: '405'
+    - command: lotar trust
+      result: not_run
+      reason: no rules or config changed
+    next: 'None: Done when this job ends'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A90e52aeb-423e-4165-a8d9-6ae2412daa40
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab0cc5eb6-2dfb-40ad-8b24-76fbe4ebbfbc
+releases:
+- 7
+description: 'Found 2026-11-15 on LOCA-333 (local repo). The fix agent set Reviewing at 17:39:36 (assignee @review); 8 s later, at 17:39:44, the fix job''s end rule moved it again to Merging/@merge. The review job (job-20261115T174010.077Z-13) then ran with the review prompt but was counted as a merge job: it tagged review-blocked, and its end was logged as a failed merge (cannot fast-forward), tagged merge-retried and sent to @fix. The next job (job-20261115T174245.273Z-26) got the merge prompt for the still-blocked commit. Check: lotar show LOCA-333 history in ~/Development/local. Done when: a job''s end rule doesn''t advance a ticket that the agent already moved during the job, and a merge job never starts while the ticket carries review-blocked without a rework.'
+tags:
+- health
+custom_fields:
+  finding: agent-jobs:review-race
+history:
+- at: 2026-11-15T17:44:04.041701+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-15T17:59:00.995410+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-15T18:13:53.982699+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T18:16:20.004450+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-11-15T18:16:24.994417+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-11-15T18:16:25.868512+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-15T18:23:53.688391+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-524"]}'
+- at: 2026-11-15T18:24:02.588138+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T19:10:49.850507+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-574"]}'
+- at: 2026-11-15T19:11:58.880349+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-blocked
+- at: 2026-11-15T19:12:03.504619+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+  - field: tags
+    old: health, review-returned, review-blocked
+    new: health, review-returned
+- at: 2026-11-15T20:11:10.034949+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-15T20:22:26.637127+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-15T20:42:50.059626+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T20:53:25.154725+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-blocked
+- at: 2026-11-15T20:53:40.975188+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+  - field: tags
+    old: health, review-returned, review-blocked
+    new: health, review-returned
+- at: 2026-11-15T21:28:21.350615+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-582","DEV-583"]}'
+- at: 2026-11-15T21:28:23.255509+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-15T21:32:00.622482+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-15T21:34:12.482187+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T22:06:25.387192+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-blocked
+- at: 2026-11-15T22:06:32.489882+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+  - field: tags
+    old: health, review-returned, review-blocked
+    new: health, review-returned
+- at: 2026-11-15T22:06:51.108120+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-15T22:31:22.412333+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-15T22:41:06.248790+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T23:06:06.633498+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A90e52aeb-423e-4165-a8d9-6ae2412daa40
+- at: 2026-11-15T23:08:52.550597+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-15T23:33:34.109757+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health
+- at: 2026-11-15T23:33:34.225981+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-16T02:59:53.468507+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-16T04:20:47.633907+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-16T04:20:51.598841+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab0cc5eb6-2dfb-40ad-8b24-76fbe4ebbfbc
+- at: 2026-11-16T04:21:26.750958+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-588","DEV-593","DEV-594"]}'
+- at: 2026-11-16T04:21:33.617599+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Merging
+  - field: assignee
+    old: '@fix'
+    new: '@merge'
+- at: 2026-11-16T04:55:47.554341+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-16T05:03:39.822984+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-601"]}'
+- at: 2026-11-16T18:45:21.375312+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-605"]}'
+- at: 2026-11-16T23:30:36.901698+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#7'
+- at: 2026-11-26T03:48:15.865417+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-886"]}'
+- at: 2026-12-17T20:43:17.612152+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1438"]}'
+- at: 2026-12-22T19:41:30.048779+00:00
+  actor: claude
+  changes:
+  - field: archived

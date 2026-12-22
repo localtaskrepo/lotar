@@ -1,67 +1,193 @@
-//! `lotar show <id>` (DEV-18): one task with everything on it.
+//! `lotar show <id>...` (DEV-18): tasks with everything on them.
 
 use crate::api_types::TaskDTO;
-use crate::cli::args::TaskShowArgs;
+use crate::cli::args::{CommentNumbers, TaskShowArgs};
 use crate::cli::handlers::comment::numbered_comment_json;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::elsewhere::ReadTarget;
 use crate::cli::handlers::task::mutation::load_task_including_deleted;
-use crate::errors::LoTaRResult;
+use crate::errors::{LoTaRError, LoTaRResult};
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::types::TaskComment;
 use crate::workspace::TasksDirectoryResolver;
+use serde_json::{Value, json};
+use std::collections::HashSet;
+use std::path::PathBuf;
 
 /// How long a comment's line in `--brief` may get (DEV-884).
 const BRIEF_COMMENT_CHARS: usize = 200;
 
 pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let target = ReadTarget::find(&args.id, resolver)?;
-    let mut ctx = TaskCommandContext::for_reading(&target.resolver, project, Some(&target.id))?;
-    let loaded = load_task_including_deleted(&mut ctx, &target.id, project).map_err(|e| target.explain(e.to_string()))?;
-    let mut task = loaded.task;
-    if let Some(number) = args.comment {
-        let open = crate::types::open_questions(&task.comments);
-        let index = number.checked_sub(1).filter(|&index| task.comments.get(index).is_some_and(|comment| !comment.is_deleted()));
-        let Some(index) = index else {
-            let range = if task.comments.is_empty() { "it has no comments".to_string() } else { format!("comments are #1 to #{}", task.comments.len()) };
-            return Err(format!("{} has no comment #{number}: {range}, deleted ones left out", task.id).into());
+    let [id] = args.ids.as_slice() else {
+        if args.comment.is_some() || args.last.is_some() {
+            return Err("--comment and --last read the comments of one ticket; name only one".into());
+        }
+        return show_several(&args.ids, args.brief, project, resolver, renderer);
+    };
+    let found = Found::load(id, project, resolver)?;
+    match (&args.comment, args.last) {
+        (Some(CommentNumbers::One(number)), _) => show_comment(&found, *number, renderer),
+        (Some(CommentNumbers::Several(numbers)), _) => show_comments(&found, numbers.iter().copied(), renderer),
+        (None, Some(last)) => {
+            let live: Vec<usize> = crate::types::live_comments(&found.task.comments).map(|(index, _)| index + 1).collect();
+            show_comments(&found, live[live.len().saturating_sub(last)..].iter().copied(), renderer)
+        }
+        (None, None) => {
+            match renderer.format {
+                OutputFormat::Json => renderer.emit_json(&found.json(args.brief)?),
+                OutputFormat::Text => found.print_text(args.brief, renderer),
+            }
+            Ok(())
+        }
+    }
+}
+
+/// A task that was looked up, and where it was found.
+struct Found {
+    target: ReadTarget,
+    task: TaskDTO,
+    storage_root: PathBuf,
+}
+
+impl Found {
+    fn load(id: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<Self> {
+        let target = ReadTarget::find(id, resolver)?;
+        let mut ctx = TaskCommandContext::for_reading(&target.resolver, project, Some(&target.id))?;
+        let loaded = load_task_including_deleted(&mut ctx, &target.id, project).map_err(|e| target.explain(e.to_string()))?;
+        Ok(Self { task: loaded.task, storage_root: ctx.storage_root().to_path_buf(), target })
+    }
+
+    fn print_text(&self, brief: bool, renderer: &OutputRenderer) {
+        self.target.announce(renderer);
+        renderer.emit_raw_stdout(render_task_text(&self.task, &self.target.resolver.path, brief));
+    }
+
+    fn json(&self, brief: bool) -> LoTaRResult<Value> {
+        let mut task = self.task.clone();
+        if brief {
+            for comment in &mut task.comments {
+                comment.text = brief_line(&comment.text);
+                comment.report = None;
+                comment.review = None;
+            }
+        }
+        // Deleted comments are left out (DEV-809), so whatever reads this
+        // (the inbox mirror) sees a withdrawn question as gone; the others
+        // carry their stored `number` (DEV-828).
+        let comments: Vec<_> = crate::types::live_comments(&task.comments).map(|(index, comment)| numbered_comment_json(index, comment)).collect();
+        let mut value = serde_json::to_value(&task).map_err(|e| format!("Failed to serialize {}: {e}", task.id))?;
+        if let Some(object) = value.as_object_mut() {
+            object.insert("comments".to_string(), Value::Array(comments));
+            let cost = crate::services::agent_job_service::ticket_agent_cost(&self.storage_root, &task);
+            object.insert("agent_cost".to_string(), json!(cost));
+            if brief {
+                object.remove("history");
+            }
+        }
+        Ok(value)
+    }
+
+    /// Comment `#number` and its index, unless there is none or it is deleted.
+    fn comment(&self, number: usize) -> LoTaRResult<(usize, &TaskComment)> {
+        let comments = &self.task.comments;
+        crate::types::live_comments(comments).find(|(index, _)| index + 1 == number).ok_or_else(|| {
+            let range = if comments.is_empty() { "it has no comments".to_string() } else { format!("comments are #1 to #{}", comments.len()) };
+            format!("{} has no comment #{number}: {range}, deleted ones left out", self.task.id).into()
+        })
+    }
+}
+
+/// Each ticket once, in the order given; one that can't be read is an error
+/// after the others are printed (DEV-1554).
+fn show_several(ids: &[String], brief: bool, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    let mut asked = HashSet::new();
+    let mut shown = HashSet::new();
+    let mut tasks = Vec::new();
+    let mut not_found = Vec::new();
+    let mut errors = Vec::new();
+    for id in ids.iter().filter(|id| asked.insert(id.as_str())) {
+        let found = match Found::load(id, project, resolver) {
+            Ok(found) => found,
+            Err(error) => {
+                not_found.push(id);
+                errors.push(error);
+                continue;
+            }
         };
-        let comment = &task.comments[index];
-        target.announce(renderer);
+        // `12`, `DEV-12`, `lotar:DEV-12` and a moved task's old ID can name one ticket.
+        let folder = &found.target.resolver.path;
+        if !shown.insert((folder.canonicalize().unwrap_or_else(|_| folder.clone()), found.task.id.clone())) {
+            continue;
+        }
         match renderer.format {
-            OutputFormat::Json => renderer.emit_json(comment),
-            OutputFormat::Text => renderer.emit_raw_stdout(comment_text(index, comment, open.contains(&index)).trim()),
-        }
-        return Ok(());
-    }
-    if matches!(renderer.format, OutputFormat::Text) {
-        target.announce(renderer);
-        renderer.emit_raw_stdout(render_task_text(&task, &target.resolver.path, args.brief));
-        return Ok(());
-    }
-    if args.brief {
-        for comment in &mut task.comments {
-            comment.text = brief_line(&comment.text);
-            comment.report = None;
-            comment.review = None;
+            OutputFormat::Json => tasks.push(found.json(brief)?),
+            OutputFormat::Text => {
+                if shown.len() > 1 {
+                    renderer.emit_raw_stdout("");
+                }
+                found.print_text(brief, renderer);
+            }
         }
     }
-    // Deleted comments are left out (DEV-809), so whatever reads this
-    // (the inbox mirror) sees a withdrawn question as gone; the others
-    // carry their stored `number` (DEV-828).
-    let comments: Vec<_> =
-        task.comments.iter().enumerate().filter(|(_, comment)| !comment.is_deleted()).map(|(index, comment)| numbered_comment_json(index, comment)).collect();
-    let mut value = serde_json::to_value(&task).map_err(|e| format!("Failed to serialize {}: {e}", task.id))?;
-    if let Some(object) = value.as_object_mut() {
-        object.insert("comments".to_string(), serde_json::Value::Array(comments));
-        let cost = crate::services::agent_job_service::ticket_agent_cost(ctx.storage_root(), &task);
-        object.insert("agent_cost".to_string(), serde_json::json!(cost));
-        if args.brief {
-            object.remove("history");
+    if matches!(renderer.format, OutputFormat::Json) {
+        renderer.emit_json(&json!({ "tasks": tasks, "not_found": not_found }));
+    }
+    report(errors, renderer)
+}
+
+fn show_comment(found: &Found, number: usize, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    let (index, comment) = found.comment(number)?;
+    found.target.announce(renderer);
+    match renderer.format {
+        OutputFormat::Json => renderer.emit_json(comment),
+        OutputFormat::Text => {
+            let open = crate::types::open_questions(&found.task.comments).contains(&index);
+            renderer.emit_raw_stdout(comment_text(index, comment, open).trim());
         }
     }
-    renderer.emit_json(&value);
     Ok(())
+}
+
+/// The comments `numbers` name; one that doesn't exist is an error after the
+/// others are printed (DEV-1554).
+fn show_comments(found: &Found, numbers: impl Iterator<Item = usize>, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    let mut comments = Vec::new();
+    let mut not_found = Vec::new();
+    let mut errors = Vec::new();
+    for number in numbers {
+        match found.comment(number) {
+            Ok(comment) => comments.push(comment),
+            Err(error) => {
+                not_found.push(number);
+                errors.push(error);
+            }
+        }
+    }
+    match renderer.format {
+        OutputFormat::Json => {
+            let comments: Vec<_> = comments.into_iter().map(|(index, comment)| numbered_comment_json(index, comment)).collect();
+            renderer.emit_json(&json!({ "id": found.task.id, "comments": comments, "not_found": not_found }));
+        }
+        OutputFormat::Text if !comments.is_empty() => {
+            let open = crate::types::open_questions(&found.task.comments);
+            let texts: Vec<_> = comments.into_iter().map(|(index, comment)| comment_text(index, comment, open.contains(&index)).trim().to_string()).collect();
+            found.target.announce(renderer);
+            renderer.emit_raw_stdout(texts.join("\n\n"));
+        }
+        // `--last` on a ticket without comments.
+        OutputFormat::Text if errors.is_empty() => renderer.emit_info(format_args!("No comments for {}.", found.task.id)),
+        OutputFormat::Text => {}
+    }
+    report(errors, renderer)
+}
+
+/// Print all errors but the last, which the caller prints as the command's own.
+fn report(mut errors: Vec<LoTaRError>, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    let last = errors.pop();
+    for error in &errors {
+        renderer.emit_error(error);
+    }
+    last.map_or(Ok(()), Err)
 }
 
 /// A comment's first line, cut at [`BRIEF_COMMENT_CHARS`] with `…`.

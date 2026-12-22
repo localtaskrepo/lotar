@@ -1,0 +1,117 @@
+title: Worktree cleanup keeps a branch whose work landed in a conflicting form
+status: Done
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-13T03:13:31.986812+00:00
+modified: 2026-11-25T05:42:12.287332+00:00
+relationships:
+  related:
+  - DEV-343
+  - DEV-366
+  - DEV-413
+  - DEV-408
+  - DEV-456
+  - DEV-467
+  - DEV-523
+  - DEV-793
+comments:
+- date: 2026-11-13T04:25:01.119559+00:00
+  author: claude
+  text: |-
+    Done in b8a92f12 on agent/DEV-411 (signed).
+    - Record: a merge job that succeeds writes the git ref refs/lotar/landed/<branch>/<branch commit>, pointing at main's HEAD at the job's end. branch_landed accepts a branch when the record for its current commit exists and points at a commit on main. A branch with a commit added after the record has no matching record and is kept. Cleanup (at Done, and lotar agent worktree cleanup --delete-branches) deletes the records along with the branch.
+    - What it landed: a merge job whose branch conflicts with main (no cherry, merge-tree or fast-forward) still succeeds when main gained commits since the job started whose subject starts with the ticket ID and that together change every file the branch changes. The job log names those commits and the record. If any file is left out, the job fails as before and nothing is recorded. The merge-job note in the agent prompt now asks the agent to start such commits with the ticket ID.
+    - Docs: docs/help/agent.md (merge jobs, cleanup).
+    - Tests (tests/agent_safety_test.rs): done_removes_a_branch_the_merge_job_landed_in_a_conflicting_form (main changes the fixed lines and the merge job lands the fix reworked in the main checkout; it fails without the fix with 'can't be fast-forwarded'), and merge_job_that_lands_part_of_a_conflicting_branch_fails.
+    Checks: npm run lint passed. npm test: 2121 Rust passed, release 47 and hooks 7 passed, UI 1506 of 1507: SprintsList.backlogPagination timed out at 30 s at load average ~30, failed 1 of 3 runs alone and passed twice; I changed no frontend files. npm run smoke did NOT give a verdict: 37 of 385 failed, then 41 of 109 on a rerun of the failed files. All failures were timeouts at load average 48 to 86 from other sessions, including the pure-Node harness.mcp-client tests. Smoke needs a rerun on a quiet machine before the merge.
+- date: 2026-11-13T06:04:23.040206+00:00
+  author: claude
+  text: 'Merged into main as 3d4db183 (rebased twice onto a moving main without conflicts, fast-forward, signed). Checks in the worktree on the final rebase: npm run lint passed; cargo nextest 2125 of 2125 passed; the 14 agent, automation and review smoke specs passed (94 tests), because DEV-408 changed agent_job_service.rs since the last full smoke. Earlier on the first rebase: frontend 1507/1507, release 47 and hooks 7 passed; full smoke had 11 UI failures at load ~45 that all passed on rerun. Full Rust runs at load 25 to 35 failed merge-pipeline tests on their 6 to 10 s waits; they timed the same on main''s code as on this branch (2.4 to 3.2 s each, 3 runs apiece), so load caused them, not this change. responses_forbid_cross_site_framing failed next to the other web tests on main''s code too; filed as DEV-413.'
+- date: 2026-11-13T06:04:48.036397+00:00
+  author: claude
+  text: 'Pushed to origin main (15bf3621..9d092a72): 3d4db183 and the ticket updates 9d092a72. The pre-push hook passed. No health check applies, because this isn''t a health ticket.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad54e514d-2f5a-4de7-8a11-2c664f0f31b5
+releases:
+- 4
+description: |-
+  Worktree cleanup still keeps a branch whose work landed on main in a reworked form that conflicts at every commit. DEV-366 handled rebased and reworked branches but named this case (DEV-343's real branch) as left over, with "a record of what the merge job landed" as the fix, "a follow-up if wanted". No ticket tracked it. Found by the QA test run in standards (STD-59, 2026-11-12).
+
+  ## Done when
+  - [ ] The merge job records what it landed for a ticket, and cleanup removes a Done ticket's worktree and branch when that record is on main
+  - [ ] Test with a branch whose commits conflict with main's version of the same change
+history:
+- at: 2026-11-13T03:13:32.083222+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-343","DEV-366"]}'
+- at: 2026-11-13T03:13:32.242285+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-13T03:13:32.689742+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-13T03:13:33.339378+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad54e514d-2f5a-4de7-8a11-2c664f0f31b5
+- at: 2026-11-13T04:25:59.804313+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@merge'
+- at: 2026-11-13T05:33:41.540038+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-413"]}'
+- at: 2026-11-13T06:04:23.120302+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-408"]}'
+- at: 2026-11-13T06:04:57.040865+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-11-13T08:27:34.882180+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-456"]}'
+- at: 2026-11-13T11:02:28.830561+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-467"]}'
+- at: 2026-11-14T00:20:37.019249+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#4'
+- at: 2026-11-14T06:27:21.813262+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-523"]}'
+- at: 2026-11-25T05:42:12.287332+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-793"]}'
+- at: 2026-12-22T19:40:15.265083+00:00
+  actor: claude
+  changes:
+  - field: archived

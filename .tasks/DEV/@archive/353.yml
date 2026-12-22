@@ -1,0 +1,283 @@
+title: Drop the t3 job's foreground-only prompt line once T3 Code's --wait waits for background work
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-11-12T04:05:45.260312+00:00
+modified: 2026-11-18T00:50:31.526148+00:00
+relationships:
+  related:
+  - DEV-335
+  - DEV-401
+  - DEV-400
+  - DEV-652
+  - DEV-657
+  - DEV-503
+  - DEV-318
+  - DEV-663
+  - DEV-658
+comments:
+- date: 2026-11-17T16:12:37.224139+00:00
+  author: claude
+  text: T3 Code v0.1.10 (stable, 2026-11-17 01:44Z) contains merge commit 671f854 (`--wait` waits for background work). The Mac still runs v0.1.9; once it's installed, the next step is the owner's (assign @fix). Noted by the communication review (standards STD-17).
+- date: 2026-11-17T17:33:26.317312+00:00
+  author: claude
+  text: 'Owner 2026-11-17 (chief of staff picker): "Yes, start DEV-353". T3 Code v0.1.10 is installed (t3 --version) and has #34696 ("thread --wait returns once background work the agent waits on has ended", merge 671f854). Note: the CLI waits only up to 10 s for the run the background work wakes; check a slow case on a real thread and say what happens.'
+- date: 2026-11-17T17:54:53.607493+00:00
+  author: claude
+  text: |-
+    Removed the t3 prompt line: T3 Code v0.1.10's `--wait` now waits for awaited background work, and a real lotar t3 job ended only after the wake run
+
+    - Check, `t3 v0.1.10`: background `sleep 90` + `t3_background_wait`, then end turn → `--wait` returned after 104 s with run ordinal 2's `WAKE-REPLY: BG-DONE`. Same with `sleep 4`, the short case the PR warns about.
+    - lotar job `job-20261117T174538.196Z-1` (scratch TEST project, `--runner t3`): `lotar agent logs` shows the first turn's "Waiting for the background sleep." at 17:46:11, `agent_job_completed` at 17:47:12, summary `WAKE-REPLY: BG-DONE`. I removed its worktree and `agent/TEST-1` branch afterwards. The 3 test threads are still in T3 Code.
+    - Removed the "job ends with your turn… run checks in the foreground" line and its code comment in `crates/lotar-agent/src/services/agent_job_service.rs` `t3_thread_notes`.
+    - `tests/dev318_t3_runner_test.rs` was removed in DEV-503, so no test assertion was left to drop.
+    - `docs/help/agent.md` (T3 Code threads) now says the job ends after the wake run (0.1.10+). It names the limit left: T3's CLI looks for the wake run for only 10 s.
+    - Standards `configs/lotar/automation.yml` work prompt step 4 ("Don't end your turn while tests or other background work still run"): for t3 jobs it can go. Keep it if the prompt also runs on non-t3 runners: their jobs still end at turn end. Not changed here (other repo).
+  report:
+    commits:
+    - hash: 84f033d52
+      what: drop the t3 prompt line and its code note, reword the docs/help/agent.md note
+    checks:
+    - command: t3 thread start --wait, 90 s background wait
+      result: passed
+      reason: returned after 104 s with the wake run's reply
+    - command: t3 thread start --wait, 4 s background wait
+      result: passed
+      reason: wake run's reply after 18 s
+    - command: lotar agent run TEST-1 --runner t3 --wait, 60 s background wait (scratch tasks dir)
+      result: passed
+      reason: 'completed after 94 s, summary WAKE-REPLY: BG-DONE'
+    - command: npm run lint
+      result: passed
+      reason: lint:agent
+    - command: npm test
+      result: passed
+      reason: test:agent, 2307 Rust + 1548 UI tests
+    - command: npm run smoke
+      result: passed
+      reason: 405 tests
+    - command: wake run that starts more than 10 s late
+      result: not_run
+      reason: no way to force it
+    next: Review, then merge
+- date: 2026-11-17T17:58:33.255248+00:00
+  author: claude
+  text: |-
+    Review: passed. `84f033d52` does what "Done when" asks, and nothing else.
+
+    - **Fix in T3 Code:** the installed `t3` is v0.1.10. `gh api …/compare/671f854…v0.1.10` gives `behind_by: 0`, so the release has merge commit `671f854`.
+    - **DEV-335 check:** the job record (`r3.json` in the fix agent's scratchpad) shows `job-20261117T174538.196Z-1` `completed` at 17:47:12 with `last_message: "WAKE-REPLY: BG-DONE"`, so the job ended after the wake run.
+    - **Diff:** removes the prompt line and its code comment in `crates/lotar-agent/src/services/agent_job_service.rs` (`t3_thread_notes`). Rewords `docs/help/agent.md:173`, which now also names the 10 s limit from the PR.
+    - **Leftovers:** none. `grep` finds no other copy of the line or of the 0.1.9 note. The DEV-318 test file went in DEV-503, as the fix agent says. No stray files, and the scratch tasks dir and the `agent/TEST-1` worktree are gone.
+    - **Main:** main gained `285356174` (DEV-663) since this branch. It doesn't touch these lines.
+    - **Left to the owner:** the step "Don't end your turn while…" in standards `configs/lotar/automation.yml` (lines 127, 214, 309, 491, 773). The fix agent left it alone and said only when it could go, which is right: it lives in another repo and only the owner decides. No ticket filed.
+    - **Findings:** none, blocking or minor.
+  report:
+    checks:
+    - command: cargo fmt --all --check
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/t3/) | test(/agent_job/) | test(/prompt/)'
+      result: passed
+      reason: 76 tests
+    - command: npm run lint
+      result: not_run
+      reason: fix agent ran it; I reran fmt and clippy on the changed crate
+    - command: npm test
+      result: not_run
+      reason: fix agent ran it; I reran the t3 and agent job tests
+    - command: npm run smoke
+      result: not_run
+      reason: no UI or REST change
+- date: 2026-11-17T18:03:57.290097+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `d6da943ef` is on `main` and `origin/main`
+
+    - Rebased onto `285356174` (DEV-663) with no conflicts. The commit moved from `84f033d52` to `bb382b39a`, so I ran every check again. No lockfile changed.
+    - `git merge --ff-only` into the main checkout, then amended the ticket files (`.tasks/DEV/318, 324, 353, 663.yml`) into the commit, which made it `d6da943ef`.
+    - No rule or config files changed, so I didn't run `lotar trust`.
+    - Pushed `285356174..d6da943ef`, and the pre-push hook passed. The main checkout is clean.
+  report:
+    commits:
+    - hash: d6da943ef
+      what: drop the t3 prompt line, reword the agent.md note
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2308 Rust, 1548 UI, release and hook tests
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 405 tests
+references:
+- link: https://github.com/pingdotgg/t3code/pull/34696
+- link: https://github.com/pingdotgg/t3code/issues/34688
+- code: src/services/agent_job_service.rs#1170-1181
+- code: tests/dev318_t3_runner_test.rs#147-148
+- file: docs/help/agent.md
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0945bb5d-10c1-4125-90c0-71b793b9cca9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A16380bec-54a4-4c33-b7c2-c3a7129e4723
+releases:
+- 9
+description: |-
+  T3 Code fixed [#34688](https://github.com/pingdotgg/t3code/issues/34688) in [PR #34696](https://github.com/pingdotgg/t3code/pull/34696), merged 2026-11-12 03:56 UTC: `t3 thread start --wait` and `t3 thread send --wait` now wait for background work the agent waits on and print the run it wakes. Until a release has it, lotar keeps the DEV-335 workaround. Once one does, the workaround goes. Filed by claude on mallox's go-ahead (2026-11-12).
+
+  ## Blocked on
+  A T3 Code release that contains merge commit `671f85417c6633f6cbb2965a196c266463392e7f`. On 2026-11-12, v0.1.9 was the latest stable release and the newest preview (`0.1.10-preview.20261112.4560`, 03:22 UTC) predates the merge. Check with:
+
+  ```sh
+  gh release list -R pingdotgg/t3code --exclude-pre-releases --limit 3
+  ~/.t3/bin/t3 --version
+  ```
+
+  When the installed `t3` has the fix: `lotar assignee DEV-353 @fix`.
+
+  ## Limits of the fix (from the PR)
+  - CLI only. The gap itself is in T3 Code's Claude adapter, which drops the awaited background task before it records the run that task wakes. The CLI bridges it by checking for a later run every 500 ms for up to 10 s.
+  - It still returns early when a wake run takes more than 10 s to start, or when the background task ends before the first wait slice times out.
+
+  So the "finish in the foreground" advice may still be worth keeping in a softer form; decide from the check below.
+
+  ## Workaround to remove
+  - `src/services/agent_job_service.rs` `t3_thread_notes`: the line "The job ends when your turn ends…"
+  - `tests/dev318_t3_runner_test.rs`: the assertion on that line
+  - `docs/help/agent.md` (T3 Code threads): the note that names 0.1.9
+  - Not in this repo: standards `configs/lotar/automation.yml`, "Agent tickets" prompt step 3 ("Don't end your turn while tests or other background work still run"). Say in a comment whether it can go too.
+
+  ## Done when
+  - [ ] The installed `t3` has the fix
+  - [ ] DEV-335's check passes on it: a t3 job whose agent runs a long background command, waits on it with `t3_background_wait` and ends its turn completes only after the wake run, with that run's reply (`lotar agent logs <job>`)
+  - [ ] The workaround line, its test assertion and the doc note are removed or reworded to match what the check showed; `npm run lint`, `npm test` and `npm run smoke` pass
+tags:
+- backend
+history:
+- at: 2026-11-12T04:05:45.620984+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-335"]}'
+- at: 2026-11-12T04:06:03.663137+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-11-12T04:06:03.870140+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://github.com/pingdotgg/t3code/pull/34696
+- at: 2026-11-12T04:06:03.978942+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://github.com/pingdotgg/t3code/issues/34688
+- at: 2026-11-12T04:06:04.205355+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:src/services/agent_job_service.rs#1170-1181
+- at: 2026-11-12T04:06:04.338035+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:tests/dev318_t3_runner_test.rs#147-148
+- at: 2026-11-12T04:06:04.468887+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:docs/help/agent.md
+- at: 2026-11-13T00:31:54.997475+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-401"]}'
+- at: 2026-11-13T01:08:59.087984+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-400"]}'
+- at: 2026-11-17T06:59:33.127840+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-652"]}'
+- at: 2026-11-17T09:15:01.656763+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-657"]}'
+- at: 2026-11-17T17:33:26.670317+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-11-17T17:33:26.733556+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-17T17:41:53.813469+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0945bb5d-10c1-4125-90c0-71b793b9cca9
+- at: 2026-11-17T17:54:54.116498+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-503"]}'
+- at: 2026-11-17T17:55:05.804677+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T17:55:07.537542+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A16380bec-54a4-4c33-b7c2-c3a7129e4723
+- at: 2026-11-17T17:58:33.514078+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-318","DEV-663"]}'
+- at: 2026-11-17T17:58:43.142142+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-17T18:04:05.293322+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-18T00:44:13.910093+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#9'
+- at: 2026-11-18T00:50:31.526148+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-658"]}'
+- at: 2026-12-22T19:39:47.154029+00:00
+  actor: claude
+  changes:
+  - field: archived

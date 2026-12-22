@@ -1,0 +1,100 @@
+title: Job instructions read a ticket with lotar list <ID>, which also returns every ticket that mentions the ID
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-14T07:27:23.372003+00:00
+modified: 2026-11-15T07:59:19.368071+00:00
+relationships:
+  related:
+  - DEV-468
+  - DEV-496
+  - DEV-511
+  - DEV-521
+comments:
+- date: 2026-11-14T08:03:30.242278+00:00
+  author: claude
+  text: 'Fixed in 9976ba1f (agent/DEV-529). Job instructions (docs/help/agent-instructions.md) and the lotar-workflow and lotar-dev-tracking skills now read the ticket with `--format json show <ID>`. `lotar list <ID>` with a full ID (also REST/MCP/web UI, via task_query::apply) puts that task first in every non-relevance order; the others keep their order. docs/help/list.md says so and points to show. New test dev167_text_search_test::cli_list_with_a_full_id_puts_that_task_first (fails without the fix); agent_job_service test updated. Checks: npm run lint, npm run test:agent (2161 Rust + 1537 UI passed), npm run smoke (401 passed).'
+- date: 2026-11-14T08:24:24.942264+00:00
+  author: codex
+  text: 'Review: passed. Reviewed full commit diff, acceptance criteria/comments, shared query before pagination and recent main history. No findings or UI changes. Web build and diff check passed. All 5 focused search tests passed; runner exited 1 because macOS xcrun left xcrun_db in its temp folder. Used RUSTC_WRAPPER= after sandbox denied sccache. Full lint/test/smoke were not independently rerun. No files, commits, status or assignee changed; no durable guidance finding.'
+- date: 2026-11-14T08:44:34.797881+00:00
+  author: codex
+  text: 'Merged into main: reviewed fix 9976ba1f rebased to 61147463, fast-forwarded, then amended only pending .tasks files as instructed; final main commit c0511cb0. Checks on final rebase: lint:agent passed, test:agent passed (2166 Rust, 1537 UI, release and hooks), test:smoke:agent passed (401). Initial sandbox bind failures resolved by running checks outside sandbox with RUSTC_WRAPPER=. Main instructions verified to use --format json show; full-ID regression passes with mentioning tickets. Main was clean after amend. Not pushed: oldest unpushed commit ff84b766 belongs to DEV-496, currently HelpNeeded; DEV-521 also HelpNeeded, DEV-468/DEV-511 Merging. No finished prefix exists before the first unfinished commit. Status and assignee left for job automation.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A562d7c7d-eec9-4342-90fe-a19d62a56145
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A63ab5f8c-3b49-48d0-86c5-0f9f59851f04
+releases:
+- 6
+description: |-
+  Found 2026-11-14 on standards STD-96. The built-in job instructions' quick reference says to read ticket details with `lotar --format json list STD-96`. That is a text search: in standards it returns 7 tickets (STD-105, STD-97, STD-96, INBOX-125, STD-110, INBOX-123, INBOX-54), and the asked-for ticket is not first. An agent that took `tasks[0]` wrote STD-97's description into STD-96 (history 2026-11-13T21:15:12), and lotar's link detection then added a wrong STD-95 relationship.
+
+  ## Done when
+  - [ ] The job instructions' quick reference reads a ticket with a command that returns exactly that ticket (e.g. `lotar --format json show <ID>`, or `list` with an exact ID filter).
+  - [ ] `lotar list <ID>` with an argument that is a full ticket ID either returns that ticket alone or puts the exact match first; docs/help/list.md says which.
+  - [ ] Test: list with a full ID in a workspace where other tickets mention that ID.
+tags:
+- health
+custom_fields:
+  finding: std-96:list-by-id
+history:
+- at: 2026-11-14T07:27:23.630997+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-14T07:47:44.022295+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-14T07:47:45.460977+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A562d7c7d-eec9-4342-90fe-a19d62a56145
+- at: 2026-11-14T08:03:41.273257+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-14T08:21:42.248299+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A63ab5f8c-3b49-48d0-86c5-0f9f59851f04
+- at: 2026-11-14T08:24:31.532033+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-14T08:44:35.159645+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-468","DEV-496","DEV-511","DEV-521"]}'
+- at: 2026-11-14T08:44:47.364282+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-15T07:59:19.368071+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#6'
+- at: 2026-12-22T19:41:14.423131+00:00
+  actor: claude
+  changes:
+  - field: archived

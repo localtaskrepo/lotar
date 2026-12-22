@@ -1,0 +1,59 @@
+title: Write user help for Jira/GitHub sync (pull, push, sync check)
+status: Done
+priority: Medium
+type: Chore
+reporter: mallox
+assignee: claude
+created: 2026-10-31T22:06:39.506165+00:00
+modified: 2026-11-04T05:03:03.240557+00:00
+relationships:
+  related:
+  - DEV-253
+  - DEV-281
+  - DEV-300
+comments:
+- date: 2026-11-03T22:49:21.134052+00:00
+  text: |-
+    Outcome: fixed (written by a delegated agent, reviewed, built and committed by the coordinator). New docs/help/sync.md covers pull, push and sync check: options (remote, -p, --task, --auth-profile, --dry-run, --format json), remote setup, auth profiles in ~/.lotar and their env vars, field mapping, Jira Markdown-style descriptions, reports and recovering an interrupted push. src/help/mod.rs aliases pull and push to the sync page, so lotar help sync|pull|push and lotar pull --help work. Linked from help/index.md, cli-tour.md, config-reference.md (also documents auth profile method/base_url/api_url), main.md and README; developers/sync.md points to it and its Jira example filter now includes the project clause.
+    Evidence: built; lotar help sync/pull/push and lotar pull --help print the page; tests/help_module_unit_test.rs sync_help_answers_for_pull_and_push; the page's remotes pass config validate and push dry runs behave as described (agent check).
+    Follow-ups noticed (not fixed here): an unset token_env variable name is sent as the token (401); a sync with failures still exits 0 with status ok.
+description: |-
+  Found by the DEV-253 product review and confirmed by an independent check that re-read the code and reproduced it where feasible.
+
+  Findings:
+
+  1. [medium] Jira/GitHub sync (pull, push, sync check) has no user help page; `lotar help sync|pull|push` fails (review ref docs#6)
+     Where: docs/help/index.md:12, src/help/mod.rs:29-38, docs/developers/sync.md:1, docs/developers/README.md:3
+     Evidence: There is no docs/help/sync.md. `lotar help sync`, `lotar help pull` and `lotar help push` each print `❌ ... No help available for command 'sync'`, and `lotar pull --help` errors the same way. README, index.md, cli-tour.md, config-reference.md and site/compare.html all send users to docs/developers/sync.md, which starts "This document defines the manual-only sync contract". It is not embedded in the binary. developers/README.md:3 says "End-user walkthroughs now live exclusively in docs/help/".
+     Impact: A beta feature advertised on the homepage has no offline, version-matched user help. Its flags (--auth-profile, --task, --dry-run) are documented only in a developer contract doc.
+     Suggested fix: Add docs/help/sync.md: user walkthrough, flags, auth profile setup, dry-run, reports. Map pull/push/sync to it in HELP_ALIASES, and keep the contract details in docs/developers/sync.md.
+
+  Acceptance: each finding above is fixed (with a regression test where behavior changes) or explicitly declined with a reason recorded here.
+history:
+- at: 2026-10-31T22:06:39.568931+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-253"]}'
+- at: 2026-11-03T22:49:21.158309+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Done
+  - field: assignee
+    new: claude
+- at: 2026-11-04T02:16:07.762245+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-281"]}'
+- at: 2026-11-04T05:03:03.240557+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-300"]}'
+- at: 2026-12-22T19:39:30.079095+00:00
+  actor: claude
+  changes:
+  - field: archived

@@ -1,0 +1,41 @@
+title: 'Lint is at its unused-code limit: remove the dead smoke and web code knip lists, and lower the limit'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-22T19:45:32.512189+00:00
+modified: 2026-12-22T19:45:42.165484+00:00
+effort: 1.27pt
+relationships:
+  related:
+  - DEV-1564
+description: |-
+  `npm run lint:gates:js` allows 22 knip issues and the repo has exactly 22 (`knip --max-issues 21` fails). The next unused export or file in any branch fails lint, although that branch only added one. Run `npx knip --no-progress --reporter compact` for the list.
+
+  Dead by a text search of `view`, `smoke` and `scripts` as well:
+
+  - `type-fest` in `package.json` (no import)
+  - `smoke/helpers/index.ts`, and the alias `@smoke/helpers` in `smoke/vitest.config.ts` (no import uses it)
+  - `withFramedMcpClient` in `smoke/helpers/mcp-harness.ts`
+  - `automationConditionFieldOptions` and `automationSetFieldOptions` in `view/utils/automationRules.ts`
+
+  Not dead, only reported:
+
+  - `smoke/fixtures/timed-out-test/timed-out.fixture.ts`: `harness.failed-test-cleanup.smoke.spec.ts` runs it through its own vitest config. Keep it and make it a knip entry.
+  - 7 smoke specs import from `playwright`, which `package.json` doesn't list; it lists `@playwright/test`.
+  - `initializeFramedMcp` is a second name for `initializeMcp`.
+  - 8 unused exported types in `view/api/types.ts` and `view/api/agentTypes.ts` mirror REST shapes, which AGENTS.md asks for. Keep them.
+
+  ## Done when
+
+  - [ ] The dead code above is gone, with any type or helper only it used. Search again first: skip and name anything used by then.
+  - [ ] The timed-out fixture stays and still runs; knip no longer reports it.
+  - [ ] The smoke specs import Playwright from `@playwright/test`, and `initializeFramedMcp` is replaced by `initializeMcp`.
+  - [ ] `--max-issues` in `package.json` equals the count that is left (the 8 REST types count as 2 to 8, as knip counts them).
+  - [ ] No behaviour changes: `npm run lint` and `npm run test:changed` pass, and so do the changed smoke specs.
+history:
+- at: 2026-12-22T19:45:42.165484+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.27pt

@@ -1,0 +1,34 @@
+title: 'Tests: REST code references, jobs/answer and failed sync pulls have no test'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-22T19:45:34.309366+00:00
+modified: 2026-12-22T19:45:42.316574+00:00
+effort: 1.27pt
+relationships:
+  related:
+  - DEV-1564
+description: |-
+  No Rust test or smoke spec names these REST routes, and no test covers these sync failures. Found by a text search on 2026-12-22 and by reading the code; no bug is known.
+
+  - `POST /api/tasks/references/code/add` and `/code/remove`, and `POST /api/tasks/references/remove` (`crates/lotar-lib/src/routes/tasks/references.rs`). The service behind the code routes has tests; the routes don't. The file and link routes are tested in `dev61_reference_kinds_test.rs` and `dev60_shared_mutation_test.rs`.
+  - `POST /api/jobs/answer` (`crates/lotar-lib/src/routes/jobs.rs`) and `AgentJobService::answer_question`, which the Agents page uses to answer an agent's permission request (`on_permission: ask`).
+  - `perform_pull` (`crates/lotar-lib/src/services/sync_service/pull.rs`) when saving a local ticket fails. `docs/developers/sync.md` ("Creation recovery") says what must hold.
+
+  Extend existing test files where they fit. No new smoke specs.
+
+  ## Done when
+
+  - [ ] Code reference add and remove over REST: added, added again (`added: false`), removed, removed again (`removed: false`), an empty `id` and an empty `code` (400), and add without a git repository (400).
+  - [ ] `/api/tasks/references/remove` for `jira` and `github`: removed, not there (`removed: false`), and another `kind` (400).
+  - [ ] `/api/jobs/answer`: an answer reaches the waiting job and it goes on. An unknown job, a wrong `request` and an unknown `option` each give 400 and leave the question open.
+  - [ ] A pull of several issues where updating one ticket fails: the others are still applied, and the report has one failed entry with the reason.
+  - [ ] A pull where creating a ticket fails: the report has a failed entry, `.sync-pending.json` keeps the intent, and the next pull stops with "Indeterminate sync creation" and creates no duplicate.
+  - [ ] A bug these tests show is fixed here when small, otherwise it gets its own ticket.
+history:
+- at: 2026-12-22T19:45:42.316574+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.27pt

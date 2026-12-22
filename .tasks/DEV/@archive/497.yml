@@ -1,0 +1,462 @@
+title: 'Cargo workspace step 1: a web-only change rebuilds only the embedded assets and the binary'
+status: Done
+priority: High
+type: Chore
+reporter: claude
+created: 2026-11-13T22:21:42.991432+00:00
+modified: 2026-12-22T03:32:05.783077+00:00
+relationships:
+  blocks:
+  - DEV-499
+  - DEV-417
+  related:
+  - DEV-493
+  - DEV-417
+  - DEV-507
+  - DEV-508
+  - DEV-489
+  - DEV-503
+  - DEV-532
+  - DEV-467
+  - DEV-481
+  - DEV-760
+  - DEV-1225
+  - DEV-1173
+  - DEV-1540
+comments:
+- date: 2026-11-13T22:48:06.295902+00:00
+  author: claude
+  text: 'Done in 06ecd227. The repo is a cargo workspace now: the library stays at the root (package lotar, src/, tests/, build.rs for help docs, OpenAPI and the git probe, plus lotar-agent-wrapper); crates/lotar-web-assets embeds target/web-embed with its own build.rs; crates/lotar-cli (package lotar-cli, bin lotar, src/main.rs moved there) depends on both and calls lotar::web_server::set_embedded_assets at start. Version, clap, serde_json and tempfile come from [workspace.package]/[workspace.dependencies]; lints are workspace lints. Tests in tests/ find lotar next to lotar-agent-wrapper (common::lotar_bin(), replaces CARGO_BIN_EXE_lotar and cargo_bin!); crates/lotar-cli/tests/embedded_web_ui_test.rs checks that the binary serves the embedded index (and makes workspace test runs build the binary). Caveat in docs/developers/testing.md and the testing-strategy skill: -p lotar alone doesn''t rebuild the binary, so filter with -E. Timings after a real change in target/web-embed, before -> after: cargo build (dev) 5.6 s -> 1.0 s, cargo nextest run --no-run 6.6 s -> 0.9 s, cargo build --profile smoke 1m13s -> 1.3 s; only lotar-web-assets and lotar-cli compile. Checks: npm run lint:agent, npm run test:agent (2141 Rust tests, 1515 UI, release and hook tests), npm run smoke (390/390), cargo deny check, cargo build --release --locked --all-features (both binaries; the release binary serves the embedded UI), CI''s nextest selections listed fine. Not run here: the cross build (cross images are x86_64 only, this Mac is arm64; CI''s armv7 job covers it) and nfpm (not installed). ci.yml has no path filters from DEV-493 on main, so nothing to update there. Docs updated: docs/developers (main, cli, identity, errors, testing, platform-test-verification), release-guide, ci.yml comment.'
+- date: 2026-11-13T23:10:54.911901+00:00
+  author: codex
+  text: 'Review: blocking. P1 Cargo.toml:38-42 and crates/lotar-cli/Cargo.toml:2: moving the binary breaks required repository-root installation. Reproduced RUSTC_WRAPPER= cargo install --path . --root /tmp/dev497-review-install --offline --bin lotar: no bin target named lotar in package lotar. Default root installation selects only lotar-agent-wrapper. Preserve repository installation and add an install regression check. Read diff 06ecd227 versus main, ticket comments, DEV-493 approval, DEV-499, release/Cross/Docker tooling and recent main history. Reran cargo run -- --version (passed with sandbox-blocked sccache disabled), release/npm tests 47/47 and hooks 7/7. Full lint, nextest, smoke, release cross builds, nfpm and incremental timings not independently rerun. No UI changes, source edits or commits; status and assignee unchanged. No minor tickets.'
+- date: 2026-11-13T23:42:18.497102+00:00
+  author: claude
+  text: 'Rework of the blocking review, amended as 4431702a. Finding (cargo install --path . installs no lotar): fixed. The root Cargo.toml is the lotar binary''s package again (bin lotar from src/main.rs, which moved back; tests/embedded_web_ui_test.rs), depending on crates/lotar-lib and crates/lotar-web-assets. The library''s manifest is crates/lotar-lib/Cargo.toml (package lotar-lib, crate name lotar, lotar-agent-wrapper, the tests); its sources stay in src/, tests/ and build.rs at the root, so DEV-499''s plan and paths hold. build.rs sets REPO_ROOT, which replaces CARGO_MANIFEST_DIR in 8 source/test files. crates/lotar-cli is gone. Regression check: tests/dev497_cargo_install_root_test.rs asserts via cargo metadata that the root package builds the lotar binary; it failed with the bin renamed away from the root package, passes now. cargo install --path . --locked installs lotar (the legacy wrapper isn''t installed from the root any more; release packaging never shipped it). The root package is publish = false (README: not on crates.io), and deny.toml gets allow-wildcard-paths = true: cargo-deny only checks the root manifest''s dependencies, so the path dependencies there were flagged; registry wildcards stay denied. Timings after a change in target/web-embed, only lotar-web-assets and lotar compile: cargo build 0.54 s, cargo nextest run --no-run 0.55 s, cargo build --profile smoke 1.13 s. Checks: npm run lint:agent, npm run test:agent (2142 Rust, 1515 UI, 47 release/npm, 7 hook tests), npm run smoke 390/390, cargo deny check, cargo build --release --locked --all-features (both binaries), cargo install --path . from the worktree. Not run: cross (x86_64-only images on this arm64 Mac) and nfpm (not installed).'
+- date: 2026-11-13T23:53:15.058431+00:00
+  author: codex
+  text: 'Review: blocking. deny.toml:46 changes dependency security policy with allow-wildcard-paths=true without owner approval required by repository guidance. Use explicit versions on internal path dependencies and restore deny.toml, or obtain approval. Second blocking review: route to owner. Read ticket comments, DEV-493 approval, DEV-499, workspace/build/assets/test changes and release/Cross/Docker contracts and main history. Passed cargo check --offline --features schema with RUSTC_WRAPPER disabled, 47 release/npm and 7 hook tests. Full lint/nextest/smoke, install, timings, cross and nfpm not independently rerun. No files, commits, status or assignee changed; no minor tickets.'
+- date: 2026-11-13T23:53:20.762749+00:00
+  author: automation
+  text: The review found blocking problems again after one rework (the comments above). Should an agent rework it once more (lotar assignee DEV-497 @fix), will you decide the findings, or is it WontDo?
+- date: 2026-11-14T00:19:09.621212+00:00
+  author: claude
+  text: 'mallox in the thread (2026-11-14): this goes into v0.15.0 (DEV-417), so an agent reworks it once more (his answer to the question above: `lotar assignee DEV-497 @fix`). Fix the review findings above, then the review and merge follow by the rules.'
+- date: 2026-11-14T00:32:28.414654+00:00
+  author: claude
+  text: 'Second rework, amended as 5799fdf6. Finding (deny.toml:46 allow-wildcard-paths without owner approval): fixed. deny.toml is back to main''s version, unchanged by this branch. Instead the root package''s path dependencies carry the workspace version (Cargo.toml: lotar-lib and lotar-web-assets, version = "0.14.3"), so cargo deny''s wildcards = "deny" passes as is. The root package''s publish = false, added only for that policy, is removed again (main''s state). New test path_dependencies_carry_the_workspace_version in tests/dev497_cargo_install_root_test.rs fails when those versions differ from [workspace.package] (checked by setting one to 0.14.2); docs/release-guide.md''s version-bump step names them. Checks: cargo deny check, npm run lint:agent, npm run test:agent (2143 Rust, 1515 UI), test:release 47, test:hooks 7, npm run smoke 390/390, cargo build --release --locked --all-features, cargo install --path . --locked (installs lotar). After a change in target/web-embed only lotar-web-assets and lotar compile: cargo build 0.85 s, cargo nextest run --no-run 1.20 s. Note: tests/embedded_web_ui_test.rs needs npm run build:web first (it says so; CI builds web before nextest). Not run: cross (x86_64-only images on this arm64 Mac), nfpm (not installed).'
+- date: 2026-11-14T00:33:39.461694+00:00
+  author: claude
+  text: 'mallox, 2026-11-13: "We''re actually currently working on publishing in crates. The token has already been added". Asked which layout then; he chose "Move library": the root package lotar is the binary (cargo install lotar, cargo install --path .), the library moves with its files into crates/lotar-lib (src/, tests/, build.rs), web assets in crates/lotar-web-assets, all publishable; publish = false and the deny.toml allow-wildcard-paths change are undone. On the library''s name he asked whether lotar stays an executable tool like nextest (it does: the lotar package holds the binary, like cargo-nextest with its library nextest-runner); crate name lotar-lib (lib name lotar) is a proposal until the first publish.'
+- date: 2026-11-14T00:34:50.190284+00:00
+  author: codex
+  text: 'Review: blocking. Cargo.toml:48-50 removes lotar-agent-wrapper from root installation by moving it to crates/lotar-lib/Cargo.toml. cargo install --path . previously installed both binaries; docs/help/install.md:130-132 says agent list-running needs the wrapper. Preserve both installed binaries and test the installed binary set, or obtain owner approval to remove that behavior. deny.toml is restored. Passed: cargo check --features schema --offline (RUSTC_WRAPPER cleared), 47 release/npm tests, 7 hook tests. Full lint, nextest, smoke, release/install and timing checks not rerun. No files, commits, status or assignee changed; no minor tickets filed.'
+- date: 2026-11-14T00:34:55.230240+00:00
+  author: automation
+  text: The review found blocking problems again after one rework (the comments above). Should an agent rework it once more (lotar assignee DEV-497 @fix), will you decide the findings, or is it WontDo?
+- date: 2026-11-14T00:38:33.568045+00:00
+  author: claude
+  text: 'mallox in the thread (2026-11-14): "Rework again, keep in 0.15.0". Fix the review finding: the root package keeps installing both binaries (`cargo install --path .` gives lotar and lotar-agent-wrapper), with a test of the installed binary set. Review and merge follow by the rules; v0.15.0 (DEV-417) waits for it.'
+- date: 2026-11-14T00:56:26.273015+00:00
+  author: claude
+  text: 'Rework (owner, 2026-11-14: "Rework again, keep in 0.15.0"). Finding: cargo install --path . no longer installed lotar-agent-wrapper. Fix: the wrapper''s [[bin]] moved from crates/lotar-lib to the root package (it uses only std), so cargo install --path . installs lotar and lotar-agent-wrapper again. Tests in tests/ find both binaries with common::workspace_bin() (profile dir above the test binary), since lotar-lib no longer has a CARGO_BIN_EXE. Test: dev497_cargo_install_root_test::the_root_package_installs_lotar_and_the_agent_wrapper asserts the root package''s bin set is exactly [lotar, lotar-agent-wrapper]; it fails with left ["lotar"] when the wrapper is left out. Docs: developers/main.md, developers/testing.md. Commit 7f7d5aba (amended, signed). Checks: cargo install --path . --locked into a scratch root installed both executables; cargo deny check; npm run lint:agent; npm run test:agent (2143 Rust, 1515 UI); test:release 47; test:hooks 7; npm run smoke 390/390 (target/smoke has both binaries). Web-only change: only lotar-web-assets and lotar compile, cargo build 0.99 s, cargo nextest run --no-run 0.79 s. Not run: cross (x86_64 images, arm64 Mac), nfpm (not installed).'
+- date: 2026-11-14T00:57:21.573764+00:00
+  author: claude
+  text: 'Reworked for crates.io as decided above, amended as 35c91373 (replaces 4431702a). Layout: root package lotar = the binary (src/main.rs, tests/embedded_web_ui_test.rs), so cargo install lotar and cargo install --path . install the command; crates/lotar-lib = the library (crate name lotar) with its src/, tests/ and build.rs moved in (git renames); crates/lotar-web-assets unchanged. All three are publishable: no publish = false, and lotar-lib/lotar-web-assets are [workspace.dependencies] with version =0.14.3, which also clears the cargo-deny wildcard finding, so deny.toml is unchanged (the release guide now says to bump those two with the workspace version). Paths: relative include_str! outside the crate rewritten, REPO_ROOT (from build.rs) for docs/ and .tasks/, CARGO_MANIFEST_DIR for the crate''s own fixtures; the view and smoke tests that read Rust sources, .gitleaks.toml, AGENTS.md, CONTRIBUTING.md, .github instructions/skills and docs/developers point at crates/lotar-lib. Finding from the review (root install): fixed, regression test crates/lotar-lib/tests/dev497_cargo_install_root_test.rs (fails when the root package has no lotar bin). Timings after a change in target/web-embed, only lotar-web-assets and lotar compile: cargo build 1.0 s, cargo nextest run --no-run 0.6 s, cargo build --profile smoke 1.7 s. Checks: npm run lint:agent, npm run test:agent (2142 Rust, 1515 UI, 47 release/npm, 7 hook tests), npm run smoke 390/390, cargo deny check, cargo build --release --locked --all-features, cargo install --path . --locked (installs lotar 0.14.3), cargo package -p lotar-web-assets (passes). Not run: cross (arm64 Mac) and nfpm (not installed). Publishing gaps outside this ticket, filed as DEV-507: lotar-lib''s build reads docs/help and docs/openapi.json outside the crate (cargo package -p lotar-lib fails its verify build), and lotar-web-assets would publish an empty UI since target/web-embed isn''t packaged. The branch is behind main; the rename touches every file under src/ and tests/, so the merge agent''s rebase has to carry other commits'' src/ and tests/ changes across it.'
+- date: 2026-11-14T01:21:12.998992+00:00
+  author: codex
+  text: 'Merge blocked; rebase aborted, original 7f7d5aba preserved. Conflicts: Cargo.toml (main adds Windows regression target, bstr feature alignment and predicates default-feature settings; this branch moves library dependencies/tests into crates/lotar-lib), tests/integration.rs (main adds test modules and separate Windows binary documentation; branch adds install regression and library manifest path). The previous CI blocker also remains: current main path classifier excludes crates/, requiring coverage and regression tests before merge. No checks run this merge turn; no merge or push. Should a fix agent rework this branch against current main, preserving the Windows changes and adding crates/ CI coverage?'
+- date: 2026-11-14T01:21:19.607863+00:00
+  author: automation
+  text: The merge agent's job job-20261114T012019.763Z-20 failed (lotar agent logs job-20261114T012019.763Z-20); the fix agent retries it on branch t3/cargo-workspace-web-assets-rebuild.
+- date: 2026-11-14T01:23:16.962947+00:00
+  author: claude
+  text: 'Answer to the merge agent, under the owner''s decision of 2026-11-14 ("Rework again, keep in 0.15.0"): yes, a fix agent reworks the branch against current main. Rebase 7f7d5aba onto main, keep main''s Windows changes (regression target, bstr feature alignment, predicates default features, the Windows test docs in tests/integration.rs) in the moved manifests, and make the CI path classifier count `crates/` as Rust code, with a test. Then lint, test and smoke; review and merge follow by the rules.'
+- date: 2026-11-14T01:38:45.601108+00:00
+  author: claude
+  text: 'Rework against current main, amended as 3ec533d6 on t3/cargo-workspace-web-assets-4 (signed, one commit on main 2f9b8e97). Base: 35c91373, the owner''s "Move library" layout (2026-11-14), not 7f7d5aba (old layout; still on branch t3/cargo-workspace-web-assets-rebuild). Merge conflicts resolved, main''s side kept: bstr, predicates default-features = false and the windows_regressions [[test]] are in crates/lotar-lib/Cargo.toml; main''s new test files (windows_regressions, dev482, dev488, dev494, core_layering, storage_safety, utils_scan, automation_async_run) moved to crates/lotar-lib/tests, their repo paths fixed (include_str ../../../, REPO_ROOT); integration.rs keeps main''s mods and Windows doc line; trust_service.rs follows main''s move to config/trust.rs. Wrapper finding (from 7f7d5aba, lost in 35c91373): lotar-agent-wrapper''s [[bin]] is in the root package again (src/bin/lotar_agent_wrapper.rs); tests find both binaries with common::workspace_bin(); dev497_cargo_install_root_test asserts the root bin set is exactly [lotar, lotar-agent-wrapper]. CI finding: ci.yml''s Rust path pattern is ^(src/|tests/|crates/|Cargo...) (build.rs dropped, it moved into crates/lotar-lib); ci_windows_reporting_contract_test checks crates/lotar-lib/src/lib.rs and crates/lotar-web-assets/build.rs start the Rust jobs, and the files-Rust-tests-read check now scans crates/ with REPO_ROOT and per-package CARGO_MANIFEST_DIR. Both tests failed with crates/ taken out of the pattern, pass now. Docs: developers/main.md, testing.md, harness-tool-design.md, architecture-decisions.md, help/config-reference.md paths. Checks: npm run lint:agent; npm run test:agent (2171 Rust, 1524 UI, release, hooks); npm run smoke 394/394; cargo deny check; cargo build --release --locked --all-features (both binaries); cargo install --path . installs lotar and lotar-agent-wrapper; Windows CI selection lists lotar::bin/lotar-agent-wrapper (10) and lotar-lib::windows_regressions (31). Web-only change, only lotar-web-assets and lotar compile: cargo build 0.51 s, cargo nextest run --no-run 0.56 s. Not run: cross (x86_64 images, arm64 Mac), nfpm (not installed). DEV-507 (5bef3dba) rebases onto this commit and leaves the wrapper move to it.'
+- date: 2026-11-14T01:55:14.150708+00:00
+  author: codex
+  text: 'Merge blocked: main remains 2f9b8e97; branch HEAD remains reviewed 3ec533d6 and is already based on main. Fast-forward refused because uncommitted docs/release-guide.md in the main checkout would be overwritten. All main checkout work preserved. Skipped lint:agent, test:agent, smoke, cargo deny, release build and install because the rework comment records passes on unchanged HEAD. No push. Can the owner save or reconcile the main checkout release-guide changes so this fast-forward can proceed?'
+- date: 2026-11-14T01:55:31.423211+00:00
+  author: automation
+  text: 'The merge agent''s job job-20261114T015441.216Z-31 failed again: lotar agent logs job-20261114T015441.216Z-31. The fix is on branch t3/cargo-workspace-web-assets-5. Should an agent try again (lotar automation run "Health: retry with @fix" --select ''id:DEV-497'', or for an agent''s ticket lotar assignee DEV-497 @fix), or will you merge it yourself?'
+- date: 2026-11-14T01:57:11.570887+00:00
+  author: claude
+  text: 'Merged by hand (claude, release prep for v0.15.0): the merge was refused only because of my uncommitted docs/release-guide.md edit in the main checkout (DEV-417). Moved it aside, fast-forwarded main to the reviewed 3ec533d6 (based on main 2f9b8e97), put the edit back; it applied cleanly. Checks: the rework ran lint, test and smoke on this exact commit (comment above); review passed. Not pushed: it goes out with v0.15.0.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aece2a03a-cf09-4340-9bd6-4b7ecf0e4547
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aeb427d8b-11c2-4310-9c31-3447004ca1e2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A497017e8-eba8-4d0b-a8ad-fdafc5b71a4b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A61d67abe-6798-4c17-958b-442bd90607aa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3d3574f1-27f3-4348-b62d-131acda1ef87
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3b6a47a9-70f1-44d7-bed2-52ffa6c42311
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa794c3d5-1743-4237-94fb-fd191da44e15
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Afecc4791-8b08-40b0-9f90-ab4b3cf9519c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A6e255cb6-e283-456a-a4f5-8ce20231a903
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Abecf0c81-48f8-4808-b180-26c8717e91ca
+releases:
+- 5
+description: |-
+  First step of the cargo workspace the owner approved (DEV-493, 2026-11-13: "Yes on all of those ideas"). A web-only change should rebuild only the embedded assets and the link, not the library and its tests.
+
+  ## Context
+
+  - `build.rs` watches `target/web` and `target/web-embed`, and `include_dir!` in `src/web_server.rs` embeds them. Each web build reruns the build script, which recompiles every target of the package: library, unit tests, integration tests, both binaries.
+  - Cargo recompiles every dependent of a rebuilt package. A separate assets crate only helps if the library and the tests don't depend on it.
+
+  ## Plan
+
+  - Make the repo a cargo workspace. Put the web embed into a package of its own (its own `build.rs` for the web part; the help docs and OpenAPI stay with the library) and the `lotar` binary into a package that depends on the library and the assets. The library reads the assets through a hook the binary sets at start. Tests that need real assets go through the binary.
+  - Keep the binary names, `cargo install` from the repo, and the release tooling working: `release.yml`, `Cross.toml`, `packaging/` (nfpm, npm, Homebrew, Scoop), `Dockerfile`, `scripts/` that call cargo, and the smoke build profile.
+  - Update the path filters in `ci.yml` from DEV-493 if paths move, and `docs/developers/`.
+
+  ## Done when
+
+  - [ ] After `npm run build:web`, `cargo build` and `cargo nextest run --no-run` recompile only the assets package and the binary (shown with timings).
+  - [ ] Release builds, the smoke suite and the packaging checks still pass.
+tags:
+- backend
+history:
+- at: 2026-11-13T22:21:43.116897+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-493"]}'
+- at: 2026-11-13T22:21:43.241732+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-13T22:21:43.541012+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-13T22:21:44.337522+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aece2a03a-cf09-4340-9bd6-4b7ecf0e4547
+- at: 2026-11-13T22:21:51.703361+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-499"]}'
+- at: 2026-11-13T22:48:23.999362+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-13T23:08:35.712743+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aeb427d8b-11c2-4310-9c31-3447004ca1e2
+- at: 2026-11-13T23:10:55.041268+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-blocked
+- at: 2026-11-13T23:11:05.560963+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: backend, review-blocked
+    new: backend, review-returned
+- at: 2026-11-13T23:22:42.861309+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-13T23:22:43.758662+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A497017e8-eba8-4d0b-a8ad-fdafc5b71a4b
+- at: 2026-11-13T23:42:29.663793+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-13T23:51:51.389809+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A61d67abe-6798-4c17-958b-442bd90607aa
+- at: 2026-11-13T23:53:15.167152+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, review-returned
+    new: backend, review-returned, review-blocked
+- at: 2026-11-13T23:53:20.720902+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+  - field: tags
+    old: backend, review-returned, review-blocked
+    new: backend, review-returned
+- at: 2026-11-14T00:16:07.737628+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-417"]}'
+- at: 2026-11-14T00:19:09.731817+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-14T00:19:10.493211+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-14T00:19:11.441873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3d3574f1-27f3-4348-b62d-131acda1ef87
+- at: 2026-11-14T00:19:41.915187+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-417"]}'
+- at: 2026-11-14T00:20:38.079939+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#5'
+- at: 2026-11-14T00:32:37.951039+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-14T00:32:43.403454+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3b6a47a9-70f1-44d7-bed2-52ffa6c42311
+- at: 2026-11-14T00:34:50.215553+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, review-returned
+    new: backend, review-returned, review-blocked
+- at: 2026-11-14T00:34:55.189897+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+  - field: tags
+    old: backend, review-returned, review-blocked
+    new: backend, review-returned
+- at: 2026-11-14T00:38:33.812340+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-14T00:38:34.459569+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-14T00:38:35.378552+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa794c3d5-1743-4237-94fb-fd191da44e15
+- at: 2026-11-14T00:50:33.105425+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-507"]}'
+- at: 2026-11-14T00:56:35.272228+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-14T01:00:00.789414+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Afecc4791-8b08-40b0-9f90-ab4b3cf9519c
+- at: 2026-11-14T01:01:19.066246+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-14T01:21:19.566131+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, review-returned
+    new: backend, review-returned, merge-retried
+- at: 2026-11-14T01:21:19.826408+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-14T01:23:17.084103+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-14T01:23:46.928022+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-14T01:23:47.793616+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A6e255cb6-e283-456a-a4f5-8ce20231a903
+- at: 2026-11-14T01:39:02.020644+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-14T01:40:06.764342+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-508"]}'
+- at: 2026-11-14T01:51:24.330964+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Abecf0c81-48f8-4808-b180-26c8717e91ca
+- at: 2026-11-14T01:52:47.736381+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-14T01:55:31.816497+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-14T01:57:11.759626+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Done
+- at: 2026-11-14T01:57:11.799612+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, review-returned, merge-retried
+    new: backend
+- at: 2026-11-14T01:57:12.415618+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-11-14T01:58:13.669851+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-489"]}'
+- at: 2026-11-14T02:17:43.407941+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-503"]}'
+- at: 2026-11-14T18:05:21.962743+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-532"]}'
+- at: 2026-11-14T18:23:16.156427+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-467"]}'
+- at: 2026-11-15T01:28:23.007835+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-481"]}'
+- at: 2026-11-21T20:45:07.638514+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-760"]}'
+- at: 2026-12-08T10:44:27.442444+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1225"]}'
+- at: 2026-12-08T10:44:46.011121+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1173"]}'
+- at: 2026-12-22T03:32:05.783077+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1540"]}'
+- at: 2026-12-22T19:40:48.642474+00:00
+  actor: claude
+  changes:
+  - field: archived

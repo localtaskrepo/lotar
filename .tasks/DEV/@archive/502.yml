@@ -1,0 +1,561 @@
+title: Filter the Comments and History tabs by author and type
+status: Done
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-13T22:41:10.367004+00:00
+modified: 2026-11-14T18:05:22.009114+00:00
+relationships:
+  blocks:
+  - DEV-488
+  - DEV-417
+  related:
+  - DEV-466
+  - DEV-488
+  - DEV-489
+  - DEV-490
+  - DEV-491
+  - DEV-417
+  - DEV-532
+comments:
+- date: 2026-11-13T23:05:36.846916+00:00
+  author: claude
+  text: |-
+    Done in 5be105ee on agent/DEV-502.
+
+    - Comments tab: once a task has comments by more than one author, an Author row of chips shows or hides each author's comments. Click **automation** to hide automation's comments. The type chips the plan mentions wait for DEV-488/489/490: none of those comment types are on main yet.
+    - History tab: chips by field (Status, Assignee, Tags, Other) and by author. An entry shows only its changes to shown fields and drops out when none are left.
+    - Both tabs say how many entries are hidden ("2 of 4 comments hidden.") and offer **Show all**. The choice is kept per browser across tasks (lotar.preferences.taskPanel.commentFilter / historyFilter). Filtering works on what the panel already loads; no API or data change. Help: docs/help/serve.md.
+    - New: view/components/task-panel/TaskPanelActivityFilter.vue, view/composables/task-panel/useActivityFilter.ts.
+
+    Tests: unit view/__tests__/TaskPanelActivityFilter.spec.ts; smoke smoke/tests/ui.activity-filter.smoke.spec.ts at 390px in light and dark (hide, count, no horizontal scroll, the choice carries over to the next task, Show all).
+    Checks: npm run lint ok; npm run test:agent ok (2140 Rust, 1518 UI, release and hooks tests); npm run smoke 392/392.
+
+    Screenshots (before = main, after = this branch, task panel activity section, 390/1440/1920px, light and dark; the 1920px after-shots are identical to the 1440px ones, because the side panel has the same width, so they were stored once):
+    before: ![](attachment:dev502-comments-before-390-light.0462ad17a0a1f4f87b71f6cdfa63403c.webp) ![](attachment:dev502-comments-before-390-dark.45443308e672c1dbf925249fd4f8855c.webp) ![](attachment:dev502-comments-before-1440-light.392706f003e41e156f4a650a070db15f.webp) ![](attachment:dev502-comments-before-1440-dark.9feca265177f273b7cc9d8bbe1cd5700.webp)
+    after: ![](attachment:dev502-comments-after-390-light.f0bd4e5d1c80819efeaa095ffe8eabc3.webp) ![](attachment:dev502-comments-after-390-dark.a1e0cbc6638b98c04990a8f2f67cdaa4.webp) ![](attachment:dev502-comments-after-1440-light.43a4c7722b6e326d9e67b377be01e3ff.webp) ![](attachment:dev502-comments-after-1440-dark.d23878379059d92bd378765d0b3fb433.webp)
+    History before: ![](attachment:dev502-history-before-390-light.72fd6a8310da81f314387429e59812fd.webp) ![](attachment:dev502-history-before-390-dark.9bb4d68679b6b3aa2c306b9ea9cdfbc0.webp) ![](attachment:dev502-history-before-1440-light.133665fefcadaf82408e3ea727215df8.webp) ![](attachment:dev502-history-before-1440-dark.4381b3246d9ebd7b5e41970399fb30e7.webp)
+    History after: ![](attachment:dev502-history-after-390-light.6f2c739f923cc129141f52902cd20e47.webp) ![](attachment:dev502-history-after-390-dark.747fc3168a9aa44b982ca1af4b296e3d.webp) ![](attachment:dev502-history-after-1440-light.b496dca1d1069b652874f4606ce783c9.webp) ![](attachment:dev502-history-after-1440-dark.3d9b35805d865c622171398be6417f31.webp)
+- date: 2026-11-13T23:17:18.517455+00:00
+  author: claude
+  text: 'Owner decision 2026-11-13, on keeping unanswered questions visible when their author or type is hidden: "actually just make that a separate filter option that you can toggle on and off." So: a separate toggle in the Comments filter (e.g. "Always show open questions"), on/off, saved with the other comment-filter choices; not a fixed rule. DEV-502 has no question data, so DEV-488 builds the toggle. Merge order (agreed 2026-11-13, coordinated by the DEV-502 agent): 1) DEV-502 merges first; it waits on nobody (review, then merge). 2) DEV-488 waits for DEV-502 only for its filter part: keep working on the rest, then rebase onto main and add the Type chips and the open-questions toggle. 3) DEV-489 and DEV-490 wait for DEV-488 (existing depends-on), then rebase and add Review / Hand-off to the Type row. 4) DEV-491 waits on nobody; whichever of it and DEV-502 merges second resolves the textual conflict on the comment <li>.'
+- date: 2026-11-13T23:20:24.487459+00:00
+  author: codex
+  text: 'Review: blocking. TaskPanelHistoryTab.vue:127-131 counts only fully removed updates. For one update with status and tags, hiding Status removes changes but leaves hiddenText empty, also hiding Show all (TaskPanelActivityFilter.vue:19). Count hidden changes and retain Show all whenever filtering is active; add mixed-field coverage. Reviewed branch diff, ticket comments/related plans and recent tab history. Focused unit tests passed (3); frontend typecheck passed. Full lint/test/smoke and independent visual review not completed. No files edited or commits made; status and assignee unchanged.'
+- date: 2026-11-13T23:46:57.922867+00:00
+  author: claude
+  text: 'Rework of the blocking review finding (TaskPanelHistoryTab.vue:127-131, a field hidden within a mixed-field update gave no count and no Show all): fixed. The History tab now counts hidden changes rather than updates that drop out entirely, e.g. "1 of 3 changes hidden.", so a partly hidden update still shows the count and Show all. The Comments tab still counts comments. Test first: the unit test in view/__tests__/TaskPanelActivityFilter.spec.ts now hides Other within the status+tags+comment_added update and expects "1 of 4 changes hidden." with Show all. It failed before the fix and passes now. The smoke test expects the new wording. docs/help/serve.md updated. Amended signed commit 13a744a9. Checks: npm run lint passed; npm run test:agent passed (2140 Rust, 1518 UI, release, hooks); npm run test:smoke:agent 392/392 passed. After screenshots of the partly hidden update (Status hidden on a status+tags update) at 390/1440/1920 px, light and dark: ![](attachment:after-history-mixed-390-light.8b0620263f475b41e8b30873d6d5870e.png) ![](attachment:after-history-mixed-390-dark.70955863276f78f977c2ab615510601f.png) ![](attachment:after-history-mixed-1440-light.cc993df282ffd01c380383e873dd86cd.png) ![](attachment:after-history-mixed-1440-dark.b3e8c95a4d9d4fd8cfd8a02870f764d0.png) ![](attachment:after-history-mixed-1920-light.d24d0f809248a977354550dbe347fdef.png) ![](attachment:after-history-mixed-1920-dark.2061cd1d1a0b94433633fe37a39251f0.png). The earlier before/after screenshots still apply to the rest of the panel.'
+- date: 2026-11-13T23:54:46.031510+00:00
+  author: codex
+  text: 'Review: blocking. view/components/task-panel/TaskPanelCommentsTab.vue:145 hides the author filter for a single author with no saved exclusion, so a ticket containing only automation comments cannot Hide automation as required. Keep that control available and cover the single-automation case. Earlier mixed-field count finding is fixed. Focused unit tests passed (3). Full gates, attachment inspection and independent visual review incomplete. No files edited or commits made; status and assignee unchanged.'
+- date: 2026-11-13T23:54:50.913523+00:00
+  author: automation
+  text: The review found blocking problems again after one rework (the comments above). Should an agent rework it once more (lotar assignee DEV-502 @fix), will you decide the findings, or is it WontDo?
+- date: 2026-11-14T00:19:09.388506+00:00
+  author: claude
+  text: 'mallox in the thread (2026-11-14): this goes into v0.15.0 (DEV-417), so an agent reworks it once more (his answer to the question above: `lotar assignee DEV-502 @fix`). Fix the review findings above, then the review and merge follow by the rules.'
+- date: 2026-11-14T00:30:14.308117+00:00
+  author: claude
+  text: 'Rework of the second review finding (TaskPanelCommentsTab.vue:145, a task with only automation comments had no filter, so no Hide automation): fixed. Both tabs now show their chip rows whenever the tab has entries, even with a single author or field; the History tab had the same rule, so an automation-only history couldn''t hide automation either. Test first: view/__tests__/TaskPanelActivityFilter.spec.ts has an automation-only comments test and a one-field, one-author history test; both failed before the fix and pass now. docs/help/serve.md updated. Amended signed commit a9119b01. Checks: npm run lint passed; npm run test:agent passed (2140 Rust, 1520 UI, release, hooks); npm run test:smoke:agent 392/392. Screenshots, task with one automation comment and one automation status change, 390/1440/1920 px, light and dark; before = 13a744a9 (no chips), after = a9119b01: ![](attachment:after-comments-automation-only-1440-dark.77d7d3ff35878f59f210dd06d72fa598.png) ![](attachment:after-comments-automation-only-1440-light.00081769dd08db600fac8df4bcbb166e.png) ![](attachment:after-comments-automation-only-1920-dark.51eeee7c525a69f022c304310b49dfd3.png) ![](attachment:after-comments-automation-only-1920-light.d615957c0a9549a3b3b57ec484ffc15e.png) ![](attachment:after-comments-automation-only-390-dark.e581bea2f871cc8a5e8ab905dda02970.png) ![](attachment:after-comments-automation-only-390-light.9cda6cbbe2b97873ff531a434144d98d.png) ![](attachment:after-history-automation-only-1440-dark.e29474e32e80379f79c6fca70a455420.png) ![](attachment:after-history-automation-only-1440-light.a13160e35913d07305153dd47f3b53bf.png) ![](attachment:after-history-automation-only-1920-dark.69ec25112decbc474ee3a4cb63f31c45.png) ![](attachment:after-history-automation-only-1920-light.42cbc07dfefc2b00298886bc2191265f.png) ![](attachment:after-history-automation-only-390-dark.8df75d3e0c6a74ecc662213918fa8d1f.png) ![](attachment:after-history-automation-only-390-light.c51eecc6c1007c212391eec908f98f5b.png) ![](attachment:before-comments-automation-only-1440-dark.d6ddc350d071511f8b9eebbc8aa2bfc5.png) ![](attachment:before-comments-automation-only-1440-light.2dafec0355830be4dca156152d3315be.png) ![](attachment:before-comments-automation-only-1920-dark.a6eb7af0ed8db969fda7f4bb41a9b8f1.png) ![](attachment:before-comments-automation-only-1920-light.7c4576bf4aa65ed079ab3a8c84a0db37.png) ![](attachment:before-comments-automation-only-390-dark.978d6e38e00cd3e6213cf3bbd8bd92c4.png) ![](attachment:before-comments-automation-only-390-light.b3b1fc9efeb59281eb34a468a604df35.png) ![](attachment:before-history-automation-only-1440-dark.98479dd7d120f491a0d7735e9644429e.png) ![](attachment:before-history-automation-only-1440-light.cd08263fa5cf8193d6224198d76ef6a5.png) ![](attachment:before-history-automation-only-1920-dark.feda7cdfec5309abb0e115277afc5943.png) ![](attachment:before-history-automation-only-1920-light.71d736a112cbdd06bad6e83d0042bcf3.png) ![](attachment:before-history-automation-only-390-dark.d090b107cde21685e3091dd460a3c7da.png) ![](attachment:before-history-automation-only-390-light.49dc8091d7d47896c78eab4f581bf991.png) '
+- date: 2026-11-14T00:37:50.162770+00:00
+  author: codex
+  text: 'Merged by fast-forward into main as 2a29804e after rebasing onto the latest main. Required checks passed on that rebase: npm run lint:agent, npm run test:agent, npm run test:smoke:agent (392 smoke tests). Initial sandbox cache failures were retried successfully with permission. No push: main contains unrelated unfinished working-tree changes. Ticket status and assignee unchanged; job completion advances the ticket.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0dc4db1c-afdc-4589-a3bc-1ae9580009ce
+- attachment: dev502-comments-after-1440-dark.d23878379059d92bd378765d0b3fb433.webp
+- attachment: dev502-comments-after-1440-light.43a4c7722b6e326d9e67b377be01e3ff.webp
+- attachment: dev502-comments-after-390-dark.a1e0cbc6638b98c04990a8f2f67cdaa4.webp
+- attachment: dev502-comments-after-390-light.f0bd4e5d1c80819efeaa095ffe8eabc3.webp
+- attachment: dev502-comments-before-1440-dark.9feca265177f273b7cc9d8bbe1cd5700.webp
+- attachment: dev502-comments-before-1440-light.392706f003e41e156f4a650a070db15f.webp
+- attachment: dev502-comments-before-1920-dark.7e5a0affccb5e5acab4cf019c51d4a46.webp
+- attachment: dev502-comments-before-1920-light.040259d6c11e7eaf7ddd735714c9bf58.webp
+- attachment: dev502-comments-before-390-dark.45443308e672c1dbf925249fd4f8855c.webp
+- attachment: dev502-comments-before-390-light.0462ad17a0a1f4f87b71f6cdfa63403c.webp
+- attachment: dev502-history-after-1440-dark.3d9b35805d865c622171398be6417f31.webp
+- attachment: dev502-history-after-1440-light.b496dca1d1069b652874f4606ce783c9.webp
+- attachment: dev502-history-after-390-dark.747fc3168a9aa44b982ca1af4b296e3d.webp
+- attachment: dev502-history-after-390-light.6f2c739f923cc129141f52902cd20e47.webp
+- attachment: dev502-history-before-1440-dark.4381b3246d9ebd7b5e41970399fb30e7.webp
+- attachment: dev502-history-before-1440-light.133665fefcadaf82408e3ea727215df8.webp
+- attachment: dev502-history-before-1920-light.153adf86ef293697f0abf24f867f04a2.webp
+- attachment: dev502-history-before-390-dark.9bb4d68679b6b3aa2c306b9ea9cdfbc0.webp
+- attachment: dev502-history-before-390-light.72fd6a8310da81f314387429e59812fd.webp
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A03750fd7-9350-48ab-b423-d773fa69d752
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ada32e006-d8b4-439a-b36c-ce0c42aa530d
+- attachment: after-history-mixed-1440-dark.b3e8c95a4d9d4fd8cfd8a02870f764d0.png
+- attachment: after-history-mixed-1440-light.cc993df282ffd01c380383e873dd86cd.png
+- attachment: after-history-mixed-1920-dark.2061cd1d1a0b94433633fe37a39251f0.png
+- attachment: after-history-mixed-1920-light.d24d0f809248a977354550dbe347fdef.png
+- attachment: after-history-mixed-390-dark.70955863276f78f977c2ab615510601f.png
+- attachment: after-history-mixed-390-light.8b0620263f475b41e8b30873d6d5870e.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad764128a-ad4d-41cb-8389-385336ef9996
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A40350cbf-572f-4fb4-b12e-030fdae81bf0
+- attachment: after-comments-automation-only-1440-dark.77d7d3ff35878f59f210dd06d72fa598.png
+- attachment: after-comments-automation-only-1440-light.00081769dd08db600fac8df4bcbb166e.png
+- attachment: after-comments-automation-only-1920-dark.51eeee7c525a69f022c304310b49dfd3.png
+- attachment: after-comments-automation-only-1920-light.d615957c0a9549a3b3b57ec484ffc15e.png
+- attachment: after-comments-automation-only-390-dark.e581bea2f871cc8a5e8ab905dda02970.png
+- attachment: after-comments-automation-only-390-light.9cda6cbbe2b97873ff531a434144d98d.png
+- attachment: after-history-automation-only-1440-dark.e29474e32e80379f79c6fca70a455420.png
+- attachment: after-history-automation-only-1440-light.a13160e35913d07305153dd47f3b53bf.png
+- attachment: after-history-automation-only-1920-dark.69ec25112decbc474ee3a4cb63f31c45.png
+- attachment: after-history-automation-only-1920-light.42cbc07dfefc2b00298886bc2191265f.png
+- attachment: after-history-automation-only-390-dark.8df75d3e0c6a74ecc662213918fa8d1f.png
+- attachment: after-history-automation-only-390-light.c51eecc6c1007c212391eec908f98f5b.png
+- attachment: before-comments-automation-only-1440-dark.d6ddc350d071511f8b9eebbc8aa2bfc5.png
+- attachment: before-comments-automation-only-1440-light.2dafec0355830be4dca156152d3315be.png
+- attachment: before-comments-automation-only-1920-dark.a6eb7af0ed8db969fda7f4bb41a9b8f1.png
+- attachment: before-comments-automation-only-1920-light.7c4576bf4aa65ed079ab3a8c84a0db37.png
+- attachment: before-comments-automation-only-390-dark.978d6e38e00cd3e6213cf3bbd8bd92c4.png
+- attachment: before-comments-automation-only-390-light.b3b1fc9efeb59281eb34a468a604df35.png
+- attachment: before-history-automation-only-1440-dark.98479dd7d120f491a0d7735e9644429e.png
+- attachment: before-history-automation-only-1440-light.cd08263fa5cf8193d6224198d76ef6a5.png
+- attachment: before-history-automation-only-1920-dark.feda7cdfec5309abb0e115277afc5943.png
+- attachment: before-history-automation-only-1920-light.71d736a112cbdd06bad6e83d0042bcf3.png
+- attachment: before-history-automation-only-390-dark.d090b107cde21685e3091dd460a3c7da.png
+- attachment: before-history-automation-only-390-light.49dc8091d7d47896c78eab4f581bf991.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Abdec37f8-5d58-4dda-89f6-60fe3ef6a57f
+releases:
+- 5
+description: |-
+  The task panel's Comments and History tabs list every entry with no way to narrow them; the only control is the reload button. On a long ticket (DEV-466, STD-82) the owner can't pick out what the agents said or what changed a field. Owner asked on 2026-11-13 whether this exists and said to file it.
+
+  ## Plan
+
+  - Comments tab: toggle chips above the list by author, at least "Hide automation" (DEV-491 already mutes it); by type once question, review and hand-off comments exist (DEV-488, DEV-489, DEV-490).
+  - History tab: chips by field (status, assignee, tags, the rest) and by author.
+  - The choice is a per-viewer setting kept across tasks, like other panel preferences; the tab says how many entries are hidden and offers "Show all".
+  - No data or API change; filtering happens on what the panel already loads.
+
+  ## Done when
+
+  - [ ] Both tabs filter as above in light and dark themes, on phone width too (smoke).
+  - [ ] lint, test and smoke pass.
+tags:
+- web-ui
+- ui
+history:
+- at: 2026-11-13T22:41:10.738027+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-466","DEV-488","DEV-489","DEV-490","DEV-491"]}'
+- at: 2026-11-13T22:41:11.161754+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-13T22:49:27.112579+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-13T22:49:27.838089+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0dc4db1c-afdc-4589-a3bc-1ae9580009ce
+- at: 2026-11-13T23:05:18.953469+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-comments-after-1440-dark.d23878379059d92bd378765d0b3fb433.webp
+- at: 2026-11-13T23:05:19.004957+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-comments-after-1440-light.43a4c7722b6e326d9e67b377be01e3ff.webp
+- at: 2026-11-13T23:05:19.086822+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-comments-after-390-dark.a1e0cbc6638b98c04990a8f2f67cdaa4.webp
+- at: 2026-11-13T23:05:19.121379+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-comments-after-390-light.f0bd4e5d1c80819efeaa095ffe8eabc3.webp
+- at: 2026-11-13T23:05:19.154680+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-comments-before-1440-dark.9feca265177f273b7cc9d8bbe1cd5700.webp
+- at: 2026-11-13T23:05:19.187956+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-comments-before-1440-light.392706f003e41e156f4a650a070db15f.webp
+- at: 2026-11-13T23:05:19.222760+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-comments-before-1920-dark.7e5a0affccb5e5acab4cf019c51d4a46.webp
+- at: 2026-11-13T23:05:19.256942+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-comments-before-1920-light.040259d6c11e7eaf7ddd735714c9bf58.webp
+- at: 2026-11-13T23:05:19.291985+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-comments-before-390-dark.45443308e672c1dbf925249fd4f8855c.webp
+- at: 2026-11-13T23:05:19.326023+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-comments-before-390-light.0462ad17a0a1f4f87b71f6cdfa63403c.webp
+- at: 2026-11-13T23:05:19.361166+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-history-after-1440-dark.3d9b35805d865c622171398be6417f31.webp
+- at: 2026-11-13T23:05:19.395583+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-history-after-1440-light.b496dca1d1069b652874f4606ce783c9.webp
+- at: 2026-11-13T23:05:19.479859+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-history-after-390-dark.747fc3168a9aa44b982ca1af4b296e3d.webp
+- at: 2026-11-13T23:05:19.516623+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-history-after-390-light.6f2c739f923cc129141f52902cd20e47.webp
+- at: 2026-11-13T23:05:19.551544+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-history-before-1440-dark.4381b3246d9ebd7b5e41970399fb30e7.webp
+- at: 2026-11-13T23:05:19.589349+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-history-before-1440-light.133665fefcadaf82408e3ea727215df8.webp
+- at: 2026-11-13T23:05:19.649209+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-history-before-1920-light.153adf86ef293697f0abf24f867f04a2.webp
+- at: 2026-11-13T23:05:19.683099+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-history-before-390-dark.9bb4d68679b6b3aa2c306b9ea9cdfbc0.webp
+- at: 2026-11-13T23:05:19.718263+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev502-history-before-390-light.72fd6a8310da81f314387429e59812fd.webp
+- at: 2026-11-13T23:05:19.748356+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, ui
+- at: 2026-11-13T23:05:48.342760+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-13T23:17:17.946827+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-488"]}'
+- at: 2026-11-13T23:19:20.246782+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A03750fd7-9350-48ab-b423-d773fa69d752
+- at: 2026-11-13T23:20:24.513951+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, review-blocked
+- at: 2026-11-13T23:20:32.666797+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-blocked
+    new: web-ui, ui, review-returned
+- at: 2026-11-13T23:38:19.279872+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-13T23:38:20.166552+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ada32e006-d8b4-439a-b36c-ce0c42aa530d
+- at: 2026-11-13T23:46:38.415700+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-history-mixed-1440-dark.b3e8c95a4d9d4fd8cfd8a02870f764d0.png
+- at: 2026-11-13T23:46:38.448609+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-history-mixed-1440-light.cc993df282ffd01c380383e873dd86cd.png
+- at: 2026-11-13T23:46:38.480521+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-history-mixed-1920-dark.2061cd1d1a0b94433633fe37a39251f0.png
+- at: 2026-11-13T23:46:38.511982+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-history-mixed-1920-light.d24d0f809248a977354550dbe347fdef.png
+- at: 2026-11-13T23:46:38.543635+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-history-mixed-390-dark.70955863276f78f977c2ab615510601f.png
+- at: 2026-11-13T23:46:38.575499+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-history-mixed-390-light.8b0620263f475b41e8b30873d6d5870e.png
+- at: 2026-11-13T23:47:04.846555+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-13T23:53:54.964800+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad764128a-ad4d-41cb-8389-385336ef9996
+- at: 2026-11-13T23:54:46.067942+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned
+    new: web-ui, ui, review-returned, review-blocked
+- at: 2026-11-13T23:54:50.876430+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+  - field: tags
+    old: web-ui, ui, review-returned, review-blocked
+    new: web-ui, ui, review-returned
+- at: 2026-11-14T00:16:07.737974+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-417"]}'
+- at: 2026-11-14T00:19:09.494737+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-14T00:19:10.046942+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-14T00:19:10.948081+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A40350cbf-572f-4fb4-b12e-030fdae81bf0
+- at: 2026-11-14T00:19:40.853164+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-417"]}'
+- at: 2026-11-14T00:20:38.192883+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#5'
+- at: 2026-11-14T00:30:07.428408+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-comments-automation-only-1440-dark.77d7d3ff35878f59f210dd06d72fa598.png
+- at: 2026-11-14T00:30:07.470596+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-comments-automation-only-1440-light.00081769dd08db600fac8df4bcbb166e.png
+- at: 2026-11-14T00:30:07.508564+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-comments-automation-only-1920-dark.51eeee7c525a69f022c304310b49dfd3.png
+- at: 2026-11-14T00:30:07.546627+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-comments-automation-only-1920-light.d615957c0a9549a3b3b57ec484ffc15e.png
+- at: 2026-11-14T00:30:07.583081+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-comments-automation-only-390-dark.e581bea2f871cc8a5e8ab905dda02970.png
+- at: 2026-11-14T00:30:07.619968+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-comments-automation-only-390-light.9cda6cbbe2b97873ff531a434144d98d.png
+- at: 2026-11-14T00:30:07.661500+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-history-automation-only-1440-dark.e29474e32e80379f79c6fca70a455420.png
+- at: 2026-11-14T00:30:07.697468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-history-automation-only-1440-light.a13160e35913d07305153dd47f3b53bf.png
+- at: 2026-11-14T00:30:07.732891+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-history-automation-only-1920-dark.69ec25112decbc474ee3a4cb63f31c45.png
+- at: 2026-11-14T00:30:07.769461+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-history-automation-only-1920-light.42cbc07dfefc2b00298886bc2191265f.png
+- at: 2026-11-14T00:30:07.805654+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-history-automation-only-390-dark.8df75d3e0c6a74ecc662213918fa8d1f.png
+- at: 2026-11-14T00:30:07.841561+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-history-automation-only-390-light.c51eecc6c1007c212391eec908f98f5b.png
+- at: 2026-11-14T00:30:07.877489+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-comments-automation-only-1440-dark.d6ddc350d071511f8b9eebbc8aa2bfc5.png
+- at: 2026-11-14T00:30:07.912495+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-comments-automation-only-1440-light.2dafec0355830be4dca156152d3315be.png
+- at: 2026-11-14T00:30:07.948478+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-comments-automation-only-1920-dark.a6eb7af0ed8db969fda7f4bb41a9b8f1.png
+- at: 2026-11-14T00:30:07.984459+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-comments-automation-only-1920-light.7c4576bf4aa65ed079ab3a8c84a0db37.png
+- at: 2026-11-14T00:30:08.020586+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-comments-automation-only-390-dark.978d6e38e00cd3e6213cf3bbd8bd92c4.png
+- at: 2026-11-14T00:30:08.056510+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-comments-automation-only-390-light.b3b1fc9efeb59281eb34a468a604df35.png
+- at: 2026-11-14T00:30:08.092428+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-history-automation-only-1440-dark.98479dd7d120f491a0d7735e9644429e.png
+- at: 2026-11-14T00:30:08.127686+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-history-automation-only-1440-light.cd08263fa5cf8193d6224198d76ef6a5.png
+- at: 2026-11-14T00:30:08.164505+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-history-automation-only-1920-dark.feda7cdfec5309abb0e115277afc5943.png
+- at: 2026-11-14T00:30:08.202206+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-history-automation-only-1920-light.71d736a112cbdd06bad6e83d0042bcf3.png
+- at: 2026-11-14T00:30:08.239747+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-history-automation-only-390-dark.d090b107cde21685e3091dd460a3c7da.png
+- at: 2026-11-14T00:30:08.275634+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-history-automation-only-390-light.49dc8091d7d47896c78eab4f581bf991.png
+- at: 2026-11-14T00:30:25.272668+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-14T00:30:26.651651+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Abdec37f8-5d58-4dda-89f6-60fe3ef6a57f
+- at: 2026-11-14T00:31:03.609475+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-14T00:38:10.226086+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: web-ui, ui, review-returned
+    new: web-ui, ui
+- at: 2026-11-14T18:05:22.009114+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-532"]}'
+- at: 2026-12-22T19:40:51.838146+00:00
+  actor: claude
+  changes:
+  - field: archived

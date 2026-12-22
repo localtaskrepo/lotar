@@ -65,7 +65,7 @@ pub enum Commands {
     #[command(aliases = ["ls"])]
     List(TaskSearchArgs),
 
-    /// Show one task with all its details (same as `task show`)
+    /// Show one or more tasks with all their details (same as `task show`)
     #[command(alias = "view")]
     Show(TaskShowArgs),
 

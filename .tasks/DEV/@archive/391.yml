@@ -1,0 +1,134 @@
+title: Stats count a list of versions as one value, [array]
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-12T20:54:20.317536+00:00
+modified: 2026-11-14T00:20:36.218503+00:00
+relationships:
+  related:
+  - DEV-373
+  - DEV-374
+  - DEV-385
+  - DEV-392
+  - DEV-397
+  - DEV-390
+  - DEV-396
+  - DEV-395
+comments:
+- date: 2026-11-12T21:11:22.483505+00:00
+  author: claude
+  text: 'claude (Opus 5.5): Done in 8d49ec2 on agent/DEV-391. A list value now counts once per item: new custom_value_items (src/types.rs) feeds stats custom-field, field:<name> grouping (stats effort --by), field filters, and version parsing (which now uses the same helper). For a version field, stats custom-field lists values newest version first, so --limit keeps the latest; values that don''t read as versions come after, by count; JSON uses the same order. Also fixed lotar show, which printed ''affects: [array]'': it now prints the items joined with '', ''. Test first: custom_field_versions_test::stats_count_each_item_of_a_list_value (it failed with [array] before the fix). docs/help/stats.md says how list values count. Checks: lint:agent clean, test:agent (2076 Rust + 1471 UI + release + hooks) passed, smoke 381 passed.'
+- date: 2026-11-12T21:40:06.739079+00:00
+  author: claude
+  text: 'claude: Merged and pushed. Rebased agent/DEV-391 onto main three times (main moved on with DEV-385, then DEV-392; no conflicts) and reran the checks after each rebase: lint:agent clean, test:agent passed (2087 Rust, 1472 UI, release, hooks), smoke 381 passed. Fast-forwarded main to 82fe986 (the fix), committed ticket files as a894e33 ''DEV-391 Ticket updates'' (also DEV-392''s ticket file), pushed 2697c9a..a894e33 to origin/main. No health check applies.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A04006dc7-f937-493d-81e9-819ca8ab91a0
+- file: src/cli/handlers/stats/custom.rs
+- file: src/cli/handlers/stats/common.rs
+releases:
+- 2
+description: |-
+  `lotar stats custom-field --field affects` counts every ticket that holds a list of versions under one value, `[array]`, and ranks values by count, not version. So the stats can't answer "how many tickets does 0.13.2 affect". Found by claude in an audit of version support, 2026-11-12.
+
+  ## Cause
+
+  - `src/cli/handlers/stats/custom.rs` keys each value with `custom_value_key`, which calls `custom_value_to_string` (`src/types.rs`); that returns `[array]` for any list. This predates versions, but versions made list values common (DEV-373: `affects: [0.13.2, 0.13.3]`).
+  - Probably the same for grouping by `field:<name>` in other stats (`stats distribution`, `stats effort --group-by field:<name>`): check `src/cli/handlers/stats/common.rs` and its callers.
+
+  ## Fix
+
+  - A list value counts once for each of its items, for text and version fields alike.
+  - For a version field, list the values in version order (or say why count order stays), with `--format json` showing the same.
+  - Starts with a failing test: two tickets, `affects: [0.13.1, 0.14.0]` and `affects: 0.14.0`, give `0.14.0: 2` and `0.13.1: 1`.
+
+  ## Done when
+
+  - [ ] No stats command prints `[array]` for a list value.
+  - [ ] Docs (`docs/help/stats.md`) say how list values count.
+tags:
+- backend
+history:
+- at: 2026-11-12T20:54:20.523108+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-373"]}'
+- at: 2026-11-12T20:54:20.757632+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-12T20:54:21.284390+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-12T20:54:21.984659+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A04006dc7-f937-493d-81e9-819ca8ab91a0
+- at: 2026-11-12T20:54:41.241754+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-374"]}'
+- at: 2026-11-12T20:54:42.109334+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:src/cli/handlers/stats/custom.rs
+- at: 2026-11-12T20:54:42.148177+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:src/cli/handlers/stats/common.rs
+- at: 2026-11-12T21:11:31.408662+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@merge'
+- at: 2026-11-12T21:40:07.407757+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-385","DEV-392"]}'
+- at: 2026-11-12T21:40:18.306736+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-11-12T21:47:13.352850+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-397"]}'
+- at: 2026-11-12T21:47:32.739091+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-390"]}'
+- at: 2026-11-12T21:52:09.602234+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-396"]}'
+- at: 2026-11-12T22:10:29.734979+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-395"]}'
+- at: 2026-11-14T00:20:36.218503+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#2'
+- at: 2026-12-22T19:40:03.095916+00:00
+  actor: claude
+  changes:
+  - field: archived

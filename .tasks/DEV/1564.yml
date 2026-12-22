@@ -1,15 +1,59 @@
 title: 'Spare pass (2026-12-22): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T19:28:42.888898+00:00
-modified: 2026-12-22T19:28:45.888622+00:00
+modified: 2026-12-22T19:46:08.564952+00:00
 effort: 1.27pt
 relationships:
   related:
   - DEV-1550
+  - DEV-1567
+  - DEV-1568
+  - DEV-1569
+  - DEV-123
+  - DEV-1555
+comments:
+- date: 2026-12-22T19:45:45.427627+00:00
+  author: claude
+  text: |-
+    Spare pass finished: no security alerts or repo health problems, three small tickets filed. No code changed, so there is nothing to commit.
+
+    **Filed** (all Low)
+    - DEV-1567: the help docs miss five `LOTAR_ISSUE_*` variables and `POST /api/jobs/answer`, and three links are dead. It adds a test that catches missing variables.
+    - DEV-1568: lint allows 22 unused-code findings and the repo has exactly 22, so the next one fails an unrelated branch. The ticket removes the dead code and lowers the limit.
+    - DEV-1569: missing tests for adding and removing code references over REST, for answering an agent's question, and for sync pulls that fail to save a ticket.
+
+    **Checked, nothing to file**
+    - CI on `main`: the last finished runs passed, newer ones were still running. The failed Release run of `v0.18.0-next.4` is the kind DEV-1555 dealt with.
+    - Dependencies: small updates only, plus mermaid 13 and TypeScript 7 (DEV-123). The monthly pass takes them.
+    - Two points from the last pass (DEV-1550) are no problem: the test files `testing-strategy/SKILL.md:76` names exist, and a smoke spec does cover the MCP agent tools.
+
+    **Not done**: a full read of the docs against the code. I compared environment variables, REST routes, MCP tool names and links.
+
+    Filed: DEV-1567, DEV-1568, DEV-1569
+  report:
+    checks:
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: passed
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: GitHub Dependabot, code scanning and secret scanning alerts
+      result: passed
+    - command: npx knip --max-issues 22
+      result: passed
+    - command: scripts/scorecard.ts
+      result: not_run
+      reason: it measures the agents' work, not this repo
+    - command: npm run lint, tests and smoke
+      result: not_run
+      reason: no code changed
+  job: job-20261222T192846.229Z-583
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A829821c58294620630116936fe087a873d64bef95bf5c24096fd74822c366ae6
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -41,3 +85,43 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T19:43:01.498127+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T19:43:04.464134+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A829821c58294620630116936fe087a873d64bef95bf5c24096fd74822c366ae6
+- at: 2026-12-22T19:45:30.081173+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1567"]}'
+- at: 2026-12-22T19:45:33.462159+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1568"]}'
+- at: 2026-12-22T19:45:36.027245+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1569"]}'
+- at: 2026-12-22T19:45:45.979784+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1555"]}'
+- at: 2026-12-22T19:46:08.564952+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

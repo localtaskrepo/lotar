@@ -1,0 +1,201 @@
+title: Release v0.15.0
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+assignee: mallox
+created: 2026-11-13T07:10:08.883832+00:00
+modified: 2026-11-14T04:23:35.863325+00:00
+relationships:
+  depends_on:
+  - DEV-482
+  - DEV-502
+  - DEV-488
+  - DEV-489
+  - DEV-490
+  - DEV-497
+  blocks:
+  - DEV-508
+  related:
+  - DEV-418
+  - DEV-419
+  - DEV-464
+  - DEV-472
+  - DEV-476
+  - DEV-478
+  - DEV-480
+  - DEV-482
+  - DEV-486
+  - DEV-488
+  - DEV-494
+  - DEV-497
+  - DEV-502
+  - DEV-493
+  - DEV-504
+  - DEV-507
+  - DEV-503
+  - DEV-513
+  - DEV-515
+comments:
+- date: 2026-11-14T00:18:44.424046+00:00
+  author: claude
+  text: 'mallox in the thread (2026-11-14): minor bump, so v0.15.0. Scope: DEV-482 (signing), DEV-502 (comment filters), DEV-488/489/490 (question, review and hand-off comments) and DEV-497 (cargo workspace step 1) go into this release. Releases: "Track and use now": track `.tasks/@releases/` in git, record 0.14.0 to 0.14.3 as released and 0.15.0 as planned, with their DEV tickets.'
+- date: 2026-11-14T00:28:17.075713+00:00
+  author: claude
+  text: |-
+    Prepared (2026-11-14):
+    - Waiting for this release: LOCA-313 (depends on lotar DEV-482 and DEV-417) and STD-100 (depends on lotar DEV-488 and DEV-417).
+    - Scope as depends-on: DEV-482, DEV-502, DEV-488, DEV-489, DEV-490, DEV-497. DEV-482: removed its loop with LOCA-313, rebased (bd1d61c1, checks pass), Codex review running. DEV-502, DEV-497: reworked by @fix (owner chose them). DEV-488 waits for DEV-502, DEV-489/490 for DEV-488 (DEV-490 set from HelpNeeded to Blocked so it continues by itself).
+    - Release records: `.tasks/@releases/` tracked (`.gitignore`), releases 0.14.0 to 0.14.3 recorded as released with their DEV tickets, 0.15.0 planned with 30 tickets. Steps added to the release skill and docs/release-guide.md (Release records). The rules copy `.tasks/DEV/automation.yml` updated from standards (STD-109, owner OK), `lotar trust` rerun.
+    - Uncommitted in the main checkout: those files; they go into the version bump commit.
+    - Also in 0.15.0 but HelpNeeded on mallox: DEV-478 and DEV-493 (code on main; their merge jobs asked to rerun checks with localhost access).
+    Next: when the six are Done, the release steps (bump to 0.15.0, QA, tag with the owner OK).
+- date: 2026-11-14T03:42:31.278077+00:00
+  author: claude
+  text: 'mallox in the thread (2026-11-14): DEV-490''s two fix jobs had failed on the Codex usage limit; he reset the Codex credits and the task is running again. Status: DEV-482, DEV-502, DEV-488, DEV-489, DEV-497 Done and on main (unpushed, with ad67e063 for the release records); DEV-490 left.'
+- date: 2026-11-14T03:54:30.118804+00:00
+  author: claude
+  text: 'Step 1 done: all six scope tickets are Done and on main (DEV-482 bd1d61c1, DEV-502 3c4e7f71, DEV-488 2f9b8e97, DEV-497 3ec533d6, DEV-489 4109a6f4, DEV-490 7dc2a9f0), 15 commits not pushed yet. DEV-504 and DEV-507 (on main, in no release) added to release 0.15.0. Waiting for this release: LOCA-313, STD-100, DEV-508 (crates.io trusted publishing; this is the first release that publishes lotar, lotar-lib and lotar-web-assets to crates.io). Step 2 in progress: version 0.15.0 in Cargo.toml (workspace and the two exact crate versions) and Cargo.lock, install.md "From v0.15.0 on" for the macOS signing; lint, test and smoke running.'
+- date: 2026-11-14T03:58:30.494578+00:00
+  author: claude
+  text: 'Step 2 done: version 0.15.0. Checks on main with the bump: npm run lint:agent passed; npm run test:agent passed (2186 Rust, 1531 UI, 50 release/package, 7 hook tests); npm run test:smoke:agent passed (396). Committing and pushing main for the Quality Assurance run.'
+- date: 2026-11-14T04:00:55.977146+00:00
+  author: claude
+  text: 'Pushed main 7fa24fb1..1261c8bb (owner OK in the thread, 2026-11-14). Step 3: Quality Assurance run 43554399540 on 1261c8bb is running.'
+- date: 2026-11-14T04:08:46.585486+00:00
+  author: claude
+  text: 'Step 3: QA run 43554399540 on 1261c8bb succeeded (9 jobs). Step 4: owner OK in the thread (2026-11-14, "Yes, tag and push"); signed tag v0.15.0 on 1261c8bb pushed. Release 0.15.0 marked released.'
+- date: 2026-11-14T04:17:40.800575+00:00
+  author: claude
+  text: 'The next release ticket exists already: DEV-513 (Release v0.15.1) with release record 0.15.1 (#6), created 2026-11-14 at the owner''s request (scope: everything harnessmux). Step 8 only needs to check it, not open another.'
+- date: 2026-11-14T04:19:07.437944+00:00
+  author: claude
+  text: 'mallox 2026-11-14: "let''s wait until 15.1 before we update so that we migrate to full functionality". Do not install v0.15.0 on this machine (release skill: "Done when the release is installed" does not apply this time); this machine goes from 0.14.3 straight to v0.15.1 (DEV-513). Tickets waiting to check an installed v0.15.0 here (LOCA-313: macOS keeps its grants after brew upgrade) run their check on v0.15.1 instead.'
+- date: 2026-11-14T04:21:36.773377+00:00
+  author: claude
+  text: 'Step 5: Release run 43555152318 for v0.15.0: all 21 jobs succeeded, among them Sign and notarize macOS (arm64, x64), Publish crates, npm, Homebrew, Scoop, Docker, .deb/.rpm. Step 6: brew upgrade lotar here, `lotar --version` prints 0.15.0; codesign shows Identifier=net.pyxzl.lotar, Authority=Developer ID Application: Ravi Gairola (3HKD37M482), TeamIdentifier=3HKD37M482. Closing: this hands DEV-508, LOCA-313 and STD-100 to their checks.'
+releases:
+- 5
+description: |-
+  Next lotar release, a **minor** bump to v0.15.0: the owner asked for a minor because it brings new features (2026-11-14, "This is a minor version bump as this introduces a bunch new features").
+
+  Steps: `.github/skills/release/SKILL.md` and `docs/release-guide.md`. Tickets that wait for this release are Blocked and depend on it; closing this ticket hands them to @fix to run their checks.
+
+  ## On main since v0.14.3
+
+  25 tickets, among them DEV-418 (relationships on board cards), DEV-419 (phone layout for Board and Tasks), DEV-464 (releases follow-ups), DEV-494 (`lotar add --depends-on` and the other relationship options), DEV-486, DEV-472, DEV-476, DEV-478, DEV-480 (agent job fixes).
+
+  ## Waiting for this release
+
+  - LOCA-313 (local): the check that macOS keeps its grants after a `brew upgrade` needs a Developer ID signed release, which needs DEV-482 in it.
+  - STD-100 (standards): needs the question comments of DEV-488, if DEV-488 ships in this release.
+
+  ## Before the tag: a harnessmux release
+
+  The owner, 2026-11-13: "we should do a release before lotar 0.15.0 releases (the next one), so that we can test the entire release process together". Before tagging lotar, release harnessmux 0.1.2 (localtaskrepo/harnessmux; steps in its AGENTS.md): bump Cargo.toml and CHANGELOG.md, tag `v0.1.2` signed, push the tag with the owner's OK, then check every job of its Release run, the publish job above all (the first through crates.io trusted publishing, environment `release`, set up in DEV-504), and https://crates.io/crates/harnessmux shows 0.1.2.
+
+  ## Open before the release
+
+  - [ ] Owner decides which in-flight tickets go in (DEV-482, DEV-502, DEV-488/489/490, DEV-497).
+  - [ ] Those are merged on main.
+  - [ ] harnessmux 0.1.2 released first, its crates.io publish job green (see above).
+  - [ ] Version bump, QA green, signed tag (owner OK), Release workflow green, `brew upgrade lotar` here.
+history:
+- at: 2026-11-14T00:16:07.574371+00:00
+  actor: claude
+  changes:
+  - field: title
+    old: Release v0.14.4
+    new: Release v0.15.0
+  - field: description
+    new: +18 -1 lines
+- at: 2026-11-14T00:16:07.733573+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-418","DEV-419","DEV-464","DEV-472","DEV-476","DEV-478","DEV-480","DEV-482","DEV-486","DEV-488","DEV-494","DEV-497","DEV-502"]}'
+- at: 2026-11-14T00:19:40.587080+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-482"]}'
+- at: 2026-11-14T00:19:40.852846+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-502"]}'
+- at: 2026-11-14T00:19:41.112871+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-488"]}'
+- at: 2026-11-14T00:19:41.386715+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-489"]}'
+- at: 2026-11-14T00:19:41.649260+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-490"]}'
+- at: 2026-11-14T00:19:41.914840+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-497"]}'
+- at: 2026-11-14T00:20:37.208748+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#5'
+- at: 2026-11-14T00:28:17.250958+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-493"]}'
+- at: 2026-11-14T01:23:55.235119+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -0 lines
+- at: 2026-11-14T01:23:55.446703+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-504"]}'
+- at: 2026-11-14T01:39:49.987673+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-508"]}'
+- at: 2026-11-14T01:39:57.723879+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-507"]}'
+- at: 2026-11-14T02:17:43.405626+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-503"]}'
+- at: 2026-11-14T04:17:31.174738+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-513"]}'
+- at: 2026-11-14T04:21:36.939612+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Done
+- at: 2026-11-14T04:23:35.863325+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-515"]}'
+- at: 2026-12-22T19:40:18.175380+00:00
+  actor: claude
+  changes:
+  - field: archived

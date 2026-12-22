@@ -191,6 +191,7 @@ mod dev1460_release_through_hub_test;
 mod dev1542_show_in_another_repo_test;
 mod dev1544_cli_forms_test;
 mod dev1553_description_edit_test;
+mod dev1554_show_several_test;
 mod dev4_archive_test;
 mod dev503_harness_jobs_test;
 mod dev510_t3_session_test;

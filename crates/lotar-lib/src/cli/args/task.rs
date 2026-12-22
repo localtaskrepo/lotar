@@ -294,7 +294,7 @@ pub enum TaskAction {
     Add(TaskAddArgs),
     /// List tasks (with optional filters)
     List(TaskSearchArgs),
-    /// Show one task with all its details
+    /// Show one or more tasks with all their details
     #[command(alias = "view")]
     Show(TaskShowArgs),
     /// Edit an existing task
@@ -708,19 +708,56 @@ pub struct TaskAddArgs {
     pub relationships: AddRelationshipArgs,
 }
 
-#[derive(Args, Deserialize, Debug)]
+#[derive(Args, Debug)]
 pub struct TaskShowArgs {
-    /// Task ID (with or without project prefix)
-    pub id: String,
+    /// Task IDs (with or without project prefix)
+    #[arg(required = true, value_name = "ID")]
+    pub ids: Vec<String>,
     /// Each comment as one line, cut at 200 characters, and no history
     /// (DEV-884): the form agents read a ticket in
-    #[arg(long, conflicts_with = "comment")]
-    #[serde(default)]
+    #[arg(long, conflicts_with_all = ["comment", "last"])]
     pub brief: bool,
-    /// Print only comment N (the `#N` of `lotar show`) in full
-    #[arg(long, value_name = "N")]
-    #[serde(default)]
-    pub comment: Option<usize>,
+    /// Print only these comments (the `#N` of `lotar show`) in full, as in 3,5-7
+    #[arg(long, value_name = "N[,N-M...]", value_parser = parse_comment_numbers, conflicts_with = "last")]
+    pub comment: Option<CommentNumbers>,
+    /// Print only the newest N comments in full
+    #[arg(long, value_name = "N", value_parser = parse_positive_usize)]
+    pub last: Option<usize>,
+}
+
+/// The comments `lotar show --comment` names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CommentNumbers {
+    /// One plain number, whose JSON is the comment itself.
+    One(usize),
+    /// A list or range, in number order, each once.
+    Several(std::collections::BTreeSet<usize>),
+}
+
+/// The most numbers one range may span: each one without a comment is an error line.
+const COMMENT_RANGE_MAX: usize = 1000;
+
+fn parse_comment_numbers(s: &str) -> Result<CommentNumbers, String> {
+    let number = |raw: &str| raw.trim().parse::<usize>().map_err(|_| format!("'{}' is not a comment number; use a list such as 3,5-7", raw.trim()));
+    if !s.contains([',', '-']) {
+        return number(s).map(CommentNumbers::One);
+    }
+    let mut numbers = std::collections::BTreeSet::new();
+    for part in s.split(',') {
+        let Some((first, last)) = part.split_once('-') else {
+            numbers.insert(number(part)?);
+            continue;
+        };
+        let (first, last) = (number(first)?, number(last)?);
+        if first > last {
+            return Err(format!("range {first}-{last} runs backwards; use {last}-{first}"));
+        }
+        if last - first >= COMMENT_RANGE_MAX {
+            return Err(format!("range {first}-{last} is longer than {COMMENT_RANGE_MAX} comments"));
+        }
+        numbers.extend(first..=last);
+    }
+    Ok(CommentNumbers::Several(numbers))
 }
 
 #[derive(Args, Deserialize, Debug)]

@@ -1,0 +1,260 @@
+title: Windows CI runs its 40 selected tests without building the library's unit-test binary
+status: Done
+priority: High
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-11-13T22:21:42.297785+00:00
+modified: 2026-11-17T08:16:24.599812+00:00
+relationships:
+  related:
+  - DEV-493
+  - DEV-506
+  - DEV-500
+  - DEV-532
+  - DEV-655
+comments:
+- date: 2026-11-13T22:49:13.685117+00:00
+  author: claude
+  text: 'Done in c0461ccb. The Windows-selected tests (storage::safety, utils::scan, automation_service async_run_monitor + windows_async_stdio: 41 incl. lotar-agent-wrapper) moved out of inline #[cfg(test)] modules into tests/storage_safety_test.rs, tests/utils_scan_test.rs and tests/automation_async_run_test.rs, compiled as their own small test binary windows_regressions (Cargo.toml [[test]]). Not into the integration binary: built from clean it costs as much as the lib unit-test build (37 s vs 37 s locally), and sccache can''t cache the incremental workspace crate on CI. Hooks made #[doc(hidden)] pub: safety::{atomic_write_file_with_io, is_lock_contention}, scan::{lock_source, write_source_with_prepared}, operations::before_task_write (now always compiled; one thread-local check per task write), automation_service::{BoundedTail, stderr_eof_within_grace, windows_async_stdio}. Windows step: --test windows_regressions --bin lotar-agent-wrapper, no --lib, no -E filter (whole targets); the manifest-vs-JUnit gate uses the same flags. Linux still runs everything (--lib --bins --tests). Contract test, tests/README.md and docs/developers/platform-test-verification.md updated. Timing, measured locally on the Mac (not CI), cargo clean -p lotar then cargo build --profile ci, then nextest --no-run for the step''s targets: before (--lib --bin lotar-agent-wrapper) 51.6 s, after (--test windows_regressions --bin lotar-agent-wrapper) 26.1 s. Nearly all of the remaining 26 s is a second library build: dev-dependencies (predicates, assert_cmd) turn on regex/bstr default features, so test targets can''t reuse the library from the ''Build binary'' step. Possible follow-up: line up those dependency features. Checks: npm run lint, npm test (2140 Rust + 1515 UI), npm run smoke (390) passed; selection run plus check-test-coverage.py OK (41 tests). Not run: Windows itself. A cross-check for x86_64-pc-windows-msvc fails here on ring''s C build (no Windows SDK headers), so the cfg(windows) test module and the now-ungated windows_async_stdio helpers compile only on CI. CI wall time after the change still needs a CI run.'
+- date: 2026-11-13T23:16:20.264631+00:00
+  author: claude
+  text: 'Follow-up done at the owner''s request (2026-11-13: ''let''s please do the follow up and switch of the features''): f4395ec1 (auto-committed from my worktree as ''uncommitted changes from the earlier thread''; please squash into the DEV-495 commit when merging). Cargo.toml: predicates default-features = false (tests use only str::contains, str::is_empty, function; its regex feature turned on regex defaults), plus bstr = "1.13.1" as a normal dependency so its default+unicode features match what assert_cmd turns on. cargo tree now shows identical features for normal and dev builds (all-features, default, and the Windows msvc target). Result, measured locally on the Mac (not CI), after cargo clean -p lotar + cargo build --profile ci --all-features: nextest --no-run --test windows_regressions --bin lotar-agent-wrapper 26.1 s -> 1.1 s, one liblotar rlib instead of two. Release binary 7,212,144 -> 7,212,160 bytes (wrapper unchanged). Linux still differs in bitflags/std (tempfile -> rustix); left alone because no Linux job builds the binary and the tests in the same profile. Checks: npm run lint, npm test (2140 Rust + 1515 UI), npm run smoke (390) passed. Merge note: review commit 952950c3 only adds scripts/__pycache__/check-test-coverage.cpython-315.pyc and scripts/tests/__pycache__/test_check_test_coverage.cpython-315.pyc. That''s build output; please drop it, don''t merge it.'
+- date: 2026-11-13T23:32:12.255698+00:00
+  author: codex
+  text: 'Merge blocked: rebase onto main conflicts in src/utils/scan.rs. Main retains a changed inline scan_utils_tests module; c0461ccb removes that module and relocates tests into tests/utils_scan_test.rs for windows_regressions. I could not confidently reconcile the changed tests with the relocation, so aborted the rebase; original commits preserved, nothing merged or pushed. Required checks were not run because rebase did not complete. Also preserve the follow-up verification comment and exclude generated pycache files in 952950c3 when preparing the final branch. Question: should the fix agent reconcile the scan-test relocation against current main before another merge attempt?'
+- date: 2026-11-13T23:32:17.567785+00:00
+  author: automation
+  text: The merge agent's job job-20261113T233124.530Z-44 failed (lotar agent logs job-20261113T233124.530Z-44); the fix agent retries it on branch t3/windows-ci-skip-lib-unit-build.
+- date: 2026-11-13T23:32:39.514863+00:00
+  author: triage
+  text: 'Triage: the merge agent''s question (reconcile the scan-test relocation against current main before another merge attempt?) needs no owner answer. Yes: rebasing onto main and reconciling the conflict in src/utils/scan.rs is in scope and reversible. Main''s changed inline scan_utils_tests tests move along into tests/utils_scan_test.rs (windows_regressions) so no change on main is lost; then rerun the required checks and the Windows selection run. Drop the generated __pycache__ .pyc files from 952950c3 (DEV-506 untracks them) and keep the follow-up f4395ec1 squashed into the DEV-495 commit. Basis: the owner''s 2026-11-13 ''Yes on all of those ideas'' and the ''let''s please do the follow up'' on this ticket. Nothing here is a choice between designs or an irreversible step.'
+- date: 2026-11-13T23:51:43.735422+00:00
+  author: codex
+  text: 'Reconciled against main and squashed original implementation plus feature-unification follow-up into signed commit 0400155d. Preserved current main scan_utils_tests in tests/utils_scan_test.rs; normalized test-body comparison confirms equality after import/path changes. Removed generated pycache files from the submitted change. Checks passed on this tree: npm run build:web; npm run lint:agent (approved retry after sandbox sccache denial); npm run test:agent (2152 Rust, 1515 UI, release and hooks); npm run test:smoke:agent (390); CI-feature Windows target selection on macOS (41 tests), manifest-vs-JUnit gate (41), git diff --check. Native Windows execution not available here; prior local before/after timing evidence remains in the follow-up comment. No merge or push; status and assignee left to job automation. No durable guidance correction.'
+- date: 2026-11-13T23:57:00.031289+00:00
+  author: codex
+  text: 'Review: passed. Reviewed 0400155d diff, ticket comments and owner approval, related tickets and touched-file main history. No findings or tickets filed. Scan tests preserved; Windows run/list use matching narrow targets without --lib; Linux retains all targets. Local timing evidence is labeled. Reran 41 selected tests, manifest/JUnit gate (41), six CI reporting contract tests, 47 coverage checker self-tests and diff check: all passed. Native Windows unavailable. Full lint/test/smoke not repeated; fix comment records passes on submitted tree. No files, commits, status or assignee changed.'
+- date: 2026-11-13T23:57:45.933600+00:00
+  author: codex
+  text: 'Merge blocked: current main adds storage permission regression tests in src/storage/safety.rs (private permission preservation, normal new-file permissions, metadata lookup failure), while 0400155d relocates its inline test module into tests/storage_safety_test.rs. Rebase conflicts there; aborted to preserve both sides. Need reconciliation of these new main tests into windows_regressions and required verification before another merge attempt. Nothing merged or pushed; checks not rerun because rebase did not complete. Branch remains 0400155d.'
+- date: 2026-11-13T23:57:56.142623+00:00
+  author: automation
+  text: 'The merge agent''s job job-20261113T235705.177Z-61 failed again: lotar agent logs job-20261113T235705.177Z-61. The fix is on branch t3/windows-ci-skip-lib-test-build. Should an agent try again (lotar automation run "Health: retry with @fix" --select ''id:DEV-495'', or for an agent''s ticket lotar assignee DEV-495 @fix), or will you merge it yourself?'
+- date: 2026-11-13T23:58:32.472913+00:00
+  author: triage
+  text: 'Triage: no owner answer needed, an agent tries again. Same question as the first merge failure (answered on INBOX-62): yes, reconcile the rebase conflict and retry. This time main''s DEV-500 (7fa24fb1) added storage permission tests (private permission preservation, normal new-file permissions, metadata lookup failure) to the inline test module in src/storage/safety.rs, which 0400155d moved to tests/storage_safety_test.rs. Move those three tests along into tests/storage_safety_test.rs (windows_regressions), keep main''s other changes, rerun the required checks and the Windows selection run plus the manifest-vs-JUnit gate, then merge right after the rebase so main does not move again under it. Check git log main for other commits touching src/utils/scan.rs, src/storage/safety.rs and src/services/automation_service.rs first. Basis: the owner''s 2026-11-13 ''Yes on all of those ideas'' and ''let''s please do the follow up'' on this ticket. A rebase and a retried merge are reversible and in scope; nothing here is a choice between designs.'
+- date: 2026-11-14T00:03:28.386684+00:00
+  author: codex
+  text: 'Reconciled current main in signed commit 7e9b7e13. The three permission tests were already present in tests/storage_safety_test.rs; retained them, removed the conflicting inline copy, preserved main production changes and its DEV-500 200ms lock-wait optimization using the shared test env guard. Required test run exposed a main CI path-contract mismatch for directory reads; fixed it to check the enumerated Rust files rather than the directory itself. Checks passed: lint:agent, test:agent (2155 Rust, 1515 UI, release/hooks), test:smoke:agent (390), final CI contract selection (9), CI-feature Windows target selection on macOS (41) plus manifest-vs-JUnit gate (41), diff check. Native Windows unavailable. Clean worktree; no merge or push per this fix job instructions; status and assignee unchanged. No durable guidance finding.'
+- date: 2026-11-14T00:05:22.113+00:00
+  author: codex
+  text: 'Review: passed. Reviewed 7e9b7e13 diff, ticket comments and approvals, related tickets and main history. No findings. Permission tests and lock-timeout optimization preserved. Reran 41 selected tests plus manifest/JUnit gate, nine CI contract tests, 47 checker self-tests and diff check: passed. RUSTC_WRAPPER= used after sandbox denial. Native Windows and full lint/test/smoke not repeated; fix comment records full passes on this head. No files, commits, status or assignee changed.'
+- date: 2026-11-14T00:06:40.926800+00:00
+  author: codex
+  text: 'Merged 7e9b7e13 by fast-forward into main; included pending .tasks updates in signed amended main commit 860539ae. Rebase was a no-op with identical HEAD: skipped lint:agent, test:agent and test:smoke:agent per exact-head fix verification; review also passed 41 selected tests, manifest/JUnit gate, nine contract tests and 47 checker self-tests. Native Windows not run. Main was clean after amend. Pushed finished prefix through 7fa24fb1; push hook formatting/clippy passed. DEV-493 measurement work at 23484856 is HelpNeeded awaiting owner adoption decision, so it and subsequent DEV-506/DEV-495 commits remain local under finished-work-only push policy. No status or assignee changes; job automation completes ticket.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0a7952ff-8d56-49c9-ab90-fa87a5b57230
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A348ac5bc-1a1b-4d65-80c0-250fd960cea7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A45776dde-086c-4b15-a00d-169148dbe874
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A1d2a7356-5e4e-4bd8-a143-ef3803129158
+releases:
+- 5
+description: |-
+  The Windows CI job is the critical path in 71 of 88 green runs (DEV-493). Its longest step builds the whole lotar library as a unit-test binary (2m44 to 4m58) to run 40 tests that take 2 to 3 s. The owner, 2026-11-13: "Yes on all of those ideas. We really need to try and optimize the build and CI time. The faster tests can run, the cheaper it is to run them more often."
+
+  ## Context
+
+  - Step "Run storage safety, scan, and process regressions (nextest)" in `.github/workflows/ci.yml` runs `--lib --bin lotar-agent-wrapper` with the selectors `test(storage::safety::)`, `test(utils::scan::)`, `binary(lotar-agent-wrapper)`, `test(services::automation_service::windows_async_stdio_tests::)` and `test(services::automation_service::async_run_monitor_tests::)`.
+  - Measured locally (DEV-493): building the library's unit-test target takes 43 to 76 s. The integration test binary (`tests/integration.rs`, 52.8k lines) links against the normal library and takes 11.5 s.
+  - `tests/ci_windows_reporting_contract_test.rs` pins the selectors and the `--lib` flags. Update it along with the step.
+
+  ## Plan
+
+  - Move the Windows-selected tests out of the inline `#[cfg(test)]` modules into integration tests (`tests/`), or into a small test-only target. Add the narrowest public hooks they need (`#[doc(hidden)] pub` or a `testing` module) instead of making internals public wholesale.
+  - The Windows step then builds only the integration binary (or that target) with `--test integration`, with the same module-level selection and the manifest-vs-JUnit gate. Drop `--lib`.
+  - Keep the Linux job running everything.
+
+  ## Done when
+
+  - [ ] The Windows step no longer builds the library's unit-test target. The selected tests and the coverage gate still run on Windows.
+  - [ ] Wall time of the Windows job before and after, from a CI run or measured locally and marked as such.
+tags:
+- backend
+history:
+- at: 2026-11-13T22:21:42.485681+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-493"]}'
+- at: 2026-11-13T22:21:42.614712+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-13T22:21:42.988916+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-13T22:21:43.951553+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0a7952ff-8d56-49c9-ab90-fa87a5b57230
+- at: 2026-11-13T22:49:26.704061+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-13T23:12:50.517210+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A348ac5bc-1a1b-4d65-80c0-250fd960cea7
+- at: 2026-11-13T23:13:56.594748+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-13T23:16:22.136358+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-506"]}'
+- at: 2026-11-13T23:32:17.512724+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, merge-retried
+- at: 2026-11-13T23:32:17.800291+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-13T23:32:39.871383+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-13T23:46:05.102689+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-13T23:51:49.917963+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-13T23:55:04.285799+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A45776dde-086c-4b15-a00d-169148dbe874
+- at: 2026-11-13T23:57:04.907283+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-13T23:57:56.434300+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-13T23:58:32.566458+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-500"]}'
+- at: 2026-11-13T23:58:32.885843+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-13T23:58:33.469066+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-14T00:03:32.956844+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-14T00:03:34.103801+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A1d2a7356-5e4e-4bd8-a143-ef3803129158
+- at: 2026-11-14T00:05:26.778166+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-14T00:06:46.132455+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: backend, merge-retried
+    new: backend
+- at: 2026-11-14T00:20:38.040558+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#5'
+- at: 2026-11-14T18:05:21.938634+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-532"]}'
+- at: 2026-11-17T08:16:24.599812+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-655"]}'
+- at: 2026-12-22T19:40:48.004109+00:00
+  actor: claude
+  changes:
+  - field: archived

@@ -1,0 +1,126 @@
+title: Bulk set a custom field, and Board swimlanes by custom field
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-12T20:54:22.216856+00:00
+modified: 2026-11-14T00:20:36.336158+00:00
+relationships:
+  related:
+  - DEV-373
+  - DEV-393
+  - DEV-390
+  - DEV-396
+  - DEV-395
+comments:
+- date: 2026-11-12T21:22:57.561803+00:00
+  author: claude
+  text: |-
+    claude (Opus 5.5): Done in commit 5abfe5d on agent/DEV-394.
+    - Tasks list: bulk menu 'Set field…' picks a declared custom field and a value; empty clears it. Version fields are checked as in the task panel. Finding: a task update's (and MCP task_bulk_update's) custom_fields replaces the whole map, so the page reads each task and sends its own map with the one field changed, guarded by expected_modified (one re-read on a 409). The MCP tool description and mcp-tools.md now say the map is replaced.
+    - Board: Group by lists every declared custom field. One lane per value, a list value in each of its lanes, '(none)' last; version fields in version order (new compareVersions in view/utils/versions.ts, semver precedence like the server).
+    - CLI: lotar edit --select '<query>' makes the same edit on every matching task (reports updated/failed, fails if any failed); -F key= now drops the field, as task move does.
+    - Docs: task.md, serve.md, mcp-tools.md. Also fixed the Tasks dialogs' close button wrapping under a long hint (Set field and Delete).
+    Checks: npm run lint (lint:agent) clean; npm test (test:agent): Rust 2079, UI 1477, release and hooks pass; npm run smoke: 104 files / 383 tests pass, incl. new bulk-set and board-by-field smoke tests with screenshots looked at.
+- date: 2026-11-12T21:57:01.921713+00:00
+  author: claude
+  text: |-
+    claude (Opus 5.5): Merged and pushed. main now has 43682ec (DEV-394 Bulk set a custom field, and Board swimlanes by custom field) and dc2b178 (ticket updates for DEV-390, 391, 394 and 396), pushed to origin (7183f7e..dc2b178).
+    Rebase: main moved four times during the merge. One conflict, in tests/integration.rs: both sides added a test module to the list, and I kept both. DEV-390 had also added a version comparator, compareVersions(Version, Version), to view/utils/versions.ts. I removed my duplicate and the Board's version lanes now use compareVersionText, a small wrapper over DEV-390's comparator.
+    Checks on the rebased branch: lint:agent clean; Rust 2092, UI 1481, release and hooks pass; smoke 104 files / 383 tests pass. After the last rebase onto DEV-396, which changes automation code only, I ran clippy and the automation, dev370 and dev394 tests (125 pass), not the full suite again.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Afa8e0c08-a022-42ea-b8e6-8c47e4f8181f
+- file: view/pages/TasksList.vue
+- file: view/pages/Board.vue
+releases:
+- 2
+description: |-
+  Setting a custom field on many tickets takes one edit per ticket in the web UI, and the Board can't group by a custom field. With version fields (DEV-373), "set `fixed_in=0.15.0` on these 15 tickets" and "a board per `fixed_in`" are common needs. Found by claude in an audit of version support, 2026-11-12.
+
+  ## Context
+
+  - The Tasks list's bulk menu (`view/pages/TasksList.vue`) offers Assign, Clear assignee, Add to sprint, Remove from sprint and Delete; nothing for fields.
+  - Board swimlanes (`view/pages/Board.vue`, `GroupByMode`) are `none`, `assignee`, `priority`, `type`.
+  - Check whether MCP `task_bulk_update` with a `custom_fields` patch replaces the whole map (it says "Null clears all"); a bulk set of one field must keep a ticket's other fields.
+
+  ## Plan
+
+  - Bulk menu: "Set field…" that picks a declared custom field and a value, and clears it when empty; a version field checks the value as the task panel does (`view/utils/versions.ts`). Uses the existing bulk update route.
+  - Board: group by any declared custom field; a version field's lanes in version order, a list value in each of its lanes (or say why not), and a "none" lane.
+  - CLI parity if missing: setting a field on the tickets a query selects (as `lotar sprint add --select` does).
+
+  ## Done when
+
+  - [ ] One bulk action sets or clears a field on the selected tickets and leaves their other fields alone (test plus smoke).
+  - [ ] The Board groups by a custom field, version fields in version order (smoke).
+tags:
+- web-ui
+history:
+- at: 2026-11-12T20:54:22.393307+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-373"]}'
+- at: 2026-11-12T20:54:22.714951+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-12T20:54:23.371073+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-12T20:54:24.784399+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Afa8e0c08-a022-42ea-b8e6-8c47e4f8181f
+- at: 2026-11-12T20:54:41.795800+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-393"]}'
+- at: 2026-11-12T20:54:42.378543+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/pages/TasksList.vue
+- at: 2026-11-12T20:54:42.428470+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/pages/Board.vue
+- at: 2026-11-12T21:23:07.167574+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@merge'
+- at: 2026-11-12T21:57:02.070319+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-390","DEV-396"]}'
+- at: 2026-11-12T21:57:10.817620+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-11-12T22:10:29.735781+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-395"]}'
+- at: 2026-11-14T00:20:36.336158+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#2'
+- at: 2026-12-22T19:40:05.685587+00:00
+  actor: claude
+  changes:
+  - field: archived

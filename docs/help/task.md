@@ -20,7 +20,7 @@ lotar tasks <ACTION> [OPTIONS]   # alias
 |--------|---------|---------------------|
 | `add` | Create a task with the core fields. | `lotar add`. |
 | `list` | Search/filter tasks with pagination helpers. | `lotar list`. |
-| `show` (alias `view`) | Print one task with all its details. | `lotar show`. |
+| `show` (alias `view`) | Print one or more tasks with all their details. | `lotar show`. |
 | `edit` (alias `update`) | Modify an existing task, optionally previewing changes. | `lotar edit` / `lotar update`; same pipeline as `lotar add`. |
 | `status` | Change a task status (the new status is required here). | `lotar status`. |
 | `priority` | Show or update priority. | `lotar priority`. |
@@ -68,10 +68,12 @@ lotar task list [QUERY...] [--assignee|-a <VALUE>] [--status|-s <VALUE>...] [--p
 ### show
 
 ```bash
-lotar show <TASK_ID>            # also: lotar view, lotar task show
-lotar show <TASK_ID> --brief    # each comment as one line
-lotar show <TASK_ID> --comment <N>
-lotar --format json show <TASK_ID>
+lotar show <TASK_ID>...              # also: lotar view, lotar task show
+lotar show <TASK_ID>... --brief      # each comment as one line
+lotar show <TASK_ID> --comment 3     # one comment in full
+lotar show <TASK_ID> --comment 3,5-7 # several
+lotar show <TASK_ID> --last 2        # the newest two
+lotar --format json show <TASK_ID>...
 ```
 
 - Prints the task's fields, relationships, description, acceptance criteria, references and comments. Empty sections are left out.
@@ -79,7 +81,13 @@ lotar --format json show <TASK_ID>
 - `--format json` prints the full task as the REST API returns it, with its history.
 - `--brief` prints each comment as one line: `#N`, date, author and the comment's first line, cut at 200 characters; `…` marks a comment that goes on. Report details (commits, checks, next step) are left out, and a last line names `--comment <N>`. With `--format json` the task has no `history`, each comment's `text` is cut the same way, and `report` and `review` are left out. This is the form agent jobs read a ticket in (DEV-884): the full form of a long-running ticket runs to tens of thousands of characters.
 - A task with children prints a `Children (2 of 3 done)` section after its relationships: one line per child with its ID, status and title. `--format json` has the same as `child_progress` (`done`, `total`, `children` with `id`, `title`, `status`, `done`).
-- `--comment <N>` prints only comment `#N` in full, with its report; `--format json` prints that comment. A number that is 0, past the last comment or a deleted comment is an error (exit 1) that names the range. `--brief` and `--comment` can't be used together.
+- Several IDs print each ticket in the order given, with a blank line between them; a ticket named twice, also by another form of its ID, is printed once. An ID that isn't found prints its error on stderr after the other tickets, and the exit code is 1.
+- `--comment <N>` prints only comment `#N` in full, with its report. A list with ranges (`3,5-7`) prints those comments in number order, each once, with a blank line between them; a range spans at most 1000 numbers. `--last <N>` prints the newest `N` comments in full, all when there are fewer; 0 is an error, and deleted comments don't count.
+- A comment number that is 0, past the last comment or a deleted comment is an error (exit 1) that names the range; the other listed comments are still printed.
+- Only one of `--brief`, `--comment` and `--last` can be used, and `--comment` and `--last` take a single ticket.
+- With `--format json`, one ID prints that task and `--comment <N>` with one number prints that comment. Several print one document, also when some or all are missing; the errors go to stderr:
+  - several IDs: `{"tasks": [...], "not_found": ["DEV-99"]}`, each task as for one ID, `not_found` with the IDs as typed;
+  - `--comment` with a list or range, and `--last` with any number: `{"id": "DEV-12", "comments": [...], "not_found": [9]}`, each comment with its `number`.
 - With [`server.public_url`](./config-reference.md) set, the second line is the ticket's web link (`https://lotar.example.com/task/DEV-12`), and the JSON has it as `url`.
 
 ### edit

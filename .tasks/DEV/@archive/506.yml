@@ -1,0 +1,103 @@
+title: Python __pycache__ files are tracked and not ignored, so job auto-commits pick up new .pyc files
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-13T23:16:21.313989+00:00
+modified: 2026-11-14T18:05:22.034479+00:00
+relationships:
+  related:
+  - DEV-495
+  - DEV-493
+  - DEV-532
+comments:
+- date: 2026-11-13T23:33:02.168637+00:00
+  author: claude
+  text: 'Removed the two tracked .pyc files (git rm --cached; local copies kept) and added __pycache__/ to .gitignore. Commit 9be309fb. Checks: git ls-files | grep __pycache__ lists nothing; git check-ignore matches scripts/__pycache__/*.pyc via .gitignore:9. The cpython-315 files from 952950c3 aren''t on this branch''s base; if main has them, the merge must drop them too (the rule now ignores them). No lint/test/smoke run: ignore-file and untracking only, no code change.'
+- date: 2026-11-13T23:47:53.492327+00:00
+  author: codex
+  text: 'Review: passed. Reviewed 9be309fb, complete diff, ticket comments, related DEV-495 merge notes, repo guidance and main history. Only change: ignore __pycache__/ and untrack two artifacts. HEAD^ tracks both; HEAD tracks no pycache or pyc files. Nested cpython-314 and cpython-315 paths match .gitignore:9. git diff --check passes; clean worktree. Main has only the same two artifacts, covered by this removal. DEV-495 separately requires dropping its generated artifact commit. No findings or tickets filed. No application or UI changes; lint, application tests and smoke not run. No files, status or assignee changed.'
+- date: 2026-11-13T23:55:35.498441+00:00
+  author: codex
+  text: 'Merged locally: rebased 9be309fb onto main as a6f373ca, fast-forwarded main, and included pending .tasks updates in signed commit b4e61f6c as instructed. Main health checks pass: no tracked __pycache__ or .pyc files; git check-ignore confirms nested caches ignored via .gitignore:9. git diff --check passed. Application lint/tests/smoke not run: only ignore configuration and generated-file removal, no runtime code. Not pushed: preceding unpushed DEV-493 commit 23484856 is still HelpNeeded; leaving the unpushed stack intact. Status and assignee unchanged; job automation advances the ticket on completion.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3666565f-d65d-4b5b-bda0-e36206a47bc1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4b0e3e88-d860-4cb2-9003-4d61f98dbd31
+releases:
+- 5
+description: 'Found: scripts/__pycache__/check-test-coverage.cpython-314.pyc and scripts/tests/__pycache__/test_check_test_coverage.cpython-314.pyc have been tracked since 1f0c9de7, and .gitignore has no __pycache__ entry. The DEV-495 review job''s auto-commit (952950c3) added the cpython-315 versions. Check: git ls-files | grep __pycache__ lists nothing, and .gitignore ignores __pycache__/. Done: tracked .pyc files removed, __pycache__/ ignored.'
+tags:
+- health
+custom_fields:
+  finding: gitignore:pycache
+history:
+- at: 2026-11-13T23:16:22.137157+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-495"]}'
+- at: 2026-11-13T23:16:23.058075+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-13T23:32:18.715626+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-13T23:32:19.534993+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3666565f-d65d-4b5b-bda0-e36206a47bc1
+- at: 2026-11-13T23:33:09.543525+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-13T23:47:06.217809+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4b0e3e88-d860-4cb2-9003-4d61f98dbd31
+- at: 2026-11-13T23:48:00.275334+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-13T23:55:35.603461+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-493"]}'
+- at: 2026-11-13T23:55:41.361740+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-14T00:20:38.269735+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#5'
+- at: 2026-11-14T18:05:22.034479+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-532"]}'
+- at: 2026-12-22T19:41:03.491454+00:00
+  actor: claude
+  changes:
+  - field: archived

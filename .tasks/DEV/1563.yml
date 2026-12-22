@@ -1,15 +1,46 @@
 title: 'Spare pass (2026-12-22): proposals for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T19:28:37.822399+00:00
-modified: 2026-12-22T19:28:56.106610+00:00
+modified: 2026-12-22T19:33:57.320268+00:00
 effort: 1.27pt
 relationships:
   related:
   - DEV-1549
+  - DEV-1335
+  - DEV-1423
+  - DEV-1489
+  - DEV-1529
+  - DEV-1536
+comments:
+- date: 2026-12-22T19:32:50.528315+00:00
+  author: claude
+  text: |-
+    No proposals for you this time. I did find why this pass ran twice today, and filed that as a bug for an agent. No code changed, no commit.
+
+    - **Repeat of this morning:** DEV-1549 looked for the same things three hours earlier and filed none. The planner should run this pass once per repo and window. It forgot its earlier passes when its target moved to the free reset on 12-24, so all 12 repos got a second one. STD-1315 has the cause and the fix.
+    - **Epics:** DEV-1489 has one step left, DEV-1529, due 2027-02-15. DEV-1335 waits on the memory tickets, and the next check is due 2026-12-23 (DEV-1423).
+    - **Health:** `repos.ts` reports no problems for lotar. No ticket here is HelpNeeded, and no open health ticket waits for a decision from you.
+    - **"Later" ideas:** the same ones DEV-1536 weighed (sprint capacity from estimates, planner picks the provider, bundling process-wide state). Nothing changed that would make them worth asking now.
+    - **GitHub:** no open issues, pull requests or Dependabot alerts.
+
+    Sources: our tickets, docs, decision records, the planner's code and saved state, and GitHub. No web research.
+
+    Filed: STD-1315
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/repos.ts lotar
+      result: passed
+      reason: no problems
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed
+  job: job-20261222T192841.395Z-582
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebb603848fb11bb46dd1c46f95abb40dfdc514bd3694c83ed3663a74ce5ecee9
 description: |-
@@ -53,3 +84,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebb603848fb11bb46dd1c46f95abb40dfdc514bd3694c83ed3663a74ce5ecee9
+- at: 2026-12-22T19:32:53.319407+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1335","DEV-1423","DEV-1489","DEV-1529","DEV-1536"]}'
+- at: 2026-12-22T19:33:57.320268+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

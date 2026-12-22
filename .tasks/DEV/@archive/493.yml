@@ -1,0 +1,426 @@
+title: Measure a cargo workspace and path-filtered CI before splitting lotar
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-11-13T21:27:58.028716+00:00
+modified: 2026-12-06T19:13:03.365123+00:00
+relationships:
+  blocks:
+  - DEV-496
+  related:
+  - DEV-471
+  - DEV-481
+  - DEV-495
+  - DEV-496
+  - DEV-497
+  - DEV-498
+  - DEV-499
+  - DEV-500
+  - DEV-506
+  - DEV-417
+  - DEV-490
+  - DEV-513
+  - DEV-532
+  - DEV-1105
+comments:
+- date: 2026-11-13T22:08:01.550984+00:00
+  author: claude
+  text: |-
+    Measured (2026-11-13). Branch agent/DEV-493, commit 66879b3b, unmerged.
+
+    ## What the CI time is spent on (from real CI logs)
+    - The Windows job is the critical path in 71 of 88 green runs on main over the last 30 days.
+    - It compiles lotar three times: the binary (24 to 189 s), cargo check of all targets (25 to 34 s), and the library's unit-test build for nextest (2m44 to 4m58). That last build runs 40 tests that take 2 to 3 s.
+    - Linux Rust job: the test build takes 2m19 to 2m59, the tests themselves 45 to 48 s.
+    - The web build is not the cost. Vite takes 1 to 2 s in the Rust jobs. A web change costs Rust time only because build.rs then rebuilds the whole lotar crate.
+    - Locally (Mac, 14 cores, load 12 to 47 from other sessions, so noisy). With dependencies cached: lotar binary from scratch 29 to 49 s. Library unit-test build 43 to 76 s. The 52.8k-line integration test binary is cheap: 11.5 s. One file changed: binary 4 s, test targets 2 to 4 s.
+
+    ## Path filters (prototype in ci.yml on the branch)
+    A "Changed paths" job uses git diff to choose the jobs that run. Every push still gets a green run, which release.yml needs.
+    Simulated on the 88 green main runs with their real job times (median wall time, now -> filtered):
+    - Docs or tickets only (10 runs): 6.7 -> 0.2 min
+    - Web without Rust (5): 9.5 -> 6.5 min
+    - Scripts or smoke only (6): 6.5 -> 6.3 min
+    - Rust without web (36): 8.0 -> 8.0 min. Only the UI unit tests are skipped, and they are not on the critical path.
+    - Rust and web (31): 9.0 -> 9.0 min
+    - Runner minutes: 2177 -> 1704 (-22%).
+    What it changes: ci.yml gets 60 lines. The Rust pattern also has to list every file a Rust test reads (workflow files, docs/help, docs/openapi.json, .tasks/DEV/automation.yml). A new contract test enforces that (rust_path_filter_covers_the_repository_files_rust_tests_read; I checked that it fails when a path is missing). docs/developers/testing.md describes the filters. Releases are unaffected.
+
+    ## Cargo workspace (probe in a scratch copy, not on the branch)
+    - Module dependencies have cycles. config, storage, utils, types and output depend on each other, and parts of them call up into services 17 times and into cli twice (in tests). services depends on cli. There are 370 pub(crate) items.
+    - Probe: I copied config, storage, utils, types, output, errors, workspace, project, scanner, api_types and api_events (23.4k of 95k lines) into a separate crate. I stubbed the 17 calls into services and moved out one test module that needs cli. It compiles, unit tests included.
+    - Measured back to back against today's single crate. Core library from scratch: 8 to 16 s (lotar's: 29 to 49 s). Core unit-test build: 8 to 24 s (lotar's: 43 to 44 s). The Windows selectors storage::safety and utils::scan run from the core crate (22 tests in 2 s; one failure comes from my stub).
+    - Estimate, not measured: the Windows selection also needs services::automation_service tests, so services' unit-test build stays (36k lines). The Windows test build would shrink to about 55 to 65 percent, saving about 1.5 to 2 min. A change to services or cli (most Rust commits) still rebuilds those crates.
+    - Caching: CI keeps no build output of lotar's own crates today. rust-cache drops workspace members, and the ci profile sets incremental = true, which sccache does not cache. A workspace saves time on unchanged crates only if that changes (needs checking).
+    - Cost: moving about 23k lines into crates/, breaking the cycles (moving the 17 helpers down), and pub(crate) turning into pub across crate borders. Release tooling has to build the workspace's binary package (cross, nfpm, npm, Homebrew and Scoop paths use the crate). The web embed would go into a small crate of its own, so that a web change rebuilds only that crate and the link. It conflicts with every open branch that touches src/.
+
+    ## Cheaper lever found along the way (not built)
+    The Windows job's longest step builds the whole library as a unit-test binary for 40 tests. If those tests ran from the integration test binary or a small crate, that step would drop from about 3 to 5 min to well under 1 min. Then Windows would be 2.5 to 4 min shorter, without a workspace. Most of these tests use private functions, so they would need small public hooks or a move.
+
+    Checks: npm run lint:agent passed. npm run test:agent passed (2138 Rust, 1515 Vitest, release and hook tests). npm run smoke: 389 of 390. harness.server.smoke.spec.ts "stops the servers of a run that is killed (DEV-471)" failed under load (machine load 28) and passed twice when run alone (19/19); I added this to DEV-481. Not run: the changed ci.yml on GitHub, since nothing is pushed. Its classify step was run locally against all 153 push ranges.
+- date: 2026-11-13T22:08:14.510865+00:00
+  author: claude
+  text: 'Question: adopt the path filters only (they save on docs and web pushes, not on Rust pushes), adopt the path filters plus moving the 40 Windows tests out of the library''s unit tests (about 2.5 to 4 min off every Rust push), or also start the cargo workspace split (core crate first, estimated 1.5 to 2 min more on Windows, a large move)?'
+- date: 2026-11-13T22:19:27.119161+00:00
+  author: claude
+  text: 'mallox in the thread, 2026-11-13: "Yes on all of those ideas. We really need to try and optimize the build and CI time. The faster tests can run, the cheaper it is to run them more often"'
+- date: 2026-11-13T22:22:24.765992+00:00
+  author: claude
+  text: |-
+    Adopted. The path filters are ready on branch `agent/DEV-493` (commit `66879b3b`). Next step: review, then merge into main.
+
+    The other ideas are now tickets of their own:
+    - DEV-495: Windows runs its 40 tests without building the library's unit-test binary. High; agent started.
+    - DEV-497: workspace step 1, so a web change rebuilds only the embedded assets and the binary. High; agent started.
+    - DEV-498: core modules stop calling up into services and cli. Queued.
+    - DEV-500: the slowest Rust tests get faster. Queued.
+    - DEV-496: CI keeps lotar's own build output between runs. Blocked until this ticket is merged, because both change `ci.yml`.
+    - DEV-499: workspace step 2, the core crate. Blocked on DEV-496, DEV-497 and DEV-498.
+- date: 2026-11-13T22:49:07.127412+00:00
+  author: claude
+  text: 'Ready for review and merge: the owner adopted the path filters. Branch `agent/DEV-493` holds one commit, `66879b3b` (path filters in `ci.yml`, the contract test that the Rust filter covers every file a Rust test reads, `docs/developers/testing.md`). Main has 3 newer commits, none in these files, and the branch merges cleanly. Re-ran the 14 workflow contract tests: all pass. The full lint, test and smoke results from the first job still hold, since nothing changed since then. Not run: the new `ci.yml` on GitHub; the first push after the merge will show it. Its ''Changed paths'' job should run the Rust jobs, because `ci.yml` itself changed.'
+- date: 2026-11-13T23:12:36.005420+00:00
+  author: codex
+  text: 'Review: blocking. .github/workflows/ci.yml:255 skips ui_tests for smoke-only changes, losing the only smoke TypeScript check and smoke lint/format gates. Include smoke output in the condition or run equivalent checks separately; add job-selection regression coverage. Read diff, ticket comments, owner decision, related context, release gate and main history. Targeted Rust rerun blocked by sandbox sccache; cold wrapper-disabled retry stopped, no pass claimed. No files, status or assignee changed.'
+- date: 2026-11-13T23:31:14.008372+00:00
+  author: claude
+  text: 'Rework of the review finding: a smoke-only change now runs ui_tests (ci.yml), so the smoke typecheck, oxlint and Prettier checks still run. The same gap existed for packaging/npm/ (its launcher is linted and tested only in ui_tests) and for the Prettier and editorconfig files: added them to the node and web patterns. Regression coverage in tests/ci_windows_reporting_contract_test.rs: one test runs every TypeScript/JavaScript/Vue file the UI job checks through the path filters and asserts ui_tests runs, one checks which jobs run for a docs, ticket, view, smoke, scripts, Rust, ci.yml and package.json change. Both fail against the previous ci.yml (smoke and packaging/npm/lotar/bin/lotar.js), pass now. docs/developers/testing.md updated. Amended commit abff246c (signed). Checks: npm run lint passed; tests 2140 Rust, 1515 Vitest, 47 release, 7 hooks passed; smoke 390 of 390 passed; ran the classify step locally on a smoke+view commit from main. Not run: ci.yml on GitHub (nothing pushed).'
+- date: 2026-11-13T23:45:59.417637+00:00
+  author: codex
+  text: 'Review: passed. Reviewed full abff246c diff, ticket comments and owner adoption, related tickets, standards decision, recent main history, UI checks and release success gate. Previous smoke-only blocker is fixed; packaging/npm and tool config coverage also added. No findings or tickets filed. npm run build:web passed. RUSTC_WRAPPER= npm run test:rust -- ci_windows_reporting_contract_test ran 9 tests: all passed, 2131 skipped; runner exited 1 afterward due to leftover xcrun_db in its temp folder. Full lint/test/smoke and GitHub Actions not rerun in this focused review. No tracked files, commits, status or assignee changed.'
+- date: 2026-11-13T23:54:56.652537+00:00
+  author: codex
+  text: 'Merge blocked after clean rebase onto main: HEAD 23484856 (formerly abff246c), no conflicts. npm run lint:agent passed with RUSTC_WRAPPER=. RUSTC_WRAPPER= npm run test:agent failed: serve_handler port-binding tests could not bind 127.0.0.1:0 (Operation not permitted); 2118/2149 tests were not run due to fail-fast, and temp cleanup reported xcrun_db. UI/release/hook tests and smoke were not reached/run. No checks remain running. No merge or push attempted. Can this merge job be rerun with permission to bind localhost so the required test and smoke gates can complete?'
+- date: 2026-11-14T00:28:48.040974+00:00
+  author: claude
+  text: 'Note for v0.15.0 (DEV-417): this is on main as 23484856, not pushed yet. The full lint, test and smoke for the version bump run on a main that contains it; the release ticket closes this one once they pass.'
+- date: 2026-11-14T04:16:18.728663+00:00
+  author: mallox
+  text: 1.yes (answered in INBOX-66)
+- date: 2026-11-14T04:16:58.809392+00:00
+  author: codex
+  text: 'Owner answer received via INBOX-66: yes to retrying with localhost permission. Nothing remains to merge or change: verified 23484856 is an ancestor of main 1261c8bb and contained in origin/main. DEV-417 records passing lint:agent, test:agent (2186 Rust, 1531 UI, 50 release/package, 7 hook tests), test:smoke:agent (396), and GitHub QA run 43554399540 (9 jobs) on main containing this change. Those completed checks supersede the earlier sandbox blocker. No new files or commit, no checks rerun, no merge or push this turn. Work complete; status and assignee left to job automation.'
+- date: 2026-11-14T04:17:40.917874+00:00
+  author: claude
+  text: 'Note for the agent started by the owner''s relayed answer "1.yes" (INBOX-66): that answer predates the landing. This ticket is on main as 23484856 and shipped in v0.15.0 (tag on 1261c8bb), so there is nothing left to merge; it closes with DEV-417.'
+- date: 2026-11-14T04:19:04.971758+00:00
+  author: codex
+  text: 'Review: nothing to review. Checkout holds stale original 66879b3b. Main already contains completed rework 23484856 (verified ancestor), including the smoke-only UI gate correction. Checked ticket comments, history and workflow conditions. No tests rerun for superseded work. No files, commits, status or assignee changed.'
+- date: 2026-11-14T04:20:14.786556+00:00
+  author: codex
+  text: 'Merge blocked: rebase of stale original 66879b3b conflicts in .github/workflows/ci.yml, crates/lotar-lib/tests/ci_windows_reporting_contract_test.rs and docs/developers/testing.md. Original adds prototype filters; main already contains corrected rework 23484856 plus subsequent workspace and CI changes. Aborted rebase, preserving all work. No merge or push, no tests run. Should this stale branch be retired and the ticket closed based on the corrected implementation already on main?'
+- date: 2026-11-14T04:20:19.525780+00:00
+  author: automation
+  text: The merge agent's job job-20261114T041933.315Z-10 failed (lotar agent logs job-20261114T041933.315Z-10); the fix agent retries it on branch t3/measure-cargo-workspace-path-ci-3.
+- date: 2026-11-14T04:20:48.263433+00:00
+  author: triage
+  text: 'Answer to the merge agent''s question (retire the stale branch and close?): yes, nothing is left to merge. The owner adopted the path filters on 2026-11-13 (comment 22:19: "Yes on all of those ideas"). The reworked commit is on main as 23484856 and shipped in v0.15.0 (tag contains it; checks recorded in DEV-417: lint:agent, test:agent, test:smoke:agent, GitHub QA run 43554399540). The branch agent/DEV-493 (66879b3b) is the superseded first version, and its rebase conflicts only because main already has the corrected files. Do not merge or rebase it: retire it, stop the t3/measure-cargo-workspace-path-ci-* retries, and close this ticket. The follow-up work lives in DEV-495 to DEV-500. Source: owner comment on DEV-493 2026-11-13T22:19, DEV-417, git merge-base (23484856 is an ancestor of main).'
+- date: 2026-11-14T04:21:39.234498+00:00
+  author: codex
+  text: Closing per triage instruction and owner adoption of 2026-11-13. Verified 23484856 is an ancestor of main and contained in v0.15.0. Superseded original 66879b3b is retired from merge attempts, preserved without deletion. Only this closing job is active for DEV-493; other matching threads are completed. Done and cleared assignee are scheduled for job end, stopping review/merge retries. No code changes, commits or tests rerun; prior checks recorded in DEV-417.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A33be852d-9b46-4b5c-81fe-67f9a885d51d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0b14a557-527e-4d20-a080-74d39e17b4ff
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A04cac92e-2c04-4b10-9855-5cb94b1c9df2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A7afd040f-cdaf-451f-a8da-b79215b41cc4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A10a424c2-8550-4719-9ad8-93a9351920c2
+releases:
+- 5
+description: |-
+  Measure whether a cargo workspace and path-filtered CI make lotar's CI faster, before deciding on any split. The owner, 2026-11-13: "we may want to think about what part of lotar we could split into their own projects, even if just to speed up the CI steps." He chose to measure this (standards docs/decisions/2026-11-13-harness-tool.md).
+
+  ## Found (2026-11-13)
+
+  - "Quality Assurance" takes 6 to 11 minutes per push. The Windows job is the critical path (5.5 to 10.5 min): build 189 s and a nextest step of 302 s whose tests sum to 12 s, so compiling dominates.
+  - One crate, two binaries, no workspace. `tests/`: 52.8k lines in 212 files compiled as one integration binary.
+  - The web UI (`view/`, Vue 3, 112k lines) is embedded through `build.rs` and `include_dir`, so every Rust job builds it first. It has the most churn (124 of 450 commits in 30 days).
+  - Agent, automation and job tests are 52% of the Linux test time (`dev318_t3_runner_test` 57 s).
+
+  ## Measure, on a branch
+
+  - A cargo workspace (for example core/storage, runner, sync, mcp, cli/server) with the tests per crate, and what an incremental change costs then.
+  - Path filters in .github/workflows: a web-only change skips the Rust jobs (or uses prebuilt web assets), a Rust-only change skips the UI tests.
+  - Wall time of the Windows and Linux jobs before and after, for a Rust change, a web change and a docs change. Local timings are fine where CI runs can't be triggered, marked as such.
+
+  ## Done when
+
+  - [ ] A comment with the measured minutes per case and what each change costs (moved files, release tooling, the embedded web build).
+  - [ ] The branch stays unmerged; one question to the owner (HelpNeeded, assigned to mallox): adopt, adopt part, or not.
+history:
+- at: 2026-11-13T21:27:58.147150+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-13T21:36:25.928097+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-13T21:36:26.488928+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A33be852d-9b46-4b5c-81fe-67f9a885d51d
+- at: 2026-11-13T22:08:01.736930+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-471","DEV-481"]}'
+- at: 2026-11-13T22:08:28.492633+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-11-13T22:21:42.485260+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-495"]}'
+- at: 2026-11-13T22:21:42.840291+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-496"]}'
+- at: 2026-11-13T22:21:43.116474+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-497"]}'
+- at: 2026-11-13T22:21:43.473185+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-498"]}'
+- at: 2026-11-13T22:21:43.911928+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-499"]}'
+- at: 2026-11-13T22:21:44.183400+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-500"]}'
+- at: 2026-11-13T22:21:51.159984+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-496"]}'
+- at: 2026-11-13T22:22:25.071471+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+- at: 2026-11-13T22:22:25.953231+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-13T22:48:26.891044+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-13T22:49:14.507170+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-13T23:11:07.218+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0b14a557-527e-4d20-a080-74d39e17b4ff
+- at: 2026-11-13T23:12:36.045670+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-11-13T23:12:45.546794+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-11-13T23:23:24.659979+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-13T23:23:25.541980+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A04cac92e-2c04-4b10-9855-5cb94b1c9df2
+- at: 2026-11-13T23:31:24.199063+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-13T23:44:19.513031+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A7afd040f-cdaf-451f-a8da-b79215b41cc4
+- at: 2026-11-13T23:46:04.442412+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-13T23:55:02.654457+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned
+    new: ''
+- at: 2026-11-13T23:55:02.702764+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-13T23:55:35.602858+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-506"]}'
+- at: 2026-11-14T00:20:37.963697+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#5'
+- at: 2026-11-14T00:28:17.251642+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-417"]}'
+- at: 2026-11-14T03:52:19.677192+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-490"]}'
+- at: 2026-11-14T04:16:19.338440+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-14T04:16:19.994957+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-14T04:17:02.209208+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-14T04:17:27.208122+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-513"]}'
+- at: 2026-11-14T04:18:22.475360+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A10a424c2-8550-4719-9ad8-93a9351920c2
+- at: 2026-11-14T04:19:09.528438+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-14T04:20:19.493382+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: merge-retried
+- at: 2026-11-14T04:20:19.638416+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-14T04:20:48.644104+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-14T04:20:56.679608+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-14T04:21:43.652623+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-14T04:21:44.174965+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: merge-retried
+    new: ''
+- at: 2026-11-14T18:05:21.767740+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-532"]}'
+- at: 2026-12-06T19:13:03.365123+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1105"]}'
+- at: 2026-12-22T19:40:47.266526+00:00
+  actor: claude
+  changes:
+  - field: archived

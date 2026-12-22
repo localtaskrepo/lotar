@@ -1,0 +1,75 @@
+title: Release v0.14.2
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+assignee: mallox
+created: 2026-11-12T23:59:19.550608+00:00
+modified: 2026-11-14T00:20:36.540051+00:00
+relationships:
+  depends_on:
+  - DEV-407
+  related:
+  - DEV-400
+  - DEV-407
+  - DEV-412
+  - DEV-408
+  - DEV-415
+comments:
+- date: 2026-11-13T03:07:40.917461+00:00
+  author: claude
+  text: 'claude: Owner 2026-11-13: release v0.14.2 once DEV-407 is merged ("Wait for DEV-407"). Everything else for it is on main at de36a7e1 (DEV-400, 401, 403, 404, 405, 406, 399, 402, 382).'
+- date: 2026-11-13T03:08:02.154025+00:00
+  author: claude
+  text: 'claude: Step 1: DEV-407 (e2f502be) and the rest are on main; nothing else depends on this release. Step 2: Cargo.toml and Cargo.lock bumped to 0.14.2; lint, test, smoke running.'
+- date: 2026-11-13T03:11:51.665646+00:00
+  author: claude
+  text: 'claude: Step 2 done: 451d609d (bump to 0.14.2), pushed. npm run lint, npm test (2119 Rust, 1507 UI) and npm run smoke (385) passed. Waiting for QA on 451d609d.'
+- date: 2026-11-13T03:21:19.042765+00:00
+  author: claude
+  text: 'claude: Step 3: QA run 43357300915 succeeded on 451d609d. Step 4: signed tag v0.14.2 pushed (owner 2026-11-13: release once DEV-407 is merged). Waiting for the Release workflow.'
+- date: 2026-11-13T06:21:28.077527+00:00
+  author: claude
+  text: 'The next release ticket exists already: DEV-415 (Release v0.14.3), opened for DEV-408, which landed after the v0.14.2 tag. Step 8 has nothing to open.'
+- date: 2026-11-13T06:36:06.661267+00:00
+  author: claude
+  text: 'Step 5: Release run 43358399271 succeeded (52 assets, published 2026-11-13T03:21Z). Step 6: brew upgrade lotar, lotar --version prints 0.14.2; the lotar servers restarted on it. Step 7: closing. Nothing depends on this release. Step 8: the next one is DEV-415 (v0.14.3), which the owner asked to release now.'
+releases:
+- 3
+description: 'Next release. The owner picks the bump; rename this ticket if it differs (the title must start with ''Release v''). Steps: .github/skills/release/SKILL.md and docs/release-guide.md. Done when the release is installed here. Tickets that wait for this release are Blocked and depend on it; closing this ticket hands them to @fix to run their checks. Waiting now: none.'
+history:
+- at: 2026-11-13T03:07:40.991618+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-400","DEV-407"]}'
+- at: 2026-11-13T03:07:41.164882+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-407"]}'
+- at: 2026-11-13T03:18:28.467975+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-412"]}'
+- at: 2026-11-13T06:21:28.144558+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-408","DEV-415"]}'
+- at: 2026-11-13T06:36:06.760856+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Done
+- at: 2026-11-14T00:20:36.540051+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#3'
+- at: 2026-12-22T19:40:08.547893+00:00
+  actor: claude
+  changes:
+  - field: archived

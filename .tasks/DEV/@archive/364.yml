@@ -1,0 +1,258 @@
+title: Finished agent jobs leave GBs of build output in their worktrees
+status: Done
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-12T05:21:54.615269+00:00
+modified: 2026-11-14T00:20:35.436780+00:00
+relationships:
+  depends_on:
+  - DEV-372
+  related:
+  - DEV-343
+  - DEV-358
+  - DEV-366
+  - DEV-370
+  - DEV-369
+  - DEV-373
+  - DEV-375
+  - DEV-396
+  - DEV-460
+  - DEV-423
+  - DEV-446
+comments:
+- date: 2026-11-12T05:24:07.203106+00:00
+  text: 'claude: the owner approved the fix in Fix (2026-11-11). Build it as described; the space is already freed (see Cleanup done). Reporter thread: the pyxzl.net link reference. The lotar thread that filed this tells the reporter when it is released.'
+- date: 2026-11-12T05:25:15.411751+00:00
+  text: 'claude: whoever releases this messages the reporter thread (the link reference) with the version, as the last done criterion says. I already sent the step-1 reply (space freed).'
+- date: 2026-11-12T05:36:24.867349+00:00
+  text: 'Claude (@fix job): built as described in Fix. New setting agent.worktree.cleanup_paths (config set, Config page > Agents, project override); lotar''s own .tasks/DEV/config.yml sets [target]. Every job end (finalize_job and cancelled) deletes those paths from the job''s worktree when no other job runs for the ticket, git ignores them and tracks nothing under them; the worktree stays. Lint passes; npm test and smoke are running.'
+- date: 2026-11-12T05:37:34.434111+00:00
+  text: 'claude: Merge not done. agent/DEV-364 has no commits beyond main (main is 5 commits ahead of it). The fix agent''s work (config cleanup_paths setting, agent_job_service.rs, docs, tests, UI, smoke spec) is still uncommitted in its worktree agent-DEV-364-a4468022dfcd537a, and its T3 thread is still running (npm run test:agent was in progress at 21:36). I did not touch that worktree. No checks ran and nothing was merged or pushed. Question: run the merge again once the fix agent has committed, or let it finish first?'
+- date: 2026-11-12T05:46:28.892095+00:00
+  text: 'Claude (@fix job): done, commit 6144029 on agent/DEV-364. Changes: setting agent.worktree.cleanup_paths (src/config/*, config set as comma list, Config page > Agents chip list, view/api/types.ts); remove_build_output in agent_job_service.rs runs at every job end (completed, failed, cancelled, HelpNeeded). It skips when another job runs for the ticket, and only deletes paths that git ignores and tracks nothing under (no symlinks, nothing outside the worktree, no .git). It moves them into the worktree''s git dir under the registry lock, then deletes them after the lock is released. lotar''s .tasks/DEV/config.yml sets cleanup_paths: [target]. Docs: docs/help/agent.md, docs/help/config-reference.md. Tests: tests/agent_safety_test.rs (success, HelpNeeded, running job elsewhere + tracked file; they fail without the fix), tests/dev153_worktree_settings_test.rs (config set), smoke/tests/ui.config-cleanup-paths.smoke.spec.ts. Checks: npm run lint (agent variant) clean; npm test: 2009 Rust, 1444 UI, release and hook tests pass; npm run smoke: 380 passed. Not in scope: DEV-366 (rebased branches), interactive T3 threads (standards). Takes effect once the merged build runs the jobs.'
+- date: 2026-11-12T06:39:43.104705+00:00
+  text: 'claude: Depends on DEV-369 (Release v0.13.3) now, because its last done item (''Reporter thread told when it is released'') waits for that release. Status and assignee unchanged: the open question about the merge (comment above) still stands, and the fix (6144029 on agent/DEV-364) is not on main yet. Once it is merged, set it Blocked until DEV-369 closes (process: DEV-370).'
+- date: 2026-11-12T08:02:58.836832+00:00
+  text: 'claude: Merged into main as 66c7060 and pushed (owner OK 2026-11-12). The open question is moot: the fix agent had committed 6144029. Rebased onto main, one conflict in docs/help/agent.md resolved by keeping both sides (DEV-366''s rewritten cleanup bullet and the new cleanup_paths bullet). Checks after the rebase: npm run lint, npm test (Rust 2024, UI 1444), npm run smoke (380), all pass. Not in v0.13.3. Now Blocked, depending on DEV-372 (Release v0.13.4) instead of DEV-369: when it closes, @fix checks that finished jobs drop target/ and tells the reporter thread the version.'
+- date: 2026-11-12T08:05:34.892803+00:00
+  text: 'claude: Owner 2026-11-12: no v0.13.4 for this alone (''Wait, clean up by hand''); the fix ships with the next release (DEV-372). Cleanup by hand 2026-11-12: lotar''s worktrees had grown from 24 GB (2026-11-11 cleanup) to 85 GB. With no agent job running and no process in them, I deleted the git-ignored target/ in the 19 worktrees that had one (7 agent-DEV-*, 12 t3-*), so the worktrees went to 17 GB and the free space from 135 to 167 GiB. The local Time Machine snapshot com.apple.TimeMachine.2026-11-11-213344.local still holds the deleted files; thinning it was refused by this session''s permissions and is left to the owner (tmutil thinlocalsnapshots / 200000000000 4).'
+- date: 2026-11-12T09:44:39.235418+00:00
+  author: claude
+  text: 'claude: Check passes against the installed lotar 0.14.0 (/opt/homebrew/bin/lotar, tag v0.14.0 contains the fix 66c7060; .tasks/DEV/config.yml sets cleanup_paths: [target]). No real lotar job has ended under 0.14.0 yet (installed 09:41Z, the only later job is this one), so I ran jobs with the installed binary in a throwaway git repo (isolated HOME, worktrees on, cleanup_paths: [target], .gitignore target/ and keep/, a command-runner profile that writes target/debug/app and keep/log). A job that completes: target/ deleted, keep/log and the worktree stay, log says ''Deleted build output `target` from the worktree''. A job that sets its ticket HelpNeeded: the ticket ends HelpNeeded, target/ deleted the same way, worktree stays. Not rechecked here: the running-job case (covered by tests/agent_safety_test.rs). The agent-DEV-370 worktree still holds a 6.7 GB target/ from 01:18 local, before the install; it is not this job''s to delete. Still open: the last done item, telling the reporter thread (pyxzl.net) the version 0.14.0; I didn''t message it, this job only checks.'
+- date: 2026-11-12T09:45:04.710827+00:00
+  author: claude
+  text: 'claude: nothing to merge. This thread''s branch has no commits beyond main (git log main..HEAD is empty); the fix landed earlier as 66c7060 and shipped in v0.14.0, and the release check passed (comment above). No checks ran, nothing merged or pushed. Still open: telling the reporter thread (pyxzl.net) the version 0.14.0.'
+- date: 2026-11-13T08:30:37.996308+00:00
+  author: claude
+  text: 'Reporter thread told 2026-11-13 (from DEV-460): sent the thread ''Split Repo Binaries to Skip CI Builds'' (t3-thread b51ca0ac) the release v0.14.0, fix 66c7060, what the cleanup_paths setting does and that T3 thread worktrees are STD-41''s. The last done item is finished; nothing remains open.'
+- date: 2026-11-13T20:13:06.845394+00:00
+  author: claude
+  text: 'cleanup_paths: [target] removed from .tasks/DEV/config.yml (owner 2026-11-13, standards STD-95): deleting target/ at every job end made each review, merge and rework rebuild lotar''s own crate. Build output now stays until Done (cleanup_on_done), and lotar runs at most 2 jobs at a time.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa38f4398-ffb1-4376-9c12-47e5507a143c
+- link: t3-thread://v2/d834978d-9e75-43fb-ba01-45747238fc44/b51ca0ac-1980-485f-a905-ffe6a2c807e5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aec8f9332-8159-4afa-97b0-d29aebf46b3e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0818f9ad-e49b-4c1e-8709-88510533127a
+releases:
+- 1
+description: |-
+  Finished agent jobs leave their build output behind: every lotar job worktree keeps a 2 to 7 GB `target/`, so 41 lotar worktrees grew to 144 GB and the Mac's disk reached 98% (13 GiB free) on 2026-11-11. The owner: "That's a little too much storage used in parallel. we don't have that much space available actually". Reported by the pyxzl.net thread "Split Repo Binaries to Skip CI Builds".
+
+  ## Cause
+
+  - Each worktree builds three profiles of its own (`debug` for lint, `local` for tests, `smoke`), about half of it `incremental/` data. sccache (`~/.cargo/config.toml`, STD-40) already shares the compile cache, at an 86% hit rate, but every `target/` still holds full copies.
+  - DEV-343's cleanup at Done removes a worktree only when `git cherry` finds every branch commit on main. The merge jobs land the commit rebased or reworked, so 3 of the 8 Done worktrees were refused (DEV-343, 346, 348). DEV-366 tracks that.
+  - Jobs that end with the ticket open (HelpNeeded, failures) keep their worktree on purpose, and with it `target/`.
+  - T3 thread worktrees (`t3-*`) are T3's. lotar only touches the ones its `t3` runner plans for a job.
+
+  ## Cleanup done 2026-11-11 (owner approved)
+
+  - Removed the 8 agent worktrees of Done tickets (5 by `lotar agent worktree cleanup`, 3 by `git worktree remove` after checking they were clean). Their branches stay.
+  - Deleted `target/` in the 25 idle worktrees. Running jobs (DEV-358, 360, 361, 362) and active threads were left alone.
+  - Thinned Time Machine's local snapshots, which still held the deleted files (`tmutil thinlocalsnapshots / 200000000000 4`).
+  - The worktrees went from 144 GB to 24 GB. The disk went from 13 GiB to 207 GiB free; the snapshots also held other deleted data.
+
+  ## Fix (owner approved 2026-11-11: "Go ahead, @fix job builds it")
+
+  - A setting such as `agent.worktree.cleanup_paths` (lotar's repo: `["target"]`). When a job ends and no other job runs in its worktree, lotar deletes those paths if git ignores them, and the worktree stays. This covers the `t3` runner's worktrees too. A resumed job rebuilds, mostly from sccache.
+  - No shared `CARGO_TARGET_DIR`. Parallel jobs would wait on Cargo's build lock and rebuild one another's branches, and sccache already shares the compiling.
+  - The `npm ci` on worktree creation stays (the owner's T3 setting, about 230 MB a worktree). It matters little once finished worktrees lose their build output.
+  - Interactive T3 threads' worktrees are cleaned by `scripts/repos.ts` in standards, a day after they are clean and merged (STD-41). Dropping `target/` as soon as such a thread settles is a proposal for standards.
+
+  ## Done when
+
+  - [x] Space freed without losing work
+  - [ ] Ending a job deletes the configured build output from its worktree; tests cover the success, HelpNeeded and running-job cases
+  - [ ] Docs (`docs/help/agent.md`, `docs/help/config-reference.md`) and lotar's own config updated
+  - [ ] Reporter thread told when it is released
+tags:
+- agent
+history:
+- at: 2026-11-12T05:21:54.786503+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-343","DEV-358"]}'
+- at: 2026-11-12T05:21:55.090639+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-12T05:21:55.607633+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-12T05:21:56.592149+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa38f4398-ffb1-4376-9c12-47e5507a143c
+- at: 2026-11-12T05:24:06.928265+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-11-12T05:24:07.116664+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:t3-thread://v2/d834978d-9e75-43fb-ba01-45747238fc44/b51ca0ac-1980-485f-a905-ffe6a2c807e5
+- at: 2026-11-12T05:24:42.067565+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-11-12T05:24:42.234391+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-366"]}'
+- at: 2026-11-12T05:36:28.639693+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@merge'
+- at: 2026-11-12T05:36:34.080269+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aec8f9332-8159-4afa-97b0-d29aebf46b3e
+- at: 2026-11-12T05:37:41.714535+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-12T06:39:42.957267+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-369"]}'
+- at: 2026-11-12T06:39:43.162322+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-370"]}'
+- at: 2026-11-12T08:02:58.400611+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-369"]}'
+- at: 2026-11-12T08:02:58.603324+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-372"]}'
+- at: 2026-11-12T08:02:58.755858+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-11-12T08:02:58.799828+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: claude
+- at: 2026-11-12T08:02:58.897598+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-369"]}'
+- at: 2026-11-12T09:42:07.768165+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2026-11-12T09:42:07.887477+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-11-12T09:42:08.494950+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0818f9ad-e49b-4c1e-8709-88510533127a
+- at: 2026-11-12T09:44:50.492157+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@merge'
+- at: 2026-11-12T09:45:09.535393+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-11-12T10:40:50.389449+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-373"]}'
+- at: 2026-11-12T10:52:21.069234+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-375"]}'
+- at: 2026-11-12T21:40:35.926048+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-396"]}'
+- at: 2026-11-13T08:17:47.616717+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-460"]}'
+- at: 2026-11-13T08:25:14.022962+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-423"]}'
+- at: 2026-11-13T08:25:50.171978+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-446"]}'
+- at: 2026-11-14T00:20:35.436780+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#1'
+- at: 2026-12-22T19:39:51.451707+00:00
+  actor: claude
+  changes:
+  - field: archived

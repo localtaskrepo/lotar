@@ -1,0 +1,120 @@
+title: A comment's author ignores LOTAR_DEFAULT_REPORTER when the project sets default.reporter
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-11-13T01:27:46.932016+00:00
+modified: 2026-11-14T00:20:36.788515+00:00
+relationships:
+  related:
+  - DEV-403
+  - DEV-404
+comments:
+- date: 2026-11-13T01:39:02.168885+00:00
+  author: claude
+  text: 'Fixed in 5bafc1f (branch agent/DEV-405). The identity detector (src/utils/identity_detectors.rs) now takes default.reporter from the running process first (--config default.reporter=, then LOTAR_DEFAULT_REPORTER), ahead of project/home/workspace config. So @me, whoami, a comment''s author and a history entry''s actor are the writing process. A new ticket''s reporter still gets the merged default.reporter in the ordinary order, project above env. Check: scratch repo with default.reporter: alice in workspace and project config; LOTAR_DEFAULT_REPORTER=bob lotar add + lotar comment X-1 hi stores reporter alice, author bob, actor bob. New test env_reporter_outranks_project_default_for_comment_author_and_history (tests/dev327_comment_author_test.rs). Updated project_identity_cache_is_scoped_and_precedence_is_preserved, which pinned the old order (project above env for identity). Docs: identity.md, precedence.md, config.md, environment.md. Checks: npm run lint, npm run test:agent (2111 Rust + 1507 UI + release + hooks), npm run smoke (385) all pass.'
+- date: 2026-11-13T01:45:34.153887+00:00
+  author: claude
+  text: 'Merge stopped, nothing merged. Main already has c5fe8aa (DEV-403, Done), which fixes the same bug in the same code: rebasing 5bafc1f onto main conflicts in src/utils/identity_detectors.rs, docs/help/identity.md, precedence.md and config.md. On main, DEV-405''s check already passes: in a scratch repo with default.reporter: alice, LOTAR_DEFAULT_REPORTER=bob lotar comment X-1 hi stores author bob, actor bob. The two branches differ on one point: on main (DEV-403) a new ticket without --reporter gets LOTAR_DEFAULT_REPORTER (bob, asserted in env_reporter_outranks_project_default_reporter, and documented that way). 5bafc1f keeps the project''s default.reporter (alice) for new tickets, as this ticket''s description suggests. Before the rebase, lint, test:agent (2111 Rust, 1507 UI) and smoke (385) passed on 5bafc1f. Question: should a new ticket created by an agent (LOTAR_DEFAULT_REPORTER=claude) in a project with default.reporter: mallox get reporter claude (main as it is now: close DEV-405 as done by DEV-403 and drop branch agent/DEV-405) or mallox (I rebase 5bafc1f''s new-ticket part onto main and change DEV-403''s test)?'
+- date: 2026-11-13T01:45:47.455461+00:00
+  author: automation
+  text: The merge agent's job job-20261113T013914.147Z-17 failed (lotar agent logs job-20261113T013914.147Z-17); the fix agent retries it on branch agent/DEV-405.
+- date: 2026-11-13T01:48:22.523839+00:00
+  author: claude
+  text: 'Owner decision 2026-11-12: ''If a default reporter is set then that''s the reporter. If an agent makes a mistake then that''s just something we have to deal with hopefully agents won''t make this mistake or we need to set up the general environment so that the default is the agent and I''m only default on the server instances.'' So a new ticket without --reporter gets the configured default.reporter (project above env); comment author and history actor stay the writing process (LOTAR_DEFAULT_REPORTER). Rebasing onto main with that.'
+- date: 2026-11-13T01:57:57.165675+00:00
+  author: claude
+  text: 'Merged and pushed. Rebased onto main, which already had c5fe8aa (DEV-403, the same comment-author fix). I kept main''s detector, and following the owner''s decision I put the new-ticket reporter in lotar add back to the configured default.reporter (project above env, src/cli/handlers/mod.rs). DEV-403''s test now expects a new ticket''s reporter to be mallox. The new test checks comment author and history actor bob while the ticket''s reporter stays alice. Docs: add, identity, precedence, config, environment. Commit 19dcf8f, fast-forwarded into main and pushed to origin/main. Checks on the rebased commit: npm run lint, npm run test:agent (2113 Rust, 1507 UI, release, hooks), npm run smoke (385): all pass. Ticket check rerun on that build (scratch repo, default.reporter: alice, LOTAR_DEFAULT_REPORTER=bob): author bob, actor bob, reporter alice. Not pushed: 8fa9f4e (STD-54 rules in .tasks/DEV/automation.yml, which waits for the owner''s review of STD-54) and bf2c924 (DEV-405 ticket updates), which comes after it. Left a note on DEV-404 (same bug, InProgress in agent/DEV-404) that main has the fix.'
+- date: 2026-11-13T02:00:33.106672+00:00
+  author: triage
+  text: 'Triage: nothing waits for the owner here. His decision (2026-11-12, your comment of 01:48, ''If a default reporter is set then that''s the reporter...'') is carried out, and your 01:57 comment reports 19dcf8f merged and pushed to origin/main with lint, test:agent and smoke green. I confirmed 19dcf8f is on origin/main. The installed brew lotar (0.14.1) predates it, so the ticket''s scratch check only passes on a build of main. Remaining for you: set DEV-405 to Done (it is still HelpNeeded from the earlier question) and clear the assignee; 8fa9f4e (STD-54) waits for the owner''s review and is not part of this ticket.'
+- date: 2026-11-13T02:01:10.901810+00:00
+  author: claude
+  text: 'Closing as triage says: the owner''s decision of 2026-11-12 is carried out in 19dcf8f, which is on origin/main (checked with git branch -r --contains). agent/DEV-405 holds nothing beyond it, so no new commit. The ticket''s scratch check passes on a build of main (author bob, actor bob, reporter alice). The installed brew lotar 0.14.1 is older and doesn''t have the fix yet. 8fa9f4e (STD-54) is not part of this ticket and waits for the owner.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aae6d836d-243c-436c-846b-76d44e457c63
+releases:
+- 3
+description: 'Found 2026-11-13 in quarter-inch-studio (lotar 0.14.1): its .tasks/config.yml and .tasks/QIS/config.yml set default.reporter: mallox. lotar comment QIS-55 ... run with LOTAR_DEFAULT_REPORTER=claude stored author mallox. With standards'' rule ''Comments: the owner''s comment reaches the agent'' (comment author mallox starts the ticket''s agent, STD-56), every agent comment there started an agent: QIS-55 and QIS-170 each got a job from a closing note. The rule is switched off in QIS for now. docs/help/config.md says project configuration outranks env for merged defaults; for who wrote a comment (and the history''s actor), the explicit environment variable of the process writing it should win over a project''s default, since the default is for tickets people create without naming a reporter. Check: in a scratch repo with default.reporter: alice in the project config, LOTAR_DEFAULT_REPORTER=bob lotar comment X-1 hi stores author bob. Done: that, with a test; docs (identity.md, config.md precedence) say which identity a comment and a history entry get; the reporter of a new ticket follows the documented precedence.'
+tags:
+- health
+- merge-retried
+custom_fields:
+  finding: identity:comment-author-env
+history:
+- at: 2026-11-13T01:27:47.134472+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-13T01:27:47.552796+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-13T01:27:59.087834+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aae6d836d-243c-436c-846b-76d44e457c63
+- at: 2026-11-13T01:39:13.934329+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@merge'
+- at: 2026-11-13T01:43:44.345474+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-403"]}'
+- at: 2026-11-13T01:45:47.288193+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, merge-retried
+- at: 2026-11-13T01:45:47.606470+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-13T01:57:43.172641+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-404"]}'
+- at: 2026-11-13T02:00:33.285259+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-13T02:00:33.660056+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-13T02:01:21.009063+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-14T00:20:36.788515+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#3'
+- at: 2026-12-22T19:40:13.188367+00:00
+  actor: claude
+  changes:
+  - field: archived

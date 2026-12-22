@@ -1,0 +1,441 @@
+title: Task panel downloads 200 full tickets only to suggest names, tags and field values
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-14T23:27:11.181674+00:00
+modified: 2026-11-15T07:59:20.734648+00:00
+relationships:
+  related:
+  - local:LOCA-324
+  - DEV-548
+comments:
+- date: 2026-11-14T23:59:18.602914+00:00
+  author: claude
+  text: |-
+    Fixed: the task panel gets its suggestions from the new `GET /api/tasks/values` instead of 200 whole tickets (commit `743ba91f`).
+
+    - Payload on a copy of the DEV project (546 tickets): `/api/tasks/list?project=DEV&limit=200` 1,939,534 B, ~115 ms → `/api/tasks/values?project=DEV` 6,159 B, ~25 ms (debug build, localhost)
+    - Same values plus more: new reads every active ticket, not the first 200 (tags 19 → 24, `finding` values 101 → 118), none of the old values missing
+    - Endpoint: `ProjectService::values` in `crates/lotar-lib/src/services/project_service.rs`, route in `routes/tasks.rs`; contract in `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/serve.md`, `docs/help/api-quick-reference.md`
+    - Request fails: panel still offers members, defaults, agent profiles and the current user
+    - Tests: `dev545_task_values_test.rs` (deleted skipped, 250+ tickets, 404, OpenAPI shape), `useTaskPanelOwnership.spec.ts`, smoke `ui.task-panel-values.smoke.spec.ts` (no `limit=200` request when opening a ticket)
+    - Checks: `npm run lint` ok, `npm test` ok (2173 Rust, 1538 UI), `npm run smoke` ok (402)
+    - No page, component or style changed, so no ui tag or screenshots
+    - Left as is: `ConfigTagColorsField.vue` still lists up to 1000 whole tickets for tag suggestions; filed separately
+- date: 2026-11-14T23:59:27.509896+00:00
+  author: claude
+  text: Filed the tag colors follow-up as DEV-548.
+- date: 2026-11-15T00:15:50.351250+00:00
+  author: codex
+  text: |-
+    Review: blocking — required before/after UI screenshots are missing.
+
+    - `view/composables/useTaskPanelOwnership.ts:237` changes panel suggestions. Ticket tag `web-ui` triggers the requested light/dark screenshots at 1920, 1440 and 390 px; implementation comment confirms none were captured. Attach these before merge.
+    - Inspected `743ba91f` against `main`, ticket criteria/comments, related summaries, contract and recent ownership/service history. No confirmed code defect found; review incomplete.
+    - Ownership unit tests: 6 passed. Targeted quick smoke cannot start because `target/smoke/lotar` is absent; no independent screenshots captured.
+    - Full lint, Rust and build-first smoke not rerun. No source edits, commits or minor tickets; status and assignee unchanged.
+- date: 2026-11-15T00:27:07.860148+00:00
+  author: claude
+  text: |-
+    Rework: before and after screenshots are now attached; no code changed, so the commit stays `743ba91f`.
+
+    - Finding (missing screenshots): fixed. 12 attachments `before-{light,dark}-{1920,1440,390}.png` (built from `main`) and `after-…` (built from `agent/DEV-545`), task panel on `/task/DEMO-1` of a scratch workspace with invented people and tags
+    - Each image has a yellow caption strip naming the build and its suggestion request: before `/api/tasks/list?project=DEMO&limit=200&offset=0` 1560 B, after `/api/tasks/values?project=DEMO` 145 B
+    - Without the strip, all six pairs are byte-identical (`cmp`); the assignee select offers the same 16 options in both builds. Expected: only the data source changed, not the layout
+    - I read the 1440 light, 1920 dark and 390 dark pairs: no visual problem
+    - Smoke binary for the reviewer: `npm run build:smoke` creates `target/smoke/lotar`, which `npm run test:smoke:quick` needs
+    - Tagged `ui`
+    - Checks: no code change since `743ba91f`, so lint, `npm test` and `npm run smoke` from the first pass still apply (all passed); not rerun
+- date: 2026-11-15T00:35:51.421430+00:00
+  author: codex
+  text: |-
+    Review: blocking — review incomplete; no confirmed code defect found.
+
+    - Inspected 743ba91f aggregation, route, client types, ownership changes, tests and ticket comments. Twelve screenshot attachments are listed but images and independent after captures remain unverified.
+    - Ownership unit tests: 6 passed. Smoke build passed with RUSTC_WRAPPER disabled; targeted panel smoke: 1 passed with localhost sandbox exception.
+    - Visual review and remaining contract/history checks are unfinished. No merge approval; no source edits, commits or minor tickets. Status and assignee unchanged.
+- date: 2026-11-15T00:36:00.737958+00:00
+  author: automation
+  text: |-
+    The review found blocking problems again after one rework (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-15T00:37:17.197010+00:00
+  author: mallox
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    (answered in INBOX-169)
+  answer:
+    to: 2026-11-15T00:36:00.737958+00:00
+    choice:
+    - fix
+    note: (answered in INBOX-169)
+- date: 2026-11-15T01:07:33.650971+00:00
+  author: claude
+  text: |-
+    Rework 2: I finished the checks the second review left open. No code defect was found, so the code and commit stay `743ba91f`.
+
+    - Base: `main` gained 4 commits since the branch point, none touching a file this change touches (`git log HEAD..main -- <changed files>` is empty)
+    - Screenshots: all 12 attachments in `.tasks/DEV/@attachments/` are valid PNGs at 1920/1440/390 × 1000. Before and after look the same apart from the caption strip; after: `/api/tasks/values?project=DEMO` 145 B, before: `/api/tasks/list?…limit=200` 1560 B. No visual problem in light or dark
+    - Test fails before the fix: `LOTAR_BINARY_PATH=<main build> npx vitest run --config smoke/vitest.config.ts smoke/tests/ui.task-panel-values.smoke.spec.ts` fails (`expected false to be true`: no `/api/tasks/values` request); with the branch build it passes
+    - Contract: `TaskValuesDTO` has `people`, `tags`, `custom_fields` in `api_types.rs`, `view/api/types.ts` and `docs/openapi.json` (required, responses 200/404/500); `openapi_contract_test` and `dev545_task_values_test` pass
+    - Checks rerun now on `743ba91f`: `npm run lint` ok; `npm test` ok (2173 Rust, 1538 UI); smoke built fresh with `npm run build:smoke`, 402 passed
+    - For the reviewer: build the smoke binary first (`npm run build:smoke`); `npm run test:smoke:quick` needs `target/smoke/lotar`
+- date: 2026-11-15T01:57:32.507048+00:00
+  author: codex
+  text: |-
+    Nothing to merge: main already contains the equivalent fix as `2839f22d`.
+    - Rebased the assigned checkout onto `main`; Git skipped `743ba91f` as already applied. `git log main..HEAD` is empty.
+    - No new code, tests, fast-forward or push needed; existing main-checkout ticket changes were left untouched.
+references:
+- file: view/composables/useTaskPanelOwnership.ts
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A08976f6f-b085-46f4-9a5b-7ff1c6ea76a4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A22957222-a1b1-47f3-80a5-5c840396c127
+- attachment: before-dark-1440.3e6fe413604843dd7ad5573085ac558e.png
+- attachment: before-dark-1920.56ce7eb2af84685ff466aab5e169f29d.png
+- attachment: before-dark-390.90926518512d9115c26251403713d61f.png
+- attachment: before-light-1440.d856aedbb61455b54d81e17864ca1a67.png
+- attachment: before-light-1920.3190fc7d3d8cccf4441d3538c37bded8.png
+- attachment: before-light-390.1a64e4ef29049a15925e3b7b0c6948a7.png
+- attachment: after-dark-1440.21c8f237e290eb971f25a3d0b39397e4.png
+- attachment: after-dark-1920.f5b32aadfed85d1f2b809d50d3df03e6.png
+- attachment: after-dark-390.272e892d39a29118720b258f081f2763.png
+- attachment: after-light-1440.86531d154ac1e80b569208211b67d6f4.png
+- attachment: after-light-1920.1c85f9d4d13da70f2ce8707adefeb7b7.png
+- attachment: after-light-390.2eecde059d89a989e452cbfb31213c63.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A27a66d8f-b290-4ac5-90fb-4709c62159ef
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A950283e0-18be-445c-8a64-337a3ca88b70
+releases:
+- 6
+description: |-
+  Opening one ticket downloads up to 200 full tickets of its project only to suggest names, tags and custom field values. On the owner's inbox (standards.pyxzl.net, 2026-11-14) that was 618 KB and 652 ms of the page load for `/api/tasks/get` returning 5 KB, and it grows with the project.
+
+  ## Cause
+
+  `preloadPeople` in `view/composables/useTaskPanelOwnership.ts` calls `api.listTasks({ project, limit: 200 })` and keeps only `assignee`, `reporter`, `tags` and `custom_fields` of each item. The list returns whole tickets: descriptions, comments, history. It also sees only the first 200, so suggestions miss values used in older tickets.
+
+  Measured in the browser (`performance.getEntriesByType('resource')`) on `/task/INBOX-131`: `/api/tasks/list?project=INBOX&limit=200&offset=0` +652 ms, 618 KB; every other API call of the page under 200 KB together.
+
+  ## Fix
+
+  Get the suggestion values without whole tickets: an existing lighter source (`/api/tasks/suggest`, project stats, config members) or a small endpoint returning the distinct people, tags and field values of a project. A REST shape change follows the api-contract skill (`api_types.rs`, `view/api/types.ts`, `docs/openapi.json`).
+
+  ## Done when
+
+  - [x] Opening a ticket (edit or new) requests `GET /api/tasks/values?project=<PREFIX>` for suggestions, not `/api/tasks/list`; the response holds only the distinct names, tags and field values, no ticket bodies
+  - [x] The endpoint reads every active ticket of the project (not deleted, not archived, no 200 cap); without `project` it reads all projects, as the panel did before; an unknown project answers 404
+  - [x] Values are trimmed, empty ones dropped, each list sorted and without duplicates: people = assignee and reporter as stored; tags; custom fields = string and number values, list fields item by item (other types skipped, as before)
+  - [x] Assignee, reporter, tag and custom field suggestions still offer the same values, plus those of tickets beyond the first 200 (Rust test of the endpoint, vitest of the panel)
+  - [x] When the request fails, the panel still offers configured members, defaults, agent profiles and the current user, as now
+  - [x] Contract agrees: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, REST help doc
+  - [x] Payload measured before and after on a seeded project of 300+ tickets
+tags:
+- web-ui
+- ui
+history:
+- at: 2026-11-14T23:27:11.502735+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-14T23:27:16.093749+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/composables/useTaskPanelOwnership.ts
+- at: 2026-11-14T23:27:16.278561+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["local:LOCA-324"]}'
+- at: 2026-11-14T23:43:32.324137+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-14T23:43:35.255595+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A08976f6f-b085-46f4-9a5b-7ff1c6ea76a4
+- at: 2026-11-14T23:44:56.007336+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -2 lines
+- at: 2026-11-14T23:59:18.557818+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-11-14T23:59:23.378613+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-548"]}'
+- at: 2026-11-14T23:59:39.128467+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T00:14:06.387138+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A22957222-a1b1-47f3-80a5-5c840396c127
+- at: 2026-11-15T00:15:50.385842+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, review-blocked
+- at: 2026-11-15T00:15:55.565295+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: web-ui, review-blocked
+    new: web-ui, review-returned
+- at: 2026-11-15T00:23:32.576031+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-15T00:26:08.877167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-1440.b71b17408dad2bf00e69a7e84a3ac5fc.png
+- at: 2026-11-15T00:26:08.941972+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-1920.bb9acf84e5f3639a76f39f95bdbffcbc.png
+- at: 2026-11-15T00:26:08.997670+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-390.9147328cc70e60f6489918da9d1e925e.png
+- at: 2026-11-15T00:26:09.044540+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-1440.6ca109af5d247c840b0f377e6602ea8e.png
+- at: 2026-11-15T00:26:09.093190+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-1920.9a027547f1ab836d2f8c18ba16e7b13c.png
+- at: 2026-11-15T00:26:09.146438+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-390.89ff6d7de65e649954998891af99e127.png
+- at: 2026-11-15T00:26:54.699503+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:after-dark-1440.b71b17408dad2bf00e69a7e84a3ac5fc.png
+- at: 2026-11-15T00:26:54.864044+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:after-dark-1920.bb9acf84e5f3639a76f39f95bdbffcbc.png
+- at: 2026-11-15T00:26:54.932581+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:after-dark-390.9147328cc70e60f6489918da9d1e925e.png
+- at: 2026-11-15T00:26:55.017677+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:after-light-1440.6ca109af5d247c840b0f377e6602ea8e.png
+- at: 2026-11-15T00:26:55.090264+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:after-light-1920.9a027547f1ab836d2f8c18ba16e7b13c.png
+- at: 2026-11-15T00:26:55.162542+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:after-light-390.89ff6d7de65e649954998891af99e127.png
+- at: 2026-11-15T00:26:55.252539+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-dark-1440.3e6fe413604843dd7ad5573085ac558e.png
+- at: 2026-11-15T00:26:55.373774+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-dark-1920.56ce7eb2af84685ff466aab5e169f29d.png
+- at: 2026-11-15T00:26:55.519538+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-dark-390.90926518512d9115c26251403713d61f.png
+- at: 2026-11-15T00:26:55.600647+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-1440.d856aedbb61455b54d81e17864ca1a67.png
+- at: 2026-11-15T00:26:55.663050+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-1920.3190fc7d3d8cccf4441d3538c37bded8.png
+- at: 2026-11-15T00:26:55.749182+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-390.1a64e4ef29049a15925e3b7b0c6948a7.png
+- at: 2026-11-15T00:26:55.826450+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-1440.21c8f237e290eb971f25a3d0b39397e4.png
+- at: 2026-11-15T00:26:55.939568+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-1920.f5b32aadfed85d1f2b809d50d3df03e6.png
+- at: 2026-11-15T00:26:56.107846+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-390.272e892d39a29118720b258f081f2763.png
+- at: 2026-11-15T00:26:56.218190+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-1440.86531d154ac1e80b569208211b67d6f4.png
+- at: 2026-11-15T00:26:56.430009+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-1920.1c85f9d4d13da70f2ce8707adefeb7b7.png
+- at: 2026-11-15T00:26:56.547300+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-390.2eecde059d89a989e452cbfb31213c63.png
+- at: 2026-11-15T00:27:01.824302+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, review-returned
+    new: web-ui, review-returned, ui
+- at: 2026-11-15T00:27:15.377780+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T00:33:11.233318+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A27a66d8f-b290-4ac5-90fb-4709c62159ef
+- at: 2026-11-15T00:35:51.464386+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, review-returned, ui
+    new: web-ui, review-returned, ui, review-blocked
+- at: 2026-11-15T00:36:00.605266+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+  - field: tags
+    old: web-ui, review-returned, ui, review-blocked
+    new: web-ui, review-returned, ui
+- at: 2026-11-15T00:37:17.235498+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-15T01:02:28.878618+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-15T01:07:43.937069+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T01:44:33.891983+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A950283e0-18be-445c-8a64-337a3ca88b70
+- at: 2026-11-15T01:45:36.887897+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-15T01:57:40.797626+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: web-ui, review-returned, ui
+    new: web-ui, ui
+- at: 2026-11-15T07:59:20.734648+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#6'
+- at: 2026-12-22T19:41:21.530866+00:00
+  actor: claude
+  changes:
+  - field: archived

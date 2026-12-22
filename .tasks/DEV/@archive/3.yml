@@ -1,0 +1,101 @@
+title: 'CLI list/search: filter by age older than N days'
+status: Done
+priority: Medium
+type: Feature
+reporter: mallox
+assignee: mallox
+created: 2026-08-07T22:48:10.698804+00:00
+modified: 2026-12-17T14:29:31.692549+00:00
+relationships:
+  related:
+  - DEV-13
+  - DEV-230
+  - DEV-293
+  - DEV-845
+  - DEV-57
+  - DEV-75
+comments:
+- date: 2026-09-06T11:21:52.608760+00:00
+  text: 'Backlog reconciliation: Remains Todo for CLI list/search filtering by age older than N days. Existing age/stale statistics are not this filter. Specify created versus modified time and boundary semantics. Coordinate DEV-57 query parity and DEV-75 CLI contracts; neither automatically implements this feature.'
+- date: 2026-09-06T13:12:53.733652+00:00
+  text: |-
+    Checklist migration: preserved the original wording below; implementation status is unchanged.
+    Former TODO.md line 3: Allow CLI list/search to filter by age older than N days
+- date: 2026-10-28T23:50:45.678180+00:00
+  text: 'Outcome: recent takes any days or weeks (recent:14d, recent:2w, --recent 30d), measured from the task''s modified time (decided: not git); -recent:30d lists tasks not changed for 30 days. stats stale uses the same rule (no git needed; --threshold 0d lists all). UI suggests 7d/30d/90d. Contracts: openapi recent pattern, MCP schema, docs. Evidence: tests/dev3_dev13_recent_and_sum_test.rs; stale/audit tests updated. Committed with DEV-5 and DEV-13.'
+description: |-
+  Migrated checklist requirements:
+  Provide an older-than-N-days filter for CLI list/search, not only age/stale statistics. Specify created versus modified age and inclusive/exclusive boundaries; verify composition with other filters. Coordinate DEV-57/75.
+history:
+- at: 2026-09-06T13:12:53.723185+00:00
+  actor: mallox
+  changes:
+  - field: description
+    new: +2 -0 lines
+- at: 2026-10-28T02:12:26.147601+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-5"]}'
+- at: 2026-10-28T02:12:36.907129+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-5"]}'
+- at: 2026-10-28T02:12:40.843267+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-13"]}'
+- at: 2026-10-28T19:10:45.170597+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-230"]}'
+- at: 2026-10-28T23:50:45.700650+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: Done
+  - field: assignee
+    new: mallox
+- at: 2026-10-31T22:06:39.357515+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-293"]}'
+- at: 2026-11-23T04:27:41.511491+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-825"]}'
+- at: 2026-11-23T04:28:18.091103+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-802"]}'
+- at: 2026-11-23T04:29:00.598696+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-825"]}'
+- at: 2026-11-23T04:29:50.900427+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-802"]}'
+- at: 2026-11-24T18:56:52.840960+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-845"]}'
+- at: 2026-12-17T14:29:31.692549+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-57","DEV-75"]}'
+- at: 2026-12-22T19:36:41.244202+00:00
+  actor: claude
+  changes:
+  - field: archived

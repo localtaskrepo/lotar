@@ -1,0 +1,39 @@
+title: Docs miss five LOTAR_ISSUE_* variables and POST /api/jobs/answer, and nothing checks them against the code
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-22T19:45:27.183202+00:00
+modified: 2026-12-22T19:45:42.442632+00:00
+effort: 1.27pt
+relationships:
+  related:
+  - DEV-1564
+  - DEV-1537
+  - DEV-1550
+description: |-
+  The help docs lag behind the code in three places. Both earlier spare passes (DEV-1537, DEV-1550) saw part of this and filed nothing.
+
+  - `docs/help/environment.md` lists `LOTAR_ISSUE_STATES` and `LOTAR_ISSUE_DONE_STATES`, but not `LOTAR_ISSUE_WAITING_STATES`, `LOTAR_ISSUE_BLOCKED_STATES`, `LOTAR_ISSUE_WORK_STATES`, `LOTAR_ISSUE_MERGING_STATES` and `LOTAR_ISSUE_REVIEW_STATES` (`crates/lotar-core/src/config/env_overrides.rs`, lines 29 to 33).
+  - `docs/help/api-quick-reference.md` lists `POST /api/jobs/message` but not `POST /api/jobs/answer` (`crates/lotar-lib/src/routes/jobs.rs`, in `docs/openapi.json`).
+  - `docs/architecture-decisions.md` lines 5, 122 and 196 link to `../src/storage/...`; the files are in `crates/lotar-core/src/storage/`.
+
+  Not drift: `.github/skills/testing-strategy/SKILL.md` line 76, which DEV-1550 named. Its `tests/integration.rs` and `tests/windows_regressions.rs` are in `crates/lotar-agent`, as the sentence says.
+
+  ## Done when
+
+  - [ ] `environment.md` has a row for each of the five variables, with accepted values and purpose, matching `docs/help/config.md`.
+  - [ ] `api-quick-reference.md` lists `POST /api/jobs/answer` with its request and response types.
+  - [ ] The three links in `architecture-decisions.md` open existing files; the historical text stays.
+  - [ ] A Rust test fails, naming the variable, when an env var of `env_override_definitions()` (core and agent sections) is missing from `environment.md`. It fails before the docs fix and passes after.
+history:
+- at: 2026-12-22T19:45:30.921892+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1537","DEV-1550"]}'
+- at: 2026-12-22T19:45:42.442632+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.27pt

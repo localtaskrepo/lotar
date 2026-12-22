@@ -1,0 +1,83 @@
+title: 'Leftover worktree: /Users/mallox/.t3/worktrees/lotar/t3-cd2688a4-0793086a3fb26757'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix-codex'
+created: 2026-11-13T08:17:35.268199+00:00
+modified: 2026-11-13T09:19:37.792129+00:00
+relationships:
+  related:
+  - DEV-359
+comments:
+- date: 2026-11-13T08:27:24.795943+00:00
+  author: claude
+  text: 'Removed worktree /Users/mallox/.t3/worktrees/lotar/t3-cd2688a4-0793086a3fb26757 (git worktree remove) and its branch t3/flaky-task-creation-response-deadline (git branch -d, was 9ca44e7c, merged into main). Nothing lost: no commits beyond main, no uncommitted changes, only ignored node_modules. No tool used it: its T3 thread (DEV-359) finished and settled 2026-11-12, and lsof showed no open files in it. No repo files changed, so there is no commit. Check: repos.ts localtaskrepo/lotar no longer lists the finding.'
+- date: 2026-11-13T09:19:37.531338+00:00
+  author: claude
+  text: 'claude: Filed by mistake: a manual repos.ts --report run on 2026-11-13 without --fix filed this safe-removal leftover as a ticket. repos.ts --fix removed it (or the fix agent did); the check no longer reports it. Closed, nothing else to do.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A65ec4504-8042-419a-acc4-79899ac44716
+description: |-
+  /Users/mallox/.t3/worktrees/lotar/t3-cd2688a4-0793086a3fb26757 (t3/flaky-task-creation-response-deadline) is clean and merged into main: safe to remove (--fix)
+
+  Filed by the daily repo-health run (`repos.ts --report`, finding `worktree:/Users/mallox/.t3/worktrees/lotar/t3-cd2688a4-0793086a3fb26757`).
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[worktree:/Users/mallox/.t3/worktrees/lotar/t3-cd2688a4-0793086a3fb26757]` while the problem is there.
+
+  ## Done when
+
+  The worktree is removed (git worktree remove) and nothing in it was lost: its commits are merged or on a pushed branch, its uncommitted changes committed or dropped with the owner's OK. A worktree a tool still uses stays; say so in a comment and ask the owner (HelpNeeded) whether to keep it.
+tags:
+- health
+custom_fields:
+  finding: worktree:/Users/mallox/.t3/worktrees/lotar/t3-cd2688a4-0793086a3fb26757
+history:
+- at: 2026-11-13T08:17:35.397272+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-13T08:17:36.040579+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-13T08:20:13.023551+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A65ec4504-8042-419a-acc4-79899ac44716
+- at: 2026-11-13T08:27:25.248088+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-359"]}'
+- at: 2026-11-13T09:04:00.815589+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-codex'
+  - field: tags
+    old: health
+    new: health, fix-retried
+- at: 2026-11-13T09:19:37.716698+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-11-13T09:19:37.792129+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, fix-retried
+    new: health
+- at: 2026-12-22T19:40:29.887252+00:00
+  actor: claude
+  changes:
+  - field: archived

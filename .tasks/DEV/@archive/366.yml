@@ -1,0 +1,142 @@
+title: Worktree cleanup keeps worktrees whose commit landed rebased or reworked
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-12T05:24:14.222418+00:00
+modified: 2026-11-13T08:24:41.043475+00:00
+relationships:
+  related:
+  - DEV-343
+  - DEV-346
+  - DEV-348
+  - DEV-364
+  - DEV-339
+  - DEV-350
+  - DEV-367
+  - DEV-376
+  - DEV-377
+  - DEV-411
+  - DEV-456
+  - DEV-436
+comments:
+- date: 2026-11-12T05:24:21.653717+00:00
+  text: 'claude: filed for @fix with the owner''s OK (2026-11-11: "Ticket for @fix"). Pick the check from Open questions and say in the ticket which and why.'
+- date: 2026-11-12T05:44:20.806942+00:00
+  text: 'Claude (DEV-366 agent job): Done in commit 22b2f9c. Proof chosen: merge-tree. branch_landed still tries git cherry first. If that fails, the branch counts as landed when merging it into HEAD, or into a main commit since the fork point that touched the branch''s files, gives that commit''s own tree (git merge-tree --write-tree). This can''t pass for a branch whose changes main lacks. The commit scan covers main changing the same lines again later. ensure_branch_merged (merge jobs) uses the same check; I removed its duplicate git cherry block. Docs: docs/help/agent.md. Run by hand against the real branches: DEV-339, 346 and 348 pass; DEV-350 is kept (work missing). DEV-343 is still kept: main''s bd76b82 holds different content than aa4b664 in agent_job_service.rs (main kept a cherry block the branch removed), so merging conflicts at every main commit. Only a record of what the merge job landed could clear it; that would be a follow-up if wanted. Test: agent_safety_test git_required::done_removes_the_worktree_once_its_work_landed_reworked_and_keeps_missing_work (fails without the fix). Checks: npm run lint, npm test (2006 Rust + 1444 frontend; on the first run dev279 jobs_in_another_process_are_seen_guarded_and_cancelled failed once under load, then passed alone and on the full rerun), npm run smoke (379 passed).'
+- date: 2026-11-12T06:00:16.329005+00:00
+  text: 'claude: Merged into main as 296c975 (rebased three times onto a moving main; no conflicts). Checks in my worktree: npm run lint, npm test (2013 Rust, 1444 frontend) and npm run smoke (379) all passed; after the last rebases I re-ran lint and npm test, and smoke ran on the previous main (the later main commits only touched ticket files and src/cli/handlers/agent.rs).'
+- date: 2026-11-12T06:00:20.833773+00:00
+  text: 'claude: Ticket updates committed as 91143f4. Not pushed: main has about 30 unpushed commits from other tickets (DEV-348 to DEV-367), which wait for their sessions.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aad7f2d6a-56ad-4a09-904b-adf0cbbae072
+- link: t3-thread://v2/d834978d-9e75-43fb-ba01-45747238fc44/b51ca0ac-1980-485f-a905-ffe6a2c807e5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4628a7a3-140f-41c0-9f2f-f9020a31326f
+description: |-
+  `lotar agent worktree cleanup` and the cleanup at Done (DEV-343) keep worktrees whose work is already on main. The merge job lands the ticket's commit rebased onto a newer main or reworked, so `git cherry` sees no equivalent commit. On 2026-11-11 this kept 3 of 8 Done worktrees (DEV-343, DEV-346, DEV-348, about 15 GB with their build output), with "has commits that are not in the main checkout's current branch".
+
+  ## Evidence
+
+  - `agent/DEV-343` (aa4b664) and main's bd76b82 change the same lines, but the context lines differ, so the patch ids differ.
+  - `agent/DEV-346` and `agent/DEV-348` were reworked at merge (main's 5306bce and 5939e6b differ from the branch).
+  - `git merge-tree --write-tree main <branch>` yields main's own tree for DEV-346, 348 and 339 (merging adds nothing). For DEV-343 it doesn't, because main has since changed those lines.
+
+  ## Open questions
+
+  - Which proof that a branch landed is safe enough: merge-tree yields main's tree, the merge job records the commit it landed, or the merge job moves the ticket branch to that commit?
+  - The check must never pass for a branch with work missing from main, such as `agent/DEV-350` today.
+
+  ## Done when
+
+  - [ ] A ticket branch whose commit landed rebased or reworked is removed at Done, and a branch with missing work is kept; tests cover both
+tags:
+- agent
+history:
+- at: 2026-11-12T05:24:14.410492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-343","DEV-346","DEV-348"]}'
+- at: 2026-11-12T05:24:14.978198+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-12T05:24:15.334532+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-12T05:24:16.086326+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aad7f2d6a-56ad-4a09-904b-adf0cbbae072
+- at: 2026-11-12T05:24:21.567435+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:t3-thread://v2/d834978d-9e75-43fb-ba01-45747238fc44/b51ca0ac-1980-485f-a905-ffe6a2c807e5
+- at: 2026-11-12T05:24:42.234881+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-364"]}'
+- at: 2026-11-12T05:44:21.073257+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-339","DEV-350"]}'
+- at: 2026-11-12T05:44:33.459994+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@merge'
+- at: 2026-11-12T05:44:34.420148+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4628a7a3-140f-41c0-9f2f-f9020a31326f
+- at: 2026-11-12T06:00:20.925986+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-367"]}'
+- at: 2026-11-12T06:00:25.549847+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-11-12T18:48:29.608333+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-376"]}'
+- at: 2026-11-12T18:55:34.878659+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-377"]}'
+- at: 2026-11-13T03:13:32.082922+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-411"]}'
+- at: 2026-11-13T08:17:40.673685+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-456"]}'
+- at: 2026-11-13T08:24:41.043475+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-436"]}'
+- at: 2026-12-22T19:39:52.010889+00:00
+  actor: claude
+  changes:
+  - field: archived

@@ -1,0 +1,287 @@
+title: automation simulate shows only the first matching rule; a real event applies all of them
+status: Done
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-13T19:02:46.329827+00:00
+modified: 2026-11-14T18:05:21.665383+00:00
+relationships:
+  blocks:
+  - DEV-513
+  related:
+  - DEV-481
+  - DEV-513
+  - DEV-524
+  - DEV-501
+  - DEV-522
+  - DEV-526
+  - DEV-532
+comments:
+- date: 2026-11-13T19:12:17.547351+00:00
+  author: claude
+  text: 'Done in a8655607. simulate now goes through every rule in file order, like a real event: each one is matched on the ticket as it was, and each acts on the result of the ones before it, so task_after shows the ticket after all of them and the last rule wins a shared field. The response has rules [{name, actions, warnings}] in place of rule_name (an unnamed rule is ''Rule <position>''); actions holds the actions of all matched rules. Updated the CLI output (one block per rule), the REST route, api_types.rs, view/api/types.ts, openapi.json, the help docs and AutomationView. New test tests/dev477_simulate_all_rules_test.rs compares the simulation with a real create. Checks: npm run lint, npm test and npm run smoke (agent variants) all pass; UI smoke now also checks that the rule name shows. I did not run the new test against the old code; it asserts priority Low, and the old code previewed High.'
+- date: 2026-11-13T19:13:50.274741+00:00
+  author: codex
+  text: 'Review: blocking. automation_service.rs:686 passes accumulated state to simulate_action, whose alias resolution at 1194-1200 uses that state. Real apply_action uses original event state. Original assignee alice; rule 1 sets assignee bob; rule 2 sets reporter @assignee: preview bob, real alice. Separate original alias context from accumulated writes and add real-event regression. Read ticket/comments, relationships, implementation and contracts. Required check reruns failed at sccache Operation not permitted. Status and assignee unchanged.'
+- date: 2026-11-13T19:14:08.869831+00:00
+  author: codex
+  text: 'Additional verification: with RUSTC_WRAPPER cleared, the targeted dev477 regression passed (1 test), but the runner exited nonzero because xcrun_db remained in its temporary folder. No source files changed.'
+- date: 2026-11-13T19:37:00.639539+00:00
+  author: claude
+  text: 'Rework: fixed the review finding. simulate_action now takes the ticket the event fired on for alias resolution (@assignee, @reporter, @assignee_or_reporter, as apply_set_action does) and builds the changes on the result of earlier rules. New test simulate_resolves_aliases_against_the_ticket_the_event_fired_on (tests/dev477_simulate_all_rules_test.rs: assignee alice, rule 1 sets bob, rule 2 sets reporter @assignee; preview and real creation both give reporter alice) failed before the fix (preview bob) and passes now. Amended commit dd5de134. Checks: lint:agent, test:agent (2135 Rust, 1515 UI) pass; test:smoke:agent 390/390 on rerun; the first run''s one failure was the known flaky harness.server.smoke.spec.ts:409, noted on DEV-481.'
+- date: 2026-11-14T06:25:53.431932+00:00
+  author: claude
+  text: |-
+    Unparked: the work is committed, and it waits for a fresh review, not for mallox.
+
+    - lotar's dependency check put this ticket in HelpNeeded and gave it to its reporter when the review was queued (`mark_task_blocked` in `automation_service.rs`). Nothing picks a ticket up from there: the inbox files only tickets assigned to mallox, and "Prerequisites done" acts only on Blocked tickets.
+    - The tag `blocked-by:dependency graph unavailable: ...` is no real dependency. It is the text of a lock error: `.sprints.lock` was busy during the check.
+    - mallox in the thread, 2026-11-14: "Go ahead" (hand it on to @review, remove the stale tags).
+
+    Next: @review reviews `dd5de134` (the rework of the alias finding).
+- date: 2026-11-14T07:22:40.534574+00:00
+  author: codex
+  text: 'Merge blocked by required test gate. Rebased dd5de134 onto main and preserved both sides of the integration module list; moved the new regression into crates/lotar-lib/tests to follow main workspace migration. Saved as signed commit 85dcac73. lint:agent passed. RUSTC_WRAPPER= npm run test:agent failed: tests/embedded_web_ui_test.rs:21 missing target/web-embed/index.html.gz (requests npm run build:web); runner also reported leftover xcrun_db. 16 passed, 1 failed, 2136 not run; UI/release/hooks and smoke not run. Main was not merged or pushed. May the next merge attempt build web assets first and rerun the gates?'
+- date: 2026-11-14T07:23:26.971263+00:00
+  author: triage
+  text: 'Answer for the merge agent, no owner decision needed: yes. Building the web assets (npm run build:web) and rerunning the gates (npm run test:agent, then the smoke run) is part of the merge job, in scope and reversible; target/web-embed is build output and stays out of git. Run the full gates end to end and report which ones didn''t run. Source: owner 2026-11-13 ''Done means run end to end'' (global CLAUDE.md) and docs/decisions/2026-11-13-retry-after-ok.md (step blocked in scope: retry, don''t hand back). Note: local main already points at 85dcac73 (the rebased DEV-477 commit), although the last comment says main was not merged. Check that before you merge again, and don''t push until the gates pass.'
+- date: 2026-11-14T07:49:35.939781+00:00
+  author: codex
+  text: 'Acted on triage answer: built ignored web assets and reran every full gate on 85dcac73681f3d2bc010a1b4b7c06170b7ae7848 with RUSTC_WRAPPER cleared and normal local process permissions. build:web, lint:agent, test:agent (2153 Rust, 1537 UI, 50 release, 7 hooks), and build-first test:smoke:agent (401 tests across 115 files) all passed. No skipped checks; no source changes or new commit needed. Verified main already contains 85dcac73 and has advanced to 6a6d98ff; the earlier no-merge statement described my direct action, but automation subsequently landed it. No merge or push performed this turn. Working tree clean. Previous missing-assets and xcrun_db blockers are cleared.'
+- date: 2026-11-14T08:32:20.390860+00:00
+  author: codex
+  text: nothing to merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A6f77277c-e969-4904-93a8-17a4456d01b8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A22e7b280-3492-484a-8da6-fe203bfcbda7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A8744f08c-fc67-4800-b043-9bd6a29a4f97
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Abf9beb98-cf86-4e69-af29-2983c009c042
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A6a78a373-e5f6-428e-af7d-fcd806895577
+releases:
+- 6
+description: |-
+  `lotar automation simulate` stops at the first rule that matches, while a real event applies every matching rule ("When several rules set the same field, the last rule in file order wins", docs/help/automation.md). So a rule further down can't be checked at all when an earlier rule matches the same event.
+
+  ## Found
+
+  2026-11-13, standards: `lotar automation simulate --ticket STD-91 --event created` names only "Health: start the fix agent"; the rule "STD: review in a child thread (pilot)" at the end of `.tasks/STD/automation.yml` (adds tag `review-child` on created) never shows. Cause: `simulate_rules` in `src/services/automation_service.rs` returns on the first match.
+
+  ## Done when
+
+  - [ ] simulate lists every matching rule with its actions, in file order, and the preview applies them all as a real event would, with a test.
+history:
+- at: 2026-11-13T19:02:46.541295+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-13T19:02:46.751792+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-13T19:02:47.332427+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A6f77277c-e969-4904-93a8-17a4456d01b8
+- at: 2026-11-13T19:12:26.303283+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-13T19:12:27.603220+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A22e7b280-3492-484a-8da6-fe203bfcbda7
+- at: 2026-11-13T19:13:50.592654+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-11-13T19:14:13.925151+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-11-13T19:14:14.599508+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-13T19:14:15.183187+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A8744f08c-fc67-4800-b043-9bd6a29a4f97
+- at: 2026-11-13T19:36:50.837177+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-481"]}'
+- at: 2026-11-13T19:37:29.069836+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-13T19:37:29.968373+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: claude
+  - field: tags
+    old: review-returned
+    new: 'review-returned, blocked, blocked-by:dependency graph unavailable: Validation error: Validation error: Relationship snapshot unavailable: lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is busy or unsupported: Resource temporarily unavailable (os error 35); still busy after the 500 ms snapshot wait budget; retry after the writer finishes'
+- at: 2026-11-14T04:17:27.205283+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-513"]}'
+- at: 2026-11-14T04:17:30.557839+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-513"]}'
+- at: 2026-11-14T04:17:31.893269+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#6'
+- at: 2026-11-14T06:25:53.208658+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: 'review-returned, blocked, blocked-by:dependency graph unavailable: Validation error: Validation error: Relationship snapshot unavailable: lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is busy or unsupported: Resource temporarily unavailable (os error 35); still busy after the 500 ms snapshot wait budget; retry after the writer finishes'
+    new: review-returned
+- at: 2026-11-14T06:25:54.377979+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Reviewing
+- at: 2026-11-14T06:25:55.374372+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: '@review'
+- at: 2026-11-14T06:27:24.536665+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-524"]}'
+- at: 2026-11-14T06:39:07.321217+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Abf9beb98-cf86-4e69-af29-2983c009c042
+- at: 2026-11-14T06:42:59.736028+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-14T07:22:45.826578+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned
+    new: ''
+- at: 2026-11-14T07:22:45.878520+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-14T07:23:27.378563+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-14T07:31:49.288051+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-501"]}'
+- at: 2026-11-14T07:39:48.894032+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-522"]}'
+- at: 2026-11-14T07:43:18.482764+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-14T07:49:40.600029+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-14T08:18:56.824163+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-526"]}'
+- at: 2026-11-14T08:20:55.997070+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A6a78a373-e5f6-428e-af7d-fcd806895577
+- at: 2026-11-14T08:21:38.606969+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-14T08:32:24.080455+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-14T18:05:21.665383+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-532"]}'
+- at: 2026-12-22T19:40:41.541154+00:00
+  actor: claude
+  changes:
+  - field: archived

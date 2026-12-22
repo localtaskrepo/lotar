@@ -1,17 +1,17 @@
 title: 'lotar edit: add to a description and tick its checkboxes without rewriting it'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T16:29:18.046901+00:00
-modified: 2026-12-22T19:23:42.383682+00:00
+modified: 2026-12-22T19:39:18.430510+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1551
   - DEV-1555
   - DEV-1554
+  - DEV-1523
 comments:
 - date: 2026-12-22T18:45:43.943099+00:00
   author: claude
@@ -84,10 +84,22 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51142895312'
+- date: 2026-12-22T19:39:09.841754+00:00
+  author: automation
+  text: DEV-1553 is on main (`@localtaskrepo/lotar` at `3ed6f65da`, `step lotar` at `b60c7f5a2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3ed6f65daf7af85fe7b9aae29f9a655a3ccb6913
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A655df6ae112d06d26d704ac4dcbdb8efda802218d0a10937a795fe44b0f7edfa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f4289495be7ecd06517b510df80bc7644d61b5762b6555e715bc23d181b472f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec5ba6b0077b9ed8a8f0179126efa210e0191b6a4c64f43293565803630456d8
+releases:
+- 34
 description: |-
   Agents add a `## Done when` or tick finished points by reading the whole description, changing it in a script and writing it back with `-D`. That costs a script each time, and a write in between by the owner or another agent is lost without a word.
 
@@ -107,7 +119,6 @@ description: |-
   - [ ] Tests cover each case; `docs/help/task.md` and the MCP help describe it.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-22T16:29:33.377438+00:00
   actor: claude
@@ -195,4 +206,37 @@ history:
   - field: tags
     old: spare, job-paused
     new: spare, live-pending
+- at: 2026-12-22T19:39:08.565333+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T19:39:10.187587+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T19:39:11.089579+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-22T19:39:12.131652+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T19:39:17.980538+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T19:39:18.430510+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

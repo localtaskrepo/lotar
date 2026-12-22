@@ -1,0 +1,66 @@
+title: IntelliJ plugin
+status: Done
+priority: Low
+type: Feature
+reporter: mallox
+assignee: mallox
+created: 2026-08-07T22:48:10.692252+00:00
+modified: 2026-11-23T04:30:21.155041+00:00
+relationships:
+  related:
+  - DEV-385
+  - DEV-396
+comments:
+- date: 2026-09-06T13:12:53.712604+00:00
+  text: |-
+    Checklist migration: preserved the original wording below; implementation status is unchanged.
+    Former TODO.md line 2: IntelliJ Plugin
+description: |-
+  Migrated checklist requirements:
+  Deliver an IntelliJ integration; the original checklist does not specify its initial feature set. Agree that scope and packaging before implementation rather than treating VSCode or CLI support as completion.
+tags:
+- won't do
+history:
+- at: 2026-09-06T13:12:53.701848+00:00
+  actor: mallox
+  changes:
+  - field: description
+    new: +2 -0 lines
+- at: 2026-10-30T00:01:33.479449+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: Done
+  - field: assignee
+    new: mallox
+- at: 2026-10-30T00:01:38.261847+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: won't do
+- at: 2026-11-12T20:50:01.981219+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-385"]}'
+- at: 2026-11-12T21:40:35.924975+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-396"]}'
+- at: 2026-11-23T04:28:18.090117+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-802"]}'
+- at: 2026-11-23T04:30:21.155041+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-802"]}'
+- at: 2026-12-22T19:36:40.420281+00:00
+  actor: claude
+  changes:
+  - field: archived
