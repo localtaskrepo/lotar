@@ -48,7 +48,8 @@ describe.concurrent('UI waiting for you (DEV-1480)', () => {
     it('counts my waiting tickets in every project, opens their board and follows changes', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create({ name: 'ui-waiting-for-you-', seedFiles: seed() });
         try {
-            const server = await startLotarServer(workspace);
+            // The poll watcher reports the other process's change when the system loses its file event (DEV-1558).
+            const server = await startLotarServer(workspace, { env: { LOTAR_ENABLE_POLL_WATCH: '1' } });
             try {
                 await withPage(`${server.url}/`, async (page) => {
                     await page.setViewportSize({ width: 1280, height: 900 });

@@ -1260,17 +1260,32 @@ fn config_set_server_serve_is_global_only() {
     assert!(!primary.join(".tasks/FIRST/config.yml").exists());
 }
 
+#[track_caller]
 fn await_event(reader: &mut impl BufRead, kind: &str) -> serde_json::Value {
+    next_event(reader, kind).unwrap_or_else(|problem| panic!("{problem}"))
+}
+
+/// The data of the next `kind` event, or what the stream sent instead within
+/// `RESPONSE_TIMEOUT`: heartbeats keep the stream's reads from timing out.
+fn next_event(reader: &mut impl BufRead, kind: &str) -> Result<serde_json::Value, String> {
     let expected = format!("event: {kind}");
-    loop {
+    let deadline = Instant::now() + RESPONSE_TIMEOUT;
+    let mut seen = String::new();
+    while Instant::now() < deadline {
         let mut line = String::new();
-        assert_ne!(reader.read_line(&mut line).unwrap(), 0, "SSE closed before {kind}");
+        match reader.read_line(&mut line) {
+            Ok(0) => return Err(format!("SSE closed before {kind}; it sent:\n{seen}")),
+            Ok(_) => {}
+            Err(error) => return Err(format!("no {kind}: {error}; the stream sent:\n{seen}")),
+        }
         if line.trim_end() == expected {
             line.clear();
             assert_ne!(reader.read_line(&mut line).unwrap(), 0);
-            return serde_json::from_str(line.strip_prefix("data: ").unwrap()).unwrap();
+            return Ok(serde_json::from_str(line.strip_prefix("data: ").unwrap()).unwrap());
         }
+        seen.push_str(&line);
     }
+    Err(format!("no {kind} within {RESPONSE_TIMEOUT:?}; the stream sent:\n{seen}"))
 }
 
 #[test]
@@ -1522,21 +1537,6 @@ fn queue_events(serve: &ServeChild) -> BufReader<TcpStream> {
     reader
 }
 
-/// The next `agent_queue_changed`, within `RESPONSE_TIMEOUT`: heartbeats keep the stream's reads from timing out.
-fn await_queue_event(reader: &mut BufReader<TcpStream>) -> serde_json::Value {
-    let deadline = Instant::now() + RESPONSE_TIMEOUT;
-    loop {
-        let mut line = String::new();
-        assert_ne!(reader.read_line(&mut line).unwrap(), 0, "SSE closed before agent_queue_changed");
-        if line.trim_end() == "event: agent_queue_changed" {
-            line.clear();
-            assert_ne!(reader.read_line(&mut line).unwrap(), 0);
-            return serde_json::from_str(line.strip_prefix("data: ").unwrap()).unwrap();
-        }
-        assert!(Instant::now() < deadline, "no agent_queue_changed within {RESPONSE_TIMEOUT:?}");
-    }
-}
-
 #[test]
 fn serve_announces_queue_changes_of_other_processes_and_hold_expiry() {
     let temp = tempfile::tempdir().unwrap();
@@ -1553,24 +1553,24 @@ fn serve_announces_queue_changes_of_other_processes_and_hold_expiry() {
     let changed = serde_json::json!({ "repo": "." });
 
     queue_cli(&repo, &configure, &["agent", "run", "FIRST-1", "go", "--agent", "quick"]);
-    assert_eq!(await_queue_event(&mut reader), changed);
+    assert_eq!(await_event(&mut reader, "agent_queue_changed"), changed);
     queue_cli(&repo, &configure, &["agent", "run", "FIRST-2", "go", "--agent", "quick"]);
-    assert_eq!(await_queue_event(&mut reader), changed);
+    assert_eq!(await_event(&mut reader, "agent_queue_changed"), changed);
     queue_cli(&repo, &configure, &["agent", "queue", "move", "FIRST-2", "--first"]);
-    assert_eq!(await_queue_event(&mut reader), changed);
+    assert_eq!(await_event(&mut reader, "agent_queue_changed"), changed);
     let pending = hub_json(&serve, "GET", "/api/jobs", None, 200)["data"]["queue"]["pending"].clone();
     assert_eq!(pending[0]["ticket_id"], "FIRST-2");
 
     // A hold that runs out changes the queue with no process writing it.
     let until = (jiff::Timestamp::now() + jiff::SignedDuration::from_secs(4)).to_string();
     queue_cli(&repo, &configure, &["agent", "queue", "hold", "claude", "--until", &until]);
-    assert_eq!(await_queue_event(&mut reader), changed);
+    assert_eq!(await_event(&mut reader, "agent_queue_changed"), changed);
     let held = Instant::now();
-    assert_eq!(await_queue_event(&mut reader), changed);
+    assert_eq!(await_event(&mut reader, "agent_queue_changed"), changed);
     assert!(jiff::Timestamp::now() >= until.parse::<jiff::Timestamp>().unwrap(), "announced {:?} after the hold, before its deadline", held.elapsed());
 
     queue_cli(&repo, &configure, &["agent", "queue", "remove", "FIRST-1"]);
-    assert_eq!(await_queue_event(&mut reader), changed);
+    assert_eq!(await_event(&mut reader, "agent_queue_changed"), changed);
     drop(reader);
     assert!(serve.stop().success());
 }
@@ -1609,14 +1609,14 @@ fn hub_announces_a_queue_change_in_a_secondary_folder() {
 
     queue_cli(&second, &configure, &["agent", "queue", "hold", "codex", "--until", "2099-12-02T10:00:00Z"]);
     // Keyed as `GET /api/jobs` keys the folder's queue, without its path.
-    assert_eq!(await_queue_event(&mut reader), serde_json::json!({ "repo": "alias" }));
+    assert_eq!(await_event(&mut reader, "agent_queue_changed"), serde_json::json!({ "repo": "alias" }));
     let queues = hub_json(&serve, "GET", "/api/jobs", None, 200)["data"]["queues"].clone();
     assert_eq!(queues["alias"]["queue"]["provider_holds"][0]["until"], "2099-12-02T10:00:00+00:00");
     queue_cli(&second, &configure, &["agent", "queue", "hold", "codex", "--until", "2098-12-02T10:00:00Z", "--reason", "moved up"]);
-    assert_eq!(await_queue_event(&mut reader), serde_json::json!({ "repo": "alias" }));
+    assert_eq!(await_event(&mut reader, "agent_queue_changed"), serde_json::json!({ "repo": "alias" }));
 
     queue_cli(&primary, &configure, &["agent", "run", "FIRST-1", "go", "--agent", "quick"]);
-    assert_eq!(await_queue_event(&mut reader), serde_json::json!({ "repo": "." }));
+    assert_eq!(await_event(&mut reader, "agent_queue_changed"), serde_json::json!({ "repo": "." }));
     drop(reader);
     assert!(serve.stop().success());
 }
@@ -1682,23 +1682,29 @@ fn serve_streams_the_count_of_tickets_waiting_for_you() {
     write_assigned_task(&repo.join(".tasks/FIRST/3.yml"), "Blocked here", "Blocked", "mallox");
     write_assigned_task(&repo.join(".tasks/OTHER/1.yml"), "Asked over there", "NeedsAnswer", "mallox");
     let ServeStart::Ready(mut serve) = try_spawn_serve_with(&repo, HUB_ARGS, |cmd| {
-        cmd.env("LOTAR_TEST_FAST_IO", "1");
+        cmd.env("LOTAR_SSE_READY", "1").env("LOTAR_TEST_FAST_IO", "1");
     }) else {
         panic!("serve did not start");
     };
     let mut socket = serve.connect();
     socket.set_read_timeout(Some(RESPONSE_TIMEOUT)).unwrap();
-    write!(socket, "GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+    write!(socket, "GET /api/events?ready=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
     let mut reader = BufReader::new(socket);
+    // A change written before the file watcher took its first snapshot is never announced.
+    await_event(&mut reader, "ready");
     let event = |count: usize| serde_json::json!({ "assignee": "mallox", "count": count, "statuses": ["NeedsAnswer", "Blocked"] });
+    let mut await_count = |step: &str, count: usize| {
+        let sent = next_event(&mut reader, "waiting_for_you").unwrap_or_else(|problem| panic!("{step}: {problem}"));
+        assert_eq!(sent, event(count), "{step}");
+    };
     // FIRST counts NeedsAnswer, OTHER only Blocked.
-    assert_eq!(await_event(&mut reader, "waiting_for_you"), event(1));
+    await_count("the stream opens", 1);
 
     // Another project, written by another process: the file watcher's event.
     write_assigned_task(&repo.join(".tasks/OTHER/1.yml"), "Asked over there", "Blocked", "mallox");
-    assert_eq!(await_event(&mut reader, "waiting_for_you"), event(2));
+    await_count("another process sets OTHER-1 to Blocked", 2);
     write_assigned_task(&repo.join(".tasks/FIRST/1.yml"), "Mine", "Done", "mallox");
-    assert_eq!(await_event(&mut reader, "waiting_for_you"), event(1));
+    await_count("another process sets FIRST-1 to Done", 1);
     let status = hub_json(&serve, "GET", "/api/status", None, 200);
     assert_eq!(status["data"]["waiting_count"], serde_json::json!({ "jun": 1, "mallox": 1 }), "{status}");
     // DEV-1487: the same count without the stream.

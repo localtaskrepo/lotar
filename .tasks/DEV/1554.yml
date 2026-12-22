@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T16:29:29.372901+00:00
-modified: 2026-12-22T18:51:24.079822+00:00
+modified: 2026-12-22T19:23:56.482361+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -64,10 +64,32 @@ comments:
     - Tried the built binary on the real backlog: `show DEV-1554 DEV-9999999 DEV-1553 --brief` (both print, error, exit 1), `--comment 1,3`, JSON with two IDs, `--comment` + `--last` refused, `show STD-1` from the standards repo.
     - Minor, filed: DEV-1562 (the job prompt and `lotar-dev-tracking` skill still name only `--comment <N>`, so agents won't learn the new forms); depends on DEV-1554.
   job: job-20261222T184636.457Z-10
+- date: 2026-12-22T19:23:48.388463+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1554` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`, `docs/help/main.md`; lotar aborted the rebase, `agent/DEV-1554` is unchanged.
+
+    - Rebased `agent/DEV-1554` onto `main` (`d55dafba03ad`): `e5c8ae7b1793`
+    - Waited 14 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `e5c8ae7b1793`: https://github.com/localtaskrepo/lotar/actions/runs/51142375835
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51142375835'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51142375835'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51142375835'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A150da4830563d9a1a3252954d8ea6cbaed9395187dad90ffa2cc020e394688a6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab88eabf4bbaec0d8672f82699e01f7e4f838a7ceda52926c9c582cc521a93f2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c331005cc20e1eb01b674bc4cd29a82d79975a4ab47d8d9190208cf194ac347
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7917af351f27f1c96227685baf73e11d2a7f435a82156f576cfd393ecf4f4941
 description: |-
   Agents read several tickets, or several comments of one ticket, by calling `lotar show` in a shell loop with their own separators, because it takes one ID and one comment number.
 
@@ -193,4 +215,9 @@ history:
   - field: tags
     old: spare, job-paused, review-passed
     new: spare, job-paused
+- at: 2026-12-22T19:23:56.482361+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7917af351f27f1c96227685baf73e11d2a7f435a82156f576cfd393ecf4f4941
 fix_provider: claude

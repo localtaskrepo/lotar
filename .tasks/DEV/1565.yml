@@ -1,0 +1,27 @@
+title: 'Archiving many tickets is slow: automation run with archive: true takes 1 to 3 s per ticket'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-22T19:29:16.335968+00:00
+modified: 2026-12-22T19:29:18.156054+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - standards:STD-988
+description: |-
+  Found 2026-12-22 (STD-988): `lotar automation run "Archive finished tickets"` archived 358 tickets in 300 s in local, and about 81 in 200 s in standards' INBOX (about 3,900 ticket files), on a Mac at load 22.
+
+  Check: time the rule on a copy of a project with thousands of tickets; find what each ticket repeats (`archive_with_receipt` in `crates/lotar-tasks/src/services/task_service.rs` looks the ticket up in the project folder several times; not profiled).
+
+  Done: the cost per ticket no longer grows with the project's size, or the measurement shows it doesn't.
+tags:
+- health
+custom_fields:
+  finding: perf:archive-bulk
+history:
+- at: 2026-12-22T19:29:18.156054+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt

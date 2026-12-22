@@ -1,15 +1,46 @@
 title: sprint normalize --write skips the sprints lock and can overwrite a change made at the same time
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T16:30:29.714920+00:00
-modified: 2026-12-22T19:06:22.649470+00:00
+modified: 2026-12-22T19:26:05.859351+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1550
+comments:
+- date: 2026-12-22T19:25:57.312622+00:00
+  author: claude
+  text: |-
+    `lotar sprint normalize --write` now waits for the sprints lock, so it no longer overwrites a change saved at the same time.
+
+    - **Fix:** the new `SprintService::normalize` reads, rewrites and saves each sprint under the lock, with an atomic write. `--check` uses `check_normalized`, which writes nothing and takes no lock.
+    - **When the lock stays busy** (2 seconds by default): `--write` stops with the usual "still busy" error and leaves that sprint as it was. Sprints it already rewrote stay rewritten. It also refuses while a crashed sprint change waits to be rolled back, like the other sprint writes.
+    - **Proof:** two new tests, for waiting on the lock and for a busy lock, failed on the old code and pass now.
+    - **Other new tests:** JSON output for both modes, a missing file, an unknown sprint ID and a folder without sprints. They passed before the fix too, so the output and exit codes they check are the same.
+    - No overlap with `main`, and no open ticket branch changes sprint files.
+  report:
+    commits:
+    - hash: 13aa36b64
+      what: normalize through SprintService under the sprints lock, with tests
+    checks:
+    - command: npm run lint (its seven parts, run side by side)
+      result: passed
+    - command: npm run test:rust:agent -- sprint
+      result: passed
+      reason: 142 tests
+    - command: npm run test:changed
+      result: passed
+      reason: picked no UI or smoke specs
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T190624.536Z-546
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21bb7ae6e28f7e9986f743e11ccb0bb7e36bbda9904d1e017194cb3fbcb7cc0f
 description: |-
   `lotar sprint normalize --write` reads each sprint file, rewrites it in canonical form and saves it with plain `fs::write` (`crates/lotar-lib/src/cli/handlers/sprint/operations/normalize.rs`, the `SprintNormalizeMode::Write` branch). The sprint writes in `crates/lotar-tasks/src/services/sprint_service.rs` hold the sprints lock (`with_storage_lock` with `sprint_lock_name()`) and save with `atomic_write_file`.
 
@@ -19,11 +50,11 @@ description: |-
 
   ## Done when
 
-  - [ ] `--write` reads, normalizes and saves each sprint under the sprints lock, with an atomic write, through `SprintService` rather than in the CLI handler.
-  - [ ] `--check` still writes nothing.
-  - [ ] A test that fails without the fix shows `--write` waits for the sprints lock and keeps a change saved while it waited.
-  - [ ] Tests cover `--write` and `--check` with `--format json`, an unknown sprint ID and a folder without sprints.
-  - [ ] Output and exit codes stay as `docs/help/sprints.md` describes.
+  - [x] `--write` reads, normalizes and saves each sprint under the sprints lock, with an atomic write, through `SprintService` rather than in the CLI handler.
+  - [x] `--check` still writes nothing.
+  - [x] A test that fails without the fix shows `--write` waits for the sprints lock and keeps a change saved while it waited.
+  - [x] Tests cover `--write` and `--check` with `--format json`, an unknown sprint ID and a folder without sprints.
+  - [x] Output and exit codes stay as `docs/help/sprints.md` describes.
 tags:
 - spare
 history:
@@ -43,3 +74,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T19:21:18.464564+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T19:21:23.028709+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21bb7ae6e28f7e9986f743e11ccb0bb7e36bbda9904d1e017194cb3fbcb7cc0f
+- at: 2026-12-22T19:25:57.114587+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-22T19:26:05.859351+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

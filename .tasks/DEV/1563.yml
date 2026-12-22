@@ -1,0 +1,55 @@
+title: 'Spare pass (2026-12-22): proposals for @localtaskrepo/lotar'
+status: InProgress
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T19:28:37.822399+00:00
+modified: 2026-12-22T19:28:56.106610+00:00
+effort: 1.27pt
+relationships:
+  related:
+  - DEV-1549
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebb603848fb11bb46dd1c46f95abb40dfdc514bd3694c83ed3663a74ce5ecee9
+description: |-
+  Spare-work pass (proposals) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Look for open questions in epics and goals (`lotar list type:Epic -status:Done,WontDo`), ideas in `docs/decisions` "Later" lists, and open repo-health findings that need the owner's decision.
+  - File up to 3 Research or proposal tickets with `--tag proposal` and a picker-ready question (`lotar comment <ID> --question "..." --option "a: ..." --option "b: ..." --recommend a`).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-22:proposals:@localtaskrepo_lotar
+history:
+- at: 2026-12-22T19:28:39.499862+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.27pt
+- at: 2026-12-22T19:28:40.946758+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-22T19:28:41.137159+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T19:28:52.872774+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T19:28:56.106610+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebb603848fb11bb46dd1c46f95abb40dfdc514bd3694c83ed3663a74ce5ecee9

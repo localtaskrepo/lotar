@@ -34,6 +34,8 @@ const WALL_CLOCK_SPECS = [
     'tests/ui.relationships.smoke.spec.ts',
     // A file change arrived after its 15 s wait in a grouped run at load 50, fseventsd busy (DEV-1215).
     'tests/ui.sse-reactivity.smoke.spec.ts',
+    // A file change didn't arrive within its 15 s wait in a full run under load, fseventsd busy (DEV-1558).
+    'tests/ui.waiting-for-you.smoke.spec.ts',
 ];
 
 // Slow browser specs that hit their timeouts in full runs under load without a
