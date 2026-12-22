@@ -1,11 +1,10 @@
 title: 'nextest has no terminate-after: a hung test held the machine''s check lock 47 min and stalled every merge'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-21T22:20:48.962388+00:00
-modified: 2026-12-21T22:26:50.945136+00:00
+modified: 2026-12-22T00:20:10.834072+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -67,6 +66,44 @@ comments:
       reason: sleeping test terminated, exit 100
     next: Merge
   job: job-20261221T222403.239Z-219
+- date: 2026-12-22T00:15:58.194787+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1534` is in `main`.
+
+    - Rebased `agent/DEV-1534` onto `main` (`8f938db7b227`): `b1f9dcf11fd1`
+    - Waited 43 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `b1f9dcf11fd1`: https://github.com/localtaskrepo/lotar/actions/runs/50931077586
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1534` onto `main` (`6bd8d8cf4226`): `78f5e3b6093f`
+    - The CI run passed on `b1f9dcf11fd1`, and the rebase onto `main` was clean: `78f5e3b6093f` landed without a new run
+    - Fast-forwarded `main` to `78f5e3b6093f`
+    - Amended the pending `.tasks` changes into the merged commit: `4e281253d28a`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[stall:nextest-terminate-after]`
+  report:
+    commits:
+    - hash: 83d4edd3b
+      what: 'DEV-1532 Sync: list .sync-pending.json in the .gitignore lotar writes'
+    - hash: 6bd8d8cf4
+      what: 'DEV-1533 Sync: ensure runtime .gitignore when opening .sync-pending.lock'
+    - hash: 4e281253d
+      what: 'DEV-1534 nextest has no terminate-after: a hung test held the machine''s check lock 47 min and stalled every merge'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50931077586, on `b1f9dcf11fd1` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50931077586, on `b1f9dcf11fd1` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50931077586, on `b1f9dcf11fd1` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-22T00:19:49.103868+00:00
+  author: automation
+  text: DEV-1534 is on main (`@localtaskrepo/lotar` at `4e281253d`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1010709c637a563df2c6c5c4a83adef438f19077b7656a1458c139346bde386f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa40e992f342f498ad664a037481d6df32582a8fca0e4ea64e53bb47da16eb431
@@ -150,5 +187,34 @@ history:
     new: '@merge'
   - field: tags
     old: health, small-diff, review-passed
+    new: health, small-diff
+- at: 2026-12-22T00:15:59.822796+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
+- at: 2026-12-22T00:19:52.585329+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff, live-closing
+- at: 2026-12-22T00:19:58.018642+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T00:20:07.777412+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T00:20:10.834072+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-closing
     new: health, small-diff
 fix_provider: claude

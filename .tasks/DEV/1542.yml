@@ -1,0 +1,116 @@
+title: lotar show finds a ticket in another registered repo by its ID
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review'
+created: 2026-12-22T03:32:33.204105+00:00
+modified: 2026-12-22T04:14:56.459060+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1538
+  - DEV-727
+  - DEV-1543
+comments:
+- date: 2026-12-22T04:14:40.001608+00:00
+  author: claude
+  text: |-
+    `lotar show STD-1175` now works from any repo that has standards registered, and says where the ticket is.
+
+    - **Reading:** `lotar show`, `lotar task timeline` and `lotar task relationships` take a plain ID or `<repo>:<ID>`. Text starts with `From repo standards: <tasks folder>`; JSON has no extra line.
+    - **Local first:** a project in this repo's tasks folder is never looked up elsewhere; a missing number stays `not found`.
+    - **Changing:** `status`, `assignee`, `comment`, `task edit` and `task delete` refuse and write nothing. The error names the repo and `--tasks-dir <folder>`.
+    - **Several repos with the project:** `not found`, naming them and suggesting `<repo>:<ID>`. Missing or unreadable registered folders are skipped.
+    - **Tried with the new build** from `gairola`: `STD-1175` and `DEV-1542` are read, `STD-99999` and `NOPE-1` are not found, `status STD-1175 Done --dry-run` is refused.
+    - **Unchanged:** `archive`, `unarchive`, `move`, `renumber`, `history`, `diff` and `at` keep their old messages, without the hint to the other repo.
+    - **Tests:** `dev1542_show_in_another_repo_test.rs`. They were not run against the old code; the old behaviour was seen with the installed `lotar` instead.
+    - **Docs:** `docs/help/task.md`, "Tasks in another repo".
+    - **Overlap:** none with `main`. The running DEV-1543 job also edits `external_tasks.rs` and that docs section; whichever merges second may need a rebase.
+    - No durable finding for the agent instructions.
+  report:
+    commits:
+    - hash: 2875702ec
+      what: show, timeline and relationships read a ticket of another registered repo
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:rust (new dev1542 tests and related ones, 342)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches these files
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge agent/DEV-1542
+  job: job-20261222T033408.830Z-60
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43915e71af849d4d0b12870ae6f1e585a44b47287df4de7afb86b64ab5587106
+description: |-
+  Agents name a ticket by its ID from whatever repo they work in. `lotar show STD-1175` in gairola answers only `Task 'STD-1175' not found`, although the instance's `repos` setting knows the folder that holds it. The agent then hunts for the folder, or concludes the ticket doesn't exist.
+
+  Evidence (spare pass DEV-1538, Claude transcripts of this Mac, 2026-12-15 to 12-22): 104 calls in 84 sessions failed this way while the ticket existed in another registered repo. Reproduced on 0.18.0-next.2: `lotar show STD-1175` in gairola, `lotar show GLIT-203` in standards. The form `lotar task relationships` prints, `glitchling:GLIT-203`, fails too: `Invalid task ID format`.
+
+  Where: `missing_task_message` and `load_task` in `crates/lotar-lib/src/cli/handlers/task/mutation.rs`. The lookup exists already: `external_tasks::qualify` and `resolve` in `crates/lotar-tasks/src/services/external_tasks.rs` (DEV-727); reuse it.
+
+  ## Done when
+
+  - [ ] `lotar show <ID>`, `lotar task timeline <ID>` and `lotar task relationships <ID>` (text and `--format json`) read a ticket from another repo when its project is in no tasks folder here and in exactly one registered repo. Text output says which repo and tasks folder it came from; JSON output on stdout stays valid.
+  - [ ] These three also take `<repo>:<ID>`, as `lotar task relationships` prints it.
+  - [ ] A project in this tasks folder always wins: a missing number of a local project stays `not found`, without a look elsewhere.
+  - [ ] Commands that change a ticket (`status`, `assignee`, `comment`, `task edit`) still refuse one in another repo and write nothing. The error names the repo and the `--tasks-dir <folder>` to use.
+  - [ ] In no registered repo, or in several: `not found` as today; for several, the error names them. A registered folder that is missing or unreadable doesn't break the command.
+  - [ ] Tests cover each case above; `docs/help/task.md` (Tasks in another repo) describes it.
+
+  Not part of this: writing to another repo without `--tasks-dir`, the MCP tools, the REST API.
+tags:
+- spare
+history:
+- at: 2026-12-22T03:32:34.664179+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-727"]}'
+- at: 2026-12-22T03:32:35.693732+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-22T03:34:08.468360+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T03:34:08.618497+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T03:34:16.758578+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T03:34:20.618768+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43915e71af849d4d0b12870ae6f1e585a44b47287df4de7afb86b64ab5587106
+- at: 2026-12-22T04:14:40.509895+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1543"]}'
+- at: 2026-12-22T04:14:56.459060+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

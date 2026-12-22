@@ -1,0 +1,100 @@
+title: 'Spare pass (2026-12-15): proposals for @localtaskrepo/lotar'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-22T03:00:09.059925+00:00
+modified: 2026-12-22T03:12:38.086089+00:00
+effort: 1.55pt
+relationships:
+  related:
+  - DEV-1537
+  - DEV-1335
+  - DEV-1457
+  - DEV-1489
+comments:
+- date: 2026-12-22T03:11:36.494779+00:00
+  author: claude
+  text: |-
+    No proposals this time: nothing I found is worth a decision from you now. No code changed, no commit.
+
+    - **Epics and health findings:** DEV-1489 and DEV-1335 wait on their own steps. I saw no open health ticket that waits for your decision.
+    - **Sprint capacity from the planner's estimates** (a "Later" item in the capacity planner decision; DEV-1457, which it waited for, is Done): not filed. The last lotar sprint here was planned to end on Oct 24, and standards has none. Worth proposing once you plan work in sprints.
+    - **Planner picks the provider per ticket** (a "Later" item in DEV-1457): not filed. Claude is the one with room: 68% used with 92% of its week gone. Codex is at 31% about a third into its week, Antigravity at 67% after about a day. Moving fixes off Claude would leave more of it unused. Worth proposing if you reduce the Claude plan.
+    - **Bundling the process-wide state** (a later step in `docs/research/architecture-review.md`): not filed, it can wait until the refactor epic DEV-1489 is finished.
+    - **Handed on:** draft pull request #56 and 11 other leftover remote branches are noted on DEV-1537, the repo health pass.
+
+    Sources: our tickets, docs, usage readings and GitHub. No web research.
+
+    Filed: none
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed
+  job: job-20261222T030011.699Z-10
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc32b6734f9b725540222aaecfbcb54e919b34b72e09f296dca70460edafbd39
+description: |-
+  Spare-work pass (proposals) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Look for open questions in epics and goals (`lotar list type:Epic -status:Done,WontDo`), ideas in `docs/decisions` "Later" lists, and open repo-health findings that need the owner's decision.
+  - File up to 3 Research or proposal tickets with `--tag proposal` and a picker-ready question (`lotar comment <ID> --question "..." --option "a: ..." --option "b: ..." --recommend a`).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-15:proposals:@localtaskrepo_lotar
+history:
+- at: 2026-12-22T03:00:10.412904+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.55pt
+- at: 2026-12-22T03:00:11.321043+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-22T03:00:11.485037+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T03:07:04.135385+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T03:07:23.761525+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc32b6734f9b725540222aaecfbcb54e919b34b72e09f296dca70460edafbd39
+- at: 2026-12-22T03:11:03.841380+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1537"]}'
+- at: 2026-12-22T03:11:53.042356+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1335","DEV-1457","DEV-1489"]}'
+- at: 2026-12-22T03:12:38.086089+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

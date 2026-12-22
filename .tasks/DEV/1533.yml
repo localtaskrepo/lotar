@@ -1,15 +1,15 @@
 title: 'Sync: ensure runtime .gitignore when opening .sync-pending.lock'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: antigravity
-assignee: '@merge'
 created: 2026-12-21T21:34:55.487768+00:00
-modified: 2026-12-22T00:14:22.126233+00:00
+modified: 2026-12-22T00:21:10.080842+00:00
 relationships:
   related:
   - DEV-1532
   - DEV-1534
+  - DEV-1523
 comments:
 - date: 2026-12-21T21:47:36.310936+00:00
   author: claude
@@ -85,9 +85,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50930660887, on `a9213f8213c0` before a clean rebase'
+- date: 2026-12-22T00:20:34.658432+00:00
+  author: automation
+  text: DEV-1533 is on main (`@localtaskrepo/lotar` at `6bd8d8cf4`, `step lotar` at `6bd8d8cf4`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6bd8d8cf4226cca92e8df07c88f313acf62e64ce
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1378ec4a37ecea6bbefc9d71daf403fe82df658a911dd346589ba7c5189493f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2757b2468f820ab001ad8d00665e1b187584bb2ddecfdfb7283c6f1519b8a181
+releases:
+- 34
 description: |-
   Found during review of DEV-1532: `SyncJournal::open` (`crates/lotar-lib/src/services/sync_service/journal.rs:45`) opens/creates `.sync-pending.lock` directly without calling `ensure_runtime_gitignore(root)` (unlike `acquire_storage_lock_within` in `crates/lotar-core/src/storage/safety.rs:167`). In a workspace with `.tasks/config.yml` and no `.tasks/.gitignore` yet, a non-dry `sync pull` or `sync push` that writes no task or sprint leaves `.tasks/.sync-pending.lock` untracked.
 
@@ -97,7 +109,6 @@ description: |-
 tags:
 - spare
 - small-diff
-- live-pending
 history:
 - at: 2026-12-21T21:43:12.295993+00:00
   actor: claude
@@ -170,4 +181,37 @@ history:
   - field: tags
     old: spare, small-diff
     new: spare, small-diff, live-pending
+- at: 2026-12-22T00:20:31.241674+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T00:20:35.056847+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T00:20:39.697885+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-pending
+    new: spare, small-diff, live-closing
+- at: 2026-12-22T00:20:45.394828+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T00:20:52.909668+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T00:21:10.080842+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-closing
+    new: spare, small-diff
 fix_provider: claude

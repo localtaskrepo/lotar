@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-20T02:05:19.190571+00:00
-modified: 2026-12-21T08:04:34.224787+00:00
+modified: 2026-12-22T02:08:03.405999+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -17,6 +17,7 @@ relationships:
   - DEV-1519
   - DEV-1377
   - DEV-1410
+  - DEV-1215
 comments:
 - date: 2026-12-21T02:57:29.528099+00:00
   author: claude
@@ -210,6 +211,13 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.17.0 (DEV-1410)
+- date: 2026-12-22T02:08:03.247373+00:00
+  author: claude
+  text: |-
+    DEV-1215 (commit `c45b70662` on `agent/DEV-1215`, not merged yet) changes three files this branch also changes:
+
+    - `docs/openapi.json`, `docs/help/serve.md`, `docs/help/api-quick-reference.md`: new fields `runner_labels`, `kinds` and `holds` in `/api/capabilities`
+    - Whichever lands second may need a small rebase there; no shared code
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeabfe7da9c3d3cbab12215c5633abfe06401d4be93213012150bdadfaf874ba1
 - attachment: board-after-dark-1440.26dd269105de97fcfa05cf6b93ea1e46.png
@@ -520,4 +528,9 @@ history:
   - field: releases
     old: '#21'
     new: '#34'
+- at: 2026-12-22T02:08:03.405999+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1215"]}'
 fix_provider: claude

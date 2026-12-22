@@ -1,0 +1,75 @@
+title: CI merges leave merge/<ID> on GitHub when the delete push hangs for 30 s
+status: Done
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-22T03:32:04.282312+00:00
+modified: 2026-12-22T04:00:38.526105+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1537
+  - DEV-1098
+  - DEV-499
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b5a01d1995f6cd2a9824b511c0cff27a5a63b948e29448cebefe50a68c75c0a
+description: |-
+  A merge that checks on CI deletes `merge/<ID>` once, with a 30 s limit. When that push hangs, the branch stays on GitHub for good: nothing tries again.
+
+  ## Evidence (DEV-1537, 2026-12-21)
+
+  - `Merge::ci` in `crates/lotar-agent/src/services/agent_job_service/merge.rs`: one `git push --delete` under `CI_DELETE_LIMIT` (30 s, DEV-1098). A failure only becomes a line in the merge comment.
+  - 15 DEV tickets hold the line `Deleting merge/DEV-… on origin could not run: did not finish within 30s`. It is intermittent: 9 of about 300 successful CI merges since 2026-12-06, 4 of them on 2026-12-17, none since 2026-12-18.
+  - 9 branches are left: `merge/DEV-1328`, `1352`, `1383`, `1393`, `1401`, `1420`, `1422`, `1430`, `1448`. harnessmux has one `merge/` branch too (as of its last fetch).
+  - The changed lines of each of the 9 match its commit on main (compared outside `.tasks`).
+  - Why the push hangs is not known. The pre-push hook isn't it: it exits early for a delete.
+
+  ## Done when
+
+  - [ ] A failing test first: the first delete of `merge/<ID>` hangs or fails, a later one works, and the branch is gone when the merge job ends (next to the DEV-1098 test in `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`).
+  - [ ] A failed or timed-out delete is tried again before the merge job ends, on success, failure and hand-off. The total wait stays bounded, and a cancelled job still stops soon.
+  - [ ] A retry never deletes a branch that a newer merge job of the same ticket pushed: it deletes only the commit this job pushed (for example `--force-with-lease`).
+  - [ ] When every try fails, the merge still lands as today, and the comment names the branch that is left.
+  - [ ] The 9 branches above are deleted, each after checking again that its change is on main.
+  - [ ] Draft pull request #56 (`agent/DEV-499`) is closed: DEV-499 landed as `1b57f9fca`; the only difference is a test path updated in the landed version.
+  - [ ] `backup/DEV-1002-mac-31ed6c62f` and `backup/DEV-978-pre-rework-d7216cde4` stay: they differ from what landed.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-22T03:32:05.865608+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T03:34:18.119552+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-22T03:34:18.292924+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T03:36:03.650259+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T03:36:08.513223+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b5a01d1995f6cd2a9824b511c0cff27a5a63b948e29448cebefe50a68c75c0a
+- at: 2026-12-22T04:00:38.526105+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: antigravity

@@ -28,12 +28,25 @@ export function seedEnvironment(dir, inherited = process.env) {
     return { ...env, LOTAR_IGNORE_HOME_CONFIG: '1', LOTAR_TASKS_DIR: path.join(dir, '.tasks') };
 }
 
+// The demo's lotar also keeps its machine-wide state (agent queue, provider holds and usage, automation
+// cooldowns, task index, harnessmux sessions) in `dir/.demo`: a failing demo job must never hold a real
+// provider for every repository on the machine (DEV-1535).
 export function demoEnvironment(dir, inherited = process.env) {
+    const state = path.join(dir, '.demo', 'state');
     const env = Object.fromEntries(Object.entries(inherited).filter(([key]) => !key.startsWith('GIT_')));
     return {
         ...seedEnvironment(dir, env),
         GIT_CONFIG_NOSYSTEM: '1',
         GIT_CONFIG_GLOBAL: path.join(dir, '.demo', 'gitconfig'),
+        HARNESSMUX_HOME: path.join(state, 'harnessmux'),
+        LOTAR_AGENT_QUEUE_DIR: path.join(state, 'queue'),
+        LOTAR_AUTOMATION_STATE_DIR: path.join(state, 'automation'),
+        LOTAR_TASK_INDEX_DIR: path.join(state, 'task-index'),
+        // The demo's agent profile and automation rules are its own.
+        LOTAR_TRUST_ALL: '1',
+        // A busy machine or a nearly full disk would hold the stub's jobs.
+        LOTAR_MEMORY_READING: 'normal',
+        LOTAR_DISK_FREE_GB: '1000',
     };
 }
 

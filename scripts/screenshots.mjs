@@ -17,7 +17,7 @@
 //   ../social-preview.png                  1280x640 GitHub social preview
 //
 // The agent in the demo is a deterministic stub (scripts/demo/stub-agent.mjs) that speaks
-// the Claude Code stream-json protocol; no model is called.
+// the Agent Client Protocol (ACP); no model is called.
 // Set PLAYWRIGHT_BROWSERS_PATH if your Chromium lives outside Playwright's default cache.
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -143,7 +143,31 @@ async function startServer(bin, dir) {
         });
         child.once('exit', (code) => reject(new Error(`lotar serve exited (${code}):\n${output}`)));
     });
-    return { base, stop: () => child.kill() };
+    const exited = new Promise((resolve) => child.once('exit', resolve));
+    const stop = async () => {
+        child.kill();
+        await exited;
+    };
+    return { base, stop };
+}
+
+// The queue worker is a process of its own that outlives the server and exits once its jobs have
+// ended. Wait for that before the workspace goes, so no demo worker stays behind (DEV-1535).
+async function finishAgentJobs(bin, dir) {
+    const agent = (...args) => {
+        const res = spawnSync(bin, ['--format', 'json', 'agent', ...args], {
+            cwd: dir,
+            env: demoEnvironment(dir),
+            encoding: 'utf8',
+        });
+        if (res.status !== 0) throw new Error(`lotar agent ${args.join(' ')} failed: ${res.stderr || res.stdout}`);
+        return JSON.parse(res.stdout);
+    };
+    agent('queue', 'flush');
+    await waitFor(() => !agent('queue').worker_running && agent('list-running').jobs.length === 0, {
+        timeout: 60_000,
+        label: `the demo's agent jobs and queue worker in ${dir} to end`,
+    });
 }
 
 async function api(base, route, body) {
@@ -207,6 +231,12 @@ async function showActivityTab(page, label) {
     await tab.scrollIntoViewIfNeeded();
     await tab.click();
     await settle(page, 400);
+}
+
+// Open a job's details on the Agents page from its row in "Running now".
+async function openRunningJob(page, ticketId) {
+    await page.getByTestId('agent-running-job').filter({ hasText: ticketId }).click();
+    await page.getByTestId('agent-job-detail').waitFor({ state: 'visible' });
 }
 
 // Shots: each prepares a page that is already at the right size and theme.
@@ -458,9 +488,8 @@ async function captureAgents(browser, server, demo, opts) {
             const page = await newCapturePage(context);
             await page.goto(`${server.base}/agents`);
             await settle(page, 600);
-            const running = page.locator('.job-card.job-running').first();
-            await running.getByRole('button', { name: 'Show logs' }).click();
-            await page.locator('.job-card.job-running .log-row').nth(4).waitFor({ timeout: 15_000 });
+            await openRunningJob(page, demo.ids.encrypt);
+            await page.getByRole('region', { name: 'Log' }).getByText('Running npm test').waitFor({ timeout: 15_000 });
             await settle(page, 500);
             const file = path.join(opts.out, `agents-${theme}.webp`);
             writeFileSync(file, await toWebp(page, await page.screenshot({ type: 'png' })));
@@ -498,36 +527,27 @@ async function recordHero(browser, server, demo, opts, tmp) {
     await sleep(900);
     await openTaskFromBoard(page, title);
     await sleep(700);
-    const select = page.locator('#task-panel-assignee-select');
-    await select.scrollIntoViewIfNeeded();
+    const assignee = page.locator('#task-panel-assignee-select');
+    await assignee.scrollIntoViewIfNeeded();
     await sleep(500);
-    const options = await select.locator('option').allTextContents();
-    const agentOption = options.find((o) => o.includes('claude'));
-    if (agentOption) {
-        await select.selectOption({ label: agentOption });
-    } else {
-        await select.selectOption('__custom');
-        const input = page.getByPlaceholder('Type assignee');
-        await input.fill('@claude');
-        await input.press('Enter');
-    }
+    await assignee.click();
+    await sleep(700);
+    await page.locator('.assignee-picker__option[data-value="@claude"]').click();
     await sleep(1200);
     await page.keyboard.press('Escape');
     await page.getByRole('link', { name: 'Agents' }).click();
     await settle(page, 300);
-    const card = page.locator('.job-card').first();
-    await card.waitFor();
-    await card.getByRole('button', { name: 'Show logs' }).click();
-    await waitFor(async () => (await page.locator('.job-card.job-completed').count()) > 0, {
-        timeout: 40_000,
-        label: 'hero job completion',
-    });
+    await openRunningJob(page, demo.ids.backoff);
+    await page
+        .getByTestId('agent-job-detail-status')
+        .filter({ hasText: 'completed' })
+        .waitFor({ state: 'visible', timeout: 40_000 });
     await sleep(1500);
     await page.goto(`${server.base}/boards?project=${demo.project}`);
     await settle(page, 600);
     await sleep(800);
     await openTaskFromBoard(page, title);
-    await showActivityTab(page, 'History');
+    await showActivityTab(page, 'Timeline');
     await page.locator('.task-panel__activity').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await sleep(2600);
     const endAt = (Date.now() - t0) / 1000;
@@ -699,7 +719,7 @@ async function main() {
         }
     } finally {
         await browser.close();
-        server.stop();
+        await finishAgentJobs(bin, dir).finally(server.stop);
     }
 
     if (opts.gitHistory && opts.terminal && (!opts.only || opts.only.has('terminal'))) {

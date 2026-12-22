@@ -1,0 +1,146 @@
+title: 'Spare pass (2026-12-15): repo health and quality for @localtaskrepo/lotar'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-22T03:03:15.284473+00:00
+modified: 2026-12-22T03:32:28.761835+00:00
+effort: 1.55pt
+relationships:
+  related:
+  - DEV-1536
+  - DEV-499
+  - DEV-1539
+  - DEV-1540
+  - DEV-1541
+  - DEV-1217
+  - DEV-123
+  - DEV-1538
+comments:
+- date: 2026-12-22T03:10:24.369093+00:00
+  author: claude
+  text: |-
+    Found during the proposals pass (DEV-1536), for this pass to look at: leftover remote branches and a stale pull request.
+
+    - Pull request #56 (`agent/DEV-499`) is still an open draft, last updated 2026-11-15. DEV-499 is Done and `crates/lotar-core` is on main.
+    - 9 `merge/DEV-*` branches are still on GitHub: 1328, 1352, 1383, 1393, 1401, 1420, 1422, 1430, 1448. Also 2 backups: `backup/DEV-1002-mac-31ed6c62f`, `backup/DEV-978-pre-rework-d7216cde4`.
+    - Each has 1 to 3 commits that `git cherry main <commit>` does not find in main. They may be older versions of work that landed; I didn't compare the contents.
+    - Before any deletion: compare each branch with what landed. Nothing was deleted or closed.
+- date: 2026-12-22T03:32:17.434067+00:00
+  author: claude
+  text: |-
+    The repo is in good shape; I filed three tickets for problems that no open ticket covers. No code changed, no commit.
+
+    **Filed**
+    - DEV-1539 (Low): when deleting `merge/<ID>` on GitHub hangs for 30 s, lotar never tries again. That explains the 9 leftover branches from comment #1. The changes in all 9 are on main, so the ticket deletes them and closes draft pull request #56, whose work landed too. The 2 `backup/` branches differ from what landed and stay.
+    - DEV-1540 (Medium): the Rust coverage report runs 3,557 tests but measures only 2 files (734 lines). The library crates are missing, so its "92%" says little.
+    - DEV-1541 (Low): on the Sprints page, refreshed analytics can be overwritten by an older reply that arrives late. A throwaway test showed it in the data loader, not in a browser. That loader has no unit tests.
+
+    **Checked**
+    - Security: no open Dependabot, code scanning or secret scanning alerts; `npm audit` and `cargo deny check` pass.
+    - CI: the newest runs on main are green.
+    - Dependencies: only small updates are open, plus major versions of `mermaid` (13) and `typescript` (7, waits in DEV-123). The monthly dependency pass takes them.
+    - Repo health: `repos.ts` lists only two merged local branches, `agent/DEV-1218` and `agent/DEV-1428`, as safe to delete.
+
+    **Seen, not filed**
+    - `docs/architecture-decisions.md` has 3 dead links (lines 5, 122, 196): the files moved to `crates/lotar-core/src/storage/`.
+    - `knip` lists some unused code, such as the `type-fest` package and `smoke/helpers/index.ts`; it is within the limit lint allows.
+    - The large web pages are already covered by DEV-1217.
+
+    **Not done:** a full read of the docs against the code (I checked paths, links and npm scripts only), and `scorecard.ts`, which DEV-1538 uses.
+
+    Filed: DEV-1539, DEV-1540, DEV-1541
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 2 leftover local branches, safe to delete
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+  job: job-20261222T030316.625Z-23
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b38630292f6e69d2d923d5c98bcfdb7af5854d182b48e044e751291158b0f37
+description: |-
+  Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Reuse existing checks and skills first: `scripts/repos.ts`, `scripts/scorecard.ts`, skills `security`, `major-upgrades`, `doc-drift` and `deslop`.
+  - Look for test gaps, simplify/deslop targets, doc drift, security alerts and dependency freshness.
+  - File up to 3 normal agent tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag) so they feed the planner.
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-15:repo:@localtaskrepo_lotar
+history:
+- at: 2026-12-22T03:03:16.165889+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-22T03:03:16.316148+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.55pt
+- at: 2026-12-22T03:03:16.426466+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T03:11:03.841532+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1536","DEV-499"]}'
+- at: 2026-12-22T03:28:52.146626+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T03:29:05.249459+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b38630292f6e69d2d923d5c98bcfdb7af5854d182b48e044e751291158b0f37
+- at: 2026-12-22T03:32:04.785366+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1539"]}'
+- at: 2026-12-22T03:32:05.782860+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1540"]}'
+- at: 2026-12-22T03:32:06.965957+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1541"]}'
+- at: 2026-12-22T03:32:17.650207+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1217","DEV-123","DEV-1538"]}'
+- at: 2026-12-22T03:32:28.761835+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

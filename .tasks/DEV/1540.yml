@@ -1,0 +1,63 @@
+title: Rust coverage report measures only the root package, not the library crates
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T03:32:05.468419+00:00
+modified: 2026-12-22T03:43:13.281764+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1537
+  - DEV-164
+  - DEV-497
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77d014819fe63ed7e97f85090a5f2630316515ccdf1c81f7d0410059339ac08a
+description: |-
+  The Coverage workflow runs every Rust test but reports coverage for two files only, so test gaps in the library crates are invisible.
+
+  ## Evidence (DEV-1537, 2026-12-21)
+
+  - Run https://github.com/localtaskrepo/lotar/actions/runs/50933185726: 3,557 tests ran, but the report lists only `main.rs` and `bin/lotar_agent_wrapper.rs`: 734 lines in total, "92.23%". The run on 2026-12-08 has the same problem (850 lines).
+  - Cause: `coverage:rust` in `package.json` calls `cargo llvm-cov` without `--workspace`. `default-members` makes nextest run all crates, but cargo-llvm-cov then reports only the root package. The code moved out of that package with the workspace split (DEV-497).
+  - Reproduced in a two-crate scratch workspace with cargo-llvm-cov 0.9.4: without the flag only the root crate is listed; with `--workspace` on `nextest` and on `report` both are. `report` needs the flag itself.
+
+  ## Done when
+
+  - [ ] All three `cargo llvm-cov` calls in `coverage:rust` and the summary call in `.github/workflows/coverage.yml` cover the workspace.
+  - [ ] A local `npm run coverage:rust` lists files from `lotar-core`, `lotar-tasks`, `lotar-agent`, `lotar-agent-t3` and `lotar-lib` in the text summary, `lcov.info` and the HTML report.
+  - [ ] The comment names the new total and the ten files with the most uncovered lines, test files left out.
+  - [ ] Coverage stays report-only: no threshold, no new gate.
+  - [ ] `npm run lint:workflows` passes, and `docs/developers/testing.md` still matches.
+tags:
+- ci
+- spare
+history:
+- at: 2026-12-22T03:32:07.934069+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T03:34:04.477544+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ci
+    new: ci, spare
+- at: 2026-12-22T03:34:04.626259+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T03:43:07.938836+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T03:43:13.281764+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77d014819fe63ed7e97f85090a5f2630316515ccdf1c81f7d0410059339ac08a

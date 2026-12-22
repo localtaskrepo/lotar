@@ -1,12 +1,11 @@
 title: Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
-status: Merging
+status: Blocked
 priority: High
 type: Bug
 reporter: triage
-assignee: '@merge'
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-21T18:27:21.186646+00:00
-due_date: 2026-12-24
+modified: 2026-12-22T03:21:17.036986+00:00
+due_date: 2026-12-23T03:00:00+00:00
 relationships:
   blocks:
   - DEV-1386
@@ -414,12 +413,41 @@ comments:
 - date: 2026-12-21T18:27:06.752931+00:00
   author: automation
   text: Merged. Waiting for the first lotar next build that holds `dcabf7747` (`brew upgrade lotar-next`, hourly).
+- date: 2026-12-22T02:55:56.917592+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `dcabf7747`, `step lotar` at `6bd8d8cf4`.'
+- date: 2026-12-22T02:55:58.139577+00:00
+  author: automation
+  text: 'Live failure handed to @fix: a new failure (owner 2026-12-19, STD-1179). The live check delivers again once its fix is merged or it is back in the queue.'
+- date: 2026-12-22T03:21:08.916302+00:00
+  author: claude
+  text: |-
+    Waits until 2026-12-23 03:00 UTC: the first build I could check with this fix had run for 2 minutes when the live step asked for a 24 h reading.
+
+    - **No code change:** `0.18.0-next.2` contains the fix (`dcabf7747`). The standards listener is PID `90527`, serving since `2026-12-22T02:54:34Z`
+    - **Early readings, no verdict** (`top -l 1 -pid 90527 -stats mem,time`): climbed to 865 MB at 15 min while many triage jobs started, fell to 354 MB at 16 min, then moved between 362 and 517 MB; 379 MB at 26 min
+    - **CPU:** 10m52s in the first 26 min, during startup and that burst, so it says nothing about idle CPU
+    - **Measuring:** `footprint 90527` hung for over 5 min and I stopped it; cause not established. `top` answered at once
+    - **Risk:** `lotar-next` is not pinned, so the hourly upgrade may restart the server and start the 24 h again. I didn't pin it, because that holds back every other ticket waiting for a next build. If the uptime is under 24 h on the date, set a new date
+    - All three after-release items stay unticked
+    - Sources: the server log, `ps`, `top`, `schedules/lotar-next-upgrade` log. No outside research: nothing new has failed yet
+  report:
+    checks:
+    - command: live footprint under 400 MB after 24 h
+      result: not_run
+      reason: the build was up 26 min
+    - command: idle CPU over a request-free hour
+      result: not_run
+      reason: the server was busy with a triage burst
+    next: 'After 2026-12-23 03:00 UTC: confirm the uptime is 24 h or more, read footprint and idle CPU, record both on DEV-1386'
+  job: job-20261222T025627.413Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3089f6ab262a612ed52bafaba57e7ad4ff8e2373bc1525bfe470275c07746416
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77f5d391c1b3fecfb41801e86a0d8a4130e4f2cf452f11517005a92536c65155
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc25b7168bd455bf784eb03d4116eaca84f2b1e01fe6375d4c5f5fd0e7989c10
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1704bd075e9259cb95f76a8f308263a58046d3e7166303c870643b2b0900243
 releases:
 - 21
 description: |-
@@ -439,6 +467,7 @@ tags:
 - health
 - backend
 - live-pending
+- waits
 custom_fields:
   finding: live:DEV-1386-v0.16.19
 history:
@@ -796,4 +825,35 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1157"]}'
+- at: 2026-12-22T02:56:04.118129+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-22T02:56:38.486924+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1704bd075e9259cb95f76a8f308263a58046d3e7166303c870643b2b0900243
+- at: 2026-12-22T03:21:08.738292+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-24
+    new: 2026-12-23T03:00:00+00:00
+  - field: tags
+    old: health, backend, live-pending
+    new: health, backend, live-pending, waits
+- at: 2026-12-22T03:21:17.036986+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

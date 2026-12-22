@@ -1,0 +1,166 @@
+title: 'npm run screenshots: agent shots fail, and the demo''s failing jobs hold the real claude provider'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-22T02:08:02.578855+00:00
+modified: 2026-12-22T03:34:23.654749+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1215
+comments:
+- date: 2026-12-22T03:17:38.022773+00:00
+  author: claude
+  text: |-
+    **`npm run screenshots` makes the agent pictures again, and a run no longer touches the real claude provider.**
+
+    - **Stub agent** (`scripts/demo/stub-agent.mjs`): it still spoke the old `stream-json` protocol, so every demo job failed. It now speaks ACP, which lotar uses today.
+    - **Provider hold** (`scripts/demo/workspace.mjs`): the demo's queue, provider holds, automation state, task index and harnessmux sessions now live in the demo folder, so a failing demo job can't hold a real provider.
+    - **Leftover worker** (`scripts/screenshots.mjs`): the script empties the demo queue and waits up to 60 s for its jobs and worker to end before it removes the folder.
+    - **Agent shots and hero recording** (same file): updated for the current job list, assignee picker and `Timeline` tab.
+    - **Tests** (`scripts/tests/demo-workspace.test.mjs`): two new ones, for the demo's state folders and for the stub over ACP. I wrote them with the fix and did not see them fail first.
+
+    **Checked**
+    - Full capture: 34 files in about 2 min; I looked at the light and dark agent pictures. No demo worker or stub was left running.
+    - A second full capture with an empty home folder created no lotar or harnessmux file there, so nothing goes to `~/Library/Caches/lotar`.
+    - After those captures I only restructured the stub test and reformatted; I did not repeat the capture.
+
+    **Good to know**
+    - The pictures in `docs/assets/screenshots/` are not regenerated; the test output went to a scratch folder.
+    - A capture that fails midway can still leave its temp folder, as before.
+    - Overlap: none. `main` has no newer commits on these files and the trial merge is clean.
+  report:
+    commits:
+    - hash: d0e5a25a6
+      what: demo stub speaks ACP, demo agent state stays in the demo folder, screenshot script matches today's UI
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:seed
+      result: passed
+    - command: npm run screenshots -- --out <scratch>
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: no UI unit or smoke spec reaches the four files
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge; then run npm run screenshots if the pictures in the docs should be refreshed
+  job: job-20261222T025215.099Z-338
+- date: 2026-12-22T03:34:01.421329+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    Reviewed `d0e5a25a6` on `agent/DEV-1535` (`scripts/demo/stub-agent.mjs`, `scripts/demo/workspace.mjs`, `scripts/screenshots.mjs`, `scripts/tests/demo-workspace.test.mjs`) against `main` (`4e281253d`), `DEV-1535`, `DEV-1215`, `smoke/helpers/acp-agent.mjs`, and `crates/` cache/state path resolution.
+
+    - **Isolation (`scripts/demo/workspace.mjs`)**: `demoEnvironment` routes `LOTAR_AGENT_QUEUE_DIR`, `LOTAR_AUTOMATION_STATE_DIR`, `LOTAR_TASK_INDEX_DIR`, and `HARNESSMUX_HOME` into `<dir>/.demo/state` and sets `LOTAR_TRUST_ALL=1`, covering all macOS/Unix `dirs::cache_dir()` writers in `crates/`. Verified with an empty scratch `HOME`: zero files created under `$HOME/Library/Caches/lotar` or `$HOME/.local/state/harnessmux`.
+    - **ACP stub & agent shots (`scripts/demo/stub-agent.mjs`, `scripts/screenshots.mjs`)**: Stub speaks JSON-RPC 2.0 ACP (`initialize`, `session/new`, `session/prompt`, `session/update` chunks, `end_turn`) and exits on stdin close. Targeted capture (`--only agents,hero --skip-terminal --skip-social`) produced `hero-agent-loop.webp` (172 frames), `agents-light.webp`, and `agents-dark.webp`; both agent screenshots show `ATLS-25` running with live ACP log output.
+    - **Cleanup (`scripts/screenshots.mjs`)**: `finishAgentJobs` flushes the demo queue and waits up to 60 s for `!worker_running` and zero running jobs before stopping the server and removing the workspace. No demo queue worker remained after exit.
+    - **Tests & checks**: Both new tests in `scripts/tests/demo-workspace.test.mjs` cover the bug (and fail against `main`). `worktree.ts create`, `npm run test:seed` (6/6), `npm run lint:agent`, `npm run test:changed`, and the targeted screenshot capture all passed. No findings or follow-up tickets.
+  report:
+    checks:
+    - command: npm run test:seed
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 0 UI/smoke specs reach the 4 files
+    - command: node scripts/screenshots.mjs --only agents,hero --skip-terminal --skip-social --out <scratch>
+      result: passed
+  job: job-20261222T031747.387Z-30
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1bf14adba1611ea5119ba490ae95ec2be4a9a9e61e15e8b4f20bfcd3261ccc4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfe5d056235f0647f8fb7664c74b44d290772d2e5008fceededc5c8fa344383e
+description: |-
+  `npm run screenshots` can't make its agent pictures, and its failing demo jobs can hold a real provider on the whole machine. Found in DEV-1215, where a scratch script using the same demo workspace did exactly that.
+
+  ## Cause
+  - `demoEnvironment` in `scripts/demo/workspace.mjs` sets neither `LOTAR_AGENT_QUEUE_DIR` nor `LOTAR_AUTOMATION_STATE_DIR` (smoke's `workspace.ts` sets both). The demo's jobs, queue and provider failures go to the real `~/Library/Caches/lotar`.
+  - The demo workspace isn't trusted (`LOTAR_TRUST_ALL`), so its agent profile doesn't run.
+  - `scripts/demo/stub-agent.mjs` speaks stream-json, but lotar now talks ACP to its agents: the session fails with `Incoming transport closed`. Repeated failures put `claude` on hold for an hour in every repo.
+
+  ## Fix
+  - Set the queue and state folders inside the demo folder in `demoEnvironment`.
+  - Trust the demo workspace.
+  - Replace the stub with an ACP one, as `smoke/helpers/acp-agent.mjs` is.
+
+  ## Done when
+  - [ ] `npm run screenshots` makes the agent pictures
+  - [ ] a run changes nothing under `~/Library/Caches/lotar`
+  - [ ] no demo queue worker is left running afterwards
+tags:
+- health
+- spare
+custom_fields:
+  finding: screenshots:demo-agent-isolation
+history:
+- at: 2026-12-22T02:08:02.943363+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1215"]}'
+- at: 2026-12-22T02:08:03.518190+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T02:52:14.580710+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-22T02:52:14.710840+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T02:52:23.952875+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T02:52:27.083591+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1bf14adba1611ea5119ba490ae95ec2be4a9a9e61e15e8b4f20bfcd3261ccc4
+- at: 2026-12-22T03:17:46.906757+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-22T03:30:56.202312+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfe5d056235f0647f8fb7664c74b44d290772d2e5008fceededc5c8fa344383e
+- at: 2026-12-22T03:34:01.701623+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-22T03:34:23.654749+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

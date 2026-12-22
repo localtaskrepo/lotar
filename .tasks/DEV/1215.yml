@@ -1,11 +1,11 @@
 title: 'Refactor 12: web UI agent feature module driven by server capabilities; core pages import no agent code'
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:27:05.105496+00:00
-modified: 2026-12-22T00:04:31.907855+00:00
+modified: 2026-12-22T03:54:03.781851+00:00
 relationships:
   depends_on:
   - DEV-1214
@@ -19,6 +19,9 @@ relationships:
   - DEV-1214
   - DEV-1218
   - DEV-1489
+  - DEV-1535
+  - DEV-1488
+  - DEV-1532
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:19.376377+00:00
@@ -81,9 +84,378 @@ comments:
 - date: 2026-12-20T02:15:37.383784+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1214, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
+- date: 2026-12-22T02:08:20.405562+00:00
+  author: claude
+  text: |-
+    The web UI's agent parts now live in one module that loads only when the server says agents are on. With agents on every page looks as before; with agents off no agent controls, pages or requests are left.
+
+    **What changed**
+    - `view/features/agents/` holds the Agents page, nav tab, config section, timeline entries, card badge, cost sections and assignee source. `view/features/boot.ts` registers it from `/api/capabilities`; core pages read `view/features/registry.ts`. A lint rule rejects agent imports in core code.
+    - One `useAgentJobsFeed` for live job events.
+    - Runner names, efforts, job kinds and hold labels come from the server: new `runner_labels`, `kinds` and `holds` in `/api/capabilities`, with OpenAPI and help docs.
+    - `view/api/types.ts` is split; agent types are in `view/api/agentTypes.ts`.
+    - The app now waits for the capabilities answer before the first page shows, at most 1 s; after that the core pages show and agents join later.
+
+    **For the reviewer**
+    - Request budgets of 14 pages in `smoke/helpers/perf-pages.ts` went up by 1, for the `/api/capabilities` request each page now makes.
+    - `ui.live-update-requests` moved to the serial `wall-clock` list: it failed once in a grouped run (a late release event) and passed 6 of 6 alone.
+    - `ui.global-actions` and `ui.relationships` now wait for the app to show before they check it.
+
+    **Mistake of mine: claude was put on hold on this machine**
+    - My screenshot demo ran without its own queue folder. Its failing demo jobs set a hold on `claude` in every repo, from 2026-12-22 01:47 UTC to at most 02:47 UTC.
+    - `lotar agent queue hold claude --until <now>` didn't lift it, and I didn't edit the shared state file by hand. From 02:17 UTC lotar lets one real claude job try, and a success ends the hold early. At 01:50 UTC this repo's queue was empty; I didn't check the other repos' queues.
+    - I stopped the demo's leftover worker, removed its queue entry and reran with a separate folder. The codex usage hold is real and untouched.
+    - `npm run screenshots` has the same gap: DEV-1535.
+
+    **Overlap**
+    - main: only `docs/help/serve.md` (DEV-1532), merges cleanly, so no rebase.
+    - DEV-1488: `docs/openapi.json`, `docs/help/serve.md`, `docs/help/api-quick-reference.md`; commented there.
+
+    **Instruction changes** (`AGENTS.md`, backend and frontend instructions, API contract skill)
+    - Predicts: new agent UI goes into `view/features/agents/`; seen by the lint rule not firing in later agent UI tickets.
+    - Must not change: core UI work needs no knowledge of the module; REST changes still update all contract files.
+    - Check on: the next ticket that changes agent UI or agent REST types.
+
+    **Screenshots**: 228, all attached under their own names. 71 of 78 before/after pairs are byte-identical: every view except the six `agents` pairs (a running job's elapsed time, and a "Check lock" count from my lint run) and `config` dark 1440 (same pixels, other bytes). No page or console errors, no sideways scroll at 390 px.
+    - tasks: before [light 1920](attachment:tasks-before-light-1920.ad47f8e660c292e3347e81e4fed71de6.png) [light 1440](attachment:tasks-before-light-1440.91efde7029063e9234031f4f73907d43.png) [light 390](attachment:tasks-before-light-390.66586d3e17921af63f547dc95f492fbb.png) [dark 1920](attachment:tasks-before-dark-1920.a22d8cba89e175620826e8c96d2392c7.png) [dark 1440](attachment:tasks-before-dark-1440.16d5d8944fc1eeb50415ee06ff01d684.png) [dark 390](attachment:tasks-before-dark-390.92f155dcd8b0d196201b766820fabc23.png); after [light 1920](attachment:tasks-after-light-1920.ad47f8e660c292e3347e81e4fed71de6.png) [light 1440](attachment:tasks-after-light-1440.91efde7029063e9234031f4f73907d43.png) [light 390](attachment:tasks-after-light-390.66586d3e17921af63f547dc95f492fbb.png) [dark 1920](attachment:tasks-after-dark-1920.a22d8cba89e175620826e8c96d2392c7.png) [dark 1440](attachment:tasks-after-dark-1440.16d5d8944fc1eeb50415ee06ff01d684.png) [dark 390](attachment:tasks-after-dark-390.92f155dcd8b0d196201b766820fabc23.png)
+    - board: before [light 1920](attachment:board-before-light-1920.98e088dbf661aa771866ab0132fa65e2.png) [light 1440](attachment:board-before-light-1440.6b54893ae1e4fae85d375fc9181d662e.png) [light 390](attachment:board-before-light-390.dec40e74ee804cb2ee70a716bd877b42.png) [dark 1920](attachment:board-before-dark-1920.145c1b7e4d6ef1c20f797616e0feccc1.png) [dark 1440](attachment:board-before-dark-1440.27e7868f08e2f6236f576986633b9ca9.png) [dark 390](attachment:board-before-dark-390.615231a504bc4d85a642aa386fdb4721.png); after [light 1920](attachment:board-after-light-1920.98e088dbf661aa771866ab0132fa65e2.png) [light 1440](attachment:board-after-light-1440.6b54893ae1e4fae85d375fc9181d662e.png) [light 390](attachment:board-after-light-390.dec40e74ee804cb2ee70a716bd877b42.png) [dark 1920](attachment:board-after-dark-1920.145c1b7e4d6ef1c20f797616e0feccc1.png) [dark 1440](attachment:board-after-dark-1440.27e7868f08e2f6236f576986633b9ca9.png) [dark 390](attachment:board-after-dark-390.615231a504bc4d85a642aa386fdb4721.png)
+    - calendar: before [light 1920](attachment:calendar-before-light-1920.98e046060f0a03c9b1db55b6fd3d6e76.png) [light 1440](attachment:calendar-before-light-1440.07cce9a3db985c24bf41a381e2f4470b.png) [light 390](attachment:calendar-before-light-390.79ef54b5229f0017bc9cfc6a6458b448.png) [dark 1920](attachment:calendar-before-dark-1920.b67901b3455b46c0c27335048671e55d.png) [dark 1440](attachment:calendar-before-dark-1440.bce8391247c6c40848323b5ecebf2d6a.png) [dark 390](attachment:calendar-before-dark-390.8d853ddcbc2cebf848ec5fd6128c8037.png); after [light 1920](attachment:calendar-after-light-1920.98e046060f0a03c9b1db55b6fd3d6e76.png) [light 1440](attachment:calendar-after-light-1440.07cce9a3db985c24bf41a381e2f4470b.png) [light 390](attachment:calendar-after-light-390.79ef54b5229f0017bc9cfc6a6458b448.png) [dark 1920](attachment:calendar-after-dark-1920.b67901b3455b46c0c27335048671e55d.png) [dark 1440](attachment:calendar-after-dark-1440.bce8391247c6c40848323b5ecebf2d6a.png) [dark 390](attachment:calendar-after-dark-390.8d853ddcbc2cebf848ec5fd6128c8037.png)
+    - sprints: before [light 1920](attachment:sprints-before-light-1920.0535f75a4e58f345f2293fa64c37c15a.png) [light 1440](attachment:sprints-before-light-1440.5f1063ddc8dc0c3251e3660074762ab4.png) [light 390](attachment:sprints-before-light-390.c5b3acf44a3e481a17c9e698f888bb1c.png) [dark 1920](attachment:sprints-before-dark-1920.dbb9f4245c4790197b9f88caf696a82e.png) [dark 1440](attachment:sprints-before-dark-1440.406dad56081c85f4d51a3c57914a237c.png) [dark 390](attachment:sprints-before-dark-390.6f2d63270ddce049dd62390b5b406b6e.png); after [light 1920](attachment:sprints-after-light-1920.0535f75a4e58f345f2293fa64c37c15a.png) [light 1440](attachment:sprints-after-light-1440.5f1063ddc8dc0c3251e3660074762ab4.png) [light 390](attachment:sprints-after-light-390.c5b3acf44a3e481a17c9e698f888bb1c.png) [dark 1920](attachment:sprints-after-dark-1920.dbb9f4245c4790197b9f88caf696a82e.png) [dark 1440](attachment:sprints-after-dark-1440.406dad56081c85f4d51a3c57914a237c.png) [dark 390](attachment:sprints-after-dark-390.6f2d63270ddce049dd62390b5b406b6e.png)
+    - releases: before [light 1920](attachment:releases-before-light-1920.791fb88310a77e369a80c4c1b6ef1fc3.png) [light 1440](attachment:releases-before-light-1440.9bad799f4a0651098f0f9944b72756a0.png) [light 390](attachment:releases-before-light-390.54c6e80df5329266615278adf43d74ba.png) [dark 1920](attachment:releases-before-dark-1920.64d252737c02078abc1a655031d543bc.png) [dark 1440](attachment:releases-before-dark-1440.422ee7329c1e735de19380baf537bdf9.png) [dark 390](attachment:releases-before-dark-390.e45762ecad5fbc3c8173f1632e9ecb3e.png); after [light 1920](attachment:releases-after-light-1920.791fb88310a77e369a80c4c1b6ef1fc3.png) [light 1440](attachment:releases-after-light-1440.9bad799f4a0651098f0f9944b72756a0.png) [light 390](attachment:releases-after-light-390.54c6e80df5329266615278adf43d74ba.png) [dark 1920](attachment:releases-after-dark-1920.64d252737c02078abc1a655031d543bc.png) [dark 1440](attachment:releases-after-dark-1440.422ee7329c1e735de19380baf537bdf9.png) [dark 390](attachment:releases-after-dark-390.e45762ecad5fbc3c8173f1632e9ecb3e.png)
+    - dependencies: before [light 1920](attachment:dependencies-before-light-1920.12819e06094a1bd9c8e3b8c0e1ceedfc.png) [light 1440](attachment:dependencies-before-light-1440.94867e365105d2d39799749744024a93.png) [light 390](attachment:dependencies-before-light-390.8059d952e63ad03364235680f7f8a8ae.png) [dark 1920](attachment:dependencies-before-dark-1920.75dae8bcc5da02d7b5c61ffd7b150040.png) [dark 1440](attachment:dependencies-before-dark-1440.2a14bb42946287eed785977bea9d49d0.png) [dark 390](attachment:dependencies-before-dark-390.4e0c0908a27c478604d96ab4845d4e79.png); after [light 1920](attachment:dependencies-after-light-1920.12819e06094a1bd9c8e3b8c0e1ceedfc.png) [light 1440](attachment:dependencies-after-light-1440.94867e365105d2d39799749744024a93.png) [light 390](attachment:dependencies-after-light-390.8059d952e63ad03364235680f7f8a8ae.png) [dark 1920](attachment:dependencies-after-dark-1920.75dae8bcc5da02d7b5c61ffd7b150040.png) [dark 1440](attachment:dependencies-after-dark-1440.2a14bb42946287eed785977bea9d49d0.png) [dark 390](attachment:dependencies-after-dark-390.4e0c0908a27c478604d96ab4845d4e79.png)
+    - insights: before [light 1920](attachment:insights-before-light-1920.7169e754efa3f6c8ccb51f4febf09bcb.png) [light 1440](attachment:insights-before-light-1440.4854f55d918ab5bde470e48cf9f9beda.png) [light 390](attachment:insights-before-light-390.786d38788718f2e894d62a79d9173ddf.png) [dark 1920](attachment:insights-before-dark-1920.0b02aae06f411c41078fddb2d0b2370d.png) [dark 1440](attachment:insights-before-dark-1440.ea5abe16c102560419efb5d6d113fdc5.png) [dark 390](attachment:insights-before-dark-390.b7b48e5feccfaf90e6c93c5ec9c1b13c.png); after [light 1920](attachment:insights-after-light-1920.7169e754efa3f6c8ccb51f4febf09bcb.png) [light 1440](attachment:insights-after-light-1440.4854f55d918ab5bde470e48cf9f9beda.png) [light 390](attachment:insights-after-light-390.786d38788718f2e894d62a79d9173ddf.png) [dark 1920](attachment:insights-after-dark-1920.0b02aae06f411c41078fddb2d0b2370d.png) [dark 1440](attachment:insights-after-dark-1440.ea5abe16c102560419efb5d6d113fdc5.png) [dark 390](attachment:insights-after-dark-390.b7b48e5feccfaf90e6c93c5ec9c1b13c.png)
+    - agents: before [light 1920](attachment:agents-before-light-1920.9e2bf2b2c0d3c0039bfe880c580bb7c8.png) [light 1440](attachment:agents-before-light-1440.8a6e1af9457f1fd382a89533bd4166c7.png) [light 390](attachment:agents-before-light-390.6a8a7145ea0990f8848eff363ee5651f.png) [dark 1920](attachment:agents-before-dark-1920.093ae2aebc80069ccc72bfb8434cd55b.png) [dark 1440](attachment:agents-before-dark-1440.9ae3fcc4da370b8761e0533fbb8eab5b.png) [dark 390](attachment:agents-before-dark-390.70d94987267ffa3f3d242b64336eb398.png); after [light 1920](attachment:agents-after-light-1920.84356056b33a2c1cd7508c150cc9fe67.png) [light 1440](attachment:agents-after-light-1440.3518292309fe22c3cc574137646098e5.png) [light 390](attachment:agents-after-light-390.4cf46d66fa32580506df6142a3afe2e7.png) [dark 1920](attachment:agents-after-dark-1920.06d0830e3892f9ef9938353cf947e7fa.png) [dark 1440](attachment:agents-after-dark-1440.432c0dab539487e6312a50482ce9ab44.png) [dark 390](attachment:agents-after-dark-390.8a18228e43e7e6761cc6f652d7098a43.png)
+    - automations: before [light 1920](attachment:automations-before-light-1920.46721d00d6c37bdd79bc0c98bc6fd4c1.png) [light 1440](attachment:automations-before-light-1440.052286c91f09aebdfa2e89f932e603a5.png) [light 390](attachment:automations-before-light-390.8ea9a4dcef1d0e4488f10982e4ae7b93.png) [dark 1920](attachment:automations-before-dark-1920.939b53d17f60ead011070324d5fd1acc.png) [dark 1440](attachment:automations-before-dark-1440.19b65281e1f051e3c29b77316e7125c5.png) [dark 390](attachment:automations-before-dark-390.0913c2ad0743d103006184534fd2565e.png); after [light 1920](attachment:automations-after-light-1920.46721d00d6c37bdd79bc0c98bc6fd4c1.png) [light 1440](attachment:automations-after-light-1440.052286c91f09aebdfa2e89f932e603a5.png) [light 390](attachment:automations-after-light-390.8ea9a4dcef1d0e4488f10982e4ae7b93.png) [dark 1920](attachment:automations-after-dark-1920.939b53d17f60ead011070324d5fd1acc.png) [dark 1440](attachment:automations-after-dark-1440.19b65281e1f051e3c29b77316e7125c5.png) [dark 390](attachment:automations-after-dark-390.0913c2ad0743d103006184534fd2565e.png)
+    - config: before [light 1920](attachment:config-before-light-1920.a8d202bc0f19b66cae19912f8d11d7e3.png) [light 1440](attachment:config-before-light-1440.e94f03fbf6f1b470aeb0ce0712f3153c.png) [light 390](attachment:config-before-light-390.b019a45d579b6718aa445e3703b6f6c3.png) [dark 1920](attachment:config-before-dark-1920.73515f943e09051838ada045386482f6.png) [dark 1440](attachment:config-before-dark-1440.f8b12c31ed6396514dcf2320a1a2f22a.png) [dark 390](attachment:config-before-dark-390.49d42c25bf0e856c252ae1a42c62f938.png); after [light 1920](attachment:config-after-light-1920.a8d202bc0f19b66cae19912f8d11d7e3.png) [light 1440](attachment:config-after-light-1440.e94f03fbf6f1b470aeb0ce0712f3153c.png) [light 390](attachment:config-after-light-390.b019a45d579b6718aa445e3703b6f6c3.png) [dark 1920](attachment:config-after-dark-1920.73515f943e09051838ada045386482f6.png) [dark 1440](attachment:config-after-dark-1440.b0ca71da08948c3ea45c5e58706c7aa6.png) [dark 390](attachment:config-after-dark-390.49d42c25bf0e856c252ae1a42c62f938.png)
+    - config-agents: before [light 1920](attachment:config-agents-before-light-1920.3ae01d365ae487aa6564bd698b4323da.png) [light 1440](attachment:config-agents-before-light-1440.5172fe546876bf8740dc1b9e7afe79c7.png) [light 390](attachment:config-agents-before-light-390.6d420dc35cc9a3d3b98be74e2d370ee8.png) [dark 1920](attachment:config-agents-before-dark-1920.01cdd9e14eae4430c007336da9dc36fb.png) [dark 1440](attachment:config-agents-before-dark-1440.1bda0c0d6534f3551e4014043a08762f.png) [dark 390](attachment:config-agents-before-dark-390.3cbc6b923b142e412c685ea0b5b9e847.png); after [light 1920](attachment:config-agents-after-light-1920.3ae01d365ae487aa6564bd698b4323da.png) [light 1440](attachment:config-agents-after-light-1440.5172fe546876bf8740dc1b9e7afe79c7.png) [light 390](attachment:config-agents-after-light-390.6d420dc35cc9a3d3b98be74e2d370ee8.png) [dark 1920](attachment:config-agents-after-dark-1920.01cdd9e14eae4430c007336da9dc36fb.png) [dark 1440](attachment:config-agents-after-dark-1440.1bda0c0d6534f3551e4014043a08762f.png) [dark 390](attachment:config-agents-after-dark-390.3cbc6b923b142e412c685ea0b5b9e847.png)
+    - timeline: before [light 1920](attachment:timeline-before-light-1920.226f2c1550c3fd8370ce89ea92d5db5a.png) [light 1440](attachment:timeline-before-light-1440.b13baf751ed0b99f1b5ea3ec296a66a5.png) [light 390](attachment:timeline-before-light-390.31b272a64c7df50a481b1d5043f8db9c.png) [dark 1920](attachment:timeline-before-dark-1920.e43945eeb528790b77233d3ae0fc512d.png) [dark 1440](attachment:timeline-before-dark-1440.2cb82678481888c8ebdfdcd1e1be9724.png) [dark 390](attachment:timeline-before-dark-390.2ccfd9ed722fdd313754d8f8127a4c3d.png); after [light 1920](attachment:timeline-after-light-1920.226f2c1550c3fd8370ce89ea92d5db5a.png) [light 1440](attachment:timeline-after-light-1440.b13baf751ed0b99f1b5ea3ec296a66a5.png) [light 390](attachment:timeline-after-light-390.31b272a64c7df50a481b1d5043f8db9c.png) [dark 1920](attachment:timeline-after-dark-1920.e43945eeb528790b77233d3ae0fc512d.png) [dark 1440](attachment:timeline-after-dark-1440.2cb82678481888c8ebdfdcd1e1be9724.png) [dark 390](attachment:timeline-after-dark-390.2ccfd9ed722fdd313754d8f8127a4c3d.png)
+    - preferences: before [light 1920](attachment:preferences-before-light-1920.f442ec4ce1ad6689ccf29122f8968f74.png) [light 1440](attachment:preferences-before-light-1440.b3c70bfca3287c47df437cef72bd872b.png) [light 390](attachment:preferences-before-light-390.0f700201583f643947af0f17cef15edf.png) [dark 1920](attachment:preferences-before-dark-1920.c266f425c56755bb35ec3f453eed2307.png) [dark 1440](attachment:preferences-before-dark-1440.4cf33150c09d29b6efc4bf3947ec6f34.png) [dark 390](attachment:preferences-before-dark-390.8cbac4e551eac08238810bf258b5ef1f.png); after [light 1920](attachment:preferences-after-light-1920.f442ec4ce1ad6689ccf29122f8968f74.png) [light 1440](attachment:preferences-after-light-1440.b3c70bfca3287c47df437cef72bd872b.png) [light 390](attachment:preferences-after-light-390.0f700201583f643947af0f17cef15edf.png) [dark 1920](attachment:preferences-after-dark-1920.c266f425c56755bb35ec3f453eed2307.png) [dark 1440](attachment:preferences-after-dark-1440.4cf33150c09d29b6efc4bf3947ec6f34.png) [dark 390](attachment:preferences-after-dark-390.8cbac4e551eac08238810bf258b5ef1f.png)
+
+    Agents off (`/agents` shows the not-found page):
+    - tasks: [light 1920](attachment:agents-off-tasks-new-light-1920.2cffe3e045cd071914cf880a02102679.png) [light 1440](attachment:agents-off-tasks-new-light-1440.01f65aa89aad6068128879ceb0f6e480.png) [light 390](attachment:agents-off-tasks-new-light-390.0cd58435f6bc0a654f175f912640da66.png) [dark 1920](attachment:agents-off-tasks-new-dark-1920.1a8295981622c723c5b0daac4285fd0a.png) [dark 1440](attachment:agents-off-tasks-new-dark-1440.3cf3200f62bd40627e4e4d146f52a89e.png) [dark 390](attachment:agents-off-tasks-new-dark-390.8f1ba5d7791431dd98e82cfc8a92e390.png)
+    - board: [light 1920](attachment:agents-off-board-new-light-1920.5ea3d65d6300826d5884c6fac9578bde.png) [light 1440](attachment:agents-off-board-new-light-1440.43d088c03dd9454834c8e550cdf1e981.png) [light 390](attachment:agents-off-board-new-light-390.dec40e74ee804cb2ee70a716bd877b42.png) [dark 1920](attachment:agents-off-board-new-dark-1920.7331953825928981dcb186fd6cac1b38.png) [dark 1440](attachment:agents-off-board-new-dark-1440.a301c32355222acbf342bed293017177.png) [dark 390](attachment:agents-off-board-new-dark-390.615231a504bc4d85a642aa386fdb4721.png)
+    - calendar: [light 1920](attachment:agents-off-calendar-new-light-1920.12b2fde9edca457858c0e29113f8d651.png) [light 1440](attachment:agents-off-calendar-new-light-1440.9d954cdb376f325b977e616636d75102.png) [light 390](attachment:agents-off-calendar-new-light-390.79ef54b5229f0017bc9cfc6a6458b448.png) [dark 1920](attachment:agents-off-calendar-new-dark-1920.fa237ea18738e7028c5344cc42182c5a.png) [dark 1440](attachment:agents-off-calendar-new-dark-1440.03f1bce299b5797e8da12a0a9fa271cc.png) [dark 390](attachment:agents-off-calendar-new-dark-390.8d853ddcbc2cebf848ec5fd6128c8037.png)
+    - sprints: [light 1920](attachment:agents-off-sprints-new-light-1920.91914678eb333451730ea67f9d2a3c81.png) [light 1440](attachment:agents-off-sprints-new-light-1440.b2d0a51519d66c8e53444e48d20870af.png) [light 390](attachment:agents-off-sprints-new-light-390.1816b9c887c0b77a1ea790a48055c01b.png) [dark 1920](attachment:agents-off-sprints-new-dark-1920.908625aeee429a490c8ddcf629b68edf.png) [dark 1440](attachment:agents-off-sprints-new-dark-1440.e847f4595e3f23587c2a4c68c04613f2.png) [dark 390](attachment:agents-off-sprints-new-dark-390.a875fc83c1c9ed8a4aad2735d69c34f4.png)
+    - releases: [light 1920](attachment:agents-off-releases-new-light-1920.067fb91b5cece5da0d8e6fa6bc021a70.png) [light 1440](attachment:agents-off-releases-new-light-1440.d272791454e0840d3a19ba88d180f7b8.png) [light 390](attachment:agents-off-releases-new-light-390.bbc9d7177cb41a4a354119b3a7a1880d.png) [dark 1920](attachment:agents-off-releases-new-dark-1920.10d72705f371cdb107e1e382b484bc1a.png) [dark 1440](attachment:agents-off-releases-new-dark-1440.baa027682605e1f98bed2b34e9833918.png) [dark 390](attachment:agents-off-releases-new-dark-390.f88f9af54190458c640366f1951f0022.png)
+    - dependencies: [light 1920](attachment:agents-off-dependencies-new-light-1920.f4b9417245e296f2ec4ef5b27f333911.png) [light 1440](attachment:agents-off-dependencies-new-light-1440.7b453fdac68e313c74c8f351e36c0cd9.png) [light 390](attachment:agents-off-dependencies-new-light-390.8059d952e63ad03364235680f7f8a8ae.png) [dark 1920](attachment:agents-off-dependencies-new-dark-1920.e5931de1a4e458d123a80b587cce75e2.png) [dark 1440](attachment:agents-off-dependencies-new-dark-1440.bb4d5e18001ee3de2532891719adfd09.png) [dark 390](attachment:agents-off-dependencies-new-dark-390.4e0c0908a27c478604d96ab4845d4e79.png)
+    - insights: [light 1920](attachment:agents-off-insights-new-light-1920.3eb477d94e6bf3bd53cee76a7680411e.png) [light 1440](attachment:agents-off-insights-new-light-1440.4bf3bde5da475975b5f136d0434a154e.png) [light 390](attachment:agents-off-insights-new-light-390.0b92c66baeec0ef381524e7dbeda07e2.png) [dark 1920](attachment:agents-off-insights-new-dark-1920.c8502ac21838763a0824484a848153b0.png) [dark 1440](attachment:agents-off-insights-new-dark-1440.dc6c27cb2567ff9fe531de9bc8fff429.png) [dark 390](attachment:agents-off-insights-new-dark-390.2fc901803f6f74d82bc8ad3da7946462.png)
+    - agents: [light 1920](attachment:agents-off-agents-new-light-1920.4c8ca463252056a46660c16e1922616a.png) [light 1440](attachment:agents-off-agents-new-light-1440.eead0d1700c4b18f135dd5bf5616e770.png) [light 390](attachment:agents-off-agents-new-light-390.d82967a54ff9f1d9dbf2705b44e576be.png) [dark 1920](attachment:agents-off-agents-new-dark-1920.927c989b04cf1b1312eb2c7abee256bc.png) [dark 1440](attachment:agents-off-agents-new-dark-1440.df62e23ed3eb53009df58cee00a7cc0d.png) [dark 390](attachment:agents-off-agents-new-dark-390.9ba3c53fba7dd26788c26477fb0affd5.png)
+    - automations: [light 1920](attachment:agents-off-automations-new-light-1920.9ec1024e09a56fd5a9c5c881c229ac39.png) [light 1440](attachment:agents-off-automations-new-light-1440.cd2e44f058627a63203f00bb61ab4dcf.png) [light 390](attachment:agents-off-automations-new-light-390.c37873c7cf0786e0b61c8ee045978c6d.png) [dark 1920](attachment:agents-off-automations-new-dark-1920.fd0deba10fa659db449b1c53e5d247bf.png) [dark 1440](attachment:agents-off-automations-new-dark-1440.03debefa58c66347696d3170bf137b84.png) [dark 390](attachment:agents-off-automations-new-dark-390.d20e4c7a7b9dbbb065d58cda136e0c86.png)
+    - config: [light 1920](attachment:agents-off-config-new-light-1920.dfb21f863b900d627839e4fb75a62ebb.png) [light 1440](attachment:agents-off-config-new-light-1440.a382833e56e03e8ef3d2098eb63705d4.png) [light 390](attachment:agents-off-config-new-light-390.aa6bfd6a0ef4ff6ede0f1bfa8d72e2ae.png) [dark 1920](attachment:agents-off-config-new-dark-1920.10fc96e24cf37093d27bc3d4b25b2da3.png) [dark 1440](attachment:agents-off-config-new-dark-1440.c231b92cbd5371e7358ca1d6708e4a04.png) [dark 390](attachment:agents-off-config-new-dark-390.fe122de446aeee3fe65abee9f1994842.png)
+    - timeline: [light 1920](attachment:agents-off-timeline-new-light-1920.e1cb3916e63bbb28664b536d3deaca5f.png) [light 1440](attachment:agents-off-timeline-new-light-1440.0f3e43f99807ce657da27514adc10f30.png) [light 390](attachment:agents-off-timeline-new-light-390.c3e8d5c3bf1ea2025d67eec52afc0fc2.png) [dark 1920](attachment:agents-off-timeline-new-dark-1920.3ef9f262b9fecc6dcc4b9a3073828db1.png) [dark 1440](attachment:agents-off-timeline-new-dark-1440.3a0230ed74e90c91cd0794aacf6ff598.png) [dark 390](attachment:agents-off-timeline-new-dark-390.fd2c94ed5653f7f30bbc21eaeacbcd09.png)
+    - preferences: [light 1920](attachment:agents-off-preferences-new-light-1920.4867bfe72e9ee72b06a043a2744d938f.png) [light 1440](attachment:agents-off-preferences-new-light-1440.c332cbfd892db872b5f8d1e67974b432.png) [light 390](attachment:agents-off-preferences-new-light-390.2410b7010a88e27d11b625a117e30b4a.png) [dark 1920](attachment:agents-off-preferences-new-dark-1920.b0355106ff570beadb97593bc63f2960.png) [dark 1440](attachment:agents-off-preferences-new-dark-1440.24eb9da09ea89f11e236647fb827a33e.png) [dark 390](attachment:agents-off-preferences-new-dark-390.9e4b97feb74f0b7a662c3169a106b852.png)
+  report:
+    commits:
+    - hash: c45b70662159f8c47aa6c4c0eda513eaad5f08ae
+      what: agent UI as a feature module driven by /api/capabilities
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1878 unit tests, 62 smoke files
+    - command: cargo nextest run (capabilities and profile kind tests)
+      result: passed
+    - command: before/after screenshots, agents on and off
+      result: passed
+    - command: agent-browser snapshot and Lighthouse agentic-browsing
+      result: not_run
+      reason: controls unchanged, pages pixel-identical
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: review, then merge
+  job: job-20261222T000350.865Z-4
+- date: 2026-12-22T03:18:30.606139+00:00
+  author: claude
+  text: 'Stalled since 2026-12-22T02:08Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-22T03:25:03.473934+00:00
+  author: claude
+  text: |-
+    Nothing was left to do: the work was already finished in `c45b70662`, so this round changed no code. Ready for review.
+
+    - **Why it looked stalled**: the previous round committed and handed off at 02:08 UTC, but the ticket stayed on InProgress. I didn't look into why.
+    - **Branch**: clean, one signed commit, still merges into `main` (`4e281253d`) without conflicts.
+    - **Scope**: outside `view/features/agents/`, a grep for the agent module, agent types and profile calls finds only the shared API files `view/api/types.ts` and `view/api/client.ts`, which the lint rule allows.
+    - **`claude` hold from my screenshot demo**: gone. `lotar agent queue` now lists only the codex usage hold.
+    - Details, screenshots and reviewer notes: the hand-off comment of 2026-12-22 02:08 UTC.
+  report:
+    commits:
+    - hash: c45b70662
+      what: agent UI as a feature module driven by /api/capabilities (unchanged)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: passed on this same commit in the previous round (1878 unit tests, 62 smoke files)
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: review, then merge
+  job: job-20261222T032331.365Z-28
+- date: 2026-12-22T03:25:19.077311+00:00
+  author: automation
+  text: 'Screenshot check passed: 228 shots, 25 views; the review starts (STD-1041)'
+  job: job-20261222T032514.089Z-29
+- date: 2026-12-22T03:35:02.797731+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `c45b70662` on `agent/DEV-1215` (merges cleanly into `main` `4e281253d`): `view/features/agents/` registers routes, nav tab, quick filter, config section, insights lens, timeline kind/link/feed, card-badge and cost slots, sprint meta, assignee profiles, automation extensions and deferred toast only when `GET /api/capabilities` has `agents.enabled: true`.
+    - Verified `.oxlintrc.json` enforces no agent imports in core UI, `useAgentJobsFeed` consolidates live job SSE, `view/api/types.ts` and `view/api/agentTypes.ts` are cleanly split, and server-driven `runner_labels`, `efforts`, `kinds` and `holds` match `crates/lotar-agent/src/capabilities.rs`, `docs/openapi.json` and `docs/help/serve.md`. Instruction changes include Predicts / Must not change / Check on and preserve the stated invariants.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint` (passed), `npm run test:ui` (169 files / 2008 tests passed), `node --test scripts/tests/changed-tests.test.mjs` (9/9 passed), `cargo nextest run` for `dev1214_capabilities` and `profile_kind` (passed), and targeted smoke specs `ui.agents-off`, `ui.global-actions`, `ui.relationships`, `ui.agent-activity`, `ui.agent-jobs` (all passed; one `ui.agent-jobs` live-log test timed out while running alongside the screenshot capture and passed alone in 19.1s, already in `WALL_CLOCK_SPECS`).
+    - UI review: inspected the attached before/after and agents-off screenshots, then ran this worktree's server in an isolated temp workspace/queue dir and captured and inspected 60 live screenshots across agents on/off, light/dark, and 1920/1440/390 px: no layout issues, no 390 px overflow, no page errors, and zero agent API requests with agents off.
+  job: job-20261222T032521.278Z-30
+- date: 2026-12-22T03:54:02.528794+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/50964504461 failed on `333ead9f87ff`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 50964504461 --log-failed`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1003017Z \nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1005881Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.task-panel-load.smoke.spec.ts^[[2m > ^[[22mUI task panel chunk loading^[[2m > ^[[22mReload page opens the same task, also with another startup page\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1011448Z ^[[31m^[[1mTimeoutError^[[22m: locator.waitFor: Timeout 20000ms exceeded.\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1011896Z Call log:\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1012513Z   - waiting for getByRole('dialog', { name: 'The task panel didn\\'t load' }) to be visible\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1013281Z ^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1013866Z ^[[36m ^[[2m❯^[[22m tests/ui.task-panel-load.smoke.spec.ts:^[[2m90:26^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1047815Z     ^[[90m 88|^[[39m             ^[[35mawait^[[39m page^[[33m.^[[39m^[[34mgetByText^[[39m(^[[32m'Panel chunk seed'^[[39m)^[[33m.^[[39m^[[34mfirst^[[39m()^[[33m.^[[39m^[[34mclick^[[39m()^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1049264Z     ^[[90m 89|^[[39m             const dialog = page.getByRole('dialog', { name: \"The task …\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1050727Z     ^[[90m 90|^[[39m             ^[[35mawait^[[39m dialog^[[33m.^[[39m^[[34mwaitFor^[[39m({ timeout^[[33m:^[[39m ^[[34m20_000^[[39m })^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1051648Z     ^[[90m   |^[[39m                          ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1052651Z     ^[[90m 91|^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1053387Z     ^[[90m 92|^[[39m             ^[[35mawait^[[39m page^[[33m.^[[39m^[[34munroute^[[39m(panelChunk)^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1054162Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1054842Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1055761Z ^[[90m ^[[2m❯^[[22m withSeededPage tests/ui.task-panel-load.smoke.spec.ts:^[[2m20:13^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1056678Z ^[[90m ^[[2m❯^[[22m tests/ui.task-panel-load.smoke.spec.ts:^[[2m85:9^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1057070Z \nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1057410Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1057692Z \nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1058952Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.task-timeline.smoke.spec.ts^[[2m > ^[[22mTask timeline (DEV-518)^[[2m > ^[[22mlists changes, comments and a saved agent run, whose thread opens on demand\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1061328Z ^[[31m^[[1mTimeoutError^[[22m: locator.textContent: Timeout 30000ms exceeded.\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1061869Z Call log:\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1062360Z   - waiting for locator('.timeline__item--job .task-panel__history-actor')\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1062896Z ^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1063486Z ^[[36m ^[[2m❯^[[22m tests/ui.task-timeline.smoke.spec.ts:^[[2m83:98^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1067750Z     ^[[90m 81|^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1068353Z     ^[[90m 82|^[[39m                     ^[[90m// The profile is the run's author.^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1069125Z     ^[[90m 83|^[[39m                     expect(await page.locator('.timeline__item--job .t…\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1070171Z     ^[[90m   |^[[39m                                                                                                  ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1070827Z     ^[[90m 84|^[[39m                         ^[[32m'@fix'^[[39m^[[33m,^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1071335Z     ^[[90m 85|^[[39m                     )^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1071889Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1072538Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1073309Z ^[[90m ^[[2m❯^[[22m tests/ui.task-timeline.smoke.spec.ts:^[[2m69:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1073688Z \nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1074024Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1074331Z \nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1075773Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.agent-jobs.smoke.spec.ts^[[2m > ^[[22mUI Agent Jobs page smoke tests^[[2m > ^[[22mshows why work waits: a memory hold and provider holds, and marks the affected queue entries\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1077222Z ^[[31m^[[1mError^[[22m: expect.poll() must be called inside a test^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1078009Z ^[[36m ^[[2m❯^[[22m tests/ui.agent-jobs.smoke.spec.ts:^[[2m779:34^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1078860Z     ^[[90m777|^[[39m                     await page.getByRole('button', { name: 'Refresh jo…\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1079857Z     ^[[90m778|^[[39m                     const lines = holds.getByTestId('agent-provider-ho…\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1080691Z     ^[[90m779|^[[39m                     await expect.poll(() => lines.count(), { timeout: …\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1081364Z     ^[[90m   |^[[39m                                  ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1082026Z     ^[[90m780|^[[39m                     const texts = (await lines.allTextContents()).map(…\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1083046Z     ^[[90m781|^[[39m                     expect(texts.find((text) => text.includes('researc…\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1083713Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1084264Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1084884Z ^[[90m ^[[2m❯^[[22m tests/ui.agent-jobs.smoke.spec.ts:^[[2m710:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1085239Z \nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1085551Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1085831Z \nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1085861Z \nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1090214Z ^[[2m Test Files ^[[22m ^[[1m^[[31m3 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m128 passed^[[39m^[[22m^[[90m (131)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1093478Z ^[[2m      Tests ^[[22m ^[[1m^[[31m3 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m447 passed^[[39m^[[22m^[[90m (450)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1094208Z ^[[2m   Start at ^[[22m 03:49:08\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1098248Z ^[[2m   Duration ^[[22m 259.88s^[[2m (tests 89%, import 10%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1109213Z \nSmoke Tests\tRun smoke suite\t2026-12-22T03:53:28.1781960Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebased `agent/DEV-1215` onto `main` (`4e281253d28a`): `333ead9f87ff`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50964504461'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50964504461'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50964504461'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A099dcd06772544574f88096a41466c292efc87d910e3296de5cbb8e2339691e2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afddcac379da341e9addcc95a21f90f339fb61000e4745719e0fd05883cb0365e
+- attachment: agents-after-dark-1440.432c0dab539487e6312a50482ce9ab44.png
+- attachment: agents-after-dark-1920.06d0830e3892f9ef9938353cf947e7fa.png
+- attachment: agents-after-dark-390.8a18228e43e7e6761cc6f652d7098a43.png
+- attachment: agents-after-light-1440.3518292309fe22c3cc574137646098e5.png
+- attachment: agents-after-light-1920.84356056b33a2c1cd7508c150cc9fe67.png
+- attachment: agents-after-light-390.4cf46d66fa32580506df6142a3afe2e7.png
+- attachment: agents-before-dark-1440.9ae3fcc4da370b8761e0533fbb8eab5b.png
+- attachment: agents-before-dark-1920.093ae2aebc80069ccc72bfb8434cd55b.png
+- attachment: agents-before-dark-390.70d94987267ffa3f3d242b64336eb398.png
+- attachment: agents-before-light-1440.8a6e1af9457f1fd382a89533bd4166c7.png
+- attachment: agents-before-light-1920.9e2bf2b2c0d3c0039bfe880c580bb7c8.png
+- attachment: agents-before-light-390.6a8a7145ea0990f8848eff363ee5651f.png
+- attachment: agents-off-agents-new-dark-1440.df62e23ed3eb53009df58cee00a7cc0d.png
+- attachment: agents-off-agents-new-dark-1920.927c989b04cf1b1312eb2c7abee256bc.png
+- attachment: agents-off-agents-new-dark-390.9ba3c53fba7dd26788c26477fb0affd5.png
+- attachment: agents-off-agents-new-light-1440.eead0d1700c4b18f135dd5bf5616e770.png
+- attachment: agents-off-agents-new-light-1920.4c8ca463252056a46660c16e1922616a.png
+- attachment: agents-off-agents-new-light-390.d82967a54ff9f1d9dbf2705b44e576be.png
+- attachment: agents-off-automations-new-dark-1440.03debefa58c66347696d3170bf137b84.png
+- attachment: agents-off-automations-new-dark-1920.fd0deba10fa659db449b1c53e5d247bf.png
+- attachment: agents-off-automations-new-dark-390.d20e4c7a7b9dbbb065d58cda136e0c86.png
+- attachment: agents-off-automations-new-light-1440.cd2e44f058627a63203f00bb61ab4dcf.png
+- attachment: agents-off-automations-new-light-1920.9ec1024e09a56fd5a9c5c881c229ac39.png
+- attachment: agents-off-automations-new-light-390.c37873c7cf0786e0b61c8ee045978c6d.png
+- attachment: agents-off-board-new-dark-1440.a301c32355222acbf342bed293017177.png
+- attachment: agents-off-board-new-dark-1920.7331953825928981dcb186fd6cac1b38.png
+- attachment: agents-off-board-new-dark-390.615231a504bc4d85a642aa386fdb4721.png
+- attachment: agents-off-board-new-light-1440.43d088c03dd9454834c8e550cdf1e981.png
+- attachment: agents-off-board-new-light-1920.5ea3d65d6300826d5884c6fac9578bde.png
+- attachment: agents-off-board-new-light-390.dec40e74ee804cb2ee70a716bd877b42.png
+- attachment: agents-off-calendar-new-dark-1440.03f1bce299b5797e8da12a0a9fa271cc.png
+- attachment: agents-off-calendar-new-dark-1920.fa237ea18738e7028c5344cc42182c5a.png
+- attachment: agents-off-calendar-new-dark-390.8d853ddcbc2cebf848ec5fd6128c8037.png
+- attachment: agents-off-calendar-new-light-1440.9d954cdb376f325b977e616636d75102.png
+- attachment: agents-off-calendar-new-light-1920.12b2fde9edca457858c0e29113f8d651.png
+- attachment: agents-off-calendar-new-light-390.79ef54b5229f0017bc9cfc6a6458b448.png
+- attachment: agents-off-config-new-dark-1440.c231b92cbd5371e7358ca1d6708e4a04.png
+- attachment: agents-off-config-new-dark-1920.10fc96e24cf37093d27bc3d4b25b2da3.png
+- attachment: agents-off-config-new-dark-390.fe122de446aeee3fe65abee9f1994842.png
+- attachment: agents-off-config-new-light-1440.a382833e56e03e8ef3d2098eb63705d4.png
+- attachment: agents-off-config-new-light-1920.dfb21f863b900d627839e4fb75a62ebb.png
+- attachment: agents-off-config-new-light-390.aa6bfd6a0ef4ff6ede0f1bfa8d72e2ae.png
+- attachment: agents-off-dependencies-new-dark-1440.bb4d5e18001ee3de2532891719adfd09.png
+- attachment: agents-off-dependencies-new-dark-1920.e5931de1a4e458d123a80b587cce75e2.png
+- attachment: agents-off-dependencies-new-dark-390.4e0c0908a27c478604d96ab4845d4e79.png
+- attachment: agents-off-dependencies-new-light-1440.7b453fdac68e313c74c8f351e36c0cd9.png
+- attachment: agents-off-dependencies-new-light-1920.f4b9417245e296f2ec4ef5b27f333911.png
+- attachment: agents-off-dependencies-new-light-390.8059d952e63ad03364235680f7f8a8ae.png
+- attachment: agents-off-insights-new-dark-1440.dc6c27cb2567ff9fe531de9bc8fff429.png
+- attachment: agents-off-insights-new-dark-1920.c8502ac21838763a0824484a848153b0.png
+- attachment: agents-off-insights-new-dark-390.2fc901803f6f74d82bc8ad3da7946462.png
+- attachment: agents-off-insights-new-light-1440.4bf3bde5da475975b5f136d0434a154e.png
+- attachment: agents-off-insights-new-light-1920.3eb477d94e6bf3bd53cee76a7680411e.png
+- attachment: agents-off-insights-new-light-390.0b92c66baeec0ef381524e7dbeda07e2.png
+- attachment: agents-off-preferences-new-dark-1440.24eb9da09ea89f11e236647fb827a33e.png
+- attachment: agents-off-preferences-new-dark-1920.b0355106ff570beadb97593bc63f2960.png
+- attachment: agents-off-preferences-new-dark-390.9e4b97feb74f0b7a662c3169a106b852.png
+- attachment: agents-off-preferences-new-light-1440.c332cbfd892db872b5f8d1e67974b432.png
+- attachment: agents-off-preferences-new-light-1920.4867bfe72e9ee72b06a043a2744d938f.png
+- attachment: agents-off-preferences-new-light-390.2410b7010a88e27d11b625a117e30b4a.png
+- attachment: agents-off-releases-new-dark-1440.baa027682605e1f98bed2b34e9833918.png
+- attachment: agents-off-releases-new-dark-1920.10d72705f371cdb107e1e382b484bc1a.png
+- attachment: agents-off-releases-new-dark-390.f88f9af54190458c640366f1951f0022.png
+- attachment: agents-off-releases-new-light-1440.d272791454e0840d3a19ba88d180f7b8.png
+- attachment: agents-off-releases-new-light-1920.067fb91b5cece5da0d8e6fa6bc021a70.png
+- attachment: agents-off-releases-new-light-390.bbc9d7177cb41a4a354119b3a7a1880d.png
+- attachment: agents-off-sprints-new-dark-1440.e847f4595e3f23587c2a4c68c04613f2.png
+- attachment: agents-off-sprints-new-dark-1920.908625aeee429a490c8ddcf629b68edf.png
+- attachment: agents-off-sprints-new-dark-390.a875fc83c1c9ed8a4aad2735d69c34f4.png
+- attachment: agents-off-sprints-new-light-1440.b2d0a51519d66c8e53444e48d20870af.png
+- attachment: agents-off-sprints-new-light-1920.91914678eb333451730ea67f9d2a3c81.png
+- attachment: agents-off-sprints-new-light-390.1816b9c887c0b77a1ea790a48055c01b.png
+- attachment: agents-off-tasks-new-dark-1440.3cf3200f62bd40627e4e4d146f52a89e.png
+- attachment: agents-off-tasks-new-dark-1920.1a8295981622c723c5b0daac4285fd0a.png
+- attachment: agents-off-tasks-new-dark-390.8f1ba5d7791431dd98e82cfc8a92e390.png
+- attachment: agents-off-tasks-new-light-1440.01f65aa89aad6068128879ceb0f6e480.png
+- attachment: agents-off-tasks-new-light-1920.2cffe3e045cd071914cf880a02102679.png
+- attachment: agents-off-tasks-new-light-390.0cd58435f6bc0a654f175f912640da66.png
+- attachment: agents-off-timeline-new-dark-1440.3a0230ed74e90c91cd0794aacf6ff598.png
+- attachment: agents-off-timeline-new-dark-1920.3ef9f262b9fecc6dcc4b9a3073828db1.png
+- attachment: agents-off-timeline-new-dark-390.fd2c94ed5653f7f30bbc21eaeacbcd09.png
+- attachment: agents-off-timeline-new-light-1440.0f3e43f99807ce657da27514adc10f30.png
+- attachment: agents-off-timeline-new-light-1920.e1cb3916e63bbb28664b536d3deaca5f.png
+- attachment: agents-off-timeline-new-light-390.c3e8d5c3bf1ea2025d67eec52afc0fc2.png
+- attachment: automations-after-dark-1440.19b65281e1f051e3c29b77316e7125c5.png
+- attachment: automations-after-dark-1920.939b53d17f60ead011070324d5fd1acc.png
+- attachment: automations-after-dark-390.0913c2ad0743d103006184534fd2565e.png
+- attachment: automations-after-light-1440.052286c91f09aebdfa2e89f932e603a5.png
+- attachment: automations-after-light-1920.46721d00d6c37bdd79bc0c98bc6fd4c1.png
+- attachment: automations-after-light-390.8ea9a4dcef1d0e4488f10982e4ae7b93.png
+- attachment: automations-before-dark-1440.19b65281e1f051e3c29b77316e7125c5.png
+- attachment: automations-before-dark-1920.939b53d17f60ead011070324d5fd1acc.png
+- attachment: automations-before-dark-390.0913c2ad0743d103006184534fd2565e.png
+- attachment: automations-before-light-1440.052286c91f09aebdfa2e89f932e603a5.png
+- attachment: automations-before-light-1920.46721d00d6c37bdd79bc0c98bc6fd4c1.png
+- attachment: automations-before-light-390.8ea9a4dcef1d0e4488f10982e4ae7b93.png
+- attachment: board-after-dark-1440.27e7868f08e2f6236f576986633b9ca9.png
+- attachment: board-after-dark-1920.145c1b7e4d6ef1c20f797616e0feccc1.png
+- attachment: board-after-dark-390.615231a504bc4d85a642aa386fdb4721.png
+- attachment: board-after-light-1440.6b54893ae1e4fae85d375fc9181d662e.png
+- attachment: board-after-light-1920.98e088dbf661aa771866ab0132fa65e2.png
+- attachment: board-after-light-390.dec40e74ee804cb2ee70a716bd877b42.png
+- attachment: board-before-dark-1440.27e7868f08e2f6236f576986633b9ca9.png
+- attachment: board-before-dark-1920.145c1b7e4d6ef1c20f797616e0feccc1.png
+- attachment: board-before-dark-390.615231a504bc4d85a642aa386fdb4721.png
+- attachment: board-before-light-1440.6b54893ae1e4fae85d375fc9181d662e.png
+- attachment: board-before-light-1920.98e088dbf661aa771866ab0132fa65e2.png
+- attachment: board-before-light-390.dec40e74ee804cb2ee70a716bd877b42.png
+- attachment: calendar-after-dark-1440.bce8391247c6c40848323b5ecebf2d6a.png
+- attachment: calendar-after-dark-1920.b67901b3455b46c0c27335048671e55d.png
+- attachment: calendar-after-dark-390.8d853ddcbc2cebf848ec5fd6128c8037.png
+- attachment: calendar-after-light-1440.07cce9a3db985c24bf41a381e2f4470b.png
+- attachment: calendar-after-light-1920.98e046060f0a03c9b1db55b6fd3d6e76.png
+- attachment: calendar-after-light-390.79ef54b5229f0017bc9cfc6a6458b448.png
+- attachment: calendar-before-dark-1440.bce8391247c6c40848323b5ecebf2d6a.png
+- attachment: calendar-before-dark-1920.b67901b3455b46c0c27335048671e55d.png
+- attachment: calendar-before-dark-390.8d853ddcbc2cebf848ec5fd6128c8037.png
+- attachment: calendar-before-light-1440.07cce9a3db985c24bf41a381e2f4470b.png
+- attachment: calendar-before-light-1920.98e046060f0a03c9b1db55b6fd3d6e76.png
+- attachment: calendar-before-light-390.79ef54b5229f0017bc9cfc6a6458b448.png
+- attachment: config-after-dark-1440.b0ca71da08948c3ea45c5e58706c7aa6.png
+- attachment: config-after-dark-1920.73515f943e09051838ada045386482f6.png
+- attachment: config-after-dark-390.49d42c25bf0e856c252ae1a42c62f938.png
+- attachment: config-after-light-1440.e94f03fbf6f1b470aeb0ce0712f3153c.png
+- attachment: config-after-light-1920.a8d202bc0f19b66cae19912f8d11d7e3.png
+- attachment: config-after-light-390.b019a45d579b6718aa445e3703b6f6c3.png
+- attachment: config-agents-after-dark-1440.1bda0c0d6534f3551e4014043a08762f.png
+- attachment: config-agents-after-dark-1920.01cdd9e14eae4430c007336da9dc36fb.png
+- attachment: config-agents-after-dark-390.3cbc6b923b142e412c685ea0b5b9e847.png
+- attachment: config-agents-after-light-1440.5172fe546876bf8740dc1b9e7afe79c7.png
+- attachment: config-agents-after-light-1920.3ae01d365ae487aa6564bd698b4323da.png
+- attachment: config-agents-after-light-390.6d420dc35cc9a3d3b98be74e2d370ee8.png
+- attachment: config-agents-before-dark-1440.1bda0c0d6534f3551e4014043a08762f.png
+- attachment: config-agents-before-dark-1920.01cdd9e14eae4430c007336da9dc36fb.png
+- attachment: config-agents-before-dark-390.3cbc6b923b142e412c685ea0b5b9e847.png
+- attachment: config-agents-before-light-1440.5172fe546876bf8740dc1b9e7afe79c7.png
+- attachment: config-agents-before-light-1920.3ae01d365ae487aa6564bd698b4323da.png
+- attachment: config-agents-before-light-390.6d420dc35cc9a3d3b98be74e2d370ee8.png
+- attachment: config-before-dark-1440.f8b12c31ed6396514dcf2320a1a2f22a.png
+- attachment: config-before-dark-1920.73515f943e09051838ada045386482f6.png
+- attachment: config-before-dark-390.49d42c25bf0e856c252ae1a42c62f938.png
+- attachment: config-before-light-1440.e94f03fbf6f1b470aeb0ce0712f3153c.png
+- attachment: config-before-light-1920.a8d202bc0f19b66cae19912f8d11d7e3.png
+- attachment: config-before-light-390.b019a45d579b6718aa445e3703b6f6c3.png
+- attachment: dependencies-after-dark-1440.2a14bb42946287eed785977bea9d49d0.png
+- attachment: dependencies-after-dark-1920.75dae8bcc5da02d7b5c61ffd7b150040.png
+- attachment: dependencies-after-dark-390.4e0c0908a27c478604d96ab4845d4e79.png
+- attachment: dependencies-after-light-1440.94867e365105d2d39799749744024a93.png
+- attachment: dependencies-after-light-1920.12819e06094a1bd9c8e3b8c0e1ceedfc.png
+- attachment: dependencies-after-light-390.8059d952e63ad03364235680f7f8a8ae.png
+- attachment: dependencies-before-dark-1440.2a14bb42946287eed785977bea9d49d0.png
+- attachment: dependencies-before-dark-1920.75dae8bcc5da02d7b5c61ffd7b150040.png
+- attachment: dependencies-before-dark-390.4e0c0908a27c478604d96ab4845d4e79.png
+- attachment: dependencies-before-light-1440.94867e365105d2d39799749744024a93.png
+- attachment: dependencies-before-light-1920.12819e06094a1bd9c8e3b8c0e1ceedfc.png
+- attachment: dependencies-before-light-390.8059d952e63ad03364235680f7f8a8ae.png
+- attachment: insights-after-dark-1440.ea5abe16c102560419efb5d6d113fdc5.png
+- attachment: insights-after-dark-1920.0b02aae06f411c41078fddb2d0b2370d.png
+- attachment: insights-after-dark-390.b7b48e5feccfaf90e6c93c5ec9c1b13c.png
+- attachment: insights-after-light-1440.4854f55d918ab5bde470e48cf9f9beda.png
+- attachment: insights-after-light-1920.7169e754efa3f6c8ccb51f4febf09bcb.png
+- attachment: insights-after-light-390.786d38788718f2e894d62a79d9173ddf.png
+- attachment: insights-before-dark-1440.ea5abe16c102560419efb5d6d113fdc5.png
+- attachment: insights-before-dark-1920.0b02aae06f411c41078fddb2d0b2370d.png
+- attachment: insights-before-dark-390.b7b48e5feccfaf90e6c93c5ec9c1b13c.png
+- attachment: insights-before-light-1440.4854f55d918ab5bde470e48cf9f9beda.png
+- attachment: insights-before-light-1920.7169e754efa3f6c8ccb51f4febf09bcb.png
+- attachment: insights-before-light-390.786d38788718f2e894d62a79d9173ddf.png
+- attachment: preferences-after-dark-1440.4cf33150c09d29b6efc4bf3947ec6f34.png
+- attachment: preferences-after-dark-1920.c266f425c56755bb35ec3f453eed2307.png
+- attachment: preferences-after-dark-390.8cbac4e551eac08238810bf258b5ef1f.png
+- attachment: preferences-after-light-1440.b3c70bfca3287c47df437cef72bd872b.png
+- attachment: preferences-after-light-1920.f442ec4ce1ad6689ccf29122f8968f74.png
+- attachment: preferences-after-light-390.0f700201583f643947af0f17cef15edf.png
+- attachment: preferences-before-dark-1440.4cf33150c09d29b6efc4bf3947ec6f34.png
+- attachment: preferences-before-dark-1920.c266f425c56755bb35ec3f453eed2307.png
+- attachment: preferences-before-dark-390.8cbac4e551eac08238810bf258b5ef1f.png
+- attachment: preferences-before-light-1440.b3c70bfca3287c47df437cef72bd872b.png
+- attachment: preferences-before-light-1920.f442ec4ce1ad6689ccf29122f8968f74.png
+- attachment: preferences-before-light-390.0f700201583f643947af0f17cef15edf.png
+- attachment: releases-after-dark-1440.422ee7329c1e735de19380baf537bdf9.png
+- attachment: releases-after-dark-1920.64d252737c02078abc1a655031d543bc.png
+- attachment: releases-after-dark-390.e45762ecad5fbc3c8173f1632e9ecb3e.png
+- attachment: releases-after-light-1440.9bad799f4a0651098f0f9944b72756a0.png
+- attachment: releases-after-light-1920.791fb88310a77e369a80c4c1b6ef1fc3.png
+- attachment: releases-after-light-390.54c6e80df5329266615278adf43d74ba.png
+- attachment: releases-before-dark-1440.422ee7329c1e735de19380baf537bdf9.png
+- attachment: releases-before-dark-1920.64d252737c02078abc1a655031d543bc.png
+- attachment: releases-before-dark-390.e45762ecad5fbc3c8173f1632e9ecb3e.png
+- attachment: releases-before-light-1440.9bad799f4a0651098f0f9944b72756a0.png
+- attachment: releases-before-light-1920.791fb88310a77e369a80c4c1b6ef1fc3.png
+- attachment: releases-before-light-390.54c6e80df5329266615278adf43d74ba.png
+- attachment: sprints-after-dark-1440.406dad56081c85f4d51a3c57914a237c.png
+- attachment: sprints-after-dark-1920.dbb9f4245c4790197b9f88caf696a82e.png
+- attachment: sprints-after-dark-390.6f2d63270ddce049dd62390b5b406b6e.png
+- attachment: sprints-after-light-1440.5f1063ddc8dc0c3251e3660074762ab4.png
+- attachment: sprints-after-light-1920.0535f75a4e58f345f2293fa64c37c15a.png
+- attachment: sprints-after-light-390.c5b3acf44a3e481a17c9e698f888bb1c.png
+- attachment: sprints-before-dark-1440.406dad56081c85f4d51a3c57914a237c.png
+- attachment: sprints-before-dark-1920.dbb9f4245c4790197b9f88caf696a82e.png
+- attachment: sprints-before-dark-390.6f2d63270ddce049dd62390b5b406b6e.png
+- attachment: sprints-before-light-1440.5f1063ddc8dc0c3251e3660074762ab4.png
+- attachment: sprints-before-light-1920.0535f75a4e58f345f2293fa64c37c15a.png
+- attachment: sprints-before-light-390.c5b3acf44a3e481a17c9e698f888bb1c.png
+- attachment: tasks-after-dark-1440.16d5d8944fc1eeb50415ee06ff01d684.png
+- attachment: tasks-after-dark-1920.a22d8cba89e175620826e8c96d2392c7.png
+- attachment: tasks-after-dark-390.92f155dcd8b0d196201b766820fabc23.png
+- attachment: tasks-after-light-1440.91efde7029063e9234031f4f73907d43.png
+- attachment: tasks-after-light-1920.ad47f8e660c292e3347e81e4fed71de6.png
+- attachment: tasks-after-light-390.66586d3e17921af63f547dc95f492fbb.png
+- attachment: tasks-before-dark-1440.16d5d8944fc1eeb50415ee06ff01d684.png
+- attachment: tasks-before-dark-1920.a22d8cba89e175620826e8c96d2392c7.png
+- attachment: tasks-before-dark-390.92f155dcd8b0d196201b766820fabc23.png
+- attachment: tasks-before-light-1440.91efde7029063e9234031f4f73907d43.png
+- attachment: tasks-before-light-1920.ad47f8e660c292e3347e81e4fed71de6.png
+- attachment: tasks-before-light-390.66586d3e17921af63f547dc95f492fbb.png
+- attachment: timeline-after-dark-1440.2cb82678481888c8ebdfdcd1e1be9724.png
+- attachment: timeline-after-dark-1920.e43945eeb528790b77233d3ae0fc512d.png
+- attachment: timeline-after-dark-390.2ccfd9ed722fdd313754d8f8127a4c3d.png
+- attachment: timeline-after-light-1440.b13baf751ed0b99f1b5ea3ec296a66a5.png
+- attachment: timeline-after-light-1920.226f2c1550c3fd8370ce89ea92d5db5a.png
+- attachment: timeline-after-light-390.31b272a64c7df50a481b1d5043f8db9c.png
+- attachment: timeline-before-dark-1440.2cb82678481888c8ebdfdcd1e1be9724.png
+- attachment: timeline-before-dark-1920.e43945eeb528790b77233d3ae0fc512d.png
+- attachment: timeline-before-dark-390.2ccfd9ed722fdd313754d8f8127a4c3d.png
+- attachment: timeline-before-light-1440.b13baf751ed0b99f1b5ea3ec296a66a5.png
+- attachment: timeline-before-light-1920.226f2c1550c3fd8370ce89ea92d5db5a.png
+- attachment: timeline-before-light-390.31b272a64c7df50a481b1d5043f8db9c.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15e90de7c6021b0337df8b274648c88d195e61708a304bd6b17512e56a356fcf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74c4f6e8ce227673e81a918c690656a87b3bb0a13f6e9e310a2489a4c410d195
 description: |-
   Step 12 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 11 (DEV-1214). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -104,7 +476,7 @@ tags:
 - ui
 - agent
 - spare
-- waits
+- job-paused
 history:
 - at: 2026-12-08T16:29:19.851174+00:00
   actor: claude
@@ -227,3 +599,1226 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afddcac379da341e9addcc95a21f90f339fb61000e4745719e0fd05883cb0365e
+- at: 2026-12-22T02:07:36.575628+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.432c0dab539487e6312a50482ce9ab44.png
+- at: 2026-12-22T02:07:36.692033+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.06d0830e3892f9ef9938353cf947e7fa.png
+- at: 2026-12-22T02:07:36.805207+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.8a18228e43e7e6761cc6f652d7098a43.png
+- at: 2026-12-22T02:07:36.910354+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.3518292309fe22c3cc574137646098e5.png
+- at: 2026-12-22T02:07:37.015167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.84356056b33a2c1cd7508c150cc9fe67.png
+- at: 2026-12-22T02:07:37.119108+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.4cf46d66fa32580506df6142a3afe2e7.png
+- at: 2026-12-22T02:07:37.224178+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.9ae3fcc4da370b8761e0533fbb8eab5b.png
+- at: 2026-12-22T02:07:37.335257+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.093ae2aebc80069ccc72bfb8434cd55b.png
+- at: 2026-12-22T02:07:37.440261+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.70d94987267ffa3f3d242b64336eb398.png
+- at: 2026-12-22T02:07:37.544950+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.8a6e1af9457f1fd382a89533bd4166c7.png
+- at: 2026-12-22T02:07:37.651550+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.9e2bf2b2c0d3c0039bfe880c580bb7c8.png
+- at: 2026-12-22T02:07:37.758512+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.6a8a7145ea0990f8848eff363ee5651f.png
+- at: 2026-12-22T02:07:37.887513+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-agents-new-dark-1440.df62e23ed3eb53009df58cee00a7cc0d.png
+- at: 2026-12-22T02:07:38.013203+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-agents-new-dark-1920.927c989b04cf1b1312eb2c7abee256bc.png
+- at: 2026-12-22T02:07:38.139666+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-agents-new-dark-390.9ba3c53fba7dd26788c26477fb0affd5.png
+- at: 2026-12-22T02:07:38.254091+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-agents-new-light-1440.eead0d1700c4b18f135dd5bf5616e770.png
+- at: 2026-12-22T02:07:38.360686+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-agents-new-light-1920.4c8ca463252056a46660c16e1922616a.png
+- at: 2026-12-22T02:07:38.474050+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-agents-new-light-390.d82967a54ff9f1d9dbf2705b44e576be.png
+- at: 2026-12-22T02:07:38.580131+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-automations-new-dark-1440.03debefa58c66347696d3170bf137b84.png
+- at: 2026-12-22T02:07:38.685613+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-automations-new-dark-1920.fd0deba10fa659db449b1c53e5d247bf.png
+- at: 2026-12-22T02:07:38.789937+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-automations-new-dark-390.d20e4c7a7b9dbbb065d58cda136e0c86.png
+- at: 2026-12-22T02:07:38.898468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-automations-new-light-1440.cd2e44f058627a63203f00bb61ab4dcf.png
+- at: 2026-12-22T02:07:39.013054+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-automations-new-light-1920.9ec1024e09a56fd5a9c5c881c229ac39.png
+- at: 2026-12-22T02:07:39.119812+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-automations-new-light-390.c37873c7cf0786e0b61c8ee045978c6d.png
+- at: 2026-12-22T02:07:39.224928+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-board-new-dark-1440.a301c32355222acbf342bed293017177.png
+- at: 2026-12-22T02:07:39.332948+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-board-new-dark-1920.7331953825928981dcb186fd6cac1b38.png
+- at: 2026-12-22T02:07:39.441423+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-board-new-dark-390.615231a504bc4d85a642aa386fdb4721.png
+- at: 2026-12-22T02:07:39.553846+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-board-new-light-1440.43d088c03dd9454834c8e550cdf1e981.png
+- at: 2026-12-22T02:07:39.661967+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-board-new-light-1920.5ea3d65d6300826d5884c6fac9578bde.png
+- at: 2026-12-22T02:07:39.784195+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-board-new-light-390.dec40e74ee804cb2ee70a716bd877b42.png
+- at: 2026-12-22T02:07:39.917611+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-calendar-new-dark-1440.03f1bce299b5797e8da12a0a9fa271cc.png
+- at: 2026-12-22T02:07:40.042085+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-calendar-new-dark-1920.fa237ea18738e7028c5344cc42182c5a.png
+- at: 2026-12-22T02:07:40.156996+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-calendar-new-dark-390.8d853ddcbc2cebf848ec5fd6128c8037.png
+- at: 2026-12-22T02:07:40.271240+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-calendar-new-light-1440.9d954cdb376f325b977e616636d75102.png
+- at: 2026-12-22T02:07:40.386272+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-calendar-new-light-1920.12b2fde9edca457858c0e29113f8d651.png
+- at: 2026-12-22T02:07:40.501364+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-calendar-new-light-390.79ef54b5229f0017bc9cfc6a6458b448.png
+- at: 2026-12-22T02:07:40.614082+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-config-new-dark-1440.c231b92cbd5371e7358ca1d6708e4a04.png
+- at: 2026-12-22T02:07:40.722192+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-config-new-dark-1920.10fc96e24cf37093d27bc3d4b25b2da3.png
+- at: 2026-12-22T02:07:40.829391+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-config-new-dark-390.fe122de446aeee3fe65abee9f1994842.png
+- at: 2026-12-22T02:07:40.942180+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-config-new-light-1440.a382833e56e03e8ef3d2098eb63705d4.png
+- at: 2026-12-22T02:07:41.048071+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-config-new-light-1920.dfb21f863b900d627839e4fb75a62ebb.png
+- at: 2026-12-22T02:07:41.155069+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-config-new-light-390.aa6bfd6a0ef4ff6ede0f1bfa8d72e2ae.png
+- at: 2026-12-22T02:07:41.262074+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-dependencies-new-dark-1440.bb4d5e18001ee3de2532891719adfd09.png
+- at: 2026-12-22T02:07:41.369088+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-dependencies-new-dark-1920.e5931de1a4e458d123a80b587cce75e2.png
+- at: 2026-12-22T02:07:41.481989+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-dependencies-new-dark-390.4e0c0908a27c478604d96ab4845d4e79.png
+- at: 2026-12-22T02:07:41.588703+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-dependencies-new-light-1440.7b453fdac68e313c74c8f351e36c0cd9.png
+- at: 2026-12-22T02:07:41.695984+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-dependencies-new-light-1920.f4b9417245e296f2ec4ef5b27f333911.png
+- at: 2026-12-22T02:07:41.802170+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-dependencies-new-light-390.8059d952e63ad03364235680f7f8a8ae.png
+- at: 2026-12-22T02:07:41.916490+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-insights-new-dark-1440.dc6c27cb2567ff9fe531de9bc8fff429.png
+- at: 2026-12-22T02:07:42.055550+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-insights-new-dark-1920.c8502ac21838763a0824484a848153b0.png
+- at: 2026-12-22T02:07:42.179299+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-insights-new-dark-390.2fc901803f6f74d82bc8ad3da7946462.png
+- at: 2026-12-22T02:07:42.292949+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-insights-new-light-1440.4bf3bde5da475975b5f136d0434a154e.png
+- at: 2026-12-22T02:07:42.400661+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-insights-new-light-1920.3eb477d94e6bf3bd53cee76a7680411e.png
+- at: 2026-12-22T02:07:42.509605+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-insights-new-light-390.0b92c66baeec0ef381524e7dbeda07e2.png
+- at: 2026-12-22T02:07:42.620721+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-preferences-new-dark-1440.24eb9da09ea89f11e236647fb827a33e.png
+- at: 2026-12-22T02:07:42.733578+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-preferences-new-dark-1920.b0355106ff570beadb97593bc63f2960.png
+- at: 2026-12-22T02:07:42.840225+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-preferences-new-dark-390.9e4b97feb74f0b7a662c3169a106b852.png
+- at: 2026-12-22T02:07:42.946546+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-preferences-new-light-1440.c332cbfd892db872b5f8d1e67974b432.png
+- at: 2026-12-22T02:07:43.063824+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-preferences-new-light-1920.4867bfe72e9ee72b06a043a2744d938f.png
+- at: 2026-12-22T02:07:43.171471+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-preferences-new-light-390.2410b7010a88e27d11b625a117e30b4a.png
+- at: 2026-12-22T02:07:43.285290+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-releases-new-dark-1440.baa027682605e1f98bed2b34e9833918.png
+- at: 2026-12-22T02:07:43.397435+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-releases-new-dark-1920.10d72705f371cdb107e1e382b484bc1a.png
+- at: 2026-12-22T02:07:43.505248+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-releases-new-dark-390.f88f9af54190458c640366f1951f0022.png
+- at: 2026-12-22T02:07:43.612581+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-releases-new-light-1440.d272791454e0840d3a19ba88d180f7b8.png
+- at: 2026-12-22T02:07:43.721410+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-releases-new-light-1920.067fb91b5cece5da0d8e6fa6bc021a70.png
+- at: 2026-12-22T02:07:43.835234+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-releases-new-light-390.bbc9d7177cb41a4a354119b3a7a1880d.png
+- at: 2026-12-22T02:07:43.972152+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-sprints-new-dark-1440.e847f4595e3f23587c2a4c68c04613f2.png
+- at: 2026-12-22T02:07:44.096771+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-sprints-new-dark-1920.908625aeee429a490c8ddcf629b68edf.png
+- at: 2026-12-22T02:07:44.209820+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-sprints-new-dark-390.a875fc83c1c9ed8a4aad2735d69c34f4.png
+- at: 2026-12-22T02:07:44.317633+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-sprints-new-light-1440.b2d0a51519d66c8e53444e48d20870af.png
+- at: 2026-12-22T02:07:44.426434+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-sprints-new-light-1920.91914678eb333451730ea67f9d2a3c81.png
+- at: 2026-12-22T02:07:44.540881+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-sprints-new-light-390.1816b9c887c0b77a1ea790a48055c01b.png
+- at: 2026-12-22T02:07:44.647335+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-tasks-new-dark-1440.3cf3200f62bd40627e4e4d146f52a89e.png
+- at: 2026-12-22T02:07:44.755346+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-tasks-new-dark-1920.1a8295981622c723c5b0daac4285fd0a.png
+- at: 2026-12-22T02:07:44.868522+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-tasks-new-dark-390.8f1ba5d7791431dd98e82cfc8a92e390.png
+- at: 2026-12-22T02:07:44.975346+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-tasks-new-light-1440.01f65aa89aad6068128879ceb0f6e480.png
+- at: 2026-12-22T02:07:45.082524+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-tasks-new-light-1920.2cffe3e045cd071914cf880a02102679.png
+- at: 2026-12-22T02:07:45.189595+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-tasks-new-light-390.0cd58435f6bc0a654f175f912640da66.png
+- at: 2026-12-22T02:07:45.296317+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-timeline-new-dark-1440.3a0230ed74e90c91cd0794aacf6ff598.png
+- at: 2026-12-22T02:07:45.404486+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-timeline-new-dark-1920.3ef9f262b9fecc6dcc4b9a3073828db1.png
+- at: 2026-12-22T02:07:45.520366+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-timeline-new-dark-390.fd2c94ed5653f7f30bbc21eaeacbcd09.png
+- at: 2026-12-22T02:07:45.635441+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-timeline-new-light-1440.0f3e43f99807ce657da27514adc10f30.png
+- at: 2026-12-22T02:07:45.742765+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-timeline-new-light-1920.e1cb3916e63bbb28664b536d3deaca5f.png
+- at: 2026-12-22T02:07:45.866767+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-off-timeline-new-light-390.c3e8d5c3bf1ea2025d67eec52afc0fc2.png
+- at: 2026-12-22T02:07:46.002878+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-dark-1440.19b65281e1f051e3c29b77316e7125c5.png
+- at: 2026-12-22T02:07:46.130009+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-dark-1920.939b53d17f60ead011070324d5fd1acc.png
+- at: 2026-12-22T02:07:46.243783+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-dark-390.0913c2ad0743d103006184534fd2565e.png
+- at: 2026-12-22T02:07:46.351598+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-light-1440.052286c91f09aebdfa2e89f932e603a5.png
+- at: 2026-12-22T02:07:46.459587+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-light-1920.46721d00d6c37bdd79bc0c98bc6fd4c1.png
+- at: 2026-12-22T02:07:46.567449+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-light-390.8ea9a4dcef1d0e4488f10982e4ae7b93.png
+- at: 2026-12-22T02:07:46.669814+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-dark-1440.19b65281e1f051e3c29b77316e7125c5.png
+- at: 2026-12-22T02:07:46.780878+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-dark-1920.939b53d17f60ead011070324d5fd1acc.png
+- at: 2026-12-22T02:07:46.890707+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-dark-390.0913c2ad0743d103006184534fd2565e.png
+- at: 2026-12-22T02:07:47.009957+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-light-1440.052286c91f09aebdfa2e89f932e603a5.png
+- at: 2026-12-22T02:07:47.112761+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-light-1920.46721d00d6c37bdd79bc0c98bc6fd4c1.png
+- at: 2026-12-22T02:07:47.224354+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-light-390.8ea9a4dcef1d0e4488f10982e4ae7b93.png
+- at: 2026-12-22T02:07:47.332855+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.27e7868f08e2f6236f576986633b9ca9.png
+- at: 2026-12-22T02:07:47.440806+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1920.145c1b7e4d6ef1c20f797616e0feccc1.png
+- at: 2026-12-22T02:07:47.543043+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-390.615231a504bc4d85a642aa386fdb4721.png
+- at: 2026-12-22T02:07:47.652652+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1440.6b54893ae1e4fae85d375fc9181d662e.png
+- at: 2026-12-22T02:07:47.764800+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1920.98e088dbf661aa771866ab0132fa65e2.png
+- at: 2026-12-22T02:07:47.880892+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-390.dec40e74ee804cb2ee70a716bd877b42.png
+- at: 2026-12-22T02:07:48.011193+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1440.27e7868f08e2f6236f576986633b9ca9.png
+- at: 2026-12-22T02:07:48.131300+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1920.145c1b7e4d6ef1c20f797616e0feccc1.png
+- at: 2026-12-22T02:07:48.255160+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-390.615231a504bc4d85a642aa386fdb4721.png
+- at: 2026-12-22T02:07:48.365641+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1440.6b54893ae1e4fae85d375fc9181d662e.png
+- at: 2026-12-22T02:07:48.474123+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1920.98e088dbf661aa771866ab0132fa65e2.png
+- at: 2026-12-22T02:07:48.577763+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-390.dec40e74ee804cb2ee70a716bd877b42.png
+- at: 2026-12-22T02:07:48.689953+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1440.bce8391247c6c40848323b5ecebf2d6a.png
+- at: 2026-12-22T02:07:48.796092+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1920.b67901b3455b46c0c27335048671e55d.png
+- at: 2026-12-22T02:07:48.900169+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-390.8d853ddcbc2cebf848ec5fd6128c8037.png
+- at: 2026-12-22T02:07:49.023265+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1440.07cce9a3db985c24bf41a381e2f4470b.png
+- at: 2026-12-22T02:07:49.142075+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1920.98e046060f0a03c9b1db55b6fd3d6e76.png
+- at: 2026-12-22T02:07:49.253377+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-390.79ef54b5229f0017bc9cfc6a6458b448.png
+- at: 2026-12-22T02:07:49.365355+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1440.bce8391247c6c40848323b5ecebf2d6a.png
+- at: 2026-12-22T02:07:49.482803+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1920.b67901b3455b46c0c27335048671e55d.png
+- at: 2026-12-22T02:07:49.607704+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-390.8d853ddcbc2cebf848ec5fd6128c8037.png
+- at: 2026-12-22T02:07:49.718365+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1440.07cce9a3db985c24bf41a381e2f4470b.png
+- at: 2026-12-22T02:07:49.829020+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1920.98e046060f0a03c9b1db55b6fd3d6e76.png
+- at: 2026-12-22T02:07:49.952981+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-390.79ef54b5229f0017bc9cfc6a6458b448.png
+- at: 2026-12-22T02:07:50.103164+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-dark-1440.b0ca71da08948c3ea45c5e58706c7aa6.png
+- at: 2026-12-22T02:07:50.237472+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-dark-1920.73515f943e09051838ada045386482f6.png
+- at: 2026-12-22T02:07:50.349295+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-dark-390.49d42c25bf0e856c252ae1a42c62f938.png
+- at: 2026-12-22T02:07:50.458232+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-light-1440.e94f03fbf6f1b470aeb0ce0712f3153c.png
+- at: 2026-12-22T02:07:50.569167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-light-1920.a8d202bc0f19b66cae19912f8d11d7e3.png
+- at: 2026-12-22T02:07:50.677412+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-light-390.b019a45d579b6718aa445e3703b6f6c3.png
+- at: 2026-12-22T02:07:50.791229+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-after-dark-1440.1bda0c0d6534f3551e4014043a08762f.png
+- at: 2026-12-22T02:07:50.901283+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-after-dark-1920.01cdd9e14eae4430c007336da9dc36fb.png
+- at: 2026-12-22T02:07:51.009481+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-after-dark-390.3cbc6b923b142e412c685ea0b5b9e847.png
+- at: 2026-12-22T02:07:51.117024+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-after-light-1440.5172fe546876bf8740dc1b9e7afe79c7.png
+- at: 2026-12-22T02:07:51.224095+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-after-light-1920.3ae01d365ae487aa6564bd698b4323da.png
+- at: 2026-12-22T02:07:51.338452+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-after-light-390.6d420dc35cc9a3d3b98be74e2d370ee8.png
+- at: 2026-12-22T02:07:51.440901+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-before-dark-1440.1bda0c0d6534f3551e4014043a08762f.png
+- at: 2026-12-22T02:07:51.544721+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-before-dark-1920.01cdd9e14eae4430c007336da9dc36fb.png
+- at: 2026-12-22T02:07:51.651895+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-before-dark-390.3cbc6b923b142e412c685ea0b5b9e847.png
+- at: 2026-12-22T02:07:51.755434+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-before-light-1440.5172fe546876bf8740dc1b9e7afe79c7.png
+- at: 2026-12-22T02:07:51.864758+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-before-light-1920.3ae01d365ae487aa6564bd698b4323da.png
+- at: 2026-12-22T02:07:51.987076+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-before-light-390.6d420dc35cc9a3d3b98be74e2d370ee8.png
+- at: 2026-12-22T02:07:52.125393+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-dark-1440.f8b12c31ed6396514dcf2320a1a2f22a.png
+- at: 2026-12-22T02:07:52.243328+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-dark-1920.73515f943e09051838ada045386482f6.png
+- at: 2026-12-22T02:07:52.352179+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-dark-390.49d42c25bf0e856c252ae1a42c62f938.png
+- at: 2026-12-22T02:07:52.461897+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-light-1440.e94f03fbf6f1b470aeb0ce0712f3153c.png
+- at: 2026-12-22T02:07:52.567443+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-light-1920.a8d202bc0f19b66cae19912f8d11d7e3.png
+- at: 2026-12-22T02:07:52.670282+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-light-390.b019a45d579b6718aa445e3703b6f6c3.png
+- at: 2026-12-22T02:07:52.780779+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1440.2a14bb42946287eed785977bea9d49d0.png
+- at: 2026-12-22T02:07:52.891326+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1920.75dae8bcc5da02d7b5c61ffd7b150040.png
+- at: 2026-12-22T02:07:53.006796+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-390.4e0c0908a27c478604d96ab4845d4e79.png
+- at: 2026-12-22T02:07:53.123982+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1440.94867e365105d2d39799749744024a93.png
+- at: 2026-12-22T02:07:53.236338+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1920.12819e06094a1bd9c8e3b8c0e1ceedfc.png
+- at: 2026-12-22T02:07:53.345953+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-390.8059d952e63ad03364235680f7f8a8ae.png
+- at: 2026-12-22T02:07:53.469460+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1440.2a14bb42946287eed785977bea9d49d0.png
+- at: 2026-12-22T02:07:53.580600+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1920.75dae8bcc5da02d7b5c61ffd7b150040.png
+- at: 2026-12-22T02:07:53.685408+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-390.4e0c0908a27c478604d96ab4845d4e79.png
+- at: 2026-12-22T02:07:53.789027+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1440.94867e365105d2d39799749744024a93.png
+- at: 2026-12-22T02:07:53.903309+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1920.12819e06094a1bd9c8e3b8c0e1ceedfc.png
+- at: 2026-12-22T02:07:54.031320+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-390.8059d952e63ad03364235680f7f8a8ae.png
+- at: 2026-12-22T02:07:54.167606+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-dark-1440.ea5abe16c102560419efb5d6d113fdc5.png
+- at: 2026-12-22T02:07:54.291527+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-dark-1920.0b02aae06f411c41078fddb2d0b2370d.png
+- at: 2026-12-22T02:07:54.402272+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-dark-390.b7b48e5feccfaf90e6c93c5ec9c1b13c.png
+- at: 2026-12-22T02:07:54.512738+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-light-1440.4854f55d918ab5bde470e48cf9f9beda.png
+- at: 2026-12-22T02:07:54.622976+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-light-1920.7169e754efa3f6c8ccb51f4febf09bcb.png
+- at: 2026-12-22T02:07:54.730912+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-light-390.786d38788718f2e894d62a79d9173ddf.png
+- at: 2026-12-22T02:07:54.842016+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-before-dark-1440.ea5abe16c102560419efb5d6d113fdc5.png
+- at: 2026-12-22T02:07:54.945089+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-before-dark-1920.0b02aae06f411c41078fddb2d0b2370d.png
+- at: 2026-12-22T02:07:55.049879+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-before-dark-390.b7b48e5feccfaf90e6c93c5ec9c1b13c.png
+- at: 2026-12-22T02:07:55.155670+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-before-light-1440.4854f55d918ab5bde470e48cf9f9beda.png
+- at: 2026-12-22T02:07:55.259661+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-before-light-1920.7169e754efa3f6c8ccb51f4febf09bcb.png
+- at: 2026-12-22T02:07:55.371186+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-before-light-390.786d38788718f2e894d62a79d9173ddf.png
+- at: 2026-12-22T02:07:55.482873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-1440.4cf33150c09d29b6efc4bf3947ec6f34.png
+- at: 2026-12-22T02:07:55.592939+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-1920.c266f425c56755bb35ec3f453eed2307.png
+- at: 2026-12-22T02:07:55.702739+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-390.8cbac4e551eac08238810bf258b5ef1f.png
+- at: 2026-12-22T02:07:55.828465+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-1440.b3c70bfca3287c47df437cef72bd872b.png
+- at: 2026-12-22T02:07:55.968403+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-1920.f442ec4ce1ad6689ccf29122f8968f74.png
+- at: 2026-12-22T02:07:56.097964+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-390.0f700201583f643947af0f17cef15edf.png
+- at: 2026-12-22T02:07:56.207811+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-1440.4cf33150c09d29b6efc4bf3947ec6f34.png
+- at: 2026-12-22T02:07:56.314551+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-1920.c266f425c56755bb35ec3f453eed2307.png
+- at: 2026-12-22T02:07:56.419941+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-390.8cbac4e551eac08238810bf258b5ef1f.png
+- at: 2026-12-22T02:07:56.531532+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-1440.b3c70bfca3287c47df437cef72bd872b.png
+- at: 2026-12-22T02:07:56.637102+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-1920.f442ec4ce1ad6689ccf29122f8968f74.png
+- at: 2026-12-22T02:07:56.741388+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-390.0f700201583f643947af0f17cef15edf.png
+- at: 2026-12-22T02:07:56.852115+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1440.422ee7329c1e735de19380baf537bdf9.png
+- at: 2026-12-22T02:07:56.963082+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1920.64d252737c02078abc1a655031d543bc.png
+- at: 2026-12-22T02:07:57.077268+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-390.e45762ecad5fbc3c8173f1632e9ecb3e.png
+- at: 2026-12-22T02:07:57.195616+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-1440.9bad799f4a0651098f0f9944b72756a0.png
+- at: 2026-12-22T02:07:57.313708+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-1920.791fb88310a77e369a80c4c1b6ef1fc3.png
+- at: 2026-12-22T02:07:57.424145+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-390.54c6e80df5329266615278adf43d74ba.png
+- at: 2026-12-22T02:07:57.528668+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-1440.422ee7329c1e735de19380baf537bdf9.png
+- at: 2026-12-22T02:07:57.635528+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-1920.64d252737c02078abc1a655031d543bc.png
+- at: 2026-12-22T02:07:57.751552+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-390.e45762ecad5fbc3c8173f1632e9ecb3e.png
+- at: 2026-12-22T02:07:57.863289+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1440.9bad799f4a0651098f0f9944b72756a0.png
+- at: 2026-12-22T02:07:57.972234+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1920.791fb88310a77e369a80c4c1b6ef1fc3.png
+- at: 2026-12-22T02:07:58.100354+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-390.54c6e80df5329266615278adf43d74ba.png
+- at: 2026-12-22T02:07:58.230402+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1440.406dad56081c85f4d51a3c57914a237c.png
+- at: 2026-12-22T02:07:58.355560+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1920.dbb9f4245c4790197b9f88caf696a82e.png
+- at: 2026-12-22T02:07:58.465615+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-390.6f2d63270ddce049dd62390b5b406b6e.png
+- at: 2026-12-22T02:07:58.586215+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1440.5f1063ddc8dc0c3251e3660074762ab4.png
+- at: 2026-12-22T02:07:58.705461+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1920.0535f75a4e58f345f2293fa64c37c15a.png
+- at: 2026-12-22T02:07:58.818660+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-390.c5b3acf44a3e481a17c9e698f888bb1c.png
+- at: 2026-12-22T02:07:58.935719+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1440.406dad56081c85f4d51a3c57914a237c.png
+- at: 2026-12-22T02:07:59.049739+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1920.dbb9f4245c4790197b9f88caf696a82e.png
+- at: 2026-12-22T02:07:59.155835+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-390.6f2d63270ddce049dd62390b5b406b6e.png
+- at: 2026-12-22T02:07:59.262057+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1440.5f1063ddc8dc0c3251e3660074762ab4.png
+- at: 2026-12-22T02:07:59.366898+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1920.0535f75a4e58f345f2293fa64c37c15a.png
+- at: 2026-12-22T02:07:59.479290+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-390.c5b3acf44a3e481a17c9e698f888bb1c.png
+- at: 2026-12-22T02:07:59.590202+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.16d5d8944fc1eeb50415ee06ff01d684.png
+- at: 2026-12-22T02:07:59.703023+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.a22d8cba89e175620826e8c96d2392c7.png
+- at: 2026-12-22T02:07:59.841659+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.92f155dcd8b0d196201b766820fabc23.png
+- at: 2026-12-22T02:07:59.976865+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.91efde7029063e9234031f4f73907d43.png
+- at: 2026-12-22T02:08:00.101594+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.ad47f8e660c292e3347e81e4fed71de6.png
+- at: 2026-12-22T02:08:00.211379+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.66586d3e17921af63f547dc95f492fbb.png
+- at: 2026-12-22T02:08:00.316363+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.16d5d8944fc1eeb50415ee06ff01d684.png
+- at: 2026-12-22T02:08:00.422965+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.a22d8cba89e175620826e8c96d2392c7.png
+- at: 2026-12-22T02:08:00.532160+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.92f155dcd8b0d196201b766820fabc23.png
+- at: 2026-12-22T02:08:00.648405+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.91efde7029063e9234031f4f73907d43.png
+- at: 2026-12-22T02:08:00.756427+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.ad47f8e660c292e3347e81e4fed71de6.png
+- at: 2026-12-22T02:08:00.865274+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.66586d3e17921af63f547dc95f492fbb.png
+- at: 2026-12-22T02:08:00.977089+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-after-dark-1440.2cb82678481888c8ebdfdcd1e1be9724.png
+- at: 2026-12-22T02:08:01.087020+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-after-dark-1920.e43945eeb528790b77233d3ae0fc512d.png
+- at: 2026-12-22T02:08:01.198618+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-after-dark-390.2ccfd9ed722fdd313754d8f8127a4c3d.png
+- at: 2026-12-22T02:08:01.314785+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-after-light-1440.b13baf751ed0b99f1b5ea3ec296a66a5.png
+- at: 2026-12-22T02:08:01.426326+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-after-light-1920.226f2c1550c3fd8370ce89ea92d5db5a.png
+- at: 2026-12-22T02:08:01.537215+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-after-light-390.31b272a64c7df50a481b1d5043f8db9c.png
+- at: 2026-12-22T02:08:01.643824+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-before-dark-1440.2cb82678481888c8ebdfdcd1e1be9724.png
+- at: 2026-12-22T02:08:01.750338+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-before-dark-1920.e43945eeb528790b77233d3ae0fc512d.png
+- at: 2026-12-22T02:08:01.869503+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-before-dark-390.2ccfd9ed722fdd313754d8f8127a4c3d.png
+- at: 2026-12-22T02:08:01.999071+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-before-light-1440.b13baf751ed0b99f1b5ea3ec296a66a5.png
+- at: 2026-12-22T02:08:02.131796+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-before-light-1920.226f2c1550c3fd8370ce89ea92d5db5a.png
+- at: 2026-12-22T02:08:02.248362+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-before-light-390.31b272a64c7df50a481b1d5043f8db9c.png
+- at: 2026-12-22T02:08:02.941678+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1535"]}'
+- at: 2026-12-22T02:08:03.404178+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1488"]}'
+- at: 2026-12-22T02:08:20.666190+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1532"]}'
+- at: 2026-12-22T02:08:32.010178+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-22T03:18:23.185012+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-22T03:18:24.542946+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare, waits
+    new: ui, agent, spare
+- at: 2026-12-22T03:23:45.340228+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15e90de7c6021b0337df8b274648c88d195e61708a304bd6b17512e56a356fcf
+- at: 2026-12-22T03:25:12.933833+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-22T03:25:20.227329+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-22T03:25:28.764943+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74c4f6e8ce227673e81a918c690656a87b3bb0a13f6e9e310a2489a4c410d195
+- at: 2026-12-22T03:35:03.086293+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, review-passed
+- at: 2026-12-22T03:35:38.363845+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, spare, review-passed
+    new: ui, agent, spare
+- at: 2026-12-22T03:54:03.781851+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, job-paused
+fix_provider: claude

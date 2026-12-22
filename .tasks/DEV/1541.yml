@@ -1,0 +1,65 @@
+title: 'Sprint analytics: an older reply overwrites refreshed data, and its loader has no unit tests'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T03:32:06.572852+00:00
+modified: 2026-12-22T04:09:13.047782+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1537
+  - DEV-1217
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c6bc87959d0723719385637ec880874aecf29d615a8b44a7f4001fe95300193
+description: |-
+  `view/composables/useSprintAnalytics.ts` can show old sprint numbers after a refresh. When a forced load starts while an earlier one is still running, the reply that arrives last wins, also when it is the older one.
+
+  ## Evidence (DEV-1537, 2026-12-21)
+
+  - Throwaway test: `fetchSummary(1)`, then `fetchSummary(1, { force: true })`; the second reply arrives first. `getSummary(1)` ends with the first, older reply. Not reproduced in a browser.
+  - `fetchBurndown` and `loadVelocity` have the same code.
+  - By reading: the older request's `finally` also clears the loading flag and removes the newer request from the pending map, so a third call sends an extra request.
+  - The file has 0 of 98 lines covered in the UI coverage of run https://github.com/localtaskrepo/lotar/actions/runs/50933185726: the `SprintsList` specs mock it.
+
+  ## Done when
+
+  - [ ] Failing tests first, in a spec for this composable: summary, burndown and velocity each keep the newer reply when the older one arrives last.
+  - [ ] The newest request wins: an older reply or error changes neither the data, the error text nor the loading flag, and does not drop the newer pending request.
+  - [ ] Tests also cover: a cached value sends no request, two calls at once share one request, `force` sends a new one, a failed load sets the error and the next load clears it, and a sprint ID of 0 or less is refused.
+  - [ ] The three copies of the load code become one helper inside the composable; what it returns to `SprintsList.vue` stays the same.
+  - [ ] `npm run lint` and `npm run test:changed` pass.
+
+  DEV-1217 (Blocked) splits `SprintsList.vue` later; this ticket doesn't touch that page's layout.
+tags:
+- frontend
+- spare
+history:
+- at: 2026-12-22T03:32:08.013803+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T03:34:20.180871+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: frontend
+    new: frontend, spare
+- at: 2026-12-22T03:34:20.318227+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T04:09:09.661352+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T04:09:13.047782+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c6bc87959d0723719385637ec880874aecf29d615a8b44a7f4001fe95300193

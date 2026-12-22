@@ -1,16 +1,17 @@
 title: 'Sync: list .sync-pending.json in the .gitignore lotar writes'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-21T21:19:09.378581+00:00
-modified: 2026-12-22T00:14:10.318052+00:00
+modified: 2026-12-22T02:08:20.668359+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1533
   - DEV-1534
+  - DEV-1523
+  - DEV-1215
 comments:
 - date: 2026-12-21T21:31:45.183059+00:00
   author: claude
@@ -85,9 +86,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50930261309'
+- date: 2026-12-22T00:21:55.284127+00:00
+  author: automation
+  text: DEV-1532 is on main (`@localtaskrepo/lotar` at `83d4edd3b`, `step lotar` at `6bd8d8cf4`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 83d4edd3b5e5ef5ee94057b47ed7c57f9264536e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A624c53c2c67b5d995dd3bbb7bbb0f1da8ef41423c07c3105c5f8c5c6e4c8c083
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5daec613636d727878208f8a3e7a7619963fd8b395a23a4924bd8ee1a5991e0
+releases:
+- 34
 description: |-
   Found 2026-12-21 (standards STD-1231): every non-dry pull or push leaves `.tasks/.sync-pending.json` (`[]` once nothing is pending) at the tasks root. The `.tasks/.gitignore` lotar writes (crates/lotar-core/src/storage/manager.rs) lists `.txn-pending.json` and the locks but not this journal, so a repo that tracks .tasks (lotar, opgate) shows it untracked after STD-1231's daily pull.
 
@@ -96,7 +109,6 @@ description: |-
   - [ ] docs/help/sync.md still says not to delete the file.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-21T21:19:11.527421+00:00
   actor: claude
@@ -173,4 +185,42 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-22T00:21:53.512384+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T00:21:55.616777+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T00:21:56.799012+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-22T00:21:58.450515+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T00:22:04.028159+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T00:22:06.817306+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-22T02:08:20.668359+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1215"]}'
 fix_provider: claude

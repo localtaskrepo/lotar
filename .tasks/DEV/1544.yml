@@ -1,0 +1,59 @@
+title: 'CLI: assignee "" clears, and agent list-jobs takes --ticket'
+status: InProgress
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T03:32:36.482805+00:00
+modified: 2026-12-22T03:43:19.520764+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1538
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7f42afd2d776d2b3817c13ae11e8c4cf2b7086eadb1ad075474654544c5f247
+description: |-
+  Agents keep trying the same CLI forms that lotar refuses or doesn't have. Evidence (spare pass DEV-1538, Claude transcripts, 2026-12-15 to 12-22):
+
+  - `lotar assignee <ID> ""` to clear: 22 sessions got `Assignee validation failed: value cannot be empty`, mostly right after setting the ticket Blocked. The error doesn't name `--clear`, so the ticket can stay assigned. `lotar task edit <ID> -a ""` does clear, so the two commands disagree.
+  - "Which jobs ran on this ticket": 90 sessions piped `lotar agent list-jobs` into `grep <ID>` (215 calls). The list holds 20 jobs by default, so an older job is missed without a word; some passed `-n 400`. Four sessions tried `--ticket`, which `lotar agent usage` has and `list-jobs` doesn't.
+
+  Where: `handle_set_assignee` in `crates/lotar-lib/src/cli/handlers/assignee.rs`; `AgentListJobsArgs` in `crates/lotar-lib/src/cli/args/agent.rs` and `list_jobs` in `handlers/agent/run.rs`.
+
+  ## Done when
+
+  - [ ] `lotar assignee <ID> ""` (also only spaces) does what `--clear` does, with the same output, `--dry-run`, and handling while an agent job runs on the ticket. `lotar task assignee` too.
+  - [ ] `lotar agent list-jobs --ticket <ID>` lists only that ticket's jobs, newest first, in text and `--format json`; `-n` limits the jobs after the filter, not before.
+  - [ ] `--ticket` finds a moved ticket's jobs under its earlier IDs, as `lotar agent usage --ticket` does. A ticket without jobs gives an empty list and exit code 0; an invalid ID is an error.
+  - [ ] When `list-jobs` leaves jobs out because of the limit, the text output says how many are shown and names `-n` and `--ticket`; JSON output keeps its shape.
+  - [ ] Tests cover each case; `docs/help/assignee.md` and `docs/help/agent.md` describe it.
+tags:
+- spare
+history:
+- at: 2026-12-22T03:32:38.240567+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-22T03:34:11.859484+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T03:34:12.070413+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T03:43:18.074353+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T03:43:19.520764+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7f42afd2d776d2b3817c13ae11e8c4cf2b7086eadb1ad075474654544c5f247
