@@ -41,21 +41,51 @@ function velocityKey(params: Required<VelocityParams>): string {
     return `${params.metric}:${params.limit}:${params.include_active ? '1' : '0'}`
 }
 
+/** Loads and caches one report per key. The newest request for a key wins: an older one changes no state. */
+function createReportLoader<K extends string | number, T>(failureMessage: string) {
+    const cache = reactive({}) as Record<K, T | undefined>
+    const loading = reactive({}) as Record<K, boolean | undefined>
+    const errors = reactive({}) as Record<K, string | null | undefined>
+    // The newest running request per key; an older request no longer finds itself here.
+    const pending = new Map<K, Promise<T>>()
+
+    async function load(key: K, send: () => Promise<T>, force = false): Promise<T> {
+        if (!force) {
+            const cached = cache[key]
+            if (cached) return cached
+            const running = pending.get(key)
+            if (running) return running
+        }
+        const reply = send()
+        loading[key] = true
+        errors[key] = null
+        const isNewest = () => pending.get(key) === request
+        const request: Promise<T> = (async () => {
+            try {
+                const response = await reply
+                if (isNewest()) cache[key] = response
+                return response
+            } catch (error: unknown) {
+                if (isNewest()) errors[key] = errorMessage(error) || failureMessage
+                throw error
+            } finally {
+                if (isNewest()) {
+                    loading[key] = false
+                    pending.delete(key)
+                }
+            }
+        })()
+        pending.set(key, request)
+        return request
+    }
+
+    return { cache, loading, errors, load }
+}
+
 export function useSprintAnalytics() {
-    const summaryCache = reactive<Record<number, SprintSummaryReportResponse | undefined>>({})
-    const summaryLoading = reactive<Record<number, boolean>>({})
-    const summaryError = reactive<Record<number, string | null | undefined>>({})
-    const summaryPending = new Map<number, Promise<SprintSummaryReportResponse>>()
-
-    const burndownCache = reactive<Record<number, SprintBurndownResponse | undefined>>({})
-    const burndownLoading = reactive<Record<number, boolean>>({})
-    const burndownError = reactive<Record<number, string | null | undefined>>({})
-    const burndownPending = new Map<number, Promise<SprintBurndownResponse>>()
-
-    const velocityCache = reactive<Record<string, SprintVelocityResponse | undefined>>({})
-    const velocityLoading = reactive<Record<string, boolean>>({})
-    const velocityError = reactive<Record<string, string | null | undefined>>({})
-    const velocityPending = new Map<string, Promise<SprintVelocityResponse>>()
+    const summary = createReportLoader<number, SprintSummaryReportResponse>('Failed to load sprint summary')
+    const burndown = createReportLoader<number, SprintBurndownResponse>('Failed to load sprint burndown')
+    const velocity = createReportLoader<string, SprintVelocityResponse>('Failed to load sprint velocity')
 
     async function fetchSummary(
         sprintId: number,
@@ -64,60 +94,14 @@ export function useSprintAnalytics() {
         if (sprintId <= 0) {
             throw new Error('sprintId must be greater than zero')
         }
-        if (!options.force) {
-            const cached = summaryCache[sprintId]
-            if (cached) return cached
-            const pending = summaryPending.get(sprintId)
-            if (pending) return pending
-        }
-        const request = (async () => {
-            summaryLoading[sprintId] = true
-            summaryError[sprintId] = null
-            try {
-                const response = await api.sprintSummary(sprintId)
-                summaryCache[sprintId] = response
-                return response
-            } catch (error: unknown) {
-                const message = errorMessage(error) || 'Failed to load sprint summary'
-                summaryError[sprintId] = message
-                throw error
-            } finally {
-                summaryLoading[sprintId] = false
-                summaryPending.delete(sprintId)
-            }
-        })()
-        summaryPending.set(sprintId, request)
-        return request
+        return summary.load(sprintId, () => api.sprintSummary(sprintId), options.force)
     }
 
     async function fetchBurndown(sprintId: number, options: SprintFetchOptions = {}): Promise<SprintBurndownResponse> {
         if (sprintId <= 0) {
             throw new Error('sprintId must be greater than zero')
         }
-        if (!options.force) {
-            const cached = burndownCache[sprintId]
-            if (cached) return cached
-            const pending = burndownPending.get(sprintId)
-            if (pending) return pending
-        }
-        const request = (async () => {
-            burndownLoading[sprintId] = true
-            burndownError[sprintId] = null
-            try {
-                const response = await api.sprintBurndown(sprintId)
-                burndownCache[sprintId] = response
-                return response
-            } catch (error: unknown) {
-                const message = errorMessage(error) || 'Failed to load sprint burndown'
-                burndownError[sprintId] = message
-                throw error
-            } finally {
-                burndownLoading[sprintId] = false
-                burndownPending.delete(sprintId)
-            }
-        })()
-        burndownPending.set(sprintId, request)
-        return request
+        return burndown.load(sprintId, () => api.sprintBurndown(sprintId), options.force)
     }
 
     async function fetchSprintAnalytics(sprintId: number, options: SprintFetchOptions = {}): Promise<void> {
@@ -126,32 +110,32 @@ export function useSprintAnalytics() {
 
     function getSummary(sprintId: number | null | undefined): SprintSummaryReportResponse | undefined {
         if (!sprintId) return undefined
-        return summaryCache[sprintId]
+        return summary.cache[sprintId]
     }
 
     function getBurndown(sprintId: number | null | undefined): SprintBurndownResponse | undefined {
         if (!sprintId) return undefined
-        return burndownCache[sprintId]
+        return burndown.cache[sprintId]
     }
 
     function isSummaryLoading(sprintId: number | null | undefined): boolean {
         if (!sprintId) return false
-        return Boolean(summaryLoading[sprintId])
+        return Boolean(summary.loading[sprintId])
     }
 
     function isBurndownLoading(sprintId: number | null | undefined): boolean {
         if (!sprintId) return false
-        return Boolean(burndownLoading[sprintId])
+        return Boolean(burndown.loading[sprintId])
     }
 
     function getSummaryError(sprintId: number | null | undefined): string | null {
         if (!sprintId) return null
-        return summaryError[sprintId] ?? null
+        return summary.errors[sprintId] ?? null
     }
 
     function getBurndownError(sprintId: number | null | undefined): string | null {
         if (!sprintId) return null
-        return burndownError[sprintId] ?? null
+        return burndown.errors[sprintId] ?? null
     }
 
     async function loadVelocity(
@@ -159,46 +143,22 @@ export function useSprintAnalytics() {
         options: VelocityFetchOptions = {},
     ): Promise<SprintVelocityResponse> {
         const normalized = normalizeVelocityParams(params)
-        const key = velocityKey(normalized)
-        if (!options.force) {
-            const cached = velocityCache[key]
-            if (cached) return cached
-            const pending = velocityPending.get(key)
-            if (pending) return pending
-        }
-        const request = (async () => {
-            velocityLoading[key] = true
-            velocityError[key] = null
-            try {
-                const response = await api.sprintVelocity(normalized)
-                velocityCache[key] = response
-                return response
-            } catch (error: unknown) {
-                const message = errorMessage(error) || 'Failed to load sprint velocity'
-                velocityError[key] = message
-                throw error
-            } finally {
-                velocityLoading[key] = false
-                velocityPending.delete(key)
-            }
-        })()
-        velocityPending.set(key, request)
-        return request
+        return velocity.load(velocityKey(normalized), () => api.sprintVelocity(normalized), options.force)
     }
 
     function getVelocity(params: VelocityParams = {}): SprintVelocityResponse | undefined {
         const normalized = normalizeVelocityParams(params)
-        return velocityCache[velocityKey(normalized)]
+        return velocity.cache[velocityKey(normalized)]
     }
 
     function isVelocityLoading(params: VelocityParams = {}): boolean {
         const normalized = normalizeVelocityParams(params)
-        return Boolean(velocityLoading[velocityKey(normalized)])
+        return Boolean(velocity.loading[velocityKey(normalized)])
     }
 
     function getVelocityError(params: VelocityParams = {}): string | null {
         const normalized = normalizeVelocityParams(params)
-        return velocityError[velocityKey(normalized)] ?? null
+        return velocity.errors[velocityKey(normalized)] ?? null
     }
 
     return {

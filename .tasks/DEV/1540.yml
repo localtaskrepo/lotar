@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T03:32:05.468419+00:00
-modified: 2026-12-22T05:04:31.254188+00:00
+modified: 2026-12-22T05:51:42.316556+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -67,6 +67,36 @@ comments:
     - Did not rerun the full coverage run (long; the fix comment's numbers and per-crate file counts are plausible for the change).
     - Not run: the Coverage workflow on GitHub (only after push to main).
   job: job-20261222T043423.479Z-158
+- date: 2026-12-22T05:51:40.921108+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1540` is in `main`.
+
+    - Rebased `agent/DEV-1540` onto `main` (`bd9fc886a9e2`): `e20e781fb0b9`
+    - Waited 4 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `e20e781fb0b9`: https://github.com/localtaskrepo/lotar/actions/runs/50982220077
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1540` onto `main` (`d4314deaf71c`): `c61d494f54ba`
+    - The CI run passed on `e20e781fb0b9`, and the rebase onto `main` was clean: `c61d494f54ba` landed without a new run
+    - Fast-forwarded `main` to `c61d494f54ba`
+    - Amended the pending `.tasks` changes into the merged commit: `c5006e3e4cc6`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: d4314deaf
+      what: DEV-1542 lotar show finds a ticket in another registered repo by its ID
+    - hash: c5006e3e4
+      what: DEV-1540 Rust coverage report measures only the root package, not the library crates
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50982220077, on `e20e781fb0b9` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50982220077, on `e20e781fb0b9` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50982220077, on `e20e781fb0b9` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77d014819fe63ed7e97f85090a5f2630316515ccdf1c81f7d0410059339ac08a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af637c86549afa14c7f48a55603164abf4ecac0eb7403e1cebd510c02bd5d79b5
@@ -90,6 +120,7 @@ tags:
 - ci
 - spare
 - small-diff
+- live-pending
 history:
 - at: 2026-12-22T03:32:07.934069+00:00
   actor: claude
@@ -156,4 +187,10 @@ history:
   - field: tags
     old: ci, spare, small-diff, review-passed
     new: ci, spare, small-diff
+- at: 2026-12-22T05:51:42.316556+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ci, spare, small-diff
+    new: ci, spare, small-diff, live-pending
 fix_provider: claude
