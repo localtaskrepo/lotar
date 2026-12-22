@@ -14,6 +14,15 @@ Rules are loaded from the first file found in this order:
 
 If a project automation file exists it fully replaces the global/home rules for that project.
 
+### Saving rules
+
+The web UI's rule editor and `POST /api/automation/set` change only what differs in the file:
+
+- Comments and formatting stay. A removed rule takes the comment directly above it along; a comment set off by a blank line stays. A moved rule brings the comments above it.
+- A changed rule that can't be edited in place (an old spelling such as `triggers:`) is rewritten and loses the comments inside it; so are rules that use a YAML anchor (`&name`) the change takes away. A rule list written on one line (`rules: [...]`), or one that loses its last rule, is rewritten as a whole. Comments in the YAML a client sends aren't stored.
+- When the file holds something LoTaR can't read, such as a rule with a misspelled key, the save is refused, names the rule and leaves the file as it is: fix it in the file first. `lotar config validate` lists every problem.
+- The file is replaced atomically; a symbolic link stays a link, and the file it points to changes. A [trusted](trust.md) workspace stays trusted.
+
 ### Shared rules of a hub
 
 In a folder a `lotar serve` [hub](serve.md#hub) serves, the rules above merge with the server folder's `.tasks/automation.yml`, the rules the instance shares with every folder it serves:

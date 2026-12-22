@@ -36,7 +36,7 @@ pub mod source_labels;
 pub mod types;
 pub mod validation;
 pub mod write_hook;
-pub(crate) mod yaml_patch;
+pub mod yaml_patch;
 
 // Re-export main types for public API
 pub use manager::ConfigManager;

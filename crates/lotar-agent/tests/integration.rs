@@ -17,6 +17,7 @@ mod dev1165_automation_unknown_key_test;
 mod dev118_automation_set_plan_test;
 mod dev1565_archive_run_cost_test;
 mod dev1567_env_var_docs_test;
+mod dev1587_automation_save_test;
 mod dev298_automation_current_conditions_test;
 mod dev365_automation_alias_conditions_test;
 mod dev373_automation_version_conditions_test;

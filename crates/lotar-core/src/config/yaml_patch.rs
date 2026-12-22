@@ -1,6 +1,6 @@
 //! Rewrite only the changed keys of a hand-written config file (DEV-407,
-//! DEV-811): comments, key order, spelling and the formatting of every other
-//! key survive LoTaR's own writes.
+//! DEV-811) or automation file (DEV-1587): comments, key order, spelling and
+//! the formatting of every other key survive LoTaR's own writes.
 
 use serde_yaml_ng::{Mapping, Value};
 
@@ -9,22 +9,188 @@ use serde_yaml_ng::{Mapping, Value};
 /// patched in, a field ends up spelled twice, or `verify` rejects the text:
 /// the caller then writes canonical YAML.
 pub(crate) fn patch(existing: &str, old: &str, new: &str, verify: impl Fn(&str) -> bool) -> Option<String> {
-    let new_root = canonical_mapping(new)?;
-    let mut changes = Vec::new();
-    diff(&canonical_mapping(old)?, &new_root, &mut Vec::new(), &mut changes)?;
-    let mut lines: Vec<String> = existing.lines().map(str::to_string).collect();
-    for path in &changes {
-        apply(&mut lines, path, &new_root);
-    }
-    let mut text = lines.join("\n");
-    if !text.is_empty() && (existing.is_empty() || existing.ends_with('\n')) {
-        text.push('\n');
-    }
+    let (text, changes) = patch_changes(existing, old, new)?;
     let raw = crate::config::normalization::expand_dotted_keys(serde_yaml_ng::from_str(&text).ok()?).ok()?;
     if changes.iter().any(|path| spelled_twice(&raw, path)) {
         return None;
     }
     verify(&text).then_some(text)
+}
+
+/// [`patch`] for a file whose keys have one spelling each, such as an
+/// automation file.
+pub fn patch_keys(existing: &str, old: &str, new: &str, verify: impl Fn(&str) -> bool) -> Option<String> {
+    let (text, _) = patch_changes(existing, old, new)?;
+    verify(&text).then_some(text)
+}
+
+/// The patched text and the paths that changed.
+fn patch_changes(existing: &str, old: &str, new: &str) -> Option<(String, Vec<Vec<String>>)> {
+    let new_root = canonical_mapping(new)?;
+    let mut changes = Vec::new();
+    diff(&canonical_mapping(old)?, &new_root, &mut Vec::new(), &mut changes)?;
+    let mut lines: Vec<String> = existing.lines().map(str::to_string).collect();
+    for path in &changes {
+        apply(&mut lines, path, &new_root, 0);
+    }
+    Some((join_lines(&lines, existing), changes))
+}
+
+/// The lines as a text that ends in a line break when `existing` does.
+fn join_lines(lines: &[String], existing: &str) -> String {
+    let mut text = lines.join("\n");
+    if !text.is_empty() && (existing.is_empty() || existing.ends_with('\n')) {
+        text.push('\n');
+    }
+    text
+}
+
+/// `existing` with the block list of mappings at `path` changed from the
+/// items `old` to `new` (DEV-1587). An item that stays keeps its lines and the
+/// comments above it, also when it moves; a changed one is patched key by key,
+/// or rendered anew when the patched text isn't `new[index]` by
+/// `reads_as(text, index)`. Items that use another item's YAML anchor are
+/// rendered anew only when the list, checked by `verify`, needs it. A removed
+/// item takes the comment directly above it along; comments set off by a blank
+/// line stay. `None` when the list isn't written as a block, or is empty before
+/// or after.
+pub fn patch_items(
+    existing: &str,
+    path: &[&str],
+    old: &[Value],
+    new: &[Value],
+    reads_as: impl Fn(&str, usize) -> bool,
+    verify: impl Fn(&str) -> bool,
+) -> Option<String> {
+    let lines: Vec<String> = existing.lines().map(str::to_string).collect();
+    let (start, end, dash) = find_items(&lines, path)?;
+    let (mut items, tail) = split_items(&lines[start..end], dash);
+    if new.is_empty() || items.len() != old.len() {
+        return None;
+    }
+    let pairs = pair_items(old, new);
+    let mut stray = Vec::new();
+    for (index, item) in items.iter_mut().enumerate() {
+        if pairs.contains(&Some(index)) {
+            item.above.splice(0..0, std::mem::take(&mut stray));
+        } else {
+            let own = item.above.iter().rposition(|line| line.trim().is_empty()).map_or(0, |blank| blank + 1);
+            item.above.truncate(own);
+            if item.above.iter().any(|line| !line.trim().is_empty()) {
+                stray.append(&mut item.above);
+            }
+        }
+    }
+    let pad = " ".repeat(dash);
+    let render = |value: &Value| -> Vec<String> { yaml_lines(&Value::Sequence(vec![value.clone()])).into_iter().map(|line| format!("{pad}{line}")).collect() };
+    // Each new item's lines edited in place, and whether they changed.
+    let edited: Vec<(Option<Vec<String>>, bool)> = new
+        .iter()
+        .zip(&pairs)
+        .map(|(value, from)| match from {
+            Some(from) if old[*from] == *value => (Some(items[*from].body.clone()), false),
+            Some(from) => (patch_item(&items[*from].body, dash, &old[*from], value), true),
+            None => (None, true),
+        })
+        .collect();
+    // First trust every edit, then only the changed items that read right by
+    // themselves, then only such items at all (no anchors between items).
+    [(false, false), (true, false), (true, true)].into_iter().find_map(|(check_changed, check_kept)| {
+        let mut out = Vec::new();
+        for (index, (body, changed)) in edited.iter().enumerate() {
+            if let Some(from) = pairs[index] {
+                out.extend(items[from].above.iter().cloned());
+            }
+            let check = if *changed { check_changed } else { check_kept };
+            let body = body.as_ref().filter(|body| !check || reads_as(&body.join("\n"), index));
+            out.extend(body.cloned().unwrap_or_else(|| render(&new[index])));
+        }
+        let all: Vec<String> = [&lines[..start], &out, &stray, &tail, &lines[end..]].concat();
+        Some(join_lines(&all, existing)).filter(|text| verify(text))
+    })
+}
+
+/// One item of a block list: the comment and blank lines above it, and its
+/// own lines.
+#[derive(Default)]
+struct Item {
+    above: Vec<String>,
+    body: Vec<String>,
+}
+
+/// The lines `start..end` below the key at `path` and the indent of the
+/// `- ` items there.
+fn find_items(lines: &[String], path: &[&str]) -> Option<(usize, usize, usize)> {
+    let (mut start, mut end, mut indent) = (0, lines.len(), 0);
+    for (depth, key) in path.iter().enumerate() {
+        let entry = find_entry(lines, start, end, indent, key)?;
+        if !entry.value.is_empty() {
+            return None;
+        }
+        if depth + 1 < path.len() {
+            indent = child_indent(lines, &entry, indent)?;
+        }
+        (start, end) = (entry.line + 1, entry.end);
+    }
+    let first = lines[start..end].iter().find(|line| is_content(line)).filter(|line| line.trim_start().starts_with('-'))?;
+    let dash = leading_spaces(first);
+    // A `#` line that ends the last item's block text belongs to it.
+    let more = lines[end..].iter().take_while(|line| !is_content(line)).collect::<Vec<_>>();
+    end += more.iter().rposition(|line| !line.trim().is_empty() && leading_spaces(line) > dash).map_or(0, |last| last + 1);
+    Some((start, end, dash))
+}
+
+/// The items, and the comment lines after the last one.
+fn split_items(lines: &[String], dash: usize) -> (Vec<Item>, Vec<String>) {
+    let mut items: Vec<Item> = Vec::new();
+    let mut above = Vec::new();
+    for line in lines {
+        let starts = leading_spaces(line) == dash && line[dash..].strip_prefix('-').is_some_and(|rest| rest.is_empty() || rest.starts_with(' '));
+        if starts {
+            items.push(Item { above: std::mem::take(&mut above), body: vec![line.clone()] });
+        } else if line.trim().is_empty() || (!is_content(line) && leading_spaces(line) <= dash) {
+            above.push(line.clone());
+        } else if let Some(item) = items.last_mut() {
+            item.body.append(&mut above);
+            item.body.push(line.clone());
+        } else {
+            above.push(line.clone());
+        }
+    }
+    (items, above)
+}
+
+/// For each new item the old one it comes from: the same value, else the same
+/// `name`, else, in a list of the same length, the item at its place.
+fn pair_items(old: &[Value], new: &[Value]) -> Vec<Option<usize>> {
+    let mut pairs = vec![None; new.len()];
+    let mut pair = |matches: &dyn Fn(usize, usize) -> bool| {
+        for index in 0..new.len() {
+            if pairs[index].is_none() {
+                pairs[index] = (0..old.len()).find(|from| !pairs.contains(&Some(*from)) && matches(*from, index));
+            }
+        }
+    };
+    pair(&|from, index| old[from] == new[index]);
+    pair(&|from, index| old[from].get("name").is_some_and(|name| new[index].get("name") == Some(name)));
+    pair(&|from, index| old.len() == new.len() && from == index);
+    pairs
+}
+
+/// The lines of one `- key: value` item with its changed keys patched in.
+fn patch_item(body: &[String], dash: usize, old: &Value, new: &Value) -> Option<Vec<String>> {
+    let new_root = new.as_mapping()?;
+    let mut changes = Vec::new();
+    diff(old.as_mapping()?, new_root, &mut Vec::new(), &mut changes)?;
+    let mut lines = body.to_vec();
+    lines.first_mut()?.replace_range(dash..=dash, " ");
+    let indent = leading_spaces(lines.iter().find(|line| is_content(line))?);
+    for path in &changes {
+        apply(&mut lines, path, new_root, indent);
+    }
+    let first = lines.iter_mut().find(|line| is_content(line)).filter(|line| leading_spaces(line) > dash)?;
+    first.replace_range(dash..=dash, "-");
+    Some(lines)
 }
 
 fn canonical_mapping(yaml: &str) -> Option<Mapping> {
@@ -78,16 +244,16 @@ struct Entry {
     comment: Option<String>,
 }
 
-/// Write the new value at `path` (or remove it) into the file's lines. The
-/// path is looked up level by level, also in dotted (`issue.types:`) and,
-/// at the top, flat (`issue_types:`) spellings; a missing key is appended
-/// to the end of its parent block.
-fn apply(lines: &mut Vec<String>, path: &[String], root: &Mapping) {
-    let (mut start, mut end, mut indent, mut depth) = (0, lines.len(), 0, 0);
+/// Write the new value at `path` (or remove it) into the lines of a mapping
+/// whose keys stand at `base`. The path is looked up level by level, also in
+/// dotted (`issue.types:`) and, at the top, flat (`issue_types:`) spellings; a
+/// missing key is appended to the end of its parent block.
+fn apply(lines: &mut Vec<String>, path: &[String], root: &Mapping, base: usize) {
+    let (mut start, mut end, mut indent, mut depth) = (0, lines.len(), base, 0);
     while depth < path.len() {
         let found = (depth..path.len()).find_map(|last| {
             let dotted = path[depth..=last].join(".");
-            let flat = if depth == 0 { crate::config::fields::flat_for_alias(&dotted) } else { None };
+            let flat = if depth == 0 && base == 0 { crate::config::fields::flat_for_alias(&dotted) } else { None };
             find_entry(lines, start, end, indent, &dotted)
                 .or_else(|| flat.and_then(|flat| find_entry(lines, start, end, indent, flat)))
                 .map(|entry| (last, entry))
@@ -167,6 +333,11 @@ fn find_entry(lines: &[String], start: usize, end: usize, indent: usize, key: &s
         stop -= 1;
     }
     let (value, comment) = split_comment(&rest);
+    if value.starts_with(['|', '>']) {
+        // `#` lines at the end of a block text are part of it.
+        let more = lines[stop..].iter().take_while(|line| !is_content(line)).collect::<Vec<_>>();
+        stop += more.iter().rposition(|line| !line.trim().is_empty() && leading_spaces(line) > indent).map_or(0, |last| last + 1);
+    }
     Some(Entry { line, end: stop, key: key.to_string(), value, comment })
 }
 
@@ -365,6 +536,12 @@ mod tests {
         let existing = "agent:\n  worktree:\n# owner: 3\n    max_parallel_jobs: 3 # owner\n    waiting_run: [cargo]\n";
         let new = "agent:\n  worktree:\n    max_parallel_jobs: 4\n    waiting_run: [cargo]\n";
         assert_eq!(patched(existing, new).unwrap(), "agent:\n  worktree:\n# owner: 3\n    max_parallel_jobs: 4 # owner\n    waiting_run: [cargo]\n");
+    }
+
+    #[test]
+    fn a_block_text_is_replaced_with_its_last_hash_line() {
+        let existing = "a:\n  run: |\n    echo one\n    # in the text\n# next\nb: 1\n";
+        assert_eq!(patched(existing, "a:\n  run: echo two\nb: 1\n").unwrap(), "a:\n  run: echo two\n# next\nb: 1\n");
     }
 
     #[test]

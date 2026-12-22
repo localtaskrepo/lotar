@@ -22,14 +22,72 @@ pub fn load_home_automation() -> LoTaRResult<Option<AutomationFile>> {
     load_automation_from_path(&path)
 }
 
-pub fn save_global_automation(tasks_dir: &Path, file: &AutomationFile) -> LoTaRResult<()> {
-    let path = crate::utils::paths::global_automation_path(tasks_dir);
-    crate::trust::TrustService::rewrite(tasks_dir, || write_automation_file(&path, file))
+/// Save the rules of a scope (the project's file, else the repository's) and
+/// say whether the file changed (DEV-102: the same rules leave it untouched).
+/// A current file that doesn't parse strictly refuses the save, which would
+/// delete what lotar can't read from it (DEV-1587). A trusted workspace stays
+/// trusted.
+pub fn save_automation(tasks_dir: &Path, project: Option<&str>, file: &AutomationFile) -> LoTaRResult<bool> {
+    let (scope, path) = match project {
+        Some(prefix) => ("project", crate::utils::paths::project_automation_path(tasks_dir, prefix)),
+        None => ("global", crate::utils::paths::global_automation_path(tasks_dir)),
+    };
+    let existing = match fs::read_to_string(&path) {
+        Ok(content) => Some(content),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
+        Err(err) => return Err(LoTaRError::ValidationError(format!("Failed to read the current {scope} automation file: {err}"))),
+    };
+    let payload = match existing {
+        Some(content) => {
+            let current = serde_yaml_ng::from_str::<AutomationFile>(&content).map_err(|err| {
+                // The lenient parse names the rule.
+                let problem = parse_lenient(&content).map_or_else(|_| err.to_string(), |(_, skipped)| skipped.join("; "));
+                LoTaRError::ValidationError(format!(
+                    "Rules not saved: the current {scope} automation file doesn't parse, and saving would delete what LoTaR can't read: {problem}. \
+                     Fix it in the file first; `lotar config validate` lists every problem"
+                ))
+            })?;
+            if files_effectively_equal(&current, file) {
+                return Ok(false);
+            }
+            to_yaml_preserving(&content, &current, file)?
+        }
+        None => to_canonical_yaml(file)?,
+    };
+    crate::trust::TrustService::rewrite(tasks_dir, || write_automation_file(&path, &payload))?;
+    Ok(true)
 }
 
-pub fn save_project_automation(tasks_dir: &Path, project: &str, file: &AutomationFile) -> LoTaRResult<()> {
-    let path = crate::utils::paths::project_automation_path(tasks_dir, project);
-    crate::trust::TrustService::rewrite(tasks_dir, || write_automation_file(&path, file))
+/// `file` written over the text the user wrote: only the rules and settings
+/// that differ from `current` change, so comments and formatting elsewhere stay
+/// (DEV-1587). A file that can't be edited into exactly `file` becomes
+/// canonical YAML.
+fn to_yaml_preserving(existing: &str, current: &AutomationFile, file: &AutomationFile) -> LoTaRResult<String> {
+    let parse = |text: &str| serde_yaml_ng::from_str::<AutomationFile>(text).ok();
+    let (old, new) = (current.automation.rules(), file.automation.rules());
+    let path: &[&str] = match current.automation {
+        AutomationRuleSet::List(_) => &["automation"],
+        AutomationRuleSet::Rules { .. } => &["automation", "rules"],
+    };
+    let values = |rules: &[AutomationRule]| rules.iter().map(serde_yaml_ng::to_value).collect::<Result<Vec<_>, _>>();
+    let with_rules = if old == new {
+        None
+    } else {
+        let reads_as =
+            |text: &str, index: usize| serde_yaml_ng::from_str::<Vec<AutomationRule>>(text).is_ok_and(|rules| rules.as_slice() == &new[index..=index]);
+        let verify = |text: &str| parse(text).is_some_and(|patched| patched.automation.rules() == new);
+        crate::config::yaml_patch::patch_items(existing, path, &values(old)?, &values(new)?, reads_as, verify)
+            .and_then(|text| parse(&text).map(|patched| (text, patched)))
+    };
+    let (text, base) = with_rules.as_ref().map_or((existing, current), |(text, base)| (text.as_str(), base));
+    if files_effectively_equal(base, file) {
+        return Ok(text.to_string());
+    }
+    let canonical = to_canonical_yaml(file)?;
+    let patched = crate::config::yaml_patch::patch_keys(text, &to_canonical_yaml(base)?, &canonical, |text| {
+        parse(text).is_some_and(|patched| files_effectively_equal(&patched, file))
+    });
+    Ok(patched.unwrap_or(canonical))
 }
 
 pub fn to_canonical_yaml(file: &AutomationFile) -> LoTaRResult<String> {
@@ -183,12 +241,18 @@ pub fn parse_lenient(content: &str) -> LoTaRResult<(AutomationFile, Vec<String>)
     Ok((AutomationFile { automation: AutomationRuleSet::Rules { rules: kept, max_iterations, shared } }, skipped))
 }
 
-fn write_automation_file(path: &Path, file: &AutomationFile) -> LoTaRResult<()> {
+/// Replace the file atomically. A link, such as a hub's shared rules kept in a
+/// config folder, stays one: the file it points to is replaced.
+fn write_automation_file(path: &Path, payload: &str) -> LoTaRResult<()> {
+    let path = match fs::canonicalize(path) {
+        Ok(target) => target,
+        // A link to a file that doesn't exist yet.
+        Err(_) => fs::read_link(path).map_or_else(|_| path.to_path_buf(), |target| path.parent().unwrap_or(Path::new("")).join(target)),
+    };
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let payload = to_canonical_yaml(file)?;
-    fs::write(path, payload)?;
+    crate::storage::safety::atomic_write_file(&path, payload)?;
     Ok(())
 }
 

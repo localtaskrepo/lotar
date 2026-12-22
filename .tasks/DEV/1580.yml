@@ -5,11 +5,12 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T21:01:56.323336+00:00
-modified: 2026-12-23T06:43:38.219525+00:00
+modified: 2026-12-23T06:58:41.944569+00:00
 effort: 1.28pt
 relationships:
   related:
   - DEV-1567
+  - DEV-1575
 comments:
 - date: 2026-12-22T23:16:28.391853+00:00
   author: claude
@@ -107,6 +108,30 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51243739613'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T06:57:44.661827+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `db241f346` on `main`
+
+    - Rebase conflict in `docs/help/serve.md`: main (DEV-1575) rewrote the sprint/release sentence and added a paragraph; this branch added a new Config/Automation/Scan paragraph. Kept main's text and inserted the branch's paragraph before it.
+    - `worktree.ts create` ran fine; CI on `f898352f7` passed (lint, UI unit, Rust, smoke): https://github.com/localtaskrepo/lotar/actions/runs/51268706226; `merge/DEV-1580` deleted.
+    - Fast-forwarded main, amended pending `.tasks` changes into it, pushed `600bfc0ae..db241f346`.
+    - No rule or config files changed: no `lotar trust` needed. No follow-up work left by fix or review: no new tickets.
+  report:
+    commits:
+    - hash: db241f346
+      what: DEV-1580 Scan, Config and Automation on a hub don't say which folder they act on
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51268706226 on f898352f7 (db241f346 adds only .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51268706226 on f898352f7
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51268706226 on f898352f7
+  job: job-20261223T040533.887Z-263
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8a8e378206bad25a81d707cb58510f0f1b90d03519cdf68c321be97d82aa42e
 - attachment: automation-after-dark-1440.46f4d626567b52e68f128afa307c0c38.png
@@ -163,7 +188,7 @@ description: |-
 tags:
 - web-ui
 - ui
-- job-paused
+- live-pending
 history:
 - at: 2026-12-22T21:01:59.524713+00:00
   actor: claude
@@ -431,4 +456,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e0a1073ac2b6a8088cf880dd0b3c5c39619ce3dd87cb77761eebc600534929c
+- at: 2026-12-23T06:57:44.890152+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1575"]}'
+- at: 2026-12-23T06:58:41.944569+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, job-paused
+    new: web-ui, ui, live-pending
 fix_provider: claude
