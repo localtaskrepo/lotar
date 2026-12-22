@@ -1,15 +1,50 @@
 title: 'Automation: saving rules over REST deletes a rule lotar can''t parse, and all comments in the file'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T21:37:32.091732+00:00
-modified: 2026-12-22T23:31:56.750259+00:00
+modified: 2026-12-22T23:52:26.792475+00:00
 relationships:
   related:
   - DEV-1570
   - DEV-811
+  - DEV-1586
+comments:
+- date: 2026-12-22T23:52:11.674766+00:00
+  author: claude
+  text: |-
+    Saving rules now changes only what differs in the file, and refuses when the file holds something lotar can't read.
+
+    - **Refusal**: project's and repository's file alike. The 400 names the rule, and the file stays byte for byte the same.
+    - **Comments**: `yaml_patch` fits, so I extended it to lists of rules. Changing, adding, removing or moving a rule keeps comments and formatting elsewhere. Tried on a copy of the hub's 114-rule file by toggling `enabled` on each rule: no other line was lost.
+    - **Comments still lost**: inside a rule that can't be edited in place (such as the old spelling `triggers:`), directly above a removed rule, and in the whole file when the list is written on one line or loses its last rule. `docs/help/automation.md` says so.
+    - **Write**: atomic, and a trusted workspace stays trusted. A symlinked rules file, as the standards hub has, stays a link.
+    - **Also fixed**: `config set` left the last `#` line of a `|` text behind when it replaced that text.
+    - **Overlap**: no conflict with `main` or with DEV-1586 (`beb775493`); I didn't run the tests on the two combined. With DEV-1586 merged, a misspelled event or action key in the stored file refuses the save too.
+    - **A slip of mine**: a wildcard path started another session's script (curator CUR-40, `e.py`) in this worktree. It stopped at its first file read and changed nothing here.
+  report:
+    commits:
+    - hash: eb85c1b5b
+      what: saving rules keeps comments and refuses a file lotar can't read
+    checks:
+    - command: cargo nextest, 12 new dev1587 tests
+      result: passed
+      reason: 8 of the first 9 failed before the fix
+    - command: npm run test:rust:agent, automation/config/docs filter, 692 tests
+      result: passed
+    - command: npm run test:rust:agent -- -E 'test(dev118)'
+      result: failed
+      reason: all 22 tests pass, but the runner exits 1 because a dev1188 test leaves .lotar-test-scratch; the same filter without dev1188 exits 0
+    - command: smoke api.automation and ui.automation, 19 tests
+      result: passed
+    - command: npm run lint, each part on its own
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: its --list picks no spec for these files
+    next: Review, then merge
+  job: job-20261222T215203.586Z-779
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b59a8e3a861a22981889dad0a2bfcee185e4e2aac31496e21c293beab7ac065
 description: |-
@@ -69,3 +104,20 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b59a8e3a861a22981889dad0a2bfcee185e4e2aac31496e21c293beab7ac065
+- at: 2026-12-22T23:43:57.171666+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1586"]}'
+- at: 2026-12-22T23:52:25.151246+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-22T23:52:26.792475+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

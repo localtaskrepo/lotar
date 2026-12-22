@@ -1,16 +1,47 @@
 title: 'Automation: a misspelled event or action key passes config validate, and the rule silently does nothing'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T21:37:27.568294+00:00
-modified: 2026-12-22T23:30:54.651060+00:00
+modified: 2026-12-22T23:44:14.217663+00:00
 relationships:
   related:
   - DEV-1570
   - DEV-1165
   - DEV-993
+  - DEV-1587
+comments:
+- date: 2026-12-22T23:43:56.264480+00:00
+  author: claude
+  text: |-
+    A misspelled event or action key now fails `lotar config validate` and saving, and its rule is skipped with a warning.
+
+    - **Validate** names the key and the rule by its place in the file: ``automation.rules[0].on.created: unknown field `add_tag`, expected one of ...``. Tried end to end with the ticket's `add_tag` rule.
+    - **At runtime** `lotar add` warned `rule 1 'Typo' is skipped, the other rules run`, and the file's other rule added its tag.
+    - **Saving** over REST answers 400 with the key.
+    - **Also strict now**: `from`/`to` under `changes:` (`form:` passed before), and a stray key in a `comment` map, which was ignored when the rule ran.
+    - **Unchanged**: an unknown key inside a comment's `question` fails only that comment, as documented.
+    - **Existing files**: no unknown key in any of the 21 `automation.yml` files found under `~/Development`, `.tasks/DEV/automation.yml` included. This repo has no `.tasks/automation.yml`.
+    - **Test fixtures** in `persistence.rs` and `automation_validation.rs` used `add_tag`/`add_tags` themselves; corrected to `add: { tags: [...] }`.
+    - **Overlap**: none with `main`. DEV-1587 is changing `AutomationService::set` and the save functions, so I left those alone. It decides what a save does when the stored file has a misspelled key.
+  report:
+    commits:
+    - hash: beb775493
+      what: 'unknown keys under on: and in actions are errors'
+    checks:
+    - command: npm run lint, each part on its own
+      result: passed
+    - command: cargo nextest, lotar-agent and the automation tests of lotar-lib, 1483 tests
+      result: passed
+      reason: 426 first failed on a stale target/debug/lotar and passed after cargo build
+    - command: automation smoke specs (api, cli, ui), 35 tests
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: its --list picks no spec for these files
+    next: Review, then merge
+  job: job-20261222T215155.398Z-778
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02aca79c2b972cca0748dc8740ff8958387ef51eacb0b9a8aef1b8d4f90464d9
 description: |-
@@ -28,12 +59,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests first: one case per type above.
-  - [ ] `lotar config validate` fails on an unknown key under `on:` and at every level of an action, naming the key and the rule.
-  - [ ] At runtime such a rule is skipped with the DEV-1165 warning; the file's other rules still run.
-  - [ ] Saving rules (REST) refuses such a key.
-  - [ ] Every documented key and alias still loads (`label`/`labels`, the event names in `docs/help/automation.md`), and lotar's own `.tasks/automation.yml` and `.tasks/DEV/automation.yml` validate; a key they turn out to misspell is named in the hand-off.
-  - [ ] The Validation section of `docs/help/automation.md` says so.
+  - [x] Failing tests first: one case per type above.
+  - [x] `lotar config validate` fails on an unknown key under `on:` and at every level of an action, naming the key and the rule.
+  - [x] At runtime such a rule is skipped with the DEV-1165 warning; the file's other rules still run.
+  - [x] Saving rules (REST) refuses such a key.
+  - [x] Every documented key and alias still loads (`label`/`labels`, the event names in `docs/help/automation.md`), and lotar's own `.tasks/automation.yml` and `.tasks/DEV/automation.yml` validate; a key they turn out to misspell is named in the hand-off.
+  - [x] The Validation section of `docs/help/automation.md` says so.
 tags:
 - spare
 history:
@@ -76,3 +107,25 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02aca79c2b972cca0748dc8740ff8958387ef51eacb0b9a8aef1b8d4f90464d9
+- at: 2026-12-22T23:43:55.918331+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-22T23:43:57.171346+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1587"]}'
+- at: 2026-12-22T23:44:13.040596+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-22T23:44:14.217663+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

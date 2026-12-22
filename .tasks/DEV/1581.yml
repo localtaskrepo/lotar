@@ -1,10 +1,11 @@
 title: 'Calendar: the "N more tickets" row is squashed to 4 px (desktop) or cut off (phone), so hidden tickets look missing'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-22T21:16:29.643755+00:00
-modified: 2026-12-22T23:14:28.062385+00:00
+modified: 2026-12-23T00:12:04.706740+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -43,6 +44,23 @@ comments:
       reason: the merge runs them
     next: Review on another model, then merge
   job: job-20261222T212248.726Z-743
+- date: 2026-12-22T23:52:50.636659+00:00
+  author: claude
+  text: 'Stalled since 2026-12-22T23:14Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T00:11:48.594996+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `1305410e0` (only commit on `agent/DEV-1581`, no newer ticket branch), the ticket, its Done when, the fix comment, DEV-1572, AGENTS.md, `git log -5 main -- view/pages/Calendar.vue` (no recent change the fix relies on).
+    - The fix measures the day's list and each chip (`ResizeObserver` directive, `view/pages/Calendar.vue`); the list has `contain: size`, so tickets never grow a day, only pills do. Day cells are keyed by date and the grid by month, so the directive's fixed value can't go stale.
+    - Failing test first: `smoke/tests/ui.calendar-overflow.smoke.spec.ts` fails with main's `Calendar.vue` (`2026-12-09 at 1920 px: readable false`) and passes on the branch (`npx vitest run --config smoke/vitest.config.ts <spec>` after `npm run build:smoke`). File put back and rebuilt.
+    - `npm run lint`: passed. `worktree.ts create`: ran clean.
+    - Own screenshots, own data (47 tickets, 6 sprints over one week), light and dark, 1920/1440/390, with and without the sprint schedule: the row is 24 px and inside its cell on every overflowing day; shown plus hidden matches each day's count; phone shows `+N`.
+    - Read the fix agent's 12 before/after screenshots: the bug shows before, fixed after. They have no sprint view; mine cover it.
+    - Worth knowing, matches the Done when: a week full of sprint pills grows only enough for the row, so those days show 0 tickets plus "N more tickets" (seen on 15 and 16 Dec with 6 pills).
+    - No minor tickets filed.
+  job: job-20261223T000730.373Z-142
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae750be37e3450d58ee350936758c1ee07e62e477fe3accbd6f38fcb26961efbf
 - attachment: calendar-before-light-1920.0382ab346a20e365e0600fdd373a582e.png
@@ -57,6 +75,7 @@ references:
 - attachment: calendar-after-dark-1920.9a4bbb81f7053ed014508ca3b2dce409.png
 - attachment: calendar-after-dark-1440.6c99183f9506b24cdb3e7fdf750095d1.png
 - attachment: calendar-after-dark-390.1b44aea1d87a7b3d0adbe4b82f544035.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac5b2277c7dd3774b591490715c19ee954849aad63fc4603787ef29c006dc2ed
 description: |-
   Found while working on DEV-1572; also on main before that change.
 
@@ -203,4 +222,41 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-22T23:52:47.455107+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-22T23:52:48.195544+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-23T00:08:26.027072+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac5b2277c7dd3774b591490715c19ee954849aad63fc4603787ef29c006dc2ed
+- at: 2026-12-23T00:12:02.157602+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, ui
+    new: web-ui, spare, ui, review-passed
+- at: 2026-12-23T00:12:04.706740+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, spare, ui, review-passed
+    new: web-ui, spare, ui
 fix_provider: claude

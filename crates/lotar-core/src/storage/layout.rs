@@ -11,8 +11,11 @@
 //! reads a task ID back from a path goes through this module.
 
 use serde::{Deserialize, Serialize};
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Folder inside a project that holds archived tasks.
 pub const ARCHIVE_DIR: &str = "@archive";
@@ -101,12 +104,106 @@ pub fn unique_numbers(project: &str, files: Vec<TaskFile>) -> Vec<TaskFile> {
 /// than one result means the number is duplicated (for example after a
 /// merge), and callers must refuse to pick one.
 pub fn find(project_dir: &Path, number: u64) -> Vec<TaskFile> {
+    TaskFilesMemo::find(project_dir, number).unwrap_or_else(|| {
+        let found = find_on_disk(project_dir, number);
+        TaskFilesMemo::keep(project_dir, number, &found);
+        found
+    })
+}
+
+fn find_on_disk(project_dir: &Path, number: u64) -> Vec<TaskFile> {
     let mut found = Vec::new();
     let mut wanted = |n: u64| n == number;
     walk(project_dir, false, &mut wanted, &mut found);
     walk(&project_dir.join(ARCHIVE_DIR), true, &mut wanted, &mut found);
     found.sort_by(|a, b| a.path.cmp(&b.path));
     found
+}
+
+/// Task files by number, their paths below the project folder.
+type FilesByNumber = HashMap<u64, Vec<TaskFile>>;
+
+thread_local! {
+    /// By canonical project folder, so every spelling of it shares one listing.
+    static FILES_MEMO: RefCell<Option<HashMap<PathBuf, FilesByNumber>>> = const { RefCell::new(None) };
+}
+
+/// While open, [`find`] lists a project's folders once on this thread, not
+/// once per lookup: archiving one ticket looks it up about ten times, which
+/// took 0.3 s per ticket in a project of 4000 (DEV-1565). A remembered file
+/// that is gone, or a number not listed, is looked for on disk again. Meant
+/// for one command: a second copy of a listed ticket that another process
+/// adds while it is open stays unseen until it drops.
+pub struct TaskFilesMemo {
+    owner: bool,
+}
+
+impl TaskFilesMemo {
+    pub fn open() -> Self {
+        let owner = FILES_MEMO.with(|memo| {
+            let mut memo = memo.borrow_mut();
+            memo.is_none().then(|| *memo = Some(HashMap::new())).is_some()
+        });
+        Self { owner }
+    }
+
+    /// The remembered files of `number`, all still there; `None` when they
+    /// must be looked for on disk.
+    fn find(project_dir: &Path, number: u64) -> Option<Vec<TaskFile>> {
+        Self::with(project_dir, |files| {
+            let found: Vec<TaskFile> = files.get(&number)?.iter().map(|file| TaskFile { path: project_dir.join(&file.path), ..file.clone() }).collect();
+            found.iter().all(|file| file.path.is_file()).then_some(found)
+        })
+        .flatten()
+    }
+
+    /// Remember where `number` is stored now; without files, forget it.
+    pub(crate) fn keep(project_dir: &Path, number: u64, found: &[TaskFile]) {
+        Self::with(project_dir, |files| {
+            let relative = |file: &TaskFile| file.path.strip_prefix(project_dir).ok().map(|path| TaskFile { path: path.to_path_buf(), ..file.clone() });
+            match found.iter().map(relative).collect::<Option<Vec<_>>>() {
+                Some(found) if !found.is_empty() => files.insert(number, found),
+                _ => files.remove(&number),
+            };
+        });
+    }
+
+    /// Run `body` on the project's listing, read on first use; `None` when no
+    /// memo is open.
+    fn with<T>(project_dir: &Path, body: impl FnOnce(&mut FilesByNumber) -> T) -> Option<T> {
+        FILES_MEMO.with(|memo| {
+            let mut memo = memo.borrow_mut();
+            let key = memo.is_some().then(|| project_dir.canonicalize().ok()).flatten()?;
+            let files = memo.as_mut()?.entry(key).or_insert_with(|| {
+                let mut files = FilesByNumber::new();
+                for file in task_files(project_dir, ArchiveFilter::All) {
+                    if let Ok(path) = file.path.strip_prefix(project_dir) {
+                        files.entry(file.number).or_default().push(TaskFile { path: path.to_path_buf(), ..file });
+                    }
+                }
+                files
+            });
+            Some(body(files))
+        })
+    }
+}
+
+impl Drop for TaskFilesMemo {
+    fn drop(&mut self) {
+        if self.owner {
+            FILES_MEMO.with(|memo| memo.borrow_mut().take());
+        }
+    }
+}
+
+/// Folder entries [`walk`] read, on any thread.
+static ENTRIES_READ: AtomicU64 = AtomicU64::new(0);
+
+/// How many folder entries this process read looking for task files so far,
+/// for tests that check a run doesn't list the project per ticket (DEV-1565).
+#[doc(hidden)]
+pub fn entries_read() -> u64 {
+    ENTRIES_READ.load(Ordering::Relaxed)
 }
 
 /// Highest task number stored anywhere in the project, archive included, so a
@@ -188,6 +285,7 @@ fn walk(dir: &Path, archived: bool, wanted: &mut dyn FnMut(u64) -> bool, found: 
             continue;
         };
         for entry in entries.flatten() {
+            ENTRIES_READ.fetch_add(1, Ordering::Relaxed);
             let path = entry.path();
             let Ok(kind) = entry.file_type() else {
                 continue;
@@ -200,12 +298,12 @@ fn walk(dir: &Path, archived: bool, wanted: &mut dyn FnMut(u64) -> bool, found: 
                 continue;
             }
             let is_yml = path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("yml"));
-            // Symlinked task files keep working as before (`is_file` follows them).
-            if !is_yml || !path.is_file() {
-                continue;
-            }
-            if let Some(number) = crate::utils::filesystem::file_numeric_stem(&path)
+            // Symlinked task files keep working as before (`is_file` follows
+            // them). Last: it `stat`s the file, and a lookup wants one number.
+            if is_yml
+                && let Some(number) = crate::utils::filesystem::file_numeric_stem(&path)
                 && wanted(number)
+                && path.is_file()
             {
                 found.push(TaskFile { number, path, archived });
             }
@@ -252,6 +350,31 @@ mod tests {
         touch(&dev.join("a").join("1.yml"));
         touch(&dev.join("@archive").join("1.yml"));
         assert_eq!(find(&dev, 1).len(), 2);
+    }
+
+    #[test]
+    fn an_open_memo_lists_the_project_once_and_follows_changes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dev = tmp.path().join("DEV");
+        for number in 1..=50 {
+            touch(&dev.join(format!("{number}.yml")));
+        }
+        touch(&dev.join("web").join("50.yml"));
+        let paths = |number| find(&dev, number).into_iter().map(|file| (file.path, file.archived)).collect::<Vec<_>>();
+
+        let _memo = TaskFilesMemo::open();
+        assert_eq!(paths(1), [(dev.join("1.yml"), false)]);
+        assert_eq!(paths(50).len(), 2, "a duplicate is still reported");
+        // Another process moves, adds and deletes tickets.
+        fs::create_dir_all(dev.join(ARCHIVE_DIR)).unwrap();
+        fs::rename(dev.join("1.yml"), dev.join(ARCHIVE_DIR).join("1.yml")).unwrap();
+        assert_eq!(paths(1), [(dev.join(ARCHIVE_DIR).join("1.yml"), true)]);
+        touch(&dev.join("51.yml"));
+        assert_eq!(paths(51), [(dev.join("51.yml"), false)]);
+        fs::remove_file(dev.join("2.yml")).unwrap();
+        assert!(paths(2).is_empty());
+        fs::remove_file(dev.join("web").join("50.yml")).unwrap();
+        assert_eq!(paths(50), [(dev.join("50.yml"), false)]);
     }
 
     #[test]

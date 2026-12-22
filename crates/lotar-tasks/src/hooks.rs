@@ -126,10 +126,15 @@ impl Drop for TaskEventsPaused {
     }
 }
 
+/// Whether a [`TaskEventsPaused`] holds: no need to read a task for its event.
+pub(crate) fn task_events_paused() -> bool {
+    TASK_EVENTS_PAUSED.with(Cell::get)
+}
+
 /// Fire `event` on `task` unless a [`TaskEventsPaused`] holds. `vars` are
 /// extra template values (`sprint.id`, `release.version`).
 pub(crate) fn fire_task_event(storage: &mut Storage, event: TaskEvent, task: &TaskDTO, previous: Option<&TaskDTO>, vars: &[(&str, String)]) {
-    if TASK_EVENTS_PAUSED.with(Cell::get) {
+    if task_events_paused() {
         return;
     }
     get().task_event(storage, event, task, previous, vars);

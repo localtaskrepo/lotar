@@ -1,16 +1,50 @@
 title: 'Sprint calendar and velocity make up dates: a sprint without dates shows today and ''starts overdue by 0m'''
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T22:09:36.384960+00:00
-modified: 2026-12-22T23:17:20.403854+00:00
+modified: 2026-12-23T00:02:26.660568+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1589
   - DEV-1575
+comments:
+- date: 2026-12-23T00:02:13.675751+00:00
+  author: claude
+  text: |-
+    Sprint calendar and velocity no longer make up dates: a missing date shows as missing.
+
+    - **Cause:** `resolve_calendar_start`/`_end` (`sprint_timing.rs`) fell back to the file's created and changed times. They now use only actual, planned and length-computed dates.
+    - **Now shown:** no dates: `window pending`, "start date tbd"; started without an end: `<start> -> ?`, "in progress". The JSON leaves the missing fields out.
+    - **Order in the calendar:** sprints without a start come last, by ID, also one that has only an end date.
+    - **Changed order in velocity (undated only):** with `--include-active`, a started sprint without an end or length now sorts by its start, before by its file's last change. With `--limit` it can therefore drop out behind sprints that closed after it started. Dated sprints sort as before.
+    - **REST and MCP:** only velocity is offered there. `docs/openapi.json` and `view/api/types.ts` already allow missing `start` and `end`, so they are unchanged.
+    - **Help:** `docs/help/sprints.md` describes this. I also removed its claim that the calendar matches a REST response: there is no such route.
+    - **One copy** of `format_calendar_window` is left; the burndown code is untouched.
+    - **Tests:** two new ones, both failed before the fix (`cli_sprint_calendar_test.rs`, `cli_sprint_velocity_test.rs`).
+    - **Overlap:** none with `main`; `agent/DEV-1575` changes none of these files.
+  report:
+    commits:
+    - hash: 01b8623ba
+      what: calendar and velocity use only actual and planned dates
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:rust -- sprint velocity mcp_schema get_conformance dev21
+      result: passed
+      reason: 214 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T221146.541Z-805
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f3d9908e7ada2d1dad0d3de2bd38d4cd601762c7f10c7813f0ce65f82b3aba6
 description: |-
   Found by the spare pass DEV-1589 (binary 0.18.0-next.2, scratch workspace).
 
@@ -27,12 +61,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests first: a pending sprint without dates, a started one without an end, and one whose start date can't be read.
-  - [ ] Calendar and velocity use only actual and planned dates (with the end computed from the length). Without a start: "start date tbd". Started without an end: "in progress" and `<start> -> ?`. Without both: "window pending".
-  - [ ] In CLI JSON, REST and MCP the missing `start`, `end` and `time_until_*_days` are left out, and `docs/openapi.json` and `view/api/types.ts` allow that.
-  - [ ] Sprints without a start sort after the dated ones, by ID. A completed sprint keeps its real dates. Which sprints velocity includes, and their order, stays the same where dates exist; a change for undated ones is named in the hand-off.
-  - [ ] The burndown, which has its own window, is unchanged.
-  - [ ] One copy of `format_calendar_window` is left.
+  - [x] Failing tests first: a pending sprint without dates, a started one without an end, and one whose start date can't be read.
+  - [x] Calendar and velocity use only actual and planned dates (with the end computed from the length). Without a start: "start date tbd". Started without an end: "in progress" and `<start> -> ?`. Without both: "window pending".
+  - [x] In CLI JSON, REST and MCP the missing `start`, `end` and `time_until_*_days` are left out, and `docs/openapi.json` and `view/api/types.ts` allow that.
+  - [x] Sprints without a start sort after the dated ones, by ID. A completed sprint keeps its real dates. Which sprints velocity includes, and their order, stays the same where dates exist; a change for undated ones is named in the hand-off.
+  - [x] The burndown, which has its own window, is unchanged.
+  - [x] One copy of `format_calendar_window` is left.
 tags:
 - spare
 history:
@@ -64,3 +98,31 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-22T23:56:43.338130+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T23:56:56.944143+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f3d9908e7ada2d1dad0d3de2bd38d4cd601762c7f10c7813f0ce65f82b3aba6
+- at: 2026-12-23T00:02:13.471275+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-23T00:02:26.396900+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T00:02:26.660568+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

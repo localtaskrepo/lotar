@@ -467,6 +467,11 @@ impl StorageOperations {
                 fs::create_dir_all(parent)?;
             }
             fs::rename(&file, &target)?;
+            crate::storage::layout::TaskFilesMemo::keep(
+                &project_path,
+                parsed.number,
+                &[crate::storage::layout::TaskFile { number: parsed.number, path: target.clone(), archived: archive }],
+            );
             crate::storage::write_log::record(id);
             Ok(Some((file, target)))
         })

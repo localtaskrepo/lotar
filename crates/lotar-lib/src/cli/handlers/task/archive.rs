@@ -47,6 +47,9 @@ pub(crate) fn execute(
     let mut changed = Vec::new();
     let mut unchanged = Vec::new();
     let mut failed: Vec<(String, String)> = Vec::new();
+    // One listing of the workspace and of each project for all tickets (DEV-1565).
+    let _roots = crate::storage::locator::TaskRootsMemo::open();
+    let _files = crate::storage::layout::TaskFilesMemo::open();
     for id in &ids {
         if args.dry_run {
             let prefix = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default();

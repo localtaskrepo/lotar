@@ -1,0 +1,42 @@
+title: Job transcript stops at the first event line that isn't valid UTF-8
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T23:44:07.696231+00:00
+modified: 2026-12-22T23:53:40.716078+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - harnessmux:HARN-131
+description: |-
+  Found while fixing harnessmux HARN-131, from reading the code (not reproduced): `scan` in `crates/lotar-agent/src/services/agent_job_service/transcript.rs` reads a session's event log with `BufReader::lines().map_while(Result::ok)`. A line cut inside a character (full disk, power loss) ends the read there, so every later turn is missing from the job's transcript. harnessmux now appends the next event on its own line after such a cut, so those events are there to be read.
+
+  ## Done when
+
+  - [ ] A line that isn't valid UTF-8 is skipped like any other line that is no event; the events after it are in the transcript.
+  - [ ] A real read error still ends the read.
+  - [ ] A test with a log cut inside an `é` and more events after it fails first.
+tags:
+- health
+- spare
+custom_fields:
+  finding: transcript-utf8:agent_job_service/transcript.rs
+history:
+- at: 2026-12-22T23:44:13.212373+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-22T23:53:40.538557+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-22T23:53:40.716078+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

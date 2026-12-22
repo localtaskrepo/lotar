@@ -1158,6 +1158,8 @@ impl AutomationService {
         let _least_busy = LeastBusyMemo::new();
         // One listing of the tasks dir's parent for the run (DEV-1099).
         let _roots = crate::storage::locator::TaskRootsMemo::open();
+        // One listing of each project's files for the ID lookups (DEV-1565).
+        let _files = crate::storage::layout::TaskFilesMemo::open();
         // One relationship inventory, read again after a write (DEV-1117).
         let _dependencies = crate::services::relationships::DependencyMemo::open();
         // One listing for the whole run: reading each task on its own
@@ -1331,9 +1333,14 @@ impl AutomationService {
     ) -> Vec<ManualRunEntry> {
         let tasks_dir = storage.root_path.clone();
         let mut entries = Vec::new();
-        // Read again when a manual rule just changed it.
+        let waits = |task: &TaskDTO| !task.relationships.depends_on.is_empty() && !task.task_state.as_ref().is_some_and(|state| state.is_done);
+        // Read again when a manual rule just changed it; its epic progress
+        // reads every ticket, so only when it can matter (DEV-1565).
         let reread;
         let task = if changed {
+            if !TaskService::get_without_progress(storage, &task.id, None).is_ok_and(|current| waits(&current)) {
+                return entries;
+            }
             let Ok(current) = TaskService::get(storage, &task.id, None) else {
                 return entries;
             };
@@ -1342,10 +1349,7 @@ impl AutomationService {
         } else {
             task
         };
-        if task.relationships.depends_on.is_empty()
-            || task.task_state.as_ref().is_some_and(|state| state.is_done)
-            || !find_blocked_dependencies(storage, task).is_ok_and(|open| open.is_empty())
-        {
+        if !waits(task) || !find_blocked_dependencies(storage, task).is_ok_and(|open| open.is_empty()) {
             return entries;
         }
         // A job held back for the prerequisites continues the ticket itself
@@ -3174,8 +3178,9 @@ fn apply_action_steps(
 ) -> LoTaRResult<Vec<String>> {
     // Compose against the latest persisted state, including side effects of
     // earlier actions in this dispatch (collection commits, sprint
-    // assignment, comments).
-    let base = TaskService::get(storage, &current.id, None)?;
+    // assignment, comments). No step reads its epic progress, which would
+    // read every ticket for each one a rule acts on (DEV-1565).
+    let base = TaskService::get_without_progress(storage, &current.id, None)?;
     #[cfg(test)]
     action_read_barrier::pause();
 

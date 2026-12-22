@@ -889,6 +889,12 @@ impl TaskService {
         Self::get_with_deletion(storage, id, project, false)
     }
 
+    /// [`Self::get`] without `child_progress`, which reads the summary of
+    /// every task in the workspace (DEV-1565).
+    pub fn get_without_progress(storage: &Storage, id: &str, project: Option<&str>) -> LoTaRResult<TaskDTO> {
+        Self::read(storage, id, project, false)
+    }
+
     /// The ID a request means today (DEV-183). An old ID of a moved task
     /// follows its move stub to the current ID, and an explicit project that
     /// named the old ID's project follows along. Anything else passes through
@@ -917,6 +923,12 @@ impl TaskService {
     }
 
     fn get_with_deletion(storage: &Storage, id: &str, project: Option<&str>, include_deleted: bool) -> LoTaRResult<TaskDTO> {
+        let mut dto = Self::read(storage, id, project, include_deleted)?;
+        crate::services::epic::attach_progress(storage, [&mut dto]);
+        Ok(dto)
+    }
+
+    fn read(storage: &Storage, id: &str, project: Option<&str>, include_deleted: bool) -> LoTaRResult<TaskDTO> {
         let (id, project) = Self::follow_moves(storage, id, project)?;
         let (id, project) = (id.as_str(), project.as_deref());
         // Canonical parse: the project prefix is everything before the FINAL
@@ -947,9 +959,7 @@ impl TaskService {
                 let sprint_lookup = Self::load_sprint_lookup(storage);
                 // Padded aliases (TP-001) surface the canonical spelling (TP-1)
                 // so all transports agree on the task identity.
-                let mut dto = Self::to_dto(&parsed.canonical(), t, Some(&sprint_lookup), &config, Timestamp::now());
-                crate::services::epic::attach_progress(storage, [&mut dto]);
-                Ok(dto)
+                Ok(Self::to_dto(&parsed.canonical(), t, Some(&sprint_lookup), &config, Timestamp::now()))
             }
             None => Err(LoTaRError::TaskNotFound(id.to_string())),
         }
@@ -2345,6 +2355,7 @@ impl TaskService {
 
         // `archived` rules run while the file is still writable (DEV-1038).
         if archive
+            && !crate::hooks::task_events_paused()
             && let Some(stored) = storage.get(&canonical, &derived)
             && !stored.archived
         {

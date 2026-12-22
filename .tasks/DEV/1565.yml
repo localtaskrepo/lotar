@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T19:29:16.335968+00:00
-modified: 2026-12-22T22:15:34.872820+00:00
+modified: 2026-12-23T00:03:05.015841+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -62,9 +62,16 @@ comments:
     - **Main:** it gained `27d12aee5` (DEV-1560, `automation_service.rs`) after the fix comment. `git merge-tree` merges cleanly.
     - No stray files, no UI changes, no owner decisions touched. No tickets filed.
   job: job-20261222T201845.271Z-657
+- date: 2026-12-23T00:03:04.261020+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1565` onto `main` conflicts in `crates/lotar-agent/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1565` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad47d9373570d946fe30ea8c1abc741b3ad9015a83c6a99df34c8c9273b9d8cd0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A956c6c211d94f9e997ed6cfba100baa06ee7e428c83bfc1e468c174a564627f2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab946493c7889c89c6b044bc66ee43552cd483135612b889d334079d91d0c1c0e
 description: |-
   Found 2026-12-22 (STD-988): `lotar automation run "Archive finished tickets"` archived 358 tickets in 300 s in local, and about 81 in 200 s in standards' INBOX (about 3,900 ticket files), on a Mac at load 22.
 
@@ -141,4 +148,9 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-23T00:03:05.015841+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab946493c7889c89c6b044bc66ee43552cd483135612b889d334079d91d0c1c0e
 fix_provider: claude

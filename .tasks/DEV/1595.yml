@@ -1,12 +1,14 @@
 title: 'Config page: a Queue section to edit the queue''s limits, with current readings'
-status: InProgress
+status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-22T22:19:10.550763+00:00
-modified: 2026-12-22T23:26:54.945459+00:00
+modified: 2026-12-22T23:44:30.601864+00:00
 relationships:
+  depends_on:
+  - DEV-1578
   related:
   - DEV-1578
   - DEV-1588
@@ -43,12 +45,97 @@ comments:
     to: 2026-12-22T22:19:23.155158+00:00
     choice:
     - agents
+- date: 2026-12-22T23:44:13.356995+00:00
+  author: claude
+  text: |-
+    The Config page's Agents section now ends with a "Queue limits" card, as on the mockup.
+
+    - **What it does:** edits every limit of the queue, with its default and the current reading beside it. Empty restores the default; a wrong value is refused at its field. Shown for all projects only, not in a project's scope.
+    - **Memory switch:** follows the system until you set it; "Use default" goes back.
+    - **Budget planner:** add, change and remove entries; settings the page doesn't show are kept.
+    - **Links:** Hosts and the queue's state on the Agents page lead to the card.
+    - **Also changed:** `GET /api/status` is version 5 (running jobs and failures per provider, swap %, load per core). Each limit now has its own source label, so `config show --explain` lists them one by one.
+    - **Docs fixed:** `config-reference.md` said the planner can't be set with `config set`; it can.
+    - **Merge order:** the branch sits on DEV-1578's commit `f0e7f6438`, so that ticket merges first (now a dependency). One newer commit on main, no shared files, merges cleanly.
+    - **Not tested:** the card in a lotar built without the `machine` feature, where the memory, disk and planner groups are hidden.
+    - Whole Rust, UI and smoke suites: left to the merge.
+
+    Screenshots (invented data):
+
+    **Config > Agents**
+    - before: [light 1920](attachment:config-agents-before-light-1920.9d45b8a3a90b16e77c627f866ce6580b.webp), [light 1440](attachment:config-agents-before-light-1440.6c740a41884ace87044a60d650e47540.webp), [light 390](attachment:config-agents-before-light-390.92428e49d7153856c9c56ffe509b6093.webp), [dark 1920](attachment:config-agents-before-dark-1920.91fb7322b48d319b2b659858924f3f77.webp), [dark 1440](attachment:config-agents-before-dark-1440.c214cef34818c4f015060adb65a376d5.webp), [dark 390](attachment:config-agents-before-dark-390.77ea82ae20a2b69f09f24bb01567bbb6.webp)
+    - after: [light 1920](attachment:config-agents-after-light-1920.851b700c69e6a97f74ec9cdd1f285557.webp), [light 1440](attachment:config-agents-after-light-1440.8c0c1ab79049bc6da317ca04fe98cfb8.webp), [light 390](attachment:config-agents-after-light-390.afa95f72d2dd926073a1ccecbe2cfea1.webp), [dark 1920](attachment:config-agents-after-dark-1920.fa482f2ad7fd0441fce397bb8fe5b6b7.webp), [dark 1440](attachment:config-agents-after-dark-1440.795cdd00422a239920a6503416a635db.webp), [dark 390](attachment:config-agents-after-dark-390.f2b47c69ce9bf16d4df49e55f9c45a20.webp)
+
+    **Agents: Hosts**
+    - before: [light 1920](attachment:agents-hosts-before-light-1920.2c3b9fcd6ab11e23a9727f357c1fe292.webp), [light 1440](attachment:agents-hosts-before-light-1440.8ac27abfbb596afc7c200d1931b452eb.webp), [light 390](attachment:agents-hosts-before-light-390.ab4ae17648313db1c773cf090b44c842.webp), [dark 1920](attachment:agents-hosts-before-dark-1920.b54b2db38221eb22444fac335d63fd2e.webp), [dark 1440](attachment:agents-hosts-before-dark-1440.f9460d0a09265bd3673d4154982958fc.webp), [dark 390](attachment:agents-hosts-before-dark-390.69b9f8bdd6d2ddc665200d03d760011f.webp)
+    - after: [light 1920](attachment:agents-hosts-after-light-1920.e8b2e7e88d904c3f6c57c45f90c38279.webp), [light 1440](attachment:agents-hosts-after-light-1440.6616295f0be2f592fd443d78e9006c1b.webp), [light 390](attachment:agents-hosts-after-light-390.a305d62f3c4813519bdc35d837c492bb.webp), [dark 1920](attachment:agents-hosts-after-dark-1920.456527aad0cf0bc1c9c2991186f56dcd.webp), [dark 1440](attachment:agents-hosts-after-dark-1440.6fa32e6e1236193416139e13314795f5.webp), [dark 390](attachment:agents-hosts-after-dark-390.991d7dc9c779a8acef689f42f80683bf.webp)
+
+    **Agents: queue's state**
+    - before: [light 1920](attachment:agents-queue-state-before-light-1920.76b7587ca5c8ec22cfd4cbe4c9e7ff45.webp), [light 1440](attachment:agents-queue-state-before-light-1440.04072bd49f1a626265c37e34f1c10dc4.webp), [light 390](attachment:agents-queue-state-before-light-390.7daac9ea4a679574ef952bdf49247152.webp), [dark 1920](attachment:agents-queue-state-before-dark-1920.9562a32ea084e4863d617357739867d3.webp), [dark 1440](attachment:agents-queue-state-before-dark-1440.06041bad60df855912a5bd2905c39e64.webp), [dark 390](attachment:agents-queue-state-before-dark-390.80d0c3301bc8e6c006b5883a9b25bdf7.webp)
+    - after: [light 1920](attachment:agents-queue-state-after-light-1920.43b0d59d6793b1ed2467f580e2364270.webp), [light 1440](attachment:agents-queue-state-after-light-1440.e2241b135bec6ca140db90ed2f8a3ce0.webp), [light 390](attachment:agents-queue-state-after-light-390.d0ac7cb9c7dfdf93f8a1f068536c1ddd.webp), [dark 1920](attachment:agents-queue-state-after-dark-1920.0f75a7b4d59c93da62b4b0b0e31b2972.webp), [dark 1440](attachment:agents-queue-state-after-dark-1440.376e5e6d3fa989cd6d2b7fd7ce736d7b.webp), [dark 390](attachment:agents-queue-state-after-dark-390.0c75ee9d74fba92ec8a16f9b41523bb4.webp)
+  report:
+    commits:
+    - hash: 2fc1a333d
+      what: Queue limits card on the Config page, its readings, links, docs and tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1959 UI unit and 79 smoke tests
+    - command: cargo nextest run (lotar-agent, config, docs and status feed tests)
+      result: passed
+      reason: 1218 tests
+    - command: smoke ui.config-queue-limits
+      result: passed
+      reason: rerun after its last edit
+    - command: npm test and npm run smoke, whole suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge after DEV-1578
+  job: job-20261222T232101.913Z-957
 references:
 - attachment: queue-limits-mockup-light-1440.ca8e9b08b545fc6fd11d36890365ad39.png
 - attachment: queue-limits-mockup-dark-1440.0332ccc3fef214c2e096b087cd6e6a1f.png
 - attachment: queue-limits-mockup-light-390.81591f5b9913facd0cd4fa7a973d75a5.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A591ac906741e0f173078d7f466d3d3355bd63dcea19653d42ff725f9a309cbd4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40cd0b5af1de645f75f881c24c59142eb2e951babc5df83b17f4959bdaf8bc0f
+- attachment: agents-hosts-after-dark-1440.6fa32e6e1236193416139e13314795f5.webp
+- attachment: agents-hosts-after-dark-1920.456527aad0cf0bc1c9c2991186f56dcd.webp
+- attachment: agents-hosts-after-dark-390.991d7dc9c779a8acef689f42f80683bf.webp
+- attachment: agents-hosts-after-light-1440.6616295f0be2f592fd443d78e9006c1b.webp
+- attachment: agents-hosts-after-light-1920.e8b2e7e88d904c3f6c57c45f90c38279.webp
+- attachment: agents-hosts-after-light-390.a305d62f3c4813519bdc35d837c492bb.webp
+- attachment: agents-hosts-before-dark-1440.f9460d0a09265bd3673d4154982958fc.webp
+- attachment: agents-hosts-before-dark-1920.b54b2db38221eb22444fac335d63fd2e.webp
+- attachment: agents-hosts-before-dark-390.69b9f8bdd6d2ddc665200d03d760011f.webp
+- attachment: agents-hosts-before-light-1440.8ac27abfbb596afc7c200d1931b452eb.webp
+- attachment: agents-hosts-before-light-1920.2c3b9fcd6ab11e23a9727f357c1fe292.webp
+- attachment: agents-hosts-before-light-390.ab4ae17648313db1c773cf090b44c842.webp
+- attachment: agents-queue-state-after-dark-1440.376e5e6d3fa989cd6d2b7fd7ce736d7b.webp
+- attachment: agents-queue-state-after-dark-1920.0f75a7b4d59c93da62b4b0b0e31b2972.webp
+- attachment: agents-queue-state-after-dark-390.0c75ee9d74fba92ec8a16f9b41523bb4.webp
+- attachment: agents-queue-state-after-light-1440.e2241b135bec6ca140db90ed2f8a3ce0.webp
+- attachment: agents-queue-state-after-light-1920.43b0d59d6793b1ed2467f580e2364270.webp
+- attachment: agents-queue-state-after-light-390.d0ac7cb9c7dfdf93f8a1f068536c1ddd.webp
+- attachment: agents-queue-state-before-dark-1440.06041bad60df855912a5bd2905c39e64.webp
+- attachment: agents-queue-state-before-dark-1920.9562a32ea084e4863d617357739867d3.webp
+- attachment: agents-queue-state-before-dark-390.80d0c3301bc8e6c006b5883a9b25bdf7.webp
+- attachment: agents-queue-state-before-light-1440.04072bd49f1a626265c37e34f1c10dc4.webp
+- attachment: agents-queue-state-before-light-1920.76b7587ca5c8ec22cfd4cbe4c9e7ff45.webp
+- attachment: agents-queue-state-before-light-390.7daac9ea4a679574ef952bdf49247152.webp
+- attachment: config-agents-after-dark-1440.795cdd00422a239920a6503416a635db.webp
+- attachment: config-agents-after-dark-1920.fa482f2ad7fd0441fce397bb8fe5b6b7.webp
+- attachment: config-agents-after-dark-390.f2b47c69ce9bf16d4df49e55f9c45a20.webp
+- attachment: config-agents-after-light-1440.8c0c1ab79049bc6da317ca04fe98cfb8.webp
+- attachment: config-agents-after-light-1920.851b700c69e6a97f74ec9cdd1f285557.webp
+- attachment: config-agents-after-light-390.afa95f72d2dd926073a1ccecbe2cfea1.webp
+- attachment: config-agents-before-dark-1440.c214cef34818c4f015060adb65a376d5.webp
+- attachment: config-agents-before-dark-1920.91fb7322b48d319b2b659858924f3f77.webp
+- attachment: config-agents-before-dark-390.77ea82ae20a2b69f09f24bb01567bbb6.webp
+- attachment: config-agents-before-light-1440.6c740a41884ace87044a60d650e47540.webp
+- attachment: config-agents-before-light-1920.9d45b8a3a90b16e77c627f866ce6580b.webp
+- attachment: config-agents-before-light-390.92428e49d7153856c9c56ffe509b6093.webp
 description: |-
   The queue's limits can be set with `lotar config set` and the config API since DEV-1578. This ticket adds the page to edit them. The owner asked for a way to configure the queue's parameters (2026-12-22).
 
@@ -60,19 +147,20 @@ description: |-
   - Each limit shows its meaning, its default and the current reading.
   - The Agents page links to it from its Queue and Hosts areas.
   - Saving uses `POST /api/config/set` with the flat names (`agent_memory_gate_max_swap_percent`, ...); `agent_planner` is saved as a whole map.
+  - Each limit has its own source label in the config (it was one per block).
   - Readings come from `GET /api/status` and the provider usage the Agents page already loads. The feed gains (version 5) `providers` (running, recent failures, hold) and `machine.swap_percent`, `machine.load_per_core`: it had no number for these.
   - Stacked on DEV-1578, which makes these keys writable: merge that one first.
 
   ## Done when
   - [x] The owner approved the mockup (inside the Agents section).
-  - [ ] Config > Agents, global scope: "Queue limits" is its last card, grouped as in the mockup. In a project's scope the card isn't there.
-  - [ ] Every limit of the five gates can be edited; each has a one-line meaning and its default. Emptying a field restores the default. A value set in the config shows where it comes from.
-  - [ ] Current readings beside their limits: running jobs, usage % and next reset per provider, recent failures per provider, swap %, free memory %, load per core, free disk GB. They are read only while the section is open. When a reading fails, the card says so with Retry, and the limits stay editable.
-  - [ ] Refused before saving, with a message at the field: text, negative numbers and fractions in number fields; percentages over 100; a planner entry without provider, tickets or a start (tag or assign), with a reserve outside 0 to under 100, or a provider listed twice.
-  - [ ] Budget planner: add, edit and remove a provider's entry; `first` and `dollars_per_percent`, which the page doesn't show, are kept on save.
-  - [ ] The Agents page links to the card from Hosts and from the queue's state.
-  - [ ] `GET /api/status` has the new fields, in `docs/openapi.json`, the TypeScript types and `docs/help/serve.md`.
-  - [ ] Tests for the form, the feed and one browser run (edit, save, reload); screenshots in light and dark at 1920, 1440 and 390; no sideways scrolling at 390.
+  - [x] Config > Agents, global scope: "Queue limits" is its last card, grouped as in the mockup. In a project's scope the card isn't there.
+  - [x] Every limit of the five gates can be edited; each has a one-line meaning and its default. Emptying a field restores the default. A value set in the config shows where it comes from.
+  - [x] Current readings beside their limits: running jobs, usage % and next reset per provider, recent failures per provider, swap %, free memory %, load per core, free disk GB. They are read only while the section is open. When a reading fails, the card says so with Retry, and the limits stay editable.
+  - [x] Refused before saving, with a message at the field: text, negative numbers and fractions in number fields; percentages over 100; a planner entry without provider, tickets or a start (tag or assign), with a reserve outside 0 to under 100, or a provider listed twice.
+  - [x] Budget planner: add, edit and remove a provider's entry; `first` and `dollars_per_percent`, which the page doesn't show, are kept on save.
+  - [x] The Agents page links to the card from Hosts and from the queue's state.
+  - [x] `GET /api/status` has the new fields, in `docs/openapi.json`, the TypeScript types and `docs/help/serve.md`.
+  - [x] Tests for the form, the feed and one browser run (edit, save, reload); screenshots in light and dark at 1920, 1440 and 390; no sideways scrolling at 390.
 tags:
 - web-ui
 - ui
@@ -183,3 +271,209 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1588"]}'
+- at: 2026-12-22T23:43:49.439038+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1578"]}'
+- at: 2026-12-22T23:43:50.067573+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-after-dark-1440.6fa32e6e1236193416139e13314795f5.webp
+- at: 2026-12-22T23:43:50.247198+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-after-dark-1920.456527aad0cf0bc1c9c2991186f56dcd.webp
+- at: 2026-12-22T23:43:50.467037+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-after-dark-390.991d7dc9c779a8acef689f42f80683bf.webp
+- at: 2026-12-22T23:43:50.627667+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-after-light-1440.6616295f0be2f592fd443d78e9006c1b.webp
+- at: 2026-12-22T23:43:50.816525+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-after-light-1920.e8b2e7e88d904c3f6c57c45f90c38279.webp
+- at: 2026-12-22T23:43:51.020122+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-after-light-390.a305d62f3c4813519bdc35d837c492bb.webp
+- at: 2026-12-22T23:43:51.197093+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-before-dark-1440.f9460d0a09265bd3673d4154982958fc.webp
+- at: 2026-12-22T23:43:51.389456+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-before-dark-1920.b54b2db38221eb22444fac335d63fd2e.webp
+- at: 2026-12-22T23:43:51.581894+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-before-dark-390.69b9f8bdd6d2ddc665200d03d760011f.webp
+- at: 2026-12-22T23:43:51.777652+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-before-light-1440.8ac27abfbb596afc7c200d1931b452eb.webp
+- at: 2026-12-22T23:43:51.949262+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-before-light-1920.2c3b9fcd6ab11e23a9727f357c1fe292.webp
+- at: 2026-12-22T23:43:52.134924+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-hosts-before-light-390.ab4ae17648313db1c773cf090b44c842.webp
+- at: 2026-12-22T23:43:52.306627+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-queue-state-after-dark-1440.376e5e6d3fa989cd6d2b7fd7ce736d7b.webp
+- at: 2026-12-22T23:43:52.495444+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-queue-state-after-dark-1920.0f75a7b4d59c93da62b4b0b0e31b2972.webp
+- at: 2026-12-22T23:43:52.656472+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-queue-state-after-dark-390.0c75ee9d74fba92ec8a16f9b41523bb4.webp
+- at: 2026-12-22T23:43:52.843705+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-queue-state-after-light-1440.e2241b135bec6ca140db90ed2f8a3ce0.webp
+- at: 2026-12-22T23:43:53.022922+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-queue-state-after-light-1920.43b0d59d6793b1ed2467f580e2364270.webp
+- at: 2026-12-22T23:43:53.210727+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-queue-state-after-light-390.d0ac7cb9c7dfdf93f8a1f068536c1ddd.webp
+- at: 2026-12-22T23:43:53.369175+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-queue-state-before-dark-1440.06041bad60df855912a5bd2905c39e64.webp
+- at: 2026-12-22T23:43:53.537077+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-queue-state-before-dark-1920.9562a32ea084e4863d617357739867d3.webp
+- at: 2026-12-22T23:43:53.771842+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-queue-state-before-dark-390.80d0c3301bc8e6c006b5883a9b25bdf7.webp
+- at: 2026-12-22T23:43:54.066441+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-queue-state-before-light-1440.04072bd49f1a626265c37e34f1c10dc4.webp
+- at: 2026-12-22T23:43:54.254853+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-queue-state-before-light-1920.76b7587ca5c8ec22cfd4cbe4c9e7ff45.webp
+- at: 2026-12-22T23:43:54.442940+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-queue-state-before-light-390.7daac9ea4a679574ef952bdf49247152.webp
+- at: 2026-12-22T23:43:54.638911+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-after-dark-1440.795cdd00422a239920a6503416a635db.webp
+- at: 2026-12-22T23:43:54.838417+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-after-dark-1920.fa482f2ad7fd0441fce397bb8fe5b6b7.webp
+- at: 2026-12-22T23:43:55.033068+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-after-dark-390.f2b47c69ce9bf16d4df49e55f9c45a20.webp
+- at: 2026-12-22T23:43:55.220326+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-after-light-1440.8c0c1ab79049bc6da317ca04fe98cfb8.webp
+- at: 2026-12-22T23:43:55.420954+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-after-light-1920.851b700c69e6a97f74ec9cdd1f285557.webp
+- at: 2026-12-22T23:43:55.647250+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-after-light-390.afa95f72d2dd926073a1ccecbe2cfea1.webp
+- at: 2026-12-22T23:43:55.976479+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-before-dark-1440.c214cef34818c4f015060adb65a376d5.webp
+- at: 2026-12-22T23:43:56.202724+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-before-dark-1920.91fb7322b48d319b2b659858924f3f77.webp
+- at: 2026-12-22T23:43:56.414181+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-before-dark-390.77ea82ae20a2b69f09f24bb01567bbb6.webp
+- at: 2026-12-22T23:43:56.635837+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-before-light-1440.6c740a41884ace87044a60d650e47540.webp
+- at: 2026-12-22T23:43:56.847596+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-before-light-1920.9d45b8a3a90b16e77c627f866ce6580b.webp
+- at: 2026-12-22T23:43:57.215507+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-agents-before-light-390.92428e49d7153856c9c56ffe509b6093.webp
+- at: 2026-12-22T23:44:12.825694+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -8 lines
+- at: 2026-12-22T23:44:29.722654+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-22T23:44:30.601864+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Blocked
+fix_provider: claude
