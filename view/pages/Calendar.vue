@@ -177,10 +177,11 @@
                   <span class="sprint-pill__label">{{ release.label }}</span>
                 </RouterLink>
               </div>
-              <TransitionGroup name="task-list" tag="ul" class="tasks" :ref="(el) => setTasksListRef(cell.dateKey, el)">
+              <TransitionGroup v-measured="{ day: cell.dateKey }" name="task-list" tag="ul" class="tasks">
                 <li
                   v-for="t in cell.tasks.slice(0, visibleCountFor(cell))"
                   :key="t.id"
+                  v-measured="{ ticket: t.id }"
                   class="task-item"
                   role="button"
                   tabindex="0"
@@ -214,11 +215,13 @@
                   class="muted more"
                   role="button"
                   tabindex="0"
+                  :aria-label="moreTicketsLabel(hiddenCountFor(cell))"
                   @click="openDay(cell.date)"
                   @keydown.enter.prevent="openDay(cell.date)"
                   @keydown.space.prevent="openDay(cell.date)"
                 >
-                  {{ moreTicketsLabel(hiddenCountFor(cell)) }}
+                  <span class="more__label">{{ moreTicketsLabel(hiddenCountFor(cell)) }}</span>
+                  <span class="more__count">+{{ hiddenCountFor(cell) }}</span>
                 </li>
                 <li key="__add__" class="cell-add" :data-date="cell.dateKey">
                   <button
@@ -278,7 +281,7 @@
 import { asList } from '../utils/lookup'
 import { useProjectNames } from '../composables/useProjectNames'
 import PageHeader from '../components/PageHeader.vue'
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowReactive, shallowRef, watch, type Directive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { TaskDTO } from '../api/types'
 import ColumnsMenu from '../components/ColumnsMenu.vue'
@@ -443,39 +446,63 @@ watch(project, (next) => calendarHoverFields.setProjectKey(next), { immediate: t
 
 const fieldsMenuOpen = ref(false)
 
-const taskListRefs = new Map<string, HTMLElement>()
-const taskListRowCapacities = ref<Record<string, number>>({})
-
-function setTasksListRef(dateKey: string, el: unknown) {
-  if (!dateKey) return
-  const html = typeof HTMLElement !== 'undefined' && el instanceof HTMLElement ? el : null
-  if (html) taskListRefs.set(dateKey, html)
-  else taskListRefs.delete(dateKey)
+// How many chips fit a day follows from the measured sizes of its list and its chips: a chip's height
+// depends on the width (the ID wraps on a phone) and on its badge.
+interface Size {
+  width: number
+  height: number
 }
+const daySizes = shallowReactive(new Map<string, Size>())
+const chipSizes = shallowReactive(new Map<string, Size>())
 
-const EST_TASK_ROW_PX = 26
-const EST_TASK_GAP_PX = 4
+/** The smallest chip. Used for a chip not measured at this width: it renders, is measured, then may go. */
+const MIN_CHIP_PX = 26
+/** These two match `.tasks` and `.more` in the styles below. */
+const CHIP_GAP_PX = 4
+const MORE_ROW_PX = 24
 const DEFAULT_TASK_ROWS = 5
 
-function recalcTaskListRowCapacities() {
-  const next: Record<string, number> = {}
-  for (const [key, el] of taskListRefs.entries()) {
-    const height = el.clientHeight
-    if (!Number.isFinite(height) || height <= 0) {
-      next[key] = DEFAULT_TASK_ROWS
-      continue
-    }
-    const per = EST_TASK_ROW_PX + EST_TASK_GAP_PX
-    const rows = Math.max(1, Math.floor((height + EST_TASK_GAP_PX) / per))
-    next[key] = rows
-  }
-  taskListRowCapacities.value = next
+type MeasuredAs = { day: string } | { ticket: string }
+const measuredAs = new WeakMap<Element, MeasuredAs>()
+const sizeObserver =
+  typeof ResizeObserver === 'undefined'
+    ? undefined
+    : new ResizeObserver((entries) => {
+        for (const { target } of entries) {
+          const as = measuredAs.get(target)
+          const { width, height } = target.getBoundingClientRect()
+          // Without a size it is hidden or on its way out; the last real size still counts.
+          if (!as || width <= 0) continue
+          if ('day' in as) daySizes.set(as.day, { width, height })
+          else chipSizes.set(as.ticket, { width, height })
+        }
+      })
+const vMeasured: Directive<Element, MeasuredAs> = {
+  mounted(el, { value }) {
+    measuredAs.set(el, value)
+    sizeObserver?.observe(el)
+  },
+  unmounted(el) {
+    sizeObserver?.unobserve(el)
+  },
+}
+
+function chipHeight(id: string, width: number) {
+  const size = chipSizes.get(id)
+  return size && Math.abs(size.width - width) < 1 ? size.height : MIN_CHIP_PX
 }
 
 function visibleCountFor(cell: { dateKey: string; tasks: TaskDTO[] }) {
-  const capacity = taskListRowCapacities.value[cell.dateKey] ?? 5
-  if (cell.tasks.length <= capacity) return cell.tasks.length
-  return Math.max(0, capacity - 1)
+  const room = daySizes.get(cell.dateKey)
+  if (!room) return cell.tasks.length <= DEFAULT_TASK_ROWS ? cell.tasks.length : DEFAULT_TASK_ROWS - 1
+  let used = 0
+  let besideMoreRow = 0
+  for (const [index, task] of cell.tasks.entries()) {
+    used += chipHeight(task.id, room.width) + (index ? CHIP_GAP_PX : 0)
+    if (used > room.height) return besideMoreRow
+    if (used + CHIP_GAP_PX + MORE_ROW_PX <= room.height) besideMoreRow = index + 1
+  }
+  return cell.tasks.length
 }
 
 function hiddenCountFor(cell: { dateKey: string; tasks: TaskDTO[] }) {
@@ -762,6 +789,7 @@ watch(project, async (nextProject, prevProject) => {
 })
 
 onUnmounted(() => {
+  sizeObserver?.disconnect()
   if (filterDebounce) {
     clearTimeout(filterDebounce)
     filterDebounce = null
@@ -771,7 +799,6 @@ onUnmounted(() => {
   calendarQuery.value = null
   if (typeof window !== 'undefined') {
     window.removeEventListener('click', handleCalendarPopoverClick)
-    window.removeEventListener('resize', recalcTaskListRowCapacities)
     window.removeEventListener('keydown', onCalendarKey)
   }
 })
@@ -779,7 +806,6 @@ onUnmounted(() => {
 onMounted(async () => {
   if (typeof window !== 'undefined') {
     window.addEventListener('click', handleCalendarPopoverClick)
-    window.addEventListener('resize', recalcTaskListRowCapacities)
     window.addEventListener('keydown', onCalendarKey)
   }
   await Promise.all([refreshProjects(), refreshSprints('recent')])
@@ -794,8 +820,6 @@ onMounted(async () => {
   showSprints.value = q.sprints === '1'
   await refreshConfig(project.value)
   await refreshCalendarTasks()
-  await nextTick()
-  recalcTaskListRowCapacities()
 })
 
 // The task panel's own keys (DEV-1468) aren't the calendar's: opening or closing a task leaves it alone.
@@ -822,11 +846,6 @@ watch(
     }
   },
 )
-
-watch(cells, async () => {
-  await nextTick()
-  recalcTaskListRowCapacities()
-})
 
 function onCalendarKey(event: KeyboardEvent) {
   if (event.key === 'Escape' && dayDialogOpen.value) {
@@ -874,7 +893,7 @@ watch(showSprints, (enabled, previous) => {
 .day {
   display: flex;
   flex-direction: column;
-  height: 160px;
+  min-height: 160px;
   overflow: hidden;
 }
 .day.other {
@@ -897,6 +916,14 @@ watch(showSprints, (enabled, previous) => {
   margin: 0;
   flex: 1 1 auto;
   overflow: hidden;
+  /* The list takes the room the day has left, never the other way round: tickets don't make a day taller.
+     Many sprint and release pills do, so the "more tickets" row always has its place. */
+  contain: size;
+  min-height: 24px;
+}
+/* A ticket that no longer fits goes at once: fading out in place it would push the "more" row out. */
+.tasks .task-item.task-list-leave-active {
+  display: none;
 }
 .tasks .task-item {
   display: flex;
@@ -959,8 +986,10 @@ watch(showSprints, (enabled, previous) => {
 }
 .tasks li.more {
   cursor: pointer;
-}
-.tasks li.more {
+  box-sizing: border-box;
+  flex: none;
+  height: 24px;
+  line-height: 20px;
   padding: 2px 4px;
   border-radius: var(--radius-md);
   white-space: nowrap;
@@ -972,6 +1001,21 @@ watch(showSprints, (enabled, previous) => {
 }
 .tasks li.more:hover {
   background: color-mix(in oklab, var(--surface) 82%, transparent);
+}
+.more__count {
+  display: none;
+}
+@media (max-width: 640px) {
+  .more__label {
+    display: none;
+  }
+  .more__count {
+    display: inline;
+  }
+  .tasks li.more {
+    padding-inline: 2px;
+    font-size: 12px;
+  }
 }
 .toggle-sprints.active {
   background: color-mix(in oklab, var(--accent) 20%, transparent);

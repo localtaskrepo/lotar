@@ -5,8 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T20:18:39.891273+00:00
-modified: 2026-12-23T00:36:44.031027+00:00
+modified: 2026-12-23T01:00:40.792709+00:00
 effort: 2.19pt
+relationships:
+  related:
+  - DEV-1606
 comments:
 - date: 2026-12-22T20:26:50.423908+00:00
   author: claude
@@ -316,4 +319,9 @@ history:
   - field: tags
     old: web-ui, ui, review-passed
     new: web-ui, ui
+- at: 2026-12-23T01:00:40.792709+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1606"]}'
 fix_provider: claude

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T21:16:29.643755+00:00
-modified: 2026-12-23T00:12:04.706740+00:00
+modified: 2026-12-23T00:54:14.786907+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -61,6 +61,26 @@ comments:
     - Worth knowing, matches the Done when: a week full of sprint pills grows only enough for the row, so those days show 0 tickets plus "N more tickets" (seen on 15 and 16 Dec with 6 pills).
     - No minor tickets filed.
   job: job-20261223T000730.373Z-142
+- date: 2026-12-23T00:53:59.769594+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: git status --porcelain: git did not finish within 20s.
+
+    - Rebased `agent/DEV-1581` onto `main` (`7fed2c7baacb`): `0d2de770deac`
+    - Waited 21 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `0d2de770deac`: https://github.com/localtaskrepo/lotar/actions/runs/51206948934
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51206948934'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51206948934'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51206948934'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae750be37e3450d58ee350936758c1ee07e62e477fe3accbd6f38fcb26961efbf
 - attachment: calendar-before-light-1920.0382ab346a20e365e0600fdd373a582e.png
@@ -76,6 +96,7 @@ references:
 - attachment: calendar-after-dark-1440.6c99183f9506b24cdb3e7fdf750095d1.png
 - attachment: calendar-after-dark-390.1b44aea1d87a7b3d0adbe4b82f544035.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac5b2277c7dd3774b591490715c19ee954849aad63fc4603787ef29c006dc2ed
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A480ed98de2b7265492c7e3701b8a6073bb9451ed16bde9baab7db5b7eac17900
 description: |-
   Found while working on DEV-1572; also on main before that change.
 
@@ -259,4 +280,9 @@ history:
   - field: tags
     old: web-ui, spare, ui, review-passed
     new: web-ui, spare, ui
+- at: 2026-12-23T00:54:14.786907+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A480ed98de2b7265492c7e3701b8a6073bb9451ed16bde9baab7db5b7eac17900
 fix_provider: claude

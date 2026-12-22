@@ -1,0 +1,92 @@
+title: 'Board: hovering a stacked lane''s count shows the count per status'
+status: Todo
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T01:00:18.774801+00:00
+modified: 2026-12-23T01:02:39.967140+00:00
+effort: 3.96pt
+relationships:
+  blocks:
+  - DEV-1608
+  - DEV-1609
+  related:
+  - DEV-1571
+  - DEV-1608
+  - DEV-1609
+  - DEV-1607
+references:
+- file: view/components/board/BoardLaneHeader.vue
+description: |-
+  On a board lane that groups several statuses, the header at the top shows only the combined count. To see how many tickets each status holds, you have to scroll down to that status's section, which takes a while when the sections are long. Hovering or focusing the count should show the breakdown.
+
+  Owner, 2026-12-22 (chat): "In the board view when I group multiple states together the top header shows all three of them and a combined count number on the right end. Can we add a hover card to that number so that when I hover over it I can see the breakdown of which status has what count? When the status sections are long it can take a while to scroll to the header where I want to see the number."
+
+  ## Context
+
+  - The header is `view/components/board/BoardLaneHeader.vue` (count in `.lane-header__count`). It is used in both layouts of `view/components/board/BoardGrid.vue`: flat, and grouped into swimlanes.
+  - The counts come from `countOf(col)` and `laneCount(lane)` in `view/composables/board/useBoardColumns.ts`. Everything needed is already loaded in the browser, so no API change is needed.
+  - `view/components/TaskHoverCard.vue` can only show tickets. Its trigger, delay, teleport and placement logic is the part to reuse.
+
+  ## Plan
+
+  - Add a small reusable hover card component (for example `view/components/UiHoverCard.vue`): wrap a trigger in it and put any content in a slot. It opens on hover and on keyboard focus, closes on Escape, and stays on screen near the edges (DEV-1571 fixed the calendar card running off the screen). Take the open/close and placement logic from TaskHoverCard instead of writing it again. Moving TaskHoverCard onto the new component is optional.
+  - On a stacked lane, put the header count inside it. The card lists each status label with its count, in board order, and the WIP limit if the lane has one.
+  - With swimlanes on, the card also shows the count in each swimlane.
+  - A lane with a single status gets no card, since there is nothing to break down.
+
+  ## Done when
+
+  - [ ] Hovering or focusing the count of a stacked lane shows the count for each status; the numbers add up to the header count.
+  - [ ] It works in the flat and swimlane layouts, on narrow screens, and in light and dark themes.
+  - [ ] A Vitest test for the component and the breakdown, and a Playwright smoke test that hovers a stacked lane's count.
+  - [ ] Before and after screenshots attached (skill ui-review).
+tags:
+- ui
+history:
+- at: 2026-12-23T01:00:40.793200+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1571"]}'
+- at: 2026-12-23T01:00:42.747731+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-23T01:00:42.937755+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-23T01:02:24.588517+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1608"]}'
+- at: 2026-12-23T01:02:26.942518+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1609"]}'
+- at: 2026-12-23T01:02:28.246878+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1608"]}'
+- at: 2026-12-23T01:02:32.093765+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1609"]}'
+- at: 2026-12-23T01:02:37.143235+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1607"]}'
+- at: 2026-12-23T01:02:39.967140+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/components/board/BoardLaneHeader.vue

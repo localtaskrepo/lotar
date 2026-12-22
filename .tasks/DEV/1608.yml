@@ -1,0 +1,43 @@
+title: 'UI instructions: show the details behind totals and short labels in a hover card'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-23T01:02:20.461821+00:00
+modified: 2026-12-23T01:02:40.390110+00:00
+relationships:
+  depends_on:
+  - DEV-1606
+  related:
+  - DEV-1606
+references:
+- file: .github/instructions/frontend.instructions.md
+description: |-
+  Add a rule to the UI instructions: when the UI shows a total, a short label or another combined value, and the details are already loaded in the browser, give it a hover card that shows those details.
+
+  Owner, 2026-12-22 (chat): "And then in general when we have compound data or other context that we can show on data that we present in the UI we should think about whether we can show a hover card and provide those details, for any element in the UI that we work with. Especially when we already have the data in the UI and don't need to ask the server for something we can just compute or display ourselves."
+
+  ## Plan
+
+  - Add a short bullet to `.github/instructions/frontend.instructions.md` under "Tech + UI conventions". It says to show breakdowns of totals, counts and short labels in a hover card, using the shared component from DEV-1606 (it must open on keyboard focus too). Details already in the browser should not need a server request. Don't make a new request just for a hover card unless the ticket says so.
+  - Follow skill instruction-maintenance: keep the rule small, check the links, and write the outcome comment with Predicts / Must not change / Check on.
+
+  ## Done when
+
+  - [ ] The rule is in `frontend.instructions.md`, names the component, and its links work.
+history:
+- at: 2026-12-23T01:02:24.588656+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1606"]}'
+- at: 2026-12-23T01:02:28.247219+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1606"]}'
+- at: 2026-12-23T01:02:40.390110+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:.github/instructions/frontend.instructions.md

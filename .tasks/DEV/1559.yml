@@ -1,16 +1,16 @@
 title: Test hub_drops_buffered_events_when_a_collision_appears fails under load, and test:agent runs it without its retries
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T17:03:53.833386+00:00
-modified: 2026-12-22T22:08:41.199222+00:00
+modified: 2026-12-23T00:58:57.227200+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1558
   - DEV-1568
+  - DEV-1523
 comments:
 - date: 2026-12-22T19:01:13.709055+00:00
   author: claude
@@ -60,9 +60,49 @@ comments:
     - Reran `cargo nextest run -p lotar-lib --test integration hub_drops_buffered --retries 0`: passed. I did not repeat the 10 loaded runs; I relied on the fix agent's 12/12 and its mutation check.
     - Not a rule/instruction change, so no Predicts / Must not change lines needed.
   job: job-20261222T195815.607Z-647
+- date: 2026-12-23T00:51:59.543062+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1559` is in `main`.
+
+    - Rebased `agent/DEV-1559` onto `main` (`7fed2c7baacb`): `17cbb13b30b0`
+    - Waited 14 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `17cbb13b30b0`: https://github.com/localtaskrepo/lotar/actions/runs/51207742100
+    - Fast-forwarded `main` to `17cbb13b30b0`
+    - Amended the pending `.tasks` changes into the merged commit: `189c2117fd89`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[fresh-credits:hub-collision-test-load]`
+  report:
+    commits:
+    - hash: 189c2117f
+      what: DEV-1559 Test hub_drops_buffered_events_when_a_collision_appears fails under load, and test:agent runs it without its retries
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51207742100'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51207742100'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51207742100'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-23T00:57:45.442723+00:00
+  author: automation
+  text: DEV-1559 is on main (`@localtaskrepo/lotar` at `189c2117f`, `step lotar` at `189c2117f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 189c2117fd895b8090f7e77603e1d177347fd1d8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2de60266a08dfc084b2122a7d28597e2d8848772b359e02ede748efd38d37899
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A292d3a5696842fcc0a4b781a4aad8e52b9e9469ee59b35a6f2f0b20504a59a78
+releases:
+- 34
 description: |-
   Found in the fresh-credits checks (STD-404) on 2026-12-22, main at 7d2585f8e.
 
@@ -155,5 +195,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, small-diff, review-passed
+    new: health, spare, small-diff
+- at: 2026-12-23T00:52:00.542899+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, live-pending
+- at: 2026-12-23T00:57:44.928926+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T00:57:46.286766+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T00:57:47.772288+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-closing
+- at: 2026-12-23T00:58:25.381254+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T00:58:56.404076+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T00:58:57.227200+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-closing
     new: health, spare, small-diff
 fix_provider: claude

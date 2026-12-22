@@ -1,0 +1,61 @@
+title: 'Board: status sections in a stacked lane collapse and expand'
+status: Todo
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T01:02:07.518957+00:00
+modified: 2026-12-23T01:02:40.201804+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1606
+references:
+- file: view/components/board/BoardGrid.vue
+description: |-
+  Inside a board lane that groups several statuses, each status's section should collapse and expand, so a long section doesn't push the others out of view.
+
+  Owner, 2026-12-22 (chat): "Maybe while we're at it make the status headers collapsable."
+
+  ## Context
+
+  - Section labels are rendered in `view/components/board/BoardGrid.vue`: `.column-section__head` in the flat layout, and `.column-section__label` in each swimlane cell.
+  - Swimlanes can already collapse, and that choice is saved (`collapsedGroups` and `loadCollapsed` in `view/composables/board/useBoardSwimlanes.ts`). Save section collapsing the same way, with the same scope.
+
+  ## Plan (proposed in chat 2026-12-22)
+
+  - The section label becomes a toggle button with a chevron and `aria-expanded`. A collapsed section shows only its label and count.
+  - With swimlanes on, collapsing a status hides it in every swimlane. The section header must then still be visible somewhere, so the user can expand it again. If that doesn't work in the swimlane layout, decide how to handle it, explain why in a comment, and go ahead.
+  - A collapsed section still accepts dropped cards.
+  - Only stacked lanes get the toggle. A lane with a single status is not affected.
+
+  ## Done when
+
+  - [ ] Clicking or pressing Enter on a section label collapses and expands the section, in both layouts.
+  - [ ] The choice survives a reload, saved like the swimlane collapse.
+  - [ ] Dropping a card on a collapsed section still moves the ticket.
+  - [ ] Vitest coverage for the saved state and a Playwright smoke test for collapse, reload and drop.
+  - [ ] Before and after screenshots attached (skill ui-review).
+tags:
+- ui
+history:
+- at: 2026-12-23T01:02:13.753827+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-23T01:02:14.790178+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-23T01:02:37.143413+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1606"]}'
+- at: 2026-12-23T01:02:40.201804+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/components/board/BoardGrid.vue

@@ -1,0 +1,48 @@
+title: 'Web UI: hover cards for totals and short labels whose details are already loaded'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-23T01:02:25.421287+00:00
+modified: 2026-12-23T01:02:32.093922+00:00
+relationships:
+  depends_on:
+  - DEV-1606
+  related:
+  - DEV-1606
+description: |-
+  Go through the web UI for totals, counts and short labels whose details are already loaded in the browser, and add a hover card that shows them, using the shared component from DEV-1606.
+
+  Owner, 2026-12-22 (chat): "when we have compound data or other context that we can show on data that we present in the UI we should think about whether we can show a hover card and provide those details, for any element in the UI that we work with. Especially when we already have the data in the UI and don't need to ask the server for something we can just compute or display ourselves."
+
+  ## Places to check (a starting list)
+
+  - Swimlane header counts (`view/components/board/BoardSwimlaneHeader.vue`): count per status.
+  - Child progress (`view/components/ChildProgressCount.vue`, now a `title`): the children by status, if they are loaded.
+  - Sprint totals and capacity (`view/components/sprints/SprintMeta.vue`, `SprintGroup.vue`).
+  - Insights chart bars and totals (`view/components/insights/`).
+  - Other `title=` attributes that cover up a breakdown.
+
+  ## Plan
+
+  - First list the candidates in a comment: what each card would show, and whether the data is already in the browser. Build the ones that need no new request. Leave out anything that would need one.
+  - Change no layout. Each card is added on top of the existing element.
+
+  ## Done when
+
+  - [ ] The candidate list is in a comment, with each one marked built or skipped and why.
+  - [ ] Each card built has a Vitest test; the important ones also have a smoke test.
+  - [ ] Before and after screenshots attached (skill ui-review).
+tags:
+- ui
+history:
+- at: 2026-12-23T01:02:26.942660+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1606"]}'
+- at: 2026-12-23T01:02:32.093922+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1606"]}'
