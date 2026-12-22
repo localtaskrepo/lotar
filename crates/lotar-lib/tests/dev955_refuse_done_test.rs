@@ -309,6 +309,51 @@ fn done_waits_for_the_agent_branch_in_another_repository() {
     assert_eq!(status(dir, &id), "Done");
 }
 
+/// DEV-1545: in another repository the ticket names, an agent branch that
+/// landed amended with another file is on main, without `--dropped`; one
+/// with a change main doesn't hold isn't.
+#[test]
+fn a_branch_that_landed_amended_in_another_repository_does_not_hold_done_back() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let landed_rule = r#"    - name: Close landed work
+      when:
+        work: { landed: true }
+      on:
+        commented:
+          set: { status: Done }
+"#;
+    std::fs::write(tf.tasks_root.join("automation.yml"), format!("{RULES}{landed_rule}")).unwrap();
+    let id = add(dir, "Fix in another repository");
+    let other = tempfile::tempdir().unwrap();
+    let other = other.path();
+    git(other, &["init", "-q"]);
+    for (key, value) in [("user.name", "Tests"), ("user.email", "tests@example.com"), ("commit.gpgsign", "false")] {
+        git(other, &["config", key, value]);
+    }
+    git(other, &["commit", "-q", "--allow-empty", "-m", "Initial commit"]);
+    let branch = format!("agent/{id}");
+    git(other, &["checkout", "-q", "-b", &branch]);
+    write_commit(other, &[("fix.txt", "fix\n"), ("more.txt", "more\n")], "The fix");
+    git(other, &["checkout", "-q", "-"]);
+    lotar(dir).stdout_ok(&["comment", &id, &format!("The fix is in `{}`.", other.display())]);
+
+    // Main has only a part of it.
+    write_commit(other, &[("fix.txt", "fix\n"), ("ticket.yml", "ticket\n")], "A part of the fix");
+    refused(dir, &id, "isn't on main yet");
+    lotar(dir).stdout_ok(&["comment", &id, "Is it landed?"]);
+    assert_ne!(status(dir, &id), "Done");
+
+    std::fs::write(other.join("more.txt"), "more\n").unwrap();
+    git(other, &["add", "more.txt"]);
+    git(other, &["commit", "-q", "--amend", "-m", "The fix, with the ticket file"]);
+    lotar(dir).stdout_ok(&["comment", &id, "Is it landed?"]);
+    assert_eq!(status(dir, &id), "Done", "`landed: true` matches");
+    lotar(dir).stdout_ok(&["status", &id, "InProgress"]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
 /// DEV-1353: kept commits count together, so main may have them squashed
 /// although they edit one line one after the other.
 #[test]

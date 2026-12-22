@@ -1157,18 +1157,17 @@ pub(super) fn unpassed_checks(tasks_dir: &Path, ticket_id: &str, since: &str, re
 /// Another repository the ticket names, by a path in its description or
 /// comments, whose `branch` holds commits beyond that repository's main
 /// checkout branch: lotar's own branch being on main then says nothing
-/// about the ticket's work (lotar DEV-677). A branch that holds only
-/// `dropped` commits (hashes, full or abbreviated, DEV-1353) beyond it, as
-/// `landing::landed_without` says, holds none.
+/// about the ticket's work (lotar DEV-677). A branch whose work landed there
+/// reworked, such as amended with another file (DEV-1545), or that holds only
+/// `dropped` commits (hashes, full or abbreviated, DEV-1353) beyond it, holds
+/// none, as `landing::landed_without` says.
 pub(super) fn work_elsewhere(tasks_dir: &Path, ticket_id: &str, root: &Path, branch: &str, dropped: &[String]) -> Option<String> {
     named_checkouts(tasks_dir, ticket_id, root)?.into_iter().find_map(|(checkout, main)| {
         let branch_ref = format!("refs/heads/{branch}");
         let ahead = git(&checkout, &["cherry", &main, &branch_ref]).map(|cherry| cherry.lines().filter(|line| line.starts_with('+')).count());
         match ahead {
             Ok(ahead @ 1..)
-                if dropped.is_empty()
-                    || !super::landing::landed_without(&checkout, &branch_ref, branch, &super::landing::resolve_commits(&checkout, dropped))
-                        .unwrap_or(false) =>
+                if !super::landing::landed_without(&checkout, &branch_ref, branch, &super::landing::resolve_commits(&checkout, dropped)).unwrap_or(false) =>
             {
                 Some(format!("`{branch}` in `{}` holds {ahead} commit{} beyond its `{main}`", checkout.display(), if ahead == 1 { "" } else { "s" }))
             }

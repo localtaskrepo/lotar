@@ -1,0 +1,160 @@
+title: Work in another repository that landed amended still counts as not on main, so Done is refused
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-22T06:27:51.221481+00:00
+modified: 2026-12-22T06:48:19.298932+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1546
+comments:
+- date: 2026-12-22T06:39:16.414790+00:00
+  author: claude
+  text: |-
+    Second case, STAF-175 (2026-12-22): here it also failed a merge job that had succeeded.
+
+    - Merge job `job-20261222T053007.750Z-196` had merged and pushed all three repos, then ended with "STAF-175's work is in another repository: `agent/STAF-175` in `~/Development/standards` holds 1 commit beyond its `main`" (`finalize.rs`).
+    - In `~/Development/standards` the branch commit was `0a9632b1` and landed as `30780f8e`: the same `git patch-id` without `.tasks`, plus ticket files. In `~/Development/local`, `858b6939` landed as `96cff277` the same way.
+    - It cost a research retry, a question to mallox, a triage job and a fix job. A test for the merge job's end, not only for Done, would cover it.
+    - Both leftover branches are deleted, so test with a scratch repo.
+- date: 2026-12-22T06:43:06.705735+00:00
+  author: claude
+  text: |-
+    Fixed: work that landed amended in another repository now counts as on main, so Done is accepted without `--dropped`.
+
+    - **Change:** `work_elsewhere` (`merge.rs`) now always runs the check the ticket's own repository gets (`landed_without`), not only with dropped commits. Commit `1b5153fc`.
+    - **Tests, failing before the fix:** `work: { landed: true }` matches and Done is accepted after an amended landing with an extra file; the merge job completes without starting the merge agent.
+    - **Still held back:** a branch there with a file main lacks refuses Done, and the existing tests that such work stops the merge pass. Their sample commit was empty; it now holds a file, since an empty commit has nothing to land.
+    - **HARN-108's commits:** merging `ba046b67` into `1a28edc1` gives the same tree, which is what the check looks for.
+    - **Help:** `docs/help/agent.md` and `docs/help/automation.md` say so.
+    - **One smoke test fails, not from this change:** `shows a job another process runs live from its log, without reload` failed 4 of 5 runs here together with the other agent specs, and 2 of 3 with main's code; alone it passed 2 of 2. It is already in the `wall-clock` group; filed as its own ticket.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: 1b5153fc3104673365b0fc0590601c8318984bb2
+      what: landed-amended check for other repositories, tests, help
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/dev955|dev605/) or (package(lotar-agent) and test(/agent_job_service/)) or test(/merge_job/)'
+      result: passed
+    - command: npm run test:changed
+      result: failed
+      reason: 75 of 76 passed; the live-log smoke test also fails with main's code (2 of 3 runs)
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T062820.616Z-237
+- date: 2026-12-22T06:47:55.161144+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `1b5153fc` on `agent/DEV-1545` against `main` (`2863ac115`), `merge.rs`, `landing.rs`, `finalize.rs`, `dev605_merge_without_agent_test.rs`, `dev955_refuse_done_test.rs`, `docs/help/agent.md`, `docs/help/automation.md`, and DEV-1546.
+    - **Change:** `work_elsewhere` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` always delegates `ahead >= 1` branches to `landing::landed_without`, matching the ticket's own repository (`named_checkouts` guarantees `HEAD` is the other repo's main branch). All three callers (`landing::ticket_work_landed`, `merge::try_merge`, `finalize::ensure_branch_merged` / `merged_despite_failure`) benefit.
+    - **Tests & docs:** Both new tests cover "Done when" and STAF-175 (amended landing with extra file accepts `work: { landed: true }`, Done, and merge completion without `--dropped`; partial/unlanded work still refuses Done and stops the merge). Updating `work_in_another_repository` from `--allow-empty` to a real file is sound since empty commits have no tree diff. Help docs match.
+    - **Checks:** `worktree.ts create`, `npm run lint`, and the targeted `cargo nextest` suite all passed; worktree is clean.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/dev955|dev605/) or (package(lotar-agent) and test(/agent_job_service/)) or test(/merge_job/)'
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: backend-only change; single smoke failure already verified on main and tracked in DEV-1546
+  job: job-20261222T064321.957Z-250
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1130cff2b44aa432e2d62021bbfa6e7b34fe56716cd222272714c392334fca75
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace400427e20373fbcb05940762f57ff15c6513b4b81e9b6146183f31e8ff64fb
+description: |-
+  A ticket whose work landed in another repository can't be set to Done when the merge agent amended the landed commit. The merge flow does that itself: it folds the main checkout's `.tasks` changes into it.
+
+  ## Found (HARN-108, 2026-12-21)
+
+  - In `~/Development/standards`, `agent/HARN-108` is `ba046b67`; it landed as `1a28edc1`, the same change plus `.tasks` files. `git merge-tree --write-tree main agent/HARN-108` gives main's own tree: nothing is missing.
+  - At the end of the job, rule "Work on main first" refused Done ("HARN-108's work isn't on main yet"), and the fix agent was started again on finished work.
+  - Cause: `merge::work_elsewhere` (`crates/lotar-agent/src/services/agent_job_service/merge.rs`) counts `git cherry` `+` commits only. `landing::landed_without`, which also knows work that landed reworked, runs there only when the ticket has `--dropped` commits. The ticket's own repository always gets the full check (`landing::ticket_work_landed`).
+  - Workaround used: a comment with `--dropped "ba046b67: ..."`.
+
+  ## Done when
+
+  - [ ] A failing test first: the ticket names another repository whose `agent/<ID>` landed there amended with an extra file; `work: { landed: true }` matches and Done is accepted, without `--dropped`.
+  - [ ] A branch there with a change main doesn't hold still refuses Done and still stops the merge.
+tags:
+- health
+- spare
+custom_fields:
+  finding: landed-elsewhere:amended-merge
+history:
+- at: 2026-12-22T06:27:52.642977+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T06:28:20.047961+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-22T06:28:20.191908+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T06:28:28.496582+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T06:28:31.490566+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1130cff2b44aa432e2d62021bbfa6e7b34fe56716cd222272714c392334fca75
+- at: 2026-12-22T06:43:04.677342+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1546"]}'
+- at: 2026-12-22T06:43:20.260626+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-22T06:43:39.550759+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace400427e20373fbcb05940762f57ff15c6513b4b81e9b6146183f31e8ff64fb
+- at: 2026-12-22T06:47:56.765120+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-22T06:48:19.298932+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

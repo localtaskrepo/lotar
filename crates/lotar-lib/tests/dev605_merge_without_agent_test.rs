@@ -351,7 +351,9 @@ fn work_in_another_repository(repo: &Repo) -> PathBuf {
     git(&other, &["branch", BRANCH]);
     let worktree = repo.outside.path().join("other-fix");
     git(&other, &["worktree", "add", "-q", &worktree.to_string_lossy(), BRANCH]);
-    git(&worktree, &["commit", "-q", "--allow-empty", "-m", "MRG-1 the work"]);
+    fs::write(worktree.join("work.txt"), "work\n").expect("write work");
+    git(&worktree, &["add", "work.txt"]);
+    git(&worktree, &["commit", "-q", "-m", "MRG-1 the work"]);
     let mut storage = repo.fixtures.create_storage();
     let text = format!("Reopened: the work is branch `{BRANCH}` in `{}`.", worktree.display());
     TaskService::add_comment_with_context(&mut storage, TICKET, &text, Default::default()).expect("comment");
@@ -383,6 +385,22 @@ fn a_merge_agent_that_lands_the_other_repository_completes() {
 
     assert!(prompt.is_some(), "the merge agent ran");
     assert_eq!(status, "completed", "the other repository's main holds the work");
+}
+
+/// DEV-1545: the other repository's main holds the work amended with another
+/// file, so the merge has nothing to hand off.
+#[test]
+fn work_that_landed_amended_in_another_repository_is_done() {
+    let repo = Repo::new(CHECKS);
+    let other = work_in_another_repository(&repo);
+    git(&other, &["merge", "-q", "--ff-only", BRANCH]);
+    fs::write(other.join("ticket.yml"), "ticket\n").expect("write ticket");
+    git(&other, &["add", "ticket.yml"]);
+    git(&other, &["commit", "-q", "--amend", "--no-edit"]);
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!((status.as_str(), prompt), ("completed", None));
 }
 
 #[test]

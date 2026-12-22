@@ -1,0 +1,159 @@
+title: 'Flaky smoke: live log of a job another process runs misses appended lines when run with the other agent specs'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-22T06:43:00.678554+00:00
+modified: 2026-12-22T07:14:46.280042+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1378
+  - DEV-1545
+comments:
+- date: 2026-12-22T07:08:26.260615+00:00
+  author: claude
+  text: |-
+    Fixed: the live log lost lines when macOS dropped the file event; `lotar serve` now also checks the logs itself every 2 s.
+
+    - **Cause:** a real loss, not a test race. `serve` read a job's log only when a file event named it. `fseventsd` on this Mac is stuck at about 100% CPU: in my probe 13 of 36 file changes were not reported within 15 s. The last lines of a job then never showed.
+    - **Before the fix:** the nine specs failed 4 of 8 runs, always this test (on `npm test` or `Finished elsewhere`).
+    - **After:** 8 of 8 runs passed, while a probe right after still lost 6 of 12 events.
+    - **Change:** `follow.rs` compares each job log's size with what it last read; `watch.rs` calls it every 2 s. Nothing is sent twice. A check of this repo's 1723 logs takes about 7 ms. One line in `docs/help/serve.md`.
+    - **Failing test first:** `sse_streams_job_log_lines_no_file_event_reports` appends lines no file event reports; it failed without the fix.
+    - **Not covered:** changes to tickets, sprints and config still depend on file events, unless `LOTAR_ENABLE_POLL_WATCH=1` is set.
+    - **The Mac itself:** [STD-1270](https://standards.pyxzl.net/task/STD-1270) asks for a restart (STD-493 came back).
+    - No overlap with main.
+  report:
+    commits:
+    - hash: c3b639a23
+      what: the server checks job log sizes every 2 s
+    checks:
+    - command: cargo nextest run -p lotar-lib -p lotar-agent -E 'test(sse_streams_job_log) or test(follow::) or test(watch)'
+      result: passed
+    - command: nine smoke specs, 8 runs in a row
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test, npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T064412.965Z-252
+- date: 2026-12-22T07:14:25.017778+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `c3b639a23` (`agent/DEV-1546` against `main` `2863ac115`), `DEV-1546`, related tickets (`DEV-1378`, `DEV-1545`), and recent `main` commits on touched files.
+    - `crates/lotar-agent/src/services/agent_job_service/follow.rs`: `Followed.size` and `LogFollower::unreported` detect grown/new/shrunk logs without replaying pre-startup lines, re-reading partial lines, or double-sending on late watcher events.
+    - `crates/lotar-lib/src/web_server/watch.rs`: `LOG_CHECK_INTERVAL` (2 s) runs in the watcher loop without starving under active file events and routes events through `emit_followed_event` (preserving hub ownership).
+    - `crates/lotar-lib/tests/web_api_integration_test.rs` & `docs/help/serve.md`: regression test `sse_streams_job_log_lines_no_file_event_reports` exercises the dropped-event path via symlink with `LOTAR_ENABLE_POLL_WATCH=0`; help doc matches behavior.
+    - Reran targeted Rust tests (28/28 passed), `npm run lint` (passed), `npm run test:changed` (9 smoke specs, 76/76 passed), and 7 additional consecutive 9-spec runs (8/8 in a row passed). No findings or follow-up tickets.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib -p lotar-agent -E 'test(sse_streams_job_log) or test(follow::) or test(watch)'
+      result: passed
+      reason: 28 passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 9 smoke specs, 76 tests
+    - command: nine smoke specs, 8 runs in a row
+      result: passed
+      reason: 1 via test:changed + 7 consecutive runs
+    next: Merge
+  job: job-20261222T070837.296Z-263
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaeb866e0dc1c12d4cb7cdc376ca8c8d314f792bd465c65231e6b34bbc712e3f3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A63ec3fdb307128946c9bc8dd00a9a56f1930283ed3d35edc5cd5c5ec70cc73a4
+description: |-
+  ## Found (DEV-1545, 2026-12-21)
+
+  - `shows a job another process runs live from its log, without reload` (`smoke/tests/ui.agent-jobs.smoke.spec.ts`, already in the serial `wall-clock` group) times out in `waitForText`: the Log section never shows `Finished elsewhere` (once: `npm test`), lines appended to the job's log after the panel opened.
+  - Run with the nine agent specs `npm run test:changed` picks for a change in `agent_job_service/`: failed 2 of 3 runs with main's code (`2863ac115`), 4 of 5 with DEV-1545's. The spec file alone passed 2 of 2.
+  - Not DEV-1378's symptom (the row never stable to click). Cause not looked into: it may be the test or a real loss of live log lines.
+
+  ## Check
+
+  `npx vitest run --config smoke/vitest.config.ts` with these files of `smoke/tests/` (after `npm run -s build:smoke`): `api.agent-jobs`, `api.automation`, `api.review-policy`, `cli.automation`, `fixtures.agent`, `harness.agent-launcher`, `ui.agent-activity`, `ui.agent-jobs`, `ui.board-agent-filter` (each `.smoke.spec.ts`)
+
+  ## Done when
+
+  - [ ] The cause is named: a test race, or appended lines the live log loses (then a failing test first).
+  - [ ] The nine specs pass 8 runs in a row.
+tags:
+- health
+- spare
+custom_fields:
+  finding: flaky-smoke:job-of-another-process-live-log
+history:
+- at: 2026-12-22T06:43:04.677467+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1378","DEV-1545"]}'
+- at: 2026-12-22T06:43:07.731236+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T06:44:11.279788+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-22T06:44:11.805491+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T06:44:28.067612+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T06:44:32.855549+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaeb866e0dc1c12d4cb7cdc376ca8c8d314f792bd465c65231e6b34bbc712e3f3
+- at: 2026-12-22T07:08:36.645743+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-22T07:08:43.827920+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A63ec3fdb307128946c9bc8dd00a9a56f1930283ed3d35edc5cd5c5ec70cc73a4
+- at: 2026-12-22T07:14:25.317624+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-22T07:14:46.280042+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

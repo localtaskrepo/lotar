@@ -1,16 +1,16 @@
 title: 'CLI: assignee "" clears, and agent list-jobs takes --ticket'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T03:32:36.482805+00:00
-modified: 2026-12-22T05:53:59.284079+00:00
+modified: 2026-12-22T06:27:26.200146+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1538
   - DEV-1539
+  - DEV-1523
 comments:
 - date: 2026-12-22T04:22:14.473188+00:00
   author: claude
@@ -87,10 +87,48 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50982533689'
     next: The merge agent takes over in a new session
+- date: 2026-12-22T06:07:23.676481+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `2863ac115` is on `main` and `origin/main`.
+
+    - **Conflict:** `crates/lotar-lib/tests/integration.rs`, both sides added a `mod` line at the same place (`dev1542_show_in_another_repo_test`, `dev1544_cli_forms_test`). Kept both.
+    - **Rebased** onto `main` `3b68757de`; `worktree.ts create` passed.
+    - **Checks on CI** for `824edf9b5` (the rebased commit): lint, `test:agent` and smoke passed, https://github.com/localtaskrepo/lotar/actions/runs/50985169023. `merge/DEV-1544` deleted.
+    - **Lotar files:** the pending `.tasks` changes (DEV-1523, 1540, 1541, 1542, 1544) amended into the merge commit, as agreed.
+    - **Trust:** not needed, no rule or config file changed.
+    - **Follow-ups:** none left by the fix or review.
+  report:
+    commits:
+    - hash: 2863ac115
+      what: 'CLI: assignee "" clears, and agent list-jobs takes --ticket'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/50985169023
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/50985169023
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/50985169023
+  job: job-20261222T053425.889Z-200
+- date: 2026-12-22T06:27:02.665620+00:00
+  author: automation
+  text: DEV-1544 is on main (`@localtaskrepo/lotar` at `2863ac115`, `step lotar` at `2863ac115`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2863ac115d82527a57ddeb3d719557c73a3a76be
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7f42afd2d776d2b3817c13ae11e8c4cf2b7086eadb1ad075474654544c5f247
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c0a9725a0b9c3fcdd69b11c0f4940438914a0c3998f897a56cb3d17bfceb2aa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A489b9fddaeea2c180901df7ffb04338774d8002c9aa8c5ac88e639cda7744ec0
+releases:
+- 34
 description: |-
   Agents keep trying the same CLI forms that lotar refuses or doesn't have. Evidence (spare pass DEV-1538, Claude transcripts, 2026-12-15 to 12-22):
 
@@ -178,4 +216,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A489b9fddaeea2c180901df7ffb04338774d8002c9aa8c5ac88e639cda7744ec0
+- at: 2026-12-22T06:07:24.032959+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T06:07:33.384631+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-22T06:27:00.083104+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T06:27:05.445557+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-22T06:27:07.008305+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T06:27:25.615987+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T06:27:26.200146+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude
