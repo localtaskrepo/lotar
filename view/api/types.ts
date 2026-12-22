@@ -2020,8 +2020,8 @@ export interface SyncValidateResponse {
 }
 
 /**
- * The `waiting_for_you` SSE event (DEV-1480): the tickets in the server's folder in a status their project's
- * `issue.waiting_states` lists, assigned to the server's user. Sent when a stream opens and whenever a task or
+ * The `waiting_for_you` SSE event (DEV-1480): the tickets in every folder the server serves in a status their
+ * project's `issue.waiting_states` lists, assigned to the server's user. Sent when a stream opens and whenever a task or
  * config change alters it.
  */
 export interface WaitingForYouEvent {

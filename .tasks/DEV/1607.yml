@@ -1,17 +1,107 @@
 title: 'Board: status sections in a stacked lane collapse and expand'
-status: Todo
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T01:02:07.518957+00:00
-modified: 2026-12-23T01:02:40.201804+00:00
+modified: 2026-12-23T04:50:31.197191+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1606
+comments:
+- date: 2026-12-23T04:49:25.525512+00:00
+  author: claude
+  text: |-
+    Status sections in a stacked lane now collapse and expand with a click or Enter
+
+    - **Label:** it is now a button with a chevron. A collapsed section shows only its label and count.
+    - **Swimlanes:** collapsing a status hides it in every swimlane. The label stays in each swimlane, so you can expand it from any of them. Each label now also shows that swimlane's count, which is new.
+    - **Saved** per project and grouping, like collapsed swimlanes.
+    - **Drop:** a card dropped on a collapsed section still moves there.
+    - **Phone:** the Compact board has the same button.
+    - **Help:** `docs/help/preferences.md` and `docs/help/serve.md` describe it.
+    - **Overlap:** none with main. DEV-1606 (`08fbd8708`, in review) conflicts in `BoardGrid.vue` and `BoardCompact.vue`. Keep both sides; `BoardCompact.vue` still needs `groupedColumnTasks`. Noted on DEV-1606 too.
+    - **Lighthouse** (agentic browsing): 0.99. Only layout shift is below full marks (0.97); I didn't measure it before the change.
+    - **Screenshots** (made-up tickets; no two are identical):
+      - [board-flat-after-dark-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-after-dark-1440.41aca69c4f57eac110a49feff8c24fd4.png)
+      - [board-flat-after-dark-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-after-dark-1920.620be3998b0bb84e8dc8dc0576a2cd05.png)
+      - [board-flat-after-dark-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-after-dark-390.c307687661eb615f808944c788501087.png)
+      - [board-flat-after-light-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-after-light-1440.c04632d6e360f231af4f3e0fa15b5d4e.png)
+      - [board-flat-after-light-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-after-light-1920.75826473c66a53c532fd412089d3c8b4.png)
+      - [board-flat-after-light-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-after-light-390.2ea757e8ace6a194dd1cb28e0b2a485b.png)
+      - [board-flat-before-dark-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-before-dark-1440.1d7b1aab17182744c340adc2e7bb0a27.png)
+      - [board-flat-before-dark-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-before-dark-1920.5a0c171cd9782b51f01e386ea2d6e92d.png)
+      - [board-flat-before-dark-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-before-dark-390.e56373be58418103d34b6217a73d8f76.png)
+      - [board-flat-before-light-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-before-light-1440.68148af96726d5998004466edfeba345.png)
+      - [board-flat-before-light-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-before-light-1920.319a91e6df900a13a3caaa2c5a4d1ef7.png)
+      - [board-flat-before-light-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-before-light-390.0b29fd787d7a57618e2d1b5175630d47.png)
+      - [board-swimlanes-after-dark-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-after-dark-1440.e1222ae41d29b3bd6741c1fc05f96d8c.png)
+      - [board-swimlanes-after-dark-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-after-dark-1920.b70100dfafcc4d28271cf0330bdc3c02.png)
+      - [board-swimlanes-after-dark-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-after-dark-390.7e7148677e009a811866c11e517e946d.png)
+      - [board-swimlanes-after-light-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-after-light-1440.fb34893179728658e0edfd663d78267a.png)
+      - [board-swimlanes-after-light-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-after-light-1920.f14f5ed6ae6a699e1215a61efe956d37.png)
+      - [board-swimlanes-after-light-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-after-light-390.d9964ece49790748b5715743bc3c49e5.png)
+      - [board-swimlanes-before-dark-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-before-dark-1440.d596a497fda96921ee46506f973f6943.png)
+      - [board-swimlanes-before-dark-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-before-dark-1920.34889aa215cff77e0d39f15c6d201c45.png)
+      - [board-swimlanes-before-dark-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-before-dark-390.63af8f9f5923791ddbcc1f26fc35e4bb.png)
+      - [board-swimlanes-before-light-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-before-light-1440.ebf229e57d550fca11f98f7721018224.png)
+      - [board-swimlanes-before-light-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-before-light-1920.3a99fe37c30d0c9835df51f3e12bdbf8.png)
+      - [board-swimlanes-before-light-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-before-light-390.1bc3d70e40f62a84435ec9d3f78ebdf3.png)
+  report:
+    commits:
+    - hash: 7d1c3a292
+      what: collapsible status sections, tests and help
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent
+      result: passed
+    - command: npm run build:smoke
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 34 smoke files passed; its unit output was cut off, so the whole UI unit suite was run separately
+    - command: npm test
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suite
+    next: Review 7d1c3a292, then merge; if DEV-1606 lands first, rebase and keep both sides
+  job: job-20261223T010214.937Z-1006
+- date: 2026-12-23T04:50:28.827773+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261223T044936.659Z-1080
 references:
 - file: view/components/board/BoardGrid.vue
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3853dd7c51a729ef7b98334c0df59a627f3ff5c7a9afd72b1cefdd4c263ec78b
+- attachment: board-flat-after-dark-1440.41aca69c4f57eac110a49feff8c24fd4.png
+- attachment: board-flat-after-dark-1920.620be3998b0bb84e8dc8dc0576a2cd05.png
+- attachment: board-flat-after-dark-390.c307687661eb615f808944c788501087.png
+- attachment: board-flat-after-light-1440.c04632d6e360f231af4f3e0fa15b5d4e.png
+- attachment: board-flat-after-light-1920.75826473c66a53c532fd412089d3c8b4.png
+- attachment: board-flat-after-light-390.2ea757e8ace6a194dd1cb28e0b2a485b.png
+- attachment: board-flat-before-dark-1440.1d7b1aab17182744c340adc2e7bb0a27.png
+- attachment: board-flat-before-dark-1920.5a0c171cd9782b51f01e386ea2d6e92d.png
+- attachment: board-flat-before-dark-390.e56373be58418103d34b6217a73d8f76.png
+- attachment: board-flat-before-light-1440.68148af96726d5998004466edfeba345.png
+- attachment: board-flat-before-light-1920.319a91e6df900a13a3caaa2c5a4d1ef7.png
+- attachment: board-flat-before-light-390.0b29fd787d7a57618e2d1b5175630d47.png
+- attachment: board-swimlanes-after-dark-1440.e1222ae41d29b3bd6741c1fc05f96d8c.png
+- attachment: board-swimlanes-after-dark-1920.b70100dfafcc4d28271cf0330bdc3c02.png
+- attachment: board-swimlanes-after-dark-390.7e7148677e009a811866c11e517e946d.png
+- attachment: board-swimlanes-after-light-1440.fb34893179728658e0edfd663d78267a.png
+- attachment: board-swimlanes-after-light-1920.f14f5ed6ae6a699e1215a61efe956d37.png
+- attachment: board-swimlanes-after-light-390.d9964ece49790748b5715743bc3c49e5.png
+- attachment: board-swimlanes-before-dark-1440.d596a497fda96921ee46506f973f6943.png
+- attachment: board-swimlanes-before-dark-1920.34889aa215cff77e0d39f15c6d201c45.png
+- attachment: board-swimlanes-before-dark-390.63af8f9f5923791ddbcc1f26fc35e4bb.png
+- attachment: board-swimlanes-before-light-1440.ebf229e57d550fca11f98f7721018224.png
+- attachment: board-swimlanes-before-light-1920.3a99fe37c30d0c9835df51f3e12bdbf8.png
+- attachment: board-swimlanes-before-light-390.1bc3d70e40f62a84435ec9d3f78ebdf3.png
 description: |-
   Inside a board lane that groups several statuses, each status's section should collapse and expand, so a long section doesn't push the others out of view.
 
@@ -31,11 +121,19 @@ description: |-
 
   ## Done when
 
-  - [ ] Clicking or pressing Enter on a section label collapses and expands the section, in both layouts.
-  - [ ] The choice survives a reload, saved like the swimlane collapse.
-  - [ ] Dropping a card on a collapsed section still moves the ticket.
-  - [ ] Vitest coverage for the saved state and a Playwright smoke test for collapse, reload and drop.
-  - [ ] Before and after screenshots attached (skill ui-review).
+  - [x] Clicking or pressing Enter on a section label collapses and expands the section, in both layouts.
+  - [x] The choice survives a reload, saved like the swimlane collapse.
+  - [x] Dropping a card on a collapsed section still moves the ticket.
+  - [x] Vitest coverage for the saved state and a Playwright smoke test for collapse, reload and drop.
+  - [x] Before and after screenshots attached (skill ui-review).
+
+  ## Cases settled while building
+
+  - With swimlanes on, every swimlane keeps the label and its own count, so a status can be expanded from any of them.
+  - Saved per project and grouping, like collapsed swimlanes: the flat board and each grouping have their own choice.
+  - A lane with a single status always shows its cards, even if that status was collapsed while it was stacked.
+  - A dropped card stays hidden in the collapsed section; its count goes up. A refused or failed drop behaves as on an open section.
+  - The Compact phone board has the same toggle.
 tags:
 - ui
 history:
@@ -59,3 +157,155 @@ history:
   changes:
   - field: reference_added
     new: file:view/components/board/BoardGrid.vue
+- at: 2026-12-23T04:42:11.953861+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T04:42:13.282660+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3853dd7c51a729ef7b98334c0df59a627f3ff5c7a9afd72b1cefdd4c263ec78b
+- at: 2026-12-23T04:48:18.780715+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-after-dark-1440.41aca69c4f57eac110a49feff8c24fd4.png
+- at: 2026-12-23T04:48:18.921701+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-after-dark-1920.620be3998b0bb84e8dc8dc0576a2cd05.png
+- at: 2026-12-23T04:48:19.055823+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-after-dark-390.c307687661eb615f808944c788501087.png
+- at: 2026-12-23T04:48:19.184473+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-after-light-1440.c04632d6e360f231af4f3e0fa15b5d4e.png
+- at: 2026-12-23T04:48:19.320878+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-after-light-1920.75826473c66a53c532fd412089d3c8b4.png
+- at: 2026-12-23T04:48:19.462156+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-after-light-390.2ea757e8ace6a194dd1cb28e0b2a485b.png
+- at: 2026-12-23T04:48:19.622247+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-before-dark-1440.1d7b1aab17182744c340adc2e7bb0a27.png
+- at: 2026-12-23T04:48:19.791616+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-before-dark-1920.5a0c171cd9782b51f01e386ea2d6e92d.png
+- at: 2026-12-23T04:48:19.957887+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-before-dark-390.e56373be58418103d34b6217a73d8f76.png
+- at: 2026-12-23T04:48:20.102875+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-before-light-1440.68148af96726d5998004466edfeba345.png
+- at: 2026-12-23T04:48:20.243493+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-before-light-1920.319a91e6df900a13a3caaa2c5a4d1ef7.png
+- at: 2026-12-23T04:48:20.391078+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-before-light-390.0b29fd787d7a57618e2d1b5175630d47.png
+- at: 2026-12-23T04:48:20.553147+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-dark-1440.e1222ae41d29b3bd6741c1fc05f96d8c.png
+- at: 2026-12-23T04:48:20.706548+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-dark-1920.b70100dfafcc4d28271cf0330bdc3c02.png
+- at: 2026-12-23T04:48:20.851300+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-dark-390.7e7148677e009a811866c11e517e946d.png
+- at: 2026-12-23T04:48:21.001282+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-light-1440.fb34893179728658e0edfd663d78267a.png
+- at: 2026-12-23T04:48:21.143044+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-light-1920.f14f5ed6ae6a699e1215a61efe956d37.png
+- at: 2026-12-23T04:48:21.284802+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-light-390.d9964ece49790748b5715743bc3c49e5.png
+- at: 2026-12-23T04:48:21.430459+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-dark-1440.d596a497fda96921ee46506f973f6943.png
+- at: 2026-12-23T04:48:21.558682+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-dark-1920.34889aa215cff77e0d39f15c6d201c45.png
+- at: 2026-12-23T04:48:21.694762+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-dark-390.63af8f9f5923791ddbcc1f26fc35e4bb.png
+- at: 2026-12-23T04:48:21.843717+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-light-1440.ebf229e57d550fca11f98f7721018224.png
+- at: 2026-12-23T04:48:21.981680+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-light-1920.3a99fe37c30d0c9835df51f3e12bdbf8.png
+- at: 2026-12-23T04:48:22.109012+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-light-390.1bc3d70e40f62a84435ec9d3f78ebdf3.png
+- at: 2026-12-23T04:48:22.419612+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +13 -5 lines
+- at: 2026-12-23T04:49:35.984612+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-23T04:50:31.197191+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

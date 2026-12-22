@@ -94,6 +94,11 @@ impl Hub {
         TaskId::parse(id).is_ok_and(|id| self.owns(root, &id.project))
     }
 
+    /// How many tickets wait for the server's user in every served folder (DEV-1574).
+    pub(crate) fn waiting_for_you(&self) -> crate::api_types::WaitingForYouEvent {
+        crate::services::status_feed::waiting_for_you(self.roots(), |root, id| self.owns_task(root, id))
+    }
+
     fn project_index(&self, projects: &BTreeMap<String, usize>, name: &str) -> Option<usize> {
         if let Some(index) = projects.get(&name.trim().to_ascii_uppercase()) {
             return Some(*index);

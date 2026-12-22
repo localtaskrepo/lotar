@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-22T22:19:10.550763+00:00
-modified: 2026-12-23T04:21:08.172066+00:00
+modified: 2026-12-23T04:43:37.365402+00:00
 relationships:
   depends_on:
   - DEV-1578
@@ -94,6 +94,10 @@ comments:
       reason: the merge runs them
     next: Merge after DEV-1578
   job: job-20261222T232101.913Z-957
+- date: 2026-12-23T04:43:17.721378+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261223T044224.421Z-287
 references:
 - attachment: queue-limits-mockup-light-1440.ca8e9b08b545fc6fd11d36890365ad39.png
 - attachment: queue-limits-mockup-dark-1440.0332ccc3fef214c2e096b087cd6e6a1f.png
@@ -482,4 +486,10 @@ history:
   - field: status
     old: Blocked
     new: Reviewing
+- at: 2026-12-23T04:43:37.365402+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

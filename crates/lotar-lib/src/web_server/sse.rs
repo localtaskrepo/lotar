@@ -108,6 +108,8 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
                 Ok(evt) => {
                     // While two folders hold one prefix, no event can name its folder.
                     if hub.as_ref().is_some_and(|hub| hub.conflict().is_some()) {
+                        // Count again once the prefix has one folder.
+                        recount = waiting_dir.is_some();
                         continue;
                     }
                     if waiting_dir.is_some() && matches!(evt.kind.as_str(), "task_created" | "task_updated" | "task_deleted" | "config_updated") {
@@ -162,13 +164,20 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                     // A collision that appeared while events waited voids them too.
-                    if hub.as_ref().is_some_and(|hub| hub.conflict().is_some()) {
+                    let conflict = hub.as_ref().is_some_and(|hub| hub.conflict().is_some());
+                    if conflict {
                         buffer.clear();
                         deadline = None;
                     }
-                    if recount && let Some(dir) = waiting_dir.as_deref() {
+                    if recount
+                        && !conflict
+                        && let Some(dir) = waiting_dir.as_deref()
+                    {
                         recount = false;
-                        let waiting = crate::services::status_feed::waiting_for_you(dir);
+                        let waiting = match &hub {
+                            Some(hub) => hub.waiting_for_you(),
+                            None => crate::services::status_feed::waiting_for_you([dir], |_, _| true),
+                        };
                         if waiting_sent.as_ref() != Some(&waiting) {
                             buffer.push(crate::api_events::ApiEvent {
                                 kind: WAITING_FOR_YOU.into(),

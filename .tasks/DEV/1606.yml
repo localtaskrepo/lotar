@@ -3,9 +3,9 @@ status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-23T01:00:18.774801+00:00
-modified: 2026-12-23T04:07:15.660316+00:00
+modified: 2026-12-23T04:49:25.123160+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -99,6 +99,18 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261223T010047.177Z-1005
+- date: 2026-12-23T04:40:50.762976+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261223T040715.898Z-1063
+- date: 2026-12-23T04:49:25.123160+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1607 (`7d1c3a292`, branch `agent/DEV-1607`): whichever lands second needs a rebase
+
+    - **Conflicts:** `BoardGrid.vue` and `BoardCompact.vue`, in the imports and in what they take from `props.swimlanes`.
+    - **To resolve:** keep both sides, this ticket's `laneBreakdown`, `laneGroupCount` and `BoardLaneCount`, and DEV-1607's `sectionCollapsed`, `toggleSection` and `BoardSectionToggle`.
+    - **Watch out:** this ticket drops `groupedColumnTasks` from `BoardCompact.vue`; DEV-1607 still needs it there.
 references:
 - file: view/components/board/BoardLaneHeader.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f782804fb97f8629f569a423e7836ad7bed0643a533e4528db4defe6cd22fd7
@@ -355,4 +367,10 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-23T04:40:51.962317+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

@@ -1,15 +1,99 @@
 title: 'Agents page on desktop: running, issues and performance first; queue, hosts and history collapsed'
-status: Todo
+status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@triage'
 created: 2026-12-23T02:02:14.202854+00:00
-modified: 2026-12-23T02:02:17.065478+00:00
+modified: 2026-12-23T04:57:16.953857+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1577
+comments:
+- date: 2026-12-23T04:57:03.168124+00:00
+  author: claude
+  text: |-
+    Three layouts for the Agents page are ready to choose from. I recommend A. Nothing is built yet.
+
+    All show the same invented data (10 running, 150 queued). In each, Running now, Issues, Performance and the next queue entries fit in the first screen at 1440×900 and 1600×1000.
+
+    **A: two columns (recommended).** Running now and Queue on the left, Issues and Performance on the right. You see jobs and problems at the same height, and more running jobs never push Issues down. Cost: each job takes two lines. With about 18 jobs the queue moves below the first screen.
+    ![mockup-a-light-1440](attachment:mockup-a-light-1440.7b970d5a9fda923500ac9767732370a7.png)
+    [1600](attachment:mockup-a-light-1600.a06697036af8c46758ab5144e3c1c48a.png) · [1920](attachment:mockup-a-light-1920.b66dbef0909e7e63cf073f06c3c3fce4.png) · [dark](attachment:mockup-a-dark-1440.34e9aadca742f41bacc6d9f7c0895eac.png) · [phone](attachment:mockup-a-light-390.e925de2b210d2ba73253b0b6f1faa89b.png) · [phone dark](attachment:mockup-a-dark-390.bef1689adb1b5cb18970e1a0562f047e.png) · [clickable page](attachment:mockup-a.871dee623906ba1e2e3de40a1dc80bb8.html)
+    Other states: [loading](attachment:mockup-a-loading-light-1440.690637cf3e483fb45109a45dbeceb77e.png) · [failed requests](attachment:mockup-a-error-light-1440.e21cb74e27e5a01dbf2a8aea93cd50cd.png) · [nothing running](attachment:mockup-a-quiet-light-1440.7df6fe2e4640d404f788066018090851.png) · [18 jobs, 13 issues](attachment:mockup-a-many-light-1440.3fb3750e616da8aff63e4fef6bc52526.png)
+
+    **B: jobs on top.** One line per job over the full width, then Issues beside Performance, then Queue. Cost: every extra job pushes Issues down, and Performance has some empty space beside a longer issue list.
+    ![mockup-b-light-1440](attachment:mockup-b-light-1440.d740ad9c24355c67a3a4466aef0f3633.png)
+    [1600](attachment:mockup-b-light-1600.c38be6c0f45098aca76ef5d00246d8be.png) · [1920](attachment:mockup-b-light-1920.ff0da5dd6de901cc86d63a868ba2f923.png) · [dark](attachment:mockup-b-dark-1440.e62bbc48587ab59b19946c3a85391c6a.png) · [phone](attachment:mockup-b-light-390.dbb6a802affa000d99704320900527cf.png) · [phone dark](attachment:mockup-b-dark-390.ca85c449b235864265bd1587c8aa1891.png) · [clickable page](attachment:mockup-b.758e7fc2d54816f2dd7dedcafeb96114.html)
+
+    **C: one sheet.** Everything in one box, in strict order, one line per job. The calmest to read. Cost: every extra job pushes Issues down, and at 1920 the right edge stays empty.
+    ![mockup-c-light-1440](attachment:mockup-c-light-1440.f1db5deb3894faf88aafec7580962a02.png)
+    [1600](attachment:mockup-c-light-1600.81377dc4993562ca4e0e0331a487284f.png) · [1920](attachment:mockup-c-light-1920.90b95c3fbc584b8aaedf001471131578.png) · [dark](attachment:mockup-c-dark-1440.4b5af529ab2225b16c30e811b7845592.png) · [phone](attachment:mockup-c-light-390.2c014e085722feda85bde22721911485.png) · [phone dark](attachment:mockup-c-dark-390.2f9f3bf7c0992ad384650d51ffcce502.png) · [clickable page](attachment:mockup-c.1b39360fade0e578155823f2978af4fe.html)
+
+    **The same in all three**
+    - "Show all 150" opens the full queue in place. Prerequisites, Hosts, Why work waits, Usage, History and Profiles are collapsed with their counts and stay as you left them after a reload.
+    - The subtitle goes, and Run agent and Stop all move up beside the title. Stop all becomes an outline button.
+    - **Phone:** one column in the same order, so Running now comes first there too (today it is Usage).
+
+    **How they were chosen:** two critics who saw only the brief and the screenshots. The first dropped the original B (job tiles: generic, uneven boxes), so B is new. The second would drop B again for the uneven boxes, and found only tradeoffs between A and C. Earlier rounds: 1 [A](attachment:mockup-round1-a-light-1440.73e14ca267d925382040e9eead36eae1.png) · [B](attachment:mockup-round1-b-light-1440.d3e5ec661c46d2eecba6f0449c7a284f.png) · [C](attachment:mockup-round1-c-light-1440.c583f74479b3d8ee1d9174b53ad027f3.png); 2 [A](attachment:mockup-round2-a-light-1440.ab1dfec03ebc14d5e4d9927da9fc8d91.png) · [B](attachment:mockup-round2-b-light-1440.7c2ef3737699d558e2accd174cd97b84.png) · [C](attachment:mockup-round2-c-light-1440.c2661f8cf9e668e380d14403c0adc486.png).
+
+    **Checked:** no sideways scrolling at 390 px; in A the full queue and an opened section survive a reload. The mockups are not connected to lotar.
+
+    I also added to "Done when" what each section shows when it loads, fails or is empty.
+  job: job-20261223T020217.134Z-1024
+- date: 2026-12-23T04:57:04.647387+00:00
+  author: claude
+  text: |-
+    Which layout should I build for the Agents page? Pictures are in the comment above. On a phone, all three become one column with Running now first.
+
+    Options:
+    - a: A, two columns: jobs and queue left, issues and performance right (recommended)
+    - b: B, jobs over the full width, issues beside performance below
+    - c: C, one sheet, everything in order from top to bottom
+  question:
+    options:
+    - key: a
+      label: 'A, two columns: jobs and queue left, issues and performance right'
+    - key: b
+      label: B, jobs over the full width, issues beside performance below
+    - key: c
+      label: C, one sheet, everything in order from top to bottom
+    recommended: a
+  job: job-20261223T020217.134Z-1024
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91a4631b3e35a5b2e638cf69d9d732ea8aaa490ea6459701f93709f1e29b5d6f
+- attachment: mockup-a-dark-1440.34e9aadca742f41bacc6d9f7c0895eac.png
+- attachment: mockup-a-dark-390.bef1689adb1b5cb18970e1a0562f047e.png
+- attachment: mockup-a-error-light-1440.e21cb74e27e5a01dbf2a8aea93cd50cd.png
+- attachment: mockup-a-light-1440.7b970d5a9fda923500ac9767732370a7.png
+- attachment: mockup-a-light-1600.a06697036af8c46758ab5144e3c1c48a.png
+- attachment: mockup-a-light-1920.b66dbef0909e7e63cf073f06c3c3fce4.png
+- attachment: mockup-a-light-390.e925de2b210d2ba73253b0b6f1faa89b.png
+- attachment: mockup-a-loading-light-1440.690637cf3e483fb45109a45dbeceb77e.png
+- attachment: mockup-a-many-light-1440.3fb3750e616da8aff63e4fef6bc52526.png
+- attachment: mockup-a-quiet-light-1440.7df6fe2e4640d404f788066018090851.png
+- attachment: mockup-a.871dee623906ba1e2e3de40a1dc80bb8.html
+- attachment: mockup-b-dark-1440.e62bbc48587ab59b19946c3a85391c6a.png
+- attachment: mockup-b-dark-390.ca85c449b235864265bd1587c8aa1891.png
+- attachment: mockup-b-light-1440.d740ad9c24355c67a3a4466aef0f3633.png
+- attachment: mockup-b-light-1600.c38be6c0f45098aca76ef5d00246d8be.png
+- attachment: mockup-b-light-1920.ff0da5dd6de901cc86d63a868ba2f923.png
+- attachment: mockup-b-light-390.dbb6a802affa000d99704320900527cf.png
+- attachment: mockup-b.758e7fc2d54816f2dd7dedcafeb96114.html
+- attachment: mockup-c-dark-1440.4b5af529ab2225b16c30e811b7845592.png
+- attachment: mockup-c-dark-390.2f9f3bf7c0992ad384650d51ffcce502.png
+- attachment: mockup-c-light-1440.f1db5deb3894faf88aafec7580962a02.png
+- attachment: mockup-c-light-1600.81377dc4993562ca4e0e0331a487284f.png
+- attachment: mockup-c-light-1920.90b95c3fbc584b8aaedf001471131578.png
+- attachment: mockup-c-light-390.2c014e085722feda85bde22721911485.png
+- attachment: mockup-c.1b39360fade0e578155823f2978af4fe.html
+- attachment: mockup-round1-a-light-1440.73e14ca267d925382040e9eead36eae1.png
+- attachment: mockup-round1-b-light-1440.d3e5ec661c46d2eecba6f0449c7a284f.png
+- attachment: mockup-round1-c-light-1440.c583f74479b3d8ee1d9174b53ad027f3.png
+- attachment: mockup-round2-a-light-1440.ab1dfec03ebc14d5e4d9927da9fc8d91.png
+- attachment: mockup-round2-b-light-1440.7c2ef3737699d558e2accd174cd97b84.png
+- attachment: mockup-round2-c-light-1440.c2661f8cf9e668e380d14403c0adc486.png
 description: |-
   Owner 2026-12-22: "on desktop it feels like we're wasting a lot of space and the info could maybe be put into some dialogs or collapsable sections depending on how important they are to see. I think first priority is always, what's running right now, what issues do we have, what's our performance."
 
@@ -46,6 +130,17 @@ description: |-
   - [ ] Collapsed sections show their counts in the header and keep their open/closed state across reloads.
   - [ ] Smoke and UI tests updated; phone width checked in a screenshot.
   - [ ] Loading states follow DEV-1577 (no "nothing" before the data arrives).
+
+  ### What each part does (added 2026-12-22, whatever layout is chosen)
+
+  - [ ] Issues merges, worst first: queue stall, provider holds and pauses, failed jobs of the last 24 hours, slow merges, unreachable hosts or a machine that holds new jobs, tickets with repeated jobs. Each names its kind in text, not only by colour, and links to the job, ticket or section. The first 7 show, "Show all N" opens the rest. An issue shows once: a hold listed here stays in "Why work waits" as detail.
+  - [ ] Running now shows every job, also when there are more than fit: the list grows, never hides one. Queue shows the first entries in start order; "Show all N" opens the rest with today's move buttons.
+  - [ ] Performance: runs in 24 hours, last hour, failed, runs per hour, load and memory, and one line per provider with its tightest window that has a reading ("out" wins over a percentage; no reading says "not read"). "Usage details" opens the full table.
+  - [ ] Each section has its own loading, error (with Retry) and empty state. One failed request leaves the others working. Issues says "No issues" only after every source has answered; when one fails it shows the issues it has and names the source it couldn't read. A collapsed header shows no count until it is known.
+  - [ ] Links into a section (such as "Open hosts" and `/agents?job=<id>`) open it when collapsed. An explicit link wins over the saved closed state and doesn't overwrite it. Without browser storage the sections start collapsed.
+  - [ ] `docs/help/agent.md` describes the new page.
+tags:
+- ui
 history:
 - at: 2026-12-23T02:02:15.526302+00:00
   actor: claude
@@ -62,3 +157,202 @@ history:
   changes:
   - field: effort
     new: 3.96pt
+- at: 2026-12-23T04:52:39.622103+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T04:52:41.117874+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91a4631b3e35a5b2e638cf69d9d732ea8aaa490ea6459701f93709f1e29b5d6f
+- at: 2026-12-23T04:56:45.264763+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-a-dark-1440.34e9aadca742f41bacc6d9f7c0895eac.png
+- at: 2026-12-23T04:56:45.394771+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-a-dark-390.bef1689adb1b5cb18970e1a0562f047e.png
+- at: 2026-12-23T04:56:45.513437+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-a-error-light-1440.e21cb74e27e5a01dbf2a8aea93cd50cd.png
+- at: 2026-12-23T04:56:45.630682+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-a-light-1440.7b970d5a9fda923500ac9767732370a7.png
+- at: 2026-12-23T04:56:45.760260+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-a-light-1600.a06697036af8c46758ab5144e3c1c48a.png
+- at: 2026-12-23T04:56:45.881101+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-a-light-1920.b66dbef0909e7e63cf073f06c3c3fce4.png
+- at: 2026-12-23T04:56:46.000496+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-a-light-390.e925de2b210d2ba73253b0b6f1faa89b.png
+- at: 2026-12-23T04:56:46.118168+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-a-loading-light-1440.690637cf3e483fb45109a45dbeceb77e.png
+- at: 2026-12-23T04:56:46.238049+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-a-many-light-1440.3fb3750e616da8aff63e4fef6bc52526.png
+- at: 2026-12-23T04:56:46.354674+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-a-quiet-light-1440.7df6fe2e4640d404f788066018090851.png
+- at: 2026-12-23T04:56:46.470536+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-a.871dee623906ba1e2e3de40a1dc80bb8.html
+- at: 2026-12-23T04:56:46.587865+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-b-dark-1440.e62bbc48587ab59b19946c3a85391c6a.png
+- at: 2026-12-23T04:56:46.705892+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-b-dark-390.ca85c449b235864265bd1587c8aa1891.png
+- at: 2026-12-23T04:56:46.831771+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-b-light-1440.d740ad9c24355c67a3a4466aef0f3633.png
+- at: 2026-12-23T04:56:46.948228+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-b-light-1600.c38be6c0f45098aca76ef5d00246d8be.png
+- at: 2026-12-23T04:56:47.069102+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-b-light-1920.ff0da5dd6de901cc86d63a868ba2f923.png
+- at: 2026-12-23T04:56:47.194309+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-b-light-390.dbb6a802affa000d99704320900527cf.png
+- at: 2026-12-23T04:56:47.321660+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-b.758e7fc2d54816f2dd7dedcafeb96114.html
+- at: 2026-12-23T04:56:47.457150+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-c-dark-1440.4b5af529ab2225b16c30e811b7845592.png
+- at: 2026-12-23T04:56:47.590303+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-c-dark-390.2f9f3bf7c0992ad384650d51ffcce502.png
+- at: 2026-12-23T04:56:47.717972+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-c-light-1440.f1db5deb3894faf88aafec7580962a02.png
+- at: 2026-12-23T04:56:47.849895+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-c-light-1600.81377dc4993562ca4e0e0331a487284f.png
+- at: 2026-12-23T04:56:47.983483+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-c-light-1920.90b95c3fbc584b8aaedf001471131578.png
+- at: 2026-12-23T04:56:48.115099+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-c-light-390.2c014e085722feda85bde22721911485.png
+- at: 2026-12-23T04:56:48.247811+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-c.1b39360fade0e578155823f2978af4fe.html
+- at: 2026-12-23T04:56:48.376773+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-round1-a-light-1440.73e14ca267d925382040e9eead36eae1.png
+- at: 2026-12-23T04:56:48.509835+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-round1-b-light-1440.d3e5ec661c46d2eecba6f0449c7a284f.png
+- at: 2026-12-23T04:56:48.642180+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-round1-c-light-1440.c583f74479b3d8ee1d9174b53ad027f3.png
+- at: 2026-12-23T04:56:48.776224+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-round2-a-light-1440.ab1dfec03ebc14d5e4d9927da9fc8d91.png
+- at: 2026-12-23T04:56:48.906953+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-round2-b-light-1440.7c2ef3737699d558e2accd174cd97b84.png
+- at: 2026-12-23T04:56:49.044469+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-round2-c-light-1440.c2661f8cf9e668e380d14403c0adc486.png
+- at: 2026-12-23T04:56:49.359645+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -0 lines
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-23T04:57:16.121867+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-23T04:57:16.583878+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triage-start
+- at: 2026-12-23T04:57:16.953857+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, triage-start
+    new: ui
+fix_provider: claude

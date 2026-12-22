@@ -1,0 +1,3205 @@
+<!doctype html><html lang="en" data-theme-name="classic" data-theme-palette="lotar" data-mode="light"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Agents mockup C</title><style>/* Design tokens -------------------------------------------------------- */
+:root {
+	/* Typography */
+	--text-xs: 0.75rem;
+	--text-sm: 0.875rem;
+	--text-md: 1rem;
+	--text-lg: 1.25rem;
+	--line-tight: 1.25;
+	--line-body: 1.5;
+	/* Spacing */
+	--space-0: 0;
+	--space-1: 0.25rem;
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-5: 1.25rem;
+	--space-6: 1.5rem;
+	--space-8: 2rem;
+	--control-height: max(36px, 2.25rem);
+	/* Motion */
+	--duration-fast: 120ms;
+	--duration-med: 180ms;
+	--ease-standard: ease;
+	--blur-backdrop: 12px;
+	/* Layering */
+	--z-control: 2;
+	--z-control-popover: 5;
+	--z-sticky: 10;
+	--z-popover: 20;
+	--z-tooltip: 40;
+	--z-drawer: 40;
+	--z-floating-actions: 900;
+	--z-modal: 1000;
+	--z-modal-raised: 1100;
+	--z-modal-high: 1200;
+	--z-modal-max: 1300;
+	/* Dialog/backdrop overlay */
+	--color-dialog-overlay: color-mix(in oklab, black 55%, transparent);
+}
+
+/* Palette fallback (DEV-218). The app sets data-theme-name and data-mode on
+   <html> before first paint and view/themes.css supplies the palette; these
+   blocks are the LoTaR palette for when that has not happened (no JS yet,
+   unknown theme). Zero specificity via :where() so themes.css wins whatever
+   the stylesheet order (Vite injects this file after linked sheets in dev).
+   Keep in sync with the `lotar` blocks in view/themes.css. */
+:where(:root) {
+	color-scheme: light;
+	/* Shadows */
+	--shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.08);
+	--shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.1);
+	--shadow-md: 0 4px 12px rgba(15, 23, 42, 0.12);
+	--shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.15);
+	/* Palette - light */
+	--color-bg: #ffffff;
+	--color-surface: #f8fafc;
+	--color-surface-contrast: #ffffff;
+	--color-border: #e2e8f0;
+	--color-border-strong: #cbd5f5;
+	--color-fg: #0f172a;
+	--color-muted: #64748b;
+	--color-accent: #0ea5e9;
+	--color-accent-strong: #0369a1;
+	--color-accent-contrast: #ffffff;
+	--color-danger: #ef4444;
+	--color-danger-contrast: #ffffff;
+	--color-success: #16a34a;
+	--color-warning: #f59e0b;
+	/* Chart palette (shared; avoid per-component hard-coded colors).
+	   Slots 1-3 follow accent/success/warning; see the derived block. */
+	--color-chart-4: #ec4899;
+	--color-chart-5: #8b5cf6;
+	--color-chart-6: #14b8a6;
+	--color-chart-7: #6366f1;
+	--color-chart-8: #f97316;
+}
+
+/* Dark fallback before JS sets data-mode: follow the OS preference. */
+@media (prefers-color-scheme: dark) {
+	:where(:root:not([data-mode])) {
+		color-scheme: dark;
+		--color-bg: #111315;
+		--color-surface: #1b1d1f;
+		--color-surface-contrast: #161719;
+		--color-border: #2a2d31;
+		--color-border-strong: #3a3f45;
+		--color-fg: #e5e7eb;
+		--color-muted: #a1a5ad;
+		--color-accent: #38bdf8;
+		--color-accent-strong: #0ea5e9;
+		--color-accent-contrast: #0c0d0f;
+		--color-danger: #f87171;
+		--color-danger-contrast: #111112;
+		--color-success: #22c55e;
+		--color-warning: #fbbf24;
+		--color-chart-4: #f472b6;
+		--color-chart-5: #a78bfa;
+		--color-chart-6: #2dd4bf;
+		--color-chart-7: #818cf8;
+		--color-chart-8: #fb923c;
+		--shadow-xs: 0 1px 2px rgba(5, 6, 7, 0.45);
+		--shadow-sm: 0 4px 10px rgba(5, 6, 7, 0.5);
+		--shadow-md: 0 6px 18px rgba(5, 6, 7, 0.55);
+		--shadow-lg: 0 20px 42px rgba(5, 6, 7, 0.6);
+	}
+}
+
+/* Dark mode resolved by the app (explicit choice or "system"). */
+:where(:root[data-mode="dark"]) {
+	color-scheme: dark;
+	--color-bg: #111315;
+	--color-surface: #1b1d1f;
+	--color-surface-contrast: #161719;
+	--color-border: #2a2d31;
+	--color-border-strong: #3a3f45;
+	--color-fg: #e5e7eb;
+	--color-muted: #a1a5ad;
+	--color-accent: #38bdf8;
+	--color-accent-strong: #0ea5e9;
+	--color-accent-contrast: #0c0d0f;
+	--color-danger: #f87171;
+	--color-danger-contrast: #111112;
+	--color-success: #22c55e;
+	--color-warning: #fbbf24;
+	--color-chart-4: #f472b6;
+	--color-chart-5: #a78bfa;
+	--color-chart-6: #2dd4bf;
+	--color-chart-7: #818cf8;
+	--color-chart-8: #fb923c;
+	--shadow-xs: 0 1px 2px rgba(5, 6, 7, 0.45);
+	--shadow-sm: 0 4px 10px rgba(5, 6, 7, 0.5);
+	--shadow-md: 0 6px 18px rgba(5, 6, 7, 0.55);
+	--shadow-lg: 0 20px 42px rgba(5, 6, 7, 0.6);
+}
+
+/* Theme character defaults (DEV-219). :where() gives them zero specificity,
+   so view/themes.css wins whatever order the stylesheets load in, while
+   every themed element (previews too) still gets its own reset. */
+:where(:root, [data-theme-name]) {
+	/* Theme character (DEV-219): what a theme may change besides colour.
+	   Defaults are the LoTaR look; view/themes.css overrides per theme. */
+	--font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+	--font-heading: var(--font-sans);
+	--heading-weight: 700;
+	--heading-transform: none;
+	--heading-tracking: normal;
+	/* text-shadow on headings and the brand name (e.g. a phosphor glow) */
+	--text-glow: none;
+	/* Any `background` shorthand: colour, gradients, patterns. */
+	--page-background: var(--color-bg);
+	--topbar-background: color-mix(in oklab, var(--color-bg) 88%, transparent);
+	--topbar-border: var(--color-border);
+	/* Header text, so a theme can have a dark header in light mode. */
+	--topbar-fg: var(--color-fg);
+	--topbar-muted: var(--color-muted);
+	--topbar-accent: var(--color-accent-strong);
+	--card-background: linear-gradient(0deg, var(--color-surface-contrast), var(--color-surface-contrast)) padding-box,
+		linear-gradient(180deg, color-mix(in oklab, var(--color-surface) 88%, transparent), color-mix(in oklab, var(--color-surface) 98%, transparent)) border-box;
+	--card-border: var(--color-border);
+	--card-shadow: var(--shadow-sm);
+	/* Extra box-shadows for buttons (bevels) and primary buttons (glows).
+	   They are combined with other shadows, so "none" is not allowed. */
+	--control-shadow: 0 0 0 transparent;
+	--control-shadow-active: 0 0 0 transparent;
+	--accent-glow: 0 0 0 transparent;
+	--field-background: color-mix(in oklab, var(--color-surface) 96%, transparent);
+	--field-shadow: 0 0 0 transparent;
+	/* Radii */
+	--radius-sm: 0.25rem;
+	--radius-md: 0.375rem;
+	--radius-base: 0.5rem;
+	--radius-popover: 0.625rem;
+	--radius-pill: 999px;
+	--radius-lg: 0.75rem;
+	--radius-xl: 1rem;
+}
+
+/* Derived tokens. A custom property that uses var() resolves where it is
+   declared, so these are re-declared on every themed element: a theme
+   preview (its own data-theme-name/data-mode) then gets its own accent in
+   focus rings, chart slots and aliases instead of the page's. */
+:root,
+[data-theme-name] {
+	--shadow-popover: var(--shadow-md);
+	--shadow-float: var(--shadow-md);
+	--shadow-dialog: var(--shadow-lg);
+	--focus-ring: 0 0 0 1px color-mix(in oklab, var(--color-accent) 35%, transparent), 0 0 0 4px color-mix(in oklab, var(--color-accent) 20%, transparent);
+	--focus-ring-danger: 0 0 0 1px color-mix(in oklab, var(--color-danger) 40%, transparent), 0 0 0 4px color-mix(in oklab, var(--color-danger) 20%, transparent);
+	--color-chart-1: var(--color-accent);
+	--color-chart-2: var(--color-success);
+	--color-chart-3: var(--color-warning);
+	/* Semantic aliases (avoid per-component fallbacks drifting) */
+	--color-primary: var(--color-accent);
+	--color-info: var(--color-accent);
+	--color-strong: var(--color-fg);
+	--color-success-strong: color-mix(in oklab, var(--color-success) 72%, var(--color-fg) 28%);
+	--color-warning-strong: color-mix(in oklab, var(--color-warning) 72%, var(--color-fg) 28%);
+	/* Warning text on bg, surface and a warning tint: at least 4.5:1 in every theme. */
+	--color-warning-text: color-mix(in oklab, var(--color-warning) 55%, var(--color-fg) 45%);
+	--color-danger-strong: color-mix(in oklab, var(--color-danger) 72%, var(--color-fg) 28%);
+	/* Legacy aliases (existing components still reference these) */
+	--bg: var(--color-bg);
+	--fg: var(--color-fg);
+	--muted: var(--color-muted);
+	--border: var(--color-border);
+	--surface: var(--color-surface);
+	--surface-contrast: var(--color-surface-contrast);
+	--accent: var(--color-accent);
+	--accent-fg: var(--color-accent-contrast);
+	--danger: var(--color-danger);
+	--shadow: var(--shadow-sm);
+}
+
+html,
+body {
+	height: 100%;
+}
+
+/* Form controls use the theme's font (browsers default them to the system font). */
+input,
+select,
+textarea,
+button {
+	font-family: inherit;
+}
+
+.topbar .btn.ghost {
+	color: var(--topbar-muted);
+}
+
+body {
+	margin: 0;
+	background: var(--page-background);
+	color: var(--color-fg);
+	font-family: var(--font-sans);
+	font-size: var(--text-sm);
+	line-height: var(--line-body);
+	text-rendering: optimizeLegibility;
+}
+
+/* Link text uses the stronger accent shade, which every theme keeps readable. */
+a {
+	color: var(--color-accent-strong);
+	text-decoration: none;
+	transition: opacity var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+h1,
+h2,
+h3 {
+	font-family: var(--font-heading);
+	font-weight: var(--heading-weight);
+	text-transform: var(--heading-transform);
+	letter-spacing: var(--heading-tracking);
+	text-shadow: var(--text-glow);
+}
+
+h1 {
+	font-size: var(--text-lg);
+	line-height: var(--line-tight);
+	margin: 0 0 var(--space-3);
+}
+
+h2 {
+	font-size: var(--text-md);
+	line-height: var(--line-tight);
+	margin: var(--space-4) 0 var(--space-3);
+}
+
+p {
+	margin: var(--space-1) 0 var(--space-3);
+}
+
+/* Transitions --------------------------------------------------------- */
+.fade-enter-active,
+.fade-leave-active {
+	transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.fade-enter-from,
+.fade-leave-to {
+	opacity: 0;
+}
+
+/* Utilities ------------------------------------------------------------ */
+.container {
+	max-width: min(1600px, 96vw);
+	padding: var(--space-4);
+	margin: 0 auto;
+}
+
+.row {
+	display: flex;
+	gap: var(--space-3);
+	align-items: center;
+}
+
+.col {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+
+.muted {
+	color: var(--color-muted);
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	border: 1px solid var(--color-border);
+	padding: calc(var(--space-1) - 1px) var(--space-2);
+	border-radius: var(--radius-md);
+	font-size: var(--text-xs);
+	cursor: pointer;
+	background: color-mix(in oklab, var(--color-surface) 88%, transparent);
+	transition: background var(--duration-fast) var(--ease-standard), border var(--duration-fast) var(--ease-standard);
+}
+
+.chip:hover {
+	border-color: var(--color-border-strong);
+	background: color-mix(in oklab, var(--color-surface) 60%, transparent);
+}
+
+.tag {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	border: 1px solid var(--color-border);
+	padding: calc(var(--space-1) - 1px) var(--space-2);
+	border-radius: var(--radius-md);
+	font-size: var(--text-xs);
+	line-height: 1.2;
+	background: transparent;
+	color: inherit;
+	white-space: nowrap;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* A configured tag colour (DEV-20): a tint and a coloured border, with the
+   theme's own text colour so the label stays readable in every theme. */
+.tag--colored {
+	border-color: color-mix(in oklab, var(--tag-color) 60%, var(--color-border));
+	background: color-mix(in oklab, var(--tag-color) 18%, var(--color-surface, transparent));
+	color: var(--color-fg, inherit);
+}
+
+.tag--colored::before {
+	content: '';
+	flex: none;
+	width: 0.5em;
+	height: 0.5em;
+	border-radius: 50%;
+	background: var(--tag-color);
+}
+
+.tag--interactive {
+	cursor: pointer;
+}
+
+.tag--interactive:hover {
+	border-color: var(--color-border-strong);
+}
+
+.provenance {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	border: 1px solid transparent;
+	white-space: nowrap;
+}
+
+/* Badge text mixes the hue with the theme foreground so it stays readable
+   in both light and dark modes; hues follow the theme (success/info). */
+.provenance.source-project {
+	background: color-mix(in oklab, var(--color-success) 14%, transparent);
+	border-color: color-mix(in oklab, var(--color-success) 40%, transparent);
+	color: color-mix(in oklab, var(--color-success) 55%, var(--color-fg));
+}
+
+.provenance.source-global {
+	background: color-mix(in oklab, var(--color-info) 13%, transparent);
+	border-color: color-mix(in oklab, var(--color-info) 40%, transparent);
+	color: color-mix(in oklab, var(--color-info) 60%, var(--color-fg));
+}
+
+.provenance.source-built_in {
+	background: color-mix(in oklab, var(--color-fg) 6%, transparent);
+	border-color: color-mix(in oklab, var(--color-fg) 18%, transparent);
+	color: var(--color-muted);
+}
+
+.list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+
+.list li {
+	padding: var(--space-3) 0;
+	border-bottom: 1px solid var(--color-border);
+}
+
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	min-height: var(--control-height);
+	padding: calc(var(--space-2) - 2px) var(--space-4);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	background: color-mix(in oklab, var(--color-surface) 92%, transparent);
+	color: var(--color-fg);
+	font-family: inherit;
+	font-size: var(--text-sm);
+	line-height: var(--line-tight);
+	font-weight: 500;
+	cursor: pointer;
+	transition: background 120ms ease, border 120ms ease, color 120ms ease, box-shadow 120ms ease;
+	box-shadow: var(--control-shadow);
+}
+
+.btn:active:not(:disabled) {
+	box-shadow: var(--control-shadow-active);
+}
+
+.btn:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+	pointer-events: none;
+}
+
+.btn.icon-only {
+	padding: 0;
+	width: var(--control-height);
+	height: var(--control-height);
+	min-width: var(--control-height);
+	flex-shrink: 0;
+	gap: 0;
+}
+
+.btn.icon-only .icon-glyph {
+  font-size: 1.1rem;
+}
+
+@media (max-width: 640px) {
+	.btn.responsive-action {
+		min-width: var(--control-height);
+		height: var(--control-height);
+		padding: 0 8px;
+		gap: 0;
+	}
+
+	.responsive-action__label {
+		display: none;
+	}
+}
+
+/* Second-row page controls (DEV-186): a muted label beside a control, and
+   selects that match button height with the native dropdown arrow. */
+.toolbar-field {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2, 0.5rem);
+	min-width: 0;
+	max-width: 100%;
+}
+
+.toolbar-field__label {
+	font-size: var(--text-sm, 0.875rem);
+	color: var(--color-muted);
+	white-space: nowrap;
+}
+
+select.input.toolbar-select {
+	appearance: auto;
+	flex: 0 1 auto;
+	width: auto;
+	min-width: 0;
+	max-width: 100%;
+	font-size: var(--text-sm, 0.875rem);
+	padding: 0 var(--space-4, 1rem);
+	height: var(--control-height);
+	min-height: var(--control-height);
+	line-height: var(--line-tight, 1.25);
+}
+
+.btn.icon-only.small,
+.btn.small.icon-only {
+	padding: 0;
+	width: var(--control-height);
+	height: var(--control-height);
+	min-width: var(--control-height);
+}
+
+.btn:hover {
+	background: color-mix(in oklab, var(--color-surface) 75%, transparent);
+	border-color: var(--color-border-strong);
+}
+
+.btn:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+}
+
+.btn.primary {
+	background: var(--color-accent);
+	color: var(--color-accent-contrast);
+	border-color: transparent;
+	box-shadow: var(--control-shadow), var(--accent-glow);
+}
+
+.btn.primary:hover {
+	background: var(--color-accent-strong);
+}
+
+.btn.primary:focus-visible {
+	box-shadow: var(--focus-ring);
+}
+
+.btn.danger {
+	background: var(--color-danger);
+	color: var(--color-danger-contrast);
+	border-color: transparent;
+}
+
+.btn.danger:focus-visible {
+	box-shadow: var(--focus-ring-danger);
+}
+
+.btn.ghost {
+	background: transparent;
+	border-color: transparent;
+	color: var(--color-muted);
+}
+
+.btn.ghost:hover {
+	background: color-mix(in oklab, var(--color-surface) 70%, transparent);
+	border-color: transparent;
+}
+
+.input {
+	display: inline-flex;
+	align-items: center;
+	width: auto;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	padding: calc(var(--space-2) - 2px) var(--space-3);
+	background: var(--field-background);
+	box-shadow: var(--field-shadow);
+	color: var(--color-fg);
+	font-size: var(--text-sm);
+	line-height: var(--line-tight);
+	transition: border 120ms ease, box-shadow 120ms ease, background 120ms ease;
+}
+
+.input:focus-visible {
+	outline: none;
+	border-color: var(--color-accent);
+	box-shadow: var(--focus-ring);
+}
+
+.card {
+	border: 1px solid var(--card-border);
+	border-radius: var(--radius-lg);
+	padding: var(--space-4);
+	background: var(--card-background);
+	box-shadow: var(--card-shadow);
+}
+
+/* App chrome (DEV-1059) ---------------------------------------------------
+   Wide screens: a sidebar holds the brand, the new-task and search buttons
+   and the grouped nav; pages sit flat beside it, only as wide as they need.
+   It can fold into an icon strip (.app-shell--collapsed, DEV-1319).
+   Phones and narrow windows (DEV-1136): a sticky top bar with the brand and
+   buttons, and below them the whole nav as one row that scrolls sideways;
+   wide screens get it too when Preferences chooses the top bar (DEV-1319).
+   It is one <nav> in every layout. */
+.app-shell {
+	display: grid;
+	grid-template-columns: 13rem minmax(0, 1fr);
+	min-height: 100vh;
+}
+
+.topbar {
+	position: sticky;
+	top: 0;
+	z-index: var(--z-sticky);
+	height: 100vh;
+	overflow-y: auto;
+	background: var(--topbar-background);
+	border-right: 1px solid var(--topbar-border);
+	color: var(--topbar-fg);
+}
+
+.topbar-inner {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+	min-height: 100%;
+	box-sizing: border-box;
+	padding: var(--space-4) var(--space-3);
+}
+
+.brand {
+	font-weight: 600;
+	letter-spacing: 0.2px;
+}
+
+.nav {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.nav__group {
+	padding: var(--space-3) var(--space-2) var(--space-1);
+	font-size: var(--text-xs);
+	color: var(--topbar-muted);
+}
+
+.nav__group:first-child {
+	padding-top: 0;
+}
+
+.nav__link,
+.nav__activity {
+	display: block;
+	padding: 0.3rem var(--space-2);
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: var(--topbar-fg);
+	font: inherit;
+	text-align: left;
+	text-decoration: none;
+	cursor: pointer;
+	transition: color var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard);
+}
+
+.nav__link:hover,
+.nav__activity:hover {
+	background: color-mix(in oklab, var(--topbar-fg) 7%, transparent);
+	text-decoration: none;
+}
+
+.nav__link:focus-visible,
+.nav__activity:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+}
+
+/* The current page: weight, a bar on the leading edge and a tint, so it never relies on colour alone. */
+.nav__link.active {
+	color: var(--topbar-accent);
+	background: color-mix(in oklab, var(--topbar-accent) 12%, transparent);
+	box-shadow: inset 2px 0 0 var(--topbar-accent);
+	font-weight: 600;
+}
+
+/* Keyboard focus on the current page keeps both the bar and the focus ring. */
+.nav__link.active:focus-visible {
+	box-shadow: inset 2px 0 0 var(--topbar-accent), var(--focus-ring);
+}
+
+.nav__version {
+	margin-top: auto;
+	padding: var(--space-4) var(--space-2) 0;
+	font-size: var(--text-xs);
+	color: var(--topbar-muted);
+}
+
+main.container {
+	min-width: 0;
+	max-width: 1600px;
+	margin: 0;
+	padding: var(--space-5) var(--space-6) var(--space-8);
+}
+
+.page-version {
+	display: none;
+}
+
+/* Pages sit directly on the page background: no outer card around them, so
+   their own sections are the only boxes. */
+.surface {
+	min-width: 0;
+}
+
+/* The collapsed sidebar: a strip of icons, the pages take the freed width. */
+.app-shell--collapsed {
+	grid-template-columns: 3.75rem minmax(0, 1fr);
+}
+
+.app-shell--collapsed .topbar-inner {
+	align-items: center;
+	padding-inline: var(--space-2);
+}
+
+.app-shell--collapsed .nav {
+	align-self: stretch;
+}
+
+/* Group labels become thin dividers; the first group needs none. */
+.app-shell--collapsed .nav__group {
+	height: 1px;
+	margin: var(--space-2) var(--space-1);
+	padding: 0;
+	overflow: hidden;
+	background: var(--topbar-border);
+	font-size: 0;
+}
+
+.app-shell--collapsed .nav__group:first-child {
+	display: none;
+}
+
+.app-shell--collapsed .nav__link,
+.app-shell--collapsed .nav__activity {
+	display: flex;
+	justify-content: center;
+	padding: var(--space-2);
+}
+
+.app-shell--collapsed .nav__version {
+	display: none;
+}
+
+.app-shell--collapsed .page-version {
+	display: block;
+	padding-top: var(--space-6);
+	font-size: var(--text-xs);
+}
+
+/* The top bar: phones and narrow windows (DEV-1136), and wide screens when
+   Preferences chooses it (DEV-1319). App.vue sets .app-shell--topbar for both. */
+
+/* Scrolling an element into view (keyboard focus, links, drag targets)
+   stops clear of the sticky top bar: two rows on phones, one on wide screens. */
+html:has(.app-shell--topbar) {
+	scroll-padding-top: 6.5rem;
+}
+
+.app-shell--topbar {
+	display: block;
+}
+
+.app-shell--topbar .topbar {
+	height: auto;
+	overflow: visible;
+	background: var(--color-bg);
+	border-right: 0;
+	border-bottom: 1px solid var(--topbar-border);
+}
+
+.app-shell--topbar .topbar-inner {
+	flex-flow: row wrap;
+	align-items: center;
+	gap: var(--space-1);
+	min-height: 0;
+	padding: var(--space-2) var(--space-3) 0;
+}
+
+.app-shell--topbar .nav {
+	flex: 1 0 100%;
+	flex-direction: row;
+	gap: var(--space-1);
+	/* The scroll box clips at its padding edge: the top padding keeps the
+	   4px focus ring visible, the negative margin keeps the row in place. */
+	margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-3)) 0;
+	padding: var(--space-1) var(--space-3);
+	overflow-x: auto;
+	scrollbar-width: thin;
+	-webkit-overflow-scrolling: touch;
+}
+
+.app-shell--topbar .nav__group,
+.app-shell--topbar .nav__version {
+	display: none;
+}
+
+.app-shell--topbar .nav__link,
+.app-shell--topbar .nav__activity {
+	flex-shrink: 0;
+	padding: var(--space-2);
+	white-space: nowrap;
+}
+
+/* The current page: an underline instead of the sidebar's leading bar. */
+.app-shell--topbar .nav__link.active {
+	box-shadow: inset 0 -2px 0 var(--topbar-accent);
+}
+
+.app-shell--topbar .nav__link.active:focus-visible {
+	box-shadow: inset 0 -2px 0 var(--topbar-accent), var(--focus-ring);
+}
+
+.app-shell--topbar .page-version {
+	display: block;
+	padding-top: var(--space-6);
+	font-size: var(--text-xs);
+}
+
+@media (max-width: 900px) {
+	main.container {
+		padding: var(--space-4) var(--space-3) var(--space-8);
+	}
+}
+
+/* Wide screens fit the brand, the buttons and the nav in one row, the links
+   to the right, as before DEV-1059; they scroll sideways if the window is short of room. */
+@media (min-width: 901px) {
+	html:has(.app-shell--topbar) {
+		scroll-padding-top: 4rem;
+	}
+
+	.app-shell--topbar .topbar-inner {
+		flex-wrap: nowrap;
+		gap: var(--space-4);
+		padding: var(--space-2) var(--space-4);
+	}
+
+	/* The brand and buttons keep their width; only the links give way. */
+	.app-shell--topbar .brand-group {
+		flex-shrink: 0;
+	}
+
+	.app-shell--topbar .nav {
+		flex: 1 1 auto;
+		min-width: 0;
+		margin: calc(-1 * var(--space-1)) 0;
+		padding: var(--space-1);
+	}
+
+	/* Auto margins push the links right and fall to zero when the row overflows. */
+	.app-shell--topbar .nav > a:first-of-type {
+		margin-left: auto;
+	}
+}
+
+/* Compact phone layout (DEV-419): less padding around the page leaves room for full-width cards. */
+.layout-compact main.container {
+	padding-inline: var(--space-2);
+}
+
+/* Scan UI -------------------------------------------------------------- */
+.scan-page {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+}
+
+.scan-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: var(--space-4);
+	flex-wrap: wrap;
+}
+
+.scan-header__titles {
+	max-width: 640px;
+}
+
+.scan-header__actions {
+	display: flex;
+	gap: var(--space-3);
+	align-items: flex-end;
+	flex-wrap: wrap;
+}
+
+.scan-scope {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	min-width: 180px;
+}
+
+.scan-layout {
+	display: grid;
+	grid-template-columns: 320px 1fr;
+	gap: var(--space-4);
+	align-items: start;
+}
+
+@media (max-width: 900px) {
+	.scan-layout {
+		grid-template-columns: 1fr;
+	}
+
+}
+
+.scan-sidebar {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+}
+
+.scan-sidebar-fields {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+
+.scan-main {
+	min-width: 0;
+	align-self: start;
+}
+
+.scan-card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+
+.scan-card__header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: 28px;
+}
+
+.scan-card__header-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	flex-shrink: 0;
+}
+
+.scan-card__header h3 {
+	margin: 0;
+}
+
+.scan-card__header .btn {
+	padding: var(--space-1) var(--space-2);
+	font-size: var(--text-xs);
+	min-height: 1.75rem;
+}
+
+.scan-card__header .btn.is-hidden {
+	display: none;
+}
+
+.scan-card__actions {
+	display: flex;
+	gap: var(--space-2);
+	align-items: flex-start;
+	flex-wrap: wrap;
+}
+
+.scan-card__footer {
+	display: flex;
+	gap: var(--space-2);
+	padding-top: var(--space-2);
+}
+
+.scan-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+}
+
+.scan-field__label {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	font-size: var(--text-xs);
+}
+
+.scan-field__patterns {
+	resize: vertical;
+	font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.scan-field--checkbox {
+	flex-direction: row;
+	align-items: center;
+	gap: var(--space-2);
+	flex-wrap: wrap;
+}
+
+.scan-field--checkbox label {
+	font-size: var(--text-sm);
+}
+
+.scan-summary {
+	display: flex;
+	gap: var(--space-2);
+	flex-wrap: wrap;
+}
+
+.scan-summary--inline {
+	align-items: center;
+}
+
+.scan-info {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1rem;
+	height: 1rem;
+	border-radius: var(--radius-pill);
+	border: 1px solid var(--color-border);
+	font-size: 0.65rem;
+	font-weight: 600;
+	font-family: inherit;
+	color: var(--color-muted);
+	background: color-mix(in oklab, var(--color-surface) 75%, transparent);
+	cursor: pointer;
+	padding: 0;
+}
+
+.scan-info:hover {
+	color: var(--color-fg);
+	border-color: var(--color-border-strong);
+	background: color-mix(in oklab, var(--color-surface) 50%, transparent);
+}
+
+.scan-info:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+}
+
+.scan-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	padding: var(--space-1) var(--space-2);
+	border-radius: var(--radius-pill);
+	font-size: var(--text-xs);
+	border: 1px solid var(--color-border);
+	background: color-mix(in oklab, var(--color-surface) 70%, transparent);
+}
+
+.scan-pill--created {
+	color: var(--color-success-strong);
+	border-color: color-mix(in oklab, var(--color-success) 40%, var(--color-border));
+}
+
+.scan-pill--updated {
+	color: var(--color-accent-strong);
+	border-color: color-mix(in oklab, var(--color-accent) 40%, var(--color-border));
+}
+
+.scan-pill--skipped {
+	color: var(--color-muted);
+}
+
+.scan-pill--failed {
+	color: var(--color-danger);
+	border-color: color-mix(in oklab, var(--color-danger) 40%, var(--color-border));
+}
+
+.scan-pill--action {
+	background: color-mix(in oklab, var(--color-surface) 90%, transparent);
+}
+
+.scan-pill--applied {
+	color: var(--color-success-strong);
+	border-color: color-mix(in oklab, var(--color-success) 55%, var(--color-border));
+	background: color-mix(in oklab, var(--color-success) 12%, transparent);
+}
+
+.scan-results {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+
+.scan-entry {
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	padding: var(--space-3);
+	background: color-mix(in oklab, var(--color-surface-contrast) 95%, transparent);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+
+.scan-entry__header {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--space-3);
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.scan-entry__meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.scan-entry__actions {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.scan-entry__file {
+	font-weight: 600;
+}
+
+.scan-entry__warning {
+	font-size: var(--text-xs);
+	color: var(--color-muted);
+}
+
+.scan-entry__code {
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	color: var(--color-muted);
+}
+
+.scan-entry__title {
+	font-weight: 600;
+}
+
+.scan-entry__annotation {
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+}
+
+.scan-entry__hint {
+	font-size: var(--text-xs);
+}
+
+.scan-entry__diff {
+	margin-top: var(--space-2);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	background: color-mix(in oklab, var(--color-surface) 85%, transparent);
+	border-radius: var(--radius-sm);
+	padding: var(--space-2);
+}
+
+.scan-entry__diff-line {
+	color: var(--color-muted);
+}
+
+.scan-entry__diff-line--add {
+	color: var(--color-success);
+}
+
+.scan-entry__message {
+	color: var(--color-danger);
+	font-size: var(--text-xs);
+}
+
+.scan-entry__snippet {
+	margin-top: var(--space-2);
+}
+
+.scan-snippet {
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	background: color-mix(in oklab, var(--color-surface) 85%, transparent);
+}
+
+.scan-snippet__header {
+	display: flex;
+	justify-content: space-between;
+	padding: var(--space-2) var(--space-3);
+	border-bottom: 1px solid var(--color-border);
+	font-size: var(--text-xs);
+}
+
+.scan-snippet__lines {
+	max-height: 240px;
+	overflow: auto;
+}
+
+.scan-snippet__line {
+	display: grid;
+	grid-template-columns: 3rem 1fr;
+	gap: var(--space-2);
+	padding: 2px var(--space-3);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+}
+
+.scan-snippet__line.is-highlighted {
+	background: color-mix(in oklab, var(--color-accent) 15%, transparent);
+}
+
+.scan-snippet__number {
+	color: var(--color-muted);
+	text-align: right;
+}
+
+.scan-snippet__text {
+	white-space: pre;
+}
+
+.scan-error {
+	color: var(--color-danger);
+	font-size: var(--text-sm);
+}
+
+.scan-loading {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.scan-warnings ul {
+	margin: var(--space-2) 0 0;
+	padding-left: 1.25rem;
+}
+
+/* Scan confirmation dialog content (shell provided by UiModal) */
+.scan-dialog h3 {
+	margin: 0 0 var(--space-3);
+}
+
+.scan-dialog p {
+	margin: 0 0 var(--space-2);
+}
+
+.scan-dialog__checkbox {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	margin: var(--space-4) 0;
+	cursor: pointer;
+}
+
+.scan-dialog__actions {
+	display: flex;
+	gap: var(--space-2);
+	justify-content: flex-end;
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared list transition (TransitionGroup name="task-list")          */
+/* ------------------------------------------------------------------ */
+.task-list-move,
+.task-list-enter-active,
+.task-list-leave-active {
+	transition: all 0.3s ease;
+}
+
+.task-list-enter-from {
+	opacity: 0;
+	transform: translateY(-12px);
+}
+
+.task-list-leave-to {
+	opacity: 0;
+	transform: translateY(12px);
+}
+
+/* Ensure leaving items are taken out of flow so the move animation is smooth */
+.task-list-leave-active {
+	position: absolute;
+	width: 100%;
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared table-row transition (TransitionGroup name="task-rows")     */
+/* Used inside <tbody> where position:absolute on <tr> is invalid.    */
+/* Opacity-only to avoid layout glitches on table rows.               */
+/* ------------------------------------------------------------------ */
+.task-rows-enter-active,
+.task-rows-leave-active {
+	transition: opacity 0.2s ease;
+}
+
+.task-rows-enter-from,
+.task-rows-leave-to {
+	opacity: 0;
+}
+
+/* Chart palette (DEV-91). Categorical slots validated for colour-vision
+   deficiency against the card surfaces in both themes; always use them in
+   this order. Light slots 3-4 are below 3:1 on the surface, so charts using
+   them keep direct labels or a table view. The palette is shared by every
+   colour theme; only the mode (data-mode, DEV-218) switches it. */
+:root,
+[data-mode="light"] {
+	--viz-1: #2a78d6;
+	--viz-2: #eb6834;
+	--viz-3: #1baf7a;
+	--viz-4: #eda100;
+	--viz-muted: #c3c2b7;
+}
+
+/* Grid and axis follow the border tokens of the nearest themed element. */
+:root,
+[data-theme-name],
+[data-mode] {
+	--viz-grid: color-mix(in oklab, var(--color-border) 70%, transparent);
+	--viz-axis: var(--color-border-strong);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-mode]) {
+		--viz-1: #3987e5;
+		--viz-2: #d95926;
+		--viz-3: #199e70;
+		--viz-4: #c98500;
+		--viz-muted: #4a4a46;
+	}
+}
+
+[data-mode="dark"] {
+	--viz-1: #3987e5;
+	--viz-2: #d95926;
+	--viz-3: #199e70;
+	--viz-4: #c98500;
+	--viz-muted: #4a4a46;
+}
+
+/* Keyboard keys in shortcut hints (DEV-158). */
+kbd {
+	display: inline-block;
+	min-width: 1.5em;
+	padding: 0 6px;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	background: var(--color-surface);
+	color: var(--color-muted);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	line-height: 1.6;
+	text-align: center;
+	white-space: nowrap;
+}
+
+/* Status mark (DEV-1059): a small shape before a status name, from
+   view/utils/statusKind.ts. It always sits beside the name, so status never
+   depends on colour alone. */
+.status-mark {
+	flex: none;
+	display: inline-block;
+	box-sizing: border-box;
+	width: 0.7rem;
+	height: 0.7rem;
+	border: 1.5px solid currentColor;
+	border-radius: 50%;
+	color: var(--color-muted);
+}
+
+[data-kind='active'] > .status-mark {
+	color: var(--color-accent-strong);
+	background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+
+[data-kind='review'] > .status-mark {
+	color: var(--color-accent-strong);
+	box-shadow: inset 0 0 0 1.5px var(--color-bg), inset 0 0 0 4px currentColor;
+}
+
+[data-kind='blocked'] > .status-mark {
+	color: var(--color-danger-strong);
+	border-radius: 2px;
+	background: linear-gradient(45deg, transparent 42%, currentColor 42% 58%, transparent 58%);
+}
+
+[data-kind='done'] > .status-mark {
+	color: var(--color-success-strong);
+	background: currentColor;
+}
+/*
+ * Themes (DEV-218 – DEV-220). A theme is a skin (fonts, corners, page and
+ * card treatment, effects) plus a colour palette. The app sets
+ * data-theme-name="<skin>", data-theme-palette="<palette>" (always, default
+ * included) and data-mode="light|dark" on <html>; theme previews set them on
+ * their own element, so the rules are plain attribute selectors.
+ *
+ *   [data-theme-name='<skin>']                     character + default palette, light
+ *   [data-theme-name='<skin>'][data-mode='dark']   its dark version
+ *   [data-theme-name='<skin>'][data-theme-palette='<p>']                   palette p, light
+ *   [data-theme-name='<skin>'][data-theme-palette='<p>'][data-mode='dark'] palette p, dark
+ *
+ * The skin blocks define the full colour and shadow token set so nothing
+ * leaks in from another theme or mode. Character tokens (fonts, heading
+ * style, radii, page/header/card backgrounds, bevels, glows; defaults in the
+ * `:where(:root, [data-theme-name])` block of styles.css) are optional: the
+ * light block's selector also matches in dark mode, so set them there once
+ * and override in the dark block only what differs. Character tokens are
+ * written in terms of the colour tokens wherever possible, so a palette
+ * block usually only recolours.
+ *
+ * Palette blocks override the skin's blocks. A palette's light block has the
+ * same specificity as the skin's dark block and comes after it, so it also
+ * applies in dark mode: every colour it sets (and anything the skin's dark
+ * block sets) must be set again in the palette's dark block. The default
+ * palette has no blocks of its own.
+ *
+ * Derived tokens (focus rings, chart slots 1-3, semantic and legacy aliases)
+ * are recomputed per themed element in styles.css. Skins and palettes must
+ * match THEMES in view/utils/themes.ts and UI_THEMES in
+ * src/config/branding.rs; `npm run check:themes` verifies
+ * completeness and contrast for every skin × palette × mode, including every
+ * colour stop of patterned backgrounds and the header text tokens.
+ */
+
+/* Classic: the everyday LoTaR look; its palettes recolour it and add a light
+   touch of character. The default palette (lotar: sky blue on cool slate)
+   is identical to the fallback palette in styles.css (the theme spec checks
+   this); do not change. */
+[data-theme-name='classic'] {
+    color-scheme: light;
+    --color-bg: #ffffff;
+    --color-surface: #f8fafc;
+    --color-surface-contrast: #ffffff;
+    --color-border: #e2e8f0;
+    --color-border-strong: #cbd5f5;
+    --color-fg: #0f172a;
+    --color-muted: #64748b;
+    --color-accent: #0ea5e9;
+    --color-accent-strong: #0369a1;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #ef4444;
+    --color-danger-contrast: #ffffff;
+    --color-success: #16a34a;
+    --color-warning: #f59e0b;
+    --color-chart-4: #ec4899;
+    --color-chart-5: #8b5cf6;
+    --color-chart-6: #14b8a6;
+    --color-chart-7: #6366f1;
+    --color-chart-8: #f97316;
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.08);
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.1);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.12);
+    --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.15);
+}
+
+[data-theme-name='classic'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #111315;
+    --color-surface: #1b1d1f;
+    --color-surface-contrast: #161719;
+    --color-border: #2a2d31;
+    --color-border-strong: #3a3f45;
+    --color-fg: #e5e7eb;
+    --color-muted: #a1a5ad;
+    --color-accent: #38bdf8;
+    --color-accent-strong: #0ea5e9;
+    --color-accent-contrast: #0c0d0f;
+    --color-danger: #f87171;
+    --color-danger-contrast: #111112;
+    --color-success: #22c55e;
+    --color-warning: #fbbf24;
+    --color-chart-4: #f472b6;
+    --color-chart-5: #a78bfa;
+    --color-chart-6: #2dd4bf;
+    --color-chart-7: #818cf8;
+    --color-chart-8: #fb923c;
+    --shadow-xs: 0 1px 2px rgba(5, 6, 7, 0.45);
+    --shadow-sm: 0 4px 10px rgba(5, 6, 7, 0.5);
+    --shadow-md: 0 6px 18px rgba(5, 6, 7, 0.55);
+    --shadow-lg: 0 20px 42px rgba(5, 6, 7, 0.6);
+}
+
+/* Classic · Ocean: calm blue-grey, soft contrast. */
+[data-theme-name='classic'][data-theme-palette='ocean'] {
+    color-scheme: light;
+    --color-bg: #f4f7fa;
+    --color-surface: #eaeff4;
+    --color-surface-contrast: #ffffff;
+    --color-border: #d3dce6;
+    --color-border-strong: #a9b8c9;
+    --color-fg: #1f2a37;
+    --color-muted: #4f5f73;
+    --color-accent: #3b6a96;
+    --color-accent-strong: #2f5a85;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #c2413b;
+    --color-danger-contrast: #ffffff;
+    --color-success: #3f8a5a;
+    --color-warning: #c58a1a;
+    --color-chart-4: #b65a8a;
+    --color-chart-5: #7d6bb5;
+    --color-chart-6: #3f9a9a;
+    --color-chart-7: #5b6fc0;
+    --color-chart-8: #d07a3a;
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.08);
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.1);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.12);
+    --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.15);
+    /* Character: soft corners, lighter headings, a faint tidal gradient. */
+    --heading-weight: 600;
+    --radius-lg: 0.875rem;
+    --radius-xl: 1.25rem;
+    --page-background: linear-gradient(
+            180deg,
+            var(--color-bg),
+            color-mix(in oklab, var(--color-bg) 93%, var(--color-accent))
+        )
+        fixed;
+    --topbar-border: color-mix(in oklab, var(--color-accent) 18%, var(--color-border));
+    /* Active nav link: accent text on its own tint needs the stronger shade. */
+    --topbar-accent: var(--color-accent-strong);
+}
+
+[data-theme-name='classic'][data-theme-palette='ocean'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #1c232c;
+    --color-surface: #232c37;
+    --color-surface-contrast: #1f2731;
+    --color-border: #313c4a;
+    --color-border-strong: #46546a;
+    --color-fg: #e3e9f0;
+    --color-muted: #9fadbd;
+    --color-accent: #81a8cf;
+    --color-accent-strong: #8fb6dc;
+    --color-accent-contrast: #0f1620;
+    --color-danger: #e57a74;
+    --color-danger-contrast: #14181d;
+    --color-success: #7fbf8e;
+    --color-warning: #e6c072;
+    --color-chart-4: #d88fb5;
+    --color-chart-5: #b3a3e0;
+    --color-chart-6: #7cc8c4;
+    --color-chart-7: #94a3e6;
+    --color-chart-8: #e8a06c;
+    --shadow-xs: 0 1px 2px rgba(5, 6, 7, 0.45);
+    --shadow-sm: 0 4px 10px rgba(5, 6, 7, 0.5);
+    --shadow-md: 0 6px 18px rgba(5, 6, 7, 0.55);
+    --shadow-lg: 0 20px 42px rgba(5, 6, 7, 0.6);
+}
+
+/* Classic · Forest: greens on warm neutrals. */
+[data-theme-name='classic'][data-theme-palette='forest'] {
+    color-scheme: light;
+    --color-bg: #fbfaf6;
+    --color-surface: #f3f1ea;
+    --color-surface-contrast: #ffffff;
+    --color-border: #e0ddd2;
+    --color-border-strong: #bdb8a8;
+    --color-fg: #1d2a20;
+    --color-muted: #5c6457;
+    --color-accent: #2f7d4f;
+    --color-accent-strong: #236b40;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #c53d32;
+    --color-danger-contrast: #ffffff;
+    --color-success: #3a8a2e;
+    --color-warning: #b7791f;
+    --color-chart-4: #c25685;
+    --color-chart-5: #7f68b0;
+    --color-chart-6: #2a8f8a;
+    --color-chart-7: #5a67b8;
+    --color-chart-8: #c96a2b;
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.08);
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.1);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.12);
+    --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.15);
+    /* Character: tight headings, softer corners, a hint of canopy light. */
+    --heading-weight: 600;
+    --heading-tracking: -0.01em;
+    --radius-md: 0.5rem;
+    --radius-base: 0.625rem;
+    --radius-lg: 0.875rem;
+    --page-background: radial-gradient(
+            120% 80% at 0% 0%,
+            color-mix(in oklab, var(--color-accent) 7%, var(--color-bg)),
+            var(--color-bg) 60%
+        )
+        fixed;
+    --card-border: color-mix(in oklab, var(--color-accent) 12%, var(--color-border));
+    /* Active nav link: accent text on its own tint needs the stronger shade. */
+    --topbar-accent: var(--color-accent-strong);
+}
+
+[data-theme-name='classic'][data-theme-palette='forest'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #161a16;
+    --color-surface: #1e231e;
+    --color-surface-contrast: #1a1e1a;
+    --color-border: #2c332c;
+    --color-border-strong: #434d43;
+    --color-fg: #e4e8df;
+    --color-muted: #a3ab9e;
+    --color-accent: #6fbf87;
+    --color-accent-strong: #7fcf96;
+    --color-accent-contrast: #0d140f;
+    --color-danger: #ef7d72;
+    --color-danger-contrast: #141110;
+    --color-success: #8bd17c;
+    --color-warning: #e5b55a;
+    --color-chart-4: #e38fb3;
+    --color-chart-5: #b3a2e0;
+    --color-chart-6: #6fc9c2;
+    --color-chart-7: #98a2e6;
+    --color-chart-8: #e9a066;
+    --shadow-xs: 0 1px 2px rgba(5, 6, 7, 0.45);
+    --shadow-sm: 0 4px 10px rgba(5, 6, 7, 0.5);
+    --shadow-md: 0 6px 18px rgba(5, 6, 7, 0.55);
+    --shadow-lg: 0 20px 42px rgba(5, 6, 7, 0.6);
+}
+
+/* Classic · Ember: warm amber and terracotta. */
+[data-theme-name='classic'][data-theme-palette='ember'] {
+    color-scheme: light;
+    --color-bg: #fdf9f5;
+    --color-surface: #f7efe6;
+    --color-surface-contrast: #fffdfb;
+    --color-border: #eadccd;
+    --color-border-strong: #cdb59c;
+    --color-fg: #2a1d14;
+    --color-muted: #6e5a4b;
+    --color-accent: #b4532a;
+    --color-accent-strong: #9a4320;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #c42f2f;
+    --color-danger-contrast: #ffffff;
+    --color-success: #3f8a3a;
+    --color-warning: #c27c0e;
+    --color-chart-4: #c2507a;
+    --color-chart-5: #8a62b0;
+    --color-chart-6: #2f8f86;
+    --color-chart-7: #5b67bd;
+    --color-chart-8: #d98a1c;
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.08);
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.1);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.12);
+    --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.15);
+    /* Character: crisp corners, heavy headings, a warm glow from the top right. */
+    --heading-weight: 800;
+    --heading-tracking: -0.015em;
+    --radius-sm: 0.1875rem;
+    --radius-md: 0.25rem;
+    --radius-base: 0.375rem;
+    --radius-popover: 0.5rem;
+    --radius-lg: 0.5rem;
+    --radius-xl: 0.75rem;
+    --page-background: radial-gradient(
+            100% 60% at 100% 0%,
+            color-mix(in oklab, var(--color-accent) 8%, var(--color-bg)),
+            var(--color-bg) 70%
+        )
+        fixed;
+    --topbar-border: color-mix(in oklab, var(--color-accent) 35%, var(--color-border));
+    /* Active nav link: accent text on its own tint needs the stronger shade. */
+    --topbar-accent: var(--color-accent-strong);
+}
+
+[data-theme-name='classic'][data-theme-palette='ember'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #1a1512;
+    --color-surface: #241d18;
+    --color-surface-contrast: #1f1915;
+    --color-border: #362b23;
+    --color-border-strong: #4f4034;
+    --color-fg: #f0e6dc;
+    --color-muted: #b5a291;
+    --color-accent: #e8915c;
+    --color-accent-strong: #f0a070;
+    --color-accent-contrast: #1a0f08;
+    --color-danger: #f07a6e;
+    --color-danger-contrast: #170f0d;
+    --color-success: #86c77a;
+    --color-warning: #f2bd4f;
+    --color-chart-4: #e58cb0;
+    --color-chart-5: #b9a0e0;
+    --color-chart-6: #6fc6bd;
+    --color-chart-7: #9aa3e6;
+    --color-chart-8: #f3b062;
+    --shadow-xs: 0 1px 2px rgba(5, 6, 7, 0.45);
+    --shadow-sm: 0 4px 10px rgba(5, 6, 7, 0.5);
+    --shadow-md: 0 6px 18px rgba(5, 6, 7, 0.55);
+    --shadow-lg: 0 20px 42px rgba(5, 6, 7, 0.6);
+}
+
+/* Classic · Violet: purple accents on cool greys. */
+[data-theme-name='classic'][data-theme-palette='violet'] {
+    color-scheme: light;
+    --color-bg: #fbfbfd;
+    --color-surface: #f4f4f8;
+    --color-surface-contrast: #ffffff;
+    --color-border: #e2e2ea;
+    --color-border-strong: #c5c3d6;
+    --color-fg: #1c1a2b;
+    --color-muted: #5f5d73;
+    --color-accent: #7047d6;
+    --color-accent-strong: #5b34c0;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #d03a3a;
+    --color-danger-contrast: #ffffff;
+    --color-success: #2f8a4a;
+    --color-warning: #c47f0f;
+    --color-chart-4: #d0508e;
+    --color-chart-5: #3f8fd0;
+    --color-chart-6: #2a9a8c;
+    --color-chart-7: #4f6fd6;
+    --color-chart-8: #d07a2a;
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.08);
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.1);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.12);
+    --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.15);
+    /* Character: airy tracked headings, an accent-tinted header and cards. */
+    --heading-tracking: 0.01em;
+    --radius-xl: 1.125rem;
+    --topbar-background: linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--color-accent) 8%, var(--color-bg)),
+        var(--color-bg) 60%
+    );
+    --topbar-border: color-mix(in oklab, var(--color-accent) 22%, var(--color-border));
+    --card-border: color-mix(in oklab, var(--color-accent) 14%, var(--color-border));
+    /* Active nav link: accent text on its own tint needs the stronger shade. */
+    --topbar-accent: var(--color-accent-strong);
+}
+
+[data-theme-name='classic'][data-theme-palette='violet'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #15141c;
+    --color-surface: #1d1c27;
+    --color-surface-contrast: #191822;
+    --color-border: #2c2a3a;
+    --color-border-strong: #423f55;
+    --color-fg: #e7e5f0;
+    --color-muted: #a6a3b8;
+    --color-accent: #a68bf5;
+    --color-accent-strong: #b49cf8;
+    --color-accent-contrast: #150f26;
+    --color-danger: #f47c7c;
+    --color-danger-contrast: #170f12;
+    --color-success: #6fcf8f;
+    --color-warning: #f0c060;
+    --color-chart-4: #f08cbf;
+    --color-chart-5: #7fb8f0;
+    --color-chart-6: #5fcfc0;
+    --color-chart-7: #95a6f5;
+    --color-chart-8: #f2a466;
+    --shadow-xs: 0 1px 2px rgba(5, 6, 7, 0.45);
+    --shadow-sm: 0 4px 10px rgba(5, 6, 7, 0.5);
+    --shadow-md: 0 6px 18px rgba(5, 6, 7, 0.55);
+    --shadow-lg: 0 20px 42px rgba(5, 6, 7, 0.6);
+}
+
+/* Classic · Rose: rose pink on soft blush neutrals. */
+[data-theme-name='classic'][data-theme-palette='rose'] {
+    color-scheme: light;
+    --color-bg: #fffafb;
+    --color-surface: #fbf1f3;
+    --color-surface-contrast: #ffffff;
+    --color-border: #f0dde2;
+    --color-border-strong: #d9b8c1;
+    --color-fg: #2b1a20;
+    --color-muted: #6d5660;
+    --color-accent: #c03a6b;
+    --color-accent-strong: #a52d5a;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #c62828;
+    --color-danger-contrast: #ffffff;
+    --color-success: #2f8a4f;
+    --color-warning: #b9770e;
+    --color-chart-4: #8a5cc0;
+    --color-chart-5: #4f7fd0;
+    --color-chart-6: #2a958a;
+    --color-chart-7: #6a6ad0;
+    --color-chart-8: #d2752a;
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.08);
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.1);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.12);
+    --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.15);
+    /* Character: round corners, gentle headings, a rosy card shadow. */
+    --heading-weight: 600;
+    --radius-sm: 0.375rem;
+    --radius-md: 0.5rem;
+    --radius-base: 0.75rem;
+    --radius-popover: 0.875rem;
+    --radius-lg: 1rem;
+    --radius-xl: 1.25rem;
+    --card-shadow: 0 1px 2px rgba(120, 30, 60, 0.06), 0 8px 20px -12px rgba(165, 45, 90, 0.35);
+    /* Active nav link: accent text on its own tint needs the stronger shade. */
+    --topbar-accent: var(--color-accent-strong);
+}
+
+[data-theme-name='classic'][data-theme-palette='rose'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #1b1417;
+    --color-surface: #251b20;
+    --color-surface-contrast: #20171b;
+    --color-border: #382930;
+    --color-border-strong: #523c46;
+    --color-fg: #f3e6ea;
+    --color-muted: #bba3ad;
+    --color-accent: #f08bb0;
+    --color-accent-strong: #f5a0bf;
+    --color-accent-contrast: #22101a;
+    --color-danger: #ff7b72;
+    --color-danger-contrast: #1a0f10;
+    --color-success: #79cf91;
+    --color-warning: #f2c060;
+    --color-chart-4: #b89af0;
+    --color-chart-5: #8fb3f0;
+    --color-chart-6: #6fcfc3;
+    --color-chart-7: #a3a8f5;
+    --color-chart-8: #f3a66a;
+    --shadow-xs: 0 1px 2px rgba(5, 6, 7, 0.45);
+    --shadow-sm: 0 4px 10px rgba(5, 6, 7, 0.5);
+    --shadow-md: 0 6px 18px rgba(5, 6, 7, 0.55);
+    --shadow-lg: 0 20px 42px rgba(5, 6, 7, 0.6);
+    --card-shadow: var(--shadow-sm);
+}
+
+/* High contrast: black, white, a saturated accent and strong borders. */
+[data-theme-name='contrast'] {
+    color-scheme: light;
+    --color-bg: #ffffff;
+    --color-surface: #f4f4f4;
+    --color-surface-contrast: #ffffff;
+    --color-border: #767676;
+    --color-border-strong: #1a1a1a;
+    --color-fg: #000000;
+    --color-muted: #3d3d3d;
+    --color-accent: #0047c2;
+    --color-accent-strong: #003a9e;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #b00020;
+    --color-danger-contrast: #ffffff;
+    --color-success: #006b2d;
+    --color-warning: #8a5300;
+    --color-chart-4: #b0006a;
+    --color-chart-5: #6a1fc2;
+    --color-chart-6: #00756f;
+    --color-chart-7: #3a3ad0;
+    --color-chart-8: #b84a00;
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.08);
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.1);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.12);
+    --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.15);
+    /* Character: opaque header, strong card and header rules, heavy headings;
+       no patterns or glows. */
+    --heading-weight: 800;
+    --topbar-background: var(--color-bg);
+    --topbar-border: var(--color-border-strong);
+    --card-border: var(--color-border-strong);
+    --card-shadow: 0 0 0 transparent;
+    --field-background: var(--color-surface-contrast);
+}
+
+[data-theme-name='contrast'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #000000;
+    --color-surface: #0d0d0d;
+    --color-surface-contrast: #000000;
+    --color-border: #8c8c8c;
+    --color-border-strong: #e0e0e0;
+    --color-fg: #ffffff;
+    --color-muted: #d0d0d0;
+    --color-accent: #5cb8ff;
+    --color-accent-strong: #7cc6ff;
+    --color-accent-contrast: #000000;
+    --color-danger: #ff6b6b;
+    --color-danger-contrast: #000000;
+    --color-success: #4ee07a;
+    --color-warning: #ffc94d;
+    --color-chart-4: #ff7ac0;
+    --color-chart-5: #c3a0ff;
+    --color-chart-6: #3fe0d0;
+    --color-chart-7: #9aa6ff;
+    --color-chart-8: #ffa057;
+    --shadow-xs: 0 1px 2px rgba(5, 6, 7, 0.45);
+    --shadow-sm: 0 4px 10px rgba(5, 6, 7, 0.5);
+    --shadow-md: 0 6px 18px rgba(5, 6, 7, 0.55);
+    --shadow-lg: 0 20px 42px rgba(5, 6, 7, 0.6);
+}
+
+/* Playful themes (DEV-219) ---------------------------------------------
+   These change more than colour: fonts, corners, page patterns, header and
+   card treatment, control bevels and glows. Character tokens set in the
+   light block also apply in dark mode; the dark block overrides only what
+   differs. Patterns stay low-amplitude around --color-bg so text on the
+   page stays readable (the checker tests fg against every colour stop).
+   Each skin's palettes follow its dark block. */
+
+/* Terminal: a console. Monospace everywhere, square corners, hard-edged
+   shadows. Light is line-printer listing paper whose bands and ink follow
+   the palette (green = classic greenbar); dark is phosphor on black with
+   faint scanlines and a soft glow. Default palette: amber. */
+[data-theme-name='terminal'] {
+    color-scheme: light;
+    --color-bg: #fbf8f0;
+    --color-surface: #f6e9cc;
+    --color-surface-contrast: #fffdf8;
+    --color-border: #e3d3ad;
+    --color-border-strong: #b8995a;
+    --color-fg: #1c1406;
+    --color-muted: #5a4521;
+    --color-accent: #8a4b00;
+    --color-accent-strong: #703c00;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #b42318;
+    --color-danger-contrast: #ffffff;
+    --color-success: #2b7a2f;
+    --color-warning: #8a6a00;
+    --color-chart-4: #9a3d84;
+    --color-chart-5: #5a4fb0;
+    --color-chart-6: #1d7c74;
+    --color-chart-7: #3d5bb5;
+    --color-chart-8: #b5561c;
+    --shadow-xs: 0 1px 0 rgba(15, 26, 16, 0.1);
+    --shadow-sm: 2px 2px 0 rgba(15, 26, 16, 0.12);
+    --shadow-md: 3px 3px 0 rgba(15, 26, 16, 0.16);
+    --shadow-lg: 6px 6px 0 rgba(15, 26, 16, 0.18);
+    --font-mono:
+        ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, 'DejaVu Sans Mono',
+        'Liberation Mono', monospace;
+    --font-sans: var(--font-mono);
+    --font-heading: var(--font-mono);
+    --heading-weight: 700;
+    --heading-tracking: 0.02em;
+    --radius-sm: 0;
+    --radius-md: 0;
+    --radius-base: 0;
+    --radius-popover: 0;
+    --radius-lg: 0;
+    --radius-xl: 0;
+    --radius-pill: 0;
+    /* Listing paper: alternating bands three lines tall. */
+    --page-background: repeating-linear-gradient(180deg, var(--color-bg) 0 3rem, var(--color-surface) 3rem 6rem);
+    --topbar-background: var(--color-surface-contrast);
+    --topbar-border: var(--color-border-strong);
+    --card-background: var(--color-surface-contrast);
+    --card-border: var(--color-border-strong);
+    --card-shadow: var(--shadow-sm);
+    --field-background: var(--color-surface-contrast);
+    --text-glow: none;
+    --accent-glow: 0 0 0 transparent;
+}
+
+[data-theme-name='terminal'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #0d0a05;
+    --color-surface: #17110a;
+    --color-surface-contrast: #120e07;
+    --color-border: #3b2d14;
+    --color-border-strong: #66491a;
+    --color-fg: #ffcc70;
+    --color-muted: #d09a4a;
+    --color-accent: #ffb000;
+    --color-accent-strong: #ffc53d;
+    --color-accent-contrast: #140c00;
+    --color-danger: #ff5f56;
+    --color-danger-contrast: #160403;
+    --color-success: #8fdc5a;
+    --color-warning: #ffe066;
+    --color-chart-4: #ff7eb6;
+    --color-chart-5: #c4a5ff;
+    --color-chart-6: #5ed6c4;
+    --color-chart-7: #8fb0ff;
+    --color-chart-8: #ff8f3d;
+    --shadow-xs: 0 1px 0 rgba(0, 0, 0, 0.6);
+    --shadow-sm: 2px 2px 0 rgba(0, 0, 0, 0.6);
+    --shadow-md: 3px 3px 0 rgba(0, 0, 0, 0.7);
+    --shadow-lg: 6px 6px 0 rgba(0, 0, 0, 0.75);
+    --text-glow: 0 0 6px color-mix(in oklab, var(--color-accent) 45%, transparent);
+    --accent-glow: 0 0 10px color-mix(in oklab, var(--color-accent) 35%, transparent);
+    /* Scanlines: one faint line every 3px. */
+    --page-background:
+        repeating-linear-gradient(
+            180deg,
+            color-mix(in oklab, var(--color-fg) 4%, transparent) 0 1px,
+            transparent 1px 3px
+        ),
+        var(--color-bg);
+    --card-shadow:
+        0 0 0 1px color-mix(in oklab, var(--color-accent) 6%, transparent),
+        0 0 16px color-mix(in oklab, var(--color-accent) 7%, transparent);
+}
+
+/* Terminal · green: Green phosphor; classic greenbar paper by day. */
+[data-theme-name='terminal'][data-theme-palette='green'] {
+    --color-bg: #f6f9f2;
+    --color-surface: #e5f0de;
+    --color-surface-contrast: #fcfdfa;
+    --color-border: #c3d7ba;
+    --color-border-strong: #86a97b;
+    --color-fg: #0f1a10;
+    --color-muted: #3b523e;
+    --color-accent: #1f6a37;
+    --color-accent-strong: #17552b;
+    --color-accent-contrast: #ffffff;
+    --color-success: #2b7a2f;
+}
+
+[data-theme-name='terminal'][data-theme-palette='green'][data-mode='dark'] {
+    --color-bg: #050d06;
+    --color-surface: #0a170c;
+    --color-surface-contrast: #08120a;
+    --color-border: #173a1c;
+    --color-border-strong: #2a6a33;
+    --color-fg: #a6ffb4;
+    --color-muted: #5cc874;
+    --color-accent: #33ff66;
+    --color-accent-strong: #7dff9c;
+    --color-accent-contrast: #021a07;
+    --color-success: #c3f56a;
+}
+
+/* Terminal · red: Red phosphor; pink listing paper by day. Danger shifts to raspberry. */
+[data-theme-name='terminal'][data-theme-palette='red'] {
+    --color-bg: #fcf6f5;
+    --color-surface: #f8e3e0;
+    --color-surface-contrast: #fffdfc;
+    --color-border: #ebcdc8;
+    --color-border-strong: #c98f86;
+    --color-fg: #1f0d0b;
+    --color-muted: #5e3530;
+    --color-accent: #a3261c;
+    --color-accent-strong: #861c14;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #a8125e;
+    --color-success: #2b7a2f;
+}
+
+[data-theme-name='terminal'][data-theme-palette='red'][data-mode='dark'] {
+    --color-bg: #0f0505;
+    --color-surface: #1a0909;
+    --color-surface-contrast: #140707;
+    --color-border: #401818;
+    --color-border-strong: #6e2a2a;
+    --color-fg: #ffbcb2;
+    --color-muted: #e28377;
+    --color-accent: #ff4d4d;
+    --color-accent-strong: #ff7a70;
+    --color-accent-contrast: #1a0202;
+    --color-danger: #ff6ad0;
+    --color-success: #8fdc5a;
+}
+
+/* Terminal · cyan: Cyan phosphor; blue-bar listing paper by day. */
+[data-theme-name='terminal'][data-theme-palette='cyan'] {
+    --color-bg: #f4f9fb;
+    --color-surface: #dff0f5;
+    --color-surface-contrast: #fcfeff;
+    --color-border: #bfdbe4;
+    --color-border-strong: #7fb0c0;
+    --color-fg: #0a1a20;
+    --color-muted: #33525c;
+    --color-accent: #0b6a80;
+    --color-accent-strong: #08566a;
+    --color-accent-contrast: #ffffff;
+    --color-success: #2b7a2f;
+}
+
+[data-theme-name='terminal'][data-theme-palette='cyan'][data-mode='dark'] {
+    --color-bg: #030d10;
+    --color-surface: #071a1f;
+    --color-surface-contrast: #05141a;
+    --color-border: #12404a;
+    --color-border-strong: #1f6a78;
+    --color-fg: #a8f4ff;
+    --color-muted: #56c3d3;
+    --color-accent: #3ee6ff;
+    --color-accent-strong: #7ff0ff;
+    --color-accent-contrast: #021a20;
+    --color-success: #8fdc5a;
+}
+
+/* Terminal · white: White phosphor; plain grey-bar paper by day. */
+[data-theme-name='terminal'][data-theme-palette='white'] {
+    --color-bg: #fafafa;
+    --color-surface: #ececec;
+    --color-surface-contrast: #ffffff;
+    --color-border: #d4d4d4;
+    --color-border-strong: #9a9a9a;
+    --color-fg: #111111;
+    --color-muted: #4a4a4a;
+    --color-accent: #333333;
+    --color-accent-strong: #1a1a1a;
+    --color-accent-contrast: #ffffff;
+    --color-success: #2b7a2f;
+}
+
+[data-theme-name='terminal'][data-theme-palette='white'][data-mode='dark'] {
+    --color-bg: #0b0b0b;
+    --color-surface: #161616;
+    --color-surface-contrast: #111111;
+    --color-border: #2e2e2e;
+    --color-border-strong: #555555;
+    --color-fg: #e8e8e8;
+    --color-muted: #a8a8a8;
+    --color-accent: #e8e8e8;
+    --color-accent-strong: #ffffff;
+    --color-accent-contrast: #0b0b0b;
+    --color-success: #7ee07e;
+}
+
+/* Matrix: green code on black. Monospace, wide-tracked uppercase headings,
+   near-square corners and faint falling "code rain" streaks. Dark glows;
+   light is pale phosphor mint with deep green ink. */
+[data-theme-name='matrix'] {
+    color-scheme: light;
+    --color-bg: #f0fbf2;
+    --color-surface: #e0f5e5;
+    --color-surface-contrast: #f8fef9;
+    --color-border: #bde3c7;
+    --color-border-strong: #72bf8a;
+    --color-fg: #03210d;
+    --color-muted: #2c5a3a;
+    --color-accent: #08782d;
+    --color-accent-strong: #056224;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #c0242c;
+    --color-danger-contrast: #ffffff;
+    --color-success: #0f7f4f;
+    --color-warning: #8f6000;
+    --color-chart-4: #a3338a;
+    --color-chart-5: #6046c2;
+    --color-chart-6: #0b8288;
+    --color-chart-7: #3657c4;
+    --color-chart-8: #b8571a;
+    --shadow-xs: 0 1px 2px rgba(3, 33, 13, 0.08);
+    --shadow-sm: 0 1px 3px rgba(3, 33, 13, 0.1);
+    --shadow-md: 0 4px 12px rgba(3, 33, 13, 0.12);
+    --shadow-lg: 0 10px 30px rgba(3, 33, 13, 0.15);
+    --font-mono:
+        ui-monospace, 'SF Mono', 'Cascadia Code', 'Fira Code', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono',
+        monospace;
+    --font-sans: var(--font-mono);
+    --font-heading: var(--font-mono);
+    --heading-weight: 600;
+    --heading-transform: uppercase;
+    --heading-tracking: 0.16em;
+    --radius-sm: 2px;
+    --radius-md: 2px;
+    --radius-base: 3px;
+    --radius-popover: 3px;
+    --radius-lg: 4px;
+    --radius-xl: 4px;
+    /* Code rain: thin streaks fading in towards a brighter head, each column
+       with its own length and offset so they do not line up. */
+    --page-background:
+        linear-gradient(
+                180deg,
+                transparent 15%,
+                color-mix(in oklab, var(--color-accent) 11%, transparent) 92%,
+                color-mix(in oklab, var(--color-accent) 26%, transparent) 92%
+            )
+            6% 40px / 2px 230px repeat-y,
+        linear-gradient(
+                180deg,
+                transparent 15%,
+                color-mix(in oklab, var(--color-accent) 9%, transparent) 92%,
+                color-mix(in oklab, var(--color-accent) 22%, transparent) 92%
+            )
+            17% 130px / 2px 310px repeat-y,
+        linear-gradient(
+                180deg,
+                transparent 15%,
+                color-mix(in oklab, var(--color-accent) 11%, transparent) 92%,
+                color-mix(in oklab, var(--color-accent) 26%, transparent) 92%
+            )
+            31% 0 / 2px 190px repeat-y,
+        linear-gradient(
+                180deg,
+                transparent 15%,
+                color-mix(in oklab, var(--color-accent) 9%, transparent) 92%,
+                color-mix(in oklab, var(--color-accent) 22%, transparent) 92%
+            )
+            46% 210px / 2px 270px repeat-y,
+        linear-gradient(
+                180deg,
+                transparent 15%,
+                color-mix(in oklab, var(--color-accent) 11%, transparent) 92%,
+                color-mix(in oklab, var(--color-accent) 26%, transparent) 92%
+            )
+            62% 80px / 2px 340px repeat-y,
+        linear-gradient(
+                180deg,
+                transparent 15%,
+                color-mix(in oklab, var(--color-accent) 9%, transparent) 92%,
+                color-mix(in oklab, var(--color-accent) 22%, transparent) 92%
+            )
+            77% 160px / 2px 210px repeat-y,
+        linear-gradient(
+                180deg,
+                transparent 15%,
+                color-mix(in oklab, var(--color-accent) 11%, transparent) 92%,
+                color-mix(in oklab, var(--color-accent) 26%, transparent) 92%
+            )
+            91% 20px / 2px 290px repeat-y,
+        var(--color-bg);
+    --topbar-background: linear-gradient(
+        180deg,
+        var(--color-surface-contrast),
+        color-mix(in oklab, var(--color-surface-contrast) 88%, transparent)
+    );
+    --topbar-border: color-mix(in oklab, var(--color-accent) 40%, var(--color-border));
+    --card-background: linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--color-accent) 5%, var(--color-surface-contrast)),
+        var(--color-surface-contrast) 3rem
+    );
+    --card-border: color-mix(in oklab, var(--color-accent) 30%, var(--color-border));
+    --card-shadow: var(--shadow-sm);
+    --text-glow: none;
+    --accent-glow: 0 0 8px color-mix(in oklab, var(--color-accent) 25%, transparent);
+    --field-background: var(--color-surface-contrast);
+    /* Active nav link: accent text on its own tint needs the stronger shade. */
+    --topbar-accent: var(--color-accent-strong);
+}
+
+[data-theme-name='matrix'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #020b05;
+    --color-surface: #061609;
+    --color-surface-contrast: #041107;
+    --color-border: #0f3d1c;
+    --color-border-strong: #1b6a32;
+    --color-fg: #b4ffc4;
+    --color-muted: #5fcf7b;
+    --color-accent: #00ff41;
+    --color-accent-strong: #5cff85;
+    --color-accent-contrast: #001a07;
+    --color-danger: #ff4f5e;
+    --color-danger-contrast: #14000a;
+    --color-success: #6af2b4;
+    --color-warning: #f2e14c;
+    --color-chart-4: #ff5fd2;
+    --color-chart-5: #b48cff;
+    --color-chart-6: #3fe0e0;
+    --color-chart-7: #7f9bff;
+    --color-chart-8: #ffa040;
+    --shadow-xs: 0 1px 2px rgba(0, 4, 1, 0.6);
+    --shadow-sm: 0 4px 10px rgba(0, 4, 1, 0.6);
+    --shadow-md: 0 6px 18px rgba(0, 4, 1, 0.65);
+    --shadow-lg: 0 20px 42px rgba(0, 4, 1, 0.7);
+    --text-glow: 0 0 6px color-mix(in oklab, var(--color-accent) 45%, transparent);
+    --accent-glow: 0 0 12px color-mix(in oklab, var(--color-accent) 45%, transparent);
+    --card-shadow:
+        0 0 0 1px color-mix(in oklab, var(--color-accent) 10%, transparent),
+        0 0 18px color-mix(in oklab, var(--color-accent) 8%, transparent);
+}
+
+/* Matrix · red: Red pill: scarlet glow; danger shifts to magenta. */
+[data-theme-name='matrix'][data-theme-palette='red'] {
+    --color-bg: #fdf3f3;
+    --color-surface: #f8e2e2;
+    --color-surface-contrast: #fffafa;
+    --color-border: #efc4c4;
+    --color-border-strong: #d27a7a;
+    --color-fg: #2a0606;
+    --color-muted: #6a2c2c;
+    --color-accent: #b3121b;
+    --color-accent-strong: #930e15;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #a0127a;
+    --color-danger-contrast: #ffffff;
+    --color-success: #1b7a3a;
+}
+
+[data-theme-name='matrix'][data-theme-palette='red'][data-mode='dark'] {
+    --color-bg: #0b0202;
+    --color-surface: #170505;
+    --color-surface-contrast: #110303;
+    --color-border: #3d0f0f;
+    --color-border-strong: #6a1b1b;
+    --color-fg: #ffc4c4;
+    --color-muted: #e86a6a;
+    --color-accent: #ff3b3b;
+    --color-accent-strong: #ff6b6b;
+    --color-accent-contrast: #1a0000;
+    --color-danger: #ff5fd0;
+    --color-danger-contrast: #1a0012;
+    --color-success: #4ff28a;
+}
+
+/* Matrix · blue: Blue pill: electric blue glow. */
+[data-theme-name='matrix'][data-theme-palette='blue'] {
+    --color-bg: #f2f7fe;
+    --color-surface: #e1ecfb;
+    --color-surface-contrast: #f9fbff;
+    --color-border: #c3d6f2;
+    --color-border-strong: #79a3dc;
+    --color-fg: #031633;
+    --color-muted: #2c4a72;
+    --color-accent: #0b5ac2;
+    --color-accent-strong: #0848a0;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #c0242c;
+    --color-danger-contrast: #ffffff;
+    --color-success: #0f7f4f;
+}
+
+[data-theme-name='matrix'][data-theme-palette='blue'][data-mode='dark'] {
+    --color-bg: #01050d;
+    --color-surface: #041026;
+    --color-surface-contrast: #030b1c;
+    --color-border: #0f2a55;
+    --color-border-strong: #1b4a8f;
+    --color-fg: #c4e2ff;
+    --color-muted: #64a3ea;
+    --color-accent: #3b9dff;
+    --color-accent-strong: #7dbdff;
+    --color-accent-contrast: #00101f;
+    --color-danger: #ff4f5e;
+    --color-danger-contrast: #14000a;
+    --color-success: #4ff28a;
+}
+
+/* Synthwave: 80s neon. Bold, tracked uppercase headings in a geometric
+   face, rounded corners, a sunset header and a neon horizon grid, all drawn
+   from the palette (accent, chart-4 and chart-5 as second neons, chart-8 as
+   the sun). Default palette: sunset — deep indigo with magenta and cyan in
+   dark, pastel vaporwave in light. */
+[data-theme-name='synthwave'] {
+    color-scheme: light;
+    --color-bg: #fcf5ff;
+    --color-surface: #f3e7fb;
+    --color-surface-contrast: #fffbff;
+    --color-border: #e7d2f2;
+    --color-border-strong: #c9a4e0;
+    --color-fg: #2a1442;
+    --color-muted: #694e85;
+    --color-accent: #b0127f;
+    --color-accent-strong: #940f6b;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #c62828;
+    --color-danger-contrast: #ffffff;
+    --color-success: #1b8657;
+    --color-warning: #a36800;
+    --color-chart-4: #0a87a8;
+    --color-chart-5: #7a4fd0;
+    --color-chart-6: #0f9488;
+    --color-chart-7: #4f62d6;
+    --color-chart-8: #d0661f;
+    --shadow-xs: 0 1px 2px rgba(60, 20, 90, 0.08);
+    --shadow-sm: 0 1px 3px rgba(60, 20, 90, 0.1);
+    --shadow-md: 0 4px 14px rgba(60, 20, 90, 0.14);
+    --shadow-lg: 0 12px 32px rgba(60, 20, 90, 0.18);
+    --font-heading: 'Avenir Next', Futura, 'Century Gothic', 'Trebuchet MS', system-ui, sans-serif;
+    --heading-weight: 800;
+    --heading-transform: uppercase;
+    --heading-tracking: 0.08em;
+    --text-glow: 1.5px 1.5px 0 color-mix(in oklab, var(--color-chart-4) 30%, transparent);
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-base: 10px;
+    --radius-popover: 12px;
+    --radius-lg: 14px;
+    --radius-xl: 18px;
+    --page-background:
+        repeating-linear-gradient(
+                90deg,
+                color-mix(in oklab, var(--color-chart-4) 10%, transparent) 0 1px,
+                transparent 1px 64px
+            )
+            0 100% / 100% 30vh no-repeat fixed,
+        repeating-linear-gradient(
+                180deg,
+                color-mix(in oklab, var(--color-accent) 9%, transparent) 0 1px,
+                transparent 1px 24px
+            )
+            0 100% / 100% 30vh no-repeat fixed,
+        linear-gradient(
+                180deg,
+                var(--color-bg) 0%,
+                color-mix(in oklab, var(--color-chart-4) 5%, var(--color-bg)) 55%,
+                color-mix(in oklab, var(--color-accent) 6%, var(--color-bg)) 100%
+            )
+            fixed;
+    /* Sunset header: accent → secondary neon → chart-4, mixed into the page. */
+    --topbar-background: linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--color-accent) 12%, var(--color-bg)),
+        color-mix(in oklab, var(--color-chart-5) 12%, var(--color-bg)) 50%,
+        color-mix(in oklab, var(--color-chart-4) 14%, var(--color-bg))
+    );
+    --topbar-border: color-mix(in oklab, var(--color-accent) 55%, var(--color-border));
+    --card-background: linear-gradient(
+        180deg,
+        var(--color-surface-contrast) 60%,
+        color-mix(in oklab, var(--color-surface-contrast) 94%, var(--color-accent))
+    );
+    --card-border: color-mix(in oklab, var(--color-accent) 25%, var(--color-border));
+    --card-shadow: 0 8px 22px -10px color-mix(in oklab, var(--color-accent) 45%, transparent);
+    --accent-glow: 0 4px 14px -4px color-mix(in oklab, var(--color-accent) 55%, transparent);
+    /* Active nav link: accent text on its own tint needs the stronger shade. */
+    --topbar-accent: var(--color-accent-strong);
+}
+
+[data-theme-name='synthwave'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #140b2e;
+    --color-surface: #1e1242;
+    --color-surface-contrast: #190f39;
+    --color-border: #3a2468;
+    --color-border-strong: #5c3b9c;
+    --color-fg: #f5ebff;
+    --color-muted: #bca6e6;
+    --color-accent: #ff3fb4;
+    --color-accent-strong: #ff6ec7;
+    --color-accent-contrast: #1a0420;
+    --color-danger: #ff5a4d;
+    --color-danger-contrast: #1a0505;
+    --color-success: #3cf0a0;
+    --color-warning: #ffd23f;
+    --color-chart-4: #29e0ff;
+    --color-chart-5: #b388ff;
+    --color-chart-6: #00f0d0;
+    --color-chart-7: #7b8cff;
+    --color-chart-8: #ff9e3d;
+    --shadow-xs: 0 1px 2px rgba(5, 0, 20, 0.5);
+    --shadow-sm: 0 4px 10px rgba(5, 0, 20, 0.55);
+    --shadow-md: 0 6px 18px rgba(5, 0, 20, 0.6);
+    --shadow-lg: 0 20px 42px rgba(5, 0, 20, 0.65);
+    --text-glow: 0 0 8px color-mix(in oklab, var(--color-accent) 50%, transparent);
+    --page-background:
+        linear-gradient(180deg, transparent 55%, color-mix(in oklab, var(--color-accent) 14%, transparent)) fixed,
+        repeating-linear-gradient(
+                90deg,
+                color-mix(in oklab, var(--color-chart-4) 9%, transparent) 0 1px,
+                transparent 1px 64px
+            )
+            0 100% / 100% 30vh no-repeat fixed,
+        repeating-linear-gradient(
+                180deg,
+                color-mix(in oklab, var(--color-accent) 10%, transparent) 0 1px,
+                transparent 1px 24px
+            )
+            0 100% / 100% 30vh no-repeat fixed,
+        linear-gradient(180deg, var(--color-bg), color-mix(in oklab, var(--color-chart-5) 16%, var(--color-bg))) fixed,
+        var(--color-bg);
+    --topbar-background: linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--color-chart-5) 26%, var(--color-bg)),
+        color-mix(in oklab, var(--color-accent) 26%, var(--color-bg)) 55%,
+        color-mix(in oklab, var(--color-chart-8) 24%, var(--color-bg))
+    );
+    --topbar-accent: color-mix(in oklab, var(--color-accent) 55%, white);
+    --card-shadow:
+        0 0 0 1px color-mix(in oklab, var(--color-chart-4) 12%, transparent),
+        0 10px 28px -12px color-mix(in oklab, var(--color-accent) 55%, transparent);
+    --accent-glow: 0 0 14px color-mix(in oklab, var(--color-accent) 45%, transparent);
+}
+
+/* Synthwave · outrun: Outrun: orange sun and magenta on night navy. */
+[data-theme-name='synthwave'][data-theme-palette='outrun'] {
+    --color-bg: #fff8f0;
+    --color-surface: #fdebd9;
+    --color-surface-contrast: #fffcf8;
+    --color-border: #f3d3b5;
+    --color-border-strong: #e0a46e;
+    --color-fg: #2a1408;
+    --color-muted: #6e4a33;
+    --color-accent: #b34700;
+    --color-accent-strong: #823300;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #c41d3a;
+    --color-danger-contrast: #ffffff;
+    --color-success: #1b8657;
+    --color-warning: #8f6400;
+    --color-chart-4: #c0137f;
+    --color-chart-5: #6a3fd0;
+    --color-chart-8: #b07a00;
+}
+
+[data-theme-name='synthwave'][data-theme-palette='outrun'][data-mode='dark'] {
+    --color-bg: #0d0a1f;
+    --color-surface: #171233;
+    --color-surface-contrast: #120e29;
+    --color-border: #2e2558;
+    --color-border-strong: #4c3d8a;
+    --color-fg: #fff1e6;
+    --color-muted: #c9b5e0;
+    --color-accent: #ff8c1a;
+    --color-accent-strong: #ffad5c;
+    --color-accent-contrast: #1a0a00;
+    --color-danger: #ff4d5e;
+    --color-danger-contrast: #1a0505;
+    --color-success: #3cf0a0;
+    --color-warning: #ffe14d;
+    --color-chart-4: #ff3fb4;
+    --color-chart-5: #8f5cff;
+    --color-chart-8: #ffd23f;
+}
+
+/* Synthwave · ice: Ice: cyan and violet neon on midnight blue. */
+[data-theme-name='synthwave'][data-theme-palette='ice'] {
+    --color-bg: #f3fbff;
+    --color-surface: #e2f3fb;
+    --color-surface-contrast: #fbfeff;
+    --color-border: #c4e3f2;
+    --color-border-strong: #7fbfdc;
+    --color-fg: #06223a;
+    --color-muted: #335a78;
+    --color-accent: #0a6f8f;
+    --color-accent-strong: #085a75;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #c62828;
+    --color-danger-contrast: #ffffff;
+    --color-success: #1b8657;
+    --color-warning: #946200;
+    --color-chart-4: #6a3fd0;
+    --color-chart-5: #3550c8;
+    --color-chart-8: #0f8fa8;
+}
+
+[data-theme-name='synthwave'][data-theme-palette='ice'][data-mode='dark'] {
+    --color-bg: #061325;
+    --color-surface: #0b1d36;
+    --color-surface-contrast: #08182e;
+    --color-border: #1a3a63;
+    --color-border-strong: #2f5f96;
+    --color-fg: #eaf8ff;
+    --color-muted: #9cc4e4;
+    --color-accent: #3ee6ff;
+    --color-accent-strong: #8ff0ff;
+    --color-accent-contrast: #021a24;
+    --color-danger: #ff5a6e;
+    --color-danger-contrast: #1a0505;
+    --color-success: #5ef0a8;
+    --color-warning: #ffd23f;
+    --color-chart-4: #c49cff;
+    --color-chart-5: #6f8cff;
+    --color-chart-8: #9ff5ff;
+}
+
+/* Blueprint: a technical drawing. Condensed uppercase headings, near-square
+   corners, a fine construction grid, flat cards with a drafting frame.
+   Dark is blueprint blue with cyan line work; light is engineering paper
+   with blue grid and ink. */
+[data-theme-name='blueprint'] {
+    color-scheme: light;
+    --color-bg: #f9fbfe;
+    --color-surface: #ecf3fb;
+    --color-surface-contrast: #ffffff;
+    --color-border: #c6d9ee;
+    --color-border-strong: #86acd6;
+    --color-fg: #0a2342;
+    --color-muted: #36557c;
+    --color-accent: #1b5fbf;
+    --color-accent-strong: #154d9e;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #c0262d;
+    --color-danger-contrast: #ffffff;
+    --color-success: #23783a;
+    --color-warning: #9a5a00;
+    --color-chart-4: #a3367e;
+    --color-chart-5: #6a4bc4;
+    --color-chart-6: #0e7f86;
+    --color-chart-7: #3a4fc9;
+    --color-chart-8: #c0581a;
+    --shadow-xs: 0 1px 2px rgba(10, 35, 66, 0.08);
+    --shadow-sm: 0 1px 3px rgba(10, 35, 66, 0.1);
+    --shadow-md: 0 4px 12px rgba(10, 35, 66, 0.12);
+    --shadow-lg: 0 10px 30px rgba(10, 35, 66, 0.15);
+    --font-heading:
+        Bahnschrift, 'DIN Alternate', 'DIN Condensed', 'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', sans-serif;
+    --heading-weight: 600;
+    --heading-transform: uppercase;
+    --heading-tracking: 0.14em;
+    --radius-sm: 1px;
+    --radius-md: 2px;
+    --radius-base: 2px;
+    --radius-popover: 2px;
+    --radius-lg: 2px;
+    --radius-xl: 3px;
+    /* Construction grid: fine 24px squares, a stronger line every 120px. */
+    --page-background:
+        linear-gradient(
+                90deg,
+                color-mix(in oklab, var(--color-accent) 16%, transparent) 1px,
+                transparent 1px
+            ) -1px -1px /
+            120px 120px,
+        linear-gradient(
+                180deg,
+                color-mix(in oklab, var(--color-accent) 16%, transparent) 1px,
+                transparent 1px
+            ) -1px -1px /
+            120px 120px,
+        linear-gradient(
+                90deg,
+                color-mix(in oklab, var(--color-accent) 8%, transparent) 1px,
+                transparent 1px
+            ) -1px -1px /
+            24px 24px,
+        linear-gradient(
+                180deg,
+                color-mix(in oklab, var(--color-accent) 8%, transparent) 1px,
+                transparent 1px
+            ) -1px -1px /
+            24px 24px,
+        var(--color-bg);
+    /* A double rule under the header, like a title block. */
+    --topbar-background:
+        linear-gradient(
+            180deg,
+            transparent calc(100% - 3px),
+            color-mix(in oklab, var(--color-accent) 14%, transparent) calc(100% - 3px) calc(100% - 2px),
+            transparent calc(100% - 2px)
+        ),
+        color-mix(in oklab, var(--color-bg) 92%, transparent);
+    --topbar-border: color-mix(in oklab, var(--color-accent) 55%, var(--color-border));
+    --topbar-accent: var(--color-accent-strong);
+    --card-background: var(--color-surface-contrast);
+    --card-border: color-mix(in oklab, var(--color-accent) 45%, var(--color-border));
+    /* Drafting frame: a thin inner line 3px inside the border. */
+    --card-shadow:
+        inset 0 0 0 3px var(--color-surface-contrast),
+        inset 0 0 0 4px color-mix(in oklab, var(--color-accent) 22%, transparent);
+    --field-background: var(--color-surface-contrast);
+}
+
+[data-theme-name='blueprint'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #0e2b55;
+    --color-surface: #133463;
+    --color-surface-contrast: #10305c;
+    --color-border: #2a5590;
+    --color-border-strong: #4b7cc2;
+    --color-fg: #eef6ff;
+    --color-muted: #aec8ea;
+    --color-accent: #7fd4ff;
+    --color-accent-strong: #a6e2ff;
+    --color-accent-contrast: #06203d;
+    --color-danger: #ff8a8a;
+    --color-danger-contrast: #1a0505;
+    --color-success: #85e6a6;
+    --color-warning: #ffd36b;
+    --color-chart-4: #ff9ad5;
+    --color-chart-5: #c6a8ff;
+    --color-chart-6: #6fe6dc;
+    --color-chart-7: #9fb2ff;
+    --color-chart-8: #ffb36b;
+    --shadow-xs: 0 1px 2px rgba(4, 14, 30, 0.45);
+    --shadow-sm: 0 4px 10px rgba(4, 14, 30, 0.5);
+    --shadow-md: 0 6px 18px rgba(4, 14, 30, 0.55);
+    --shadow-lg: 0 20px 42px rgba(4, 14, 30, 0.6);
+}
+
+/* Blueprint · green: Engineering green: green grid paper; dark green drawing board. */
+[data-theme-name='blueprint'][data-theme-palette='green'] {
+    --color-bg: #f7fcf8;
+    --color-surface: #e8f4ec;
+    --color-surface-contrast: #ffffff;
+    --color-border: #c4e0cd;
+    --color-border-strong: #82b896;
+    --color-fg: #0b2a1a;
+    --color-muted: #345c45;
+    --color-accent: #1f7a55;
+    --color-accent-strong: #176244;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #c0262d;
+    --color-danger-contrast: #ffffff;
+    --color-success: #2f7a1f;
+    --color-warning: #9a5a00;
+}
+
+[data-theme-name='blueprint'][data-theme-palette='green'][data-mode='dark'] {
+    --color-bg: #0d3326;
+    --color-surface: #123d2e;
+    --color-surface-contrast: #10382a;
+    --color-border: #2a6650;
+    --color-border-strong: #4a9478;
+    --color-fg: #eefcf4;
+    --color-muted: #aedcc2;
+    --color-accent: #7fffc4;
+    --color-accent-strong: #b0ffdc;
+    --color-accent-contrast: #05261a;
+    --color-danger: #ff8a8a;
+    --color-danger-contrast: #1a0505;
+    --color-success: #c3f56a;
+    --color-warning: #ffd36b;
+}
+
+/* Blueprint · sepia: Sepia: an old drawing on aged paper; brown board with cream lines. */
+[data-theme-name='blueprint'][data-theme-palette='sepia'] {
+    --color-bg: #fbf6ec;
+    --color-surface: #f2e8d4;
+    --color-surface-contrast: #fffcf5;
+    --color-border: #e2d2b2;
+    --color-border-strong: #c0a372;
+    --color-fg: #2e1d0c;
+    --color-muted: #654a2c;
+    --color-accent: #8a5a2b;
+    --color-accent-strong: #6f4620;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #b0281e;
+    --color-danger-contrast: #ffffff;
+    --color-success: #3d7a34;
+    --color-warning: #97600a;
+}
+
+[data-theme-name='blueprint'][data-theme-palette='sepia'][data-mode='dark'] {
+    --color-bg: #2a1d10;
+    --color-surface: #332415;
+    --color-surface-contrast: #2e2012;
+    --color-border: #574029;
+    --color-border-strong: #806040;
+    --color-fg: #f6ead6;
+    --color-muted: #d0b894;
+    --color-accent: #f0c890;
+    --color-accent-strong: #f8dcb0;
+    --color-accent-contrast: #2a1a08;
+    --color-danger: #ff8a7a;
+    --color-danger-contrast: #1a0505;
+    --color-success: #a8d890;
+    --color-warning: #ffd36b;
+}
+
+/* Paper: a notebook. Serif type throughout, faint ruled lines on warm
+   paper, soft paper shadows and fountain-pen blue ink. Dark is night ink:
+   brown-black paper with cream text. */
+[data-theme-name='paper'] {
+    color-scheme: light;
+    --color-bg: #f8f3e8;
+    --color-surface: #f0e8d6;
+    --color-surface-contrast: #fffcf4;
+    --color-border: #e1d5bb;
+    --color-border-strong: #c2af8b;
+    /* The palette is the ink: text is written in it, not just links. */
+    --color-fg: #1e3a7a;
+    --color-muted: #4a5d8a;
+    --color-accent: #2c4f8a;
+    --color-accent-strong: #223f70;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #b0281e;
+    --color-danger-contrast: #ffffff;
+    --color-success: #3d7a34;
+    --color-warning: #a0620a;
+    --color-chart-4: #a3456e;
+    --color-chart-5: #6b55a3;
+    --color-chart-6: #2f7f78;
+    --color-chart-7: #4a5ca8;
+    --color-chart-8: #b8622a;
+    --shadow-xs: 0 1px 2px rgba(74, 52, 20, 0.08);
+    --shadow-sm: 0 1px 3px rgba(74, 52, 20, 0.1);
+    --shadow-md: 0 4px 12px rgba(74, 52, 20, 0.14);
+    --shadow-lg: 0 12px 30px rgba(74, 52, 20, 0.18);
+    --font-sans: ui-serif, 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+    --font-heading: var(--font-sans);
+    --heading-weight: 600;
+    --heading-tracking: 0.005em;
+    --radius-sm: 3px;
+    --radius-md: 4px;
+    --radius-base: 5px;
+    --radius-popover: 6px;
+    --radius-lg: 6px;
+    --radius-xl: 8px;
+    /* Ruled lines every 2rem. */
+    --page-background:
+        repeating-linear-gradient(
+                180deg,
+                transparent 0 calc(2rem - 1px),
+                color-mix(in oklab, var(--color-accent) 9%, transparent) calc(2rem - 1px) 2rem
+            )
+            0 1.25rem,
+        var(--color-bg);
+    --topbar-background: color-mix(in oklab, var(--color-bg) 94%, transparent);
+    --card-background: var(--color-surface-contrast);
+    --card-shadow: 0 1px 2px rgba(74, 52, 20, 0.08), 0 8px 18px -10px rgba(74, 52, 20, 0.3);
+    --field-background: var(--color-surface-contrast);
+    --field-shadow: inset 0 1px 2px rgba(74, 52, 20, 0.08);
+}
+
+[data-theme-name='paper'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #1a1510;
+    --color-surface: #241d16;
+    --color-surface-contrast: #1f1913;
+    --color-border: #3a2f23;
+    --color-border-strong: #574634;
+    --color-fg: #dbe5fb;
+    --color-muted: #9fb2db;
+    --color-accent: #9db8ec;
+    --color-accent-strong: #b5caf2;
+    --color-accent-contrast: #12100c;
+    --color-danger: #f07a6a;
+    --color-danger-contrast: #160d0b;
+    --color-success: #8fc77e;
+    --color-warning: #e8b85a;
+    --color-chart-4: #e08fb3;
+    --color-chart-5: #b9a3e3;
+    --color-chart-6: #74c7bd;
+    --color-chart-7: #9eaae6;
+    --color-chart-8: #eaa06a;
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --shadow-sm: 0 4px 10px rgba(0, 0, 0, 0.5);
+    --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.55);
+    --shadow-lg: 0 20px 42px rgba(0, 0, 0, 0.6);
+    --card-shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 8px 20px -8px rgba(0, 0, 0, 0.6);
+    --field-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* Paper · black: Black ink. */
+[data-theme-name='paper'][data-theme-palette='black'] {
+    --color-fg: #1c1a17;
+    --color-muted: #5a554c;
+    --color-accent: #2b2b2b;
+    --color-accent-strong: #000000;
+    --color-accent-contrast: #ffffff;
+}
+
+[data-theme-name='paper'][data-theme-palette='black'][data-mode='dark'] {
+    --color-fg: #efe9de;
+    --color-muted: #bdb5a6;
+    --color-accent: #e8e2d6;
+    --color-accent-strong: #ffffff;
+    --color-accent-contrast: #12100c;
+}
+
+/* Paper · red: Red ink (burgundy); danger shifts to orange-red. */
+[data-theme-name='paper'][data-theme-palette='red'] {
+    --color-fg: #5e1a26;
+    --color-muted: #7a4a53;
+    --color-accent: #9e2a3a;
+    --color-accent-strong: #7f1f2d;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #c2410c;
+}
+
+[data-theme-name='paper'][data-theme-palette='red'][data-mode='dark'] {
+    --color-fg: #fbdfe4;
+    --color-muted: #d7a3ad;
+    --color-accent: #f093a8;
+    --color-accent-strong: #f5b3c2;
+    --color-accent-contrast: #12100c;
+    --color-danger: #ff8a5c;
+}
+
+/* Paper · green: Green ink. */
+[data-theme-name='paper'][data-theme-palette='green'] {
+    --color-fg: #1d4a2b;
+    --color-muted: #4b6b52;
+    --color-accent: #2f6b3f;
+    --color-accent-strong: #24552f;
+    --color-accent-contrast: #ffffff;
+}
+
+[data-theme-name='paper'][data-theme-palette='green'][data-mode='dark'] {
+    --color-fg: #dcf2dd;
+    --color-muted: #a2c8a6;
+    --color-accent: #9fd8a8;
+    --color-accent-strong: #bfe8c4;
+    --color-accent-contrast: #12100c;
+}
+
+/* Retro: a 90s desktop. Tahoma/Verdana, square corners, grey window chrome
+   with bevelled buttons, sunken fields and raised cards on a dithered teal
+   desktop, under a navy title-bar header with light text. The palettes are
+   Win95-style desktop schemes: desktop, title bar and accent. */
+[data-theme-name='retro'] {
+    color-scheme: light;
+    --color-bg: #c0c0c0;
+    --color-surface: #cbcbcb;
+    --color-surface-contrast: #c0c0c0;
+    --color-border: #808080;
+    --color-border-strong: #404040;
+    --color-fg: #000000;
+    --color-muted: #383838;
+    --color-accent: #000080;
+    --color-accent-strong: #0a246a;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #a00000;
+    --color-danger-contrast: #ffffff;
+    --color-success: #006000;
+    --color-warning: #806000;
+    --color-chart-4: #800080;
+    --color-chart-5: #4b2fa0;
+    --color-chart-6: #007070;
+    --color-chart-7: #0000c0;
+    --color-chart-8: #b05000;
+    --shadow-xs: 0 1px 0 rgba(0, 0, 0, 0.2);
+    --shadow-sm: 1px 1px 0 rgba(0, 0, 0, 0.35);
+    --shadow-md: 2px 2px 0 rgba(0, 0, 0, 0.4);
+    --shadow-lg: 4px 4px 0 rgba(0, 0, 0, 0.4);
+    --font-sans: Tahoma, Verdana, 'Segoe UI', 'MS Sans Serif', Geneva, 'DejaVu Sans', sans-serif;
+    --font-mono: 'Lucida Console', Monaco, 'Courier New', ui-monospace, monospace;
+    --font-heading: var(--font-sans);
+    --heading-weight: 700;
+    --radius-sm: 0;
+    --radius-md: 0;
+    --radius-base: 0;
+    --radius-popover: 0;
+    --radius-lg: 0;
+    --radius-xl: 0;
+    --radius-pill: 0;
+    /* Desktop and title-bar colours; the palettes change these. */
+    --retro-desktop: #5cb6b4;
+    --retro-desktop-dither: #57b0ae;
+    --retro-title-start: #000080;
+    --retro-title-end: #0d4a94;
+    /* Dithered desktop. */
+    --page-background:
+        repeating-conic-gradient(var(--retro-desktop) 0 25%, var(--retro-desktop-dither) 0 50%) 0 0 / 4px 4px,
+        var(--retro-desktop);
+    /* Navy title bar with light text, like an active window. */
+    --topbar-background: linear-gradient(90deg, var(--retro-title-start), var(--retro-title-end));
+    --topbar-border: #000040;
+    --topbar-fg: #ffffff;
+    --topbar-muted: #d8e4f4;
+    --topbar-accent: #ffef8a;
+    /* The title bar is dark in both modes: always use the light-on-dark logo. */
+    --topbar-logo-light: none;
+    --topbar-logo-dark: block;
+    --card-background: var(--color-surface-contrast);
+    --card-border: var(--color-surface-contrast);
+    /* Bevels: raised windows and buttons, pressed buttons, sunken fields. */
+    --card-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf, inset -2px -2px #808080, inset 2px 2px #ffffff;
+    --control-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #ffffff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+    --control-shadow-active:
+        inset -1px -1px #ffffff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080;
+    --field-background: #ffffff;
+    --field-shadow: inset -1px -1px #ffffff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+}
+
+[data-theme-name='retro'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #2d2d2d;
+    --color-surface: #3a3a3a;
+    --color-surface-contrast: #333333;
+    --color-border: #5a5a5a;
+    --color-border-strong: #7a7a7a;
+    --color-fg: #f0f0f0;
+    --color-muted: #c4c4c4;
+    --color-accent: #8fb4ff;
+    --color-accent-strong: #b0caff;
+    --color-accent-contrast: #000000;
+    --color-danger: #ff6b6b;
+    --color-danger-contrast: #000000;
+    --color-success: #6fdc6f;
+    --color-warning: #ffd24d;
+    --color-chart-4: #ff7ad9;
+    --color-chart-5: #b9a0ff;
+    --color-chart-6: #4fd6d6;
+    --color-chart-7: #8fa0ff;
+    --color-chart-8: #ffa35c;
+    --shadow-xs: 0 1px 0 rgba(0, 0, 0, 0.5);
+    --shadow-sm: 1px 1px 0 rgba(0, 0, 0, 0.6);
+    --shadow-md: 2px 2px 0 rgba(0, 0, 0, 0.65);
+    --shadow-lg: 4px 4px 0 rgba(0, 0, 0, 0.7);
+    --retro-desktop: #0f4848;
+    --retro-desktop-dither: #0d4343;
+    --retro-title-start: #0a246a;
+    --retro-title-end: #1c3f86;
+    --topbar-border: #000000;
+    --card-shadow: inset -1px -1px #000000, inset 1px 1px #505050, inset -2px -2px #1c1c1c, inset 2px 2px #6e6e6e;
+    --control-shadow: inset -1px -1px #000000, inset 1px 1px #6e6e6e, inset -2px -2px #1c1c1c, inset 2px 2px #505050;
+    --control-shadow-active:
+        inset -1px -1px #6e6e6e, inset 1px 1px #000000, inset -2px -2px #505050, inset 2px 2px #1c1c1c;
+    --field-background: #1e1e1e;
+    --field-shadow: inset -1px -1px #6e6e6e, inset 1px 1px #1c1c1c, inset -2px -2px #505050, inset 2px 2px #000000;
+}
+
+/* Retro · plum: Plum desktop and title bar. */
+[data-theme-name='retro'][data-theme-palette='plum'] {
+    --color-accent: #6b1a66;
+    --color-accent-strong: #4b1248;
+    --retro-desktop: #cbb0c6;
+    --retro-desktop-dither: #ad87a7;
+    --retro-title-start: #4b1248;
+    --retro-title-end: #7a2a74;
+}
+
+[data-theme-name='retro'][data-theme-palette='plum'][data-mode='dark'] {
+    --color-accent: #e3a6dd;
+    --color-accent-strong: #f0c6ec;
+    --retro-desktop: #3a1f38;
+    --retro-desktop-dither: #351b33;
+    --retro-title-start: #4b1248;
+    --retro-title-end: #7a2a74;
+}
+
+/* Retro · slate: Slate desktop and title bar. */
+[data-theme-name='retro'][data-theme-palette='slate'] {
+    --color-accent: #2f4a66;
+    --color-accent-strong: #22364c;
+    --retro-desktop: #8fa5b9;
+    --retro-desktop-dither: #889fb3;
+    --retro-title-start: #22364c;
+    --retro-title-end: #36506a;
+}
+
+[data-theme-name='retro'][data-theme-palette='slate'][data-mode='dark'] {
+    --color-accent: #a8c4e0;
+    --color-accent-strong: #c8dcef;
+    --retro-desktop: #26323e;
+    --retro-desktop-dither: #222d38;
+    --retro-title-start: #22364c;
+    --retro-title-end: #36506a;
+}
+
+/* Retro · desert: Desert desktop and a brown title bar. */
+[data-theme-name='retro'][data-theme-palette='desert'] {
+    --color-accent: #7a4f1f;
+    --color-accent-strong: #5a3a1a;
+    --retro-desktop: #c9ad86;
+    --retro-desktop-dither: #c2a67e;
+    --retro-title-start: #5a3a1a;
+    --retro-title-end: #64431e;
+}
+
+[data-theme-name='retro'][data-theme-palette='desert'][data-mode='dark'] {
+    --color-accent: #e8c48a;
+    --color-accent-strong: #f4dab0;
+    --retro-desktop: #43341f;
+    --retro-desktop-dither: #3d2f1c;
+    --retro-title-start: #5a3a1a;
+    --retro-title-end: #64431e;
+}
+
+/* Candy: playful and squishy. A rounded font, very round corners, polka
+   dots, jelly buttons and soft coloured shadows. Light is bubblegum
+   pastel; dark is deep plum with candy-bright accents. */
+[data-theme-name='candy'] {
+    color-scheme: light;
+    --color-bg: #fff5fa;
+    --color-surface: #ffe8f3;
+    --color-surface-contrast: #ffffff;
+    --color-border: #f6cfe2;
+    --color-border-strong: #e8a2c6;
+    --color-fg: #3a1530;
+    --color-muted: #7a4a6c;
+    --color-accent: #c92a75;
+    --color-accent-strong: #a81f60;
+    --color-accent-contrast: #ffffff;
+    --color-danger: #cc2b2b;
+    --color-danger-contrast: #ffffff;
+    --color-success: #1f8a5b;
+    --color-warning: #b06a00;
+    --color-chart-4: #7c5cd6;
+    --color-chart-5: #1e88c8;
+    --color-chart-6: #12a39a;
+    --color-chart-7: #5b6ee0;
+    --color-chart-8: #e07a1f;
+    --shadow-xs: 0 1px 2px rgba(120, 30, 80, 0.08);
+    --shadow-sm: 0 2px 4px rgba(120, 30, 80, 0.1);
+    --shadow-md: 0 6px 16px rgba(120, 30, 80, 0.14);
+    --shadow-lg: 0 14px 34px rgba(120, 30, 80, 0.18);
+    --font-sans: ui-rounded, 'SF Pro Rounded', Nunito, Quicksand, 'Varela Round', system-ui, sans-serif;
+    --font-heading: var(--font-sans);
+    --heading-weight: 800;
+    --heading-tracking: 0.01em;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-base: 14px;
+    --radius-popover: 18px;
+    --radius-lg: 22px;
+    --radius-xl: 28px;
+    /* Polka dots in two colours. */
+    --page-background:
+        radial-gradient(circle, color-mix(in oklab, var(--color-accent) 13%, transparent) 0 3px, transparent 3.5px) 0
+            0 / 32px 32px,
+        radial-gradient(circle, color-mix(in oklab, var(--color-chart-5) 13%, transparent) 0 3px, transparent 3.5px)
+            16px 16px / 32px 32px,
+        var(--color-bg);
+    --topbar-background: color-mix(in oklab, var(--color-surface-contrast) 88%, transparent);
+    --topbar-border: color-mix(in oklab, var(--color-accent) 35%, var(--color-border));
+    --card-background: var(--color-surface-contrast);
+    --card-border: color-mix(in oklab, var(--color-accent) 20%, var(--color-border));
+    --card-shadow:
+        0 2px 0 color-mix(in oklab, var(--color-accent) 14%, transparent),
+        0 10px 24px -12px color-mix(in oklab, var(--color-accent) 45%, transparent);
+    --control-shadow: 0 2px 0 color-mix(in oklab, var(--color-accent) 22%, transparent);
+    --control-shadow-active: inset 0 2px 0 color-mix(in oklab, var(--color-fg) 10%, transparent);
+    --accent-glow: 0 6px 14px -6px color-mix(in oklab, var(--color-accent) 70%, transparent);
+    --field-background: var(--color-surface-contrast);
+    --field-shadow: inset 0 1px 2px color-mix(in oklab, var(--color-accent) 12%, transparent);
+    /* Active nav link: accent text on its own tint needs the stronger shade. */
+    --topbar-accent: var(--color-accent-strong);
+}
+
+[data-theme-name='candy'][data-mode='dark'] {
+    color-scheme: dark;
+    --color-bg: #1e0f22;
+    --color-surface: #2a1630;
+    --color-surface-contrast: #241329;
+    --color-border: #452650;
+    --color-border-strong: #6a3d78;
+    --color-fg: #fbeaf6;
+    --color-muted: #d0a9c8;
+    --color-accent: #ff7ac6;
+    --color-accent-strong: #ff9ad4;
+    --color-accent-contrast: #2a0820;
+    --color-danger: #ff6b6b;
+    --color-danger-contrast: #1f0505;
+    --color-success: #6ef0b0;
+    --color-warning: #ffd166;
+    --color-chart-4: #b69cff;
+    --color-chart-5: #6fd0ff;
+    --color-chart-6: #5ff0d8;
+    --color-chart-7: #9aa8ff;
+    --color-chart-8: #ffae6b;
+    --shadow-xs: 0 1px 2px rgba(10, 2, 12, 0.45);
+    --shadow-sm: 0 4px 10px rgba(10, 2, 12, 0.5);
+    --shadow-md: 0 6px 18px rgba(10, 2, 12, 0.55);
+    --shadow-lg: 0 20px 42px rgba(10, 2, 12, 0.6);
+}
+
+/* Candy · mint: Mint: fresh greens with pink sprinkles. */
+[data-theme-name='candy'][data-theme-palette='mint'] {
+    --color-bg: #f2fcf8;
+    --color-surface: #dcf5ec;
+    --color-surface-contrast: #ffffff;
+    --color-border: #bfe8d9;
+    --color-border-strong: #82cdb2;
+    --color-fg: #0d2e24;
+    --color-muted: #3c6b5c;
+    --color-accent: #11785c;
+    --color-accent-strong: #0c5f49;
+    --color-accent-contrast: #ffffff;
+    --color-success: #2f8a2f;
+    --color-warning: #9a6200;
+    --color-chart-4: #c92a75;
+    --color-chart-5: #7c5cd6;
+}
+
+[data-theme-name='candy'][data-theme-palette='mint'][data-mode='dark'] {
+    --color-bg: #0c1f1a;
+    --color-surface: #143029;
+    --color-surface-contrast: #112923;
+    --color-border: #24493f;
+    --color-border-strong: #3a7062;
+    --color-fg: #e8fff6;
+    --color-muted: #a6d8c6;
+    --color-accent: #5ff0c0;
+    --color-accent-strong: #9af5d8;
+    --color-accent-contrast: #062018;
+    --color-success: #b8f06a;
+    --color-warning: #ffd166;
+    --color-chart-4: #ff7ac6;
+    --color-chart-5: #b69cff;
+}
+
+/* Candy · grape: Grape: purple soda with blue fizz. */
+[data-theme-name='candy'][data-theme-palette='grape'] {
+    --color-bg: #f8f4ff;
+    --color-surface: #ece3fd;
+    --color-surface-contrast: #ffffff;
+    --color-border: #dccdf8;
+    --color-border-strong: #b9a0ee;
+    --color-fg: #22123f;
+    --color-muted: #5e4a85;
+    --color-accent: #7a3fd1;
+    --color-accent-strong: #6230b0;
+    --color-accent-contrast: #ffffff;
+    --color-success: #1f8a5b;
+    --color-warning: #a06400;
+    --color-chart-4: #c92a75;
+    --color-chart-5: #1e88c8;
+}
+
+[data-theme-name='candy'][data-theme-palette='grape'][data-mode='dark'] {
+    --color-bg: #170f2a;
+    --color-surface: #22173d;
+    --color-surface-contrast: #1d1335;
+    --color-border: #3b2a66;
+    --color-border-strong: #5a4590;
+    --color-fg: #f3edff;
+    --color-muted: #c3b3ea;
+    --color-accent: #b98cff;
+    --color-accent-strong: #d0b2ff;
+    --color-accent-contrast: #1a0a33;
+    --color-success: #6ef0b0;
+    --color-warning: #ffd166;
+    --color-chart-4: #ff7ac6;
+    --color-chart-5: #6fd0ff;
+}
+
+*{box-sizing:border-box}body{margin:0;background:var(--color-bg);color:var(--color-fg);font:13px/1.4 var(--font-sans)}
+ul{list-style:none;margin:0;padding:0}h1,h2,h6,p{margin:0}a{color:var(--color-accent-strong);text-decoration:none}[data-mode=dark] a{color:var(--color-accent)}
+.sh{display:grid;grid-template-columns:208px minmax(0,1fr);min-height:100vh}nav{border-right:1px solid var(--color-border);padding:16px 12px}nav strong{font-size:17px}nav h6{color:var(--color-muted);font-size:12px;font-weight:400;margin:18px 8px 4px}nav a,[data-mode=dark] nav a{display:block;color:var(--color-fg);padding:5px 8px;font-size:14px}nav a.on,[data-mode=dark] nav a.on{background:color-mix(in srgb,var(--color-accent) 14%,transparent);font-weight:600;border-radius:4px}
+main{padding:14px 24px 32px;min-width:0}.ph{display:flex;gap:8px;align-items:center;margin-bottom:12px}.ph h1{font-size:20px}.sp{flex:1}.b{border:0;border-radius:6px;padding:7px 14px;font-weight:600;font-size:13px;color:var(--color-accent-contrast);background:var(--color-accent)}.b.d{background:none;border:1px solid var(--color-danger);color:var(--color-danger)}
+.card{border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface-contrast);padding:10px 14px;box-shadow:var(--shadow-xs)}
+.h{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}.h h2,summary h2{font-size:15px;font-weight:600;display:inline}.n,small{color:var(--color-muted);font-size:12px}.act{font-size:12px}
+.tk{border:0;background:none;padding:0;font:600 12.5px var(--font-sans);color:var(--color-fg);text-align:left;white-space:nowrap}.ag{color:var(--color-muted);font-size:12px}.tm,.co{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:12px}.co,.ac{color:var(--color-muted)}.ti,.ac,.wa,.is .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rr{display:grid;grid-template-columns:76px minmax(0,1fr) 56px 60px 44px;column-gap:10px;align-items:baseline;border-top:1px solid var(--color-border);padding:4px 0}.rr .ac{grid-column:2;grid-row:2;font-size:12px}
+.qr{display:grid;grid-template-columns:18px 76px minmax(0,1fr) minmax(0,200px);gap:10px;border-top:1px solid var(--color-border);padding:5px 0;align-items:baseline}.no,.wa{color:var(--color-muted);font-size:12px}
+.is{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:8px;border-top:1px solid var(--color-border);padding:5px 0;align-items:baseline}.is a{font-size:12px;white-space:nowrap}.k{font-size:12px;font-weight:600}.danger .k{color:var(--color-danger)}.warn .k{color:color-mix(in srgb,var(--color-warning) 60%,var(--color-fg))}
+.kp{display:flex;gap:22px}.kp b{font-size:18px;margin-right:5px;font-variant-numeric:tabular-nums}.kp span{color:var(--color-muted);font-size:12px}
+.bars{display:flex;align-items:flex-end;gap:2px;height:34px;margin:6px 0}.bars i{flex:1;background:var(--color-accent);border-radius:1px}.bars i.z{background:var(--color-border)}
+.ms{padding-top:4px}.ms+.ms{border-top:1px solid var(--color-border);margin-top:4px}.mt{display:grid;grid-template-columns:92px minmax(40px,1fr) 128px;gap:10px;align-items:center;font-size:12px;padding:2px 0}.mt strong{font-weight:600}.tr{height:5px;border-radius:3px;background:var(--color-border);position:relative;display:block}.tr i{position:absolute;inset:0 auto 0 0;background:var(--color-success);border-radius:3px}.tr b{position:absolute;top:-2px;height:9px;width:2px;background:var(--color-muted)}.low .tr i{background:var(--color-warning)}.out strong{color:var(--color-danger)}.tr.na{background:repeating-linear-gradient(135deg,var(--color-border) 0 4px,transparent 4px 8px)}.notread strong{font-weight:400;color:var(--color-muted)}
+.folds{display:grid;gap:8px;margin-top:12px}details{border:1px solid var(--color-border);border-radius:10px;padding:8px 14px}summary{cursor:pointer}summary .n{margin-left:8px}
+.ga{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}.c1,.c2,.gb{display:grid;gap:12px;align-content:start}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.tile{border:1px solid var(--color-border);border-radius:8px;padding:8px 10px;background:var(--color-surface)}.tile div{display:flex;gap:6px;align-items:baseline}.tile .tm{margin-left:auto}.tile p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:4px 0;min-height:36px}.tile small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.three{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:12px}.three>*{min-width:0}.three .qr{grid-template-columns:14px 70px minmax(0,1fr)}.three .wa{grid-column:3}.three .is{grid-template-columns:70px minmax(0,1fr) auto}
+.vc .rr{grid-template-columns:76px minmax(0,1.5fr) minmax(0,1fr) 56px 60px 44px;padding:4px 0}.vc .rr .ac{grid-column:3;grid-row:1}.gc section+section{border-top:2px solid var(--color-border);margin-top:8px;padding-top:8px}.vc .issues ul{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}.pr{display:grid;grid-template-columns:auto 170px minmax(0,1fr) minmax(0,1.2fr);gap:22px;align-items:center}.pr .ms+.ms{border:0;margin:0}.pr .kp{display:grid;gap:0}.vc .mt{padding:1px 0}
+[hidden]{display:none!important}.lk{border:0;background:none;padding:0;font:12px var(--font-sans);color:var(--color-accent-strong);cursor:pointer}[data-mode=dark] .lk{color:var(--color-accent)}.h a{font-size:12px}.st{color:var(--color-muted);padding:6px 0;border-top:1px solid var(--color-border)}
+.va .folds,.vb .folds{margin-top:0}.va .is{grid-template-columns:68px minmax(0,1fr) auto}.va .is .t{white-space:normal}.va .pr,.vb .pr{display:block}
+.va .ga{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.vb .rr{grid-template-columns:76px minmax(0,1.5fr) minmax(0,1fr) 56px 60px 44px}.vb .rr .ac{grid-column:3;grid-row:1}.vb .pr{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px}.vb .pr .kp{gap:14px;align-items:end;grid-column:1}.vb .pr .bars{margin:0}.vb .pr .ms{border:0;margin:0}.vb .mt{grid-template-columns:82px minmax(30px,1fr) auto}
+.vb,.vc{max-width:1360px}.vb .qr,.vc .qr{grid-template-columns:18px 76px minmax(0,440px) minmax(0,1fr)}
+.vc .issues ul{grid-auto-flow:column;grid-template-rows:repeat(var(--n),auto)}
+.va .pr .kp,.vb .pr .kp{display:flex;gap:24px}.va .rr .ti{white-space:normal}.va .tr{max-width:260px}
+.vb .pr .kp,.vb .pr .bars{grid-column:1/-1}.vb .pr{align-content:start}.vb .pr .ms{align-self:start}.vb .mt{grid-template-columns:82px minmax(30px,1fr) 100px}.vb .mt.pv{grid-template-columns:82px minmax(30px,1fr) 122px}
+.vc .gc section+section{margin-top:14px;padding-top:12px}.vc .h h2{font-size:16px}
+@media(max-width:900px){.sh{display:block}nav{display:none}main{padding:12px}.ph{margin:0 0 12px}.ga,.c1,.c2{display:contents}main.va{display:flex;flex-direction:column;gap:12px}.va .ph{margin:0}.issues{order:1}.perf{order:2}.queue{order:3}.va .folds{order:4}.two,.vc .issues ul,.vb .pr,.pr{grid-template-columns:minmax(0,1fr)}.vc .issues ul{display:block}.pr .kp{display:flex}.pr{gap:4px!important}.rr,.vb .rr,.vc .rr{grid-template-columns:74px minmax(0,1fr) 56px}.rr .co{display:none}.rr .ti{grid-column:1/-1;grid-row:2;white-space:normal}.rr .ac,.vb .rr .ac,.vc .rr .ac{grid-column:1/-1;grid-row:3}.rr .ag{grid-column:2;grid-row:1}.rr .tm{grid-column:3;grid-row:1}.qr,.vb .qr,.vc .qr{grid-template-columns:22px 74px minmax(0,1fr);row-gap:0}.qr .wa{grid-column:3}.is .t{white-space:normal}}
+@media(max-width:900px){.vb .gb>.folds{order:4}.pr .kp,.va .pr .kp,.vb .pr .kp{display:flex;gap:16px;flex-wrap:wrap}.vb .mt,.vb .mt.pv{grid-template-columns:92px minmax(40px,1fr) 128px}}</style><body><div class="sh"><nav aria-label="Main"><strong>Demo</strong><h6>Work</h6><a href="#" class="">Tasks</a><a href="#" class="">Sprints</a><a href="#" class="">Releases</a><a href="#" class="">Boards</a><a href="#" class="">Calendar</a><h6>Overview</h6><a href="#" class="">Dependencies</a><a href="#" class="">Insights</a><h6>Automation</h6><a href="#" class="on">Agents</a><a href="#" class="">Automations</a><h6>Repository</h6><a href="#" class="">Sync</a><a href="#" class="">Scan</a><a href="#" class="">Config</a></nav><main class="vc"><div class="ph"><h1>Agents</h1><span class="sp"></span><button class="b p">Run agent</button><button class="b d">Stop all</button></div><div class="card gc"><section class="run"><header class="h"><h2>Running now</h2><span class="n">10</span><span class="sp"></span></header><ul><li class="rr"><button class="tk" aria-label="Open the job of DEMO-412">DEMO-412</button><span class="ti" title="Export button does nothing on an empty board">Export button does nothing on an empty board</span><span class="ac">Running the board tests</span><span class="ag">@fix</span><span class="tm">12m 04s</span><span class="co">$0.84</span></li><li class="rr"><button class="tk" aria-label="Open the job of DEMO-398">DEMO-398</button><span class="ti" title="Search index rebuilds twice after an import">Search index rebuilds twice after an import</span><span class="ac">Reading the import handler</span><span class="ag">@fix</span><span class="tm">31m 50s</span><span class="co">$2.10</span></li><li class="rr"><button class="tk" aria-label="Open the job of SHOP-77">SHOP-77</button><span class="ti" title="Cart total ignores the second voucher when both apply to the same line">Cart total ignores the second voucher when both apply to the same line</span><span class="ac">Comparing screenshots</span><span class="ag">@review</span><span class="tm">4m 12s</span><span class="co">$0.31</span></li><li class="rr"><button class="tk" aria-label="Open the job of DEMO-405">DEMO-405</button><span class="ti" title="Release notes list a ticket twice">Release notes list a ticket twice</span><span class="ac">Running the check npm run check</span><span class="ag">@merge</span><span class="tm">18m 22s</span><span class="co">$0.12</span></li><li class="rr"><button class="tk" aria-label="Open the job of SHOP-81">SHOP-81</button><span class="ti" title="Order mail shows the wrong time zone">Order mail shows the wrong time zone</span><span class="ac">Waiting for the other merge job to land</span><span class="ag">@merge</span><span class="tm">9m 47s</span><span class="co">$0.09</span></li><li class="rr"><button class="tk" aria-label="Open the job of DEMO-417">DEMO-417</button><span class="ti" title="Saving a filter with an emoji in its name fails and the dialog closes without an error">Saving a filter with an emoji in its name fails and the dialog closes without an error</span><span class="ac">Writing a failing test</span><span class="ag">@fix</span><span class="tm">2m 36s</span><span class="co">$0.18</span></li><li class="rr"><button class="tk" aria-label="Open the job of BLOG-19">BLOG-19</button><span class="ti" title="Feed misses posts from the last hour">Feed misses posts from the last hour</span><span class="ac">Reading the ticket</span><span class="ag">@triage</span><span class="tm">0m 51s</span><span class="co">$0.03</span></li><li class="rr"><button class="tk" aria-label="Open the job of DEMO-409">DEMO-409</button><span class="ti" title="Calendar drops tickets due on the last day of the month">Calendar drops tickets due on the last day of the month</span><span class="ac">Running the calendar tests</span><span class="ag">@review</span><span class="tm">6m 15s</span><span class="co">$0.44</span></li><li class="rr"><button class="tk" aria-label="Open the job of SHOP-84">SHOP-84</button><span class="ti" title="Stock count goes below zero on a double click">Stock count goes below zero on a double click</span><span class="ac">Editing the stock service</span><span class="ag">@fix</span><span class="tm">22m 09s</span><span class="co">$1.37</span></li><li class="rr"><button class="tk" aria-label="Open the job of BLOG-22">BLOG-22</button><span class="ti" title="Draft preview loads slowly with many images">Draft preview loads slowly with many images</span><span class="ac">Measuring the page load</span><span class="ag">@fix</span><span class="tm">14m 33s</span><span class="co">$0.92</span></li></ul></section><section class="issues"><header class="h"><h2>Issues</h2><span class="n">7</span><span class="sp"></span></header><ul style="--n:4"><li class="is danger"><span class="k">✕ Hold</span><span class="t">Codex is out until 10:09 PM <small>· 14 jobs wait</small></span><a href="#" aria-label="Show jobs: Codex is out until 10:09 PM">Show jobs</a></li><li class="is danger"><span class="k">✕ Failed</span><span class="t">DEMO-390 @merge failed 20 min ago <small>· check failed</small></span><a href="#" aria-label="Open job: DEMO-390 @merge failed 20 min ago">Open job</a></li><li class="is danger"><span class="k">✕ Failed</span><span class="t">SHOP-70 @triage failed 1 h ago <small>· timed out</small></span><a href="#" aria-label="Open job: SHOP-70 @triage failed 1 h ago">Open job</a></li><li class="is warn"><span class="k">! Slow</span><span class="t">Merges: 1 in the last hour <small>· 9 merges wait</small></span><a href="#" aria-label="Show jobs: Merges: 1 in the last hour">Show jobs</a></li><li class="is warn"><span class="k">! Host</span><span class="t">builder-2 is unreachable <small>· last seen 40 min ago</small></span><a href="#" aria-label="Open hosts: builder-2 is unreachable">Open hosts</a></li><li class="is warn"><span class="k">! Repeats</span><span class="t">DEMO-361 started 9 jobs in 24 h</span><a href="#" aria-label="Show jobs: DEMO-361 started 9 jobs in 24 h">Show jobs</a></li><li class="is warn"><span class="k">! Repeats</span><span class="t">SHOP-66 started 7 jobs in 24 h</span><a href="#" aria-label="Show jobs: SHOP-66 started 7 jobs in 24 h">Show jobs</a></li></ul></section><section class="perf"><header class="h"><h2>Performance</h2><span class="n">last 24 hours</span><span class="sp"></span><a href="#usage" class="act">Usage details</a></header><div class="pr"><div class="kp"><div><b>195</b><span>runs in 24 h</span></div><div><b>4</b><span>last hour</span></div><div><b>8</b><span>failed</span></div></div><span class="bars" role="img" aria-label="Runs per hour, last 24 hours, newest right"><i style="height:13.636363636363635%" class=""></i><i style="height:9.090909090909092%" class=""></i><i style="height:18.181818181818183%" class=""></i><i style="height:6%" class="z"></i><i style="height:13.636363636363635%" class=""></i><i style="height:13.636363636363635%" class=""></i><i style="height:22.727272727272727%" class=""></i><i style="height:6%" class=""></i><i style="height:6%" class="z"></i><i style="height:6%" class="z"></i><i style="height:9.090909090909092%" class=""></i><i style="height:36.36363636363637%" class=""></i><i style="height:63.63636363636363%" class=""></i><i style="height:40.909090909090914%" class=""></i><i style="height:100%" class=""></i><i style="height:54.54545454545454%" class=""></i><i style="height:31.818181818181817%" class=""></i><i style="height:40.909090909090914%" class=""></i><i style="height:27.27272727272727%" class=""></i><i style="height:36.36363636363637%" class=""></i><i style="height:22.727272727272727%" class=""></i><i style="height:18.181818181818183%" class=""></i><i style="height:31.818181818181817%" class=""></i><i style="height:18.181818181818183%" class=""></i></span><div class="ms"><div class="mt"><span>Load</span><span class="tr"><i style="width:66%"></i><b style="left:85%"></b></span><strong>9.2 of 14</strong></div><div class="mt"><span>Memory</span><span class="tr"><i style="width:71%"></i><b style="left:85%"></b></span><strong>71%</strong></div></div><div class="ms"><div class="mt pv ok"><span>Claude</span><span class="tr "><i style="width:85%"></i></span><strong>85% left<small> week</small></strong></div><div class="mt pv out"><span>Codex</span><span class="tr "><i style="width:0%"></i></span><strong>0% left<small> 5 hours · out</small></strong></div><div class="mt pv low"><span>Antigravity</span><span class="tr "><i style="width:5%"></i></span><strong>5% left<small> week · low</small></strong></div><div class="mt pv notread"><span>Antigravity 3P</span><span class="tr na"><i style="width:0%"></i></span><strong>not read<small></small></strong></div></div></div></section><section class="queue"><header class="h"><h2>Queue</h2><span class="n">150 waiting · next to start</span><span class="sp"></span><button class="lk" aria-expanded="false" id="qall">Show all 150</button></header><ul><li class="qr"><span class="no">1</span><button class="tk" aria-label="Open DEMO-405">DEMO-405</button><span class="ti">Release notes list a ticket twice</span><span class="wa">Starting</span></li><li class="qr"><span class="no">2</span><button class="tk" aria-label="Open SHOP-79">SHOP-79</button><span class="ti">Checkout keeps an old address</span><span class="wa">Check lock: after DEMO-405</span></li><li class="qr"><span class="no">3</span><button class="tk" aria-label="Open DEMO-420">DEMO-420</button><span class="ti">Board columns jump while dragging</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">4</span><button class="tk" aria-label="Open BLOG-25">BLOG-25</button><span class="ti">Tag page has no title</span><span class="wa">Codex, back 10:09 PM</span></li><li hidden class="qr"><span class="no">5</span><button class="tk" aria-label="Open SHOP-88">SHOP-88</button><span class="ti">Refund button stays disabled</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">6</span><button class="tk" aria-label="Open DEMO-423">DEMO-423</button><span class="ti">Sprint report rounds hours down</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">7</span><button class="tk" aria-label="Open DEMO-506">DEMO-506</button><span class="ti">Example ticket 7</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">8</span><button class="tk" aria-label="Open DEMO-507">DEMO-507</button><span class="ti">Example ticket 8</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">9</span><button class="tk" aria-label="Open DEMO-508">DEMO-508</button><span class="ti">Example ticket 9</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">10</span><button class="tk" aria-label="Open DEMO-509">DEMO-509</button><span class="ti">Example ticket 10</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">11</span><button class="tk" aria-label="Open DEMO-510">DEMO-510</button><span class="ti">Example ticket 11</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">12</span><button class="tk" aria-label="Open DEMO-511">DEMO-511</button><span class="ti">Example ticket 12</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">13</span><button class="tk" aria-label="Open DEMO-512">DEMO-512</button><span class="ti">Example ticket 13</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">14</span><button class="tk" aria-label="Open DEMO-513">DEMO-513</button><span class="ti">Example ticket 14</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">15</span><button class="tk" aria-label="Open DEMO-514">DEMO-514</button><span class="ti">Example ticket 15</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">16</span><button class="tk" aria-label="Open DEMO-515">DEMO-515</button><span class="ti">Example ticket 16</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">17</span><button class="tk" aria-label="Open DEMO-516">DEMO-516</button><span class="ti">Example ticket 17</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">18</span><button class="tk" aria-label="Open DEMO-517">DEMO-517</button><span class="ti">Example ticket 18</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">19</span><button class="tk" aria-label="Open DEMO-518">DEMO-518</button><span class="ti">Example ticket 19</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">20</span><button class="tk" aria-label="Open DEMO-519">DEMO-519</button><span class="ti">Example ticket 20</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">21</span><button class="tk" aria-label="Open DEMO-520">DEMO-520</button><span class="ti">Example ticket 21</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">22</span><button class="tk" aria-label="Open DEMO-521">DEMO-521</button><span class="ti">Example ticket 22</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">23</span><button class="tk" aria-label="Open DEMO-522">DEMO-522</button><span class="ti">Example ticket 23</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">24</span><button class="tk" aria-label="Open DEMO-523">DEMO-523</button><span class="ti">Example ticket 24</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">25</span><button class="tk" aria-label="Open DEMO-524">DEMO-524</button><span class="ti">Example ticket 25</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">26</span><button class="tk" aria-label="Open DEMO-525">DEMO-525</button><span class="ti">Example ticket 26</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">27</span><button class="tk" aria-label="Open DEMO-526">DEMO-526</button><span class="ti">Example ticket 27</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">28</span><button class="tk" aria-label="Open DEMO-527">DEMO-527</button><span class="ti">Example ticket 28</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">29</span><button class="tk" aria-label="Open DEMO-528">DEMO-528</button><span class="ti">Example ticket 29</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">30</span><button class="tk" aria-label="Open DEMO-529">DEMO-529</button><span class="ti">Example ticket 30</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">31</span><button class="tk" aria-label="Open DEMO-530">DEMO-530</button><span class="ti">Example ticket 31</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">32</span><button class="tk" aria-label="Open DEMO-531">DEMO-531</button><span class="ti">Example ticket 32</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">33</span><button class="tk" aria-label="Open DEMO-532">DEMO-532</button><span class="ti">Example ticket 33</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">34</span><button class="tk" aria-label="Open DEMO-533">DEMO-533</button><span class="ti">Example ticket 34</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">35</span><button class="tk" aria-label="Open DEMO-534">DEMO-534</button><span class="ti">Example ticket 35</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">36</span><button class="tk" aria-label="Open DEMO-535">DEMO-535</button><span class="ti">Example ticket 36</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">37</span><button class="tk" aria-label="Open DEMO-536">DEMO-536</button><span class="ti">Example ticket 37</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">38</span><button class="tk" aria-label="Open DEMO-537">DEMO-537</button><span class="ti">Example ticket 38</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">39</span><button class="tk" aria-label="Open DEMO-538">DEMO-538</button><span class="ti">Example ticket 39</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">40</span><button class="tk" aria-label="Open DEMO-539">DEMO-539</button><span class="ti">Example ticket 40</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">41</span><button class="tk" aria-label="Open DEMO-540">DEMO-540</button><span class="ti">Example ticket 41</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">42</span><button class="tk" aria-label="Open DEMO-541">DEMO-541</button><span class="ti">Example ticket 42</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">43</span><button class="tk" aria-label="Open DEMO-542">DEMO-542</button><span class="ti">Example ticket 43</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">44</span><button class="tk" aria-label="Open DEMO-543">DEMO-543</button><span class="ti">Example ticket 44</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">45</span><button class="tk" aria-label="Open DEMO-544">DEMO-544</button><span class="ti">Example ticket 45</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">46</span><button class="tk" aria-label="Open DEMO-545">DEMO-545</button><span class="ti">Example ticket 46</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">47</span><button class="tk" aria-label="Open DEMO-546">DEMO-546</button><span class="ti">Example ticket 47</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">48</span><button class="tk" aria-label="Open DEMO-547">DEMO-547</button><span class="ti">Example ticket 48</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">49</span><button class="tk" aria-label="Open DEMO-548">DEMO-548</button><span class="ti">Example ticket 49</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">50</span><button class="tk" aria-label="Open DEMO-549">DEMO-549</button><span class="ti">Example ticket 50</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">51</span><button class="tk" aria-label="Open DEMO-550">DEMO-550</button><span class="ti">Example ticket 51</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">52</span><button class="tk" aria-label="Open DEMO-551">DEMO-551</button><span class="ti">Example ticket 52</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">53</span><button class="tk" aria-label="Open DEMO-552">DEMO-552</button><span class="ti">Example ticket 53</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">54</span><button class="tk" aria-label="Open DEMO-553">DEMO-553</button><span class="ti">Example ticket 54</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">55</span><button class="tk" aria-label="Open DEMO-554">DEMO-554</button><span class="ti">Example ticket 55</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">56</span><button class="tk" aria-label="Open DEMO-555">DEMO-555</button><span class="ti">Example ticket 56</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">57</span><button class="tk" aria-label="Open DEMO-556">DEMO-556</button><span class="ti">Example ticket 57</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">58</span><button class="tk" aria-label="Open DEMO-557">DEMO-557</button><span class="ti">Example ticket 58</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">59</span><button class="tk" aria-label="Open DEMO-558">DEMO-558</button><span class="ti">Example ticket 59</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">60</span><button class="tk" aria-label="Open DEMO-559">DEMO-559</button><span class="ti">Example ticket 60</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">61</span><button class="tk" aria-label="Open DEMO-560">DEMO-560</button><span class="ti">Example ticket 61</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">62</span><button class="tk" aria-label="Open DEMO-561">DEMO-561</button><span class="ti">Example ticket 62</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">63</span><button class="tk" aria-label="Open DEMO-562">DEMO-562</button><span class="ti">Example ticket 63</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">64</span><button class="tk" aria-label="Open DEMO-563">DEMO-563</button><span class="ti">Example ticket 64</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">65</span><button class="tk" aria-label="Open DEMO-564">DEMO-564</button><span class="ti">Example ticket 65</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">66</span><button class="tk" aria-label="Open DEMO-565">DEMO-565</button><span class="ti">Example ticket 66</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">67</span><button class="tk" aria-label="Open DEMO-566">DEMO-566</button><span class="ti">Example ticket 67</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">68</span><button class="tk" aria-label="Open DEMO-567">DEMO-567</button><span class="ti">Example ticket 68</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">69</span><button class="tk" aria-label="Open DEMO-568">DEMO-568</button><span class="ti">Example ticket 69</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">70</span><button class="tk" aria-label="Open DEMO-569">DEMO-569</button><span class="ti">Example ticket 70</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">71</span><button class="tk" aria-label="Open DEMO-570">DEMO-570</button><span class="ti">Example ticket 71</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">72</span><button class="tk" aria-label="Open DEMO-571">DEMO-571</button><span class="ti">Example ticket 72</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">73</span><button class="tk" aria-label="Open DEMO-572">DEMO-572</button><span class="ti">Example ticket 73</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">74</span><button class="tk" aria-label="Open DEMO-573">DEMO-573</button><span class="ti">Example ticket 74</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">75</span><button class="tk" aria-label="Open DEMO-574">DEMO-574</button><span class="ti">Example ticket 75</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">76</span><button class="tk" aria-label="Open DEMO-575">DEMO-575</button><span class="ti">Example ticket 76</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">77</span><button class="tk" aria-label="Open DEMO-576">DEMO-576</button><span class="ti">Example ticket 77</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">78</span><button class="tk" aria-label="Open DEMO-577">DEMO-577</button><span class="ti">Example ticket 78</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">79</span><button class="tk" aria-label="Open DEMO-578">DEMO-578</button><span class="ti">Example ticket 79</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">80</span><button class="tk" aria-label="Open DEMO-579">DEMO-579</button><span class="ti">Example ticket 80</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">81</span><button class="tk" aria-label="Open DEMO-580">DEMO-580</button><span class="ti">Example ticket 81</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">82</span><button class="tk" aria-label="Open DEMO-581">DEMO-581</button><span class="ti">Example ticket 82</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">83</span><button class="tk" aria-label="Open DEMO-582">DEMO-582</button><span class="ti">Example ticket 83</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">84</span><button class="tk" aria-label="Open DEMO-583">DEMO-583</button><span class="ti">Example ticket 84</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">85</span><button class="tk" aria-label="Open DEMO-584">DEMO-584</button><span class="ti">Example ticket 85</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">86</span><button class="tk" aria-label="Open DEMO-585">DEMO-585</button><span class="ti">Example ticket 86</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">87</span><button class="tk" aria-label="Open DEMO-586">DEMO-586</button><span class="ti">Example ticket 87</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">88</span><button class="tk" aria-label="Open DEMO-587">DEMO-587</button><span class="ti">Example ticket 88</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">89</span><button class="tk" aria-label="Open DEMO-588">DEMO-588</button><span class="ti">Example ticket 89</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">90</span><button class="tk" aria-label="Open DEMO-589">DEMO-589</button><span class="ti">Example ticket 90</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">91</span><button class="tk" aria-label="Open DEMO-590">DEMO-590</button><span class="ti">Example ticket 91</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">92</span><button class="tk" aria-label="Open DEMO-591">DEMO-591</button><span class="ti">Example ticket 92</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">93</span><button class="tk" aria-label="Open DEMO-592">DEMO-592</button><span class="ti">Example ticket 93</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">94</span><button class="tk" aria-label="Open DEMO-593">DEMO-593</button><span class="ti">Example ticket 94</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">95</span><button class="tk" aria-label="Open DEMO-594">DEMO-594</button><span class="ti">Example ticket 95</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">96</span><button class="tk" aria-label="Open DEMO-595">DEMO-595</button><span class="ti">Example ticket 96</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">97</span><button class="tk" aria-label="Open DEMO-596">DEMO-596</button><span class="ti">Example ticket 97</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">98</span><button class="tk" aria-label="Open DEMO-597">DEMO-597</button><span class="ti">Example ticket 98</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">99</span><button class="tk" aria-label="Open DEMO-598">DEMO-598</button><span class="ti">Example ticket 99</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">100</span><button class="tk" aria-label="Open DEMO-599">DEMO-599</button><span class="ti">Example ticket 100</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">101</span><button class="tk" aria-label="Open DEMO-600">DEMO-600</button><span class="ti">Example ticket 101</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">102</span><button class="tk" aria-label="Open DEMO-601">DEMO-601</button><span class="ti">Example ticket 102</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">103</span><button class="tk" aria-label="Open DEMO-602">DEMO-602</button><span class="ti">Example ticket 103</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">104</span><button class="tk" aria-label="Open DEMO-603">DEMO-603</button><span class="ti">Example ticket 104</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">105</span><button class="tk" aria-label="Open DEMO-604">DEMO-604</button><span class="ti">Example ticket 105</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">106</span><button class="tk" aria-label="Open DEMO-605">DEMO-605</button><span class="ti">Example ticket 106</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">107</span><button class="tk" aria-label="Open DEMO-606">DEMO-606</button><span class="ti">Example ticket 107</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">108</span><button class="tk" aria-label="Open DEMO-607">DEMO-607</button><span class="ti">Example ticket 108</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">109</span><button class="tk" aria-label="Open DEMO-608">DEMO-608</button><span class="ti">Example ticket 109</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">110</span><button class="tk" aria-label="Open DEMO-609">DEMO-609</button><span class="ti">Example ticket 110</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">111</span><button class="tk" aria-label="Open DEMO-610">DEMO-610</button><span class="ti">Example ticket 111</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">112</span><button class="tk" aria-label="Open DEMO-611">DEMO-611</button><span class="ti">Example ticket 112</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">113</span><button class="tk" aria-label="Open DEMO-612">DEMO-612</button><span class="ti">Example ticket 113</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">114</span><button class="tk" aria-label="Open DEMO-613">DEMO-613</button><span class="ti">Example ticket 114</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">115</span><button class="tk" aria-label="Open DEMO-614">DEMO-614</button><span class="ti">Example ticket 115</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">116</span><button class="tk" aria-label="Open DEMO-615">DEMO-615</button><span class="ti">Example ticket 116</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">117</span><button class="tk" aria-label="Open DEMO-616">DEMO-616</button><span class="ti">Example ticket 117</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">118</span><button class="tk" aria-label="Open DEMO-617">DEMO-617</button><span class="ti">Example ticket 118</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">119</span><button class="tk" aria-label="Open DEMO-618">DEMO-618</button><span class="ti">Example ticket 119</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">120</span><button class="tk" aria-label="Open DEMO-619">DEMO-619</button><span class="ti">Example ticket 120</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">121</span><button class="tk" aria-label="Open DEMO-620">DEMO-620</button><span class="ti">Example ticket 121</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">122</span><button class="tk" aria-label="Open DEMO-621">DEMO-621</button><span class="ti">Example ticket 122</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">123</span><button class="tk" aria-label="Open DEMO-622">DEMO-622</button><span class="ti">Example ticket 123</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">124</span><button class="tk" aria-label="Open DEMO-623">DEMO-623</button><span class="ti">Example ticket 124</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">125</span><button class="tk" aria-label="Open DEMO-624">DEMO-624</button><span class="ti">Example ticket 125</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">126</span><button class="tk" aria-label="Open DEMO-625">DEMO-625</button><span class="ti">Example ticket 126</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">127</span><button class="tk" aria-label="Open DEMO-626">DEMO-626</button><span class="ti">Example ticket 127</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">128</span><button class="tk" aria-label="Open DEMO-627">DEMO-627</button><span class="ti">Example ticket 128</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">129</span><button class="tk" aria-label="Open DEMO-628">DEMO-628</button><span class="ti">Example ticket 129</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">130</span><button class="tk" aria-label="Open DEMO-629">DEMO-629</button><span class="ti">Example ticket 130</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">131</span><button class="tk" aria-label="Open DEMO-630">DEMO-630</button><span class="ti">Example ticket 131</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">132</span><button class="tk" aria-label="Open DEMO-631">DEMO-631</button><span class="ti">Example ticket 132</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">133</span><button class="tk" aria-label="Open DEMO-632">DEMO-632</button><span class="ti">Example ticket 133</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">134</span><button class="tk" aria-label="Open DEMO-633">DEMO-633</button><span class="ti">Example ticket 134</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">135</span><button class="tk" aria-label="Open DEMO-634">DEMO-634</button><span class="ti">Example ticket 135</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">136</span><button class="tk" aria-label="Open DEMO-635">DEMO-635</button><span class="ti">Example ticket 136</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">137</span><button class="tk" aria-label="Open DEMO-636">DEMO-636</button><span class="ti">Example ticket 137</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">138</span><button class="tk" aria-label="Open DEMO-637">DEMO-637</button><span class="ti">Example ticket 138</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">139</span><button class="tk" aria-label="Open DEMO-638">DEMO-638</button><span class="ti">Example ticket 139</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">140</span><button class="tk" aria-label="Open DEMO-639">DEMO-639</button><span class="ti">Example ticket 140</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">141</span><button class="tk" aria-label="Open DEMO-640">DEMO-640</button><span class="ti">Example ticket 141</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">142</span><button class="tk" aria-label="Open DEMO-641">DEMO-641</button><span class="ti">Example ticket 142</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">143</span><button class="tk" aria-label="Open DEMO-642">DEMO-642</button><span class="ti">Example ticket 143</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">144</span><button class="tk" aria-label="Open DEMO-643">DEMO-643</button><span class="ti">Example ticket 144</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">145</span><button class="tk" aria-label="Open DEMO-644">DEMO-644</button><span class="ti">Example ticket 145</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">146</span><button class="tk" aria-label="Open DEMO-645">DEMO-645</button><span class="ti">Example ticket 146</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">147</span><button class="tk" aria-label="Open DEMO-646">DEMO-646</button><span class="ti">Example ticket 147</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">148</span><button class="tk" aria-label="Open DEMO-647">DEMO-647</button><span class="ti">Example ticket 148</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">149</span><button class="tk" aria-label="Open DEMO-648">DEMO-648</button><span class="ti">Example ticket 149</span><span class="wa">A free job slot</span></li><li hidden class="qr"><span class="no">150</span><button class="tk" aria-label="Open DEMO-649">DEMO-649</button><span class="ti">Example ticket 150</span><span class="wa">A free job slot</span></li></ul></section></div><div class="folds"><details id="pre"><summary><h2>Waiting for prerequisites</h2><span class="n">23</span></summary><p class="n">The section as it is today.</p></details><details id="hosts"><summary><h2>Hosts</h2><span class="n">3 · 1 needs a look</span></summary><p class="n">The section as it is today.</p></details><details id="why"><summary><h2>Why work waits</h2><span class="n">Codex 14 · slots 9 · check lock 4</span></summary><p class="n">The section as it is today.</p></details><details id="usage"><summary><h2>Usage</h2><span class="n">4 providers · 9 windows</span></summary><p class="n">The section as it is today.</p></details><details id="hist"><summary><h2>History</h2><span class="n">1,204 · 8 failed today</span></summary><p class="n">The section as it is today.</p></details><details id="prof"><summary><h2>Profiles</h2><span class="n">24</span></summary><p class="n">The section as it is today.</p></details></div></main></div><script>if(location.search.includes('dark'))document.documentElement.dataset.mode='dark';document.querySelectorAll('details').forEach(d=>{const k='m-'+d.id;try{d.open=localStorage[k]==='1'}catch{};d.ontoggle=()=>{try{localStorage[k]=d.open?1:0}catch{}}});const qa=document.getElementById('qall');if(qa){const li=[...document.querySelectorAll('.queue li')],n=li.filter(x=>!x.hidden).length,t=qa.textContent,set=o=>{li.forEach((x,i)=>x.hidden=!o&&i>=n);qa.setAttribute('aria-expanded',o);qa.textContent=o?'Show less':t;try{localStorage['m-q']=o?1:0}catch{}};qa.onclick=()=>set(qa.getAttribute('aria-expanded')!=='true');try{localStorage['m-q']==='1'&&set(true)}catch{}}document.querySelectorAll('.act').forEach(a=>a.onclick=()=>{document.querySelector(a.getAttribute('href')).open=true})</script></body></html>

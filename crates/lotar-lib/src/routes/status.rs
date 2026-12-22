@@ -12,6 +12,10 @@ pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/waiting-for-you -> the `waiting_for_you` SSE event's count and statuses, without the stream (DEV-1487)
     api_server.register_handler("GET", "/api/waiting-for-you", |_req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
-        ok_json(200, json!({ "data": crate::services::status_feed::waiting_for_you(&resolver.path) }))
+        let waiting = match hub::unscoped() {
+            Some(hub) => hub.waiting_for_you(),
+            None => crate::services::status_feed::waiting_for_you([resolver.path.as_path()], |_, id| hub::request_owns_task(id)),
+        };
+        ok_json(200, json!({ "data": waiting }))
     });
 }

@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T20:42:46.356996+00:00
-modified: 2026-12-23T02:37:28.391225+00:00
+modified: 2026-12-23T05:05:57.876010+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -75,33 +75,70 @@ comments:
     - **Rest of the diff is fine:** `refreshActive({ silent })` keeps the lists when a background read fails. The docs line in `docs/help/agent.md` matches. The smoke test now waits for "Nothing is running." No stray files.
     - **Not rerun:** `npm run test:changed`, the smoke file and the full suites.
   job: job-20261222T224020.755Z-841
+- date: 2026-12-23T05:05:09.315739+00:00
+  author: claude
+  text: |-
+    Fixed: the History tabs show no count until the first reply, nor after a failed read.
+
+    - **Finding (tabs say All 0 / Failed 0 / Completed 0):** `statusCounts` in `view/features/agents/AgentJobs.vue` now starts empty (`null`) and goes back to that when a read fails, so the tabs show only their names. A live event can't start a count either. `0` shows only after a reply with no jobs.
+    - **Same flaw, fixed too:** the note on a ticket's job list ("oldest first · 0 jobs") and the "N of M" line below the history leave the count out until it is known.
+    - **Test:** 1 new one in `view/__tests__/AgentJobs.spec.ts` (history read held open, live event, failed read, **Retry**, empty reply). It fails on the reviewed `db41acb0d`.
+    - **Browser:** with every `/api/jobs` read held open, then answered with 503, the tabs read "All Failed Completed" in light and dark at 1920, 1440 and 390 px, without sideways scrolling. **Retry** brings the counts back.
+    - **Docs:** one sentence in `docs/help/agent.md`.
+
+    All 24 screenshots are retaken with the history read held too (the old set held only the running and queue read), and replace the old ones:
+
+    - loading, before: [light 1920](attachment:agents-loading-before-light-1920.397443cddbe5265c7f6eb426d7d0a758.png) · [light 1440](attachment:agents-loading-before-light-1440.83e9a559fd77501a744cfe7f5511dc69.png) · [light 390](attachment:agents-loading-before-light-390.d32ef3e488123d3a2b135325a65b4de8.png) · [dark 1920](attachment:agents-loading-before-dark-1920.7b86dec6cd092d6899da3672c2057b82.png) · [dark 1440](attachment:agents-loading-before-dark-1440.9797c6384c7e2650f6787d5654d73b16.png) · [dark 390](attachment:agents-loading-before-dark-390.3b49b5a344d0aa6de4b619e347f98da5.png)
+    - loading, after: [light 1920](attachment:agents-loading-after-light-1920.2d9c197f9b7256d5752fa2633e8076af.png) · [light 1440](attachment:agents-loading-after-light-1440.08e85bc10488dceb084d8f578dbd7819.png) · [light 390](attachment:agents-loading-after-light-390.85d10b2c41a491932f6c67f43fe6aa0d.png) · [dark 1920](attachment:agents-loading-after-dark-1920.9f433aa7708ad2476b55ac1ba0fef2ff.png) · [dark 1440](attachment:agents-loading-after-dark-1440.ecb0a92ad4f7b9c29a2b72c39489528b.png) · [dark 390](attachment:agents-loading-after-dark-390.d9015e3d9012efa5191b376ea5d69b37.png)
+    - error, before: [light 1920](attachment:agents-error-before-light-1920.ff5c16bdad32f0af52292e9a38e93cd2.png) · [light 1440](attachment:agents-error-before-light-1440.ee07a4d80116ca8c4dd8a64f1208fcfc.png) · [light 390](attachment:agents-error-before-light-390.88ce31fa44f92507b3f5902f00da0fe2.png) · [dark 1920](attachment:agents-error-before-dark-1920.d8ef9cb1a776cb58d05d7e5109f9481e.png) · [dark 1440](attachment:agents-error-before-dark-1440.3d2bde32f7d64d5bdafeb10b7ee0ad30.png) · [dark 390](attachment:agents-error-before-dark-390.fc4cb84d633f95f2ecdda28f05bbdeba.png)
+    - error, after: [light 1920](attachment:agents-error-after-light-1920.4b7dd8e343fb068c20a45cb6846a0e19.png) · [light 1440](attachment:agents-error-after-light-1440.cda03dafc9c7db1dd7b2c56f4d1212a8.png) · [light 390](attachment:agents-error-after-light-390.5cfe962be90cbf228b3b9adf89a8253a.png) · [dark 1920](attachment:agents-error-after-dark-1920.23954e5adcd3799d14b8cbc16d5c6d11.png) · [dark 1440](attachment:agents-error-after-dark-1440.f8cf66af08c2c9373625e221a867a28b.png) · [dark 390](attachment:agents-error-after-dark-390.a25a81a9db297243ee263de25e90ff3a.png)
+  report:
+    commits:
+    - hash: 41a4df45a
+      what: loading and error states for Running now, Queue and the History counts
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its 7 parts run separately
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T023730.990Z-1033
+- date: 2026-12-23T05:05:56.220951+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261223T050531.295Z-1082
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c1d8934c5f07ce15616e7ea93b3f7f0d8110e37e68e924c4812d5316c0c48df
-- attachment: agents-error-after-dark-1440.15a9f57770448006e3ff6fd9d52ad9ba.png
-- attachment: agents-error-after-dark-1920.0c83d0cc7ec755ca627e07567923e1e1.png
-- attachment: agents-error-after-dark-390.6734bb570210144b3195ef2400de5e27.png
-- attachment: agents-error-after-light-1440.596894faaa931fd4a3beae4954367c1e.png
-- attachment: agents-error-after-light-1920.25a1391b2a2f49495aa936feb77b20af.png
-- attachment: agents-error-after-light-390.447cd7070b33281743c77ab85f687e04.png
-- attachment: agents-error-before-dark-1440.0f753fb40cdde95a90e0daf52d48ed72.png
-- attachment: agents-error-before-dark-1920.ba6a3500ac0f5fc06ab6f8a765f2fc4b.png
-- attachment: agents-error-before-dark-390.e9e9a83b3aeedf390e31175370f74053.png
-- attachment: agents-error-before-light-1440.9f69aa55dca859ac6a92829adf7048c9.png
-- attachment: agents-error-before-light-1920.77686508857da6bc4afa0a21d57fbfea.png
-- attachment: agents-error-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png
-- attachment: agents-loading-after-dark-1440.c6f8752af2b2e6bcec40afbc8e5e3833.png
-- attachment: agents-loading-after-dark-1920.ce5dc8e2aa9f745f30976481717970b8.png
-- attachment: agents-loading-after-dark-390.de3e1b716bdc2ebbcc6d601157fa083d.png
-- attachment: agents-loading-after-light-1440.749c7e608d22315f92282caa392e5894.png
-- attachment: agents-loading-after-light-1920.57573eb5e98f366909b0470665eeab83.png
-- attachment: agents-loading-after-light-390.a09e0a49ef2f9f2381766c768748e202.png
-- attachment: agents-loading-before-dark-1440.0f753fb40cdde95a90e0daf52d48ed72.png
-- attachment: agents-loading-before-dark-1920.ba6a3500ac0f5fc06ab6f8a765f2fc4b.png
-- attachment: agents-loading-before-dark-390.e9e9a83b3aeedf390e31175370f74053.png
-- attachment: agents-loading-before-light-1440.9f69aa55dca859ac6a92829adf7048c9.png
-- attachment: agents-loading-before-light-1920.77686508857da6bc4afa0a21d57fbfea.png
-- attachment: agents-loading-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png
+- attachment: agents-error-after-dark-1440.f8cf66af08c2c9373625e221a867a28b.png
+- attachment: agents-error-after-dark-1920.23954e5adcd3799d14b8cbc16d5c6d11.png
+- attachment: agents-error-after-dark-390.a25a81a9db297243ee263de25e90ff3a.png
+- attachment: agents-error-after-light-1440.cda03dafc9c7db1dd7b2c56f4d1212a8.png
+- attachment: agents-error-after-light-1920.4b7dd8e343fb068c20a45cb6846a0e19.png
+- attachment: agents-error-after-light-390.5cfe962be90cbf228b3b9adf89a8253a.png
+- attachment: agents-error-before-dark-1440.3d2bde32f7d64d5bdafeb10b7ee0ad30.png
+- attachment: agents-error-before-dark-1920.d8ef9cb1a776cb58d05d7e5109f9481e.png
+- attachment: agents-error-before-dark-390.fc4cb84d633f95f2ecdda28f05bbdeba.png
+- attachment: agents-error-before-light-1440.ee07a4d80116ca8c4dd8a64f1208fcfc.png
+- attachment: agents-error-before-light-1920.ff5c16bdad32f0af52292e9a38e93cd2.png
+- attachment: agents-error-before-light-390.88ce31fa44f92507b3f5902f00da0fe2.png
+- attachment: agents-loading-after-dark-1440.ecb0a92ad4f7b9c29a2b72c39489528b.png
+- attachment: agents-loading-after-dark-1920.9f433aa7708ad2476b55ac1ba0fef2ff.png
+- attachment: agents-loading-after-dark-390.d9015e3d9012efa5191b376ea5d69b37.png
+- attachment: agents-loading-after-light-1440.08e85bc10488dceb084d8f578dbd7819.png
+- attachment: agents-loading-after-light-1920.2d9c197f9b7256d5752fa2633e8076af.png
+- attachment: agents-loading-after-light-390.85d10b2c41a491932f6c67f43fe6aa0d.png
+- attachment: agents-loading-before-dark-1440.9797c6384c7e2650f6787d5654d73b16.png
+- attachment: agents-loading-before-dark-1920.7b86dec6cd092d6899da3672c2057b82.png
+- attachment: agents-loading-before-dark-390.3b49b5a344d0aa6de4b619e347f98da5.png
+- attachment: agents-loading-before-light-1440.83e9a559fd77501a744cfe7f5511dc69.png
+- attachment: agents-loading-before-light-1920.397443cddbe5265c7f6eb426d7d0a758.png
+- attachment: agents-loading-before-light-390.d32ef3e488123d3a2b135325a65b4de8.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e8d8cb0f50ec6b7222eab6b258943e1481b69f55cebf8abbe1de1fd577fa285
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02a2e635d220211dc02235e5f7ee72d00a63e4cf509402e5d71b19fcfe2907f2
 description: |-
   ## Problem
   On first load of the Agents page (Core hub, under load) the Queue section shows "0 waiting / Nothing waits" while `/api/jobs` is still loading (it took about 6 s); 80 jobs were queued. "Last 24 hours", "Hosts" and "History" correctly say "Loading…" for the same 8 s. A confident empty state before the data arrives is misleading.
@@ -301,4 +338,304 @@ history:
   - field: tags
     old: web-ui, ui, review-blocked
     new: web-ui, ui, review-returned
+- at: 2026-12-23T05:00:37.462326+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T05:00:40.742220+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02a2e635d220211dc02235e5f7ee72d00a63e4cf509402e5d71b19fcfe2907f2
+- at: 2026-12-23T05:03:09.318474+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-after-dark-1440.f8cf66af08c2c9373625e221a867a28b.png
+- at: 2026-12-23T05:03:09.419467+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-error-after-dark-1440.15a9f57770448006e3ff6fd9d52ad9ba.png
+- at: 2026-12-23T05:03:09.570120+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-after-dark-1920.23954e5adcd3799d14b8cbc16d5c6d11.png
+- at: 2026-12-23T05:03:09.657469+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-error-after-dark-1920.0c83d0cc7ec755ca627e07567923e1e1.png
+- at: 2026-12-23T05:03:09.789813+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-after-dark-390.a25a81a9db297243ee263de25e90ff3a.png
+- at: 2026-12-23T05:03:09.863973+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-error-after-dark-390.6734bb570210144b3195ef2400de5e27.png
+- at: 2026-12-23T05:03:09.999132+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-after-light-1440.cda03dafc9c7db1dd7b2c56f4d1212a8.png
+- at: 2026-12-23T05:03:10.080348+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-error-after-light-1440.596894faaa931fd4a3beae4954367c1e.png
+- at: 2026-12-23T05:03:10.222616+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-after-light-1920.4b7dd8e343fb068c20a45cb6846a0e19.png
+- at: 2026-12-23T05:03:10.306107+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-error-after-light-1920.25a1391b2a2f49495aa936feb77b20af.png
+- at: 2026-12-23T05:03:10.497627+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-after-light-390.5cfe962be90cbf228b3b9adf89a8253a.png
+- at: 2026-12-23T05:03:10.616012+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-error-after-light-390.447cd7070b33281743c77ab85f687e04.png
+- at: 2026-12-23T05:03:10.793876+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-before-dark-1440.3d2bde32f7d64d5bdafeb10b7ee0ad30.png
+- at: 2026-12-23T05:03:10.888888+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-error-before-dark-1440.0f753fb40cdde95a90e0daf52d48ed72.png
+- at: 2026-12-23T05:03:11.035960+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-before-dark-1920.d8ef9cb1a776cb58d05d7e5109f9481e.png
+- at: 2026-12-23T05:03:11.130934+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-error-before-dark-1920.ba6a3500ac0f5fc06ab6f8a765f2fc4b.png
+- at: 2026-12-23T05:03:11.297392+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-before-dark-390.fc4cb84d633f95f2ecdda28f05bbdeba.png
+- at: 2026-12-23T05:03:11.382810+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-error-before-dark-390.e9e9a83b3aeedf390e31175370f74053.png
+- at: 2026-12-23T05:03:11.525569+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-before-light-1440.ee07a4d80116ca8c4dd8a64f1208fcfc.png
+- at: 2026-12-23T05:03:11.601254+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-error-before-light-1440.9f69aa55dca859ac6a92829adf7048c9.png
+- at: 2026-12-23T05:03:11.737876+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-before-light-1920.ff5c16bdad32f0af52292e9a38e93cd2.png
+- at: 2026-12-23T05:03:11.816563+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-error-before-light-1920.77686508857da6bc4afa0a21d57fbfea.png
+- at: 2026-12-23T05:03:11.957407+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-error-before-light-390.88ce31fa44f92507b3f5902f00da0fe2.png
+- at: 2026-12-23T05:03:12.033994+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-error-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png
+- at: 2026-12-23T05:03:12.171836+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-after-dark-1440.ecb0a92ad4f7b9c29a2b72c39489528b.png
+- at: 2026-12-23T05:03:12.247941+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-loading-after-dark-1440.c6f8752af2b2e6bcec40afbc8e5e3833.png
+- at: 2026-12-23T05:03:12.390088+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-after-dark-1920.9f433aa7708ad2476b55ac1ba0fef2ff.png
+- at: 2026-12-23T05:03:12.465349+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-loading-after-dark-1920.ce5dc8e2aa9f745f30976481717970b8.png
+- at: 2026-12-23T05:03:12.601259+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-after-dark-390.d9015e3d9012efa5191b376ea5d69b37.png
+- at: 2026-12-23T05:03:12.678313+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-loading-after-dark-390.de3e1b716bdc2ebbcc6d601157fa083d.png
+- at: 2026-12-23T05:03:12.821834+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-after-light-1440.08e85bc10488dceb084d8f578dbd7819.png
+- at: 2026-12-23T05:03:12.909378+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-loading-after-light-1440.749c7e608d22315f92282caa392e5894.png
+- at: 2026-12-23T05:03:13.065498+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-after-light-1920.2d9c197f9b7256d5752fa2633e8076af.png
+- at: 2026-12-23T05:03:13.157168+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-loading-after-light-1920.57573eb5e98f366909b0470665eeab83.png
+- at: 2026-12-23T05:03:13.312867+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-after-light-390.85d10b2c41a491932f6c67f43fe6aa0d.png
+- at: 2026-12-23T05:03:13.400216+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-loading-after-light-390.a09e0a49ef2f9f2381766c768748e202.png
+- at: 2026-12-23T05:03:13.554794+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-before-dark-1440.9797c6384c7e2650f6787d5654d73b16.png
+- at: 2026-12-23T05:03:13.651761+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-loading-before-dark-1440.0f753fb40cdde95a90e0daf52d48ed72.png
+- at: 2026-12-23T05:03:13.796937+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-before-dark-1920.7b86dec6cd092d6899da3672c2057b82.png
+- at: 2026-12-23T05:03:13.889066+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-loading-before-dark-1920.ba6a3500ac0f5fc06ab6f8a765f2fc4b.png
+- at: 2026-12-23T05:03:14.036666+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-before-dark-390.3b49b5a344d0aa6de4b619e347f98da5.png
+- at: 2026-12-23T05:03:14.135032+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-loading-before-dark-390.e9e9a83b3aeedf390e31175370f74053.png
+- at: 2026-12-23T05:03:14.304508+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-before-light-1440.83e9a559fd77501a744cfe7f5511dc69.png
+- at: 2026-12-23T05:03:14.398381+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-loading-before-light-1440.9f69aa55dca859ac6a92829adf7048c9.png
+- at: 2026-12-23T05:03:14.553043+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-before-light-1920.397443cddbe5265c7f6eb426d7d0a758.png
+- at: 2026-12-23T05:03:14.642071+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-loading-before-light-1920.77686508857da6bc4afa0a21d57fbfea.png
+- at: 2026-12-23T05:03:14.789273+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-loading-before-light-390.d32ef3e488123d3a2b135325a65b4de8.png
+- at: 2026-12-23T05:03:14.880213+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-loading-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png
+- at: 2026-12-23T05:05:20.692554+00:00
+  actor: claude
+  changes:
+  - field: comment#5
+    old: |-
+      Fixed: the History tabs show no count until the first reply, nor after a failed read.
+
+      - **Finding (tabs say All 0 / Failed 0 / Completed 0):** `statusCounts` in `view/features/agents/AgentJobs.vue` now starts empty (`null`) and goes back to that when a read fails, so the tabs show only their names. A live event can't start a count either. `0` shows only after a reply with no jobs.
+      - **Same flaw, fixed too:** the note on a ticket's job list ("oldest first · 0 jobs") and the "N of M" line below the history leave the count out until it is known.
+      - **Test:** 1 new one in `view/__tests__/AgentJobs.spec.ts` (history read held open, live event, failed read, **Retry**, empty reply). It fails on the reviewed `db41acb0d`.
+      - **Browser:** with every `/api/jobs` read held open, then answered with 503, the tabs read "All Failed Completed" in light and dark at 1920, 1440 and 390 px, without sideways scrolling. **Retry** brings the counts back.
+      - **Docs:** one sentence in `docs/help/agent.md`.
+
+      All 24 screenshots are retaken with the history read held too (the old set held only the running and queue read), and replace the old ones:
+
+      - loading, before: [light 1920](attachment:agents-loading-before-light-1920.397443cddbe5265c7f6eb426d7d0a758.png) · [light 1440](attachment:agents-loading-before-light-1440.83e9a559fd77501a744cfe7f5511dc69.png) · [light 390](attachment:agents-loading-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png) · [dark 1920](attachment:agents-loading-before-dark-1920.7b86dec6cd092d6899da3672c2057b82.png) · [dark 1440](attachment:agents-loading-before-dark-1440.0f753fb40cdde95a90e0daf52d48ed72.png) · [dark 390](attachment:agents-loading-before-dark-390.3b49b5a344d0aa6de4b619e347f98da5.png)
+      - loading, after: [light 1920](attachment:agents-loading-after-light-1920.2d9c197f9b7256d5752fa2633e8076af.png) · [light 1440](attachment:agents-loading-after-light-1440.08e85bc10488dceb084d8f578dbd7819.png) · [light 390](attachment:agents-loading-after-light-390.85d10b2c41a491932f6c67f43fe6aa0d.png) · [dark 1920](attachment:agents-loading-after-dark-1920.9f433aa7708ad2476b55ac1ba0fef2ff.png) · [dark 1440](attachment:agents-loading-after-dark-1440.c6f8752af2b2e6bcec40afbc8e5e3833.png) · [dark 390](attachment:agents-loading-after-dark-390.d9015e3d9012efa5191b376ea5d69b37.png)
+      - error, before: [light 1920](attachment:agents-error-before-light-1920.77686508857da6bc4afa0a21d57fbfea.png) · [light 1440](attachment:agents-error-before-light-1440.9f69aa55dca859ac6a92829adf7048c9.png) · [light 390](attachment:agents-error-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png) · [dark 1920](attachment:agents-error-before-dark-1920.ba6a3500ac0f5fc06ab6f8a765f2fc4b.png) · [dark 1440](attachment:agents-error-before-dark-1440.0f753fb40cdde95a90e0daf52d48ed72.png) · [dark 390](attachment:agents-error-before-dark-390.e9e9a83b3aeedf390e31175370f74053.png)
+      - error, after: [light 1920](attachment:agents-error-after-light-1920.25a1391b2a2f49495aa936feb77b20af.png) · [light 1440](attachment:agents-error-after-light-1440.596894faaa931fd4a3beae4954367c1e.png) · [light 390](attachment:agents-error-after-light-390.447cd7070b33281743c77ab85f687e04.png) · [dark 1920](attachment:agents-error-after-dark-1920.0c83d0cc7ec755ca627e07567923e1e1.png) · [dark 1440](attachment:agents-error-after-dark-1440.15a9f57770448006e3ff6fd9d52ad9ba.png) · [dark 390](attachment:agents-error-after-dark-390.6734bb570210144b3195ef2400de5e27.png)
+    new: |-
+      Fixed: the History tabs show no count until the first reply, nor after a failed read.
+
+      - **Finding (tabs say All 0 / Failed 0 / Completed 0):** `statusCounts` in `view/features/agents/AgentJobs.vue` now starts empty (`null`) and goes back to that when a read fails, so the tabs show only their names. A live event can't start a count either. `0` shows only after a reply with no jobs.
+      - **Same flaw, fixed too:** the note on a ticket's job list ("oldest first · 0 jobs") and the "N of M" line below the history leave the count out until it is known.
+      - **Test:** 1 new one in `view/__tests__/AgentJobs.spec.ts` (history read held open, live event, failed read, **Retry**, empty reply). It fails on the reviewed `db41acb0d`.
+      - **Browser:** with every `/api/jobs` read held open, then answered with 503, the tabs read "All Failed Completed" in light and dark at 1920, 1440 and 390 px, without sideways scrolling. **Retry** brings the counts back.
+      - **Docs:** one sentence in `docs/help/agent.md`.
+
+      All 24 screenshots are retaken with the history read held too (the old set held only the running and queue read), and replace the old ones:
+
+      - loading, before: [light 1920](attachment:agents-loading-before-light-1920.397443cddbe5265c7f6eb426d7d0a758.png) · [light 1440](attachment:agents-loading-before-light-1440.83e9a559fd77501a744cfe7f5511dc69.png) · [light 390](attachment:agents-loading-before-light-390.d32ef3e488123d3a2b135325a65b4de8.png) · [dark 1920](attachment:agents-loading-before-dark-1920.7b86dec6cd092d6899da3672c2057b82.png) · [dark 1440](attachment:agents-loading-before-dark-1440.9797c6384c7e2650f6787d5654d73b16.png) · [dark 390](attachment:agents-loading-before-dark-390.3b49b5a344d0aa6de4b619e347f98da5.png)
+      - loading, after: [light 1920](attachment:agents-loading-after-light-1920.2d9c197f9b7256d5752fa2633e8076af.png) · [light 1440](attachment:agents-loading-after-light-1440.08e85bc10488dceb084d8f578dbd7819.png) · [light 390](attachment:agents-loading-after-light-390.85d10b2c41a491932f6c67f43fe6aa0d.png) · [dark 1920](attachment:agents-loading-after-dark-1920.9f433aa7708ad2476b55ac1ba0fef2ff.png) · [dark 1440](attachment:agents-loading-after-dark-1440.ecb0a92ad4f7b9c29a2b72c39489528b.png) · [dark 390](attachment:agents-loading-after-dark-390.d9015e3d9012efa5191b376ea5d69b37.png)
+      - error, before: [light 1920](attachment:agents-error-before-light-1920.ff5c16bdad32f0af52292e9a38e93cd2.png) · [light 1440](attachment:agents-error-before-light-1440.ee07a4d80116ca8c4dd8a64f1208fcfc.png) · [light 390](attachment:agents-error-before-light-390.88ce31fa44f92507b3f5902f00da0fe2.png) · [dark 1920](attachment:agents-error-before-dark-1920.d8ef9cb1a776cb58d05d7e5109f9481e.png) · [dark 1440](attachment:agents-error-before-dark-1440.3d2bde32f7d64d5bdafeb10b7ee0ad30.png) · [dark 390](attachment:agents-error-before-dark-390.fc4cb84d633f95f2ecdda28f05bbdeba.png)
+      - error, after: [light 1920](attachment:agents-error-after-light-1920.4b7dd8e343fb068c20a45cb6846a0e19.png) · [light 1440](attachment:agents-error-after-light-1440.cda03dafc9c7db1dd7b2c56f4d1212a8.png) · [light 390](attachment:agents-error-after-light-390.5cfe962be90cbf228b3b9adf89a8253a.png) · [dark 1920](attachment:agents-error-after-dark-1920.23954e5adcd3799d14b8cbc16d5c6d11.png) · [dark 1440](attachment:agents-error-after-dark-1440.f8cf66af08c2c9373625e221a867a28b.png) · [dark 390](attachment:agents-error-after-dark-390.a25a81a9db297243ee263de25e90ff3a.png)
+- at: 2026-12-23T05:05:30.843407+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-23T05:05:57.876010+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

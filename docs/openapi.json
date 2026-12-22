@@ -12384,7 +12384,7 @@
       },
       "WaitingForYouEvent": {
         "type": "object",
-        "description": "The waiting_for_you SSE event (DEV-1480): the tickets in the server's folder in a status their project's issue.waiting_states lists, assigned to the server's user. Sent when a stream without a project filter opens and whenever a task or config change alters it.",
+        "description": "The waiting_for_you SSE event (DEV-1480): the tickets in every folder the server serves, in a status their project's issue.waiting_states lists, assigned to the server's user. Sent when a stream without a project filter opens and whenever a task or config change alters it.",
         "properties": {
           "assignee": {
             "type": "string",

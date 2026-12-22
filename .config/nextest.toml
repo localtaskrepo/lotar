@@ -92,6 +92,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=cli_serve_features_test::hub_drops_buffered_events_when_a_collision_appears)
 + test(=cli_serve_features_test::serve_announces_queue_changes_of_other_processes_and_hold_expiry)
 + test(=cli_serve_features_test::hub_announces_a_queue_change_in_a_secondary_folder)
++ test(=cli_serve_features_test::hub_counts_the_tickets_waiting_for_you_in_every_served_folder)
 + test(=dev503_harness_jobs_test::a_ticket_hands_its_context_from_harness_to_harness_through_its_states)
 + test(=dev626_resumed_t3_threads_test::a_cancelled_job_stops_its_thread_and_no_takeover_follows)
 + test(=dev626_resumed_t3_threads_test::a_cancelled_newest_job_keeps_an_earlier_thread_from_a_takeover)

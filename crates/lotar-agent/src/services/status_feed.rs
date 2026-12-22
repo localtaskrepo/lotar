@@ -11,8 +11,10 @@ use crate::services::agent_queue_service::{AgentQueueService, QueuedEntry};
 use crate::services::{agent_hosts, agent_job_service, disk_gate, load_supervisor, memory_gate};
 use crate::storage::TaskFilter;
 use crate::storage::layout::ArchiveFilter;
+use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
 use crate::storage::task::Task;
+use crate::utils::fuzzy_match::member_key;
 use jiff::{SignedDuration, Timestamp};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -60,7 +62,11 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
             ..job
         })
         .collect();
-    let Activity { waiting, questions: questions_24h, waiting_count, .. } = ticket_activity(tasks_dir, now);
+    let Activity { waiting, questions: questions_24h, waiting_for, .. } = ticket_activity(tasks_dir, now);
+    let mut waiting_count = BTreeMap::new();
+    for assignee in waiting_for.into_values() {
+        *waiting_count.entry(assignee).or_insert(0) += 1;
+    }
     let waiting: Vec<StatusWaitingTicket> =
         waiting.into_iter().map(|ticket| StatusWaitingTicket { ticket_url: ticket_url(&ticket.ticket_id), ..ticket }).collect();
 
@@ -182,10 +188,12 @@ fn load(storage: &Storage, id: &str) -> Option<Task> {
     storage.get(id, &project).filter(|task| task.deleted_at.is_none())
 }
 
-/// Waiting tickets and recent question dates, kept between calls.
+/// A folder's waiting tickets and recent question dates, kept between calls.
 struct TicketActivity {
     tasks_dir: PathBuf,
     read_at: Instant,
+    /// Events since this folder's reading was last brought up to date.
+    changes: Changes,
     waiting: BTreeMap<String, StatusWaitingTicket>,
     questions: BTreeMap<String, Vec<Timestamp>>,
     /// The tickets in a status their project's `issue.waiting_states` lists,
@@ -231,7 +239,12 @@ impl TicketActivity {
     fn states_of(&mut self, project: &str) -> &ProjectStates {
         let tasks_dir = &self.tasks_dir;
         self.states.entry(project.to_string()).or_insert_with(|| {
-            let Ok(config) = crate::config::resolution::config_for_project(tasks_dir, Some(project).filter(|project| !project.is_empty())) else {
+            // A monorepo's sibling folder holds its project's configuration.
+            let sibling = (!project.is_empty() && !tasks_dir.join(project).is_dir())
+                .then(|| StorageLocator::candidate_task_roots(tasks_dir).into_iter().find(|root| root.join(project).is_dir()))
+                .flatten();
+            let root = sibling.as_deref().unwrap_or(tasks_dir);
+            let Ok(config) = crate::config::resolution::config_for_project(root, Some(project).filter(|project| !project.is_empty())) else {
                 return ProjectStates::default();
             };
             let names = |list: Option<crate::config::types::ConfigurableField<crate::types::TaskStatus>>| {
@@ -270,13 +283,14 @@ impl TicketActivity {
 }
 
 /// What the task events changed since the last call.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Changes {
     ids: HashSet<String>,
     read_all: bool,
 }
 
-static TICKETS: LazyLock<Mutex<Option<TicketActivity>>> = LazyLock::new(|| Mutex::new(None));
+/// Each folder's reading: a hub counts the folders it serves (DEV-1574).
+static TICKETS: LazyLock<Mutex<BTreeMap<PathBuf, TicketActivity>>> = LazyLock::new(|| Mutex::new(BTreeMap::new()));
 static CHANGES: LazyLock<Mutex<Changes>> = LazyLock::new(|| Mutex::new(Changes::default()));
 static LISTEN: Once = Once::new();
 
@@ -317,8 +331,8 @@ struct Activity {
     waiting: Vec<StatusWaitingTicket>,
     /// Questions in the rolling window, by ticket.
     questions: BTreeMap<String, usize>,
-    /// Tickets in a configured waiting status by assignee, unassigned under `""`.
-    waiting_count: BTreeMap<String, usize>,
+    /// The tickets in a configured waiting status with their assignee, `""` for none.
+    waiting_for: BTreeMap<String, String>,
     /// The configured waiting statuses of every project.
     waiting_states: Vec<String>,
 }
@@ -326,26 +340,30 @@ struct Activity {
 fn ticket_activity(tasks_dir: &Path, now: Timestamp) -> Activity {
     listen_for_changes();
     let since = now - SignedDuration::from_hours(24);
-    let Ok(mut guard) = TICKETS.lock() else {
+    let Ok(mut folders) = TICKETS.lock() else {
         return Activity::default();
     };
+    // The events are the whole server's: every kept folder gets them.
     let changes = CHANGES.lock().map(|mut changes| std::mem::take(&mut *changes)).unwrap_or_default();
-    let storage = Storage::open_read_only(tasks_dir);
-    let stale = guard.as_ref().is_none_or(|list| list.tasks_dir != tasks_dir || list.read_at.elapsed() >= FULL_READ_EVERY);
-    let list = match guard.as_mut() {
-        Some(list) if !stale && !changes.read_all => {
-            for id in changes.ids {
-                list.waiting.remove(&id);
-                list.questions.remove(&id);
-                list.waiting_for.remove(&id);
-                if let Some(task) = load(&storage, &id) {
-                    list.update(id, &task, since);
-                }
-            }
-            list
+    if changes.read_all || !changes.ids.is_empty() {
+        for folder in folders.values_mut() {
+            folder.changes.read_all |= changes.read_all;
+            folder.changes.ids.extend(changes.ids.iter().cloned());
         }
-        _ => guard.insert(read_all(tasks_dir, &storage, since)),
-    };
+    }
+    let storage = Storage::open_read_only(tasks_dir);
+    let list = folders.entry(tasks_dir.to_path_buf()).or_insert_with(|| read_all(tasks_dir, &storage, since));
+    if list.changes.read_all || list.read_at.elapsed() >= FULL_READ_EVERY {
+        *list = read_all(tasks_dir, &storage, since);
+    }
+    for id in std::mem::take(&mut list.changes.ids) {
+        list.waiting.remove(&id);
+        list.questions.remove(&id);
+        list.waiting_for.remove(&id);
+        if let Some(task) = load(&storage, &id) {
+            list.update(id, &task, since);
+        }
+    }
     list.questions.retain(|_, dates| {
         dates.retain(|date| *date > since);
         !dates.is_empty()
@@ -360,17 +378,14 @@ fn ticket_activity(tasks_dir: &Path, now: Timestamp) -> Activity {
         .collect();
     let mut tickets: Vec<StatusWaitingTicket> = list.waiting.values().cloned().collect();
     tickets.sort_by(|a, b| a.since.cmp(&b.since).then_with(|| a.ticket_id.cmp(&b.ticket_id)));
-    let mut waiting_count = BTreeMap::new();
-    for assignee in list.waiting_for.values() {
-        *waiting_count.entry(assignee.clone()).or_insert(0) += 1;
-    }
-    Activity { waiting: tickets, questions, waiting_count, waiting_states: list.all_waiting_states() }
+    Activity { waiting: tickets, questions, waiting_for: list.waiting_for.clone(), waiting_states: list.all_waiting_states() }
 }
 
 fn read_all(tasks_dir: &Path, storage: &Storage, since: Timestamp) -> TicketActivity {
     let mut activity = TicketActivity {
         tasks_dir: tasks_dir.to_path_buf(),
         read_at: Instant::now(),
+        changes: Changes::default(),
         waiting: BTreeMap::new(),
         questions: BTreeMap::new(),
         waiting_for: BTreeMap::new(),
@@ -384,12 +399,29 @@ fn read_all(tasks_dir: &Path, storage: &Storage, since: Timestamp) -> TicketActi
 }
 
 /// The tickets in a configured waiting status assigned to the server's user,
-/// from the feed's kept reading (DEV-1480): the `waiting_for_you` SSE event.
-pub fn waiting_for_you(tasks_dir: &Path) -> WaitingForYouEvent {
-    let assignee = crate::utils::identity::resolve_current_user(Some(tasks_dir));
-    let activity = ticket_activity(tasks_dir, Timestamp::now());
-    let count = assignee.as_deref().and_then(|me| activity.waiting_count.get(me).copied()).unwrap_or(0);
-    WaitingForYouEvent { assignee, count, statuses: activity.waiting_states }
+/// from the feed's kept readings (DEV-1480): the `waiting_for_you` SSE event.
+/// `folders` are the tasks folders the server serves, its own first, and
+/// `owns` says whether a folder's reading counts a ticket. The tickets are
+/// those `assignee=@me&has=waiting` lists: `@me` and the waiting statuses
+/// are each folder's own (DEV-1574).
+pub fn waiting_for_you<'a>(folders: impl IntoIterator<Item = &'a Path>, owns: impl Fn(&Path, &str) -> bool) -> WaitingForYouEvent {
+    let mut event = WaitingForYouEvent { assignee: None, count: 0, statuses: Vec::new() };
+    for (index, folder) in folders.into_iter().enumerate() {
+        let me = crate::utils::identity::resolve_current_user(Some(folder));
+        let activity = ticket_activity(folder, Timestamp::now());
+        if let Some(key) = me.as_deref().map(member_key) {
+            event.count += activity.waiting_for.iter().filter(|(id, assignee)| member_key(assignee) == key && owns(folder, id)).count();
+        }
+        for state in activity.waiting_states {
+            if !event.statuses.iter().any(|seen| seen.eq_ignore_ascii_case(&state)) {
+                event.statuses.push(state);
+            }
+        }
+        if index == 0 {
+            event.assignee = me;
+        }
+    }
+    event
 }
 
 /// The ticket as the feed lists it, in `status`, a configured waiting or

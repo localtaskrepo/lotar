@@ -1713,6 +1713,58 @@ fn serve_streams_the_count_of_tickets_waiting_for_you() {
     assert!(serve.stop().success());
 }
 
+/// DEV-1574: on a hub the count spans every served folder, as the board the
+/// badge opens does, each folder with its own waiting statuses, and a change
+/// in another folder updates it.
+#[test]
+fn hub_counts_the_tickets_waiting_for_you_in_every_served_folder() {
+    let (_temp, primary, second) = hub_workspace();
+    let config = "default.reporter: mallox\nauto.identity: false\n";
+    std::fs::write(
+        primary.join(".tasks/config.yml"),
+        format!("{HUB_CONFIG}{config}issue:\n  states: [Todo, NeedsAnswer, Done]\n  waiting_states: [NeedsAnswer]\n"),
+    )
+    .unwrap();
+    std::fs::write(second.join(".tasks/config.yml"), config).unwrap();
+    std::fs::write(
+        second.join(".tasks/SECOND/config.yml"),
+        "issue:\n  states: [Todo, NeedsAnswer, AskOwner, Shipped]\n  done_states: [Shipped]\n  waiting_states: [AskOwner]\n",
+    )
+    .unwrap();
+    write_assigned_task(&primary.join(".tasks/FIRST/1.yml"), "Mine", "NeedsAnswer", "mallox");
+    write_assigned_task(&second.join(".tasks/SECOND/1.yml"), "Mine over there", "AskOwner", "'@Mallox'");
+    write_assigned_task(&second.join(".tasks/SECOND/2.yml"), "Not waiting there", "NeedsAnswer", "mallox");
+    write_assigned_task(&second.join(".tasks/SECOND/3.yml"), "Theirs", "AskOwner", "jun");
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&primary, HUB_ARGS, |cmd| {
+        cmd.env("LOTAR_SSE_READY", "1").env("LOTAR_TEST_FAST_IO", "1");
+    }) else {
+        panic!("hub did not start");
+    };
+    let event = |count: usize| serde_json::json!({ "assignee": "mallox", "count": count, "statuses": ["NeedsAnswer", "AskOwner"] });
+    let agree = |count: usize| {
+        assert_eq!(hub_json(&serve, "GET", "/api/waiting-for-you", None, 200)["data"], event(count));
+        let board = hub_json(&serve, "GET", "/api/tasks/list?assignee=@me&has=waiting", None, 200);
+        assert_eq!(board["data"]["total"], count, "{board}");
+    };
+    agree(2);
+
+    let mut socket = serve.connect();
+    socket.set_read_timeout(Some(RESPONSE_TIMEOUT)).unwrap();
+    write!(socket, "GET /api/events?ready=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+    let mut reader = BufReader::new(socket);
+    await_event(&mut reader, "ready");
+    assert_eq!(await_event(&mut reader, "waiting_for_you"), event(2));
+    // Another process changes the other folder.
+    write_assigned_task(&second.join(".tasks/SECOND/2.yml"), "Now waiting there", "AskOwner", "mallox");
+    assert_eq!(await_event(&mut reader, "waiting_for_you"), event(3));
+    agree(3);
+    // The status feed stays this instance's own.
+    let status = hub_json(&serve, "GET", "/api/status", None, 200);
+    assert_eq!(status["data"]["waiting_count"], serde_json::json!({ "mallox": 1 }), "{status}");
+    drop(reader);
+    assert!(serve.stop().success());
+}
+
 /// DEV-1480: with `issue.waiting_states` set nowhere nothing counts as
 /// waiting, whatever the statuses are called.
 #[test]

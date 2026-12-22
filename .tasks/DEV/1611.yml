@@ -1,11 +1,11 @@
 title: GET /api/jobs takes 3 s in a hub server even with limit=10 or active=true
-status: Todo
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T02:00:54.370436+00:00
-modified: 2026-12-23T02:01:57.983097+00:00
+modified: 2026-12-23T05:01:52.597944+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -15,6 +15,20 @@ comments:
 - date: 2026-12-23T02:01:57.983097+00:00
   author: claude
   text: 'Also in scope: `onMounted` in view/features/agents/AgentJobs.vue waits up to `STREAM_OPEN_WAIT_MS` (1 s) for the event stream before the first load starts. Start the first load without waiting, or write here why it has to wait.'
+- date: 2026-12-23T05:01:52.597944+00:00
+  author: claude
+  text: |-
+    Profiled on a seeded hub (15 folders, 4,817 job logs of 60 KB, 158 `active-*` folders with 3,000 markers, 12 running, 41 waiting; installed `0.18.0-next.2`, machine load 33-37):
+
+    - Queue state empty: every request about 65 ms.
+    - Queue state as on the standards machine: `active=true&limit=50&tickets=true` 590-700 ms, `limit=50` 610-650 ms, `limit=10` 620-700 ms, and `limit=0` 650-750 ms.
+    - So about 90 % is the queue overview, not the job logs. For each folder with waiting entries it lists every `active-*` folder of the machine several times and stats every `.ended` marker (`agent_active_jobs::list_all`, `mac_waiting_all`, `list` in `job_slots_for`). `sample` agrees: `getdirentries`, `fstatat`, `open` lead.
+    - The live server is at 1.0-5 s for the same requests at load 31.
+
+    Plan: one read of those folders per request; `active=true` reads only the running jobs' logs; then the rest of the log list.
+  job: job-20261223T020103.485Z-1022
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc4b49bf0f4f06886a0d768061f41696850d69d17b2fde82e7071570817a5857
 description: |-
   The Agents page waits on `GET /api/jobs`, and on the standards hub server it takes about 3 s per call even for the smallest page. Owner 2026-12-22: "it shouldn't take 10+ seconds for data to show up … this info shouldn't be that much effort to fetch."
 
@@ -59,3 +73,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1577"]}'
+- at: 2026-12-23T04:48:47.611276+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T04:48:50.000378+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc4b49bf0f4f06886a0d768061f41696850d69d17b2fde82e7071570817a5857

@@ -644,8 +644,8 @@ pub struct ProviderUsageResponse {
 }
 
 /// The `waiting_for_you` SSE event (DEV-1480): how many tickets in the
-/// server's folder are in a status their project's `issue.waiting_states`
-/// lists and assigned to the server's user. Sent when a stream opens and
+/// folders the server serves are in a status their project's
+/// `issue.waiting_states` lists and assigned to the server's user. Sent when a stream opens and
 /// whenever a task or config change alters it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WaitingForYouEvent {

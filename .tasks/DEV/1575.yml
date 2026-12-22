@@ -1,11 +1,10 @@
 title: Releases, Sprints and sync reports on a hub show none of the served folders' records
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T20:39:43.652776+00:00
-modified: 2026-12-23T04:40:33.161679+00:00
+modified: 2026-12-23T04:41:19.190204+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1590
   - DEV-1591
   - DEV-1581
+  - DEV-1523
 comments:
 - date: 2026-12-22T22:00:45.789715+00:00
   author: claude
@@ -135,6 +135,16 @@ comments:
       reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51246831478 on dc428effa
     next: 'none: delivery runs from repos.json'
   job: job-20261223T024101.249Z-1035
+- date: 2026-12-23T04:41:13.104073+00:00
+  author: automation
+  text: DEV-1575 is on main (`@localtaskrepo/lotar` at `4152d34e1`, `step lotar` at `5edd1f7f3`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 4152d34e1596c542ae754c3253a54ad2407e8e9b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e4f23addec24a8449115e5772fd5f41e4245c1d6e2d4abb77b63175719faf75
 - attachment: calendar-after-dark-1440.5f395d4b90258993ca0f5ddaa8ba1f0b.png
@@ -235,6 +245,8 @@ references:
 - attachment: tasks-before-light-390.727e7d390d78eea116c55c6214085f42.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A285fe7a9808fe7d41f6f23b937ffc51c7335da3f6ffd309548ba6feaa621f805
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A54123cc059124d184617c228e6ad8d1acf98cff28969e4c68633ec519bf5112d
+releases:
+- 34
 description: |-
   ## Problem
   On a hub (`server.serve`), the Releases and Sprints pages show none of the served folders' records, and the Sync reports list without a project shows only the hub root's reports. Measured on https://standards.pyxzl.net 2026-12-22: `/api/releases/list` returns `{"releases":[],"total":0}` though lotar's `.tasks/@releases` holds 34; `/api/sprints/list` (also with `?project=DEV`) returns 0 though lotar's `.tasks/@sprints` holds 12; `/api/sync/reports/list` without a project lists only standards' `@reports`.
@@ -250,7 +262,6 @@ description: |-
 tags:
 - web-ui
 - ui
-- live-pending
 history:
 - at: 2026-12-22T20:40:08.659047+00:00
   actor: claude
@@ -841,4 +852,37 @@ history:
   - field: tags
     old: web-ui, ui
     new: web-ui, ui, live-pending
+- at: 2026-12-23T04:41:12.858733+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T04:41:13.323628+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T04:41:13.718908+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-closing
+- at: 2026-12-23T04:41:14.598017+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T04:41:18.935889+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T04:41:19.190204+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-closing
+    new: web-ui, ui
 fix_provider: claude

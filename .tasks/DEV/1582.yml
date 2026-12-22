@@ -1,11 +1,10 @@
 title: Rust CLI tests call a fresh lotar binary stale in a new job checkout
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T21:24:04.820400+00:00
-modified: 2026-12-23T01:57:08.939972+00:00
+modified: 2026-12-23T04:46:14.931046+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1583
   - DEV-1610
   - DEV-1255
+  - DEV-1523
 comments:
 - date: 2026-12-22T22:34:26.264941+00:00
   author: claude
@@ -76,9 +76,54 @@ comments:
       reason: merge CI
     next: Merge DEV-1582, then address DEV-1610.
   job: job-20261222T223443.360Z-828
+- date: 2026-12-23T04:41:21.333897+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1582` is in `main`.
+
+    - Rebased `agent/DEV-1582` onto `main` (`e5e6b3e94d8d`): `fc50d956adb1`
+    - Waited 9 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `fc50d956adb1`: https://github.com/localtaskrepo/lotar/actions/runs/51245802981
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1582` onto `main` (`4152d34e1596`): `7dcf5d8aa21c`
+    - The CI run passed on `fc50d956adb1`, and the rebase onto `main` was clean: `7dcf5d8aa21c` landed without a new run
+    - Fast-forwarded `main` to `7dcf5d8aa21c`
+    - Amended the pending `.tasks` changes into the merged commit: `5edd1f7f360f`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[stale-binary-check:seeded-target]`
+  report:
+    commits:
+    - hash: 4152d34e1
+      what: DEV-1575 Releases, Sprints and sync reports on a hub show none of the served folders' records
+    - hash: 5edd1f7f3
+      what: DEV-1582 Rust CLI tests call a fresh lotar binary stale in a new job checkout
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51245802981, on `fc50d956adb1` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51245802981, on `fc50d956adb1` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51245802981, on `fc50d956adb1` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-23T04:46:07.634041+00:00
+  author: automation
+  text: DEV-1582 is on main (`@localtaskrepo/lotar` at `5edd1f7f3`, `step lotar` at `5edd1f7f3`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 5edd1f7f360f05402c827d6a579c7e7eb2e154f4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd14dc0c4be84acc61600b9a519687fb28df6884c1bd2f0cea17e6f4fe7bc5eb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7af63675da822b648284974efcc1cd2c4b2bb9f411b18d56c5eea6c620dc3713
+releases:
+- 34
 description: |-
   Found during DEV-1574 (2026-12-22), seen once.
 
@@ -175,5 +220,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-23T04:41:22.677132+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-23T04:46:07.275566+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T04:46:07.932918+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T04:46:08.361654+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-23T04:46:09.240523+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T04:46:14.657391+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T04:46:14.931046+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude
