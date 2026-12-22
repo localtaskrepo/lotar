@@ -4,13 +4,14 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-22T20:22:17.291802+00:00
-modified: 2026-12-23T06:32:09.739764+00:00
+modified: 2026-12-23T06:42:46.412830+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1488
   - DEV-1574
   - DEV-1523
+  - DEV-1596
 comments:
 - date: 2026-12-22T22:26:45.546109+00:00
   author: claude
@@ -306,4 +307,9 @@ history:
   - field: tags
     old: ui, backend, live-closing
     new: ui, backend
+- at: 2026-12-23T06:42:46.412830+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1596"]}'
 fix_provider: claude

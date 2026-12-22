@@ -15,6 +15,8 @@ export interface BrandingState {
     name: string | null
     /** The repository's folder name, for the tab title without a name. */
     repository: string | null
+    /** The server serves other folders next to `repository` (DEV-1580). */
+    hub: boolean
     logo: string | null
     logoDark: string | null
     icon: string | null
@@ -35,6 +37,7 @@ const state = reactive<BrandingState>({
     themeFile: null,
     name: null,
     repository: null,
+    hub: false,
     logo: null,
     logoDark: null,
     icon: null,
@@ -60,6 +63,7 @@ export function applyBranding(response: BrandingResponse) {
     state.logo = response.logo ?? null
     state.logoDark = response.logo_dark ?? null
     state.repository = response.repository?.trim() || null
+    state.hub = response.hub ?? false
     state.icon = response.icon ?? null
     state.detectedIcon = response.detected_icon ?? null
     state.problems = response.problems ?? []

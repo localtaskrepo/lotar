@@ -308,6 +308,8 @@ export interface BrandingResponse {
     name?: string
     /** The repository's folder name; the tab title without `name`. */
     repository?: string
+    /** The server is a hub: without a project, requests act on `repository` only (DEV-1580). */
+    hub?: boolean
     logo?: string
     logo_dark?: string
     icon?: string

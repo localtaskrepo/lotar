@@ -6921,6 +6921,10 @@
             "type": "string",
             "description": "The repository's folder name; the browser tab shows it without name."
           },
+          "hub": {
+            "type": "boolean",
+            "description": "True on a hub that serves other folders next to repository: requests without a project act on repository only. Absent otherwise."
+          },
           "logo": {
             "type": "string",
             "description": "URL of the logo."

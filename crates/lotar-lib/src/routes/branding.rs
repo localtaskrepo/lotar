@@ -269,6 +269,7 @@ fn branding_response(resolver: &crate::workspace::TasksDirectoryResolver, config
         theme_file,
         name: config.ui.name.clone().filter(|name| !name.trim().is_empty()),
         repository: branding_service::repository_name(&root),
+        hub: hub::unscoped().is_some_and(|hub| hub.folders().len() > 1),
         logo,
         logo_dark,
         icon,

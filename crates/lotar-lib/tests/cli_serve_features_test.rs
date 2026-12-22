@@ -760,6 +760,9 @@ fn hub_routes_reads_and_refuses_writes_across_folders() {
     let projects = get("/api/projects/list", 200);
     assert_eq!(projects["data"]["total"], 2);
     assert_eq!(projects["data"]["projects"][1]["name"], "Second repo");
+    // The UI names the folder that requests without a project act on (DEV-1580).
+    let branding = get("/api/branding", 200);
+    assert_eq!((&branding["data"]["hub"], &branding["data"]["repository"]), (&serde_json::json!(true), &serde_json::json!("primary")));
     let task = get("/api/tasks/get?id=SECOND-1", 200);
     assert_eq!(task["data"]["status"], "Shipped");
     assert_eq!(task["data"]["url"], "https://hub.example.test/task/SECOND-1");

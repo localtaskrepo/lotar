@@ -1,11 +1,10 @@
 title: 'lotar status: set or clear the assignee in the same command'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T22:34:54.959258+00:00
-modified: 2026-12-23T06:16:36.421585+00:00
+modified: 2026-12-23T06:48:37.564617+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -18,6 +17,8 @@ relationships:
   - DEV-1597
   - DEV-1598
   - DEV-1611
+  - DEV-1573
+  - DEV-1523
 comments:
 - date: 2026-12-23T02:24:58.623546+00:00
   author: claude
@@ -72,10 +73,47 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1596` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1596` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T06:42:45.916182+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `600bfc0ae` on main.
+
+    - Rebase conflict in `crates/lotar-lib/tests/integration.rs`: both sides only added modules to the list, so I kept both (`dev1575`, `dev1578`, `dev1596`).
+    - Main moved on once more (DEV-1573, `cb55fc5b1`). The second rebase was clean, and CI ran again on the new commit `a08b83fa8`: [run 51266201296](https://github.com/localtaskrepo/lotar/actions/runs/51266201296) passed (lint, Rust tests, UI unit, smoke). The first run, [51264199302](https://github.com/localtaskrepo/lotar/actions/runs/51264199302), passed too.
+    - The `.tasks` changes from the main checkout were folded into the merge commit. Pushed `cb55fc5b1..600bfc0ae`.
+    - No rule or config files changed, so I didn't run `lotar trust`.
+    - The follow-up check after the release is already tracked in DEV-1617, so I made no new ticket.
+  report:
+    commits:
+    - hash: 600bfc0ae
+      what: 'DEV-1596 lotar status: set or clear the assignee in the same command'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51266201296 on a08b83fa8
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51266201296 on a08b83fa8
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51266201296 on a08b83fa8
+  job: job-20261223T061525.074Z-327
+- date: 2026-12-23T06:48:22.612500+00:00
+  author: automation
+  text: DEV-1596 is on main (`@localtaskrepo/lotar` at `600bfc0ae`, `step lotar` at `600bfc0ae`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 600bfc0aef17f9b8517f6e4f09ea974df23753b2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A63f754a794b19b1a03a597046e90383d6d88ac2752b49f860a114064cb2b34d7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac708b44b91e54f473b742943671e5319ab0e05208b0eb6ff659333a645b9c7bc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd91876da7e5966d7cf16a45751ee989e2aa39471a42e8b5e18bcec5ff24a546
+releases:
+- 34
 description: |-
   Closing or handing over a ticket takes two commands today: `lotar status <ID> Done`, then `lotar assignee <ID> --clear`. If the second is forgotten or fails, the ticket is left half changed, for example HelpNeeded with nobody asked.
 
@@ -243,4 +281,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd91876da7e5966d7cf16a45751ee989e2aa39471a42e8b5e18bcec5ff24a546
+- at: 2026-12-23T06:42:46.413288+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1573"]}'
+- at: 2026-12-23T06:43:01.567892+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T06:48:21.956814+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T06:48:23.567625+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T06:48:24.946654+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T06:48:26.888074+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T06:48:37.133208+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T06:48:37.564617+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

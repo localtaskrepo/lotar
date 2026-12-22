@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T21:01:56.323336+00:00
-modified: 2026-12-23T03:29:42.739466+00:00
+modified: 2026-12-23T06:43:38.219525+00:00
 effort: 1.28pt
 relationships:
   related:
@@ -86,6 +86,27 @@ comments:
     - Own shots on a scratch hub (primary + second) and a single-folder server, light/dark at 1440 and 390: notes name the folder `primary`; Scan shows `Global (primary)`, buttons disabled with hint; picking `SECO` and Dry run found `second/src/main.rs:1`. Single folder: no notes, `Global`, buttons enabled.
     - `worktree.ts create` ran fine. No stray files; no new tickets filed.
   job: job-20261223T032234.807Z-227
+- date: 2026-12-23T06:43:31.371267+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1580` onto `main` conflicts in `docs/help/serve.md`; lotar aborted the rebase, `agent/DEV-1580` is unchanged.
+
+    - Rebased `agent/DEV-1580` onto `main` (`da3a16310760`): `f32c52779445`
+    - Waited 2 h 24 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `f32c52779445`: https://github.com/localtaskrepo/lotar/actions/runs/51243739613
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51243739613'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51243739613'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51243739613'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8a8e378206bad25a81d707cb58510f0f1b90d03519cdf68c321be97d82aa42e
 - attachment: automation-after-dark-1440.46f4d626567b52e68f128afa307c0c38.png
@@ -126,6 +147,7 @@ references:
 - attachment: scan-before-light-390.4b4a466e04262606fcacb33a4d6f92cf.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47cf6c7c2f908abdb0a23870745ed3c58eafce40341b1aec2bc0366c32a225c7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab39bf17fb770f9c2447cd5d41a47c389e2b31aa3e40642eedcd99aab4f362258
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e0a1073ac2b6a8088cf880dd0b3c5c39619ce3dd87cb77761eebc600534929c
 description: |-
   ## Problem
   On a hub, three pages act on the hub root's folder when no project is picked, without saying so (checked on https://standards.pyxzl.net 2026-12-22):
@@ -404,4 +426,9 @@ history:
   - field: tags
     old: web-ui, ui, job-paused, review-passed
     new: web-ui, ui, job-paused
+- at: 2026-12-23T06:43:38.219525+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e0a1073ac2b6a8088cf880dd0b3c5c39619ce3dd87cb77761eebc600534929c
 fix_provider: claude

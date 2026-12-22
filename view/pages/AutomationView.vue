@@ -25,6 +25,8 @@
       </template>
     </PageHeader>
 
+    <HubScopeNote v-if="!project" subject="rules" />
+
     <p v-if="projectsError" class="muted" style="margin: 0; font-size: 13px">
       Project list unavailable: {{ projectsError }}
     </p>
@@ -253,6 +255,7 @@ import { useBeforeUnloadWarning } from '../composables/useBeforeUnloadWarning'
 import { loadAssigneeProfiles } from '../features/registry'
 import { formatProjectLabel } from '../utils/projectLabels'
 import AutomationRulesEditor from '../components/AutomationRulesEditor.vue'
+import HubScopeNote from '../components/HubScopeNote.vue'
 import UiButton from '../components/UiButton.vue'
 import UiCard from '../components/UiCard.vue'
 import UiInput from '../components/UiInput.vue'

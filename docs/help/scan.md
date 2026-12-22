@@ -22,7 +22,8 @@ lotar scan --dry-run --detailed --context 2
 
 Use the Scan page in the web UI (`/scan`) to preview results, inspect code references, and apply
 targeted actions from a dry run. The UI mirrors the CLI flags (paths, include/exclude extensions,
-modified-only, strip attributes, and re-anchor), but lets you pick individual findings to apply.
+modified-only, strip attributes, and re-anchor), but lets you pick individual findings to apply. On a [hub](serve.md#hub), pick a project first: the scan runs in
+that project's repository.
 
 `lotar scan [PATH ...]` accepts zero or more paths. With none, it walks from the repository root using the same workspace detection as other commands.
 

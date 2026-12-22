@@ -964,6 +964,10 @@ html:has(.app-shell--topbar) {
 	flex-wrap: wrap;
 }
 
+.scan-needs-project {
+	margin: 0;
+}
+
 .scan-card__footer {
 	display: flex;
 	gap: var(--space-2);

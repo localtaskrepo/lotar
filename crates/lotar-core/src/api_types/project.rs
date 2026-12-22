@@ -28,6 +28,10 @@ pub struct BrandingResponse {
     /// The repository's folder name; the browser tab shows it without `name`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repository: Option<String>,
+    /// The server is a hub: it serves other folders next to `repository`, so
+    /// requests without a project act on `repository` only (DEV-1580).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hub: bool,
     /// URL of the logo, when one is configured and can be served.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logo: Option<String>,

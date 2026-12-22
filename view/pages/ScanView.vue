@@ -34,7 +34,7 @@
                   ?
                 </button>
               </span>
-              <UiSelect v-model="stripAttributes">
+              <UiSelect v-model="stripAttributes" aria-label="Strip attributes">
                 <option value="inherit">Use config</option>
                 <option value="true">Yes</option>
                 <option value="false">No</option>
@@ -67,12 +67,33 @@
               </button>
             </div>
           </div>
+          <p
+            v-if="needsProject"
+            id="scan-needs-project"
+            class="scan-needs-project muted"
+            data-testid="scan-needs-project"
+          >
+            This server serves several repositories. Pick a project under Scanner settings to scan its repository.
+          </p>
           <div class="scan-card__footer">
-            <UiButton variant="primary" type="button" @click="runScan(true)" :disabled="loading">
+            <UiButton
+              variant="primary"
+              type="button"
+              :disabled="loading || needsProject"
+              :aria-describedby="needsProject ? 'scan-needs-project' : undefined"
+              @click="runScan(true)"
+            >
               <IconGlyph name="search" />
               Dry run
             </UiButton>
-            <UiButton type="button" @click="confirmRun" :disabled="loading"> Run </UiButton>
+            <UiButton
+              type="button"
+              :disabled="loading || needsProject"
+              :aria-describedby="needsProject ? 'scan-needs-project' : undefined"
+              @click="confirmRun"
+            >
+              Run
+            </UiButton>
           </div>
         </UiCard>
 
@@ -115,8 +136,8 @@
           <div v-else class="scan-sidebar-fields" data-testid="scan-settings">
             <label class="scan-field">
               <span class="scan-field__label muted">Project</span>
-              <UiSelect v-model="project">
-                <option value="">Global</option>
+              <UiSelect v-model="project" :disabled="branding.hub && loading">
+                <option value="">{{ globalLabel }}</option>
                 <option v-for="entry in projects" :key="entry.prefix" :value="entry.prefix">
                   {{ formatProjectLabel(entry) }}
                 </option>
@@ -180,6 +201,7 @@
           <div v-if="loading" class="scan-loading">
             <UiLoader>Running scan…</UiLoader>
           </div>
+          <p v-else-if="!scanResponse && needsProject" class="muted">Pick a project to scan its repository.</p>
           <p v-else-if="!scanResponse" class="muted">Run a dry scan to preview the findings.</p>
           <template v-else>
             <div v-if="scanResponse.warnings.length" class="scan-warnings">
@@ -326,6 +348,7 @@ import UiLoader from '../components/UiLoader.vue'
 import UiModal from '../components/UiModal.vue'
 import UiSelect from '../components/UiSelect.vue'
 import { showToast } from '../components/toast'
+import { useBranding } from '../composables/useBranding'
 import { useProjects } from '../composables/useProjects'
 import { storageGetFlag, storageSetFlag } from '../utils/storage'
 
@@ -334,6 +357,10 @@ const runConfirmDescId = useId()
 
 const { projects, refresh: refreshProjects } = useProjects()
 const project = ref('')
+const branding = useBranding()
+// On a hub, a scan without a project would silently run in the server's own folder only (DEV-1580).
+const needsProject = computed(() => branding.hub && !project.value)
+const globalLabel = computed(() => (branding.hub ? `Global (${branding.repository ?? 'server folder'})` : 'Global'))
 const pathsInput = ref('')
 const includeInput = ref('')
 const excludeInput = ref('')
@@ -378,9 +405,8 @@ const SKIP_RUN_CONFIRM_KEY = 'scan-skip-run-confirm'
 const showRunConfirmDialog = ref(false)
 const skipFutureConfirm = ref(false)
 
-const snippetMap = reactive<
-  Record<string, { open: boolean; loading: boolean; error: string | null; snippet: ReferenceSnippet | null }>
->({})
+type SnippetState = { open: boolean; loading: boolean; error: string | null; snippet: ReferenceSnippet | null }
+const snippetMap = reactive(new Map<string, SnippetState>())
 
 const scanSummary = computed(() => {
   return scanResponse.value?.summary ?? { created: 0, updated: 0, skipped: 0, failed: 0 }
@@ -566,10 +592,12 @@ function clearResults() {
 
 function snippetState(entry: ScanEntry) {
   const key = entryKey(entry)
-  if (!snippetMap[key]) {
-    snippetMap[key] = { open: false, loading: false, error: null, snippet: null }
+  let state = snippetMap.get(key)
+  if (!state) {
+    state = reactive<SnippetState>({ open: false, loading: false, error: null, snippet: null })
+    snippetMap.set(key, state)
   }
-  return snippetMap[key]
+  return state
 }
 
 function isSnippetOpen(entry: ScanEntry) {
@@ -584,7 +612,11 @@ async function toggleSnippet(entry: ScanEntry) {
   state.loading = true
   state.error = null
   try {
-    state.snippet = await api.referenceSnippet(entry.code_reference, { before: 4, after: 4 })
+    state.snippet = await api.referenceSnippet(
+      entry.code_reference,
+      { before: 4, after: 4 },
+      project.value || undefined,
+    )
   } catch (err: unknown) {
     state.error = errorMessage(err) || 'Failed to load preview'
   } finally {
@@ -673,6 +705,11 @@ onMounted(async () => {
 watch(project, async () => {
   settingsError.value = null
   settingsWarnings.value = []
+  // On a hub the findings belong to the other project's repository: Apply would write in the wrong one.
+  if (branding.hub) {
+    clearResults()
+    snippetMap.clear()
+  }
   await loadConfig()
 })
 </script>

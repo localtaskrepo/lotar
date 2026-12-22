@@ -34,6 +34,8 @@
       </template>
     </PageHeader>
 
+    <HubScopeNote v-if="!project" subject="settings" />
+
     <div v-if="error" class="alert alert-error">{{ error }}</div>
     <div v-else-if="loading" class="alert alert-info">Loading configuration…</div>
 
@@ -750,6 +752,7 @@ import {
   type ConfigSectionId,
 } from '../utils/configSections'
 import { featureConfigSections } from '../features/registry'
+import HubScopeNote from '../components/HubScopeNote.vue'
 import { formatProjectLabel } from '../utils/projectLabels'
 import {
   detectPrefixConflict,
