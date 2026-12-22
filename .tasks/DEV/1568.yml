@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T19:45:32.512189+00:00
-modified: 2026-12-23T03:31:00.089464+00:00
+modified: 2026-12-23T06:01:02.937366+00:00
 effort: 1.27pt
 relationships:
   related:
@@ -112,6 +112,30 @@ comments:
     - **Not rerun:** Clippy (no Rust changed), `test:changed`, and the full suites, which the merge runs.
     - **Tickets filed:** none.
   job: job-20261223T001306.244Z-985
+- date: 2026-12-23T06:01:01.360376+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1568` is in `main`.
+
+    - Rebased `agent/DEV-1568` onto `main` (`4fc4fecb7751`): `7237e0c620b4`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `7237e0c620b4`: https://github.com/localtaskrepo/lotar/actions/runs/51259739447
+    - Fast-forwarded `main` to `7237e0c620b4`
+    - Amended the pending `.tasks` changes into the merged commit: `82c45eb29b85`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 82c45eb29
+      what: 'DEV-1568 Lint is at its unused-code limit: remove the dead smoke and web code knip lists, and lower the limit'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51259739447'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51259739447'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51259739447'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae1685e7f353d18db4c5f3eb40bb9c1c005fa21b773a9ce30467d58eb99ad0d5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5eef87a571060bca78328d29f288397d96459375a2c1e9ce5f95374c1bb9ed15
@@ -143,7 +167,7 @@ description: |-
   - [ ] No behaviour changes: `npm run lint` and `npm run test:changed` pass, and so do the changed smoke specs.
 tags:
 - spare
-- review-returned
+- live-pending
 history:
 - at: 2026-12-22T19:45:42.165484+00:00
   actor: claude
@@ -259,4 +283,10 @@ history:
   - field: tags
     old: spare, review-returned, review-passed
     new: spare, review-returned
+- at: 2026-12-23T06:01:02.937366+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, live-pending
 fix_provider: claude

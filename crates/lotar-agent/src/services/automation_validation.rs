@@ -259,13 +259,13 @@ fn validate_action(action: Option<&AutomationAction>, (rule, event): (&str, &str
     }
 }
 
-/// What is wrong with a comment action's map form (DEV-852): unknown keys,
-/// no text, or a question `lotar comment --question` would refuse.
+/// What is wrong with a comment action's map form (DEV-852): no text,
+/// or a question `lotar comment --question` would refuse.
 fn comment_problems(comment: &AutomationComment, config: &ResolvedConfig) -> Vec<String> {
     let AutomationComment::Map(map) = comment else {
         return Vec::new();
     };
-    let mut problems: Vec<String> = map.extra.keys().map(|key| format!("unknown comment field '{key}' (expected text, question)")).collect();
+    let mut problems: Vec<String> = Vec::new();
     if map.text.trim().is_empty() {
         problems.push(if map.question.is_some() { "the comment's question needs its text" } else { "the comment needs its text" }.to_string());
     }
@@ -294,11 +294,11 @@ mod tests {
     #[test]
     fn reports_invalid_match_patterns() {
         let result = validate(
-            "automation:\n  rules:\n    - when:\n        title:\n          matches: '(unclosed'\n      on:\n        updated:\n          add_tags: [x]\n",
+            "automation:\n  rules:\n    - when:\n        title:\n          matches: '(unclosed'\n      on:\n        updated:\n          add: { tags: [x] }\n",
         );
         assert!(result.errors.iter().any(|error| error.to_string().contains("invalid pattern '(unclosed'")), "{:?}", result.errors);
         let ok = validate(
-            "automation:\n  rules:\n    - when:\n        title:\n          matches: '^\\p{L}+ \\w+$'\n      on:\n        updated:\n          add_tags: [x]\n",
+            "automation:\n  rules:\n    - when:\n        title:\n          matches: '^\\p{L}+ \\w+$'\n      on:\n        updated:\n          add: { tags: [x] }\n",
         );
         assert!(ok.errors.is_empty(), "{:?}", ok.errors);
     }
@@ -360,7 +360,6 @@ mod tests {
             ("{ text: Pick, question: { options: [{ key: a, label: A, set: { title: x } }] } }", "set: cannot change 'title'"),
             ("{ text: Pick, question: { options: [{ key: a, label: A }], multi: true } }", "unknown question field 'multi'"),
             ("{ text: ' ', question: { options: [{ key: a, label: A }] } }", "the comment's question needs its text"),
-            ("{ txt: Pick }", "unknown comment field 'txt'"),
         ] {
             let found = errors(comment);
             assert!(found.contains(expected), "{comment}: {found}");

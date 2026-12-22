@@ -206,14 +206,14 @@ pub fn resolve_home_automation_path() -> LoTaRResult<PathBuf> {
 mod tests {
     use super::*;
 
-    const GOOD: &str = "    - name: Tag new\n      on: { created: { add_tag: auto } }\n";
+    const GOOD: &str = "    - name: Tag new\n      on: { created: { add: { tags: [auto] } } }\n";
 
     /// DEV-1165: an unknown key on one rule left every rule in the file off; now only that rule stays off.
     #[test]
     fn a_rule_with_an_unknown_key_is_skipped_and_the_others_load() {
         for bad in [
-            "    - name: Described\n      description: extra\n      on: { created: { add_tag: x } }\n",
-            "    - name: Typo\n      when: { status: { equls: Done } }\n      on: { created: { add_tag: x } }\n",
+            "    - name: Described\n      description: extra\n      on: { created: { add: { tags: [x] } } }\n",
+            "    - name: Typo\n      when: { status: { equls: Done } }\n      on: { created: { add: { tags: [x] } } }\n",
         ] {
             let content = format!("automation:\n  rules:\n{bad}{GOOD}");
             let (file, skipped) = parse_lenient(&content).expect("loads");

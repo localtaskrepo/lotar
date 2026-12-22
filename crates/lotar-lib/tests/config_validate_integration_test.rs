@@ -463,6 +463,13 @@ fn test_config_validate_names_misplaced_automation_keys() {
             "automation:\n  rules:\n    - name: First\n      when:\n        status: { equls: Done }\n      on: { updated: { comment: done } }\n",
             "unknown field `equls`",
         ),
+        ("event", "automation:\n  rules:\n    - name: First\n      on: { creatd: { note: hi } }\n", "rules[0].on: unknown field `creatd`"),
+        ("action", "automation:\n  rules:\n    - name: First\n      on: { created: { add_tag: auto } }\n", "rules[0].on.created: unknown field `add_tag`"),
+        (
+            "inside an action",
+            "automation:\n  rules:\n    - name: First\n      on: { created: { run: { command: 'true', arg: [a] } } }\n",
+            "rules[0].on.created.run: unknown field `arg`",
+        ),
     ] {
         let temp_dir = TempDir::new().unwrap();
         let tasks_dir = temp_dir.path().join(".tasks");

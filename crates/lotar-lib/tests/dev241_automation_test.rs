@@ -160,6 +160,11 @@ fn time_conditions_are_validated_when_saving() {
     assert!(status == 400 || text.contains("errors"), "{status}: {text}");
     assert!(text.contains("unreadable older_than 'soon'"), "{text}");
     assert!(text.contains("needs older_than, within or before"), "{text}");
+
+    // DEV-1586: a misspelled action key answered `updated: false`.
+    let (status, body) = request(&api, "/api/automation/set", json!({"yaml": "automation:\n  - on: { created: { add_tag: auto } }\n"}));
+    assert_eq!(status, 400, "{body}");
+    assert!(body.to_string().contains("unknown field `add_tag`"), "{body}");
 }
 
 fn server() -> ApiServer {

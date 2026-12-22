@@ -139,6 +139,7 @@ impl AutomationRule {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationRuleActions {
     // Legacy catch-all: fires on any matching task change (create or update).
     // New configs should use specific event hooks below instead.
@@ -406,6 +407,7 @@ impl AutomationCountCondition {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationChangeCondition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<AutomationFieldCondition>,
@@ -517,6 +519,7 @@ pub struct AutomationFieldConditionMap {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationAction {
     // `set`, `add` and `remove` are boxed: a rule holds an action per event,
     // and inline they made a rule's actions 31 KB, enough to overflow a debug
@@ -563,6 +566,7 @@ pub struct AutomationAction {
 /// `agent`, else the last agent profile it had) starts with it as the
 /// prompt, as the next turn of the ticket's last session where there is one.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationTellAgentAction {
     /// Accepts the same `${{...}}` templates as comments.
     pub message: String,
@@ -572,6 +576,7 @@ pub struct AutomationTellAgentAction {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationAgentAction {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
@@ -592,6 +597,7 @@ pub struct AutomationAgentAction {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationRunCommand {
     pub command: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -614,16 +620,54 @@ fn default_wait() -> bool {
     true
 }
 
+/// Reads an action written as a text or a map, picked by the value's shape, so a misspelled key in the map is named
+/// instead of serde's "did not match any variant" (DEV-1586).
+fn text_or_map<'de, D, M, T>(deserializer: D, text: fn(String) -> T, map: fn(M) -> T) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    M: Deserialize<'de>,
+{
+    struct ShapeVisitor<M, T> {
+        text: fn(String) -> T,
+        map: fn(M) -> T,
+    }
+
+    impl<'de, M: Deserialize<'de>, T> serde::de::Visitor<'de> for ShapeVisitor<M, T> {
+        type Value = T;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a text or a map")
+        }
+
+        fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<T, E> {
+            Ok((self.text)(value.to_string()))
+        }
+
+        fn visit_map<A: serde::de::MapAccess<'de>>(self, map: A) -> Result<T, A::Error> {
+            M::deserialize(serde::de::value::MapAccessDeserializer::new(map)).map(self.map)
+        }
+    }
+
+    deserializer.deserialize_any(ShapeVisitor { text, map })
+}
+
 /// A `comment` action: the text alone, or a map with the text and the
 /// question it asks (DEV-852), the fields `lotar comment --question` writes.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(untagged)]
 pub enum AutomationComment {
     Text(String),
     Map(AutomationCommentMap),
 }
 
+impl<'de> Deserialize<'de> for AutomationComment {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        text_or_map(deserializer, Self::Text, Self::Map)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationCommentMap {
     /// The comment, or the question itself; takes `${{...}}` templates.
     #[serde(default)]
@@ -631,9 +675,6 @@ pub struct AutomationCommentMap {
     /// Options to answer with; their labels take `${{...}}` templates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<crate::types::CommentQuestion>,
-    /// Keys this version does not know; validation refuses them.
-    #[serde(flatten, default)]
-    pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
 impl From<String> for AutomationComment {
@@ -664,14 +705,21 @@ impl AutomationComment {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(untagged)]
 pub enum AutomationRunAction {
     Shell(String),
     Command(AutomationRunCommand),
 }
 
+impl<'de> Deserialize<'de> for AutomationRunAction {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        text_or_map(deserializer, Self::Shell, Self::Command)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationActionSet {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
@@ -700,6 +748,7 @@ pub struct AutomationActionSet {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationTagAction {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tags: Option<StringOrVec>,
