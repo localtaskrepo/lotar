@@ -217,6 +217,17 @@ impl SearchQuery {
         self.terms.is_empty()
     }
 
+    /// Whether a term is a quoted phrase or a regular expression.
+    pub fn has_phrase_or_pattern(&self) -> bool {
+        self.terms.iter().any(|term| matches!(term.matcher, Matcher::Phrase(_) | Matcher::Regex(_)))
+    }
+
+    /// Whether the query is one word that may match in any field: not
+    /// excluded, not limited to a field.
+    pub fn is_plain_word(&self) -> bool {
+        matches!(self.terms.as_slice(), [Term { matcher: Matcher::Word(_), negated: false, scope: None }])
+    }
+
     /// Whether the task matches every term and none of the exclusions.
     pub fn matches(&self, doc: &SearchDocument<'_>) -> bool {
         self.score(doc).is_some()

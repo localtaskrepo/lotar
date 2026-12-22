@@ -1,17 +1,18 @@
 title: 'Board: status sections in a stacked lane collapse and expand'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T01:02:07.518957+00:00
-modified: 2026-12-23T08:27:51.273738+00:00
+modified: 2026-12-23T08:52:35.578898+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1606
   - DEV-1602
   - DEV-1217
+  - DEV-1616
+  - DEV-1523
 comments:
 - date: 2026-12-23T04:49:25.525512+00:00
   author: claude
@@ -110,6 +111,41 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51283964481'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T08:46:51.408196+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `09d5a5694`
+
+    - **Conflict:** DEV-1606 (`3cd5484b9`) landed first. In `BoardGrid.vue` and `BoardCompact.vue`, both sides only added names to the same import list and `props.swimlanes` destructure. Kept both: `BoardLaneCount` + `BoardSectionToggle`; `laneGroupCount`, `laneBreakdown` + `groupedColumnTasks`, `sectionCollapsed`, `toggleSection`.
+    - **Checks:** lint, test:agent and smoke all passed on GitHub Actions, on the rebased commit: https://github.com/localtaskrepo/lotar/actions/runs/51286747619. The `merge/DEV-1607` branch is deleted.
+    - **Pushed:** `3cd5484b9..09d5a5694`. The `.tasks` changes are amended into the commit.
+    - **Trust:** not needed, since no rules or config changed.
+    - **Follow-ups:** none open.
+  report:
+    commits:
+    - hash: 09d5a5694
+      what: 'DEV-1607 Board: status sections in a stacked lane collapse and expand'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51286747619
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51286747619
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51286747619
+  job: job-20261223T071958.021Z-1232
+- date: 2026-12-23T08:52:10.977011+00:00
+  author: automation
+  text: DEV-1607 is on main (`@localtaskrepo/lotar` at `09d5a5694`, `step lotar` at `09d5a5694`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 09d5a569441689c444d7b9e34f56a3cfa721c699
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - file: view/components/board/BoardGrid.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3853dd7c51a729ef7b98334c0df59a627f3ff5c7a9afd72b1cefdd4c263ec78b
@@ -139,6 +175,8 @@ references:
 - attachment: board-swimlanes-before-light-390.1bc3d70e40f62a84435ec9d3f78ebdf3.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af52d719b4a3a396e7f8a178d360a3db30016aea4d6e10be4ddeaa49382aa582e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5749a7f10353be3c1fe7aa9c4980c55e4e889e8fb6ca326c3338e52f33d39153
+releases:
+- 34
 description: |-
   Inside a board lane that groups several statuses, each status's section should collapse and expand, so a long section doesn't push the others out of view.
 
@@ -383,4 +421,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5749a7f10353be3c1fe7aa9c4980c55e4e889e8fb6ca326c3338e52f33d39153
+- at: 2026-12-23T08:47:15.057778+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending
+- at: 2026-12-23T08:47:59.181958+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1616"]}'
+- at: 2026-12-23T08:52:10.098278+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T08:52:12.071043+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T08:52:13.506827+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui, live-closing
+- at: 2026-12-23T08:52:17.531261+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T08:52:34.921808+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T08:52:35.578898+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-closing
+    new: ui
 fix_provider: claude

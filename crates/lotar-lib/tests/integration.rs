@@ -196,6 +196,7 @@ mod dev1554_show_several_test;
 mod dev1575_hub_records_test;
 mod dev1578_queue_limits_config_test;
 mod dev1583_list_all_repos_test;
+mod dev1584_any_word_hint_test;
 mod dev1596_status_with_assignee_test;
 mod dev1597_add_several_links_test;
 mod dev4_archive_test;

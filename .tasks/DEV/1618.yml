@@ -1,15 +1,47 @@
 title: A job log line cut inside a character makes the job's events and status unreadable
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T03:51:59.541552+00:00
-modified: 2026-12-23T08:32:55.718685+00:00
+modified: 2026-12-23T08:57:40.931877+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1602
+  - DEV-1611
+comments:
+- date: 2026-12-23T08:56:51.044119+00:00
+  author: claude
+  text: |-
+    A log line cut inside a character now hides only itself: the events, status and usage after it are read, and the next entry starts on its own line.
+
+    - New `crates/lotar-agent/src/services/jsonl.rs` has one reader and one append, used by `agent_log_service.rs` and `agent_usage_history.rs`.
+    - A real read error is still reported (`read_log` returns `whole = false`), with a test.
+    - Same flaw found and fixed in three more places: `update_header` failed on such a log, and `ticket_event_log.rs` and `provider_usage.rs` lost the whole file to one cut line.
+    - The four tests with a log cut inside an `é` failed before the fix and pass now.
+    - Overlap: none with `main`. DEV-1611 (`e236685d5`, merging) also changes `agent_log_service.rs`; the two versions of that file merge without a conflict.
+  report:
+    commits:
+    - hash: 7df3607ed
+      what: skip lines cut inside a character, start each append on its own line
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: cargo nextest run, 159 lotar-agent tests (logs, usage, follow, transcript)
+      result: passed
+    - command: cargo nextest run, 152 integration tests that use job logs
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261223T063123.397Z-1153
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0787aa5ebf7b739f62385fbbd9da200f04c7556a8a7ec29a81a4e67de270c22c
 description: |-
   Found while fixing DEV-1602, from reading the code (not reproduced). In `crates/lotar-agent/src/services/agent_log_service.rs`, `load_events`, `load_status` and `load_run_inputs` read lotar's own `job-<id>.jsonl` with `lines()` and `line?`: a line that isn't valid UTF-8 (a write cut by a full disk or power loss) fails the whole read. `read_log` there and `record_from_log` in `agent_usage_history.rs` stop at that line, so a later status is missed. The appends (`append_event`, `write_status_with_usage`, usage history `append`) also don't start a new line after a cut one, so the next entry is glued to it and lost.
 
@@ -75,3 +107,31 @@ history:
   - field: tags
     old: health
     new: health, spare
+- at: 2026-12-23T08:48:39.988691+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T08:48:48.517759+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0787aa5ebf7b739f62385fbbd9da200f04c7556a8a7ec29a81a4e67de270c22c
+- at: 2026-12-23T08:56:53.737077+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1611"]}'
+- at: 2026-12-23T08:57:38.149940+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T08:57:40.931877+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

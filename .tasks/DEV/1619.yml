@@ -1,11 +1,11 @@
 title: A finished job fails when git status takes over 20 s at its end, though the agent's work is done
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T04:10:16.014661+00:00
-modified: 2026-12-23T08:32:58.066287+00:00
+modified: 2026-12-23T08:50:48.514016+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -20,6 +20,8 @@ comments:
 
     - `job-20261223T023144.030Z-199` (review): `git status --porcelain: git did not finish within 20s`, after "Review: passed".
     - `job-20261223T033840.571Z-248` (review): `Worktree setup failed: IO error: git did not finish within 20s`, so the setup's git calls need the same retry.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef930598d009859639e2bad17be50ebb88f81d252f6b09a5496588fb8dad66c
 description: |-
   One slow `git status --porcelain` at the end of a job marks the whole job failed, and the ticket goes to the owner with a question although nothing is wrong with the work.
 
@@ -88,3 +90,14 @@ history:
   - field: tags
     old: health
     new: health, spare
+- at: 2026-12-23T08:50:44.709494+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T08:50:48.514016+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef930598d009859639e2bad17be50ebb88f81d252f6b09a5496588fb8dad66c

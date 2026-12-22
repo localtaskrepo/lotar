@@ -8,7 +8,7 @@ use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::services::task_list::{FieldSum, TaskQueryInput, sum_field};
 use crate::storage::DeletionFilter;
-use crate::workspace::TasksDirectoryResolver;
+use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 use jiff::Timestamp;
 
 /// Handler for `lotar list`: maps the flags onto the shared task query
@@ -35,7 +35,7 @@ impl CommandHandler for SearchHandler {
         renderer.log_debug("list: executing search");
         let tasks = crate::services::task_list::run(&ctx.storage, &query, Timestamp::now());
         let rows = tasks.into_iter().map(|(id, task)| ListRow { repo: None, id, task }).collect();
-        Self::print_page(&args, renderer, rows, &[&query.config], None)
+        Self::print_page(&args, project, resolver, renderer, rows, &[&query.config], None)
     }
 }
 
@@ -51,6 +51,8 @@ struct Extras {
     sums: Vec<FieldSum>,
     /// Of a listing over every repo, a field of its JSON.
     warnings: Option<Vec<String>>,
+    /// After an empty result: the command that finds any of the words (DEV-1584).
+    any_word: Option<String>,
 }
 
 impl SearchHandler {
@@ -77,11 +79,13 @@ impl SearchHandler {
         Self::sort_by_flag(args, &mut input, &repos.configs())?;
         let rows = repos.run(&input)?.into_iter().map(|found| ListRow { repo: Some(found.repo), id: found.id, task: found.task }).collect();
         let warnings = std::mem::take(&mut repos.warnings);
-        Self::print_page(args, renderer, rows, &repos.configs(), Some(warnings))
+        Self::print_page(args, project, resolver, renderer, rows, &repos.configs(), Some(warnings))
     }
 
     fn print_page(
         args: &TaskSearchArgs,
+        project: Option<&str>,
+        resolver: &TasksDirectoryResolver,
         renderer: &crate::output::OutputRenderer,
         rows: Vec<ListRow>,
         configs: &[&ResolvedConfig],
@@ -94,7 +98,8 @@ impl SearchHandler {
         let (offset, limit) = Self::resolve_pagination(args)?;
         let (start, end) = crate::utils::pagination::slice_bounds(total_matching, offset, limit);
         let page = rows.into_iter().skip(start).take(end - start).collect();
-        Self::render_results(renderer, page, total_matching, offset, limit, args.details, &Extras { sums, warnings });
+        let any_word = if total_matching == 0 { Self::any_word_command(args, project, resolver) } else { None };
+        Self::render_results(renderer, page, total_matching, offset, limit, args.details, &Extras { sums, warnings, any_word });
         Ok(())
     }
 
@@ -127,8 +132,7 @@ impl SearchHandler {
             effort_max: args.effort_max.clone(),
             ..TaskQueryInput::default()
         };
-        let terms: Vec<&str> = args.query.iter().chain(&args.query_terms).chain(&args.search).map(String::as_str).collect();
-        let search = crate::utils::search_syntax::parse(&terms.join(" "));
+        let search = crate::utils::search_syntax::parse(&Self::query_text(args));
         input.add_search(&search).map_err(|e| e.to_string())?;
         if input.order.is_none() {
             input.order = Some(Self::order(args.reverse).to_string());
@@ -144,6 +148,71 @@ impl SearchHandler {
             input.sort_by.get_or_insert(key);
         }
         Ok(())
+    }
+
+    /// The whole query as typed: the words, excluded filters and `--search`.
+    fn query_text(args: &TaskSearchArgs) -> String {
+        let terms: Vec<&str> = args.query.iter().chain(&args.query_terms).chain(&args.search).map(String::as_str).collect();
+        terms.join(" ")
+    }
+
+    /// The command that finds tickets with any of the query's words, with the
+    /// same filters, project and workspace (DEV-1584). `None` when the query
+    /// is not two or more plain words.
+    fn any_word_command(args: &TaskSearchArgs, project: Option<&str>, resolver: &TasksDirectoryResolver) -> Option<String> {
+        use crate::services::agent_hosts::quote;
+        let query = crate::utils::search_syntax::any_word_query(&Self::query_text(args))?;
+        let mut command = format!("lotar list {}", quote(&query));
+        let mut flag = |name: &str, value: &str| {
+            let plain = !value.is_empty() && value.chars().all(|c| c.is_alphanumeric() || "-_./,:@".contains(c));
+            let value = if plain { value.to_string() } else { quote(value) };
+            command.push_str(&format!(" {name} {value}"));
+        };
+        let lists = [
+            ("--status", &args.status),
+            ("--priority", &args.priority),
+            ("--type", &args.task_type),
+            ("--tag", &args.tag),
+            ("--needs", &args.needs),
+            ("--has", &args.has),
+        ];
+        for (name, values) in lists {
+            for value in values {
+                flag(name, value);
+            }
+        }
+        for sprint in &args.sprint {
+            flag("--sprint", &sprint.to_string());
+        }
+        let singles = [
+            ("--assignee", args.assignee.as_deref()),
+            ("--due", args.due.as_deref()),
+            ("--due-within", args.due_within.map(|days| days.to_string()).as_deref()),
+            ("--recent", args.recent.as_deref()),
+            ("--effort-min", args.effort_min.as_deref()),
+            ("--effort-max", args.effort_max.as_deref()),
+            ("--project", project),
+        ]
+        .map(|(name, value)| (name, value.map(str::to_string)));
+        for (name, value) in singles {
+            if let Some(value) = value {
+                flag(name, &value);
+            }
+        }
+        // A folder from `LOTAR_TASKS_DIR` or found from here is found again.
+        let from_env = std::env::var_os("LOTAR_TASKS_DIR").is_some_and(|dir| resolver.path.as_os_str() == dir);
+        if matches!(resolver.source, TasksDirectorySource::CommandLineFlag) && !from_env {
+            flag("--tasks-dir", &resolver.path.display().to_string());
+        }
+        if args.all_repos {
+            command.push_str(" --all-repos");
+        }
+        if args.deleted {
+            command.push_str(" --deleted");
+        } else if args.include_deleted {
+            command.push_str(" --include-deleted");
+        }
+        Some(command)
     }
 
     /// `--sort-by` for the shared query. The CLI also accepts a bare declared
@@ -235,6 +304,9 @@ impl SearchHandler {
                 _ => {
                     if total_matching == 0 {
                         renderer.emit_warning("No tasks found matching the search criteria.");
+                        if let Some(command) = &extras.any_word {
+                            renderer.emit_warning(format_args!("Every word must match; for any of them: {command}"));
+                        }
                     } else {
                         renderer.emit_warning(format_args!("No tasks on this page (offset {}, limit {}, total {}).", offset, limit, total_matching));
                         renderer.emit_raw_stdout("  Try --page 1 or --offset 0 to return to the first page, or increase --page-size.".to_string());

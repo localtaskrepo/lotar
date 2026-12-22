@@ -1,15 +1,48 @@
 title: Rust test runner exits 1 after dev1188 passes because .lotar-test-scratch remains
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@fix'
 created: 2026-12-23T02:20:28.906469+00:00
-modified: 2026-12-23T08:44:33.016345+00:00
+modified: 2026-12-23T08:48:33.045978+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1587
+  - DEV-1607
+comments:
+- date: 2026-12-23T08:47:57.365162+00:00
+  author: claude
+  text: |-
+    Fixed: the `dev1188` tests no longer leave `.lotar-test-scratch` behind, and the runner exits 0.
+
+    - **Cause:** `recover_orphaned_jobs` ends each taken-over job on a background thread. `a_takeover_ends_the_runner…` returned before those threads finished, and an empty `.tasks` came back in its deleted fixture. Run one by one, it was the only one of the six tests that left anything.
+    - **Fix:** both takeover tests now wait for `AgentJobService::job_settled`, as the other takeover tests do. The second had the same gap but left nothing when run. Only `crates/lotar-lib/tests/dev1188_orphaned_processes_test.rs` changed (8 lines).
+    - **Leftover check:** unchanged and still on.
+    - **Repeat:** the two changed tests ran 8 more times, all exit 0.
+    - **Overlap with main:** none; `09d5a5694` (DEV-1607) landed meanwhile and merges cleanly.
+  report:
+    commits:
+    - hash: cbbd283cc
+      what: takeover tests wait for their jobs to settle
+    checks:
+    - command: npm run test:rust:agent -- -E "test(dev1188)"
+      result: passed
+      reason: 6 of 6, exit 0; web build and runner run as separate steps
+    - command: npm run test:rust:agent -- -E "test(dev118)"
+      result: passed
+      reason: 22 of 22, exit 0; web build and runner run as separate steps
+    - command: npm run lint
+      result: passed
+      reason: its parts run separately
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T062256.692Z-1139
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ecdecd91d5d70c61093d004f789a47bcc7bcf06a0e40cb043245c6ed7ad79e6
 description: |-
@@ -22,6 +55,7 @@ description: |-
 tags:
 - health
 - spare
+- small-diff
 custom_fields:
   finding: rust-test-runner:dev1188-scratch
 history:
@@ -76,3 +110,26 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ecdecd91d5d70c61093d004f789a47bcc7bcf06a0e40cb043245c6ed7ad79e6
+- at: 2026-12-23T08:47:56.855204+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, small-diff
+- at: 2026-12-23T08:47:59.182529+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1607"]}'
+- at: 2026-12-23T08:48:23.061236+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T08:48:33.045978+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

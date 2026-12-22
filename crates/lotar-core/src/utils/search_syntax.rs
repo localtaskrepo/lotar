@@ -12,6 +12,7 @@
 //! Both parsers are checked against the shared
 //! cases in `tests/fixtures/search_syntax_cases.json`, so keep them in step.
 
+use super::text_search::SearchQuery;
 use std::collections::BTreeMap;
 
 /// A parsed search: the search text, the filters by canonical key, and the
@@ -484,6 +485,60 @@ pub fn parse(input: &str) -> ParsedSearch {
     parser.parsed
 }
 
+/// The query that finds tasks with any of `input`'s words, where `input`
+/// needs all of them: `hub zebra -status:done` gives `/hub|zebra/
+/// -status:done` (DEV-1584). Filters, exclusions and `title:` terms stay as
+/// written. `None` with fewer than two plain words, with a phrase or a
+/// regular expression, and when the new query would not mean the same.
+pub fn any_word_query(input: &str) -> Option<String> {
+    let parsed = parse(input);
+    if !parsed.errors.is_empty() || parsed.filters.contains_key("q") || SearchQuery::parse(&parsed.text).has_phrase_or_pattern() {
+        return None;
+    }
+    let mut words: Vec<String> = Vec::new();
+    let mut kept_text: Vec<String> = Vec::new();
+    let mut kept: Vec<String> = Vec::new();
+    for raw in split_top_level(input, char::is_whitespace).into_iter().filter(|t| !t.is_empty()) {
+        let token = parse(&raw);
+        if !token.filters.is_empty() {
+            kept.push(raw);
+            continue;
+        }
+        for word in token.text.split_whitespace() {
+            if !SearchQuery::parse(word).is_plain_word() {
+                kept_text.push(word.to_string());
+                kept.push(word.to_string());
+            } else if !words.iter().any(|known| known == word) {
+                words.push(word.to_string());
+            }
+        }
+    }
+    if words.len() < 2 {
+        return None;
+    }
+    let pattern = format!("/{}/", words.iter().map(|word| escape_word(word)).collect::<Vec<_>>().join("|"));
+    let text = std::iter::once(pattern.clone()).chain(kept_text).collect::<Vec<_>>().join(" ");
+    let query = std::iter::once(pattern).chain(kept).collect::<Vec<_>>().join(" ");
+    let expected = ParsedSearch { text, ..parsed };
+    (parse(&query) == expected && SearchQuery::validate(&expected.text).is_ok()).then_some(query)
+}
+
+/// A word as a regular expression that matches it literally. Leaves `-` and
+/// `#` alone, unlike `regex::escape`, and writes quotes as codes, which the
+/// query syntax and a shell would read as quoting.
+fn escape_word(word: &str) -> String {
+    let mut out = String::with_capacity(word.len());
+    for c in word.chars() {
+        match c {
+            '\'' => out.push_str(r"\x27"),
+            '"' => out.push_str(r"\x22"),
+            '\\' | '.' | '+' | '*' | '?' | '(' | ')' | '|' | '[' | ']' | '{' | '}' | '^' | '$' => out.extend(['\\', c]),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -507,6 +562,43 @@ mod tests {
             assert_eq!(parsed.text, case.text, "text of {:?}", case.input);
             assert_eq!(parsed.filters, case.filters, "filters of {:?}", case.input);
             assert_eq!(parsed.errors, case.errors, "errors of {:?}", case.input);
+        }
+    }
+
+    #[test]
+    fn any_word_query_joins_the_words_and_keeps_the_rest() {
+        for (input, expected) in [
+            ("hub zebra", "/hub|zebra/"),
+            ("hub -status:Done zebra", "/hub|zebra/ -status:Done"),
+            ("send-as status:\"In Progress\" footer", "/send-as|footer/ status:\"In Progress\""),
+            ("a.b c++ (x|y) $HOME", r"/a\.b|c\+\+|\(x\|y\)|\$HOME/"),
+            ("src/cli docs/", "/src/cli|docs//"),
+            ("don't stop", r"/don\x27t|stop/"),
+            ("login redirect -oauth title:fix", "/login|redirect/ -oauth title:fix"),
+        ] {
+            assert_eq!(any_word_query(input).as_deref(), Some(expected), "{input}");
+        }
+    }
+
+    #[test]
+    fn any_word_query_needs_two_plain_words() {
+        for input in [
+            "",
+            "hub",
+            "hub hub",
+            "hub -zebra",
+            "status:todo -tag:ui",
+            "hub status:todo",
+            "\"hub zebra\"",
+            "\"hub zebra\" login",
+            "hub zebra -\"two words\"",
+            "/hub|zebra/ login page",
+            "title:/^hub/ login page",
+            "title:hub title:zebra",
+            "q=\"hub zebra\"",
+            "hub zebra owner=",
+        ] {
+            assert_eq!(any_word_query(input), None, "{input}");
         }
     }
 }

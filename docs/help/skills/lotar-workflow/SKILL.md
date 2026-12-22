@@ -18,14 +18,16 @@ and report without task mutations. Do not turn small one-off answers into ticket
    `.tasks` directory. In examples below, set `TASKS_DIR` to its absolute path,
    `PROJECT` to the actual prefix, and `TASK_ID` to an existing fully qualified ID.
 2. Read the assigned task first, including relevant comments and dependencies.
-   If none is assigned, search a small page for matching work before creating it.
+   If none is assigned, search a small page for matching work before creating it:
+   one call finds any of several words (`'/word|other/'`, with a backslash before
+   special characters such as `.`), while plain words must all match.
    Confirm the exact ID in search results; follow pagination when needed.
 3. Inspect project configuration when workflow values are unknown. Status, type,
    and priority names are configurable; never assume a review/blocked state exists.
 
 ```bash
 lotar --tasks-dir "$TASKS_DIR" config show --project "$PROJECT"
-lotar --tasks-dir "$TASKS_DIR" list -p "$PROJECT" "search words" --limit 10
+lotar --tasks-dir "$TASKS_DIR" list -p "$PROJECT" '/word|other|third/' --limit 10   # any of the words
 lotar --tasks-dir "$TASKS_DIR" show "$TASK_ID" --brief          # comments cut to one line
 lotar --tasks-dir "$TASKS_DIR" show "$TASK_ID" --comment <N>    # one comment in full
 lotar --tasks-dir "$TASKS_DIR" task relationships "$TASK_ID"
@@ -40,7 +42,7 @@ Do not call both transports for each operation or repeatedly dump every schema.
 
 | Operation | MCP tool | CLI (include `--tasks-dir "$TASKS_DIR"`) |
 | --- | --- | --- |
-| Search | `task_list` with `project`, `search`, `limit` | `list -p "$PROJECT" "search words" --limit 10` |
+| Search | `task_list` with `project`, `search`, `limit` | `list -p "$PROJECT" "search words" --limit 10` (all of the words; any of them: the example above) |
 | Read | `task_get` with `id` | `show "$TASK_ID" --brief`; `show "$TASK_ID" --comment <N>` |
 | Create | `task_create` | `add "Outcome" -p "$PROJECT" --description "Scope and acceptance criteria"` |
 | Create one that waits for another | `task_create` with `relationships.depends_on` | `add "Outcome" -p "$PROJECT" --status "$WAITING" --depends-on "$OTHER_ID"` |

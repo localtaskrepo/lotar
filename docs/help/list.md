@@ -18,6 +18,9 @@ lotar list login priority:high --project AUTH --page-size 50
 # The same query as a flag: open tickets that mention "login redirect"
 lotar list --search '"login redirect" -status:done'
 
+# Any of several words, in one call: open tickets that mention one of them
+lotar list '/login|redirect|oauth/ -status:done'
+
 # Pipe JSON into tools
 lotar --format json list due_within:7 tag:release
 ```
@@ -62,7 +65,7 @@ REST and MCP also accept the whole query as one `query` parameter, written exact
 
 Rules, the same as in the web UI:
 
-- Values of one filter are ORed (`status:todo,done`, or `status:todo status:done`); different filters are ANDed. There is no OR across different filters.
+- Values of one filter are ORed (`status:todo,done`, or `status:todo status:done`); different filters are ANDed. There is no OR across different filters; for any of several search words, see [Search text](#search-text).
 - A minus in front of any filter leaves out the tasks that match it: `-status:done` (not done), `-tag:wip,draft` (neither tag), `-has:tag` (no tags), `-mine:true`. An excluded type the project doesn't have holds no task, so `-type:epic` lists every task there instead of failing. In `lotar list` they work as plain arguments (`lotar list -status:done --page-size 50`). A minus on a word (`-oauth`) excludes search text; quote it with other words (`lotar list 'login -oauth'`) so it is not read as a flag. `q=`, `order=`, `sort_by=`, `deletion=` and `archived=` cannot be excluded.
 - `key:value` adds to a list filter; `key=value` replaces it. Quote values with spaces: `status:"In Progress"`.
 - Keys are case-insensitive. A word with a colon whose key is not in the table, such as `title:login`, stays search text.
@@ -95,7 +98,7 @@ A custom field declared with `type: version` ([Version fields](./config.md#versi
 
 Words that are not filters are the search text. The same rules apply in the web UI search box, the REST `q` parameter and the MCP `search` parameter:
 
-- **Every word must match**, in any order and in any searched field: `lotar list redirect login` finds "Fix the login redirect loop".
+- **Every word must match**, in any order and in any searched field: `lotar list redirect login` finds "Fix the login redirect loop". **For any of several words**, join them with `|` between slashes: `lotar list '/login|redirect|oauth/ -status:done'`. This is a [regular expression](https://docs.rs/regex/latest/regex/#syntax), so special characters such as `.`, `+`, `(` or `$` need a backslash (`'/v1\.2|c\+\+/'`), and typos are not tolerated. When several plain words find nothing, `lotar list` prints this command for them.
 - **Quoted phrases** match the words together: `lotar list '"login redirect"'`.
 - **Exclusions** drop tasks containing a word or phrase: `lotar list login -oauth`.
 - **Partial words, case and accents** don't matter: `redir` finds `redirect`, `uber` finds `über`, and `ATLS-2` finds the task ID.
