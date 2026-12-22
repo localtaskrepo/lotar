@@ -1,0 +1,74 @@
+.rule-dialog__row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.rule-dialog__word {
+    color: var(--color-muted);
+    font-size: var(--text-sm, 0.875rem);
+    min-width: 3.5rem;
+}
+
+.rule-dialog__field-select {
+    width: auto;
+    min-width: 10rem;
+}
+
+.rule-dialog__op-select {
+    width: auto;
+    min-width: 9rem;
+}
+
+.rule-dialog__key-input {
+    width: 9rem;
+}
+
+.rule-dialog__value-input {
+    flex: 1;
+    min-width: 10rem;
+}
+
+.rule-dialog__inline-select {
+    width: auto;
+}
+
+.rule-dialog__remove {
+    border: 0;
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+}
+
+.rule-dialog__remove:hover {
+    color: var(--color-danger);
+    background: color-mix(in oklab, var(--color-danger) 10%, transparent);
+}
+
+.rule-dialog__add-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3, 0.75rem);
+    flex-wrap: wrap;
+}
+
+.rule-dialog__inline {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+@media (max-width: 640px) {
+    .rule-dialog__field-select,
+    .rule-dialog__op-select,
+    .rule-dialog__value-input,
+    .rule-dialog__key-input {
+        width: 100%;
+        min-width: 0;
+        flex: 1 1 100%;
+    }
+}

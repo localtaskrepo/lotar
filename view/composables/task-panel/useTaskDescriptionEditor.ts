@@ -1,0 +1,217 @@
+import { nextTick, onUnmounted, ref, watch, type Ref } from 'vue'
+import { showToast } from '../../components/toast'
+import { attachmentDisplayName, attachmentKind } from '../../utils/taskAttachments'
+import type { useTaskPanelState } from '../useTaskPanelState'
+import { pastedFiles } from './useTaskPanelAttachmentDrop'
+import type { useTaskPanelAttachments } from './useTaskPanelAttachments'
+
+type Panel = ReturnType<typeof useTaskPanelState>
+
+/** Editing the description in place: open on click, preview, paste files, save when focus leaves. */
+export function useTaskDescriptionEditor(options: {
+    panel: Pick<Panel, 'task' | 'form' | 'requestScope'>
+    isDeleted: Ref<boolean>
+    isArchived: Ref<boolean>
+    attachments: Pick<
+        ReturnType<typeof useTaskPanelAttachments>,
+        'canAttachFiles' | 'canStageFiles' | 'stageFiles' | 'stagedTarget' | 'referenceMutations'
+    >
+    save: () => unknown
+}) {
+    const { isDeleted, isArchived, save } = options
+    const { task, form, requestScope } = options.panel
+    const { canAttachFiles, canStageFiles, stageFiles, stagedTarget, referenceMutations } = options.attachments
+    const isImage = (path: string) => attachmentKind(path) === 'image'
+
+    const editingDescription = ref(false)
+    const descriptionPreview = ref(false)
+    const descriptionEditorRoot = ref<HTMLElement | null>(null)
+    const descriptionTextarea = ref<HTMLTextAreaElement | null>(null)
+    const descriptionFocusoutTick = ref(0)
+
+    // Pasting a screenshot into the description attaches it and links it inline.
+    async function onDescriptionPaste(event: ClipboardEvent) {
+        const files = pastedFiles(event)
+        if (!files.length) return
+        event.preventDefault()
+        // The panel-wide paste handler would attach the same files again.
+        event.stopPropagation()
+        const textarea = event.target as HTMLTextAreaElement
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        if (canStageFiles.value) {
+            // Linked to a placeholder that points at the stored file after create.
+            const staged = stageFiles(files)
+            const snippet = staged
+                .map(
+                    (entry) =>
+                        `${isImage(entry.file.name) ? '!' : ''}[${attachmentDisplayName(entry.file.name)}](attachment:${stagedTarget(entry.key)})`,
+                )
+                .join('\n')
+            const text = form.description || ''
+            form.description = text.slice(0, start) + snippet + text.slice(end)
+            onDescriptionInput()
+            return
+        }
+        if (!canAttachFiles.value) {
+            showToast('Save the task before attaching files')
+            return
+        }
+        const current = requestScope(task.id)
+        const stored = await referenceMutations.uploadFiles(files)
+        // DEV-995: the links belong in the description of the ticket they were pasted into.
+        if (!stored.length || !current()) return
+        const snippet = stored
+            .map((path) => `${isImage(path) ? '!' : ''}[${attachmentDisplayName(path)}](attachment:${path})`)
+            .join('\n')
+        const text = form.description || ''
+        form.description = text.slice(0, start) + snippet + text.slice(end)
+        onDescriptionInput()
+        // The editor may have closed while the upload ran; save in that case.
+        if (!editingDescription.value) void save()
+    }
+
+    function autosizeDescriptionTextarea() {
+        const el = descriptionTextarea.value
+        if (!el) return
+
+        el.style.height = 'auto'
+
+        const computed = window.getComputedStyle(el)
+        const minHeight = Number.parseFloat(computed.minHeight || '0') || 0
+        const borderTop = Number.parseFloat(computed.borderTopWidth || '0') || 0
+        const borderBottom = Number.parseFloat(computed.borderBottomWidth || '0') || 0
+
+        let target = el.scrollHeight
+        if (computed.boxSizing === 'border-box') {
+            target += borderTop + borderBottom
+        }
+
+        if (!Number.isFinite(target) || target <= 0) {
+            return
+        }
+
+        // If we're within a couple pixels of the min-height, prefer the min-height.
+        // This avoids tiny scrollHeight rounding differences making edit mode look taller.
+        const epsilon = 3
+        if (minHeight > 0 && target <= minHeight + epsilon) {
+            el.style.height = `${minHeight}px`
+            return
+        }
+
+        el.style.height = `${target}px`
+    }
+
+    function onDescriptionInput() {
+        void nextTick(() => autosizeDescriptionTextarea())
+    }
+
+    function startEditingDescription() {
+        if (editingDescription.value) return
+        if (isDeleted.value) {
+            showToast('Restore the task before editing the description')
+            return
+        }
+        if (isArchived.value) {
+            showToast('Unarchive the task before editing the description')
+            return
+        }
+        editingDescription.value = true
+        descriptionPreview.value = false
+        void nextTick(() => {
+            descriptionTextarea.value?.focus()
+            autosizeDescriptionTextarea()
+        })
+    }
+
+    // Pressed pointers, so leaving the editor mid-click can wait for the click.
+    const pressedPointers = new Set<number>()
+    const trackPointerDown = (event: PointerEvent) => pressedPointers.add(event.pointerId)
+    const trackPointerUp = (event: PointerEvent) => pressedPointers.delete(event.pointerId)
+    window.addEventListener('pointerdown', trackPointerDown, true)
+    window.addEventListener('pointerup', trackPointerUp, true)
+    window.addEventListener('pointercancel', trackPointerUp, true)
+    let pendingDescriptionClose: (() => void) | null = null
+    onUnmounted(() => {
+        window.removeEventListener('pointerdown', trackPointerDown, true)
+        window.removeEventListener('pointerup', trackPointerUp, true)
+        window.removeEventListener('pointercancel', trackPointerUp, true)
+        pendingDescriptionClose?.()
+    })
+
+    function onDescriptionFocusOut(_event: FocusEvent) {
+        if (!editingDescription.value) return
+
+        descriptionFocusoutTick.value += 1
+        const tick = descriptionFocusoutTick.value
+
+        const close = () => {
+            if (tick !== descriptionFocusoutTick.value) return
+
+            const active = document.activeElement as HTMLElement | null
+            if (active && descriptionEditorRoot.value?.contains(active)) return
+
+            editingDescription.value = false
+            descriptionPreview.value = false
+            void save()
+        }
+
+        setTimeout(() => {
+            if (!pressedPointers.size) {
+                close()
+                return
+            }
+            // A press moved focus away (e.g. onto "Create task" below). Closing now
+            // shrinks the editor and moves that button before the click lands
+            // (DEV-188), so wait until the press ends and its click has run.
+            pendingDescriptionClose?.()
+            const finish = () => {
+                window.removeEventListener('pointerup', finish, true)
+                window.removeEventListener('pointercancel', finish, true)
+                if (pendingDescriptionClose === cancel) pendingDescriptionClose = null
+                setTimeout(close, 0)
+            }
+            const cancel = () => {
+                window.removeEventListener('pointerup', finish, true)
+                window.removeEventListener('pointercancel', finish, true)
+            }
+            pendingDescriptionClose = cancel
+            window.addEventListener('pointerup', finish, true)
+            window.addEventListener('pointercancel', finish, true)
+        }, 0)
+    }
+
+    watch(descriptionPreview, (isPreview) => {
+        if (editingDescription.value && !isPreview) {
+            void nextTick(() => {
+                descriptionTextarea.value?.focus()
+                autosizeDescriptionTextarea()
+            })
+        }
+    })
+
+    /** Save an open editor now instead of after the focus-out delay: the panel is about to close. */
+    function flushDescription() {
+        if (!editingDescription.value) return
+        descriptionFocusoutTick.value += 1
+        pendingDescriptionClose?.()
+        pendingDescriptionClose = null
+        editingDescription.value = false
+        descriptionPreview.value = false
+        void save()
+    }
+
+    return {
+        task,
+        form,
+        editingDescription,
+        descriptionPreview,
+        descriptionEditorRoot,
+        descriptionTextarea,
+        onDescriptionPaste,
+        onDescriptionInput,
+        startEditingDescription,
+        onDescriptionFocusOut,
+        flushDescription,
+    }
+}

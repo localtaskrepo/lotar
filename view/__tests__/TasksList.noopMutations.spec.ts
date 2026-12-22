@@ -288,7 +288,7 @@ describe('TasksList no-op mutation guards (DEV-102)', () => {
         const wrapper = await mountSettled()
         const vm = wrapper.vm as any
 
-        vm.openSingleAssign('PRJ-1')
+        vm.openAssignDialog(['PRJ-1'], 'single')
         await flushPromises()
         await pickAssignee(wrapper, 'alice')
         await wrapper.find('form.tasks-modal__form button[type="submit"]').trigger('submit')
@@ -305,7 +305,7 @@ describe('TasksList no-op mutation guards (DEV-102)', () => {
         const wrapper = await mountSettled()
         const vm = wrapper.vm as any
 
-        vm.openSingleAssign('PRJ-1')
+        vm.openAssignDialog(['PRJ-1'], 'single')
         await flushPromises()
         await pickAssignee(wrapper, 'bob')
         await wrapper.find('form.tasks-modal__form button[type="submit"]').trigger('submit')
@@ -322,7 +322,7 @@ describe('TasksList no-op mutation guards (DEV-102)', () => {
         const wrapper = await mountSettled()
         const vm = wrapper.vm as any
 
-        vm.openSingleAssign('PRJ-1')
+        vm.openAssignDialog(['PRJ-1'], 'single')
         await flushPromises()
         await pickAssignee(wrapper, '@me')
         await wrapper.find('form.tasks-modal__form button[type="submit"]').trigger('submit')
@@ -370,7 +370,9 @@ describe('TasksList no-op mutation guards (DEV-102)', () => {
         const vm = wrapper.vm as any
 
         api.sprintAdd.mockResolvedValueOnce(sprintResponse({ modified: [], unchanged: ['PRJ-1'] }))
-        await vm.performSprintAction(['PRJ-1'], 'add', { sprint: '1' })
+        vm.openSprintDialog(['PRJ-1'], 'add')
+        vm.sprintDialogSelection = '1'
+        await vm.submitSprintDialog()
         await flushPromises()
 
         expect(api.sprintAdd).toHaveBeenCalledTimes(1)
@@ -386,7 +388,9 @@ describe('TasksList no-op mutation guards (DEV-102)', () => {
         const vm = wrapper.vm as any
 
         api.sprintAdd.mockResolvedValueOnce(sprintResponse({ modified: ['PRJ-1'] }))
-        await vm.performSprintAction(['PRJ-1'], 'add', { sprint: '1' })
+        vm.openSprintDialog(['PRJ-1'], 'add')
+        vm.sprintDialogSelection = '1'
+        await vm.submitSprintDialog()
         await flushPromises()
 
         expect(api.sprintAdd).toHaveBeenCalledTimes(1)

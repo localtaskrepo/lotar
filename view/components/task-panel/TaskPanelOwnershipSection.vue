@@ -78,3 +78,23 @@ function emitFieldBlur(field: string) {
   emit('fieldBlur', field)
 }
 </script>
+
+<style scoped>
+.task-panel__row--ownership {
+  align-items: stretch;
+}
+
+.task-panel__ownership-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+  flex: 1;
+  min-width: 0;
+}
+
+.task-panel__ownership-label {
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 500;
+  color: var(--color-muted, var(--muted));
+}
+</style>

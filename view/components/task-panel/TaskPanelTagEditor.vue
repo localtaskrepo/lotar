@@ -342,3 +342,153 @@ function selectTag(tag: string) {
 
 defineExpose({ openTagDialog })
 </script>
+
+<style scoped>
+.task-panel__tags-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+}
+
+.task-panel__tags-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem);
+}
+
+.task-panel__tags-label {
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 500;
+  color: var(--color-muted, var(--muted));
+}
+
+.task-panel__tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.task-panel__tag {
+  display: inline-flex;
+  align-items: center;
+}
+
+.task-panel__tag-remove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  margin-left: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.task-panel__tag-remove:hover,
+.task-panel__tag-remove:focus-visible {
+  opacity: 1;
+}
+
+.task-panel__tag-remove .icon-glyph {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.task-panel__tag-dialog .task-panel-dialog__card {
+  width: min(520px, 100%);
+}
+
+.task-panel__tag-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+}
+
+.task-panel__tag-dialog-current {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+}
+
+.task-panel__tag--recent {
+  border-color: var(--color-accent, var(--accent));
+}
+
+.task-panel__tag-suggestions {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2, 0.5rem);
+  background: color-mix(in oklab, var(--color-surface) 96%, transparent);
+  border: 1px solid var(--color-border, var(--border));
+  border-radius: var(--radius-md, 0.5rem);
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.task-panel__tag-suggestions-item {
+  margin: 0;
+}
+
+.task-panel__tag-suggestion {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
+  border: none;
+  border-radius: var(--radius-sm, 0.25rem);
+  background: transparent;
+  color: inherit;
+  font-size: var(--text-sm, 0.875rem);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--duration-med) var(--ease-standard),
+    color var(--duration-med) var(--ease-standard);
+}
+
+.task-panel__tag-suggestion:hover,
+.task-panel__tag-suggestion:focus-visible {
+  background: color-mix(in oklab, var(--color-accent) 12%, transparent);
+}
+
+.task-panel__tag-suggestion.active,
+.task-panel__tag-suggestion.active:hover,
+.task-panel__tag-suggestion.active:focus-visible {
+  background: color-mix(in oklab, var(--color-accent) 20%, transparent);
+  color: var(--color-fg, var(--fg));
+}
+
+.task-panel__tag-suggestion-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0;
+}
+
+.task-panel__tag-suggestion-part {
+  font-weight: 400;
+}
+
+.task-panel__tag-suggestion-part--match {
+  font-weight: 600;
+  color: color-mix(in oklab, var(--color-accent) 70%, var(--color-fg, var(--fg)) 30%);
+}
+
+.task-panel__tag-info {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-muted, var(--muted));
+}
+
+.task-panel__tag-hint {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-danger-strong);
+}
+</style>

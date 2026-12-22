@@ -1,7 +1,7 @@
 import type { ComputedRef, Ref } from 'vue'
 import { computed, ref } from 'vue'
 import type { SprintListItem, TaskDTO } from '../../api/types'
-import { titleCase } from '../../utils/text'
+import { sprintTargetOptions } from '../sprints/sprintAssignment'
 
 export interface UseTaskPanelSprintsOptions {
     form: { sprints: number[] }
@@ -19,11 +19,6 @@ export interface TaskPanelSprintsApi {
     hasSprints: ComputedRef<boolean>
     resetSprintsState: () => void
     applyTaskSprints: (task: TaskDTO) => void
-}
-
-function toSprintLabel(base: SprintListItem): string {
-    const name = base.label || base.display_name || `Sprint ${base.id}`
-    return `#${base.id} ${name}`.trim()
 }
 
 function directoryMissingSet(values: readonly number[] | undefined) {
@@ -121,30 +116,7 @@ export function useTaskPanelSprints(options: UseTaskPanelSprintsOptions): TaskPa
         return `Sprint metadata missing for ${formatted}.`
     })
 
-    const sprintOptions = computed(() => {
-        const optionsList: Array<{ value: string; label: string }> = []
-        const activeList = options.activeSprints.value
-        const activeLabel = (() => {
-            if (!activeList.length) return 'Auto (requires an active sprint)'
-            if (activeList.length === 1) {
-                const single = activeList[0]
-                if (single) return `Auto (active: ${toSprintLabel(single)})`
-                return 'Auto (requires an active sprint)'
-            }
-            return 'Auto (multiple active sprints – specify one)'
-        })()
-        optionsList.push({ value: 'active', label: activeLabel })
-        optionsList.push({ value: 'next', label: 'Next sprint' })
-        optionsList.push({ value: 'previous', label: 'Previous sprint' })
-
-        const sorted = [...options.sprintList.value].sort((a, b) => a.id - b.id)
-        sorted.forEach((item) => {
-            const name = item.label || item.display_name || `Sprint ${item.id}`
-            const state = titleCase(item.state)
-            optionsList.push({ value: String(item.id), label: `#${item.id} ${name} (${state})` })
-        })
-        return optionsList
-    })
+    const sprintOptions = computed(() => sprintTargetOptions(options.sprintList.value, options.activeSprints.value))
 
     const hasSprints = computed(() => options.sprintList.value.length > 0)
 

@@ -1,5 +1,7 @@
 import type { AgentJob, AgentJobPlanEntry, AgentJobTool, AgentJobTranscriptRef } from '../../api/agentTypes'
 import { useSse } from '../../composables/useSse'
+import type { TaskEvent } from '../../api/types'
+import { onJson } from '../../utils/sseJson'
 
 /** Every event an agent job sends; the job's log has the same kinds. */
 const JOB_EVENTS = [
@@ -67,27 +69,14 @@ interface AgentJobsFeedHandlers {
 export function useAgentJobsFeed(handlers: AgentJobsFeedHandlers): () => void {
     const { onJob, onQueueChanged, onOpen, onTaskUpdated, ignore = [] } = handlers
     const stream = useSse('/api/events')
-    const on = (kind: string, apply: (payload: unknown) => void) =>
-        stream.on(kind, (event) => {
-            if (!event.data) return
-            let payload: unknown
-            try {
-                payload = JSON.parse(String(event.data))
-            } catch (error) {
-                console.warn(`Ignored a malformed ${kind} event`, error)
-                return
-            }
-            if (payload && typeof payload === 'object') apply(payload)
-        })
     if (onJob) {
         for (const kind of JOB_EVENTS) {
-            if (!ignore.includes(kind)) on(kind, (payload) => onJob(kind, payload as AgentJobEvent))
+            if (!ignore.includes(kind)) onJson<AgentJobEvent>(stream, kind, (payload) => onJob(kind, payload))
         }
     }
     if (onQueueChanged) stream.on('agent_queue_changed', () => onQueueChanged())
     if (onTaskUpdated) {
-        on('task_updated', (payload) => {
-            const { id } = payload as { id?: unknown }
+        onJson<TaskEvent>(stream, 'task_updated', ({ id }) => {
             if (typeof id === 'string') onTaskUpdated(id)
         })
     }

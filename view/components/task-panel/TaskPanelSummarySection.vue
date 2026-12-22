@@ -133,3 +133,13 @@ function toArray<T>(value: T[] | Ref<T[]> | undefined | null): T[] {
   return Array.isArray(value) ? value : []
 }
 </script>
+
+<style scoped>
+.task-panel__title-input {
+  width: 100%;
+  font-size: var(--text-xl, 1.4rem);
+  font-weight: 600;
+  line-height: 1.3;
+  padding-block: var(--space-2, 0.5rem);
+}
+</style>

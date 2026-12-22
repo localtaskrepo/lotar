@@ -1087,12 +1087,12 @@ describe('SprintsList pagination', () => {
         localStorage.setItem('lotar.preferences.tasks.pageSize', '25')
         const wrapper = mount(SprintsList)
         await flushPromises()
-        expect((wrapper.vm as any).tasksPageSize).toBe(25)
+        expect((wrapper.vm as any).lists.tasksPageSize.value).toBe(25)
         expect(wrapper.findAll('#backlog tbody tr.task-row')).toHaveLength(25)
 
         await wrapper.find('#backlog nav[aria-label="Backlog pagination"] button[aria-label="Page 2"]').trigger('click')
         await flushPromises()
-        expect((wrapper.vm as any).backlogOffset).toBe(25)
+        expect((wrapper.vm as any).lists.backlogOffset.value).toBe(25)
 
         localStorage.setItem('lotar.preferences.tasks.pageSize', '50')
         window.dispatchEvent(
@@ -1100,8 +1100,8 @@ describe('SprintsList pagination', () => {
         )
         await flushPromises()
 
-        expect((wrapper.vm as any).tasksPageSize).toBe(50)
-        expect((wrapper.vm as any).backlogOffset).toBe(0)
+        expect((wrapper.vm as any).lists.tasksPageSize.value).toBe(50)
+        expect((wrapper.vm as any).lists.backlogOffset.value).toBe(0)
         expect(wrapper.findAll('#backlog tbody tr.task-row')).toHaveLength(50)
         wrapper.unmount()
     })
@@ -1112,13 +1112,13 @@ describe('SprintsList pagination', () => {
 
         await wrapper.find('#backlog nav[aria-label="Backlog pagination"] button[aria-label="Page 3"]').trigger('click')
         await flushPromises()
-        expect((wrapper.vm as any).backlogOffset).toBe(100)
+        expect((wrapper.vm as any).lists.backlogOffset.value).toBe(100)
 
         const vm = wrapper.vm as any
         vm.tasks = vm.tasks.slice(0, 30)
         await flushPromises()
 
-        expect(vm.backlogOffset).toBe(0)
+        expect(vm.lists.backlogOffset.value).toBe(0)
         expect(wrapper.findAll('#backlog tbody tr.task-row')).toHaveLength(30)
         expect(wrapper.find('#backlog nav[aria-label="Backlog pagination"]').exists()).toBe(false)
         wrapper.unmount()
@@ -1149,21 +1149,21 @@ describe('SprintsList pagination', () => {
         await wrapper.find('#backlog nav[aria-label="Backlog pagination"] button[aria-label="Page 2"]').trigger('click')
         await flushPromises()
         const vm = wrapper.vm as any
-        expect(vm.backlogOffset).toBe(25)
-        expect(vm.sprintTaskOffsets[1]).toBe(25)
+        expect(vm.lists.backlogOffset.value).toBe(25)
+        expect(vm.lists.sprintTaskOffsets[1]).toBe(25)
 
         vm.filter = { status: 'open' }
         await flushPromises()
-        expect(vm.backlogOffset).toBe(0)
-        expect(vm.sprintTaskOffsets[1]).toBeUndefined()
+        expect(vm.lists.backlogOffset.value).toBe(0)
+        expect(vm.lists.sprintTaskOffsets[1]).toBeUndefined()
 
         await sprintPager(wrapper, 1).find('button[aria-label="Page 3"]').trigger('click')
         await flushPromises()
-        expect(vm.sprintTaskOffsets[1]).toBe(50)
+        expect(vm.lists.sprintTaskOffsets[1]).toBe(50)
 
-        vm.sort.key = 'title'
+        vm.lists.sort.key = 'title'
         await flushPromises()
-        expect(vm.sprintTaskOffsets[1]).toBeUndefined()
+        expect(vm.lists.sprintTaskOffsets[1]).toBeUndefined()
         wrapper.unmount()
     })
 
@@ -1189,12 +1189,12 @@ describe('SprintsList pagination', () => {
         await sprintPager(wrapper, 2).find('button[aria-label="Page 2"]').trigger('click')
         await flushPromises()
         const vm = wrapper.vm as any
-        expect(vm.sprintTaskOffsets[2]).toBe(50)
+        expect(vm.lists.sprintTaskOffsets[2]).toBe(50)
 
         sprintsRef.value = [makeSprint(1)]
         await flushPromises()
 
-        expect(vm.sprintTaskOffsets[2]).toBeUndefined()
+        expect(vm.lists.sprintTaskOffsets[2]).toBeUndefined()
         wrapper.unmount()
     })
 

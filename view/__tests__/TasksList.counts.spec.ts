@@ -69,7 +69,7 @@ const tasksStore = {
         return handle
     }),
     upsert: vi.fn(),
-    remove: vi.fn(async () => {}),
+    remove: vi.fn(async () => ({ deleted: true, hard: false, warnings: new Array<string>() })),
 }
 
 const sprintsStore = {
@@ -303,23 +303,23 @@ describe('TasksList counts', () => {
         vm.pageOffset = 1
         await flushPromises()
         expect(vm.selectedIds).toEqual(['A-1'])
-        vm.openBulkDelete()
-        expect(vm.deleteDialogIds).toEqual(['A-1'])
+        vm.bulkActions.handleBulkAction('delete')
+        expect(vm.deletion.deleteDialogIds.value).toEqual(['A-1'])
         vm.filter = { project: 'B' }
         expect(vm.selectedIds).toEqual([])
-        expect(vm.deleteDialogOpen).toBe(false)
+        expect(vm.deletion.deleteDialogOpen.value).toBe(false)
         vm.setSelectedIds(['A-1'])
-        vm.openBulkDelete()
+        vm.bulkActions.handleBulkAction('delete')
         expect(vm.selectedIds).toEqual([])
-        expect(vm.deleteDialogIds).toEqual([])
+        expect(vm.deletion.deleteDialogIds.value).toEqual([])
         await vi.runAllTimersAsync()
         await flushPromises()
         vm.setSelectedIds(['B-1'])
-        vm.openBulkDelete()
-        expect(vm.deleteDialogIds).toEqual(['B-1'])
+        vm.bulkActions.handleBulkAction('delete')
+        expect(vm.deletion.deleteDialogIds.value).toEqual(['B-1'])
         vm.filter = { project: 'B', status: 'done' }
         expect(vm.selectedIds).toEqual([])
-        expect(vm.deleteDialogOpen).toBe(false)
+        expect(vm.deletion.deleteDialogOpen.value).toBe(false)
         wrapper.unmount()
     })
 
@@ -497,16 +497,16 @@ describe('TasksList counts', () => {
         await vi.runAllTimersAsync()
         const vm = wrapper.vm as any
         vm.setSelectedIds(['A-1', 'A-2'])
-        vm.openBulkDelete()
+        vm.bulkActions.handleBulkAction('delete')
         let finish!: () => void
         tasksStore.remove.mockClear()
         tasksStore.remove.mockImplementationOnce(
             () =>
-                new Promise<void>((resolve) => {
-                    finish = resolve
+                new Promise((resolve) => {
+                    finish = () => resolve({ deleted: true, hard: false, warnings: [] })
                 }),
         )
-        const pending = vm.submitDeleteDialog()
+        const pending = vm.deletion.submitDeleteDialog()
         vm.filter = { project: 'B' }
         finish()
         await pending

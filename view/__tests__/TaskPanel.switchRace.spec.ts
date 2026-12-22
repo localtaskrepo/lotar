@@ -212,7 +212,7 @@ describe('TaskPanel responses after switching tickets (DEV-995)', () => {
         const vm = wrapper.vm as any
         const slow = deferred()
         api.removeTaskLinkReference.mockReturnValueOnce(slow.promise)
-        const pending = vm.removeLinkReference('https://example.com/a')
+        const pending = vm.attachmentsState.removeLinkReference('https://example.com/a')
         await flushPromises()
 
         await switchTo(wrapper, 'B-1')
@@ -222,7 +222,7 @@ describe('TaskPanel responses after switching tickets (DEV-995)', () => {
 
         expectShowsB(wrapper)
         expect(vm.task.references).toHaveLength(2)
-        expect(vm.removingLinkUrl).toBeNull()
+        expect(vm.attachmentsState.removingLinkUrl.value).toBeNull()
         expect(useTaskStore()._map.value.get('A-1')?.title).toBe('A-1 unlinked')
     })
 
@@ -273,7 +273,7 @@ describe('TaskPanel responses after switching tickets (DEV-995)', () => {
         const vm = wrapper.vm as any
         const slow = deferred()
         api.removeTaskAttachment.mockReturnValueOnce(slow.promise)
-        vm.deferredRemoval.remove('one.png')
+        vm.attachmentsState.deferredRemoval.remove('one.png')
 
         await switchTo(wrapper, 'B-1')
         expect(api.removeTaskAttachment).toHaveBeenCalledWith({ id: 'A-1', stored_path: 'one.png' })
@@ -293,7 +293,7 @@ describe('TaskPanel responses after switching tickets (DEV-995)', () => {
         const vm = wrapper.vm as any
         let fail!: (error: Error) => void
         api.reorderTaskAttachments.mockReturnValueOnce(new Promise((_, no) => (fail = no)))
-        const first = vm.saveAttachmentOrder(['two.png', 'one.png', 'three.png'])
+        vm.attachmentsState.useAsCover('two.png')
         await flushPromises()
 
         await switchTo(wrapper, 'B-1')
@@ -302,11 +302,12 @@ describe('TaskPanel responses after switching tickets (DEV-995)', () => {
         api.reorderTaskAttachments.mockResolvedValueOnce(
             task('A-1', { references: newer.map((attachment) => ({ attachment })) }),
         )
-        await vm.saveAttachmentOrder(newer)
+        vm.attachmentsState.useAsCover('three.png')
+        await flushPromises()
+        expect(api.reorderTaskAttachments).toHaveBeenLastCalledWith({ id: 'A-1', attachments: newer })
         expect(order(vm)).toEqual(newer)
 
         fail(new Error('server busy'))
-        await first
         await flushPromises()
         expect(order(vm)).toEqual(newer)
     })

@@ -1,7 +1,8 @@
 import { ref } from 'vue'
 import { api } from '../api/client'
-import type { SyncReportEntry, SyncReportMeta, SyncResponse } from '../api/types'
+import type { SyncEvent, SyncReportEntry, SyncReportMeta, SyncResponse } from '../api/types'
 import { useSse } from './useSse'
+import { onJson } from '../utils/sseJson'
 
 export type SyncAction = 'pull' | 'push' | 'check'
 export type SyncRunStatus = 'running' | 'success' | 'error' | 'unknown'
@@ -81,21 +82,6 @@ function makeRunId(remote: string): string {
 
 function actionLabel(action: SyncAction): string {
     return action === 'check' ? 'CHECK' : action.toUpperCase()
-}
-
-/** A sync SSE payload (sync_started, sync_progress, sync_completed, sync_failed); the fields depend on the kind. */
-interface SyncEventPayload {
-    run_id?: string
-    direction?: string
-    remote?: string
-    project?: string | null
-    dry_run?: boolean
-    started_at?: string
-    finished_at?: string
-    summary?: SyncResponse['summary']
-    entry?: SyncReportEntry
-    report?: SyncReportMeta
-    error?: string
 }
 
 function projectOrNull(value: unknown): string | null {
@@ -229,14 +215,14 @@ export function useSyncRuns(
         return externalRuns.value.filter((run) => scope === '' || run.execProject === scope)
     }
 
-    function handleStarted(payload: SyncEventPayload | null) {
-        const runId = payload?.run_id?.trim() ?? ''
+    function handleStarted(payload: SyncEvent) {
+        const runId = payload.run_id?.trim() ?? ''
         if (!runId) return
-        const remote = payload?.remote ?? 'unknown'
-        const action = (payload?.direction ?? 'pull') as SyncAction
-        const execProject = projectOrNull(payload?.project)
-        const startedAt = payload?.started_at ?? new Date().toISOString()
-        const dryRun = typeof payload?.dry_run === 'boolean' ? payload.dry_run : undefined
+        const remote = payload.remote ?? 'unknown'
+        const action = (payload.direction ?? 'pull') as SyncAction
+        const execProject = projectOrNull(payload.project)
+        const startedAt = payload.started_at ?? new Date().toISOString()
+        const dryRun = typeof payload.dry_run === 'boolean' ? payload.dry_run : undefined
         const known = findKnown(runId)
         if (known) {
             patchKnown(runId, {
@@ -261,9 +247,9 @@ export function useSyncRuns(
         })
     }
 
-    function handleProgress(payload: SyncEventPayload | null) {
-        const runId = payload?.run_id?.trim() ?? ''
-        const entry = payload?.entry
+    function handleProgress(payload: SyncEvent) {
+        const runId = payload.run_id?.trim() ?? ''
+        const entry = payload.entry
         if (!runId || !entry) return
         const action = (payload.direction ?? 'pull') as SyncAction
         const known = findKnown(runId)
@@ -300,11 +286,11 @@ export function useSyncRuns(
         options.onExternalProgress?.(updated)
     }
 
-    function handleCompleted(payload: SyncEventPayload | null) {
-        const runId = payload?.run_id?.trim() ?? ''
+    function handleCompleted(payload: SyncEvent) {
+        const runId = payload.run_id?.trim() ?? ''
         if (!runId) return
-        const report = payload?.report
-        const finishedAt = payload?.finished_at ?? new Date().toISOString()
+        const report = payload.report
+        const finishedAt = payload.finished_at ?? new Date().toISOString()
         const known = findKnown(runId)
         if (known) {
             if (known.status !== 'success') {
@@ -343,11 +329,11 @@ export function useSyncRuns(
         options.onExternalFinalized?.(updated)
     }
 
-    function handleFailed(payload: SyncEventPayload | null) {
-        const runId = payload?.run_id?.trim() ?? ''
+    function handleFailed(payload: SyncEvent) {
+        const runId = payload.run_id?.trim() ?? ''
         if (!runId) return
-        const message = payload?.error ?? 'Sync failed'
-        const finishedAt = payload?.finished_at ?? new Date().toISOString()
+        const message = payload.error ?? 'Sync failed'
+        const finishedAt = payload.finished_at ?? new Date().toISOString()
         const known = findKnown(runId)
         if (known) {
             const outcome = failRun(runId, message)
@@ -472,23 +458,14 @@ export function useSyncRuns(
                 },
             },
         )
-        const bindings: Array<[string, (payload: SyncEventPayload | null) => void]> = [
+        const bindings: Array<[string, (payload: SyncEvent) => void]> = [
             ['sync_started', handleStarted],
             ['sync_progress', handleProgress],
             ['sync_completed', handleCompleted],
             ['sync_failed', handleFailed],
         ]
         for (const [kind, handler] of bindings) {
-            const wrapped = (ev: MessageEvent) => {
-                if (!ev.data) return
-                try {
-                    handler(JSON.parse(String(ev.data)) as SyncEventPayload | null)
-                } catch (err) {
-                    console.warn('Failed to parse sync SSE payload', err)
-                }
-            }
-            sse.on(kind, wrapped)
-            unsubscribers.push(() => sse?.off(kind, wrapped))
+            unsubscribers.push(onJson<SyncEvent>(sse, kind, handler))
         }
     }
 

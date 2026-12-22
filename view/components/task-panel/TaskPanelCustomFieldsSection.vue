@@ -131,6 +131,25 @@ const emit = defineEmits<{
 </script>
 
 <style scoped>
+.task-panel__custom-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+}
+
+.task-panel__custom-row {
+  display: flex;
+  gap: var(--space-2, 0.5rem);
+  align-items: center;
+}
+
+.task-panel__custom-row > *:first-child,
+.task-panel__custom-row > *:nth-child(2) {
+  flex: 1;
+  /* Inputs keep a wide default size; let them shrink on phones. */
+  min-width: 0;
+}
+
 .task-panel__custom-error {
   margin: calc(-1 * var(--space-1, 0.25rem)) 0 0;
   color: var(--color-danger);

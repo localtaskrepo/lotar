@@ -95,6 +95,7 @@ import { displayText, isDeletedTask, projectOf } from '../utils/text'
 import { registerTaskQueryInvalidator } from './useCompletionPolicy'
 import { features, type FeatureExtension } from '../features/registry'
 import { useSse } from './useSse'
+import { onJson } from '../utils/sseJson'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -1368,8 +1369,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
     }
 
     /** task_* SSE payload: a full TaskDTO (API writes) or just `{ id }` (file watcher, deletes). */
-    function handleSseEvent(kind: string, payload: Partial<TaskDTO> | null) {
-        if (!payload) return
+    function handleSseEvent(kind: string, payload: Partial<TaskDTO>) {
         const id = payload.id
         if (id) refreshParentsOf(id, payload)
 
@@ -1443,33 +1443,17 @@ function createTaskStore(client: ApiClient): TaskStoreState {
 
         const kinds = ['task_created', 'task_updated', 'task_deleted'] as const
         for (const kind of kinds) {
-            const handler = (ev: MessageEvent) => {
-                if (!ev.data) return
-                try {
-                    handleSseEvent(kind, JSON.parse(String(ev.data)) as Partial<TaskDTO> | null)
-                } catch {
-                    /* ignore malformed */
-                }
-            }
-            sseHandle.on(kind, handler)
-            sseCleaners.push(() => sseHandle?.off(kind, handler))
+            sseCleaners.push(onJson<TaskDTO>(sseHandle, kind, (task) => handleSseEvent(kind, task)))
         }
 
         // Forward task_error events to registered listeners
-        const errorHandler = (ev: MessageEvent) => {
-            if (!ev.data) return
-            try {
-                const data = JSON.parse(String(ev.data)) as { id?: string; message?: string } | null
-                if (data?.id && data.message) {
-                    const event = { ...data, id: data.id, message: data.message }
-                    for (const cb of errorListeners) cb(event)
-                }
-            } catch {
-                /* ignore malformed */
-            }
-        }
-        sseHandle.on('task_error', errorHandler)
-        sseCleaners.push(() => sseHandle?.off('task_error', errorHandler))
+        sseCleaners.push(
+            onJson<{ id: string; message: string }>(sseHandle, 'task_error', (data) => {
+                if (!data.id || !data.message) return
+                const event = { ...data, id: data.id, message: data.message }
+                for (const cb of errorListeners) cb(event)
+            }),
+        )
 
         const followed = new Set<FeatureExtension>()
         const stopFollowing = watch(

@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, reactive, watch, type Ref } from 'vue'
-import type { TaskDTO, TaskRelationships } from '../api/types'
+import type { TaskDTO, TaskRelationships, TaskRestoredEvent } from '../api/types'
 import {
     relationshipCategories,
     relationshipEntries,
@@ -8,6 +8,7 @@ import {
     type RelationshipIntent,
 } from '../utils/relationships'
 import { useSse } from './useSse'
+import { onJson } from '../utils/sseJson'
 
 interface UseTaskRelationshipsOptions {
     mode: Ref<'create' | 'edit'>
@@ -73,13 +74,8 @@ export function useTaskRelationships(options: UseTaskRelationshipsOptions) {
             },
         )
         for (const event of ['task_updated', 'task_deleted', 'task_restored'])
-            stream.on(event, (message) => {
-                try {
-                    const payload = JSON.parse(String(message.data)) as { id?: string; task?: { id?: string } } | null
-                    if ((payload?.id || payload?.task?.id) === options.taskId()) void refreshRelationships()
-                } catch {
-                    /* Ignore malformed events; reconnect reconciles current state. */
-                }
+            onJson<TaskRestoredEvent>(stream, event, (payload) => {
+                if ((payload.id || payload.task?.id) === options.taskId()) void refreshRelationships()
             })
     })
     function resetRelationships() {

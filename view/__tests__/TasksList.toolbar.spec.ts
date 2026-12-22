@@ -349,7 +349,7 @@ describe('TasksList toolbar actions', () => {
         await wrapper.find('button[aria-label="Bulk select"]').trigger('click')
         const vm = wrapper.vm as any
         vm.setSelectedIds(['PRJ-1'])
-        vm.openFieldDialog()
+        vm.bulkActions.handleBulkAction('set-field')
         await flushPromises()
 
         const options = wrapper.findAll('[data-testid="bulk-field-name"] option')
@@ -374,7 +374,7 @@ describe('TasksList toolbar actions', () => {
         await wrapper.find('button[aria-label="Bulk select"]').trigger('click')
         const vm = wrapper.vm as any
         vm.setSelectedIds(['PRJ-1'])
-        vm.openFieldDialog()
+        vm.bulkActions.handleBulkAction('set-field')
         await flushPromises()
 
         const options = wrapper.findAll('[data-testid="bulk-field-name"] option')

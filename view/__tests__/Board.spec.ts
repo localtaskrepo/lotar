@@ -104,7 +104,7 @@ describe('Board field visibility', () => {
         try {
             await flushPromises()
             const vm = wrapper.vm as any
-            vm.collapsedGroups = new Set(['kept'])
+            vm.swimlanes.collapsedGroups.value = new Set(['kept'])
             const queries = tasksStore.getQuery.mock.calls.length
             const configs = configStore.refresh.mock.calls.length
             const handle = boardHandleFor({ project: 'ACME' })
@@ -116,7 +116,7 @@ describe('Board field visibility', () => {
             expect(tasksStore.getQuery).toHaveBeenCalledTimes(queries)
             expect(configStore.refresh).toHaveBeenCalledTimes(configs)
             expect(handle.refresh).toHaveBeenCalledTimes(refreshes)
-            expect([...vm.collapsedGroups]).toEqual(['kept'])
+            expect([...vm.swimlanes.collapsedGroups.value]).toEqual(['kept'])
             route.state.query = { project: 'BETA' }
             await flushPromises()
             expect(configStore.refresh).toHaveBeenLastCalledWith('BETA')
@@ -206,18 +206,18 @@ describe('Board field visibility', () => {
             const wrapper = mount(Board)
             await flushPromises()
             const vm = wrapper.vm as any
-            vm.onDragStart(taskMap.value.get('BETA-1'))
+            vm.moves.onDragStart(taskMap.value.get('BETA-1'))
             await flushPromises()
             expect(wrapper.find('.col.column[data-status="Doing"]').classes()).toContain('drop-refused')
             expect(wrapper.find('.col.column[data-status="Done"]').classes()).not.toContain('drop-refused')
             const doing = vm.boardColumns.find((col: { label: string }) => col.label === 'Doing')
-            await vm.onDrop(doing)
+            await vm.moves.onDrop(doing)
             expect(setStatusMock).not.toHaveBeenCalled()
             expect(showToast).toHaveBeenCalledWith('Not moved: BETA has no status Doing')
             expect(taskMap.value.get('BETA-1')?.status).toBe('Review')
 
-            vm.onDragStart(taskMap.value.get('BETA-1'))
-            await vm.onDrop(vm.boardColumns.find((col: { label: string }) => col.label === 'Done'))
+            vm.moves.onDragStart(taskMap.value.get('BETA-1'))
+            await vm.moves.onDrop(vm.boardColumns.find((col: { label: string }) => col.label === 'Done'))
             expect(setStatusMock).toHaveBeenCalledWith('BETA-1', 'Done')
             wrapper.unmount()
         })
@@ -247,8 +247,8 @@ describe('Board field visibility', () => {
             await flushPromises()
             const vm = wrapper.vm as any
             expect(columnStatuses(wrapper)).toEqual(['Todo', 'Doing', 'Done', '__other__'])
-            vm.onDragStart(taskMap.value.get('BETA-1'))
-            await vm.onDrop(vm.boardColumns.find((col: { label: string }) => col.label === 'Doing'))
+            vm.moves.onDragStart(taskMap.value.get('BETA-1'))
+            await vm.moves.onDrop(vm.boardColumns.find((col: { label: string }) => col.label === 'Doing'))
             expect(setStatusMock).toHaveBeenCalledWith('BETA-1', 'Doing')
             wrapper.unmount()
         })
@@ -568,8 +568,8 @@ describe('Board group-by swimlanes', () => {
         expect(lanes[1]).toContain('ACME-4 Payments')
         const vm = wrapper.vm as any
         const todo = vm.boardColumns.find((col: any) => col.label === 'Todo')
-        expect(vm.groupedColumnTasks(todo, 'ACME-1').map((t: TaskDTO) => t.id)).toEqual(['ACME-2'])
-        expect(vm.groupedColumnTasks(todo, 'ACME-4').map((t: TaskDTO) => t.id)).toEqual(['ACME-3'])
+        expect(vm.swimlanes.groupedColumnTasks(todo, 'ACME-1').map((t: TaskDTO) => t.id)).toEqual(['ACME-2'])
+        expect(vm.swimlanes.groupedColumnTasks(todo, 'ACME-4').map((t: TaskDTO) => t.id)).toEqual(['ACME-3'])
         expect(tasksStore.fetchOne).not.toHaveBeenCalled()
         wrapper.unmount()
     })
@@ -593,9 +593,9 @@ describe('Board group-by swimlanes', () => {
         expect(lanes.some((text) => text.includes('ACME-2 Payments'))).toBe(true)
         const vm = wrapper.vm as any
         const todo = vm.boardColumns.find((col: any) => col.label === 'Todo')
-        expect(vm.groupedColumnTasks(todo, 'ACME-1').map((t: TaskDTO) => t.id)).toEqual(['ACME-3'])
-        expect(vm.groupedColumnTasks(todo, 'ACME-2').map((t: TaskDTO) => t.id)).toEqual(['ACME-3'])
-        expect(vm.groupedColumnTasks(todo, '(none)').map((t: TaskDTO) => t.id)).not.toContain('ACME-3')
+        expect(vm.swimlanes.groupedColumnTasks(todo, 'ACME-1').map((t: TaskDTO) => t.id)).toEqual(['ACME-3'])
+        expect(vm.swimlanes.groupedColumnTasks(todo, 'ACME-2').map((t: TaskDTO) => t.id)).toEqual(['ACME-3'])
+        expect(vm.swimlanes.groupedColumnTasks(todo, '(none)').map((t: TaskDTO) => t.id)).not.toContain('ACME-3')
         expect(tasksStore.fetchOne).not.toHaveBeenCalled()
         wrapper.unmount()
     })

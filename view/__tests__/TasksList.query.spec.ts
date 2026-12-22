@@ -459,7 +459,7 @@ describe('TasksList keyed query presentation (DEV-65)', () => {
         // Actions are inaccessible while the new query is pending.
         expect(vm.selectionReady).toBe(false)
         expect(vm.exportDisabled).toBe(true)
-        expect(vm.disableBulkActions).toBe(true)
+        expect(vm.bulkActions.disableBulkActions.value).toBe(true)
 
         // Started phase (refresh in flight): same pending presentation.
         projectB.status.value = 'loading'

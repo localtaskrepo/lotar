@@ -89,6 +89,7 @@ vi.mock('../components/FilterBar.vue', () => ({
           <div class="filter-bar">
             <button type="button" class="set-due-overdue" @click="$emit('update:value', { due: 'overdue' })">od</button>
             <button type="button" class="set-due-today" @click="$emit('update:value', { due: 'today' })">td</button>
+            <button type="button" class="set-due-typed" @click="$emit('update:value', { due: 'Today' })">typed</button>
           </div>
         `,
     },
@@ -335,6 +336,27 @@ describe('SprintsList due smart filters and row styling (DEV-21)', () => {
 
         const rows = wrapper.findAll('#backlog tbody tr.task-row')
         expect(rows).toHaveLength(2)
+        wrapper.unmount()
+    })
+
+    it('accepts a due filter typed with capitals, as the server does', async () => {
+        const tasks = [makeTask('PRJ-001', { status: 'Todo', due_date: '2026-01-05' })]
+        vi.mocked(api.listTasks).mockResolvedValue({
+            status: 'ok',
+            count: tasks.length,
+            total: tasks.length,
+            limit: 1000,
+            offset: 0,
+            tasks,
+        } as any)
+
+        const wrapper = await mountSprints()
+
+        await wrapper.find('.set-due-typed').trigger('click')
+        await vi.advanceTimersByTimeAsync(400)
+        await flushPromises()
+
+        expect(wrapper.findAll('#backlog tbody tr.task-row')).toHaveLength(1)
         wrapper.unmount()
     })
 

@@ -1,0 +1,40 @@
+/* The dialogs of the Tasks page. */
+.tasks-modal__form {
+    gap: 16px;
+}
+
+.tasks-modal__header {
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+/* A long hint wraps beside the close button instead of pushing it below. */
+.tasks-modal__header > .col {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.tasks-modal__footer {
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.tasks-modal__hint {
+    font-size: var(--text-sm, 0.875rem);
+}
+
+.tasks-modal__hint--danger {
+    color: var(--color-danger);
+}
+
+.tasks-modal__error {
+    color: var(--color-danger);
+    font-size: var(--text-sm, 0.875rem);
+}
+
+.tasks-modal__checkbox {
+    gap: 8px;
+    align-items: center;
+}

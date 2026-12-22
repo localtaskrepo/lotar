@@ -1,3 +1,6 @@
+import type { TaskEvent } from '../api/types'
+import { eventJson } from './sseJson'
+
 /**
  * DEV-1365: pages that hold their own task rows collect the IDs of SSE task
  * events and refresh just those tasks. A burst shares one flush, flushes start
@@ -86,10 +89,6 @@ export function createTaskEventBatch(
 
 /** The task ID an SSE task event names, or null (then reload in full). */
 export function eventTaskId(event: { data?: unknown }): string | null {
-    try {
-        const payload = JSON.parse(String(event.data)) as { id?: unknown } | null
-        return typeof payload?.id === 'string' ? payload.id : null
-    } catch {
-        return null
-    }
+    const id = eventJson<TaskEvent>(event)?.id
+    return typeof id === 'string' ? id : null
 }

@@ -266,6 +266,57 @@ function onToggle(group: string, value: string) {
 </script>
 
 <style scoped>
+.task-panel__history-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+}
+
+.task-panel__history-actor {
+  font-weight: 600;
+}
+
+.task-panel__history-changes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+}
+
+.task-panel__history-change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+}
+
+.task-panel__history-change strong {
+  font-size: var(--text-xs, 0.75rem);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-muted, var(--muted));
+}
+
+.task-panel__history-change-values {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.task-panel__history-old {
+  color: var(--color-muted, var(--muted));
+  text-decoration: line-through;
+}
+
+.task-panel__history-new {
+  font-weight: 600;
+}
+
 .timeline__kind {
   font-size: var(--text-xs, 0.75rem);
   font-weight: 600;

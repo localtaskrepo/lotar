@@ -94,100 +94,7 @@
             <span class="tasks-toolbar-selected__label">Selected:</span>
             {{ scopedSelection.length }} / {{ shownCount }}
           </span>
-          <div v-if="bulk" class="bulk-menu-wrapper">
-            <UiButton
-              icon-only
-              type="button"
-              aria-label="Bulk actions"
-              title="Bulk actions"
-              :disabled="disableBulkActions"
-              ref="bulkMenuButton"
-              @click.stop="toggleBulkMenu"
-            >
-              <IconGlyph name="dots-horizontal" />
-            </UiButton>
-            <div
-              v-if="showBulkMenu"
-              class="menu-popover card bulk-actions-menu"
-              ref="bulkMenuPopover"
-              role="menu"
-              @click.stop
-            >
-              <button
-                class="menu-item"
-                type="button"
-                :disabled="disableBulkActions"
-                @click="handleBulkAction('assign')"
-              >
-                <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="user-add" /></span>
-                <span class="menu-item__label">Assign…</span>
-              </button>
-              <button
-                class="menu-item"
-                type="button"
-                :disabled="disableBulkActions"
-                @click="handleBulkAction('unassign')"
-              >
-                <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="user-remove" /></span>
-                <span class="menu-item__label">Clear assignee</span>
-              </button>
-              <button
-                class="menu-item"
-                type="button"
-                data-testid="bulk-set-field"
-                :disabled="disableBulkActions || !bulkFieldNames.length"
-                @click="handleBulkAction('set-field')"
-              >
-                <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="edit" /></span>
-                <span class="menu-item__label">Set field…</span>
-              </button>
-              <button
-                class="menu-item"
-                type="button"
-                :disabled="disableSprintActions"
-                @click="handleBulkAction('sprint-add')"
-              >
-                <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="flag" /></span>
-                <span class="menu-item__label">Add to sprint…</span>
-              </button>
-              <button
-                class="menu-item"
-                type="button"
-                :disabled="disableSprintActions"
-                @click="handleBulkAction('sprint-remove')"
-              >
-                <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="flag-remove" /></span>
-                <span class="menu-item__label">Remove from sprint…</span>
-              </button>
-              <button
-                class="menu-item"
-                type="button"
-                :disabled="disableReleaseActions"
-                @click="handleBulkAction('release-add')"
-              >
-                <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="flag" /></span>
-                <span class="menu-item__label">Add to release…</span>
-              </button>
-              <button
-                class="menu-item"
-                type="button"
-                :disabled="disableReleaseActions"
-                @click="handleBulkAction('release-remove')"
-              >
-                <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="flag-remove" /></span>
-                <span class="menu-item__label">Remove from release…</span>
-              </button>
-              <button
-                class="menu-item danger"
-                type="button"
-                :disabled="disableBulkActions"
-                @click="handleBulkAction('delete')"
-              >
-                <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="trash" /></span>
-                <span class="menu-item__label">Delete tasks…</span>
-              </button>
-            </div>
-          </div>
+          <BulkActionsMenu v-if="bulk" :state="bulkActions" />
           <UiButton
             type="button"
             class="tasks-toolbar-btn"
@@ -251,17 +158,17 @@
         @update:sort="onTableSort"
         @update:selected-ids="setSelectedIds"
         @open="view"
-        @delete="openSingleDelete"
+        @delete="openDeleteDialog([$event], 'single')"
         @restore="restoreTask"
-        @delete-forever="openSingleDeleteForever"
+        @delete-forever="openDeleteDialog([$event], 'single', true)"
         @update-title="onUpdateTitle"
         @update-tags="onUpdateTags"
         @edit-tags="onEditTags"
         @set-status="onQuickStatus"
-        @assign="openSingleAssign"
-        @unassign="unassignOne"
-        @sprint-add="openSingleSprintAdd"
-        @sprint-remove="openSingleSprintRemove"
+        @assign="openAssignDialog([$event], 'single')"
+        @unassign="unassignTasks([$event])"
+        @sprint-add="openSprintDialog([$event], 'add')"
+        @sprint-remove="openSprintDialog([$event], 'remove')"
         @release-add="openReleaseDialog([$event], 'add')"
       />
     </div>
@@ -276,265 +183,24 @@
       @page="goToPage"
     />
 
-    <UiModal :open="assignDialogOpen" :aria-label="assignDialogTitle" @close="closeAssignDialog">
-      <form class="col tasks-modal__form" @submit.prevent="submitAssignDialog">
-        <header class="row tasks-modal__header">
-          <div class="col" style="gap: 4px">
-            <h2>{{ assignDialogTitle }}</h2>
-            <p class="muted tasks-modal__hint">Pick a person or agent, or type a name.</p>
-          </div>
-          <UiButton
-            variant="ghost"
-            icon-only
-            type="button"
-            aria-label="Close dialog"
-            title="Close dialog"
-            :disabled="assignDialogSubmitting"
-            @click="closeAssignDialog"
-          >
-            <IconGlyph name="close" />
-          </UiButton>
-        </header>
-        <div class="col" style="gap: 4px">
-          <label class="muted" for="tasks-assign-picker">Assignee</label>
-          <AssigneePicker
-            id="tasks-assign-picker"
-            ref="assignPickerRef"
-            v-model="assignInputValue"
-            aria-label="Assignee"
-            placeholder="Choose a person or agent"
-            :people="assignPeople"
-            :profiles="assignProfiles"
-            :whoami="assignWhoami"
-          />
-        </div>
-        <footer class="row tasks-modal__footer">
-          <UiButton variant="primary" type="submit" :disabled="assignDialogSubmitting || !assignInputValue.trim()">
-            {{ assignDialogSubmitting ? 'Assigning…' : assignDialogTitle }}
-          </UiButton>
-          <UiButton variant="ghost" type="button" :disabled="assignDialogSubmitting" @click="closeAssignDialog"
-            >Cancel</UiButton
-          >
-        </footer>
-      </form>
-    </UiModal>
-
-    <UiModal :open="fieldDialogOpen" :aria-label="fieldDialogTitle" @close="closeFieldDialog">
-      <form class="col tasks-modal__form" data-testid="bulk-field-dialog" @submit.prevent="submitFieldDialog">
-        <header class="row tasks-modal__header">
-          <div class="col" style="gap: 4px">
-            <h2>{{ fieldDialogTitle }}</h2>
-            <p class="muted tasks-modal__hint">
-              Leave the value empty to clear the field. Other fields stay as they are.
-            </p>
-          </div>
-          <UiButton
-            variant="ghost"
-            icon-only
-            type="button"
-            aria-label="Close dialog"
-            title="Close dialog"
-            :disabled="fieldDialogSubmitting"
-            @click="closeFieldDialog"
-          >
-            <IconGlyph name="close" />
-          </UiButton>
-        </header>
-        <label class="col" style="gap: 4px">
-          <span class="muted">Field</span>
-          <select v-model="fieldDialogName" class="input" data-testid="bulk-field-name">
-            <option v-for="name in bulkFieldNames" :key="name" :value="name">{{ bulkFieldLabels.get(name) }}</option>
-          </select>
-        </label>
-        <label class="col" style="gap: 4px">
-          <span class="muted">Value</span>
-          <input
-            ref="fieldValueInputRef"
-            v-model="fieldDialogValue"
-            class="input"
-            data-testid="bulk-field-value"
-            autocomplete="off"
-            :placeholder="fieldDialogIsVersion ? 'e.g. 0.15.0' : 'empty clears the field'"
-            :aria-invalid="fieldDialogError ? 'true' : undefined"
-            :aria-describedby="fieldDialogError ? 'bulk-field-error' : undefined"
-          />
-          <span v-if="fieldDialogError" id="bulk-field-error" class="tasks-modal__error" role="alert">{{
-            fieldDialogError
-          }}</span>
-        </label>
-        <footer class="row tasks-modal__footer">
-          <UiButton
-            variant="primary"
-            type="submit"
-            data-testid="bulk-field-submit"
-            :disabled="fieldDialogSubmitting || !fieldDialogName || !!fieldDialogError"
-          >
-            {{ fieldDialogSubmitting ? 'Saving…' : fieldDialogValue.trim() ? 'Set field' : 'Clear field' }}
-          </UiButton>
-          <UiButton variant="ghost" type="button" :disabled="fieldDialogSubmitting" @click="closeFieldDialog"
-            >Cancel</UiButton
-          >
-        </footer>
-      </form>
-    </UiModal>
-
-    <UiModal :open="sprintDialogOpen" :aria-label="sprintDialogTitle" @close="closeSprintDialog">
-      <form class="col tasks-modal__form" @submit.prevent="submitSprintDialog">
-        <header class="row tasks-modal__header">
-          <div class="col" style="gap: 4px">
-            <h2>{{ sprintDialogTitle }}</h2>
-            <p class="muted tasks-modal__hint">
-              Choose the sprint target for the selected task{{ sprintDialogIds.length === 1 ? '' : 's' }}.
-            </p>
-          </div>
-          <UiButton
-            variant="ghost"
-            icon-only
-            type="button"
-            aria-label="Close dialog"
-            title="Close dialog"
-            :disabled="sprintDialogSubmitting"
-            @click="closeSprintDialog"
-          >
-            <IconGlyph name="close" />
-          </UiButton>
-        </header>
-        <label class="col" style="gap: 4px">
-          <span class="muted">Sprint</span>
-          <select class="input" v-model="sprintDialogSelection" :disabled="!sprintOptions.length">
-            <option v-for="opt in sprintOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-          </select>
-        </label>
-        <p v-if="!sprintOptions.length" class="muted tasks-modal__hint">No sprints available yet. Create one first.</p>
-        <label v-if="sprintDialogMode === 'add'" class="row tasks-modal__checkbox">
-          <input type="checkbox" v-model="sprintDialogKeepExisting" />
-          Keep existing sprint memberships
-        </label>
-        <label v-if="sprintDialogMode === 'add'" class="row tasks-modal__checkbox">
-          <input type="checkbox" v-model="sprintDialogAllowClosed" />
-          Allow assigning to closed sprints
-        </label>
-        <footer class="row tasks-modal__footer">
-          <UiButton variant="primary" type="submit" :disabled="sprintDialogSubmitting || !sprintOptions.length">
-            {{
-              sprintDialogSubmitting
-                ? sprintDialogMode === 'add'
-                  ? 'Assigning…'
-                  : 'Removing…'
-                : sprintDialogMode === 'add'
-                  ? 'Assign to sprint'
-                  : 'Remove from sprint'
-            }}
-          </UiButton>
-          <UiButton variant="ghost" type="button" :disabled="sprintDialogSubmitting" @click="closeSprintDialog"
-            >Cancel</UiButton
-          >
-        </footer>
-      </form>
-    </UiModal>
-
-    <UiModal :open="releaseDialog.open" :aria-label="releaseDialogTitle" @close="closeReleaseDialog">
-      <form class="col tasks-modal__form" @submit.prevent="submitReleaseDialog">
-        <header class="row tasks-modal__header">
-          <div class="col" style="gap: 4px">
-            <h2>{{ releaseDialogTitle }}</h2>
-            <p class="muted tasks-modal__hint">
-              {{
-                releaseDialog.mode === 'add'
-                  ? 'The tasks keep the releases they are already in.'
-                  : 'The tasks stay in their other releases.'
-              }}
-            </p>
-          </div>
-          <UiButton
-            variant="ghost"
-            icon-only
-            type="button"
-            aria-label="Close dialog"
-            title="Close dialog"
-            :disabled="releaseDialog.submitting"
-            @click="closeReleaseDialog"
-          >
-            <IconGlyph name="close" />
-          </UiButton>
-        </header>
-        <label class="col" style="gap: 4px">
-          <span class="muted">Release</span>
-          <select class="input" v-model="releaseDialog.selection" :disabled="!releaseList.length">
-            <option v-for="release in releaseList" :key="release.id" :value="String(release.id)">
-              {{ releaseLookup[release.id]?.label }}
-            </option>
-          </select>
-        </label>
-        <footer class="row tasks-modal__footer">
-          <UiButton variant="primary" type="submit" :disabled="releaseDialog.submitting || !releaseDialog.selection">
-            {{
-              releaseDialog.submitting
-                ? 'Saving…'
-                : releaseDialog.mode === 'add'
-                  ? 'Add to release'
-                  : 'Remove from release'
-            }}
-          </UiButton>
-          <UiButton variant="ghost" type="button" :disabled="releaseDialog.submitting" @click="closeReleaseDialog"
-            >Cancel</UiButton
-          >
-        </footer>
-      </form>
-    </UiModal>
-
-    <UiModal :open="deleteDialogOpen" :aria-label="deleteDialogTitle" @close="closeDeleteDialog">
-      <div class="col tasks-modal__form">
-        <header class="row tasks-modal__header">
-          <div class="col" style="gap: 4px">
-            <h2>{{ deleteDialogTitle }}</h2>
-            <p v-if="!deleteDialogHard" class="muted tasks-modal__hint">
-              Deleted tasks move to the trash. Restore them any time from the Deleted filter.
-            </p>
-            <p v-else class="muted tasks-modal__hint tasks-modal__hint--danger">
-              This permanently removes the task and its history. This cannot be undone.
-            </p>
-          </div>
-          <UiButton
-            variant="ghost"
-            icon-only
-            type="button"
-            aria-label="Close dialog"
-            title="Close dialog"
-            :disabled="deleteDialogSubmitting"
-            @click="closeDeleteDialog"
-          >
-            <IconGlyph name="close" />
-          </UiButton>
-        </header>
-        <p v-if="!deleteDialogHard">
-          Are you sure you want to delete the selected task{{ deleteDialogIds.length === 1 ? '' : 's' }}?
-        </p>
-        <div v-else class="col" style="gap: 8px">
-          <p>
-            Permanently delete the selected task{{ deleteDialogIds.length === 1 ? '' : 's' }}? Attached repository files
-            are kept; managed attachment blobs that are still referenced elsewhere are retained.
-          </p>
-          <label class="row tasks-modal__checkbox">
-            <input type="checkbox" v-model="deleteDialogConfirmed" />
-            I understand this cannot be undone
-          </label>
-        </div>
-        <footer class="row tasks-modal__footer">
-          <UiButton
-            variant="danger"
-            type="button"
-            :disabled="deleteDialogSubmitting || (deleteDialogHard && !deleteDialogConfirmed)"
-            @click="submitDeleteDialog"
-          >
-            {{ deleteDialogSubmitting ? 'Deleting…' : deleteDialogHard ? 'Delete permanently' : 'Delete' }}
-          </UiButton>
-          <UiButton variant="ghost" type="button" :disabled="deleteDialogSubmitting" @click="closeDeleteDialog"
-            >Cancel</UiButton
-          >
-        </footer>
-      </div>
-    </UiModal>
+    <TaskAssignDialog :state="assignment" />
+    <TaskFieldDialog :state="fieldDialog" />
+    <SprintAssignDialog
+      v-model:selection="sprintDialogSelection"
+      v-model:allow-closed="sprintDialogAllowClosed"
+      v-model:keep-existing="sprintDialogKeepExisting"
+      :open="sprintDialogOpen"
+      :title="sprintDialogTitle"
+      :hint="`Choose the sprint target for the selected task${sprintDialogIds.length === 1 ? '' : 's'}.`"
+      :mode="sprintDialogMode"
+      :options="sprintOptions"
+      :submitting="sprintDialogSubmitting"
+      offer-keep-existing
+      @close="closeSprintDialog()"
+      @submit="submitSprintDialog"
+    />
+    <TaskReleaseDialog :state="releaseActions" />
+    <TaskDeleteDialog :state="deletion" />
   </section>
 </template>
 
@@ -542,31 +208,27 @@
 import { OVERLAY_QUERY_KEYS, filtersFromQuery, overlayQuery } from '../utils/overlayQuery'
 import { errorMessage } from '../utils/errors'
 import PageHeader from '../components/PageHeader.vue'
-import {
-  computed,
-  nextTick,
-  onMounted,
-  onUnmounted,
-  reactive,
-  ref,
-  shallowRef,
-  watch,
-  type ComponentPublicInstance,
-} from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
-import type { SprintAssignmentRequest, TaskDTO } from '../api/types'
-import AssigneePicker from '../components/AssigneePicker.vue'
+import type { TaskDTO, TaskEvent } from '../api/types'
 import ColumnsMenu from '../components/ColumnsMenu.vue'
 import FilterBar from '../components/FilterBar.vue'
 import IconGlyph from '../components/IconGlyph.vue'
+import SprintAssignDialog from '../components/SprintAssignDialog.vue'
 import TaskTable from '../components/TaskTable.vue'
+import BulkActionsMenu from '../components/tasks/BulkActionsMenu.vue'
+import TaskAssignDialog from '../components/tasks/TaskAssignDialog.vue'
+import TaskDeleteDialog from '../components/tasks/TaskDeleteDialog.vue'
+import TaskFieldDialog from '../components/tasks/TaskFieldDialog.vue'
+import TaskReleaseDialog from '../components/tasks/TaskReleaseDialog.vue'
 import { showToast } from '../components/toast'
+import { onJson } from '../utils/sseJson'
 import UiButton from '../components/UiButton.vue'
 import UiEmptyState from '../components/UiEmptyState.vue'
 import UiLoader from '../components/UiLoader.vue'
-import UiModal from '../components/UiModal.vue'
 import UiPagination from '../components/UiPagination.vue'
+import { useBulkTaskActions } from '../composables/tasks/useBulkTaskActions'
 import { useActivity } from '../composables/useActivity'
 import { BUILTIN_COLUMNS, useColumns, provideColumnStore, type BuiltinColKey } from '../composables/useColumns'
 import { ALL_PROJECTS_LAYOUT } from '../composables/useBoardLayout'
@@ -576,8 +238,6 @@ import { buildServerFilter } from '../composables/useFilterBuilder'
 import { useProjects } from '../composables/useProjects'
 import { useSprintFormatting } from '../composables/useSprintFormatting'
 import { useSprintFilterOptions, useSprints } from '../composables/useSprints'
-import { loadAssigneeProfiles } from '../features/registry'
-import type { AssigneeProfile } from '../utils/assigneeOptions'
 import { releaseLabel, useReleaseFilterOptions, useReleases } from '../composables/useReleases'
 import { useSse } from '../composables/useSse'
 import { useTaskPanelController } from '../composables/useTaskPanelController'
@@ -586,11 +246,9 @@ import type { ColKey } from '../composables/useColumns'
 import { useListKeyNavigation } from '../composables/useListKeyNavigation'
 import { colKeyToSortBy, normalizeSortBy, normalizeSortOrder, sortByToColKey } from '../utils/taskSort'
 import { onPreferencesChanged, readTasksPageSizePreference } from '../utils/preferences'
-import { fieldLabels, isDeletedTask, projectOf, titleCase } from '../utils/text'
-import { storageGet, storageGetJson, storageRemove, storageSet, storageSetJson } from '../utils/storage'
+import { isDeletedTask } from '../utils/text'
+import { storageGetJson, storageRemove, storageSetJson } from '../utils/storage'
 import { toDateKey } from '../utils/date'
-import { withCustomField } from '../utils/customFields'
-import { versionValueError } from '../utils/versions'
 
 const router = useRouter()
 const store = useTaskStore()
@@ -681,44 +339,6 @@ const releaseLookup = computed(() =>
   Object.fromEntries(
     releaseList.value.map((release) => [release.id, { label: releaseLabel(release), state: release.state }]),
   ),
-)
-const sprintSelection = ref('active')
-const allowClosedSprint = ref(false)
-const sprintOptions = computed(() => {
-  const options: Array<{ value: string; label: string }> = []
-  const activeList = activeSprints.value
-  const activeLabel = (() => {
-    if (!activeList.length) return 'Auto (requires an active sprint)'
-    if (activeList.length === 1) {
-      const sprint = activeList[0]
-      if (sprint) {
-        const name = sprint.label || sprint.display_name || `Sprint ${sprint.id}`
-        return `Auto (active: #${sprint.id} ${name})`
-      }
-    }
-    return 'Auto (multiple active sprints – specify one)'
-  })()
-  options.push({ value: 'active', label: activeLabel })
-  options.push({ value: 'next', label: 'Next sprint' })
-  options.push({ value: 'previous', label: 'Previous sprint' })
-  const sorted = [...sprints.value].sort((a, b) => a.id - b.id)
-  sorted.forEach((item) => {
-    const name = item.label || item.display_name || `Sprint ${item.id}`
-    const state = titleCase(item.state)
-    options.push({ value: String(item.id), label: `#${item.id} ${name} (${state})` })
-  })
-  return options
-})
-const hasSprints = computed(() => sprints.value.length > 0)
-
-watch(
-  () => sprintOptions.value,
-  (options) => {
-    if (!options.some((opt) => opt.value === sprintSelection.value)) {
-      sprintSelection.value = options[0]?.value ?? 'active'
-    }
-  },
-  { immediate: true },
 )
 
 const filter = ref<Record<string, string>>({})
@@ -1098,685 +718,60 @@ async function onQuickStatus(payload: { id: string; status: string }) {
   }
 }
 
-// Selection and bulk dialogs
-const bulk = ref(false)
-const selectedIds = ref<string[]>([])
-
-const showBulkMenu = ref(false)
-type BulkMenuAction =
-  'assign' | 'unassign' | 'set-field' | 'sprint-add' | 'sprint-remove' | 'release-add' | 'release-remove' | 'delete'
-type BulkMenuButtonRef = HTMLElement | (ComponentPublicInstance & { $el: HTMLElement })
-const bulkMenuButton = ref<BulkMenuButtonRef | null>(null)
-const bulkMenuPopover = ref<HTMLElement | null>(null)
-
-const scopedSelection = computed(() => {
-  if (!selectionReady.value) return []
-  // DEV-65: scope selection to the keyed query membership (the server's
-  // filtered set) instead of re-deriving a project-only predicate client-side.
-  const ids = new Set(queryTasks.value.map((task) => task.id))
-  return selectedIds.value.filter((id) => ids.has(id))
-})
-const disableBulkActions = computed(() => !scopedSelection.value.length)
-const disableSprintActions = computed(() => disableBulkActions.value || sprintsLoading.value || !hasSprints.value)
-const disableReleaseActions = computed(() => disableBulkActions.value || !releaseList.value.length)
-
-function toggleBulkMode() {
-  bulk.value = !bulk.value
-}
-
-function toggleBulkMenu() {
-  if (disableBulkActions.value) return
-  showBulkMenu.value = !showBulkMenu.value
-}
-
-function closeBulkMenu() {
-  showBulkMenu.value = false
-}
-
-function handleBulkAction(action: BulkMenuAction) {
-  closeBulkMenu()
-  switch (action) {
-    case 'assign':
-      openBulkAssign()
-      break
-    case 'unassign':
-      bulkUnassign()
-      break
-    case 'set-field':
-      openFieldDialog()
-      break
-    case 'sprint-add':
-      openBulkSprintAdd()
-      break
-    case 'sprint-remove':
-      openBulkSprintRemove()
-      break
-    case 'release-add':
-      openReleaseDialog(scopedSelection.value, 'add')
-      break
-    case 'release-remove':
-      openReleaseDialog(scopedSelection.value, 'remove')
-      break
-    case 'delete':
-      openBulkDelete()
-      break
-  }
-}
-
-function setSelectedIds(value: string[]) {
-  if (!selectionReady.value) {
-    // Rows of a list that is still loading cannot be selected. Hand the table
-    // a fresh copy so a box ticked meanwhile visibly clears instead of
-    // looking selected (DEV-243).
-    selectedIds.value = [...selectedIds.value]
-    return
-  }
-  const allowed = new Set([...selectedIds.value, ...shownTasks.value.map((task) => task.id)])
-  selectedIds.value = Array.isArray(value) ? [...new Set(value)].filter((id) => allowed.has(id)) : []
-}
-
-const ASSIGNEE_STORAGE_KEY = 'lotar.tasks.assign.last'
-const lastAssignee = ref('')
-{
-  const stored = storageGet(ASSIGNEE_STORAGE_KEY)
-  if (stored) lastAssignee.value = stored
-}
-
-const assignDialogOpen = ref(false)
-const assignDialogSubmitting = ref(false)
-const assignDialogIds = ref<string[]>([])
-const assignDialogMode = ref<'single' | 'bulk'>('bulk')
-const assignInputValue = ref('')
-const assignPickerRef = ref<InstanceType<typeof AssigneePicker> | null>(null)
-const assignProfiles = ref<AssigneeProfile[]>([])
-const assignWhoami = ref('')
-const assignTaskPeople = ref<string[]>([])
-const assignPeople = computed(() =>
-  [...new Set([...members.value, ...assignTaskPeople.value])].filter((name) => name && name !== '*'),
-)
-
-// The picker's people and agents; one that fails to load leaves its group empty.
-async function loadAssignDirectory() {
-  const scope = configScope.value || undefined
-  const [profiles, identity, values] = await Promise.allSettled([
-    loadAssigneeProfiles(scope),
-    (async () => api.whoami())(),
-    (async () => api.taskValues(scope))(),
-  ])
-  assignProfiles.value = profiles.status === 'fulfilled' ? profiles.value : []
-  assignWhoami.value =
-    identity.status === 'fulfilled' && typeof identity.value === 'string' ? identity.value.trim() : ''
-  assignTaskPeople.value = values.status === 'fulfilled' ? (values.value?.people ?? []) : []
-  if (!assignInputValue.value && assignWhoami.value) assignInputValue.value = assignWhoami.value
-}
-
-const assignDialogCount = computed(() => assignDialogIds.value.length)
-const assignDialogTitle = computed(() =>
-  assignDialogMode.value === 'single'
-    ? 'Assign task'
-    : `Assign ${assignDialogCount.value} task${assignDialogCount.value === 1 ? '' : 's'}`,
-)
-
-function openAssignDialog(ids: string[], mode: 'single' | 'bulk') {
-  if (assignDialogSubmitting.value) return
-  const unique = Array.from(new Set(ids))
-  if (!unique.length) {
-    showToast('Select at least one task first')
-    return
-  }
-  assignDialogIds.value = unique
-  assignDialogMode.value = mode
-  assignInputValue.value = lastAssignee.value
-  assignDialogOpen.value = true
-  void loadAssignDirectory()
-  nextTick(() => assignPickerRef.value?.focus())
-}
-
-function closeAssignDialog(force?: boolean | Event) {
-  const forced = force === true
-  if (assignDialogSubmitting.value && !forced) return
-  assignDialogOpen.value = false
-  assignDialogIds.value = []
-}
-
-async function applyAssignment(ids: string[], assignee: string) {
-  const scope = filterGeneration
-  const unique = Array.from(new Set(ids))
-  const failures: Array<{ id: string; error: unknown }> = []
-  let success = 0
-  for (const id of unique) {
-    // DEV-102: assigning the exact current assignee is a client-side no-op
-    // — no request, no upsert. Exact trimmed-string equality only:
-    // "@me"/agent aliases are never resolved or strip-@ compared here, so
-    // an unresolved identity (e.g. "@me" vs the stored user) defers to the
-    // server's durable no-op handling instead of being silenced.
-    const current = store._map.value.get(id)
-    if (current && (current.assignee ?? '').trim() === assignee.trim()) {
-      continue
-    }
-    try {
-      const updated = await api.updateTask(id, { assignee })
-      if (scope === filterGeneration) store.upsert(updated)
-      success += 1
-    } catch (error) {
-      failures.push({ id, error })
-    }
-  }
-  return { success, failures }
-}
-
-async function submitAssignDialog() {
-  if (assignDialogSubmitting.value || !assignDialogOpen.value || !assignDialogIds.value.length) return
-  const input = (assignInputValue.value || '').trim()
-  if (!input) {
-    showToast('Choose an assignee')
-    return
-  }
-  assignDialogSubmitting.value = true
-  try {
-    const { success, failures } = await applyAssignment(assignDialogIds.value, input)
-    if (success) {
-      const message =
-        assignDialogMode.value === 'single'
-          ? `Task assigned to ${input}`
-          : `Assigned ${success} task${success === 1 ? '' : 's'} to ${input}`
-      showToast(message)
-    }
-    if (failures.length) {
-      showToast(`Failed to assign ${failures.length} task${failures.length === 1 ? '' : 's'}`)
-      console.error('Assignment errors', failures)
-    }
-    lastAssignee.value = input
-    {
-      storageSet(ASSIGNEE_STORAGE_KEY, input)
-    }
-    closeAssignDialog(true)
-  } finally {
-    assignDialogSubmitting.value = false
-  }
-}
-
-function openSingleAssign(id: string) {
-  openAssignDialog([id], 'single')
-}
-
-function openBulkAssign() {
-  openAssignDialog(scopedSelection.value, 'bulk')
-}
-
-async function unassignTasks(ids: string[]) {
-  const scope = filterGeneration
-  const unique = Array.from(new Set(ids))
-  const failures: Array<{ id: string; error: unknown }> = []
-  let success = 0
-  for (const id of unique) {
-    // DEV-102: unassigning a task with no current assignee is a no-op.
-    const current = store._map.value.get(id)
-    if (current && !(current.assignee ?? '').trim()) {
-      continue
-    }
-    try {
-      const updated = await api.updateTask(id, { assignee: '' })
-      if (scope === filterGeneration) store.upsert(updated)
-      success += 1
-    } catch (error) {
-      failures.push({ id, error })
-    }
-  }
-  if (success) {
-    showToast(`Unassigned ${success} task${success === 1 ? '' : 's'}`)
-  }
-  if (failures.length) {
-    showToast(`Failed to unassign ${failures.length} task${failures.length === 1 ? '' : 's'}`)
-    console.error('Unassign errors', failures)
-  }
-}
-
-async function unassignOne(id: string) {
-  await unassignTasks([id])
-}
-
-async function bulkUnassign() {
-  if (!scopedSelection.value.length) {
-    showToast('Select at least one task first')
-    return
-  }
-  await unassignTasks(scopedSelection.value)
-}
-
-// -- Bulk set a custom field (DEV-394) --------------------------------------
-// Only names the server accepts: any name under the wildcard, else the declared ones.
-const bulkFieldNames = computed(() =>
-  declaredCustomFields.value.includes('*')
-    ? availableCustomFields.value
-    : declaredCustomFields.value.filter((name) => name !== '*'),
-)
-const bulkFieldLabels = computed(() => fieldLabels(bulkFieldNames.value))
-const fieldDialogOpen = ref(false)
-const fieldDialogSubmitting = ref(false)
-const fieldDialogIds = ref<string[]>([])
-const fieldDialogName = ref('')
-const fieldDialogValue = ref('')
-const fieldValueInputRef = ref<HTMLInputElement | null>(null)
-const fieldDialogTitle = computed(() => {
-  const count = fieldDialogIds.value.length
-  return `Set a field on ${count} task${count === 1 ? '' : 's'}`
-})
-const fieldDialogIsVersion = computed(() =>
-  versionFields.value.some((name) => name.toLowerCase() === fieldDialogName.value.toLowerCase()),
-)
-const fieldDialogError = computed(() => (fieldDialogIsVersion.value ? versionValueError(fieldDialogValue.value) : null))
-
-function openFieldDialog() {
-  if (fieldDialogSubmitting.value) return
-  if (!scopedSelection.value.length) {
-    showToast('Select at least one task first')
-    return
-  }
-  fieldDialogIds.value = [...new Set(scopedSelection.value)]
-  if (!bulkFieldNames.value.includes(fieldDialogName.value)) fieldDialogName.value = bulkFieldNames.value[0] ?? ''
-  fieldDialogValue.value = ''
-  fieldDialogOpen.value = true
-  nextTick(() => fieldValueInputRef.value?.focus())
-}
-
-function closeFieldDialog(force?: boolean | Event) {
-  if (fieldDialogSubmitting.value && force !== true) return
-  fieldDialogOpen.value = false
-  fieldDialogIds.value = []
-}
-
-// An update's custom_fields replaces the whole map, so each task gets its own
-// map with the one field changed, guarded by its `modified` (DEV-301): a task
-// changed meanwhile is read again once instead of losing that change.
-async function setFieldOn(id: string, name: string, value: string): Promise<TaskDTO | null> {
-  for (let attempt = 0; ; attempt += 1) {
-    const fresh = await api.getTask(id)
-    const next = withCustomField(fresh.custom_fields, name, value)
-    if (!next) return null
-    try {
-      return await api.updateTask(id, { custom_fields: next, expected_modified: fresh.modified })
-    } catch (error) {
-      if (attempt > 0 || (error as { status?: number } | null)?.status !== 409) throw error
-    }
-  }
-}
-
-async function submitFieldDialog() {
-  if (fieldDialogSubmitting.value || !fieldDialogOpen.value || !fieldDialogName.value || fieldDialogError.value) return
-  const scope = filterGeneration
-  const name = fieldDialogName.value
-  const value = fieldDialogValue.value.trim()
-  const failures: Array<{ id: string; error: unknown }> = []
-  let success = 0
-  fieldDialogSubmitting.value = true
-  try {
-    for (const id of fieldDialogIds.value) {
-      try {
-        const updated = await setFieldOn(id, name, value)
-        if (!updated) continue
-        if (scope === filterGeneration) store.upsert(updated)
-        success += 1
-      } catch (error) {
-        failures.push({ id, error })
-      }
-    }
-    if (success) {
-      const verb = value ? `Set ${name} to ${value} on` : `Cleared ${name} on`
-      showToast(`${verb} ${success} task${success === 1 ? '' : 's'}`)
-    } else if (!failures.length) {
-      showToast('No task needed a change')
-    }
-    if (failures.length) {
-      const first = errorMessage(failures[0]?.error)
-      showToast(
-        `Failed to update ${failures.length} task${failures.length === 1 ? '' : 's'}${first ? `: ${first}` : ''}`,
-      )
-      console.error('Set field errors', failures)
-    }
-    closeFieldDialog(true)
-  } finally {
-    fieldDialogSubmitting.value = false
-  }
-}
-
-function parseSprintToken(token: string): number | string | undefined {
-  const trimmed = (token || '').trim()
-  if (!trimmed || trimmed === 'active' || trimmed === 'auto') return undefined
-  if (trimmed === 'next') return 'next'
-  if (trimmed === 'previous' || trimmed === 'prev') return 'previous'
-  const numeric = Number(trimmed)
-  if (Number.isInteger(numeric) && numeric > 0) return numeric
-  return trimmed
-}
-
-async function performSprintAction(
-  taskIds: string[],
-  mode: 'add' | 'remove',
-  options: { sprint?: string; allowClosed?: boolean; keepExisting?: boolean } = {},
-) {
-  if (!taskIds.length) {
-    showToast('Select at least one task first')
-    return
-  }
-  const payload: SprintAssignmentRequest = { tasks: taskIds }
-  const token = options.sprint ?? sprintSelection.value
-  const sprintRef = parseSprintToken(token)
-  if (sprintRef !== undefined) payload.sprint = sprintRef
-  if (mode === 'add' && (options.allowClosed ?? allowClosedSprint.value)) payload.allow_closed = true
-  payload.cleanup_missing = true
-  const keepExisting = options.keepExisting ?? false
-  if (mode === 'add' && !keepExisting) payload.force_single = true
-  try {
-    const response = mode === 'add' ? await api.sprintAdd(payload) : await api.sprintRemove(payload)
-    const changed = response.modified.length
-    const replacedCount = Array.isArray(response.replaced) ? response.replaced.length : 0
-    const cleanedReferences = response.integrity?.auto_cleanup?.removed_references ?? 0
-    const sprintName = response.sprint_label || `Sprint #${response.sprint_id}`
-    if (changed > 0) {
-      const verb = mode === 'add' ? 'Added' : 'Removed'
-      showToast(`${verb} ${changed} task(s) ${mode === 'add' ? 'to' : 'from'} ${sprintName}`)
-    } else {
-      showToast(mode === 'add' ? 'No tasks assigned' : 'No tasks removed')
-    }
-    const messages = Array.isArray(response.messages) ? response.messages : []
-    if (messages.length) {
-      messages.forEach((message) => showToast(message))
-    } else if (mode === 'add' && Array.isArray(response.replaced) && response.replaced.length) {
-      response.replaced.forEach((entry) => {
-        if (!entry?.previous?.length) return
-        const prev = entry.previous.map((id) => `#${id}`).join(', ')
-        showToast(`${entry.task_id} moved from ${prev}`)
-      })
-    }
-    const autoCleanup = response.integrity?.auto_cleanup
-    if (autoCleanup?.removed_references) {
-      showToast(`Automatically cleaned ${autoCleanup.removed_references} dangling sprint reference(s).`)
-    }
-    if (response.integrity?.missing_sprints && response.integrity.missing_sprints.length) {
-      showToast(
-        `Still spotting missing sprint IDs: ${response.integrity.missing_sprints.map((id) => `#${id}`).join(', ')}`,
-      )
-    }
-    // DEV-102: reconcile only after a real change — modified tasks, sprint
-    // reassignments, or integrity cleanup. A response that modified nothing
-    // needs no sprint refresh and no task-list re-filter; skipping it can
-    // never skip reconciliation of an actual change because every real
-    // change signal above is included in the gate.
-    if (changed > 0 || replacedCount > 0 || cleanedReferences > 0) {
-      await refreshSprints(true)
-      await applyFilter(filter.value, 'none')
-    }
-  } catch (e: unknown) {
-    showToast(errorMessage(e) || (mode === 'add' ? 'Failed to assign to sprint' : 'Failed to remove from sprint'))
-  }
-}
-
-const sprintDialogOpen = ref(false)
-const sprintDialogSubmitting = ref(false)
-const sprintDialogIds = ref<string[]>([])
-const sprintDialogMode = ref<'add' | 'remove'>('add')
-const sprintDialogSelection = ref('active')
-const sprintDialogAllowClosed = ref(false)
-const sprintDialogKeepExisting = ref(false)
-
-watch(
-  () => sprintSelection.value,
-  (value) => {
-    sprintDialogSelection.value = value
+const bulkActions = useBulkTaskActions({
+  store,
+  filter,
+  queryTasks,
+  shownTasks,
+  selectionReady,
+  members,
+  configScope,
+  declaredCustomFields,
+  availableCustomFields,
+  versionFields,
+  sprints,
+  activeSprints,
+  sprintsLoading,
+  releaseList,
+  releaseLookup,
+  captureScope: () => {
+    const request = filterGeneration
+    return () => request === filterGeneration
   },
-  { immediate: true },
-)
-
-watch(
-  () => allowClosedSprint.value,
-  (value) => {
-    sprintDialogAllowClosed.value = value
-  },
-  { immediate: true },
-)
-
-const sprintDialogTitle = computed(() =>
-  sprintDialogMode.value === 'add'
-    ? `Add ${sprintDialogIds.value.length} task${sprintDialogIds.value.length === 1 ? '' : 's'} to sprint`
-    : `Remove ${sprintDialogIds.value.length} task${sprintDialogIds.value.length === 1 ? '' : 's'} from sprint`,
-)
-
-function openSprintDialog(ids: string[], mode: 'add' | 'remove') {
-  if (sprintDialogSubmitting.value) return
-  const unique = Array.from(new Set(ids))
-  if (!unique.length) {
-    showToast('Select at least one task first')
-    return
-  }
-  sprintDialogIds.value = unique
-  sprintDialogMode.value = mode
-  sprintDialogSelection.value = sprintSelection.value
-  sprintDialogAllowClosed.value = allowClosedSprint.value
-  sprintDialogKeepExisting.value = false
-  sprintDialogOpen.value = true
-}
-
-function closeSprintDialog(force?: boolean | Event) {
-  const forced = force === true
-  if (sprintDialogSubmitting.value && !forced) return
-  sprintDialogOpen.value = false
-  sprintDialogIds.value = []
-  sprintDialogKeepExisting.value = false
-}
-
-async function submitSprintDialog() {
-  if (sprintDialogSubmitting.value || !sprintDialogOpen.value || !sprintDialogIds.value.length) return
-  if (!sprintOptions.value.length) {
-    showToast('No sprints available yet')
-    return
-  }
-  sprintDialogSubmitting.value = true
-  try {
-    await performSprintAction(sprintDialogIds.value, sprintDialogMode.value, {
-      sprint: sprintDialogSelection.value,
-      allowClosed: sprintDialogAllowClosed.value,
-      keepExisting: sprintDialogKeepExisting.value,
-    })
-    sprintSelection.value = sprintDialogSelection.value
-    allowClosedSprint.value = sprintDialogAllowClosed.value
-    closeSprintDialog(true)
-  } finally {
-    sprintDialogSubmitting.value = false
-  }
-}
-
-function openSingleSprintAdd(id: string) {
-  openSprintDialog([id], 'add')
-}
-
-function openSingleSprintRemove(id: string) {
-  openSprintDialog([id], 'remove')
-}
-
-function openBulkSprintAdd() {
-  openSprintDialog(scopedSelection.value, 'add')
-}
-
-function openBulkSprintRemove() {
-  openSprintDialog(scopedSelection.value, 'remove')
-}
-
-// Add to / remove from a release (DEV-393): membership is not exclusive.
-const releaseDialog = reactive({
-  open: false,
-  submitting: false,
-  mode: 'add' as 'add' | 'remove',
-  ids: [] as string[],
-  selection: '',
+  refreshSprints: () => refreshSprints(true),
+  refreshReleases: () => refreshReleases(true),
+  refreshTasks: () => applyFilter(filter.value, 'none'),
 })
-const releaseDialogTitle = computed(() => {
-  const count = releaseDialog.ids.length
-  const noun = `${count} task${count === 1 ? '' : 's'}`
-  return releaseDialog.mode === 'add' ? `Add ${noun} to release` : `Remove ${noun} from release`
-})
-
-function openReleaseDialog(ids: string[], mode: 'add' | 'remove') {
-  if (releaseDialog.submitting) return
-  const unique = Array.from(new Set(ids))
-  if (!unique.length) {
-    showToast('Select at least one task first')
-    return
-  }
-  const planned = releaseList.value.find((release) => release.state === 'planned') ?? releaseList.value[0]
-  releaseDialog.ids = unique
-  releaseDialog.mode = mode
-  if (!releaseList.value.some((release) => String(release.id) === releaseDialog.selection)) {
-    releaseDialog.selection = planned ? String(planned.id) : ''
-  }
-  releaseDialog.open = true
-}
-
-function closeReleaseDialog(force?: boolean | Event) {
-  if (releaseDialog.submitting && force !== true) return
-  releaseDialog.open = false
-  releaseDialog.ids = []
-}
-
-async function submitReleaseDialog() {
-  const release = Number(releaseDialog.selection)
-  if (releaseDialog.submitting || !releaseDialog.ids.length || !Number.isInteger(release)) return
-  releaseDialog.submitting = true
-  try {
-    const payload = { release, tasks: releaseDialog.ids }
-    const response = releaseDialog.mode === 'add' ? await api.releaseAdd(payload) : await api.releaseRemove(payload)
-    const changed = response.modified.length
-    const name = releaseLookup.value[response.release_id]?.label ?? response.release_version
-    if (changed) {
-      const verb = releaseDialog.mode === 'add' ? 'Added' : 'Removed'
-      showToast(`${verb} ${changed} task(s) ${releaseDialog.mode === 'add' ? 'to' : 'from'} ${name}`)
-      await Promise.all([refreshReleases(true), applyFilter(filter.value, 'none')])
-    } else {
-      showToast(releaseDialog.mode === 'add' ? 'No tasks added' : 'No tasks removed')
-    }
-    closeReleaseDialog(true)
-  } catch (e: unknown) {
-    showToast(errorMessage(e) || 'Failed to update the release')
-  } finally {
-    releaseDialog.submitting = false
-  }
-}
-
-const deleteDialogOpen = ref(false)
-const deleteDialogSubmitting = ref(false)
-const deleteDialogIds = ref<string[]>([])
-const deleteDialogMode = ref<'single' | 'bulk'>('single')
-// DEV-92: permanent deletion is offered only from a deleted context (row
-// menu of a deleted task / bulk delete while the Deleted filter is active).
-const deleteDialogHard = ref(false)
-const deleteDialogConfirmed = ref(false)
-const deletionMode = computed(() =>
-  filter.value.deletion === 'deleted' ? 'deleted' : filter.value.deletion === 'all' ? 'all' : 'active',
-)
-
-const deleteDialogTitle = computed(() => {
-  const noun = deleteDialogHard.value ? 'Permanently delete' : 'Delete'
-  const suffix =
-    deleteDialogMode.value === 'single'
-      ? 'task'
-      : `${deleteDialogIds.value.length} selected task${deleteDialogIds.value.length === 1 ? '' : 's'}`
-  return `${noun} ${suffix}`
-})
-
-function openDeleteDialog(ids: string[], mode: 'single' | 'bulk', hard = false) {
-  if (deleteDialogSubmitting.value) return
-  const unique = Array.from(new Set(ids))
-  if (!unique.length) {
-    showToast('Select at least one task first')
-    return
-  }
-  deleteDialogIds.value = unique
-  deleteDialogMode.value = mode
-  deleteDialogHard.value = hard
-  deleteDialogConfirmed.value = false
-  deleteDialogOpen.value = true
-}
-
-function closeDeleteDialog(force?: boolean | Event) {
-  const forced = force === true
-  if (deleteDialogSubmitting.value && !forced) return
-  deleteDialogOpen.value = false
-  deleteDialogIds.value = []
-  deleteDialogConfirmed.value = false
-}
-
-function deletionProject(id: string): string | undefined {
-  // The task's own prefix is stable even if the view's project filter
-  // changes mid-dialog; the filter only fills in for unprefixed ids.
-  return projectOf(id) || filter.value.project || undefined
-}
-
-async function deleteTasks(ids: string[], hard = false) {
-  const scope = filterGeneration
-  const unique = Array.from(new Set(ids))
-  const failures: Array<{ id: string; error: unknown }> = []
-  const warnings: string[] = []
-  let success = 0
-  for (const id of unique) {
-    try {
-      const response = await store.remove(id, { project: deletionProject(id), hard })
-      success += 1
-      if (Array.isArray(response?.warnings)) warnings.push(...response.warnings)
-      if (scope === filterGeneration) selectedIds.value = selectedIds.value.filter((value) => value !== id)
-    } catch (error) {
-      failures.push({ id, error })
-    }
-  }
-  return { success, failures, warnings }
-}
-
-async function submitDeleteDialog() {
-  if (deleteDialogSubmitting.value || !deleteDialogOpen.value || !deleteDialogIds.value.length) return
-  if (deleteDialogHard.value && !deleteDialogConfirmed.value) return
-  deleteDialogSubmitting.value = true
-  try {
-    const hard = deleteDialogHard.value
-    const { success, failures, warnings } = await deleteTasks(deleteDialogIds.value, hard)
-    if (success) {
-      showToast(
-        hard
-          ? `Permanently deleted ${success} task${success === 1 ? '' : 's'}`
-          : `Deleted ${success} task${success === 1 ? '' : 's'} — recoverable from the Deleted filter`,
-      )
-      // Server-reported retention warnings (managed blobs still referenced
-      // elsewhere, detected incoming relationships) — surfaced, never acted on.
-      warnings.forEach((warning) => showToast(warning))
-    }
-    if (failures.length) {
-      showToast(`Failed to delete ${failures.length} task${failures.length === 1 ? '' : 's'}`)
-      console.error('Delete errors', failures)
-    }
-    closeDeleteDialog(true)
-  } finally {
-    deleteDialogSubmitting.value = false
-  }
-}
-
-function openSingleDelete(id: string) {
-  openDeleteDialog([id], 'single', false)
-}
-
-function openSingleDeleteForever(id: string) {
-  openDeleteDialog([id], 'single', true)
-}
-
-async function restoreTask(id: string) {
-  try {
-    const restored = await store.restore(id, deletionProject(id))
-    showToast(`Restored ${restored.id}`)
-  } catch (e: unknown) {
-    showToast(errorMessage(e) || 'Failed to restore task')
-  }
-}
-
-function openBulkDelete() {
-  openDeleteDialog(scopedSelection.value, 'bulk', deletionMode.value === 'deleted')
-}
+const {
+  bulk,
+  selectedIds,
+  scopedSelection,
+  toggleBulkMode,
+  setSelectedIds,
+  resetSelection,
+  assignment,
+  fieldDialog,
+  sprintDialog,
+  releaseActions,
+  deletion,
+} = bulkActions
+const { openAssignDialog, unassignTasks } = assignment
+const {
+  sprintOptions,
+  sprintDialogOpen,
+  sprintDialogSubmitting,
+  sprintDialogIds,
+  sprintDialogMode,
+  sprintDialogSelection,
+  sprintDialogAllowClosed,
+  sprintDialogKeepExisting,
+  sprintDialogTitle,
+  openSprintDialog,
+  closeSprintDialog,
+  submitSprintDialog,
+} = sprintDialog
+const { openReleaseDialog } = releaseActions
+const { openDeleteDialog, restoreTask } = deletion
 
 const { refresh: refreshProjects } = useProjects()
 
@@ -1806,16 +801,10 @@ let suppressFilterWatch = false
 // (this page retains its handle in adoptQuery), so membership moves converge
 // without re-running the filter/URL pipeline on every event.
 
-/** A task_* SSE payload: the task's fields (when the API wrote it) plus who triggered it. */
-type TaskEventPayload = { id?: string; title?: string; modified?: string; triggered_by?: string }
-
-function formatActivityMessage(
-  kind: 'task_created' | 'task_updated' | 'task_deleted',
-  payload: TaskEventPayload | null,
-) {
-  const id = payload?.id
-  const actor = payload?.triggered_by
-  const title = payload?.title
+function formatActivityMessage(kind: 'task_created' | 'task_updated' | 'task_deleted', payload: TaskEvent) {
+  const id = payload.id
+  const actor = payload.triggered_by
+  const title = payload.title
   const label = id ? id : title ? title : 'Task'
   const actorSuffix = actor ? ` by ${actor}` : ''
   switch (kind) {
@@ -1830,16 +819,16 @@ function formatActivityMessage(
   }
 }
 
-function handleTaskEvent(kind: 'task_created' | 'task_updated' | 'task_deleted', payload: TaskEventPayload | null) {
-  const id = payload?.id
-  const actor = payload?.triggered_by
-  const title = payload?.title
+function handleTaskEvent(kind: 'task_created' | 'task_updated' | 'task_deleted', payload: TaskEvent) {
+  const id = payload.id
+  const actor = payload.triggered_by
+  const title = payload.title
   if (id) {
     if (kind === 'task_deleted') {
       removeTaskTouch(id)
     } else {
       const touchKind = kind === 'task_created' ? 'created' : 'updated'
-      markTaskTouch({ id, kind: touchKind, actor, title, time: payload?.modified })
+      markTaskTouch({ id, kind: touchKind, actor, title, time: payload.modified })
     }
   }
   const message = formatActivityMessage(kind, payload)
@@ -1858,21 +847,7 @@ function registerSseHandlers() {
     'task_deleted',
   ]
   kinds.forEach((kind) => {
-    const handler = (ev: MessageEvent) => {
-      if (!ev.data) return
-      let payload: TaskEventPayload | null
-      try {
-        payload = JSON.parse(String(ev.data)) as TaskEventPayload | null
-      } catch (err) {
-        console.warn('Failed to parse SSE payload', err)
-        return
-      }
-      handleTaskEvent(kind, payload)
-    }
-    stream.on(kind, handler)
-    sseUnsubscribers.push(() => {
-      if (sse) sse.off(kind, handler)
-    })
+    sseUnsubscribers.push(onJson<TaskEvent>(stream, kind, (payload) => handleTaskEvent(kind, payload)))
   })
 }
 onMounted(async () => {
@@ -1910,33 +885,6 @@ onUnmounted(() => {
   sseUnsubscribers.splice(0).forEach((fn) => fn())
   if (sse) sse.close()
   if (stopPreferencesListener) stopPreferencesListener()
-  document.removeEventListener('click', onDocumentClickForBulkMenu)
-  document.removeEventListener('keydown', onDocumentKeydownForBulkMenu)
-})
-
-function onDocumentClickForBulkMenu(event: MouseEvent) {
-  if (!showBulkMenu.value) return
-  const target = event.target as Node | null
-  if (!target) return
-
-  const bulkButtonEl = bulkMenuButton.value
-    ? bulkMenuButton.value instanceof HTMLElement
-      ? bulkMenuButton.value
-      : bulkMenuButton.value.$el
-    : null
-
-  if (bulkButtonEl && bulkButtonEl.contains(target)) return
-  if (bulkMenuPopover.value && bulkMenuPopover.value.contains(target)) return
-  closeBulkMenu()
-}
-
-function onDocumentKeydownForBulkMenu(event: KeyboardEvent) {
-  if (event.key === 'Escape') closeBulkMenu()
-}
-
-onMounted(() => {
-  document.addEventListener('click', onDocumentClickForBulkMenu)
-  document.addEventListener('keydown', onDocumentKeydownForBulkMenu)
 })
 
 // A selected row that leaves the shown page on a live refresh leaves the
@@ -1958,17 +906,6 @@ watch(totalCount, () => {
   reconcileOffset(filter.value).catch((err) => {
     console.warn('Failed to load the last page', err)
   })
-})
-
-watch(selectedIds, (value) => {
-  if (!value.length) closeBulkMenu()
-})
-
-watch(bulk, (value) => {
-  if (!value) {
-    selectedIds.value = []
-    closeBulkMenu()
-  }
 })
 
 watch(
@@ -2037,11 +974,7 @@ watch(
   () => {
     filterGeneration += 1
     loadedFilterGeneration.value = -1
-    selectedIds.value = []
-    closeBulkMenu()
-    closeAssignDialog(true)
-    closeSprintDialog(true)
-    closeDeleteDialog(true)
+    resetSelection()
   },
   { flush: 'sync' },
 )
@@ -2167,95 +1100,5 @@ const handleTaskUpdated = (task: TaskDTO) => {
   .tasks-toolbar-selected__label {
     display: none;
   }
-}
-
-.bulk-menu-wrapper {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--control-height);
-}
-
-.menu-popover {
-  position: absolute;
-  top: calc(100% + var(--space-1, 0.25rem));
-  margin-top: 0;
-  left: 0;
-  right: auto;
-  z-index: var(--z-menu, 20);
-}
-
-.bulk-actions-menu {
-  min-width: 220px;
-  padding: 6px;
-}
-
-.menu-item {
-  width: 100%;
-  text-align: left;
-  display: grid;
-  grid-template-columns: 20px 1fr;
-  gap: 10px;
-  align-items: center;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm, 0.25rem);
-  background: transparent;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
-  transition: background var(--duration-fast, 120ms) var(--ease-standard, ease);
-}
-
-.menu-item:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--color-surface, var(--bg)) 75%, transparent);
-}
-
-.menu-item:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.menu-item.danger {
-  color: var(--color-danger);
-}
-
-.tasks-modal__form {
-  gap: 16px;
-}
-
-.tasks-modal__header {
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-/* A long hint wraps beside the close button instead of pushing it below. */
-.tasks-modal__header > .col {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.tasks-modal__footer {
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.tasks-modal__hint {
-  font-size: var(--text-sm, 0.875rem);
-}
-
-.tasks-modal__hint--danger {
-  color: var(--color-danger);
-}
-
-.tasks-modal__error {
-  color: var(--color-danger);
-  font-size: var(--text-sm, 0.875rem);
-}
-
-.tasks-modal__checkbox {
-  gap: 8px;
-  align-items: center;
 }
 </style>

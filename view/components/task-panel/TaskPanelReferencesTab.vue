@@ -1187,3 +1187,181 @@ function setPreviewElement(refValue: Element | ComponentPublicInstance | null) {
   previewElement.value = element || null
 }
 </script>
+
+<style scoped>
+.task-panel__references-dialog {
+  padding: var(--space-3, 0.75rem);
+}
+
+.task-panel__references-dialog .task-panel-dialog__card {
+  transition:
+    width var(--duration-med) var(--ease-standard),
+    max-height var(--duration-med) var(--ease-standard);
+  will-change: width, max-height;
+}
+
+.task-panel__references-dialog--link .task-panel-dialog__card {
+  width: min(520px, 100%);
+}
+
+.task-panel__references-dialog--code .task-panel-dialog__card {
+  width: min(520px, 100%);
+  max-height: clamp(300px, 60vh, 520px);
+}
+
+.task-panel__references-dialog--code.task-panel__references-dialog--has-preview .task-panel-dialog__card {
+  width: min(980px, 100%);
+  max-height: clamp(360px, 92vh, 1200px);
+}
+
+.task-panel__references-dialog--code.task-panel__references-dialog--has-preview .task-panel__reference-snippet {
+  max-height: none;
+}
+
+.task-panel__references h4 {
+  margin: 0 0 var(--space-2, 0.5rem);
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--color-muted, var(--muted));
+  font-weight: 600;
+}
+
+.task-panel__references-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+}
+
+.task-panel__reference-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2, 0.5rem);
+  position: relative;
+  overflow: visible;
+  min-width: 0;
+}
+
+.task-panel__reference-item--interactive {
+  cursor: pointer;
+}
+
+.task-panel__reference-item--interactive:focus {
+  outline: 2px solid color-mix(in oklab, var(--color-primary) 60%, transparent);
+  outline-offset: 2px;
+}
+
+.task-panel__reference-kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1em;
+  height: 1em;
+  margin-top: 0.1rem;
+  color: var(--color-muted, var(--muted));
+}
+
+.task-panel__reference-text {
+  font-size: var(--text-sm, 0.875rem);
+  word-break: break-word;
+  min-width: 0;
+}
+
+.task-panel__reference-link {
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--color-primary);
+  text-decoration: none;
+  word-break: break-word;
+  min-width: 0;
+}
+
+.task-panel__reference-link:hover {
+  text-decoration: underline;
+}
+
+.task-panel__reference-remove {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.task-panel__reference-preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  width: max-content;
+  max-width: min(980px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: var(--space-4, 1rem);
+  border-radius: var(--radius-lg, 0.75rem);
+  border: 1px solid var(--color-border, var(--border));
+  background: var(--color-surface, var(--bg));
+  box-shadow: var(--shadow-dialog);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+}
+
+.task-panel__reference-preview .task-panel__reference-snippet {
+  max-height: none;
+  overflow: visible;
+}
+
+.task-panel__reference-meta {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-muted, var(--muted));
+  display: flex;
+  gap: var(--space-1, 0.25rem);
+  align-items: baseline;
+}
+
+.task-panel__reference-snippet {
+  max-height: 420px;
+  overflow: auto;
+  border-radius: var(--radius-md, 0.375rem);
+  background: color-mix(in oklab, var(--color-surface, var(--bg)) 88%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-border, var(--border)) 60%, transparent);
+  font-family: var(--font-mono);
+}
+
+.task-panel__reference-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2, 0.5rem);
+  flex-wrap: wrap;
+  margin-top: var(--space-2, 0.5rem);
+}
+
+.task-panel__reference-line {
+  display: grid;
+  grid-template-columns: minmax(2.5rem, auto) 1fr;
+  gap: var(--space-2, 0.5rem);
+  padding: 0 var(--space-3, 0.75rem);
+  white-space: pre;
+  font-size: var(--text-xs, 0.75rem);
+}
+
+.task-panel__reference-line-number {
+  color: var(--color-muted, var(--muted));
+  text-align: right;
+  user-select: none;
+}
+
+.task-panel__reference-line-text {
+  color: var(--color-fg, var(--fg));
+}
+
+.task-panel__reference-line--highlight {
+  background: color-mix(in oklab, var(--color-primary) 18%, transparent);
+}
+
+.task-panel__reference-error {
+  margin: 0;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-danger);
+}
+</style>

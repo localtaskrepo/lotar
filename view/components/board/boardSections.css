@@ -1,0 +1,46 @@
+/* The status sections of a lane, shared by BoardGrid and BoardCompact (scoped into each). */
+.col-cards {
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: relative;
+}
+
+/* A single-status lane renders its cards inline, exactly like a plain column. */
+.column-section {
+    display: contents;
+}
+.column-section__head {
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px 0;
+}
+.column-section__label {
+    font-size: var(--text-xs, 0.75rem);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.column-section__count {
+    font-size: var(--text-xs, 0.75rem);
+}
+
+/* -- Show more / progressive disclosure --------------------------------- */
+.show-more-btn {
+    display: block;
+    width: 100%;
+    padding: 6px 12px;
+    border: none;
+    border-top: 1px dashed var(--border);
+    background: none;
+    color: var(--color-accent, var(--fg));
+    font-size: var(--text-sm, 0.875rem);
+    cursor: pointer;
+    text-align: center;
+}
+
+.show-more-btn:hover {
+    background: color-mix(in oklab, var(--color-accent) 8%, transparent);
+}

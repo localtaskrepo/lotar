@@ -1944,7 +1944,8 @@ export interface SyncReport {
     summary: SyncSummary
     warnings?: string[]
     info?: string[]
-    entries: SyncReportEntry[]
+    /** Left out when the report has none. */
+    entries?: SyncReportEntry[]
 }
 
 export interface SyncReportListResponse {
@@ -2079,4 +2080,31 @@ export interface AutomationSimulateResponse {
     task_before: TaskDTO
     task_after: TaskDTO | null
     warnings: string[]
+}
+
+/** A `task_created`, `task_updated` or `task_deleted` event: the task's fields (when the API wrote it) and who did it. */
+export type TaskEvent = Partial<TaskDTO> & { triggered_by?: string }
+
+/** A `task_restored` event may nest the task. */
+export type TaskRestoredEvent = TaskEvent & { task?: Partial<TaskDTO> }
+
+/** A `task_order_changed` event: the new order of one sprint, or of the backlog without `sprint_id`. */
+export interface TaskOrderChangedEvent {
+    tasks: string[]
+    sprint_id?: number | null
+}
+
+/** A `sync_started`, `sync_progress`, `sync_completed` or `sync_failed` event; the fields depend on the kind. */
+export interface SyncEvent {
+    run_id?: string
+    direction?: string
+    remote?: string
+    project?: string | null
+    dry_run?: boolean
+    started_at?: string
+    finished_at?: string
+    summary?: SyncResponse['summary']
+    entry?: SyncReportEntry
+    report?: SyncReportMeta
+    error?: string
 }

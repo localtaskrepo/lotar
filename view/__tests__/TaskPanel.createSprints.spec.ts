@@ -261,7 +261,7 @@ describe('TaskPanel create-mode sprint destination (DEV-104)', () => {
         await wrapper.find('button[aria-label="Assign sprint"]').trigger('click')
         await nextTick()
 
-        const dialog = wrapper.find('.task-panel-dialog__form')
+        const dialog = wrapper.find('[data-testid="sprint-assign-dialog"]')
         expect(dialog.exists()).toBe(true)
 
         const select = dialog.find('select')
@@ -295,7 +295,7 @@ describe('TaskPanel create-mode sprint destination (DEV-104)', () => {
         await wrapper.find('button[aria-label="Assign sprint"]').trigger('click')
         await nextTick()
 
-        const dialog = wrapper.find('.task-panel-dialog__form')
+        const dialog = wrapper.find('[data-testid="sprint-assign-dialog"]')
         await dialog.find('select').setValue('102')
         await dialog.trigger('submit')
         await flushPromises()
@@ -303,7 +303,7 @@ describe('TaskPanel create-mode sprint destination (DEV-104)', () => {
         expect((wrapper.vm as any).form.sprints).toEqual([])
         expect(vi.mocked(showToast).mock.calls.some((call) => call[0].includes('closed sprints'))).toBe(true)
 
-        const allowClosed = dialog.find('.task-panel-dialog__checkbox input')
+        const allowClosed = dialog.find('.sprint-assign__checkbox input')
         expect(allowClosed.exists()).toBe(true)
         await allowClosed.setValue(true)
         await dialog.trigger('submit')
@@ -386,7 +386,7 @@ describe('TaskPanel create-mode sprint destination (DEV-104)', () => {
         expect(dialog).not.toBeNull()
         expect(dialog!.getAttribute('aria-modal')).toBe('true')
         expect(dialog!.getAttribute('aria-label')).toBe('Assign to sprint')
-        expect(document.querySelector('.task-panel-dialog__form--sprint')).not.toBeNull()
+        expect(document.querySelector('[data-testid="sprint-assign-dialog"]')).not.toBeNull()
         expect(document.body.style.overflow).toBe('hidden')
         expect((wrapper.vm as any).form.sprints).toEqual([101])
 
@@ -394,7 +394,7 @@ describe('TaskPanel create-mode sprint destination (DEV-104)', () => {
         await nextTick()
         await flushPromises()
 
-        expect(document.querySelector('.task-panel-dialog__form--sprint')).toBeNull()
+        expect(document.querySelector('[data-testid="sprint-assign-dialog"]')).toBeNull()
         expect(document.activeElement).toBe(trigger)
         expect(document.body.style.overflow).toBe('')
         expect((wrapper.vm as any).form.sprints).toEqual([101])
@@ -444,9 +444,9 @@ describe('TaskPanel create-mode sprint destination (DEV-104)', () => {
         const trigger = document.querySelector('button[aria-label="Assign sprint"]') as HTMLButtonElement
         trigger.click()
         await nextTick()
-        expect(document.querySelector('.task-panel-dialog__form--sprint')).not.toBeNull()
+        expect(document.querySelector('[data-testid="sprint-assign-dialog"]')).not.toBeNull()
 
-        const form = document.querySelector('.task-panel-dialog__form--sprint') as HTMLFormElement
+        const form = document.querySelector('[data-testid="sprint-assign-dialog"]') as HTMLFormElement
         form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
         await nextTick()
         await flushPromises()
@@ -455,11 +455,11 @@ describe('TaskPanel create-mode sprint destination (DEV-104)', () => {
         dialogKey(findSprintModalDialog()!, 'Escape')
         await nextTick()
         await flushPromises()
-        expect(document.querySelector('.task-panel-dialog__form--sprint')).not.toBeNull()
+        expect(document.querySelector('[data-testid="sprint-assign-dialog"]')).not.toBeNull()
 
         resolveAdd({ modified: [], replaced: [], integrity: {} })
         await flushPromises()
         await nextTick()
-        expect(document.querySelector('.task-panel-dialog__form--sprint')).toBeNull()
+        expect(document.querySelector('[data-testid="sprint-assign-dialog"]')).toBeNull()
     })
 })

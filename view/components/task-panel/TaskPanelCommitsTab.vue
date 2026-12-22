@@ -57,3 +57,25 @@ defineProps<{
 
 defineEmits<{ (e: 'refresh'): void }>()
 </script>
+
+<style scoped>
+.task-panel__commits-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+}
+
+.task-panel__history-author {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-muted, var(--muted));
+}
+
+.task-panel__commits-error {
+  margin: 0;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-danger);
+}
+</style>

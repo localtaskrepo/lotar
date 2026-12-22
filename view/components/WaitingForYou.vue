@@ -27,6 +27,7 @@ import { api } from '../api/client'
 import type { WaitingForYouEvent } from '../api/types'
 import { useActiveFilterBar } from '../composables/useFilterCommands'
 import { useSse } from '../composables/useSse'
+import { eventJson } from '../utils/sseJson'
 import { storageGetJson, storageSetJson } from '../utils/storage'
 import IconGlyph from './IconGlyph.vue'
 
@@ -62,12 +63,10 @@ function take(data: Partial<WaitingForYouEvent>) {
 }
 
 function onWaiting(event: MessageEvent) {
-  try {
-    streamed = true
-    take(JSON.parse(String(event.data)) as Partial<WaitingForYouEvent>)
-  } catch {
-    // A malformed event keeps the last count.
-  }
+  streamed = true
+  const data = eventJson<WaitingForYouEvent>(event)
+  if (data) take(data)
+  // A malformed event keeps the last count.
 }
 
 /**
