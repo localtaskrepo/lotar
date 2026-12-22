@@ -1,12 +1,79 @@
 title: 'Agents page counts disagree: 13 running when 4 run, holds listed once per folder'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T20:41:44.138470+00:00
-modified: 2026-12-22T20:42:49.635147+00:00
+modified: 2026-12-22T22:52:53.837289+00:00
 effort: 2.19pt
+relationships:
+  related:
+  - DEV-1585
+comments:
+- date: 2026-12-22T22:52:06.049840+00:00
+  author: claude
+  text: |-
+    The Agents page now counts only jobs that really run, lists each shared hold once and marks old usage readings as stale.
+
+    - **Running:** "N running" counts each job once and drops ended ones. The new test failed first (it showed 2 instead of 1).
+    - **Counts agree on a hub:** the page header, `queue_stats` and `/api/status` use the same waiting count and cover every served folder. `status_counts` still counts jobs only, so a queue entry without a job yet is not in it.
+    - **Shared holds:** provider, memory and disk holds show once with "in N folders"; other folders say "Only the shared holds listed above."
+    - **`/api/status` `held`:** true only when every folder with waiting work is held; one provider's hold no longer sets it.
+    - **Queue reason:** the most common reason plus how many folders have another one. Tickets queued in memory show as a number, with details per folder.
+    - **Usage:** a reading over 6 h old shows **stale**, a grey meter and its age ("read 9 h ago").
+    - `waiting`, `waiting_count`, `jobs_24h` and `questions_24h` in `/api/status` still cover the server's own folder only; now documented in `docs/help/serve.md`.
+    - **Overlap:** merges cleanly with `main` and `agent/DEV-1567`. DEV-1585 had no branch to compare.
+    - Screenshots use made-up job data served to the old and new UI; not checked on the live hub. No sideways scroll at 390 px.
+
+    - [agents-after-dark-1440](attachment:agents-after-dark-1440.354d8d015aa3ef8079dfed90f8e8ee85.png)
+    - [agents-after-dark-1920](attachment:agents-after-dark-1920.850128799489d04ba5b7b2128794b6bc.png)
+    - [agents-after-dark-390](attachment:agents-after-dark-390.b9dfe6873e18e591ba7a963164a0bdaa.png)
+    - [agents-after-light-1440](attachment:agents-after-light-1440.226345b5fc1913578405787e3736ceb9.png)
+    - [agents-after-light-1920](attachment:agents-after-light-1920.baf82dd7e38a02b062da6586240fb93e.png)
+    - [agents-after-light-390](attachment:agents-after-light-390.2999780f3570a8db79f3054b255795ed.png)
+    - [agents-before-dark-1440](attachment:agents-before-dark-1440.8083ea4e7cf295d53d525b09e7d4a5c5.png)
+    - [agents-before-dark-1920](attachment:agents-before-dark-1920.75ec09bd8c36dff86473b90322b0bf02.png)
+    - [agents-before-dark-390](attachment:agents-before-dark-390.7286a5eba692ee6c4edc002ce829b2a1.png)
+    - [agents-before-light-1440](attachment:agents-before-light-1440.27c002511b60492429a4836dd4fe20b8.png)
+    - [agents-before-light-1920](attachment:agents-before-light-1920.ef8b47e43cbd56a0abd062babb60ad75.png)
+    - [agents-before-light-390](attachment:agents-before-light-390.bf7a7b1ce40fd2bc7da8084ff5f6938d.png)
+  report:
+    commits:
+    - hash: 1ac970952
+      what: count real jobs, list shared holds once, mark stale usage
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (queue, jobs, status feed, hub, stall: 479 tests)'
+      result: passed
+    - command: vitest AgentQueueState, AgentUsagePanel, providerUsage, AgentJobs
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: only the merge runs them
+    next: Review the branch agent/DEV-1576
+  job: job-20261222T204151.718Z-677
+- date: 2026-12-22T22:52:39.940034+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261222T225217.918Z-881
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1da772adc15507f2629fd2f556e4f77c25c02e36629568ab82fbdf4b8de2cec4
+- attachment: agents-after-dark-1440.354d8d015aa3ef8079dfed90f8e8ee85.png
+- attachment: agents-after-dark-1920.850128799489d04ba5b7b2128794b6bc.png
+- attachment: agents-after-dark-390.b9dfe6873e18e591ba7a963164a0bdaa.png
+- attachment: agents-after-light-1440.226345b5fc1913578405787e3736ceb9.png
+- attachment: agents-after-light-1920.baf82dd7e38a02b062da6586240fb93e.png
+- attachment: agents-after-light-390.2999780f3570a8db79f3054b255795ed.png
+- attachment: agents-before-dark-1440.8083ea4e7cf295d53d525b09e7d4a5c5.png
+- attachment: agents-before-dark-1920.75ec09bd8c36dff86473b90322b0bf02.png
+- attachment: agents-before-dark-390.7286a5eba692ee6c4edc002ce829b2a1.png
+- attachment: agents-before-light-1440.27c002511b60492429a4836dd4fe20b8.png
+- attachment: agents-before-light-1920.ef8b47e43cbd56a0abd062babb60ad75.png
+- attachment: agents-before-light-390.bf7a7b1ce40fd2bc7da8084ff5f6938d.png
 description: |-
   ## Problem
   The Agents page on the Core hub (standards, 15 served folders) shows numbers that disagree with each other and with what runs. Measured 2026-12-22:
@@ -25,9 +92,108 @@ description: |-
   - [ ] A usage reading older than its freshness limit (6 h, as the provider gate uses) is shown as stale, with its age.
 tags:
 - web-ui
+- ui
 history:
 - at: 2026-12-22T20:42:49.635147+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.19pt
+- at: 2026-12-22T22:34:26.187933+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T22:34:29.096614+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1da772adc15507f2629fd2f556e4f77c25c02e36629568ab82fbdf4b8de2cec4
+- at: 2026-12-22T22:51:49.814100+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, ui
+- at: 2026-12-22T22:51:50.219350+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.354d8d015aa3ef8079dfed90f8e8ee85.png
+- at: 2026-12-22T22:51:50.406060+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.850128799489d04ba5b7b2128794b6bc.png
+- at: 2026-12-22T22:51:50.586426+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.b9dfe6873e18e591ba7a963164a0bdaa.png
+- at: 2026-12-22T22:51:50.744283+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.226345b5fc1913578405787e3736ceb9.png
+- at: 2026-12-22T22:51:50.925638+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.baf82dd7e38a02b062da6586240fb93e.png
+- at: 2026-12-22T22:51:51.115818+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.2999780f3570a8db79f3054b255795ed.png
+- at: 2026-12-22T22:51:51.307948+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.8083ea4e7cf295d53d525b09e7d4a5c5.png
+- at: 2026-12-22T22:51:51.500735+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.75ec09bd8c36dff86473b90322b0bf02.png
+- at: 2026-12-22T22:51:51.673041+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.7286a5eba692ee6c4edc002ce829b2a1.png
+- at: 2026-12-22T22:51:51.857952+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.27c002511b60492429a4836dd4fe20b8.png
+- at: 2026-12-22T22:51:52.028739+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.ef8b47e43cbd56a0abd062babb60ad75.png
+- at: 2026-12-22T22:51:52.188829+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.bf7a7b1ce40fd2bc7da8084ff5f6938d.png
+- at: 2026-12-22T22:52:08.246572+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1585"]}'
+- at: 2026-12-22T22:52:17.232868+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-22T22:52:53.837289+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

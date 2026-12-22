@@ -1,23 +1,65 @@
 title: 'Queue settings: edit the provider, memory/load, disk and planner limits from the UI'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T20:43:06.934471+00:00
-modified: 2026-12-22T22:12:30.031490+00:00
+modified: 2026-12-22T22:26:45.211149+00:00
 effort: 3.88pt
+relationships:
+  related:
+  - DEV-1595
+comments:
+- date: 2026-12-22T22:25:20.082084+00:00
+  author: claude
+  text: |-
+    The queue's limits can now be changed with `lotar config set` and the config API. The page to edit them is not built: it waits for your OK on the mockup in DEV-1595.
+
+    - **Settings:** every key of `agent.provider_gate`, `agent.provider_health`, `agent.memory_gate` and `agent.disk_gate`, one at a time, for example `lotar config set agent.disk_gate.min_free_gb 40`. `agent.planner` is set as a whole map. An empty value restores the default.
+    - **Checks:** wrong values are refused and nothing is written. Comments and the other keys in the file stay.
+    - **No restart:** a test changes the disk limit while a queue worker runs, and the waiting job starts. Another changes the swap limit through the API, and the same server process uses it.
+    - **Behaviour change:** the four gate sections now merge key by key. Setting one key in a higher layer, such as `--config`, no longer resets the section's other keys to their defaults.
+    - **Docs:** `docs/help/agent.md` and `docs/help/config-reference.md`.
+    - **Overlap with main:** none; the branch is one commit behind and merges without conflict.
+  report:
+    commits:
+    - hash: 6391b5c3e
+      what: queue limits settable by config set and the API, tests, docs
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts were run separately
+    - command: cargo nextest run -p lotar-agent agent_config
+      result: passed
+      reason: 29 tests
+    - command: cargo nextest run dev1578, dev837
+      result: passed
+      reason: 3 tests
+    - command: cargo nextest run config and gate integration tests
+      result: passed
+      reason: 100 of 101, the other was a wrong assertion in the new test, fixed and rerun
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review and merge; the page follows in DEV-1595 once mallox answers there
+  job: job-20261222T204313.242Z-680
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2af3b3f672bf72ba78c9a7a76bf8710277604a1f484727a28938b4230a9ebcc
 description: |-
   ## Problem
-  The Agents page can move and cancel queued work, but the queue's limits can't be changed from the UI. The Config page (Agents) edits only `agent.worktree.max_parallel_jobs`. These settings are global-only, `config set` doesn't take them, so they need hand edits of the global config: `agent.provider_gate` (max_parallel_jobs, max_used_percent, reserve_window_hours), `agent.provider_health` (failures, window, hold), `agent.memory_gate` (enabled, max_swap_percent, warn_min_free_percent, max_load_per_core, settle_seconds), `agent.disk_gate` (min_free_gb, idle_hours, clean_below_gb) and `agent.planner`. The owner asked for a way to configure the queue's parameters (2026-12-22).
+  The queue's limits could only be changed by hand in the global config file; `config set` and the config API refused them. They are `agent.provider_gate`, `agent.provider_health`, `agent.memory_gate`, `agent.disk_gate` and `agent.planner`. The owner asked for a way to configure the queue's parameters (2026-12-22).
+
+  This ticket makes them settable by command and API. The page that edits them is DEV-1595: its layout needs the owner's OK, so it became its own ticket.
 
   ## Done when
-  - [ ] The global config API reads and writes these settings with validation (same rules as the config file), and `config set` takes them.
-  - [ ] A queue settings section (Config page, linked from the Agents page's Queue/Hosts area) edits them, grouped by gate, each with its default, a one-line meaning, and the current reading next to its limit (provider usage %, swap %, load per core, free disk GB, running per provider).
-  - [ ] Changes apply to the running hub and its queue worker without a restart, or the section says what needs one.
-  - [ ] Tests for the API round trip and the form; docs/help/agent.md updated where it says `config set` doesn't take them.
+  - [x] The global config API reads and writes these settings with validation (same rules as the config file), and `config set` takes them.
+  - [x] Changes apply to the running hub and its queue worker without a restart.
+  - [x] Tests for the API round trip; `docs/help/agent.md` updated where it said `config set` doesn't take them.
+
+  Moved to DEV-1595: the queue settings section with current readings, its link from the Agents page, and the tests for the form.
 tags:
 - web-ui
 history:
@@ -37,3 +79,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2af3b3f672bf72ba78c9a7a76bf8710277604a1f484727a28938b4230a9ebcc
+- at: 2026-12-22T22:19:12.329388+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1595"]}'
+- at: 2026-12-22T22:25:16.788753+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -5 lines
+- at: 2026-12-22T22:26:45.211149+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

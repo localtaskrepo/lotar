@@ -1,16 +1,52 @@
 title: 'lotar list: show how to search for any of several words, in the help and after an empty result'
-status: Todo
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T21:30:50.434349+00:00
-modified: 2026-12-22T21:32:09.371327+00:00
+modified: 2026-12-22T23:16:06.021600+00:00
 effort: 3.96pt
 relationships:
+  blocks:
+  - DEV-1601
   related:
   - DEV-1566
   - DEV-1441
+  - DEV-1583
+comments:
+- date: 2026-12-22T23:15:47.864264+00:00
+  author: claude
+  text: |-
+    `lotar list` with several words and no match now prints the command that finds any of them.
+
+    - Example: `Every word must match; for any of them: lotar list '/hub|zebra/ -status:Done'`. I ran a printed command in a scratch workspace: it found both tickets.
+    - **Kept in the command:** filters, exclusions (`-oauth`) and field terms (`title:x`) from the query, plus filter flags, `--project` and `--tasks-dir`. Sorting and page flags are left out.
+    - **No hint:** one word, only filters, a phrase, or a regular expression. JSON is unchanged. The hint goes to stderr, like the "No tasks found" line.
+    - **Help:** `docs/help/list.md` shows `/a|b/` in Quick Start and at "Every word must match", with the backslash rule. The bundled `lotar-workflow` skill uses it for the search before filing.
+    - **Overlap:** DEV-1583 is changing `search.rs` and `list.md` too; its agent knows. Whoever lands second rebases, and `--all-repos` should then be added to the flags in `any_word_command`. The branch merges cleanly with `main` (`6c690a4a6`).
+
+    Predicts: fewer shell loops with one `lotar list` per word (158 calls from 2026-12-18 to 2026-12-22).
+    Must not change: which tickets a search finds, the JSON output, and that plain words must all match.
+    Check on: 2027-01-19, in DEV-1601.
+  report:
+    commits:
+    - hash: 65ce93306
+      what: hint after an empty search, help, bundled skill, tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-lib, 77 targeted tests (hint, search syntax, text search, help, pagination)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review commit 65ce93306
+  job: job-20261222T213210.693Z-756
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15d465c8606bbd5e8d447d1ae2af9d58f414285abb78911aca7fc7566b2d6321
 description: |-
   Agents look for an existing ticket with several words, one `lotar list` call per word: `for q in 'send-as' 'sender' 'footer'; do lotar list "$q"; done`. From 2026-12-18 to 2026-12-22, about 100 Claude and Codex sessions on this Mac did that (158 calls, counted by command pattern, so approximate), and tickets that match two words are printed twice.
 
@@ -22,11 +58,11 @@ description: |-
 
   ## Done when
 
-  - [ ] `docs/help/list.md` shows the search for any of several words (`/a|b/`) in Quick Start and next to "Every word must match", and says that special characters such as `.` need a backslash.
-  - [ ] The bundled `lotar-workflow` skill's search step uses it for "search before you file".
-  - [ ] `lotar list` with two or more plain search words and no match adds one hint line with the working command for any of the words, with the words escaped and the query's filters kept, such as `Every word must match; for any of them: lotar list '/hub|zebra/ -status:Done'`.
-  - [ ] No hint for a single word, a query with only filters, a phrase or a query that already has a regular expression. JSON output stays as it is.
-  - [ ] Tests cover the hint, a word with special characters, and the cases without a hint.
+  - [x] `docs/help/list.md` shows the search for any of several words (`/a|b/`) in Quick Start and next to "Every word must match", and says that special characters such as `.` need a backslash.
+  - [x] The bundled `lotar-workflow` skill's search step uses it for "search before you file".
+  - [x] `lotar list` with two or more plain search words and no match adds one hint line with the working command for any of the words, with the words escaped and the query's filters kept, such as `Every word must match; for any of them: lotar list '/hub|zebra/ -status:Done'`.
+  - [x] No hint for a single word, a query with only filters, a phrase or a query that already has a regular expression. JSON output stays as it is.
+  - [x] Tests cover the hint, a word with special characters, and the cases without a hint.
 tags:
 - backend
 - spare
@@ -47,3 +83,53 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T22:34:42.823439+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend
+- at: 2026-12-22T22:34:43.083070+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-22T23:10:22.878087+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T23:10:38.342026+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15d465c8606bbd5e8d447d1ae2af9d58f414285abb78911aca7fc7566b2d6321
+- at: 2026-12-22T23:15:27.296553+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1601"]}'
+- at: 2026-12-22T23:15:37.622273+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-22T23:15:48.986575+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1583"]}'
+- at: 2026-12-22T23:16:05.678373+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-22T23:16:06.021600+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

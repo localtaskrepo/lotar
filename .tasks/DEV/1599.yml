@@ -1,0 +1,39 @@
+title: 'Spare pass (2026-12-22, round 3): lotar improvements from agent friction'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T22:36:31.731583+00:00
+modified: 2026-12-22T22:36:36.761100+00:00
+effort: 1.28pt
+description: |-
+  Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Read `~/Development/standards/docs/evidence/session-corrections.md`, `~/Development/standards/docs/evidence/communication.md` and `node ~/Development/standards/scripts/scorecard.ts`.
+  - Find recurring agent friction that lotar can fix at the source and file up to 3 normal DEV tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-22:lotar-friction:@localtaskrepo_lotar:3
+history:
+- at: 2026-12-22T22:36:36.514224+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-22T22:36:36.604294+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.28pt
+- at: 2026-12-22T22:36:36.761100+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

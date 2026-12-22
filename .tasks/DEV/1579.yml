@@ -1,13 +1,15 @@
 title: Waiting for you on a hub counts only the hub folder's tickets (2 of 23)
-status: Todo
+status: Blocked
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-22T21:01:53.026261+00:00
-modified: 2026-12-22T21:24:04.200225+00:00
+modified: 2026-12-22T22:55:46.360225+00:00
 effort: 2.19pt
 relationships:
+  depends_on:
+  - DEV-1574
   related:
   - DEV-1574
 comments:
@@ -19,6 +21,25 @@ comments:
     - Covered: the count over every served folder, each with its own waiting statuses, with a test that failed first; a single-folder server is unchanged.
     - Not covered: the endpoint returns a count, not the tickets. The badge links to the board, which lists them.
     - Check after DEV-1574 merges whether anything is left here.
+- date: 2026-12-22T22:55:20.484863+00:00
+  author: claude
+  text: |-
+    **Waits for DEV-1574: its commit `648a1d97a` fixes this same bug and is in review now. I changed no code here.**
+
+    - I read that commit. It counts every served folder, each with its own waiting statuses and `@me`, in `/api/waiting-for-you` and the live `waiting_for_you` event.
+    - Its test has a hub with two folders and compares the count with the board's list. I did not rerun it.
+    - The badge has no list of its own: it opens the board filtered to `assignee=@me&has=waiting`, which lists and links the tickets. The endpoint still returns only the count.
+    - A second fix here would touch the same lines (`status_feed.rs`, `routes/status.rs`, `sse.rs`) and conflict.
+    - Left for this ticket: check the real hub once that fix is live.
+  report:
+    checks:
+    - command: code checks
+      result: not_run
+      reason: no code changed here
+    next: 'When DEV-1574 is done and live: compare the badge with the board on the hub, then close this ticket'
+  job: job-20261222T210154.472Z-711
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9007e1841c572bc79a966eaafc2096f9f4d5c8eb019c4a34ae9e480f6d707047
 description: |-
   ## Problem
   The header's "Waiting for you" on a hub counts only the hub root's tickets. On https://standards.pyxzl.net (2026-12-22) `/api/waiting-for-you` returns `count: 2` (STD-1270, STD-609), while `/api/tasks/list?status=HelpNeeded&assignee=mallox` on the same hub returns 23 across QIS, GLIT, MGP, OPGA, LOCA, FND, HARN, G and STD. The route (`crates/lotar-lib/src/routes/status.rs`) calls `status_feed::waiting_for_you(&resolver.path)` with the primary folder only; the owner's main pointer to tickets waiting on him misses 21 of them.
@@ -29,6 +50,7 @@ description: |-
   - [ ] A single-folder server behaves as before.
 tags:
 - web-ui
+- waits
 history:
 - at: 2026-12-22T21:01:56.850760+00:00
   actor: claude
@@ -40,3 +62,32 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1574"]}'
+- at: 2026-12-22T22:54:38.644516+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T22:55:00.706381+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9007e1841c572bc79a966eaafc2096f9f4d5c8eb019c4a34ae9e480f6d707047
+- at: 2026-12-22T22:55:17.275398+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1574"]}'
+- at: 2026-12-22T22:55:19.600706+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, waits
+- at: 2026-12-22T22:55:46.360225+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

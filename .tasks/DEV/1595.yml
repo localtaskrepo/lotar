@@ -1,0 +1,135 @@
+title: 'Config page: a Queue section to edit the queue''s limits, with current readings'
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-22T22:19:10.550763+00:00
+modified: 2026-12-22T22:21:05.122307+00:00
+relationships:
+  related:
+  - DEV-1578
+comments:
+- date: 2026-12-22T22:19:22.906163+00:00
+  author: claude
+  text: |-
+    Mockup of the new section, made inside the real Config page with invented readings.
+
+    - It has its own entry "Queue" in the Config page's menu, for all projects at once. The Agents page links to it.
+    - Each limit shows what it does, its default and the current reading.
+    - Alternative: the same groups at the end of the existing Agents section, without a new menu entry. That section is already long.
+- date: 2026-12-22T22:19:23.155158+00:00
+  author: claude
+  text: |-
+    Build the Queue section like this?
+
+    ![Desktop](attachment:queue-limits-mockup-light-1440.ca8e9b08b545fc6fd11d36890365ad39.png)
+    ![Dark](attachment:queue-limits-mockup-dark-1440.0332ccc3fef214c2e096b087cd6e6a1f.png)
+    ![Phone](attachment:queue-limits-mockup-light-390.81591f5b9913facd0cd4fa7a973d75a5.png)
+  question:
+    options:
+    - key: own
+      label: Yes, as its own Queue section
+    - key: agents
+      label: Yes, but inside the Agents section
+    - key: change
+      label: Change it first (say what)
+    recommended: own
+references:
+- attachment: queue-limits-mockup-light-1440.ca8e9b08b545fc6fd11d36890365ad39.png
+- attachment: queue-limits-mockup-dark-1440.0332ccc3fef214c2e096b087cd6e6a1f.png
+- attachment: queue-limits-mockup-light-390.81591f5b9913facd0cd4fa7a973d75a5.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A591ac906741e0f173078d7f466d3d3355bd63dcea19653d42ff725f9a309cbd4
+description: |-
+  The queue's limits can be set with `lotar config set` and the config API since DEV-1578. This ticket adds the page to edit them. The owner asked for a way to configure the queue's parameters (2026-12-22).
+
+  ## Plan
+  - A new section "Queue" on the Config page, global scope only, as in the attached mockup: providers, failing providers, memory and load, disk space, budget planner.
+  - Each limit shows its meaning, its default and the current reading.
+  - The Agents page links to it from its Queue and Hosts areas.
+  - Saving uses `POST /api/config/set` with the flat names (`agent_memory_gate_max_swap_percent`, ...); `agent_planner` is saved as a whole map. TypeScript types are in `view/api/agentTypes.ts`.
+  - Readings come from what the Agents page already loads (`AgentHostsCard.vue`, `AgentUsagePanel.vue`).
+
+  ## Done when
+  - [ ] The owner approved the mockup.
+  - [ ] The section edits every limit, grouped by gate, each with default, one-line meaning and current reading (provider usage %, swap %, load per core, free disk GB, running per provider).
+  - [ ] The Agents page links to it.
+  - [ ] Tests for the form; screenshots in light and dark at 1920, 1440 and 390.
+tags:
+- web-ui
+- ui
+- triaged
+history:
+- at: 2026-12-22T22:19:12.329535+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1578"]}'
+- at: 2026-12-22T22:19:13.296556+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, triage-start
+- at: 2026-12-22T22:19:13.733734+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: web-ui, ui, triage-start
+    new: web-ui, ui
+- at: 2026-12-22T22:19:22.094894+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:queue-limits-mockup-light-1440.ca8e9b08b545fc6fd11d36890365ad39.png
+- at: 2026-12-22T22:19:22.239991+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:queue-limits-mockup-dark-1440.0332ccc3fef214c2e096b087cd6e6a1f.png
+- at: 2026-12-22T22:19:22.385114+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:queue-limits-mockup-light-390.81591f5b9913facd0cd4fa7a973d75a5.png
+- at: 2026-12-22T22:20:17.656098+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, triaged
+- at: 2026-12-22T22:20:38.734172+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A591ac906741e0f173078d7f466d3d3355bd63dcea19653d42ff725f9a309cbd4
+- at: 2026-12-22T22:20:54.413524+00:00
+  actor: claude
+  changes:
+  - field: comment#2
+    old: |-
+      Build the Queue section like this?
+
+      ![Desktop](attachment:queue-limits-mockup-light-1440.png)
+      ![Dark](attachment:queue-limits-mockup-dark-1440.png)
+      ![Phone](attachment:queue-limits-mockup-light-390.png)
+
+      Options:
+      - own: Yes, as its own Queue section (recommended)
+      - agents: Yes, but inside the Agents section
+      - change: Change it first (say what)
+    new: |-
+      Build the Queue section like this?
+
+      ![Desktop](attachment:queue-limits-mockup-light-1440.ca8e9b08b545fc6fd11d36890365ad39.png)
+      ![Dark](attachment:queue-limits-mockup-dark-1440.0332ccc3fef214c2e096b087cd6e6a1f.png)
+      ![Phone](attachment:queue-limits-mockup-light-390.81591f5b9913facd0cd4fa7a973d75a5.png)
+- at: 2026-12-22T22:21:05.122307+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox

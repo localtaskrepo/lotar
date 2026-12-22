@@ -1,12 +1,43 @@
 title: 'Spare pass (2026-12-22, round 2): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T21:32:23.266189+00:00
-modified: 2026-12-22T21:32:29.179287+00:00
+modified: 2026-12-22T22:52:08.247444+00:00
 effort: 1.27pt
+relationships:
+  related:
+  - DEV-1596
+  - DEV-1597
+  - DEV-1598
+  - DEV-1441
+  - DEV-1542
+  - DEV-1544
+  - DEV-1576
+comments:
+- date: 2026-12-22T22:35:16.519144+00:00
+  author: claude
+  text: |-
+    Three lotar tickets filed for changes that take agents several commands today. No code changed, nothing to commit.
+
+    - Read `session-corrections.md`, `communication.md` and `scorecard.ts`, then searched this Mac's Claude and Codex sessions active in the last 7 days (2,555 mention lotar). The counts come from command patterns, so they are approximate; long-running sessions also include some older commands.
+    - [DEV-1596](https://lotar.pyxzl.net/task/DEV-1596): status and assignee need two commands, so a hand-over can stop half done (488 sessions ran the pair).
+    - [DEV-1597](https://lotar.pyxzl.net/task/DEV-1597): each link to another ticket is its own command (about 160 sessions added several).
+    - [DEV-1598](https://lotar.pyxzl.net/task/DEV-1598): each screenshot is its own upload, and a failed one is easy to miss (169 sessions uploaded several).
+    - Already fixed or filed: the most frequent failed calls (`list --search`, another repo's ticket, an empty assignee) are DEV-1441, DEV-1542 and DEV-1544.
+    - Not filed: `--next` given twice in a comment (10 sessions, judged too rare before), and `task timeline` without a limit (227 sessions cut its output, but a pipe does that well).
+    - Not covered: Antigravity sessions and outside sources.
+
+    Filed: DEV-1596, DEV-1597, DEV-1598
+  report:
+    checks:
+    - command: code checks
+      result: not_run
+      reason: no code changed
+  job: job-20261222T213230.412Z-757
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a583174fdbd64dada5c1f9552cdb39a0ab6e84a7d42cc61bba70f12f8cb8d3e
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +68,48 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T22:32:35.292814+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T22:32:39.747317+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a583174fdbd64dada5c1f9552cdb39a0ab6e84a7d42cc61bba70f12f8cb8d3e
+- at: 2026-12-22T22:34:57.773827+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1596"]}'
+- at: 2026-12-22T22:35:01.835523+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1597"]}'
+- at: 2026-12-22T22:35:05.518768+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1598"]}'
+- at: 2026-12-22T22:35:16.759837+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1441","DEV-1542","DEV-1544"]}'
+- at: 2026-12-22T22:35:27.014692+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-22T22:52:08.247444+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1576"]}'
+fix_provider: claude

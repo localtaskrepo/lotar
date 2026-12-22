@@ -1,0 +1,20 @@
+title: 'Check: do agents still loop over lotar list, one call per search word (DEV-1584)?'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-22T23:15:23.873814+00:00
+due_date: 2027-01-19
+relationships:
+  depends_on:
+  - DEV-1584
+description: |-
+  DEV-1584 added a hint after an empty `lotar list` with several words, and shows `/a|b/` in `docs/help/list.md` and the bundled `lotar-workflow` skill. Before it, about 100 Claude and Codex sessions made 158 looped calls from 2026-12-18 to 2026-12-22 (counted by command pattern, so approximate).
+
+  ## Done when
+
+  - [ ] The installed `lotar` has the hint (`lotar list qqq zzz` prints `Every word must match`). If not released yet, move the due date.
+  - [ ] Loops of the form `for q in ...; do lotar list "$q"` are counted over five days after that release, with the same kind of pattern, and compared with 158 calls.
+  - [ ] A comment gives the count and says whether the hint helped. If the loops did not clearly drop, it proposes one next step.
+tags:
+- waits

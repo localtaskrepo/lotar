@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-22T20:19:09.348048+00:00
-modified: 2026-12-22T21:18:23.984577+00:00
+modified: 2026-12-22T23:13:45.642417+00:00
 effort: 3.88pt
 relationships:
   related:
@@ -47,6 +47,16 @@ comments:
       reason: the merge runs them
     next: Review on another model, then merge
   job: job-20261222T201914.007Z-659
+- date: 2026-12-22T22:49:23.683276+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261222T211824.614Z-735
+- date: 2026-12-22T23:13:45.642417+00:00
+  author: claude
+  text: |-
+    DEV-1581 (`1305410e0`, branch `agent/DEV-1581`) changes the same page, `view/pages/Calendar.vue`: how many tickets a day shows, and the "N more tickets" row.
+
+    - A trial merge of both branches has no conflicts. Nothing to do here; whichever merges second should rerun `Calendar.spec.ts` and `ui.calendar-overflow.smoke.spec.ts`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae6c456f1ac20ae902148ecb0ba856fd68ceb26e830109b3010e9f00ad11add7
 - attachment: calendar-after-dark-1440.f840165a4b5239f60dd27c954233ee84.png
@@ -253,4 +263,10 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-22T22:49:26.623322+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

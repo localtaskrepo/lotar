@@ -3,8 +3,9 @@ status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@review'
 created: 2026-12-22T19:45:34.309366+00:00
-modified: 2026-12-22T22:10:32.949081+00:00
+modified: 2026-12-22T23:17:02.022521+00:00
 effort: 1.27pt
 relationships:
   related:
@@ -121,4 +122,18 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1589"]}'
+- at: 2026-12-22T23:17:00.585453+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-22T23:17:02.022521+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
 fix_provider: claude

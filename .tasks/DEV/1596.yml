@@ -1,0 +1,50 @@
+title: 'lotar status: set or clear the assignee in the same command'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T22:34:54.959258+00:00
+modified: 2026-12-22T22:36:23.330584+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1585
+  - DEV-1544
+description: |-
+  Closing or handing over a ticket takes two commands today: `lotar status <ID> Done`, then `lotar assignee <ID> --clear`. If the second is forgotten or fails, the ticket is left half changed, for example HelpNeeded with nobody asked.
+
+  Counted in this Mac's Claude and Codex sessions of 2026-12-15 to 2026-12-22 that used lotar (2,555, command patterns, approximate): 488 sessions changed both on the same ticket in one shell call; 293 of them set Done or WontDo and cleared the assignee, 126 used HelpNeeded and a person. Guesses such as `task edit <ID> --status HelpNeeded --assignee mallox` are refused, because `edit` has no `--status`.
+
+  Proposal: `lotar status <ID> <STATUS> --assignee <HANDLE>`, with `""` to clear (as `lotar assignee <ID> ""` does since DEV-1544).
+
+  ## Done when
+
+  - [ ] `lotar status <ID> <STATUS> --assignee <HANDLE>` and `lotar task status` with the same flag set both fields in one write, with one history entry; `--assignee ""` clears it.
+  - [ ] The named assignee wins over auto-assign on status and over an assignee an automation rule sets for that status change. Without the flag nothing changes from today.
+  - [ ] An invalid status, an invalid assignee, or a rule or guard that refuses the change leaves both fields as they were, and the command exits non-zero.
+  - [ ] While an agent job runs on the ticket, both are recorded for the job's end, as the two commands do now, and the output says so for both.
+  - [ ] `--assignee` without a new status is refused with a line that names `lotar assignee`.
+  - [ ] `--dry-run`, `--explain` and `--format json` show both changes; it works the same through a running server.
+  - [ ] `lotar edit <ID> --status X` still fails, but the error names `lotar status <ID> X --assignee`.
+  - [ ] `docs/help/status.md`, `docs/help/assignee.md` and the CLI section of the agent job prompt show the one-command form.
+  - [ ] CLI tests cover set, clear, a refused change, and a change during a job.
+tags:
+- spare
+history:
+- at: 2026-12-22T22:35:00.908694+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-22T22:36:23.146636+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T22:36:23.330584+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -3,11 +3,13 @@ status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-22T20:22:29.461083+00:00
-modified: 2026-12-22T21:24:16.380681+00:00
+modified: 2026-12-22T22:55:17.274538+00:00
 effort: 2.19pt
 relationships:
+  blocks:
+  - DEV-1579
   related:
   - DEV-1480
   - DEV-1573
@@ -64,6 +66,10 @@ comments:
       reason: needs the merged build live
     next: Review; once live, compare the badge with the board on the hub
   job: job-20261222T202230.688Z-664
+- date: 2026-12-22T22:55:06.218782+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261222T212416.630Z-749
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59001f5558f4cd962228c6bec8431b79edde96cac788a46caa0cd46643df929c
 - attachment: boards-after-dark-1440.5546840b6dafb5fdc61597314e1352f4.png
@@ -189,4 +195,15 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-22T22:55:12.378803+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-22T22:55:17.274538+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1579"]}'
 fix_provider: claude

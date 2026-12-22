@@ -47,6 +47,11 @@ All rows below are defined inside the same override table and map directly to th
 | --- | --- | --- | --- |
 | `issue_states` | `LOTAR_ISSUE_STATES` | JSON/YAML list | Overrides the allowed workflow states. |
 | `issue_done_states` | `LOTAR_ISSUE_DONE_STATES` | JSON/YAML list | Names the states that count as finished. |
+| `issue_waiting_states` | `LOTAR_ISSUE_WAITING_STATES` | JSON/YAML list or comma string; `[]` for none | Names the states in which a ticket waits for its assignee ([waiting states](config.md#waiting-states)). |
+| `issue_blocked_states` | `LOTAR_ISSUE_BLOCKED_STATES` | JSON/YAML list or comma string; `[]` for none | Names the states in which a ticket waits for something other than a person: another ticket or a date ([waiting states](config.md#waiting-states)). |
+| `issue_work_states` | `LOTAR_ISSUE_WORK_STATES` | JSON/YAML list or comma string; `[]` for none | Names the states an agent works in ([status roles](config.md#status-roles)). |
+| `issue_review_states` | `LOTAR_ISSUE_REVIEW_STATES` | JSON/YAML list or comma string; `[]` for none | Names the states an agent reviews in ([status roles](config.md#status-roles)). |
+| `issue_merging_states` | `LOTAR_ISSUE_MERGING_STATES` | JSON/YAML list or comma string; `[]` for none | Names the states an agent merges in ([status roles](config.md#status-roles)). |
 | `issue_types` | `LOTAR_ISSUE_TYPES` | JSON/YAML list | Replaces the list of type options. |
 | `issue_priorities` | `LOTAR_ISSUE_PRIORITIES` | JSON/YAML list | Replaces the priority scale shown in CLI/UI. |
 | `tags` | `LOTAR_ISSUE_TAGS` | JSON/YAML list | Provides the canonical tag whitelist. |

@@ -1,16 +1,86 @@
 title: 'Board: has:waiting never loads on the all-projects board, the list looks up each ticket''s folder on disk'
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T20:22:17.291802+00:00
-modified: 2026-12-22T21:24:03.856328+00:00
+modified: 2026-12-22T23:01:52.372918+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1488
   - DEV-1574
+comments:
+- date: 2026-12-22T22:26:45.546109+00:00
+  author: claude
+  text: |-
+    **The board filtered with `has:waiting` loads again: a copy of the hub's 15 folders (9,949 tickets) answers in 0.3–0.4 s. The installed build gave no answer in 12 s.**
+
+    - **Cause:** the filter looked up every ticket's folder on disk to find its project's waiting statuses.
+    - **Fix:** the list already reads each ticket with its own project's config, so it now notes there whether the ticket waits. The filter only reads that note, so where it runs relative to the other filters no longer matters. API answers don't change.
+    - **This repo:** `lotar list --has waiting` takes 0.2 s (4–8 s before); `--status HelpNeeded` takes 0.12 s.
+    - **Test:** `waiting_filter_reads_nothing_from_disk` deletes the folders after the list is read, then filters. It failed before the fix. It covers two folders with different waiting statuses.
+    - **Small change:** if two folders hold the same ticket ID, each ticket now follows its own folder's waiting statuses, not the main folder's.
+    - **Overlap:** no new commits on `main`; merges cleanly with DEV-1574 (`648a1d97a`, in review).
+    - **Not changed:** `resolve_task_done_sets` (sprint reports) has the same per-ticket lookup. `lotar sprint velocity` takes 0.09 s here, so I filed no ticket.
+
+    **Screenshots:** made-up hub, 6 folders with 1,500 tickets each. "Before" is the installed `0.18.0-next.2`, still at "Loading board…" after 6 s. No styles changed. The badge shows 2 while the board lists 12: that is DEV-1574.
+
+    - [boards-after-dark-1440](attachment:boards-after-dark-1440.f0fac3283df30c2c04dbda0a9129631b.png)
+    - [boards-after-dark-1920](attachment:boards-after-dark-1920.4b3943360b87aff63f463250f5edaaa3.png)
+    - [boards-after-dark-390](attachment:boards-after-dark-390.29ff89ff0dded84c4fc64b549ec63144.png)
+    - [boards-after-light-1440](attachment:boards-after-light-1440.42802f00d9acf125d2f0945b1b15f29e.png)
+    - [boards-after-light-1920](attachment:boards-after-light-1920.2177be8b86525a0adf3e1cc10348147c.png)
+    - [boards-after-light-390](attachment:boards-after-light-390.4e2e35f9cf21759b6b37b85d3ea1dc95.png)
+    - [boards-before-dark-1440](attachment:boards-before-dark-1440.dfd1c389b1feddae76b51b0e6aa99501.png)
+    - [boards-before-dark-1920](attachment:boards-before-dark-1920.5bb69d0f3a73fb21781b104b7af48040.png)
+    - [boards-before-dark-390](attachment:boards-before-dark-390.8e7d2ae4cfcb3ede0c3cd39c04e9b85c.png)
+    - [boards-before-light-1440](attachment:boards-before-light-1440.4923b8762afad733f3298a7b75d86f9f.png)
+    - [boards-before-light-1920](attachment:boards-before-light-1920.f2f3466a42bbbcbc4bcf0f6e4856b454.png)
+    - [boards-before-light-390](attachment:boards-before-light-390.e4d6d95a008c653ace389fc8644f867d.png)
+  report:
+    commits:
+    - hash: 44d4e8c5b
+      what: has:waiting without disk lookups, with test
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-tasks (425 tests)
+      result: passed
+    - command: 'cargo nextest run: shared query, completion, status feed, relationship tests (175)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: it picked no specs for these files
+    - command: board in a browser on a sample hub, light and dark, 1920/1440/390
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    - command: board on the real hub
+      result: not_run
+      reason: needs the merged build live
+    next: Review; once live, open the waiting-for-you board on the hub
+  job: job-20261222T202218.843Z-663
+- date: 2026-12-22T23:01:48.089259+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261222T222712.854Z-822
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24ba02cc97f5276cf2ce5061c43f20a5da8c8a9dfadb883aa7f30de77277aac5
+- attachment: boards-after-dark-1440.f0fac3283df30c2c04dbda0a9129631b.png
+- attachment: boards-after-dark-1920.4b3943360b87aff63f463250f5edaaa3.png
+- attachment: boards-after-dark-390.29ff89ff0dded84c4fc64b549ec63144.png
+- attachment: boards-after-light-1440.42802f00d9acf125d2f0945b1b15f29e.png
+- attachment: boards-after-light-1920.2177be8b86525a0adf3e1cc10348147c.png
+- attachment: boards-after-light-390.4e2e35f9cf21759b6b37b85d3ea1dc95.png
+- attachment: boards-before-dark-1440.dfd1c389b1feddae76b51b0e6aa99501.png
+- attachment: boards-before-dark-1920.5bb69d0f3a73fb21781b104b7af48040.png
+- attachment: boards-before-dark-390.8e7d2ae4cfcb3ede0c3cd39c04e9b85c.png
+- attachment: boards-before-light-1440.4923b8762afad733f3298a7b75d86f9f.png
+- attachment: boards-before-light-1920.f2f3466a42bbbcbc4bcf0f6e4856b454.png
+- attachment: boards-before-light-390.e4d6d95a008c653ace389fc8644f867d.png
 description: |-
   Found 2026-12-22 by the owner: filtering the board with `has:waiting` (the waiting-for-you button's link, `/boards?assignee=@me&has=waiting`) never shows tickets.
 
@@ -37,3 +107,90 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1574"]}'
+- at: 2026-12-22T22:19:34.784884+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T22:19:38.015536+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24ba02cc97f5276cf2ce5061c43f20a5da8c8a9dfadb883aa7f30de77277aac5
+- at: 2026-12-22T22:26:29.536297+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-dark-1440.f0fac3283df30c2c04dbda0a9129631b.png
+- at: 2026-12-22T22:26:29.696992+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-dark-1920.4b3943360b87aff63f463250f5edaaa3.png
+- at: 2026-12-22T22:26:29.850734+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-dark-390.29ff89ff0dded84c4fc64b549ec63144.png
+- at: 2026-12-22T22:26:29.999578+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-light-1440.42802f00d9acf125d2f0945b1b15f29e.png
+- at: 2026-12-22T22:26:30.161819+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-light-1920.2177be8b86525a0adf3e1cc10348147c.png
+- at: 2026-12-22T22:26:30.323154+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-light-390.4e2e35f9cf21759b6b37b85d3ea1dc95.png
+- at: 2026-12-22T22:26:30.467494+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-before-dark-1440.dfd1c389b1feddae76b51b0e6aa99501.png
+- at: 2026-12-22T22:26:30.625611+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-before-dark-1920.5bb69d0f3a73fb21781b104b7af48040.png
+- at: 2026-12-22T22:26:30.776601+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-before-dark-390.8e7d2ae4cfcb3ede0c3cd39c04e9b85c.png
+- at: 2026-12-22T22:26:30.921789+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-before-light-1440.4923b8762afad733f3298a7b75d86f9f.png
+- at: 2026-12-22T22:26:31.073647+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-before-light-1920.f2f3466a42bbbcbc4bcf0f6e4856b454.png
+- at: 2026-12-22T22:26:31.226600+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-before-light-390.e4d6d95a008c653ace389fc8644f867d.png
+- at: 2026-12-22T22:27:09.147345+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-22T23:01:52.372918+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

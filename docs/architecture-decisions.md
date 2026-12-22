@@ -2,7 +2,7 @@
 
 *Last Updated: August 1, 2025*
 
-> Historical architecture snapshot, reconciled October 13, 2026 (DEV-83). Preserve the original rationale below, but do not use its enum lists, example task YAML, global-index layout, or four-character-prefix claims as today's executable contract. Current references: [Task Model](./help/task-model.md), [Configuration](./help/config-reference.md), [Sprints](./help/sprints.md), and [storage/transaction implementation](../src/storage/transaction.rs). Superseded decisions are identified explicitly rather than silently rewriting history.
+> Historical architecture snapshot, reconciled October 13, 2026 (DEV-83). Preserve the original rationale below, but do not use its enum lists, example task YAML, global-index layout, or four-character-prefix claims as today's executable contract. Current references: [Task Model](./help/task-model.md), [Configuration](./help/config-reference.md), [Sprints](./help/sprints.md), and [storage/transaction implementation](../crates/lotar-core/src/storage/transaction.rs). Superseded decisions are identified explicitly rather than silently rewriting history.
 
 ## System Architecture
 
@@ -119,7 +119,7 @@ Sprints are stored separately from project task files so lifecycle data stays ca
 
 - Sprint identifiers come from the filename (`<number>.yml`) and are not duplicated inside the YAML body.
 - Writers produce deterministic key ordering and drop empty values to keep Git diffs clean.
-- **Superseded task-owned membership model:** "Sprint files never embed task identifiers. Tasks own a `sprints: []` array." Current sprint files contain `tasks: [{id, order?}]`, which are authoritative for membership/order; task DTO `sprints`/`sprint_order` are derived, and legacy task YAML memberships remain readable rather than authoritative. DEV-55 coordinates participating updates and recovery under ordered locks; see [current sprint storage](./help/task-model.md#sprints--ordering) and [transactions](../src/storage/transaction.rs). CLI helpers retain their documented single-membership/force rules.
+- **Superseded task-owned membership model:** "Sprint files never embed task identifiers. Tasks own a `sprints: []` array." Current sprint files contain `tasks: [{id, order?}]`, which are authoritative for membership/order; task DTO `sprints`/`sprint_order` are derived, and legacy task YAML memberships remain readable rather than authoritative. DEV-55 coordinates participating updates and recovery under ordered locks; see [current sprint storage](./help/task-model.md#sprints--ordering) and [transactions](../crates/lotar-core/src/storage/transaction.rs). CLI helpers retain their documented single-membership/force rules.
 
 ### YAML Structure
 
@@ -193,7 +193,7 @@ End dates prefer `plan.ends_at`; otherwise the planner adds `plan.length` to the
 **Decision**: Maintain global index file for searches  
 **Rationale**: Sub-100ms performance, cross-project search, scalability
 
-**Historical, not the current storage contract:** do not create the example `index.yml` or depend on this performance claim. Current storage/search code works over task files and its caches; see [storage search](../src/storage/search.rs).
+**Historical, not the current storage contract:** do not create the example `index.yml` or depend on this performance claim. Current storage/search code works over task files and its caches; see [storage search](../crates/lotar-core/src/storage/search.rs).
 
 ### AD-007: Embedded Web Interface
 **Decision**: Include Vue frontend (built with Vite) in Rust binary  

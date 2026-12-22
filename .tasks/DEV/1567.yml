@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T19:45:27.183202+00:00
-modified: 2026-12-22T22:10:32.947819+00:00
+modified: 2026-12-22T23:16:54.065767+00:00
 effort: 1.27pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1537
   - DEV-1550
   - DEV-1589
+  - DEV-1580
 comments:
 - date: 2026-12-22T21:32:04.545483+00:00
   author: claude
@@ -61,9 +62,46 @@ comments:
     - Reran: `cargo nextest run -p lotar-agent --test integration dev1567`, `cargo clippy -p lotar-agent --tests` (no warnings), `rustfmt --check`, `prettier --check` on the changed docs: all passed. `worktree.ts create` passed.
     - No stray files, nothing beyond the ticket. No UI change, so no screenshots needed.
   job: job-20261222T220555.785Z-95
+- date: 2026-12-22T23:16:32.032214+00:00
+  author: claude
+  text: DEV-1580 (`0d2ef4dd0`, branch `agent/DEV-1580`) also changes `docs/help/api-quick-reference.md`, on another line. It merges cleanly with main; nothing to do here.
+- date: 2026-12-22T23:16:44.075859+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1567.yml
+     M .tasks/DEV/1572.yml
+     M .tasks/DEV/1580.yml
+     M .tasks/DEV/1581.yml
+     M .tasks/DEV/1583.yml
+     M .tasks/DEV/1584.yml
+    ```.
+
+    - Rebased `agent/DEV-1567` onto `main` (`6e34400d5349`): `6c690a4a6f28`
+    - Waited 38 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `6c690a4a6f28`: https://github.com/localtaskrepo/lotar/actions/runs/51185278763
+    - Fast-forwarded `main` to `6c690a4a6f28`
+    - Amended the pending `.tasks` changes into the merged commit: `269e2439a604`
+  report:
+    commits:
+    - hash: 6c690a4a6
+      what: DEV-1567 Docs miss five LOTAR_ISSUE_* variables and POST /api/jobs/answer, and nothing checks them against the code
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51185278763'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51185278763'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51185278763'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec54ec323fbff882fb4c49e4a3ddc650b38ebbd43f5410b0073e1926ca1d8c79
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58bd5c4693b1c09b74d7725ea13555caa1f12dfe6a39a5e89290dec77b05c7b2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a651b86f98a21a360f9c1598fe22ec26f238253a010c33cc7f236c0872a3b27
 description: |-
   The help docs lag behind the code in three places. Both earlier spare passes (DEV-1537, DEV-1550) saw part of this and filed nothing.
 
@@ -179,4 +217,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1589"]}'
+- at: 2026-12-22T23:16:30.781208+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1580"]}'
+- at: 2026-12-22T23:16:54.065767+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a651b86f98a21a360f9c1598fe22ec26f238253a010c33cc7f236c0872a3b27
 fix_provider: claude

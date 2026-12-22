@@ -1,12 +1,113 @@
 title: Scan, Config and Automation on a hub don't say which folder they act on
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-22T21:01:56.323336+00:00
-modified: 2026-12-22T21:01:59.524713+00:00
+modified: 2026-12-22T23:16:47.636692+00:00
 effort: 1.28pt
+relationships:
+  related:
+  - DEV-1567
+comments:
+- date: 2026-12-22T23:16:28.391853+00:00
+  author: claude
+  text: |-
+    On a hub, Scan now waits for a project, and Config and Automation say they show the hub's own global settings.
+
+    - **Scan:** Dry run and Run stay disabled with a hint until a project is picked; the empty choice reads `Global (<folder>)`. Changing the project clears the results, so Apply can't write in the wrong repository. The code preview now reads the file from the picked project's repository; before, it read the hub's own.
+    - **Config and Automation:** a note under the header names the hub's folder and says to pick a project for a repository's own settings (`view/components/HubScopeNote.vue`).
+    - **How the pages know:** `GET /api/branding` returns `hub: true` on a server with more than one folder. Types, OpenAPI and help are updated.
+    - **Single folder:** no notes, scan buttons enabled, checked in the browser. Component tests: `view/__tests__/hubScope.spec.ts`.
+    - **Also fixed:** the Strip attributes select on Scan had no accessible name.
+    - **Checked on a demo hub:** picked the served project, dry run found its `src/main.rs`, preview showed the right file, switching back to Global cleared the results.
+    - **Overlap:** DEV-1567 changed another line of `docs/help/api-quick-reference.md`; it merges cleanly.
+
+    **Scan**
+
+    - light 1920: [before](attachment:scan-before-light-1920.3110a3a4464b7fe7706247c0d120fbac.png), [after](attachment:scan-after-light-1920.da32ad9145f38b48b89c5d6454d15d50.png)
+    - light 1440: [before](attachment:scan-before-light-1440.f7e20d2b2c5e59ac89156a8597a9f7e8.png), [after](attachment:scan-after-light-1440.be1e71ee5d9ac9fdd2bb7cb2f33050aa.png)
+    - light 390: [before](attachment:scan-before-light-390.4b4a466e04262606fcacb33a4d6f92cf.png), [after](attachment:scan-after-light-390.aae5a640f8b40190b1ef3f0db3fe0534.png)
+    - dark 1920: [before](attachment:scan-before-dark-1920.109606c05caf948439ddb7ef086883ec.png), [after](attachment:scan-after-dark-1920.1edbc20d252f32f5d4aa8b46bbe55730.png)
+    - dark 1440: [before](attachment:scan-before-dark-1440.805002a9db4739da21eb4f7d1a8e7733.png), [after](attachment:scan-after-dark-1440.6b5b98934885a3d5bf57d21b0b90e353.png)
+    - dark 390: [before](attachment:scan-before-dark-390.f39a11d5aaa966671a49b1a79c62e225.png), [after](attachment:scan-after-dark-390.8a3d8864c7c2d466d2b61563fafba5eb.png)
+
+    **Config**
+
+    - light 1920: [before](attachment:config-before-light-1920.bcca762f842c193875a339ced020ee5a.png), [after](attachment:config-after-light-1920.d3b2e0987cceaa211e0e667d6c039740.png)
+    - light 1440: [before](attachment:config-before-light-1440.2140017111a8d1484c5e8d3b7b8139e0.png), [after](attachment:config-after-light-1440.0f98b5992acfce78b441fcd62f25e168.png)
+    - light 390: [before](attachment:config-before-light-390.232366e7da9c92753cdc2574f95b5b19.png), [after](attachment:config-after-light-390.90ef1b210a70a13d903f087c88e37dbc.png)
+    - dark 1920: [before](attachment:config-before-dark-1920.aabae77754a3679f8ac7230f560a5eca.png), [after](attachment:config-after-dark-1920.536823997bbc2302680e75458942b97a.png)
+    - dark 1440: [before](attachment:config-before-dark-1440.371f9b7cab2bd4381d8a0b3d6d0455cb.png), [after](attachment:config-after-dark-1440.e6d0ddeb1980ca8b9a534f7081ee49cc.png)
+    - dark 390: [before](attachment:config-before-dark-390.32aecd42545f39705d06777fd90ecf66.png), [after](attachment:config-after-dark-390.2ba8f9d682d1213656d22519425f5171.png)
+
+    **Automation**
+
+    - light 1920: [before](attachment:automation-before-light-1920.90f851ba54b2fb1f4b3ac8203ba139a5.png), [after](attachment:automation-after-light-1920.ed68cbf0df695925f68aea7a8f4b4b97.png)
+    - light 1440: [before](attachment:automation-before-light-1440.68ca709eb57779b1ce276440cc44fbe9.png), [after](attachment:automation-after-light-1440.7e36b86381b943fbe684de54078530e8.png)
+    - light 390: [before](attachment:automation-before-light-390.33bfae49c7e6accdea0d0606486b8c02.png), [after](attachment:automation-after-light-390.5207dff6bee15ad23ec640756bf4be71.png)
+    - dark 1920: [before](attachment:automation-before-dark-1920.1a5b0fecc1019a5456da911791f64b8d.png), [after](attachment:automation-after-dark-1920.456c391a30a7931068b089d97fcf751b.png)
+    - dark 1440: [before](attachment:automation-before-dark-1440.238677e5b876ee7a6a4bff809d25404e.png), [after](attachment:automation-after-dark-1440.46f4d626567b52e68f128afa307c0c38.png)
+    - dark 390: [before](attachment:automation-before-dark-390.ab14005fac7603b5dc95cb62cb9db890.png), [after](attachment:automation-after-dark-390.634efac828842181495e04653b7cf5b7.png)
+  report:
+    commits:
+    - hash: 0d2ef4dd0
+      what: hub scope on Scan, Config and Automation
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run -p lotar-lib (hub, branding, dev82, dev218, openapi)
+      result: passed
+    - command: browser click-through on a demo hub and a single-folder server
+      result: passed
+    - command: lighthouse agentic-browsing on /scan
+      result: passed
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review 0d2ef4dd0
+  job: job-20261222T210157.637Z-712
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8a8e378206bad25a81d707cb58510f0f1b90d03519cdf68c321be97d82aa42e
+- attachment: automation-after-dark-1440.46f4d626567b52e68f128afa307c0c38.png
+- attachment: automation-after-dark-1920.456c391a30a7931068b089d97fcf751b.png
+- attachment: automation-after-dark-390.634efac828842181495e04653b7cf5b7.png
+- attachment: automation-after-light-1440.7e36b86381b943fbe684de54078530e8.png
+- attachment: automation-after-light-1920.ed68cbf0df695925f68aea7a8f4b4b97.png
+- attachment: automation-after-light-390.5207dff6bee15ad23ec640756bf4be71.png
+- attachment: automation-before-dark-1440.238677e5b876ee7a6a4bff809d25404e.png
+- attachment: automation-before-dark-1920.1a5b0fecc1019a5456da911791f64b8d.png
+- attachment: automation-before-dark-390.ab14005fac7603b5dc95cb62cb9db890.png
+- attachment: automation-before-light-1440.68ca709eb57779b1ce276440cc44fbe9.png
+- attachment: automation-before-light-1920.90f851ba54b2fb1f4b3ac8203ba139a5.png
+- attachment: automation-before-light-390.33bfae49c7e6accdea0d0606486b8c02.png
+- attachment: config-after-dark-1440.e6d0ddeb1980ca8b9a534f7081ee49cc.png
+- attachment: config-after-dark-1920.536823997bbc2302680e75458942b97a.png
+- attachment: config-after-dark-390.2ba8f9d682d1213656d22519425f5171.png
+- attachment: config-after-light-1440.0f98b5992acfce78b441fcd62f25e168.png
+- attachment: config-after-light-1920.d3b2e0987cceaa211e0e667d6c039740.png
+- attachment: config-after-light-390.90ef1b210a70a13d903f087c88e37dbc.png
+- attachment: config-before-dark-1440.371f9b7cab2bd4381d8a0b3d6d0455cb.png
+- attachment: config-before-dark-1920.aabae77754a3679f8ac7230f560a5eca.png
+- attachment: config-before-dark-390.32aecd42545f39705d06777fd90ecf66.png
+- attachment: config-before-light-1440.2140017111a8d1484c5e8d3b7b8139e0.png
+- attachment: config-before-light-1920.bcca762f842c193875a339ced020ee5a.png
+- attachment: config-before-light-390.232366e7da9c92753cdc2574f95b5b19.png
+- attachment: scan-after-dark-1440.6b5b98934885a3d5bf57d21b0b90e353.png
+- attachment: scan-after-dark-1920.1edbc20d252f32f5d4aa8b46bbe55730.png
+- attachment: scan-after-dark-390.8a3d8864c7c2d466d2b61563fafba5eb.png
+- attachment: scan-after-light-1440.be1e71ee5d9ac9fdd2bb7cb2f33050aa.png
+- attachment: scan-after-light-1920.da32ad9145f38b48b89c5d6454d15d50.png
+- attachment: scan-after-light-390.aae5a640f8b40190b1ef3f0db3fe0534.png
+- attachment: scan-before-dark-1440.805002a9db4739da21eb4f7d1a8e7733.png
+- attachment: scan-before-dark-1920.109606c05caf948439ddb7ef086883ec.png
+- attachment: scan-before-dark-390.f39a11d5aaa966671a49b1a79c62e225.png
+- attachment: scan-before-light-1440.f7e20d2b2c5e59ac89156a8597a9f7e8.png
+- attachment: scan-before-light-1920.3110a3a4464b7fe7706247c0d120fbac.png
+- attachment: scan-before-light-390.4b4a466e04262606fcacb33a4d6f92cf.png
 description: |-
   ## Problem
   On a hub, three pages act on the hub root's folder when no project is picked, without saying so (checked on https://standards.pyxzl.net 2026-12-22):
@@ -16,14 +117,232 @@ description: |-
   A user expects either every repo or a clear scope.
 
   ## Done when
-  - [ ] On a hub, Scan asks for a project (or defaults to one and names its repo) instead of silently scanning the hub root.
-  - [ ] Config and Automation say, when no project is picked, that they show the hub's own global settings (with the folder's path or name) and point to picking a project for a repo's settings.
-  - [ ] A single-folder server looks as before; component tests cover the hub labels.
+  - [x] On a hub, Scan asks for a project (or defaults to one and names its repo) instead of silently scanning the hub root.
+  - [x] Config and Automation say, when no project is picked, that they show the hub's own global settings (with the folder's path or name) and point to picking a project for a repo's settings.
+  - [x] A single-folder server looks as before; component tests cover the hub labels.
 tags:
 - web-ui
+- ui
 history:
 - at: 2026-12-22T21:01:59.524713+00:00
   actor: claude
   changes:
   - field: effort
     new: 1.28pt
+- at: 2026-12-22T22:54:38.096245+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T22:55:00.446151+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8a8e378206bad25a81d707cb58510f0f1b90d03519cdf68c321be97d82aa42e
+- at: 2026-12-22T23:16:08.532359+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, ui
+- at: 2026-12-22T23:16:08.780442+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-dark-1440.46f4d626567b52e68f128afa307c0c38.png
+- at: 2026-12-22T23:16:08.941787+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-dark-1920.456c391a30a7931068b089d97fcf751b.png
+- at: 2026-12-22T23:16:09.099265+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-dark-390.634efac828842181495e04653b7cf5b7.png
+- at: 2026-12-22T23:16:09.264832+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-light-1440.7e36b86381b943fbe684de54078530e8.png
+- at: 2026-12-22T23:16:09.425847+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-light-1920.ed68cbf0df695925f68aea7a8f4b4b97.png
+- at: 2026-12-22T23:16:09.579943+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-light-390.5207dff6bee15ad23ec640756bf4be71.png
+- at: 2026-12-22T23:16:09.738211+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-before-dark-1440.238677e5b876ee7a6a4bff809d25404e.png
+- at: 2026-12-22T23:16:09.899919+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-before-dark-1920.1a5b0fecc1019a5456da911791f64b8d.png
+- at: 2026-12-22T23:16:10.060091+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-before-dark-390.ab14005fac7603b5dc95cb62cb9db890.png
+- at: 2026-12-22T23:16:10.225838+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-before-light-1440.68ca709eb57779b1ce276440cc44fbe9.png
+- at: 2026-12-22T23:16:10.391593+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-before-light-1920.90f851ba54b2fb1f4b3ac8203ba139a5.png
+- at: 2026-12-22T23:16:10.555210+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-before-light-390.33bfae49c7e6accdea0d0606486b8c02.png
+- at: 2026-12-22T23:16:10.717652+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-dark-1440.e6d0ddeb1980ca8b9a534f7081ee49cc.png
+- at: 2026-12-22T23:16:10.915327+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-dark-1920.536823997bbc2302680e75458942b97a.png
+- at: 2026-12-22T23:16:11.088412+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-dark-390.2ba8f9d682d1213656d22519425f5171.png
+- at: 2026-12-22T23:16:11.257315+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-light-1440.0f98b5992acfce78b441fcd62f25e168.png
+- at: 2026-12-22T23:16:11.448444+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-light-1920.d3b2e0987cceaa211e0e667d6c039740.png
+- at: 2026-12-22T23:16:11.631897+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-light-390.90ef1b210a70a13d903f087c88e37dbc.png
+- at: 2026-12-22T23:16:11.807382+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-dark-1440.371f9b7cab2bd4381d8a0b3d6d0455cb.png
+- at: 2026-12-22T23:16:11.955378+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-dark-1920.aabae77754a3679f8ac7230f560a5eca.png
+- at: 2026-12-22T23:16:12.119676+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-dark-390.32aecd42545f39705d06777fd90ecf66.png
+- at: 2026-12-22T23:16:12.288978+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-light-1440.2140017111a8d1484c5e8d3b7b8139e0.png
+- at: 2026-12-22T23:16:12.468739+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-light-1920.bcca762f842c193875a339ced020ee5a.png
+- at: 2026-12-22T23:16:12.637018+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-light-390.232366e7da9c92753cdc2574f95b5b19.png
+- at: 2026-12-22T23:16:12.799311+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-1440.6b5b98934885a3d5bf57d21b0b90e353.png
+- at: 2026-12-22T23:16:12.979187+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-1920.1edbc20d252f32f5d4aa8b46bbe55730.png
+- at: 2026-12-22T23:16:13.153452+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-390.8a3d8864c7c2d466d2b61563fafba5eb.png
+- at: 2026-12-22T23:16:13.332068+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-1440.be1e71ee5d9ac9fdd2bb7cb2f33050aa.png
+- at: 2026-12-22T23:16:13.503977+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-1920.da32ad9145f38b48b89c5d6454d15d50.png
+- at: 2026-12-22T23:16:13.690265+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-390.aae5a640f8b40190b1ef3f0db3fe0534.png
+- at: 2026-12-22T23:16:13.869513+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-1440.805002a9db4739da21eb4f7d1a8e7733.png
+- at: 2026-12-22T23:16:14.032486+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-1920.109606c05caf948439ddb7ef086883ec.png
+- at: 2026-12-22T23:16:14.167305+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-390.f39a11d5aaa966671a49b1a79c62e225.png
+- at: 2026-12-22T23:16:14.310982+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-1440.f7e20d2b2c5e59ac89156a8597a9f7e8.png
+- at: 2026-12-22T23:16:14.459166+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-1920.3110a3a4464b7fe7706247c0d120fbac.png
+- at: 2026-12-22T23:16:14.601217+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-390.4b4a466e04262606fcacb33a4d6f92cf.png
+- at: 2026-12-22T23:16:27.179562+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-22T23:16:30.781504+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1567"]}'
+- at: 2026-12-22T23:16:47.636692+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

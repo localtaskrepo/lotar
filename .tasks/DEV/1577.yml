@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-22T20:42:46.356996+00:00
-modified: 2026-12-22T21:17:35.956893+00:00
+modified: 2026-12-22T22:40:17.958205+00:00
 effort: 2.19pt
 comments:
 - date: 2026-12-22T21:17:26.069805+00:00
@@ -46,6 +46,10 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261222T204252.111Z-679
+- date: 2026-12-22T22:40:11.935571+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261222T211736.941Z-734
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c1d8934c5f07ce15616e7ea93b3f7f0d8110e37e68e924c4812d5316c0c48df
 - attachment: agents-error-after-dark-1440.15a9f57770448006e3ff6fd9d52ad9ba.png
@@ -234,4 +238,10 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-22T22:40:17.958205+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

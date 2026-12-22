@@ -1,0 +1,48 @@
+title: 'task reference add upload: attach several files in one call'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T22:35:03.897444+00:00
+modified: 2026-12-22T22:36:25.949472+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1585
+description: |-
+  `lotar task reference add upload <ID> <FILE>` takes one file, so attaching a set of screenshots is a shell loop.
+
+  Counted in this Mac's Claude and Codex sessions of 2026-12-15 to 2026-12-22 (command patterns, approximate): of 171 sessions that uploaded a file, nearly all (169) uploaded several, mostly with `for f in *.png`. A full review set is every view, before and after, in two themes at three widths, so one ticket can need dozens of calls. Many loops cut the output to its last line or send it away, so a failed file is easy to miss, and an incomplete set sends the ticket back from review.
+
+  Tried on lotar `0.18.0-next.2`: `task reference add upload AA-1 a.txt b.txt` answers `unexpected argument 'b.txt' found`.
+
+  ## Done when
+
+  - [ ] `lotar task reference add upload <ID> <FILE>...` attaches every named file in the order given, with the same checks, metadata stripping and deduplication as a single upload.
+  - [ ] All files are checked first (readable, a file and not a folder, within `attachments.max_upload_mb`). If one fails, nothing is stored or attached, and the error names every failing file and why.
+  - [ ] The ticket is written once, so it gets one history entry and one update event, not one per file.
+  - [ ] The output has one line per file with its stored name and the Markdown to paste, then a count (`Attached 12 files`); a file already attached is reported as such and is no error. `--format json` lists each file with its stored name.
+  - [ ] `--replace` works with one file as today; with several files it is refused with a message that says to replace one at a time.
+  - [ ] A call with one file prints and answers in JSON what it does today.
+  - [ ] It works the same through a running server.
+  - [ ] `docs/help/task.md` shows the form with several files; CLI tests cover several files, one unreadable file and an already attached one.
+tags:
+- spare
+history:
+- at: 2026-12-22T22:35:08.150208+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-22T22:36:25.776781+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T22:36:25.949472+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

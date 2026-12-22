@@ -1,0 +1,63 @@
+title: GET /api/status often takes 5 to 33 s on the standards server, while other requests take under 2 s
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T23:08:41.030542+00:00
+modified: 2026-12-22T23:09:47.847933+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1386
+  - DEV-1423
+description: |-
+  `GET /api/status` on the standards server often takes 5 to 33 s while other requests to the same process answer in under 2 s. staff's stall alarm (STAF-191) gave a feed 5 s and so missed 52 looks at the queues; it now waits 45 s, but the status page still gives up after 5 s and shows no feed.
+
+  ## Measured (2026-12-22, 15:04 to 15:08 PST)
+  One server (pid 90527, port 19305, up 20 h, `0.18.0-next.2` by the CLI's version), direct over HTTP, one request at a time, `/api/status` then `/api/tasks/list?limit=1`, 5 s apart, load average 23 to 57:
+
+  | Request | n | Fastest | Over 5 s | Slowest |
+  | --- | --- | --- | --- | --- |
+  | `/api/status` | 16 | 0.26 s | 8 | 33.0 s |
+  | `/api/tasks/list?limit=1` | 16 | 0.32 s | 0 | 2.0 s |
+
+  - The slow ones: 33.0, 5.5, 8.3, 15.3, 9.6, 14.4, 14.1 and 17.0 s. The time to the first byte is the whole time, the body is 29 KB.
+  - Slow and fast answers alternate: right after a slow one the next often takes 0.3 s. Load alone doesn't explain it: 14 to 17 s came at a load of about 30, as did 0.3 s.
+  - STAF-188 saw the same around 13:15: 7 of 38 over 5 s, two without an answer in 20 s.
+
+  ## Not proven: the cause
+  The release binary is stripped, so a `sample` named no functions. Places to time in `crates/lotar-agent/src/services/status_feed.rs`, `build()`: `ticket_activity` (one mutex, held while it loads each changed ticket or reads the whole backlog, archive included), `job_activity`, `status_overview`, `queue_stall::current`.
+
+  DEV-1386 and DEV-1423 cover this server's memory and idle CPU, not the answer time.
+
+  ## Done when
+  - [ ] The part that takes the time is named here, with timings from a build with symbols on a copy of the served folders, or from the live server.
+  - [ ] `/api/status` answers within 1 s in 95 % of requests, also while agent jobs write tickets, measured before and after.
+  - [ ] A test covers the cause.
+  - [ ] After the release, 50 requests to the live standards server over 10 minutes with agent jobs running: how many took over 5 s, noted here.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-22T23:08:43.703217+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1386","DEV-1423"]}'
+- at: 2026-12-22T23:08:45.759179+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-22T23:09:47.277664+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-22T23:09:47.847933+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

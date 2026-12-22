@@ -1,16 +1,26 @@
 title: 'lotar list: one search over every registered repo, instead of a shell loop over folders'
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-22T21:30:42.935830+00:00
-modified: 2026-12-22T21:32:04.878186+00:00
+modified: 2026-12-22T23:15:49.697751+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1566
   - DEV-1542
+  - DEV-1584
+comments:
+- date: 2026-12-22T23:15:49.697751+00:00
+  author: claude
+  text: |-
+    DEV-1584 (`65ce93306`, in review) changes `search.rs` and `docs/help/list.md` too.
+
+    - It adds `any_word_command`, which rebuilds the filter flags for a hint after an empty search. Whoever lands second adds `--all-repos` there, so the hinted command searches the same repos.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3a7c3a1dd96935b99a2d30ffa0b7b56f896314ad9baf8b9de283f34357ec71
 description: |-
   `lotar list` reads one tasks folder. An agent that asks "is this filed in any repo?" or "what is open everywhere?" writes a shell loop over a hand-typed list of repo folders. From 2026-12-18 to 2026-12-22, about 39 Claude and Codex sessions on this Mac did that (64 calls), and up to 39 more listed several folders one after another in one command (counted by command pattern, so approximate). The typed lists differ, so a repo is easily left out.
 
@@ -54,3 +64,31 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T22:34:44.132754+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend
+- at: 2026-12-22T22:34:44.873114+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-22T23:10:23.145047+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T23:10:38.316024+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3a7c3a1dd96935b99a2d30ffa0b7b56f896314ad9baf8b9de283f34357ec71
+- at: 2026-12-22T23:15:48.986285+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1584"]}'

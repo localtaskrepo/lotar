@@ -1,15 +1,62 @@
 title: 'Calendar: the "N more tickets" row is squashed to 4 px (desktop) or cut off (phone), so hidden tickets look missing'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T21:16:29.643755+00:00
-modified: 2026-12-22T21:22:47.714318+00:00
+modified: 2026-12-22T23:14:28.062385+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1572
+comments:
+- date: 2026-12-22T23:13:44.212426+00:00
+  author: claude
+  text: |-
+    Every calendar day with hidden tickets now shows its "N more tickets" row in full; on a phone it reads "+N".
+
+    - Measured on a December with 191 example tickets: the row was readable on 0 of 18 days at 1920, 1440 and 390 px; now on 18 of 18 (1920, 1440) and 25 of 25 (390). Shown plus hidden is 191 at each width.
+    - Cause, as the ticket guessed: the page never measured the day's ticket list, so it always assumed 5 rows. It now measures the list and each ticket in the browser (`view/pages/Calendar.vue`).
+    - **You will see fewer tickets on busy days**: 3 plus the row on desktop (was 4), 2 plus the row on a phone (was 3).
+    - Phone: "7 more tickets" doesn't fit the narrow cell, so it says "+7"; screen readers still get the full wording.
+    - Sprint schedule on: a day with many sprint or release pills makes its week taller, so the row keeps its place. Tickets alone never change the height.
+    - New test `smoke/tests/ui.calendar-overflow.smoke.spec.ts` failed before the fix and passes now, with and without the sprint schedule. No separate screenshots of the sprint view.
+    - Overlap: DEV-1572 (in review) changes the same page; a trial merge with `agent/DEV-1572` and with `main` has no conflicts. The two were not tested together.
+
+    Screenshots (example data, December 2026, widths in px):
+
+    - calendar, light, before: [1920](attachment:calendar-before-light-1920.0382ab346a20e365e0600fdd373a582e.png) [1440](attachment:calendar-before-light-1440.95aebf0113e4747b3470d4b3af1761fe.png) [390](attachment:calendar-before-light-390.107730a3d3f53bcbda588eb642875773.png)
+    - calendar, light, after: [1920](attachment:calendar-after-light-1920.1a0a3f60f2ab2fa92f8094bc9343c565.png) [1440](attachment:calendar-after-light-1440.3e758efd550b2d50bee7818fbe8f18f5.png) [390](attachment:calendar-after-light-390.a0f039199924c25f33537abd49070b76.png)
+    - calendar, dark, before: [1920](attachment:calendar-before-dark-1920.67386d8d0eacafcb94ad347705bbe839.png) [1440](attachment:calendar-before-dark-1440.32ac2dfa00e2227f711e2d3130ca74a5.png) [390](attachment:calendar-before-dark-390.27b7379100f97c546ea8c9e295baa824.png)
+    - calendar, dark, after: [1920](attachment:calendar-after-dark-1920.9a4bbb81f7053ed014508ca3b2dce409.png) [1440](attachment:calendar-after-dark-1440.6c99183f9506b24cdb3e7fdf750095d1.png) [390](attachment:calendar-after-dark-390.1b44aea1d87a7b3d0adbe4b82f544035.png)
+  report:
+    commits:
+    - hash: '1305410e0'
+      what: measure the day's room, keep the more-tickets row visible, smoke spec
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed -- --no-build (after npm run build:smoke; 1 unit spec, 12 smoke specs)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model, then merge
+  job: job-20261222T212248.726Z-743
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae750be37e3450d58ee350936758c1ee07e62e477fe3accbd6f38fcb26961efbf
+- attachment: calendar-before-light-1920.0382ab346a20e365e0600fdd373a582e.png
+- attachment: calendar-before-light-1440.95aebf0113e4747b3470d4b3af1761fe.png
+- attachment: calendar-before-light-390.107730a3d3f53bcbda588eb642875773.png
+- attachment: calendar-after-light-1920.1a0a3f60f2ab2fa92f8094bc9343c565.png
+- attachment: calendar-after-light-1440.3e758efd550b2d50bee7818fbe8f18f5.png
+- attachment: calendar-after-light-390.a0f039199924c25f33537abd49070b76.png
+- attachment: calendar-before-dark-1920.67386d8d0eacafcb94ad347705bbe839.png
+- attachment: calendar-before-dark-1440.32ac2dfa00e2227f711e2d3130ca74a5.png
+- attachment: calendar-before-dark-390.27b7379100f97c546ea8c9e295baa824.png
+- attachment: calendar-after-dark-1920.9a4bbb81f7053ed014508ca3b2dce409.png
+- attachment: calendar-after-dark-1440.6c99183f9506b24cdb3e7fdf750095d1.png
+- attachment: calendar-after-dark-390.1b44aea1d87a7b3d0adbe4b82f544035.png
 description: |-
   Found while working on DEV-1572; also on main before that change.
 
@@ -19,13 +66,17 @@ description: |-
 
   **Check:** `/calendar` on a month with a day of 7 or more tickets, at 1440 and 390 px.
 
-  **Done when**
+  ## Done when
 
-  - [ ] A failing test first (a smoke spec: the row's height and position need a real browser).
-  - [ ] The "N more tickets" row is fully visible at 1920, 1440 and 390 px, and its count matches the hidden tickets.
+  - [x] A failing test first: smoke spec `smoke/tests/ui.calendar-overflow.smoke.spec.ts` (row height, position, count).
+  - [x] 1920 and 1440 px: the "N more tickets" row is fully visible, and its count matches the hidden tickets.
+  - [x] 390 px: the row is fully visible as "+N" (the full wording does not fit a phone's day cell); screen readers still get "N more tickets".
+  - [x] The same with the sprint schedule on: many sprint pills make that week taller instead of hiding the row.
+  - [x] Room is short: the row wins over tickets, down to no ticket shown.
 tags:
 - web-ui
 - spare
+- ui
 custom_fields:
   finding: calendar:more-row-hidden
 history:
@@ -50,3 +101,106 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T22:22:57.607689+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui
+- at: 2026-12-22T22:22:57.916027+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-22T23:06:53.657067+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T23:07:24.767136+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae750be37e3450d58ee350936758c1ee07e62e477fe3accbd6f38fcb26961efbf
+- at: 2026-12-22T23:13:40.592017+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -3 lines
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, ui
+- at: 2026-12-22T23:13:41.162837+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1920.0382ab346a20e365e0600fdd373a582e.png
+- at: 2026-12-22T23:13:41.377172+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1440.95aebf0113e4747b3470d4b3af1761fe.png
+- at: 2026-12-22T23:13:41.822310+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-390.107730a3d3f53bcbda588eb642875773.png
+- at: 2026-12-22T23:13:42.040772+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1920.1a0a3f60f2ab2fa92f8094bc9343c565.png
+- at: 2026-12-22T23:13:42.279636+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1440.3e758efd550b2d50bee7818fbe8f18f5.png
+- at: 2026-12-22T23:13:42.525478+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-390.a0f039199924c25f33537abd49070b76.png
+- at: 2026-12-22T23:13:42.748423+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1920.67386d8d0eacafcb94ad347705bbe839.png
+- at: 2026-12-22T23:13:42.962034+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1440.32ac2dfa00e2227f711e2d3130ca74a5.png
+- at: 2026-12-22T23:13:43.222610+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-390.27b7379100f97c546ea8c9e295baa824.png
+- at: 2026-12-22T23:13:43.408472+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1920.9a4bbb81f7053ed014508ca3b2dce409.png
+- at: 2026-12-22T23:13:43.648811+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1440.6c99183f9506b24cdb3e7fdf750095d1.png
+- at: 2026-12-22T23:13:43.877862+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-390.1b44aea1d87a7b3d0adbe4b82f544035.png
+- at: 2026-12-22T23:14:26.976787+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-22T23:14:28.062385+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude
