@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-22T18:27:16.944296+00:00
-modified: 2026-12-22T18:27:27.488685+00:00
+modified: 2026-12-22T19:17:32.221192+00:00
 effort: 2.19pt
 relationships:
   depends_on:
@@ -18,6 +19,8 @@ description: |-
 
   - [ ] `planNext` sets no `rerun` when it returns a `target`; a test in `scripts/tests/next-prerelease.test.mjs` covers it.
   - [ ] `docs/release-guide.md`, Failed next builds, says so.
+tags:
+- spare
 history:
 - at: 2026-12-22T18:27:17.767668+00:00
   actor: claude
@@ -34,3 +37,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1555"]}'
+- at: 2026-12-22T19:17:32.086356+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T19:17:32.221192+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

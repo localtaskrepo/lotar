@@ -10,6 +10,7 @@ use crate::api_types::{TaskCreate, TaskDTO, TaskUpdate};
 use crate::cli::project::ProjectResolver;
 use crate::config::manager::ConfigManager;
 use crate::errors::LoTaRError;
+use crate::services::description_edit::DescriptionEdit;
 use crate::services::reference_service::{ReferenceMutationOutcome, ReferenceService};
 use crate::services::task_list::TaskQueryError;
 use crate::services::task_service::TaskService;
@@ -86,12 +87,41 @@ fn parse_tags_params(params: &Value) -> Vec<String> {
     tags
 }
 
-/// The patch as REST reads it too (DEV-1185).
-fn parse_task_update_patch(req_id: Option<Value>, patch_val: &Value) -> Result<TaskUpdate, Box<JsonRpcResponse>> {
+/// The patch as REST reads it too (DEV-1185), and the changes to the stored
+/// description only MCP takes (DEV-1553).
+fn parse_task_update_patch(req_id: Option<Value>, patch_val: &Value) -> Result<(TaskUpdate, DescriptionEdit), Box<JsonRpcResponse>> {
     if !patch_val.is_object() {
         return Err(Box::new(err(req_id, -32602, "Invalid patch (expected object)", None)));
     }
-    TaskUpdate::from_json(patch_val, &[]).map_err(|msg| Box::new(err(req_id, -32602, &msg, None)))
+    let parsed = TaskUpdate::from_json(patch_val, &["description_append", "description_check", "description_uncheck"])
+        .and_then(|patch| parse_description_edit(patch_val).map(|edit| (patch, edit)));
+    let (patch, edit) = parsed.map_err(|msg| Box::new(err(req_id.clone(), -32602, &msg, None)))?;
+    edit.validate().map_err(|error| Box::new(task_mutation_error(req_id, error, -32005, "Task update failed", RequestedEnums::default(), None)))?;
+    Ok((patch, edit))
+}
+
+fn parse_description_edit(patch: &Value) -> Result<DescriptionEdit, String> {
+    let boxes = |key: &str| -> Result<Vec<String>, String> {
+        let invalid = || format!("Invalid {key} payload (expected an array of checkbox numbers or texts)");
+        match patch.get(key) {
+            None | Some(Value::Null) => Ok(Vec::new()),
+            Some(Value::Array(items)) => items
+                .iter()
+                .map(|item| match item {
+                    Value::String(text) => Ok(text.clone()),
+                    Value::Number(number) if number.is_u64() => Ok(number.to_string()),
+                    _ => Err(invalid()),
+                })
+                .collect(),
+            Some(_) => Err(invalid()),
+        }
+    };
+    let append = match patch.get("description_append") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(text)) => Some(text.clone()),
+        Some(_) => return Err("Invalid description_append payload".to_string()),
+    };
+    Ok(DescriptionEdit { append, check: boxes("description_check")?, uncheck: boxes("description_uncheck")? })
 }
 
 /// The status, priority and type a create or update asked for, to name the
@@ -307,8 +337,8 @@ pub(crate) fn handle_task_update(req: JsonRpcRequest) -> JsonRpcResponse {
     };
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let patch_val = req.params.get("patch").cloned().unwrap_or(json!({}));
-    let patch = match parse_task_update_patch(req.id.clone(), &patch_val) {
-        Ok(patch) => patch,
+    let (patch, edit) = match parse_task_update_patch(req.id.clone(), &patch_val) {
+        Ok(parsed) => parsed,
         Err(resp) => return *resp,
     };
 
@@ -332,7 +362,7 @@ pub(crate) fn handle_task_update(req: JsonRpcRequest) -> JsonRpcResponse {
     }
 
     let mut storage = Storage::new(&resolver.path.clone());
-    match crate::services::instance_writes::update(&mut storage, id, patch, &|_| {}) {
+    match crate::services::instance_writes::update_with_edit(&mut storage, id, patch, edit, &|_| {}) {
         // A running agent job holds a status/assignee change for its end
         // (DEV-320): the task JSON gains `deferred` and a `message`.
         Ok(receipt) => match receipt.deferred {
@@ -501,8 +531,8 @@ pub(crate) fn handle_task_bulk_update(req: JsonRpcRequest) -> JsonRpcResponse {
 
     // Shape errors fail the whole call before any mutation; per-task enum
     // validation happens inside TaskService against each task's project.
-    let patch = match parse_task_update_patch(req.id.clone(), &patch_val) {
-        Ok(patch) => patch,
+    let (patch, edit) = match parse_task_update_patch(req.id.clone(), &patch_val) {
+        Ok(parsed) => parsed,
         Err(resp) => return *resp,
     };
 
@@ -512,7 +542,7 @@ pub(crate) fn handle_task_bulk_update(req: JsonRpcRequest) -> JsonRpcResponse {
 
     let mut deferred: Vec<Value> = Vec::new();
     for id in ids {
-        match crate::services::instance_writes::update(&mut storage, &id, patch.clone(), &|_| {}) {
+        match crate::services::instance_writes::update_with_edit(&mut storage, &id, patch.clone(), edit.clone(), &|_| {}) {
             Ok(receipt) => {
                 if let Some(outcome) = receipt.deferred {
                     deferred.push(json!({"id": receipt.dto.id, "message": crate::api_types::describe_job_outcome(&outcome).join("; "), "outcome": outcome}));

@@ -1,18 +1,68 @@
 title: Loop guard counts jobs without a model (runner command), so screenshot checks use up max_iterations
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-22T17:17:49.655701+00:00
-modified: 2026-12-22T18:26:43.182199+00:00
+modified: 2026-12-22T18:52:33.106642+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1421
   - DEV-1480
+  - DEV-1555
+  - DEV-1495
+  - DEV-1530
+comments:
+- date: 2026-12-22T18:45:06.397310+00:00
+  author: claude
+  text: |-
+    Screenshot checks and other command jobs no longer use up `max_iterations`.
+
+    - **Agent jobs:** every runner but `command` counts as before, failed and cancelled ones too. At the limit every start except `@merge` is refused, as before.
+    - **Command jobs:** they have their own limit, the same number, for jobs in a row with no agent job ended between them. It refuses only the next command job; an agent job still starts and ends the row.
+    - **Comment:** it says which limit was reached, and the next start follows from the counted jobs only. It still begins `N agent jobs ended on it in the last 24 hours`, because the live check in standards (`scripts/repos.ts`, `LIMIT_COMMENT`) looks for that text.
+    - **Log without a runner:** such a log was skipped entirely; now it is read and counts as an agent job. It also shows up in job lists, with an empty runner.
+    - **Unchanged:** `max_iterations: 0`, the reset by an answer, and `@merge` is never refused.
+    - **Tests:** three new ones in `automation_service.rs`, all failing before the fix. The existing zero-limit test still passes.
+    - **Docs:** `docs/help/automation.md` has a section "Iteration limit" that says what counts.
+    - **Overlap with main:** none; `d55dafba0` (DEV-1555) landed meanwhile, touches other files and merges cleanly.
+  report:
+    commits:
+    - hash: ccf6c48c7
+      what: loop guard counts agent jobs and command jobs apart
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: 'cargo nextest: all of lotar-agent, plus the automation, dev102 and help tests of lotar-lib'
+      result: passed
+      reason: 907 in the first run; the other 73 failed on a lotar binary built in another checkout and passed after cargo build
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: picks no UI or smoke spec for these files
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T182535.337Z-513
+- date: 2026-12-22T18:51:55.020476+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `ccf6c48c7` (only commit on `main..HEAD`; the ticket branch has nothing newer), the "Done when", the fix comment, DEV-1421, and recent main commits to the touched files (`4974b46c2` DEV-1530, `4f811a121` DEV-1495): the fix builds on them.
+    - **Done when:** all six points are met. `loop_guard_jobs` in `automation_service.rs` splits the ended jobs into agent jobs and the row of command jobs since the last agent job. A command job is refused only when that row reaches the limit; an agent job is refused at the agent limit, as before. Runner-less logs now parse (`#[serde(default)]` on `JobLogHeader.runner`) and count as agent jobs. `loop_guard_frees_at` uses only the counted list. `@merge`, the answer reset and `max_iterations: 0` are unchanged.
+    - **Outside the change:** the refusal comment still matches the standards live check's `LIMIT_COMMENT` regex (`scripts/repos.ts:3912`). The profile lookup by name without `@` matches how `maybe_queue_agent_on_assignment` strips it. Resolved profiles have `extends` applied, so `runner` is set.
+    - **Failing before:** by reading the code, all three new tests fail on main. Main counts command jobs, skips logs without a runner, and has no "in a row" text in the comment. I didn't rerun them on main.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` exited 0. `cargo nextest run -p lotar-agent` on the loop-guard and `automation_service` tests: 54 passed, the 3 new ones among them. `cargo clippy -p lotar-agent --all-targets -D warnings` is clean, and `rustfmt --check` plus `prettier --check` pass on the changed files. The full suites and smoke tests are left to the merge.
+    - **Docs:** the new "Iteration limit" section in `docs/help/automation.md` matches the code.
+    - **Minor:** none filed. The refusal for a command loop says "3 agent jobs … all of them command jobs", which reads oddly. It is kept on purpose for the live check's regex.
+  job: job-20261222T184845.924Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fd2e1e08ccb2230277926fe8df03bdff56fec5bb2a6641498251176697f6c56
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09e4393c6821c443dbae01bac29b42de67be1311aac2e51358fcfa8ee72d4456
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A269b1377d910afe6a7ea370145dd0b0eec30894776ac3102a42f757c48a9802e
 description: |-
   Found by STD-1298 (standards). loop_guard_count in crates/lotar-agent/src/services/automation_service.rs counts every ended job on the ticket, also those of command profiles (@review-shots, @review-shots-retry, @review-docs: scripts, no model, no cost). DEV-1480 was refused its review on 2026-12-20 at 10 jobs, some of them screenshot checks (4 on the ticket in all), and stood still until 2026-12-21; OPGA-10 was refused too, with 3 screenshot checks among its jobs.
 
@@ -27,6 +77,7 @@ description: |-
 tags:
 - agents
 - spare
+- job-paused
 history:
 - at: 2026-12-22T17:17:55.280389+00:00
   actor: claude
@@ -60,3 +111,81 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fd2e1e08ccb2230277926fe8df03bdff56fec5bb2a6641498251176697f6c56
+- at: 2026-12-22T18:45:06.799605+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1555"]}'
+- at: 2026-12-22T18:45:15.214411+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-22T18:45:24.779982+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09e4393c6821c443dbae01bac29b42de67be1311aac2e51358fcfa8ee72d4456
+- at: 2026-12-22T18:45:30.904552+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, job-paused
+- at: 2026-12-22T18:49:26.317034+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A269b1377d910afe6a7ea370145dd0b0eec30894776ac3102a42f757c48a9802e
+- at: 2026-12-22T18:51:55.422545+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1495","DEV-1530"]}'
+- at: 2026-12-22T18:52:05.623540+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents, spare, job-paused
+    new: agents, spare, job-paused, review-passed
+- at: 2026-12-22T18:52:12.699478+00:00
+  actor: claude
+  changes:
+  - field: comment#2
+    old: |-
+      Review: passed
+
+      - **Read:** `ccf6c48c7` (only commit on `main..HEAD`; the ticket branch has nothing newer), the "Done when", the fix comment, DEV-1421, and recent main commits to the touched files (`4974b46c2` DEV-1530, `4f811a121` DEV-1495): the fix builds on them.
+      - **Done when:** all six points are met. `loop_guard_jobs` in `automation_service.rs` splits the ended jobs into agent jobs and the row of command jobs since the last agent job. A command job is refused only when that row reaches the limit; an agent job is refused at the agent limit, as before. Runner-less logs now parse (`#[serde(default)]` on `JobLogHeader.runner`) and count as agent jobs. `loop_guard_frees_at` uses only the counted list. `@merge`, the answer reset and `max_iterations: 0` are unchanged.
+      - **Outside the change:** the refusal comment still matches the standards live check's `LIMIT_COMMENT` regex (`scripts/repos.ts:3912`). The profile lookup by name without `@` matches how `maybe_queue_agent_on_assignment` strips it. Resolved profiles have `extends` applied, so `runner` is set.
+      - **Failing before:** by reading the code, all three new tests fail on main. Main counts command jobs, skips logs without a runner, and has no "in a row" text in the comment. I didn't rerun them on main.
+      - **Reran:** `cargo nextest run -p lotar-agent` on the loop-guard and `automation_service` tests: 54 passed, the 3 new ones among them. `cargo clippy -p lotar-agent --all-targets -D warnings` is clean, and `rustfmt --check` plus `prettier --check` pass on the changed files. `worktree.ts create` was not run because the build already compiled here. The full suites and smoke tests are left to the merge.
+      - **Docs:** the new "Iteration limit" section in `docs/help/automation.md` matches the code.
+      - **Minor:** none filed. The refusal for a command loop says "3 agent jobs … all of them command jobs", which reads oddly. It is kept on purpose for the live check's regex.
+    new: |-
+      Review: passed
+
+      - **Read:** `ccf6c48c7` (only commit on `main..HEAD`; the ticket branch has nothing newer), the "Done when", the fix comment, DEV-1421, and recent main commits to the touched files (`4974b46c2` DEV-1530, `4f811a121` DEV-1495): the fix builds on them.
+      - **Done when:** all six points are met. `loop_guard_jobs` in `automation_service.rs` splits the ended jobs into agent jobs and the row of command jobs since the last agent job. A command job is refused only when that row reaches the limit; an agent job is refused at the agent limit, as before. Runner-less logs now parse (`#[serde(default)]` on `JobLogHeader.runner`) and count as agent jobs. `loop_guard_frees_at` uses only the counted list. `@merge`, the answer reset and `max_iterations: 0` are unchanged.
+      - **Outside the change:** the refusal comment still matches the standards live check's `LIMIT_COMMENT` regex (`scripts/repos.ts:3912`). The profile lookup by name without `@` matches how `maybe_queue_agent_on_assignment` strips it. Resolved profiles have `extends` applied, so `runner` is set.
+      - **Failing before:** by reading the code, all three new tests fail on main. Main counts command jobs, skips logs without a runner, and has no "in a row" text in the comment. I didn't rerun them on main.
+      - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` exited 0. `cargo nextest run -p lotar-agent` on the loop-guard and `automation_service` tests: 54 passed, the 3 new ones among them. `cargo clippy -p lotar-agent --all-targets -D warnings` is clean, and `rustfmt --check` plus `prettier --check` pass on the changed files. The full suites and smoke tests are left to the merge.
+      - **Docs:** the new "Iteration limit" section in `docs/help/automation.md` matches the code.
+      - **Minor:** none filed. The refusal for a command loop says "3 agent jobs … all of them command jobs", which reads oddly. It is kept on purpose for the live check's regex.
+- at: 2026-12-22T18:52:33.106642+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agents, spare, job-paused, review-passed
+    new: agents, spare, job-paused
+fix_provider: claude

@@ -85,16 +85,25 @@ lotar --format json show <TASK_ID>
 ### edit
 
 ```bash
-lotar task edit [TASK_ID] [--select QUERY] [--title|-T] [--type|-t] [--priority|-P] [--reporter|-R] [--assignee|-a] [--effort|-E] [--due|-d] [--description|-D] [--tag|-i ...] [--untag TAG ...] [--field|-F key=value ...] [--dry-run|-n]
+lotar task edit [TASK_ID] [--select QUERY] [--title|-T] [--type|-t] [--priority|-P] [--reporter|-R] [--assignee|-a] [--effort|-E] [--due|-d] [--description|-D] [--append TEXT] [--check TEXT|N ...] [--uncheck TEXT|N ...] [--tag|-i ...] [--untag TAG ...] [--field|-F key=value ...] [--dry-run|-n]
 ```
 
 - Also available as `lotar edit <TASK_ID> …` and `lotar update <TASK_ID> …`.
 - `--select '<query>'` makes the same edit on every task the query matches, in the [search syntax of `lotar list`](list.md#filters-in-the-query), together with a named task if one is given: `lotar edit --select 'tag:web status:done' -F fixed_in=0.15.0`. Each task is checked on its own; the command reports the tasks it updated and the ones it could not, and fails when any could not be edited. A blank query is refused.
 - `--field key=value` sets one custom field and keeps the task's other fields; `--field key=` drops the field.
 - `--description -` (`-D -`) reads the new description from stdin, trailing newlines trimmed, like `lotar comment -F -`; with `--select` every matching task gets the same text. When stdin can't be read the command fails and changes nothing. `lotar task add -D -` works the same way.
+- `--append <TEXT>` adds the text to the end of the description after a blank line and leaves the rest as it is; a blank description becomes the text. `--append -` reads it from stdin as `-D -` does. Blank text is refused.
+- `--check <TEXT|N>` ticks one Markdown checkbox (`- [ ]`) of the description and `--uncheck <TEXT|N>` clears one; both can be given several times. A whole number is the box's position, counted from 1; anything else is part of the item's text as written, upper and lower case included. Boxes in code blocks don't count.
+
+  ```bash
+  lotar edit DEV-12 --check 1 --check "docs describe it" --append "Checked on macOS only."
+  ```
+
+  When a value matches no box or more than one, or one box is both checked and unchecked, the command changes nothing and lists the boxes with their numbers. A box already in the wanted state is fine. With `--append`, the boxes are looked up before the text is added.
+- `--append`, `--check` and `--uncheck` change the description as it is stored when the edit is written, so two edits at the same time both stay. They can't be combined with `--description`. With `--select` they apply to every matching task; one where a box can't be told is reported as failed and the others are updated.
 - Validates and normalizes edits in the task's project context, including `@me` handling, before updating through the shared task service.
 - When `auto.populate_members` is enabled, new reporter/assignee members and the task edit are saved in one coordinated transaction. Validation or write failures do not leave member configuration changes behind; a pending transaction that cannot be safely recovered blocks the edit.
-- `--dry-run` works with both text and JSON output (`--format=json` emits the preview envelope described in `docs/help/effort.md`).
+- `--dry-run` works with both text and JSON output (`--format=json` emits the preview envelope described in `docs/help/effort.md`). When the edit changes the description, the preview shows the new one (`description` in JSON).
 - Dry runs validate membership against an in-memory member list without writing task or configuration files.
 - Backlog and sprint task order is stored in collection metadata, not task fields. Use row drag-and-drop or `lotar sprint order`; see [manual backlog ordering](./sprints.md#manual-backlog-ordering).
 - Review-state status/assignee changes require the reporter or an explicit project reviewer from `review.reviewers`; empty lists keep reporter-only behavior. Reporter metadata is preserved and history records the acting identity. See [review resolution](./status.md#review-resolution).

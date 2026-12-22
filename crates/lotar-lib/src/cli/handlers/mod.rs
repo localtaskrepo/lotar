@@ -494,7 +494,7 @@ impl AddHandler {
     }
 }
 
-/// `-D -` reads the description from stdin, like `comment -F -` (DEV-842):
+/// `-D -` and `--append -` read the text from stdin, like `comment -F -` (DEV-842):
 /// trailing newlines are trimmed, any other value is kept as given. Read
 /// before anything is written, so a failed read changes nothing.
 pub(crate) fn description_from_stdin(description: Option<String>) -> LoTaRResult<Option<String>> {
@@ -503,7 +503,7 @@ pub(crate) fn description_from_stdin(description: Option<String>) -> LoTaRResult
         return Ok(description);
     }
     let mut buffer = String::new();
-    std::io::stdin().read_to_string(&mut buffer).map_err(|e| format!("Failed to read the description from stdin (-D -): {e}"))?;
+    std::io::stdin().read_to_string(&mut buffer).map_err(|e| format!("Failed to read the description from stdin (-): {e}"))?;
     Ok(Some(buffer.trim_end_matches(['\n', '\r']).to_string()))
 }
 

@@ -116,10 +116,11 @@ pub fn ensure_membership(ctx: &TaskCommandContext, task: &Task, project_prefix: 
     TaskService::enforce_membership(task, &ctx.config, project_prefix).map_err(|e| format!("Member validation failed: {}", e).into())
 }
 
-pub fn render_edit_preview(renderer: &OutputRenderer, id: &str, task: &Task) {
+/// What a dry run would save; the description only when the edit changes it.
+pub fn render_edit_preview(renderer: &OutputRenderer, id: &str, task: &Task, with_description: bool) {
     match renderer.format {
         crate::output::OutputFormat::Json => {
-            let obj = serde_json::json!({
+            let mut obj = serde_json::json!({
                 "status": "preview",
                 "action": "edit",
                 "task_id": id,
@@ -129,6 +130,9 @@ pub fn render_edit_preview(renderer: &OutputRenderer, id: &str, task: &Task) {
                 "due_date": task.due_date,
                 "tags": task.tags,
             });
+            if with_description {
+                obj["description"] = serde_json::json!(task.description);
+            }
             renderer.emit_json(&obj);
         }
         _ => {
@@ -141,6 +145,9 @@ pub fn render_edit_preview(renderer: &OutputRenderer, id: &str, task: &Task) {
                 task.due_date,
                 if task.tags.is_empty() { "-".to_string() } else { task.tags.join(",") }
             ));
+            if with_description {
+                renderer.emit_info(format_args!("Description:\n{}", task.description.as_deref().unwrap_or_default()));
+            }
         }
     }
 }

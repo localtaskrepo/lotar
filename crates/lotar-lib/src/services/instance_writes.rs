@@ -13,6 +13,7 @@ use crate::api_types::{
     ApiErrorDetails, JobOutcome, TaskCommentResponse, TaskCreate, TaskDTO, TaskDeleteResponse, TaskMoveRequest, TaskMoveResponse, TaskUpdate,
 };
 use crate::errors::{LoTaRError, LoTaRResult};
+use crate::services::description_edit::DescriptionEdit;
 use crate::services::finding_service::{AddOptions, Added, FindingService};
 use crate::services::task_questions::{AddedComment, CommentRequest};
 use crate::services::task_service::{TaskService, TaskUpdateContext, TaskUpdateReceipt};
@@ -27,6 +28,9 @@ use std::time::Duration;
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
 /// A write runs the instance's automation rules before it answers.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
+/// How often a description edit is made again because the task changed
+/// between reading and writing it.
+const EDIT_ATTEMPTS: usize = 50;
 
 /// The process said once where its writes go.
 static NOTED: AtomicBool = AtomicBool::new(false);
@@ -98,12 +102,15 @@ impl Instance {
         Err(error_from(status, &json["error"]))
     }
 
-    fn update(&self, id: &str, patch: &TaskUpdate) -> LoTaRResult<(TaskDTO, Option<JobOutcome>)> {
+    fn update(&self, id: &str, patch: &TaskUpdate, expected_modified: Option<&str>) -> LoTaRResult<(TaskDTO, Option<JobOutcome>)> {
         let mut body = serde_json::to_value(patch).map_err(json_error)?;
         if let Some(fields) = body.as_object_mut() {
             // A null clears a field over REST; a field the patch leaves alone is left out.
             fields.retain(|_, value| !value.is_null());
             fields.insert("id".into(), id.into());
+            if let Some(modified) = expected_modified {
+                fields.insert("expected_modified".into(), modified.into());
+            }
         }
         let mut json = self.post("/api/tasks/update", &body)?;
         let dto = serde_json::from_value(json["data"].take()).map_err(json_error)?;
@@ -359,9 +366,42 @@ pub fn update(storage: &mut Storage, id: &str, patch: TaskUpdate, note: &dyn Fn(
         return TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext::default());
     };
     let before = TaskService::get(storage, id, project.as_deref()).ok().map(|task| task.modified);
-    let (dto, deferred) = instance.update(id, &patch)?;
+    let (dto, deferred) = instance.update(id, &patch, None)?;
     let changed = before.as_deref() != Some(dto.modified.as_str());
     Ok(TaskUpdateReceipt { dto, changed, deferred })
+}
+
+/// [`update`] that also makes `edit` on the description as it is stored when
+/// the change is written (DEV-1553). REST takes only whole descriptions, so
+/// through an instance the edited one is sent for the task as read, and made
+/// again when the task changed meanwhile.
+pub fn update_with_edit(storage: &mut Storage, id: &str, mut patch: TaskUpdate, edit: DescriptionEdit, note: &dyn Fn(&str)) -> LoTaRResult<TaskUpdateReceipt> {
+    if edit.is_empty() {
+        return update(storage, id, patch, note);
+    }
+    let project = project_of(id);
+    let instance = if patch.description.is_none() { instance_for(&storage.root_path, project.as_deref(), note) } else { None };
+    let Some(instance) = instance else {
+        // Also refuses an edit next to a new description.
+        return TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext { description_edit: Some(edit), ..TaskUpdateContext::default() });
+    };
+    let mut before = TaskService::get(storage, id, project.as_deref())?;
+    let mut attempt = 1;
+    loop {
+        patch.description = Some(edit.apply(before.description.as_deref())?);
+        match instance.update(id, &patch, Some(&before.modified)) {
+            Ok((dto, deferred)) => return Ok(TaskUpdateReceipt { changed: before.modified != dto.modified, dto, deferred }),
+            Err(LoTaRError::Conflict(message)) => {
+                let now = TaskService::get(storage, id, project.as_deref())?;
+                if attempt == EDIT_ATTEMPTS || now.modified == before.modified {
+                    return Err(LoTaRError::Conflict(message));
+                }
+                before = now;
+                attempt += 1;
+            }
+            Err(error) => return Err(error),
+        }
+    }
 }
 
 /// [`TaskService::add_comment_request`], through the running instance when

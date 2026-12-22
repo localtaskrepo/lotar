@@ -47,7 +47,7 @@ clap.workspace = true
 clap_complete = "4.6.11"
 ignore.workspace = true
 notify = "9.0.0"
-pulldown-cmark = { version = "0.13.6", default-features = false }
+pulldown-cmark.workspace = true
 blake3.workspace = true
 base64.workspace = true
 ureq = { version = "3.4.2", features = ["json"] }

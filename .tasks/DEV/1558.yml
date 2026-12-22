@@ -1,17 +1,63 @@
 title: Test serve_streams_the_count_of_tickets_waiting_for_you hangs at random and leaves its lotar serve running
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-22T17:03:52.279238+00:00
-modified: 2026-12-22T18:25:46.882792+00:00
+modified: 2026-12-22T19:15:27.241462+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1480
+  - DEV-1559
+  - DEV-1556
+comments:
+- date: 2026-12-22T19:01:14.527823+00:00
+  author: claude
+  text: |-
+    Fixed: the count test no longer hangs, and its random failure is gone (60 of 60 runs pass; before, 8 of 24 failed).
+
+    - **Cause:** the test changed a ticket before `lotar serve` had taken its first look at the files, so the change was never announced. In all 8 failures the stream sent only heartbeats. That happens without fseventsd losing anything.
+    - **Fix:** the test now waits for the stream's `ready` event first (`cli_serve_features_test.rs`). It also has the poll watcher, so it doesn't depend on one system file event.
+    - **No more hangs:** each wait for an event ends after about 15 s and names the step, e.g. `another process sets OTHER-1 to Blocked: no waiting_for_you within 15s`. The other stream tests in the file share this limit.
+    - **No leftover servers:** the 8 failed runs left no `lotar serve` behind; a failing test already stops its server, only a hung one didn't.
+    - **Smoke spec** `ui.waiting-for-you`: now uses the poll watcher and runs in the serial `wall-clock` group, as `ui.sse-reactivity` does. It passes, but I did not reproduce its one failure under load, so that cause is unproven.
+    - **Still open:** DEV-1559, a neighbouring test, also fails alone about 1 run in 5. I added what I found there.
+    - Only tests changed. No overlap with main in these files; it merges cleanly.
+  report:
+    commits:
+    - hash: bff389b88
+      what: bounded waits, wait for the watcher, smoke spec hardened
+    checks:
+    - command: count test, 20 runs alone on the final code
+      result: passed
+    - command: npm run lint (all parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: nextest cli_serve_features_test (44 tests)
+      result: failed
+      reason: 43 passed; hub_drops_buffered_events_when_a_collision_appears is DEV-1559
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge; DEV-1559 may still fail the merge's checks
+  job: job-20261222T182402.996Z-511
+- date: 2026-12-22T19:04:44.800746+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `bff389b88` (3 files, tests only), the ticket, DEV-1559, `sse.rs` (the `ready` event waits for the watcher to settle) and `watch.rs` (`LOTAR_TEST_FAST_IO` turns on the poll watcher, as the fix comment says). main has no newer commits to these files.
+    - **Done when:** each event wait in `cli_serve_features_test.rs` now ends after about 15 to 30 s with the step's name and what the stream sent, not after 360 s. `ServeChild`'s `Drop` stops the server once the test ends. The wait now starts after `ready`, and the poll watcher backs up the system file event.
+    - **Reran:** `cargo nextest run … --stress-count 20 -E 'test(serve_streams_the_count_of_tickets_waiting_for_you)'`: 20 of 20 passed. The 33 stream and hub tests in the file passed. `npm run lint` and `npm run test:changed` (`ui.waiting-for-you`, 2 passed) also passed. Afterwards no `lotar serve` was left running.
+    - **Setup:** `worktree.ts create` ran fine.
+    - **Findings:** none. The neighbouring flaky test is already DEV-1559. No UI change.
+  job: job-20261222T190125.980Z-534
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64bda815bb62dd39b72fef42a6cf436bb2d733896752fa32a4e9e34613cf52aa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6d5aa8d51d6ce3de8ee35125959613e68c1d63a6869b4a9ef6d76b4b4f28c89
 description: |-
   Found in the fresh-credits checks (STD-404) on 2026-12-22, main at 7d2585f8e (GitHub CI green on it).
 
@@ -64,3 +110,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64bda815bb62dd39b72fef42a6cf436bb2d733896752fa32a4e9e34613cf52aa
+- at: 2026-12-22T19:01:14.125879+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1559"]}'
+- at: 2026-12-22T19:01:25.500218+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-22T19:01:39.367861+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6d5aa8d51d6ce3de8ee35125959613e68c1d63a6869b4a9ef6d76b4b4f28c89
+- at: 2026-12-22T19:04:56.031121+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-22T19:04:56.814092+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-22T19:15:27.241462+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1556"]}'
+fix_provider: claude

@@ -1,15 +1,52 @@
 title: Queue worker and T3 host probe decide by error text instead of typed errors
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@review'
 created: 2026-12-22T16:30:24.117583+00:00
-modified: 2026-12-22T16:30:38.743852+00:00
+modified: 2026-12-22T19:15:36.156451+00:00
 effort: 1.69pt
 relationships:
   related:
   - DEV-1550
   - DEV-1218
+  - DEV-1558
+comments:
+- date: 2026-12-22T19:15:26.841397+00:00
+  author: claude
+  text: |-
+    The queue worker and the host probes now decide by error type, not by message text.
+
+    - **Busy ticket:** a start on a ticket that has a job returns `LoTaRError::TicketBusy`. Its `held_by` is set when an earlier job's T3 Code thread holds the ticket; the queue worker reads both.
+    - **Host down:** ssh to an agent host returns `AgentError::HostDown` when the host doesn't answer. `Probe::Down` follows from that.
+    - **A fourth place:** the probe for claude and codex hosts (`agent_hosts.rs:462`) had the same text match, so I changed it too.
+    - **Same for users:** message, REST status `400`, code `INVALID_ARGUMENT` and `details` of a busy ticket are unchanged; tests check this.
+    - **One difference:** a host that answers, but whose command fails with the words "doesn't answer", now counts as refused instead of down.
+    - **Left as text:** `hosted.rs:230` reads the output of `t3 project add`, not a lotar error. The ticket lists this and two related matches in `automation_service.rs`.
+    - **Overlap:** none with main or the other running ticket (DEV-1558).
+  report:
+    commits:
+    - hash: 3d870060f
+      what: typed errors for a busy ticket and a host that is down
+    checks:
+    - command: npm run lint (each part run on its own)
+      result: passed
+    - command: cargo nextest run (core, agent-t3, the changed agent and REST tests)
+      result: passed
+    - command: cargo nextest run (4 T3 thread tests of dev503_harness_jobs_test)
+      result: passed
+      reason: after building the lotar binary; the first run stopped on a stale one
+    - command: npm run test:changed
+      result: passed
+      reason: 77 smoke tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T190140.746Z-535
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad35d2333b6ba5fc8ac8b395f23f171a349716b080dda157d45cd3f961f0311d3
 description: |-
   DEV-1218 added typed errors, but three decisions in the agent crates still search the message. They work today; rewording a message would change behaviour without a compile error.
 
@@ -23,13 +60,64 @@ description: |-
 
   ## Done when
 
-  - [ ] The three places match an error variant (or a code on it), not message text.
-  - [ ] The messages users see, and the REST status codes and error codes, stay the same.
-  - [ ] A test per place shows the decision follows the variant.
-  - [ ] A search for `to_string().contains(` in non-test code of `lotar-agent` and `lotar-agent-t3` finds no further decision about lotar's own errors, or each one left is named here with the reason.
+  - [x] The three places match an error variant (or a code on it), not message text.
+  - [x] The messages users see, and the REST status codes and error codes, stay the same.
+  - [x] A test per place shows the decision follows the variant.
+  - [x] A search for `to_string().contains(` in non-test code of `lotar-agent` and `lotar-agent-t3` finds no further decision about lotar's own errors, or each one left is named here with the reason.
+
+  ## Text matches left
+
+  - `crates/lotar-agent/src/services/agent_job_service/hosted.rs:230` (`already`, `exists`): the output of `t3 project add` on the host, not lotar's own error.
+  - Not `to_string().contains(`, but also text: `met_busy_lock` and `run_timeout` in `automation_service.rs` read how an automation `run` command failed; for the busy lock that is the output of a child process.
+
+  `agent_hosts.rs:462` (the probe for claude and codex hosts) had the same `doesn't answer` match and is changed too.
+tags:
+- spare
 history:
 - at: 2026-12-22T16:30:38.743852+00:00
   actor: claude
   changes:
   - field: effort
     new: 1.69pt
+- at: 2026-12-22T19:01:40.345102+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T19:01:40.502834+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T19:03:14.030619+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T19:03:17.299776+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad35d2333b6ba5fc8ac8b395f23f171a349716b080dda157d45cd3f961f0311d3
+- at: 2026-12-22T19:15:26.614773+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +11 -4 lines
+- at: 2026-12-22T19:15:27.241298+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1558"]}'
+- at: 2026-12-22T19:15:36.156451+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

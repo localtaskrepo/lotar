@@ -171,12 +171,34 @@ pub(super) fn make_task_timeline_tool(enum_hints: Option<&EnumHints>) -> Value {
     tool
 }
 
+/// The patch keys that change the stored description without replacing it (DEV-1553).
+fn insert_description_edits(patch_properties: &mut JsonMap<String, Value>) {
+    patch_properties.insert(
+        "description_append".into(),
+        json!({
+            "type": ["string", "null"],
+            "description": "Adds the text to the end of the stored description after a blank line; not together with description."
+        }),
+    );
+    for (key, action) in [("description_check", "Ticks"), ("description_uncheck", "Clears")] {
+        patch_properties.insert(
+            key.into(),
+            json!({
+                "type": ["array", "null"],
+                "items": {"type": ["string", "integer"]},
+                "description": format!("{action} checkboxes of the stored description, each named by its number from 1 or by part of its text that matches only one. If any can't be told, nothing changes and the error lists the boxes. Not together with description.")
+            }),
+        );
+    }
+}
+
 pub(super) fn make_task_update_tool(enum_hints: Option<&EnumHints>) -> Value {
     let description = "Patch an existing task. Provide fields inside patch. Tri-state semantics: omitted properties stay unchanged, null clears (where clearing is allowed), and a value sets. status/priority/type are validated against the task's project configuration; their null means no-op. reporter/assignee accept '@me' and clear with null or empty string. tags/acceptance_criteria replace the list (null or [] clears). relationships and custom_fields replace the whole value (null or empty clears).".to_string();
 
     let mut patch_properties = JsonMap::new();
     patch_properties.insert("title".into(), json!({"type": ["string", "null"], "description": "null is treated as omitted."}));
     patch_properties.insert("description".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
+    insert_description_edits(&mut patch_properties);
     patch_properties.insert(
         "status".into(),
         json!({
@@ -588,6 +610,7 @@ pub(super) fn make_task_bulk_update_tool(enum_hints: Option<&EnumHints>) -> Valu
     let mut patch_properties = JsonMap::new();
     patch_properties.insert("title".into(), json!({"type": ["string", "null"]}));
     patch_properties.insert("description".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
+    insert_description_edits(&mut patch_properties);
     patch_properties.insert(
         "status".into(),
         json!({

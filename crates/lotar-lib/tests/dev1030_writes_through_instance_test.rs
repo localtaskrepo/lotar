@@ -177,6 +177,37 @@ fn an_mcp_write_goes_through_the_running_instance() {
     assert_eq!(ticket(&ws), (1, "tester".to_string()), "the instance fired the rule once and kept the author");
 }
 
+/// REST takes whole descriptions, so an append sends the one it read with
+/// `expected_modified` and starts over when another write came first (DEV-1553).
+#[test]
+fn appends_at_the_same_time_through_the_instance_all_stay() {
+    let ws = workspace();
+    let _server = serve(&ws);
+    std::thread::scope(|scope| {
+        for writer in 0..6 {
+            let ws = &ws;
+            scope.spawn(move || {
+                let out = lotar(ws).args(["--verbose", "edit", "TEST-1", "--append", &format!("- [ ] writer {writer}")]).output().unwrap();
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                assert!(out.status.success(), "{stderr}");
+                assert!(stderr.contains(NOTE), "{stderr}");
+            });
+        }
+    });
+    let out = lotar(&ws).args(["edit", "TEST-1", "--check", "writer 3"]).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let text = std::fs::read_to_string(ws.fixtures.tasks_root.join("TEST/1.yml")).unwrap();
+    let task: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text).unwrap();
+    let mut boxes: Vec<&str> = task["description"].as_str().unwrap().split("\n\n").collect();
+    boxes.sort_by_key(|line| line.chars().last());
+    let expected: Vec<String> = (0..6).map(|writer| format!("- [{}] writer {writer}", if writer == 3 { 'x' } else { ' ' })).collect();
+    assert_eq!(boxes, expected);
+
+    let out = lotar(&ws).args(["edit", "TEST-1", "--check", "writer"]).output().unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("matches checkboxes 1, 2, 3, 4, 5, 6"), "{}", String::from_utf8_lossy(&out.stderr));
+}
+
 /// Lets the agent finish and reaps it, also when an assertion fails.
 struct Finish {
     go: PathBuf,

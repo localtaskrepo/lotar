@@ -1,19 +1,73 @@
 title: lotar show takes several tickets and several comments in one call
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-22T16:29:29.372901+00:00
-modified: 2026-12-22T18:24:51.893149+00:00
+modified: 2026-12-22T18:51:24.079822+00:00
 effort: 3.96pt
 relationships:
+  blocks:
+  - DEV-1562
   related:
   - DEV-1551
   - DEV-1542
   - DEV-1555
+  - DEV-1553
+  - DEV-1562
+  - DEV-1218
+comments:
+- date: 2026-12-22T18:45:10.245849+00:00
+  author: claude
+  text: |-
+    `lotar show` now reads several tickets, or several comments of one ticket, in one call.
+
+    - `lotar show DEV-1 DEV-2 --brief` prints each once, in the order given. A missing ID prints its usual error, the others still print, exit code 1.
+    - `--comment 3,5-7` prints those comments in number order, `--last 2` the newest two. Deleted comments don't count for `--last`.
+    - JSON with several: `{"tasks", "not_found"}` for tickets, `{"id", "comments", "not_found"}` for comments. One ID or one `--comment` number keeps today's shape.
+    - `--last` always gives the list form in JSON, also `--last 1`.
+    - My additions: a range may span at most 1000 numbers (each missing one is an error line), and one that runs backwards (`7-5`) is refused.
+    - Not changed: the agent prompt and the workflow skill still name only `--comment <N>`.
+    - Tests in `crates/lotar-lib/tests/dev1554_show_several_test.rs`; help in `docs/help/task.md` and `docs/help/main.md`. Also tried on real tickets, one in the standards repo.
+    - Overlap: DEV-1553 edits other parts of `args/task.rs` and `docs/help/task.md`; it has no commit yet, and its thread knows. `main` has one new commit (`d55dafba0`, DEV-1555) in other files; a trial merge is clean.
+  report:
+    commits:
+    - hash: 489f241fc
+      what: lotar show takes several tickets and several comments
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1554|^dev1542|^dev18_|help/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: its parts run separately, several at once
+    - command: npm run test:changed
+      result: passed
+      reason: it picked no UI or smoke spec for this change
+    - command: npm run smoke
+      result: not_run
+      reason: full suites run at the merge
+    - command: npm test
+      result: not_run
+      reason: full suites run at the merge
+    next: Review, then merge
+  job: job-20261222T181806.384Z-498
+- date: 2026-12-22T18:50:40.702850+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `489f241fc` (only commit on `main..HEAD`, no newer ticket-branch commits), the ticket's Done when, the fix comment, DEV-1542/1553/1555/1551, recent `main` commits to `args/task.rs`, `show.rs`, `docs/help/task.md` (DEV-1218, DEV-1542; no conflict).
+    - Every Done-when item is covered: several IDs in order, deduped also across `1`/`DEV-1`/`repo:ID`; other-repo lookup; missing IDs and comment numbers error on stderr with exit 1 while the rest prints; `--comment 3,5-7` and `--last N` (0 refused); `--comment`/`--last` refused with several IDs; `--brief`/`--comment`/`--last` mutually exclusive; JSON keeps today's shape for one ID / one number, several give `{"tasks","not_found"}` / `{"id","comments","not_found"}`; `view` and `task show` tested; `docs/help/task.md` and `main.md` updated.
+    - Fix-agent additions (range cap of 1000, backwards range refused) are small input guards, documented; nothing an owner decision needed.
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok); `cargo nextest run -p lotar-lib --test integration dev1554 show` 61 passed; `npm run lint` exit 0.
+    - Tried the built binary on the real backlog: `show DEV-1554 DEV-9999999 DEV-1553 --brief` (both print, error, exit 1), `--comment 1,3`, JSON with two IDs, `--comment` + `--last` refused, `show STD-1` from the standards repo.
+    - Minor, filed: DEV-1562 (the job prompt and `lotar-dev-tracking` skill still name only `--comment <N>`, so agents won't learn the new forms); depends on DEV-1554.
+  job: job-20261222T184636.457Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A150da4830563d9a1a3252954d8ea6cbaed9395187dad90ffa2cc020e394688a6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab88eabf4bbaec0d8672f82699e01f7e4f838a7ceda52926c9c582cc521a93f2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c331005cc20e1eb01b674bc4cd29a82d79975a4ab47d8d9190208cf194ac347
 description: |-
   Agents read several tickets, or several comments of one ticket, by calling `lotar show` in a shell loop with their own separators, because it takes one ID and one comment number.
 
@@ -37,6 +91,7 @@ description: |-
   - [ ] `lotar view` and `lotar task show` do the same. Tests cover each case, and `docs/help/task.md` describes it.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-22T16:29:40.469801+00:00
   actor: claude
@@ -75,3 +130,67 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1555"]}'
+- at: 2026-12-22T18:45:10.472764+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1553"]}'
+- at: 2026-12-22T18:45:19.077022+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-22T18:45:29.910898+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab88eabf4bbaec0d8672f82699e01f7e4f838a7ceda52926c9c582cc521a93f2
+- at: 2026-12-22T18:45:35.422177+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
+- at: 2026-12-22T18:47:54.874194+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c331005cc20e1eb01b674bc4cd29a82d79975a4ab47d8d9190208cf194ac347
+- at: 2026-12-22T18:50:25.345629+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1562"]}'
+- at: 2026-12-22T18:50:31.455243+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1562"]}'
+- at: 2026-12-22T18:50:40.944245+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1218"]}'
+- at: 2026-12-22T18:51:12.716886+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, job-paused, review-passed
+- at: 2026-12-22T18:51:24.079822+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, job-paused, review-passed
+    new: spare, job-paused
+fix_provider: claude

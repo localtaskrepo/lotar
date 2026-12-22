@@ -334,6 +334,9 @@ pub struct TaskUpdateContext {
     /// `modified`, as task responses show it, equals this (an optimistic
     /// precondition, DEV-301).
     pub expected_modified: Option<String>,
+    /// Change the description as it is stored when the update is written
+    /// (DEV-1553); refused in a patch that also sets it.
+    pub description_edit: Option<super::description_edit::DescriptionEdit>,
     /// Run automation on the saved task.
     pub run_automation: bool,
     /// Apply status and assignee changes also while someone holds the
@@ -351,6 +354,7 @@ impl TaskUpdateContext {
         Self {
             question_answer: None,
             expected_modified: None,
+            description_edit: None,
             run_automation: false,
             bypass_work_lease: true,
             enforce_review_owner: false,
@@ -364,6 +368,7 @@ impl Default for TaskUpdateContext {
         Self {
             question_answer: None,
             expected_modified: None,
+            description_edit: None,
             run_automation: true,
             bypass_work_lease: false,
             enforce_review_owner: true,
@@ -1289,7 +1294,8 @@ impl TaskService {
     ) -> LoTaRResult<TaskUpdateReceipt> {
         let mut held = TaskUpdate { status: patch.status.clone(), assignee: patch.assignee.clone(), ..TaskUpdate::default() };
         let answering = context.question_answer.is_some();
-        let retry_context = TaskUpdateContext { question_answer: None, expected_modified: None, bypass_work_lease: true, ..context.clone() };
+        let retry_context =
+            TaskUpdateContext { question_answer: None, expected_modified: None, description_edit: None, bypass_work_lease: true, ..context.clone() };
         let mut deferred = None;
         // Tasks parsed and other repos' tickets resolved before the locks;
         // the update tries again when they changed meanwhile (DEV-815).
@@ -1455,6 +1461,13 @@ impl TaskService {
         } else {
             None
         };
+
+        if let Some(edit) = &context.description_edit {
+            if patch.description.is_some() {
+                return Err(LoTaRError::ValidationError("A new description can't be combined with an append, check or uncheck".into()));
+            }
+            patch.description = Some(edit.apply(existing.description.as_deref())?);
+        }
 
         let mut parsed = ParsedFields::parse(&patch, &config, &existing)?;
 

@@ -1,11 +1,10 @@
 title: 'Next prerelease: a Release run that failed is never rerun, so an empty prerelease stays public'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T16:30:18.968256+00:00
-modified: 2026-12-22T18:27:41.496144+00:00
+modified: 2026-12-22T18:56:20.954199+00:00
 effort: 2.19pt
 relationships:
   blocks:
@@ -17,6 +16,8 @@ relationships:
   - DEV-1553
   - DEV-1554
   - DEV-1561
+  - DEV-1560
+  - DEV-1523
 comments:
 - date: 2026-12-22T18:24:51.392491+00:00
   author: claude
@@ -64,9 +65,45 @@ comments:
     - `worktree.ts create` ran without output or error.
     - Minor, filed: [DEV-1561](https://lotar.pyxzl.net/task/DEV-1561). When a run tags a newer commit, it still reruns the superseded tag, which spends scarce macOS runners. DEV-1561 depends on DEV-1555.
   job: job-20261222T182503.974Z-512
+- date: 2026-12-22T18:40:08.632995+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1555` is in `main`.
+
+    - Rebase onto `main` changed nothing (`14b6a7ec1c87`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `14b6a7ec1c87`: https://github.com/localtaskrepo/lotar/actions/runs/51136308187
+    - Fast-forwarded `main` to `14b6a7ec1c87`
+    - Amended the pending `.tasks` changes into the merged commit: `d55dafba03ad`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d55dafba0
+      what: 'DEV-1555 Next prerelease: a Release run that failed is never rerun, so an empty prerelease stays public'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51136308187'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51136308187'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51136308187'
+- date: 2026-12-22T18:56:07.785415+00:00
+  author: automation
+  text: DEV-1555 is on main (`@localtaskrepo/lotar` at `d55dafba0`, `step lotar` at `d55dafba0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d55dafba03ad9222c9a47fe135dbaa612888b4eb
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50c78c68f7cff49e1a6d4b89eb4598568ca66637a3fd3fed0100354401b8a0f3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33a9328f509e589122b40645e5d2ce1b3d7d59beb3b7f9ed0650ebc023accb7d
+releases:
+- 34
 description: |-
   Two of the three `v0.18.0-next` releases have no files. GitHub gave their macOS jobs no runner ("The job was not acquired by Runner of type hosted even after multiple attempts"), and nothing ran those jobs again.
 
@@ -179,5 +216,49 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-22T18:40:09.940406+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-22T18:45:06.799323+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1560"]}'
+- at: 2026-12-22T18:56:05.548308+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T18:56:08.153745+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T18:56:10.236085+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-22T18:56:12.731091+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T18:56:19.377928+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T18:56:20.954199+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

@@ -766,8 +766,23 @@ pub struct TaskEditArgs {
     pub due: Option<String>,
 
     /// New description; `-` reads it from stdin
-    #[arg(long, short = 'D', allow_hyphen_values = true)]
+    #[arg(long, short = 'D', allow_hyphen_values = true, conflicts_with_all = ["append", "check", "uncheck"])]
     pub description: Option<String>,
+
+    /// Add text to the end of the description, after a blank line; `-` reads it from stdin
+    #[arg(long, value_name = "TEXT", allow_hyphen_values = true)]
+    #[serde(default)]
+    pub append: Option<String>,
+
+    /// Tick a checkbox of the description, by its number or part of its text (can be used multiple times)
+    #[arg(long, value_name = "TEXT|N", allow_hyphen_values = true)]
+    #[serde(default)]
+    pub check: Vec<String>,
+
+    /// Clear a checkbox of the description, named like --check (can be used multiple times)
+    #[arg(long, value_name = "TEXT|N", allow_hyphen_values = true)]
+    #[serde(default)]
+    pub uncheck: Vec<String>,
 
     /// Add tags (can be used multiple times)
     #[arg(long = "tag", short = 'i')]

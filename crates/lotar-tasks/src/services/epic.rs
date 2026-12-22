@@ -243,6 +243,7 @@ pub fn close_if_all_finished(storage: &mut Storage, parent_id: &str) -> Result<b
     let context = TaskUpdateContext {
         question_answer: None,
         expected_modified: None,
+        description_edit: None,
         run_automation: true,
         bypass_work_lease: true,
         enforce_review_owner: false,

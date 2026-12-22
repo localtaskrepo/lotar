@@ -1,0 +1,42 @@
+title: Agent job prompt and skills name only show --comment <N>, not several IDs, comment lists or --last
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+created: 2026-12-22T18:50:24.626238+00:00
+modified: 2026-12-22T18:50:31.455482+00:00
+effort: 3.96pt
+relationships:
+  depends_on:
+  - DEV-1554
+  related:
+  - DEV-1554
+description: |-
+  DEV-1554 lets `lotar show` take several IDs, `--comment 3,5-7` and `--last <N>`. Agents learn the command from the job prompt and skills, which still name only one ID and `--comment <N>`, so the shell loops DEV-1554 counted keep going.
+
+  Where:
+  - `crates/lotar-agent/src/services/agent_job_service/prompt.rs:460` (comments line of the ticket context) and the built-in job prompt (`show <ID> --brief   # one comment in full: --comment <N>`), with their tests in `agent_job_service/tests/mod.rs`
+  - `.github/skills/lotar-dev-tracking/SKILL.md:20,27`
+
+  ## Done when
+
+  - [ ] The job prompt and the skill name the several-comments forms (`--comment 3,5-7`, `--last <N>`) and that `show` takes several IDs, in one short phrase each.
+  - [ ] The prompt tests assert the new text.
+tags:
+- spare
+history:
+- at: 2026-12-22T18:50:25.345867+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1554"]}'
+- at: 2026-12-22T18:50:26.063676+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-22T18:50:31.455482+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1554"]}'

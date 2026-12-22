@@ -4,6 +4,7 @@ use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::mutation::{LoadedTask, ensure_membership, load_task, plan_auto_populate_members, render_edit_preview};
 use crate::cli::validation::CliValidator;
 use crate::errors::LoTaRResult;
+use crate::services::description_edit::DescriptionEdit;
 use crate::types::custom_value_string;
 use crate::utils::identity::resolve_me_alias_for_project;
 use crate::workspace::TasksDirectoryResolver;
@@ -19,6 +20,9 @@ impl CommandHandler for EditHandler {
         renderer.log_info("edit: begin");
         // Once, so `--select` gives every task the same text.
         args.description = crate::cli::handlers::description_from_stdin(args.description)?;
+        args.append = crate::cli::handlers::description_from_stdin(args.append)?;
+        // A blank value is wrong for every task alike.
+        description_edit(&args).validate()?;
         let Some(select) = args.select.as_deref() else {
             let id = args.id.clone().ok_or("Name the task to edit: a task ID, or --select '<query>'")?;
             let Some((full_id, updated)) = edit_one(&args, &id, project, resolver, renderer)? else {
@@ -92,6 +96,10 @@ impl CommandHandler for EditHandler {
         }
         if failed.is_empty() { Ok(()) } else { Err(format!("{} task(s) could not be edited", failed.len()).into()) }
     }
+}
+
+fn description_edit(args: &TaskEditArgs) -> DescriptionEdit {
+    DescriptionEdit { append: args.append.clone(), check: args.check.clone(), uncheck: args.uncheck.clone() }
 }
 
 /// Apply the edit to one task. Returns the saved task, or `None` after a
@@ -214,12 +222,17 @@ fn edit_one(
     ensure_membership(&ctx, &task, &project_prefix)?;
 
     if dry_run {
-        render_edit_preview(renderer, id, &task);
+        let edit = description_edit(args);
+        if !edit.is_empty() {
+            task.description = Some(edit.apply(task.description.as_deref())?);
+        }
+        render_edit_preview(renderer, id, &task, description.is_some() || !edit.is_empty());
         return Ok(None);
     }
 
     renderer.log_debug("edit: persisting edits via TaskService");
-    let updated = crate::services::instance_writes::update(&mut ctx.storage, &full_id, patch, &|note| renderer.log_info(note))?.dto;
+    let updated =
+        crate::services::instance_writes::update_with_edit(&mut ctx.storage, &full_id, patch, description_edit(args), &|note| renderer.log_info(note))?.dto;
     Ok(Some((full_id, updated)))
 }
 

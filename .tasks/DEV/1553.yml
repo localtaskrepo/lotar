@@ -1,18 +1,68 @@
 title: 'lotar edit: add to a description and tick its checkboxes without rewriting it'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-22T16:29:18.046901+00:00
-modified: 2026-12-22T18:24:51.892627+00:00
+modified: 2026-12-22T18:54:59.735198+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1551
   - DEV-1555
+  - DEV-1554
+comments:
+- date: 2026-12-22T18:45:43.943099+00:00
+  author: claude
+  text: |-
+    `lotar edit` can now add to a description and tick or clear its checkboxes without rewriting it.
+
+    - **CLI:** `--append <TEXT>` (`-` reads stdin), `--check <TEXT|N>`, `--uncheck <TEXT|N>`, also in `lotar task edit` and `lotar update`. `--dry-run` now shows the resulting description, also for `-D`.
+    - **MCP:** `task_update` and `task_bulk_update` take `description_append`, `description_check` and `description_uncheck`. REST is unchanged.
+    - **Edits at the same time:** the change is made on the stored description under the task's lock. Through a running `lotar serve`, it is sent with `expected_modified` and made again if the task changed meanwhile (up to 50 tries). Tests run six appends at once both ways; all stay.
+    - **My choices where the ticket was open:** text matches upper and lower case exactly; a whole number is always a position; the same box in both `--check` and `--uncheck` is an error.
+    - **Dependency:** `lotar-tasks` now uses `pulldown-cmark` to find the boxes, the version `lotar-lib` already had.
+    - **Overlap with main:** none; it merges cleanly.
+    - The code is in `crates/lotar-tasks/src/services/description_edit.rs`.
+  report:
+    commits:
+    - hash: d69da490afd0d2f7ecfe0d7c1b69c33d454cf0ab
+      what: DEV-1553 edit --append/--check/--uncheck, MCP patch keys, tests, help
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts run separately
+    - command: cargo nextest run -E (new tests, edit, instance writes, MCP, help)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: it picks no UI unit or smoke spec for this change
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review agent checks the commit
+  job: job-20261222T181804.057Z-497
+- date: 2026-12-22T18:54:26.264936+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `d69da490a` (the only commit on `main..HEAD`), merges cleanly with main `d55dafba0`; no newer ticket branch.
+    - **Done when:** each point is covered. `--append` / `--check` / `--uncheck` work in `edit`, `task edit` and `update`. The boxes are found with pulldown-cmark, so boxes in code blocks don't count. An unclear box fails the whole edit and lists the boxes. `-D` together with these options is refused by clap and by `TaskService`. `--dry-run` shows the new description. `--select` reports tickets where the box can't be found as failed. The MCP keys `description_*` return -32602, the same as other validation errors. REST is unchanged.
+    - **Edits at the same time:** the edit runs in `update_composed_inner` after the transaction lock is taken. Each attempt works on a fresh `patch.clone()`, and `retry_context` drops the edit only for the held status/assignee patch, which is correct. The instance path sends `expected_modified` (REST `crud.rs:300` accepts it) and tries again on 409.
+    - **Owner decisions:** none touched. The fix agent's choices (exact case, a whole number means a position, the same box in both is an error) fill gaps the ticket left open and are written in `docs/help/task.md`.
+    - **Reran:** `cargo nextest run -p lotar-tasks description_edit` (5 passed), and `cargo nextest run -p lotar-lib --test integration -E 'test(dev1553) | test(dev99) | test(dev1030) | test(mcp)'` (113 passed). `npm run lint` passed (exit 0). `worktree.ts create` ran fine. I didn't run the full suites or smoke: the merge runs them.
+    - **UI:** no UI changes, so no screenshots were needed.
+    - **Findings:** none blocking, no minor tickets filed.
+  job: job-20261222T184821.509Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A655df6ae112d06d26d704ac4dcbdb8efda802218d0a10937a795fe44b0f7edfa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f4289495be7ecd06517b510df80bc7644d61b5762b6555e715bc23d181b472f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec5ba6b0077b9ed8a8f0179126efa210e0191b6a4c64f43293565803630456d8
 description: |-
   Agents add a `## Done when` or tick finished points by reading the whole description, changing it in a script and writing it back with `-D`. That costs a script each time, and a write in between by the owner or another agent is lost without a word.
 
@@ -32,6 +82,7 @@ description: |-
   - [ ] Tests cover each case; `docs/help/task.md` and the MCP help describe it.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-22T16:29:33.377438+00:00
   actor: claude
@@ -65,3 +116,52 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1555"]}'
+- at: 2026-12-22T18:45:10.472628+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1554"]}'
+- at: 2026-12-22T18:45:53.588996+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-22T18:45:59.414233+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f4289495be7ecd06517b510df80bc7644d61b5762b6555e715bc23d181b472f
+- at: 2026-12-22T18:46:03.016332+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
+- at: 2026-12-22T18:48:56.265511+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec5ba6b0077b9ed8a8f0179126efa210e0191b6a4c64f43293565803630456d8
+- at: 2026-12-22T18:54:26.672254+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, job-paused, review-passed
+- at: 2026-12-22T18:54:59.735198+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, job-paused, review-passed
+    new: spare, job-paused
+fix_provider: claude
