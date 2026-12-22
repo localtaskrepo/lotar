@@ -2,8 +2,9 @@
 // Assurance run succeeded as vX.Y.Z-next.N and dispatches release.yml on the
 // tag. X.Y.Z is main's Cargo version, and only a commit that carries it is
 // tagged, so release.yml's tag check passes. The newest next tag is retried
-// within the hour: dispatched again when its Release run never started, its
-// failed jobs rerun when the run failed (DEV-1555). Older tags are left alone.
+// within the hour, unless this run makes a newer one: dispatched again when its
+// Release run never started, its failed jobs rerun when the run failed
+// (DEV-1555). Older tags are left alone.
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
@@ -44,17 +45,6 @@ export function planNext({ version, commits, green, tags, releaseRun }) {
     }
     const numbers = nextNumbers(tags, version);
     const last = numbers.length ? Math.max(...numbers) : 0;
-    let retry = null;
-    let rerun = null;
-    if (last) {
-        const tag = `v${version}-next.${last}`;
-        const release = releaseRun(tag);
-        if (!release) {
-            retry = tag;
-        } else if (failed(release) && release.attempt < MAX_ATTEMPTS) {
-            rerun = { tag, id: release.id, attempt: release.attempt + 1 };
-        }
-    }
     let target = null;
     for (const commit of commits) {
         // A tag ends the search: everything older went out already. So does a
@@ -64,6 +54,19 @@ export function planNext({ version, commits, green, tags, releaseRun }) {
         if (green.has(commit.sha)) {
             target = commit.sha;
             break;
+        }
+    }
+    let retry = null;
+    let rerun = null;
+    // A new tag's build contains the last one's commits: retrying that too would
+    // only take macOS runners from it (DEV-1561).
+    if (last && !target) {
+        const tag = `v${version}-next.${last}`;
+        const release = releaseRun(tag);
+        if (!release) {
+            retry = tag;
+        } else if (failed(release) && release.attempt < MAX_ATTEMPTS) {
+            rerun = { tag, id: release.id, attempt: release.attempt + 1 };
         }
     }
     return { retry, rerun, target, tag: target ? `v${version}-next.${last + 1}` : null };
@@ -141,8 +144,6 @@ function main() {
         return;
     }
     const summary = [];
-    // The new tag goes first: a retry that GitHub refuses fails this run, but
-    // holds no new build back.
     if (!plan.target) {
         console.log(`No green commit on main with version ${version} newer than the last tag.`);
     } else {

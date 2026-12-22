@@ -88,16 +88,23 @@ test('leaves the failed Release run of an older next tag alone', () => {
     assert.equal(result.rerun, null);
 });
 
-test('a failed Release run never holds back the next green commit, before or at the limit', () => {
-    for (const attempt of [1, 3]) {
+test('a new tag replaces the last one: its Release run is neither rerun nor dispatched (DEV-1561)', () => {
+    for (const run of [
+        releaseRun({ conclusion: 'failure', attempt: 1 }),
+        releaseRun({ conclusion: 'failure', attempt: 3 }),
+        // Never started.
+        undefined,
+    ]) {
         const result = plan({
             commits: [commit('c2'), commit('c1', '0.17.0', true)],
             green: new Set(['c2', 'c1']),
             tags: ['v0.17.0-next.1'],
-            releaseRun: () => releaseRun({ conclusion: 'failure', attempt }),
+            releaseRun: () => run,
         });
-        assert.equal(result.target, 'c2');
-        assert.equal(result.tag, 'v0.17.0-next.2');
-        assert.equal(result.rerun === null, attempt === 3);
+        assert.deepEqual(
+            result,
+            { retry: null, rerun: null, target: 'c2', tag: 'v0.17.0-next.2' },
+            JSON.stringify(run),
+        );
     }
 });

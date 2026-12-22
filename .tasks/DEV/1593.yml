@@ -3,8 +3,9 @@ status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@review'
 created: 2026-12-22T22:13:41.092646+00:00
-modified: 2026-12-23T00:33:11.871949+00:00
+modified: 2026-12-23T01:08:31.143242+00:00
 effort: 1.28pt
 relationships:
   related:
@@ -44,6 +45,9 @@ comments:
       reason: the merge runs them
     next: Review, then merge. A lotar with this commit must be released and installed before harnessmux ships HARN-124
   job: job-20261222T221439.977Z-810
+- date: 2026-12-23T01:08:31.143242+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T00:33Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa00d13aede9b6cd89b9620b78862ccc2463d49ed16f32da8f4ab6fe2d0a99545
 description: |-
@@ -148,4 +152,18 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T01:08:26.739435+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T01:08:27.678365+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
 fix_provider: claude

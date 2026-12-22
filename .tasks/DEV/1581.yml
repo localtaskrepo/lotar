@@ -1,15 +1,16 @@
 title: 'Calendar: the "N more tickets" row is squashed to 4 px (desktop) or cut off (phone), so hidden tickets look missing'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T21:16:29.643755+00:00
-modified: 2026-12-23T00:54:14.786907+00:00
+modified: 2026-12-23T01:08:55.077952+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1572
+  - DEV-1559
+  - DEV-1523
 comments:
 - date: 2026-12-22T23:13:44.212426+00:00
   author: claude
@@ -81,6 +82,40 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51206948934'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T01:07:18.898366+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1581 is on `main` as `6d9e9ec13`.
+
+    - Main had moved on (`189c2117f`, DEV-1559), so I rebased again: `ae67fb494`, no conflicts. `worktree.ts create` ran clean.
+    - CI reran on `ae67fb494`, and every job passed: lint, tests, smoke, release builds: https://github.com/localtaskrepo/lotar/actions/runs/51212984170. I deleted `merge/DEV-1581` afterwards.
+    - Fast-forwarded the main checkout, then amended the pending `.tasks` changes into the commit (`6d9e9ec13`), then ran `git push`.
+    - Not trusted: no rule or config files changed. No follow-up ticket: the DEV-1572 overlap stays with DEV-1572's own merge.
+  report:
+    commits:
+    - hash: 6d9e9ec13
+      what: DEV-1581 calendar overflow row (rebased onto 189c2117f, ticket files amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on ae67fb494 https://github.com/localtaskrepo/lotar/actions/runs/51212984170
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI on ae67fb494 https://github.com/localtaskrepo/lotar/actions/runs/51212984170
+    - command: npm run -s smoke
+      result: passed
+      reason: CI on ae67fb494 https://github.com/localtaskrepo/lotar/actions/runs/51212984170
+  job: job-20261223T001645.299Z-146
+- date: 2026-12-23T01:08:25.642822+00:00
+  author: automation
+  text: DEV-1581 is on main (`@localtaskrepo/lotar` at `6d9e9ec13`, `step lotar` at `6d9e9ec13`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6d9e9ec131904e6de903a612b40b16b445aa6b34
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae750be37e3450d58ee350936758c1ee07e62e477fe3accbd6f38fcb26961efbf
 - attachment: calendar-before-light-1920.0382ab346a20e365e0600fdd373a582e.png
@@ -97,6 +132,8 @@ references:
 - attachment: calendar-after-dark-390.1b44aea1d87a7b3d0adbe4b82f544035.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac5b2277c7dd3774b591490715c19ee954849aad63fc4603787ef29c006dc2ed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A480ed98de2b7265492c7e3701b8a6073bb9451ed16bde9baab7db5b7eac17900
+releases:
+- 34
 description: |-
   Found while working on DEV-1572; also on main before that change.
 
@@ -285,4 +322,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A480ed98de2b7265492c7e3701b8a6073bb9451ed16bde9baab7db5b7eac17900
+- at: 2026-12-23T01:07:23.427045+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1559"]}'
+- at: 2026-12-23T01:07:39.504066+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, ui
+    new: web-ui, spare, ui, live-pending
+- at: 2026-12-23T01:08:25.153738+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T01:08:26.465959+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T01:08:27.558172+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, ui, live-pending
+    new: web-ui, spare, ui, live-closing
+- at: 2026-12-23T01:08:28.880278+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T01:08:52.101413+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T01:08:55.077952+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, ui, live-closing
+    new: web-ui, spare, ui
 fix_provider: claude

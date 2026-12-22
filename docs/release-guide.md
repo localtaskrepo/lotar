@@ -68,7 +68,7 @@ Two channels, so a fix reaches this Mac within the hour and users once a week (o
   Assurance run succeeded, that carries main's `Cargo.toml` version X.Y.Z and that no `v*` tag
   holds yet, tags it `vX.Y.Z-next.N` (N one more than the last), and dispatches `release.yml` on
   the tag. The tag is created with the workflow token, which starts no workflow by itself. The
-  same hourly run retries the newest next tag ([Failed next builds](#failed-next-builds)). The
+  same hourly run, when it makes no new tag, retries the newest one ([Failed next builds](#failed-next-builds)). The
   build is a [prerelease](#prereleases): `brew install lotar-next`, npm and Docker `next`. It reports its tag: `lotar --version` prints `lotar X.Y.Z-next.N (prerelease from
   main, not a release)` and the web UI `LoTaR vX.Y.Z-next.N · prerelease` (the build sets
   `LOTAR_BUILD_VERSION`; DEV-1469), and each start of `lotar serve` logs it with the time it started
@@ -110,7 +110,7 @@ build that holds a ticket's commit ([STD-1002](https://standards.pyxzl.net/task/
 
 ### Failed next builds
 
-Each hourly `next.yml` run looks at the newest next tag's Release run (DEV-1555):
+Each hourly `next.yml` run that makes no new tag looks at the newest next tag's Release run (DEV-1555):
 
 | Release run | What happens |
 | --- | --- |
@@ -120,8 +120,9 @@ Each hourly `next.yml` run looks at the newest next tag's Release run (DEV-1555)
 
 The usual failure is GitHub having no macOS runner ("The job was not acquired by Runner of type
 hosted"). Only the newest tag is retried, and a failed one holds nothing back: a newer green commit
-gets its own tag in the same hour, and from then on only that tag is retried. The new tag is made
-first, so a retry that GitHub refuses fails the `next.yml` run without stopping the new build.
+gets its own tag in the same hour. That run retries nothing, neither a rerun nor a dispatch, because
+the new build contains the failed one's commits and needs the macOS runners (DEV-1561). From then on
+only the new tag is retried.
 
 A rerun is safe after some publish steps have finished. It repeats only the jobs that did not
 succeed and those that depend on them, so archives are never rebuilt once a later job has published

@@ -2,9 +2,10 @@ name: Next Prerelease
 
 # Tags the newest main commit whose Quality Assurance run succeeded and that
 # carries main's Cargo version X.Y.Z as vX.Y.Z-next.N and starts the Release
-# workflow for it, hourly, without a person (DEV-1412). The newest tag is retried:
-# dispatched again when its Release run never started, its failed jobs rerun at
-# most twice when the run failed (DEV-1555). The prerelease reaches the `next`
+# workflow for it, hourly, without a person (DEV-1412). Without a new
+# tag the newest one is retried: dispatched again when its Release run never
+# started, its failed jobs rerun at most twice when the run failed (DEV-1555).
+# The prerelease reaches the `next`
 # channels only: npm and Docker `next`, the lotar-next Homebrew formula
 # (docs/release-guide.md, Prereleases).
 on:
@@ -44,8 +45,8 @@ jobs:
           node-version: '26'
           package-manager-cache: false
 
-      # The newest commit with main's Cargo version gets the tag; the newest
-      # tag's Release run is retried when it never started or failed (.github/scripts/next-prerelease.mjs).
+      # The newest commit with main's Cargo version gets the tag; without one, the
+      # newest tag's Release run is retried when it never started or failed (.github/scripts/next-prerelease.mjs).
       - name: Tag the newest green commit and start its release
         shell: bash
         env:
