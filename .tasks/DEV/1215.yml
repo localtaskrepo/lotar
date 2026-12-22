@@ -1,11 +1,10 @@
 title: 'Refactor 12: web UI agent feature module driven by server capabilities; core pages import no agent code'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:27:05.105496+00:00
-modified: 2026-12-22T05:21:29.249799+00:00
+modified: 2026-12-22T05:47:42.856398+00:00
 relationships:
   depends_on:
   - DEV-1214
@@ -22,6 +21,7 @@ relationships:
   - DEV-1535
   - DEV-1488
   - DEV-1532
+  - DEV-1523
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:19.376377+00:00
@@ -343,6 +343,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50978277915'
+- date: 2026-12-22T05:47:27.365119+00:00
+  author: automation
+  text: DEV-1215 is on main (`@localtaskrepo/lotar` at `0a676adc0`, `step lotar` at `355dd267a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 0a676adc03dddfe05311694ceee746f2a2aaf793
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A099dcd06772544574f88096a41466c292efc87d910e3296de5cbb8e2339691e2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afddcac379da341e9addcc95a21f90f339fb61000e4745719e0fd05883cb0365e
@@ -579,6 +589,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d926869da6d0111420b7179ab20eff6d7e624e948f08157cfe4fc6a3d17b9a4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affb6abb9a39adcf9706573b2f412e1470868d366ba3aea0e77a647c30c9f0d03
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fddf7533fb62b86ca230c8539867c726e5f6d1a72f895d1ed0b5b28255ccbb2
+releases:
+- 34
 description: |-
   Step 12 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 11 (DEV-1214). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -599,7 +611,6 @@ tags:
 - ui
 - agent
 - spare
-- live-pending
 history:
 - at: 2026-12-08T16:29:19.851174+00:00
   actor: claude
@@ -2007,4 +2018,37 @@ history:
   - field: tags
     old: ui, agent, spare, live-pending, review-passed
     new: ui, agent, spare, live-pending
+- at: 2026-12-22T05:47:26.480723+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T05:47:27.572169+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T05:47:32.193317+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-pending
+    new: ui, agent, spare, live-closing
+- at: 2026-12-22T05:47:34.451670+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T05:47:41.771943+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T05:47:42.856398+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-closing
+    new: ui, agent, spare
 fix_provider: claude

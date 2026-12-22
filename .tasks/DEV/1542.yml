@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T03:32:33.204105+00:00
-modified: 2026-12-22T04:54:55.650966+00:00
+modified: 2026-12-22T05:47:32.041844+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -63,6 +63,31 @@ comments:
     - **Overlap:** DEV-1543 edits `external_tasks.rs` and the same docs section, so whichever merges second may need a small rebase.
     - **Minor findings:** none filed.
   job: job-20261222T041457.904Z-141
+- date: 2026-12-22T05:47:31.016617+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1542` is in `main`.
+
+    - Rebased `agent/DEV-1542` onto `main` (`bd9fc886a9e2`): `355dd267a836`
+    - Waited 27 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `355dd267a836`: https://github.com/localtaskrepo/lotar/actions/runs/50982160150
+    - Fast-forwarded `main` to `355dd267a836`
+    - Amended the pending `.tasks` changes into the merged commit: `d4314deaf71c`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d4314deaf
+      what: DEV-1542 lotar show finds a ticket in another registered repo by its ID
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50982160150'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50982160150'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50982160150'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43915e71af849d4d0b12870ae6f1e585a44b47287df4de7afb86b64ab5587106
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefea320e20bff9a40c9b7c60f19a77ab488a8d942a0c393e249df226a08d531d
@@ -85,6 +110,7 @@ description: |-
   Not part of this: writing to another repo without `--tasks-dir`, the MCP tools, the REST API.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-22T03:32:34.664179+00:00
   actor: claude
@@ -155,4 +181,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-22T05:47:32.041844+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude
