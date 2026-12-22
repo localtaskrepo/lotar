@@ -402,6 +402,67 @@ describe('Calendar task hover cards', () => {
         wrapper.unmount()
     })
 
+    it('lists open tickets before done ones and marks done and overdue chips (DEV-1572)', async () => {
+        const state = (is_done: boolean, due_bucket: string | null) => ({
+            done_states: ['Shipped'],
+            is_done,
+            due_bucket,
+            calendar_day: '2024-02-10',
+        })
+        const task = (n: number, status: string, due_bucket: string | null) => ({
+            id: `ACME-${n}`,
+            title: `Task ${n}`,
+            status,
+            due_date: '2024-02-05',
+            modified: '2024-02-01T00:00:00Z',
+            task_state: state(status === 'Shipped', due_bucket),
+        })
+        // "Done" isn't a done state here: only the configured ones count.
+        _calendarItems.value = [
+            task(1, 'Shipped', null),
+            task(2, 'Todo', 'overdue'),
+            task(3, 'Shipped', null),
+            task(4, 'Done', 'overdue'),
+            task(5, 'Shipped', null),
+            task(6, 'Todo', 'later'),
+            task(7, 'Shipped', null),
+        ]
+
+        const wrapper = mount(Calendar)
+        await flushPromises()
+
+        const cell = wrapper.get('[data-date="2024-02-05"]')
+        const chips = cell.findAll('.task-item')
+        expect(chips.map((chip) => chip.get('.id').text())).toEqual(['ACME-2', 'ACME-4', 'ACME-6', 'ACME-1'])
+        expect(chips.map((chip) => chip.classes('is-overdue'))).toEqual([true, true, false, false])
+        expect(chips.map((chip) => chip.classes('is-done'))).toEqual([false, false, false, true])
+        expect(chips.map((chip) => chip.find('.sr-only').exists() && chip.get('.sr-only').text())).toEqual([
+            'Overdue',
+            'Overdue',
+            false,
+            'Done',
+        ])
+
+        await cell.get('li.more').trigger('click')
+        await flushPromises()
+        const items = [...document.querySelectorAll<HTMLElement>('.calendar-day-dialog__item')]
+        expect(items.map((item) => item.querySelector('.id')?.textContent)).toEqual(
+            [2, 4, 6, 1, 3, 5, 7].map((n) => `ACME-${n}`),
+        )
+        expect(items.map((item) => item.querySelector('.sr-only')?.textContent ?? '')).toEqual([
+            'Overdue',
+            'Overdue',
+            '',
+            'Done',
+            'Done',
+            'Done',
+            'Done',
+        ])
+        expect(items[0]!.classList.contains('is-overdue')).toBe(true)
+        expect(items[3]!.classList.contains('is-done')).toBe(true)
+        wrapper.unmount()
+    })
+
     it('opens the create panel with the due date prefilled when the cell add button is clicked', async () => {
         const wrapper = mount(Calendar)
         await flushPromises()

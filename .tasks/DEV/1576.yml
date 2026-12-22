@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-22T20:41:44.138470+00:00
-modified: 2026-12-23T03:28:30.637659+00:00
+modified: 2026-12-23T05:32:37.183143+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1585
+  - DEV-1611
 comments:
 - date: 2026-12-22T22:52:06.049840+00:00
   author: claude
@@ -80,6 +81,13 @@ comments:
       - `worktree.ts create` ran OK.
     - **Not checked:** the live hub with 15 folders.
   job: job-20261222T225256.777Z-882
+- date: 2026-12-23T05:32:36.991649+00:00
+  author: claude
+  text: |-
+    DEV-1611 (commit `e236685d5`, branch `agent/DEV-1611`) changes four of the same source files: `agent_active_jobs.rs`, `agent_job_service/api.rs`, `agent_queue_service.rs` and `routes/jobs.rs`.
+
+    - The two branches merge without a text conflict; the merged code was not compiled.
+    - Whichever lands second: on `active=true`, the counts and names now cover only active jobs, and the job list comes from `active_jobs_in` / `active_folder_jobs`, not `folder_jobs`. Queued jobs this ticket adds to the list must reach that path too.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1da772adc15507f2629fd2f556e4f77c25c02e36629568ab82fbdf4b8de2cec4
 - attachment: agents-after-dark-1440.354d8d015aa3ef8079dfed90f8e8ee85.png
@@ -238,4 +246,9 @@ history:
   - field: tags
     old: web-ui, ui, review-blocked
     new: web-ui, ui, review-returned
+- at: 2026-12-23T05:32:37.183143+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1611"]}'
 fix_provider: claude

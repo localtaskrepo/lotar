@@ -1,11 +1,10 @@
 title: Waiting-for-you badge counts only the server's own repo, while its board link lists every registered repo
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T20:22:29.461083+00:00
-modified: 2026-12-23T03:06:53.994701+00:00
+modified: 2026-12-23T05:26:13.907456+00:00
 effort: 2.19pt
 relationships:
   blocks:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1573
   - DEV-1579
   - DEV-1582
+  - DEV-1523
 comments:
 - date: 2026-12-22T21:24:02.941083+00:00
   author: claude
@@ -84,6 +84,40 @@ comments:
     - **Docs and contract:** `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `sse.md` and `api-quick-reference.md` agree.
     - No stray files, no second branch. No minor findings filed.
   job: job-20261222T225514.358Z-888
+- date: 2026-12-23T05:24:25.851041+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1574` is in `main`.
+
+    - Rebased `agent/DEV-1574` onto `main` (`5edd1f7f360f`): `6a6337bbe287`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `6a6337bbe287`: https://github.com/localtaskrepo/lotar/actions/runs/51254019253
+    - Fast-forwarded `main` to `6a6337bbe287`
+    - Amended the pending `.tasks` changes into the merged commit: `39a89f2a94a3`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 39a89f2a9
+      what: DEV-1574 Waiting-for-you badge counts only the server's own repo, while its board link lists every registered repo
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51254019253'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51254019253'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51254019253'
+- date: 2026-12-23T05:26:03.159369+00:00
+  author: automation
+  text: DEV-1574 is on main (`@localtaskrepo/lotar` at `39a89f2a9`, `step lotar` at `39a89f2a9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 39a89f2a94a388a5de29004ec59b5769882051a2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59001f5558f4cd962228c6bec8431b79edde96cac788a46caa0cd46643df929c
 - attachment: boards-after-dark-1440.5546840b6dafb5fdc61597314e1352f4.png
@@ -99,6 +133,8 @@ references:
 - attachment: boards-before-light-1920.f6365e1d09ed1bce1523085207d22235.png
 - attachment: boards-before-light-390.69ad639249d0f87f16e12ae6d23421e1.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1fbf77ea252c1036ee66bc36e46b00747c71d848408a67fdf4777c83f54e705
+releases:
+- 34
 description: |-
   Found 2026-12-22 by the owner: the badge showed 1, while many more HelpNeeded tickets wait for him.
 
@@ -243,5 +279,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, backend, review-passed
+    new: ui, backend
+- at: 2026-12-23T05:24:27.538022+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, backend
+    new: ui, backend, live-pending
+- at: 2026-12-23T05:26:02.920701+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T05:26:03.419057+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T05:26:03.859227+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, backend, live-pending
+    new: ui, backend, live-closing
+- at: 2026-12-23T05:26:04.865790+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T05:26:13.605381+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T05:26:13.907456+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, backend, live-closing
     new: ui, backend
 fix_provider: claude

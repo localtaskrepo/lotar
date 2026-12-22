@@ -183,6 +183,7 @@
                   :key="t.id"
                   v-measured="{ ticket: t.id }"
                   class="task-item"
+                  :class="taskStateClass(t)"
                   role="button"
                   tabindex="0"
                   @click="openTask(t.id)"
@@ -205,6 +206,7 @@
                       />
                       <span class="id">{{ t.id }}</span>
                       <span class="title">{{ shortTitle(t.title) }}</span>
+                      <span v-if="taskStateLabel(t)" class="sr-only">{{ taskStateLabel(t) }}</span>
                     </div>
                   </TaskHoverCard>
                   <FeatureSlot name="task-badge" :task-id="t.id" class="calendar-agent" />
@@ -257,6 +259,7 @@
             v-for="t in dayDialogTasks"
             :key="t.id"
             class="calendar-day-dialog__item"
+            :class="taskStateClass(t)"
             role="button"
             tabindex="0"
             @click="openTaskFromDialog(t.id)"
@@ -267,6 +270,7 @@
               <div class="calendar-day-dialog__inline">
                 <span class="id">{{ t.id }}</span>
                 <span class="title">{{ t.title }}</span>
+                <span v-if="taskStateLabel(t)" class="sr-only">{{ taskStateLabel(t) }}</span>
               </div>
             </TaskHoverCard>
             <FeatureSlot name="task-badge" :task-id="t.id" label class="calendar-agent" />
@@ -294,6 +298,7 @@ import { firstPreviewImage, taskAttachments } from '../utils/taskAttachments'
 import UiButton from '../components/UiButton.vue'
 import UiLoader from '../components/UiLoader.vue'
 import UiModal from '../components/UiModal.vue'
+import { useCompletionPolicy } from '../composables/useCompletionPolicy'
 import { useConfig } from '../composables/useConfig'
 import { useFilterOptions } from '../composables/useFilterOptions'
 import { useColumns } from '../composables/useColumns'
@@ -354,6 +359,7 @@ const {
   members,
   versionFields,
 } = useConfig()
+const completion = useCompletionPolicy()
 const { sprintColorForState } = useSprintFormatting(sprintList)
 
 // Initialize from the route at setup so the FilterBar's first emit echoes the
@@ -600,6 +606,19 @@ const releaseDays = computed(() => {
   }
   return days
 })
+/** Done or overdue, from the server's task state (the done states are configurable). */
+function taskStateLabel(task: TaskDTO): 'Done' | 'Overdue' | null {
+  if (completion.isTaskDone(task)) return 'Done'
+  return completion.isTaskOverdue(task) ? 'Overdue' : null
+}
+function taskStateClass(task: TaskDTO) {
+  const label = taskStateLabel(task)
+  return { 'is-done': label === 'Done', 'is-overdue': label === 'Overdue' }
+}
+/** Open tickets first: a day shows only a few. The sort is stable, so each group keeps its order. */
+function openTasksFirst(tasks: TaskDTO[]) {
+  return tasks.sort((a, b) => Number(completion.isTaskDone(a)) - Number(completion.isTaskDone(b)))
+}
 const cells = computed(() => {
   const start = startOfGrid(cursor.value)
   const end = endOfGrid(cursor.value)
@@ -639,7 +658,7 @@ const cells = computed(() => {
       date: new Date(d),
       dateKey: key,
       inMonth: d.getMonth() === month,
-      tasks: byDate[key] || [],
+      tasks: openTasksFirst(byDate[key] || []),
       sprints: schedule[key] || [],
       releases: releaseDays.value[key] || [],
     })
@@ -976,6 +995,27 @@ watch(showSprints, (enabled, previous) => {
   text-overflow: ellipsis;
   white-space: nowrap;
   line-height: 1.1;
+}
+/* Not on the whole item: the agent badge stays readable, and list transitions animate its opacity. */
+.is-done .task-inline,
+.is-done .calendar-day-dialog__inline {
+  opacity: 0.7;
+}
+.is-done .title {
+  color: var(--color-muted);
+}
+.tasks .task-item.is-overdue .id,
+.calendar-day-dialog__item.is-overdue .id,
+.is-overdue .title {
+  color: var(--color-danger);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .calendar-agent {
   flex: none;

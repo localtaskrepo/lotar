@@ -5,7 +5,7 @@ type: Bug
 reporter: triage
 assignee: '@review'
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-23T04:20:12.807119+00:00
+modified: 2026-12-23T05:37:26.564633+00:00
 due_date: 2026-12-23T03:00:00+00:00
 relationships:
   blocks:
@@ -528,6 +528,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc25b7168bd455bf784eb03d4116eaca84f2b1e01fe6375d4c5f5fd0e7989c10
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1704bd075e9259cb95f76a8f308263a58046d3e7166303c870643b2b0900243
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A777c4729b07e94ce1b73a7fd568db41c777a0963b0fd92e3d1a752c785c822ce
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A702a175551d157d22757ba7294bc8bc7ea2939c884eba81b27d9054147920321
 releases:
 - 21
 description: |-
@@ -978,4 +979,9 @@ history:
   - field: assignee
     old: '@fix-fable'
     new: '@review'
+- at: 2026-12-23T05:37:26.564633+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A702a175551d157d22757ba7294bc8bc7ea2939c884eba81b27d9054147920321
 fix_provider: claude

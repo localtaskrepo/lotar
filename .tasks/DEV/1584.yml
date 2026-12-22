@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review'
 created: 2026-12-22T21:30:50.434349+00:00
-modified: 2026-12-22T23:52:45.498755+00:00
+modified: 2026-12-23T05:32:38.321981+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1566
   - DEV-1441
   - DEV-1583
+  - DEV-1611
 comments:
 - date: 2026-12-22T23:15:47.864264+00:00
   author: claude
@@ -150,4 +151,9 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T05:32:38.321981+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1611"]}'
 fix_provider: claude

@@ -4,7 +4,7 @@ priority: High
 type: Chore
 reporter: claude
 created: 2026-12-12T19:32:18.377841+00:00
-modified: 2026-12-13T07:17:29.471034+00:00
+modified: 2026-12-23T05:32:36.683102+00:00
 relationships:
   related:
   - DEV-1341
@@ -17,6 +17,7 @@ relationships:
   - DEV-1362
   - DEV-1373
   - DEV-1347
+  - DEV-1611
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:11:29.336052+00:00
@@ -777,3 +778,8 @@ history:
   - field: tags
     old: web-ui, ui, live-closing
     new: web-ui, ui
+- at: 2026-12-23T05:32:36.683102+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1611"]}'

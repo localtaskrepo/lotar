@@ -1,0 +1,26 @@
+title: 'Check: GET /api/jobs answers in under 300 ms on the standards server (DEV-1611)'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-23T05:32:19.310061+00:00
+due_date: 2026-12-30
+relationships:
+  depends_on:
+  - DEV-1611
+  parent: DEV-1335
+description: |-
+  DEV-1611 cut `GET /api/jobs` on a seeded hub from about 700-1100 ms to 130-190 ms. The standards server runs the installed release, so its own times show only after the release with DEV-1611 is installed.
+
+  ## Before (2026-12-22, `0.18.0-next.2`, load 50)
+
+  - `/api/jobs?active=true&limit=50&tickets=true`: 2.6-3.5 s
+  - `/api/jobs?limit=50`: 3.2-3.5 s
+
+  ## Done when
+
+  - [ ] The installed `lotar` on the standards server has DEV-1611. If not released yet, move the due date.
+  - [ ] Both requests, five times each with curl against port 19305 at load about 40, answer in under 300 ms; the times are in a comment here.
+  - [ ] If not, a comment names what is left. Known candidates: the config files are read and hashed again for each lookup (`config_fingerprint` in `crates/lotar-core/src/config/resolution.rs`), and `job_slots` runs twice per folder with waiting tickets.
+tags:
+- waits

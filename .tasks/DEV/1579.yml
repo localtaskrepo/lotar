@@ -1,11 +1,11 @@
 title: Waiting for you on a hub counts only the hub folder's tickets (2 of 23)
-status: Blocked
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-22T21:01:53.026261+00:00
-modified: 2026-12-22T22:55:46.360225+00:00
+modified: 2026-12-23T05:26:10.670494+00:00
 effort: 2.19pt
 relationships:
   depends_on:
@@ -50,7 +50,6 @@ description: |-
   - [ ] A single-folder server behaves as before.
 tags:
 - web-ui
-- waits
 history:
 - at: 2026-12-22T21:01:56.850760+00:00
   actor: claude
@@ -90,4 +89,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-23T05:26:10.670494+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: web-ui, waits
+    new: web-ui
 fix_provider: claude

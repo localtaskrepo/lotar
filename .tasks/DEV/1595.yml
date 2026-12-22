@@ -5,13 +5,14 @@ type: Feature
 reporter: claude
 assignee: '@review'
 created: 2026-12-22T22:19:10.550763+00:00
-modified: 2026-12-23T04:43:37.365402+00:00
+modified: 2026-12-23T05:32:38.322199+00:00
 relationships:
   depends_on:
   - DEV-1578
   related:
   - DEV-1578
   - DEV-1588
+  - DEV-1611
 comments:
 - date: 2026-12-22T22:19:22.906163+00:00
   author: claude
@@ -492,4 +493,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-23T05:32:38.322199+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1611"]}'
 fix_provider: claude

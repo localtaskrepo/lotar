@@ -1,15 +1,24 @@
 title: GET /api/jobs takes 3 s in a hub server even with limit=10 or active=true
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T02:00:54.370436+00:00
-modified: 2026-12-23T05:01:52.597944+00:00
+modified: 2026-12-23T05:32:51.537630+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-1620
   related:
   - DEV-1577
+  - DEV-1359
+  - DEV-1576
+  - DEV-1583
+  - DEV-1584
+  - DEV-1595
+  - DEV-1596
+  - DEV-1597
   parent: DEV-1335
 comments:
 - date: 2026-12-23T02:01:57.983097+00:00
@@ -26,6 +35,53 @@ comments:
     - The live server is at 1.0-5 s for the same requests at load 31.
 
     Plan: one read of those folders per request; `active=true` reads only the running jobs' logs; then the rest of the log list.
+  job: job-20261223T020103.485Z-1022
+- date: 2026-12-23T05:32:36.377567+00:00
+  author: claude
+  text: |-
+    **The page keeps its short wait for the event stream** (`STREAM_OPEN_WAIT_MS` in `view/features/agents/AgentJobs.vue`, comment 1)
+
+    - Events sent before the stream opens are lost. Loading first would need the same requests again once it opens, which doubles the server's work and breaks the rule of DEV-1359's budget against repeated requests.
+    - The stream opened in 5-80 ms on the standards server (six tries). The 1 s is only the upper limit.
+  job: job-20261223T020103.485Z-1022
+- date: 2026-12-23T05:32:37.589270+00:00
+  author: claude
+  text: |-
+    **`GET /api/jobs` on a seeded hub now takes 130-190 ms instead of 700-1100 ms. The standards server is not measured yet: that needs a release (DEV-1620).**
+
+    - **Cause:** for each folder with waiting tickets, the queue overview listed every job record folder of the machine again, several times. That was about 90 % of the request.
+    - **Fix:** a request reads each of those folders once, and looks up each running job's `light` setting once. Only showing the queue uses this; starting jobs reads the folders fresh as before.
+    - **`active=true`** reads only the running jobs' logs. Its counts and filter names therefore cover only active jobs. The Agents page takes its counts from the other request, so it shows the same.
+
+    | Request, warm, load 19-31 | Before | After |
+    |---|---|---|
+    | `active=true&limit=50&tickets=true` | 730-807 ms | 129-191 ms |
+    | `limit=50` | 740-1105 ms | 154-192 ms |
+    | `limit=10` | 696-931 ms | 154-185 ms |
+
+    - First request after a server start: 1.75 s before, 1.3 s and 0.3 s in two runs after.
+    - Seeded hub: 15 folders, about 4,800 logs, 12 running, 41 waiting. The live server was 1.7-5 times slower than this, so 300 ms there is likely but not certain.
+    - **Same answers:** old and new binary on the same data gave an identical history list (4,054 jobs). The active list differed only in the counts and names above.
+    - **Guard:** `crates/lotar-lib/tests/dev1611_active_jobs_test.rs` counts the logs and folders a request reads, so it doesn't depend on machine speed. Both tests fail without the fix.
+    - **Overlaps:** merges cleanly onto main (`39a89f2a9`). DEV-1576 changes the same files without a text conflict (comment there). DEV-1583, DEV-1584, DEV-1595, DEV-1596 and DEV-1597 also add a line to `crates/lotar-lib/tests/integration.rs`: keep both lines.
+    - No page changed, and no agent instructions needed a correction.
+  report:
+    commits:
+    - hash: e236685d5
+      what: DEV-1611 GET /api/jobs takes 3 s in a hub server even with limit=10 or active=true
+    checks:
+    - command: npm run lint (its parts, run side by side)
+      result: passed
+    - command: cargo nextest run --workspace (jobs, queue, hub, logs, stall, status feed, openapi; 547 tests)
+      result: passed
+    - command: npm run test:changed (12 smoke specs, 79 tests)
+      result: passed
+    - command: smoke ui.hub and ui.hub-records
+      result: passed
+    - command: times on the standards server
+      result: not_run
+      reason: it runs the installed release; DEV-1620 checks after the release
+    next: review; after the release DEV-1620 measures the standards server
   job: job-20261223T020103.485Z-1022
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc4b49bf0f4f06886a0d768061f41696850d69d17b2fde82e7071570817a5857
@@ -53,10 +109,10 @@ description: |-
 
   ## Done when
 
-  - [ ] Profile the request on a hub with a realistic folder count and log volume (a seeded scenario, not the real backlog), and write down where the time goes.
+  - [x] Profile the request on a hub with a realistic folder count and log volume (a seeded scenario, not the real backlog), and write down where the time goes.
   - [ ] `GET /api/jobs?active=true&limit=50&tickets=true` and `GET /api/jobs?limit=50` answer in under 300 ms on the standards server at load about 40, measured as above and written here.
-  - [ ] `active=true` does not read ended jobs' logs.
-  - [ ] A test or perf budget check guards the result.
+  - [x] `active=true` does not read ended jobs' logs.
+  - [x] A test or perf budget check guards the result.
 history:
 - at: 2026-12-23T02:01:03.094362+00:00
   actor: claude
@@ -84,3 +140,38 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc4b49bf0f4f06886a0d768061f41696850d69d17b2fde82e7071570817a5857
+- at: 2026-12-23T05:32:20.446676+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1620"]}'
+- at: 2026-12-23T05:32:21.659930+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-23T05:32:36.684011+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1359"]}'
+- at: 2026-12-23T05:32:37.183473+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1576"]}'
+- at: 2026-12-23T05:32:38.323179+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1583","DEV-1584","DEV-1595","DEV-1596","DEV-1597"]}'
+- at: 2026-12-23T05:32:51.537630+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

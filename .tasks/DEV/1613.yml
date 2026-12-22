@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
-assignee: '@triage'
+assignee: mallox
 created: 2026-12-23T02:02:14.202854+00:00
-modified: 2026-12-23T04:57:16.953857+00:00
+modified: 2026-12-23T05:36:52.249594+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -94,6 +94,7 @@ references:
 - attachment: mockup-round2-a-light-1440.ab1dfec03ebc14d5e4d9927da9fc8d91.png
 - attachment: mockup-round2-b-light-1440.7c2ef3737699d558e2accd174cd97b84.png
 - attachment: mockup-round2-c-light-1440.c2661f8cf9e668e380d14403c0adc486.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa54be4d2fc901a6460039f104a6e4779637cf613affc22b47da24756c15f8b68
 description: |-
   Owner 2026-12-22: "on desktop it feels like we're wasting a lot of space and the info could maybe be put into some dialogs or collapsable sections depending on how important they are to see. I think first priority is always, what's running right now, what issues do we have, what's our performance."
 
@@ -141,6 +142,7 @@ description: |-
   - [ ] `docs/help/agent.md` describes the new page.
 tags:
 - ui
+- triaged
 history:
 - at: 2026-12-23T02:02:15.526302+00:00
   actor: claude
@@ -355,4 +357,21 @@ history:
   - field: tags
     old: ui, triage-start
     new: ui
+- at: 2026-12-23T05:36:32.031391+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triaged
+- at: 2026-12-23T05:36:39.437483+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa54be4d2fc901a6460039f104a6e4779637cf613affc22b47da24756c15f8b68
+- at: 2026-12-23T05:36:52.249594+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
 fix_provider: claude
