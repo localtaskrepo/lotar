@@ -72,17 +72,23 @@ pub fn workspace_bin(name: &str) -> PathBuf {
     let bin = test_exe.ancestors().skip(1).map(|dir| dir.join(&file)).find(|bin| bin.is_file());
     let bin =
         bin.unwrap_or_else(|| panic!("{file} is missing next to {}: build the whole workspace (cargo build, or run the tests without -p)", test_exe.display()));
-    if let Some(reason) = stale_bin_reason(&bin) {
+    let checkout = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if let Some(reason) = stale_bin_reason(&bin, &checkout) {
         panic!("{} is stale ({reason}): build the whole workspace (cargo build, or run the tests without -p)", bin.display());
     }
     bin
 }
 
-/// Why `bin` is older than the code it was built from, per the dep-info file
-/// cargo writes next to it (`<bin>.d`: `<bin>: <input> <input> ...`). Its
-/// inputs are the files the build read, so test-only modules don't count.
+/// Why `bin` is older than the code of `checkout` it was built from, per the
+/// dep-info file cargo writes next to it (`<bin>.d`: `<bin>: <input> <input> ...`).
+/// Its inputs are the files the build read, so test-only modules don't count.
 /// `None` when it is current or there is no dep-info to tell.
-pub fn stale_bin_reason(bin: &std::path::Path) -> Option<String> {
+///
+/// Only a plain `cargo build` writes that file: a test build in a `target/`
+/// cloned from another checkout leaves the clone's, which names the other
+/// checkout, next to a fresh binary. So its inputs are looked up in `checkout`,
+/// whose files are newer than a binary that came with the clone (DEV-1582).
+pub fn stale_bin_reason(bin: &std::path::Path, checkout: &std::path::Path) -> Option<String> {
     let dep_info = fs::read_to_string(bin.with_extension("d")).ok()?;
     let built = fs::metadata(bin).and_then(|meta| meta.modified()).ok()?;
     // Paths in dep-info escape spaces as `\ `; split on the unescaped ones.
@@ -90,11 +96,17 @@ pub fn stale_bin_reason(bin: &std::path::Path) -> Option<String> {
     let (output, inputs) = escaped.split_once(": ")?;
     let path = |token: &str| PathBuf::from(token.replace('\u{0}', " "));
     let output = path(output);
+    let mut inputs: Vec<PathBuf> = inputs.split_whitespace().map(path).collect();
     if output.canonicalize().ok() != bin.canonicalize().ok() {
-        return Some(format!("built as {}, in another checkout", output.display()));
+        // The other checkout is the folder that holds the output and every input.
+        let other = output.ancestors().find(|dir| inputs.iter().all(|input| input.starts_with(dir)));
+        inputs = inputs.iter().filter_map(|input| Some(checkout.join(input.strip_prefix(other?).ok()?))).filter(|input| input.is_file()).collect();
+        if inputs.is_empty() {
+            return Some(format!("built as {}, in another checkout", output.display()));
+        }
     }
-    inputs.split_whitespace().map(path).find_map(|input| {
-        let changed = fs::metadata(&input).and_then(|meta| meta.modified()).ok()?;
+    inputs.iter().find_map(|input| {
+        let changed = fs::metadata(input).and_then(|meta| meta.modified()).ok()?;
         (changed > built).then(|| format!("{} changed after it was built", input.display()))
     })
 }

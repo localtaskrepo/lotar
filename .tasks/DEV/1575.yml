@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T20:39:43.652776+00:00
-modified: 2026-12-23T04:25:27.146026+00:00
+modified: 2026-12-23T04:40:33.161679+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -108,6 +108,33 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1575` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1575` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T04:40:20.810371+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed (`e5e6b3e94..4152d34e1`).
+
+    - **Conflict:** `crates/lotar-lib/tests/integration.rs`. Both sides only added a `mod` line (`dev1575_hub_records_test`, `dev1578_queue_limits_config_test`), so I kept both in order.
+    - **Install:** ran `worktree.ts create` after the rebase.
+    - **Checks:** the full CI ran on `dc428effa` (lint, Rust, UI unit, smoke, builds) and all passed: https://github.com/localtaskrepo/lotar/actions/runs/51246831478. Deleted the branch `merge/DEV-1575` afterwards.
+    - **Main checkout:** fast-forwarded; amended the pending `.tasks` ticket edits into the commit, which is now `4152d34e1`.
+    - **Trust:** not needed, because no rule or config files changed.
+    - **Follow-ups:** none. The fix and review comments leave no open work.
+  report:
+    commits:
+    - hash: 4152d34e1
+      what: DEV-1575 hub reads of releases, sprints and sync reports cover every served folder (rebased f160460ba)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51246831478 on dc428effa
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51246831478 on dc428effa
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51246831478 on dc428effa
+    next: 'none: delivery runs from repos.json'
+  job: job-20261223T024101.249Z-1035
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e4f23addec24a8449115e5772fd5f41e4245c1d6e2d4abb77b63175719faf75
 - attachment: calendar-after-dark-1440.5f395d4b90258993ca0f5ddaa8ba1f0b.png
@@ -223,6 +250,7 @@ description: |-
 tags:
 - web-ui
 - ui
+- live-pending
 history:
 - at: 2026-12-22T20:40:08.659047+00:00
   actor: claude
@@ -807,4 +835,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A54123cc059124d184617c228e6ad8d1acf98cff28969e4c68633ec519bf5112d
+- at: 2026-12-23T04:40:33.161679+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, live-pending
 fix_provider: claude

@@ -30,7 +30,7 @@ fn a_binary_built_after_its_sources_is_current() {
     let dir = tempfile::tempdir().unwrap();
     let now = SystemTime::now();
     let bin = fake_build(dir.path(), &dir.path().join("lotar"), now, now - Duration::from_secs(60));
-    assert_eq!(stale_bin_reason(&bin), None);
+    assert_eq!(stale_bin_reason(&bin, dir.path()), None);
 }
 
 #[test]
@@ -38,17 +38,44 @@ fn a_source_changed_after_the_build_makes_the_binary_stale() {
     let dir = tempfile::tempdir().unwrap();
     let now = SystemTime::now();
     let bin = fake_build(dir.path(), &dir.path().join("lotar"), now - Duration::from_secs(60), now);
-    let reason = stale_bin_reason(&bin).expect("stale");
+    let reason = stale_bin_reason(&bin, dir.path()).expect("stale");
     assert!(reason.contains("main.rs changed after it was built"), "{reason}");
 }
 
+/// A checkout whose `target/` was cloned from `main`: the dep-info next to its
+/// `lotar` still names `main`'s files, which a test build doesn't rewrite.
+fn cloned_target(dir: &Path, built: SystemTime, source_time: SystemTime) -> std::path::PathBuf {
+    let main = dir.join("main");
+    let job = dir.join("job");
+    let main_bin = fake_build(&main, &main.join("lotar"), built, built - Duration::from_secs(60));
+    let job_bin = fake_build(&job, &job.join("lotar"), built, source_time);
+    fs::copy(main_bin.with_extension("d"), job_bin.with_extension("d")).unwrap();
+    job_bin
+}
+
 #[test]
-fn a_binary_built_in_another_checkout_is_stale() {
+fn a_binary_built_here_next_to_cloned_dep_info_is_current() {
     let dir = tempfile::tempdir().unwrap();
     let now = SystemTime::now();
-    let elsewhere = dir.path().join("other").join("lotar");
-    let bin = fake_build(dir.path(), &elsewhere, now, now - Duration::from_secs(60));
-    let reason = stale_bin_reason(&bin).expect("stale");
+    let bin = cloned_target(dir.path(), now, now - Duration::from_secs(60));
+    assert_eq!(stale_bin_reason(&bin, &dir.path().join("job")), None);
+}
+
+#[test]
+fn a_cloned_binary_older_than_this_checkout_is_stale() {
+    let dir = tempfile::tempdir().unwrap();
+    let now = SystemTime::now();
+    let bin = cloned_target(dir.path(), now - Duration::from_secs(60), now);
+    let reason = stale_bin_reason(&bin, &dir.path().join("job")).expect("stale");
+    assert!(reason.contains("job/src dir/main.rs changed after it was built"), "{reason}");
+}
+
+#[test]
+fn a_binary_built_from_files_this_checkout_lacks_is_stale() {
+    let dir = tempfile::tempdir().unwrap();
+    let now = SystemTime::now();
+    let bin = cloned_target(dir.path(), now, now - Duration::from_secs(60));
+    let reason = stale_bin_reason(&bin, &dir.path().join("empty")).expect("stale");
     assert!(reason.contains("in another checkout"), "{reason}");
 }
 
@@ -57,5 +84,5 @@ fn a_binary_without_dep_info_is_not_judged() {
     let dir = tempfile::tempdir().unwrap();
     let bin = dir.path().join("lotar");
     fs::write(&bin, "binary").unwrap();
-    assert_eq!(stale_bin_reason(&bin), None);
+    assert_eq!(stale_bin_reason(&bin, dir.path()), None);
 }
