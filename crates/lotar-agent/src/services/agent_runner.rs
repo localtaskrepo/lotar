@@ -389,8 +389,17 @@ pub enum Open {
     Follow,
 }
 
-/// Opens a job's session under `name`, as `open` says. The agent's start ends as [`started`] says; `stop` says the job
-/// was cancelled.
+/// The job [`open_session`] opens a session for.
+#[derive(Clone, Copy)]
+pub struct Opener<'a> {
+    /// Says the job was cancelled.
+    pub stop: &'a dyn Fn() -> bool,
+    /// Writes a line to the job's log.
+    pub note: &'a dyn Fn(String),
+}
+
+/// Opens a job's session under `name`, as `open` says, once its last owner let go of it ([`wait_for_owner`]). The
+/// agent's start ends as [`started`] says.
 pub fn open_session(
     name: &str,
     agent: &str,
@@ -398,8 +407,9 @@ pub fn open_session(
     table: &harnessmux::AgentTable,
     profile: harnessmux::Profile,
     open: Open,
-    stop: &dyn Fn() -> bool,
+    opener: Opener<'_>,
 ) -> Result<harnessmux::Session, OpenSessionError> {
+    let Opener { stop, .. } = opener;
     let resume = open != Open::New;
     let registry = registry();
     let owned = OWNED.lock().ok().and_then(|owned| owned.get(name).cloned());
@@ -421,13 +431,8 @@ pub fn open_session(
                 registry.save(&record).map_err(|err| OpenSessionError::Local(err.to_string()))?;
             }
         }
+        wait_for_owner(&registry, name, open, opener).await?;
         if resume {
-            // The process of the session's last job (an `agent run` whose end rule started this job) owns it until it
-            // exits, at the latest until its idle TTL.
-            let until = tokio::time::Instant::now() + session_idle_ttl() + Duration::from_secs(5);
-            while harnessmux::ipc::owner_running(&registry, name).await && tokio::time::Instant::now() < until {
-                tokio::time::sleep(Duration::from_millis(200)).await;
-            }
             // Its agent runs with this job's environment (its profile's env and the ticket's LOTAR_ variables), not the
             // one of the job that started it: a merge that continues the review's session runs as the merge profile.
             let resume = |registry: harnessmux::Registry| {
@@ -490,11 +495,6 @@ pub fn open_session(
             }
             return resume(registry.clone()).await;
         }
-        if let Ok(existing) = registry.load(name)
-            && let Some(pid) = session_owner(&registry, &existing)
-        {
-            return Err(OpenSessionError::Local(format!("the session {name} is in use by process {pid}; close it with `harnessmux close {name}`")));
-        }
         registry.remove(name).map_err(|err| OpenSessionError::Local(err.to_string()))?;
         let options = harnessmux::StartOptions {
             name: Some(name.to_string()),
@@ -526,7 +526,43 @@ fn finished(session: &harnessmux::Session) -> bool {
     wait.as_mut().poll(&mut std::task::Context::from_waker(std::task::Waker::noop())).is_ready()
 }
 
-/// The other process that still owns the session, if one does. harnessmux saves the record when an owner claims it, so
+/// Waits until the process of the session's last job lets go of it: when that process exits, at the latest once the
+/// session has been idle for [`session_idle_ttl`] and its agent stopped. Fails when it is still owned after that, and
+/// for [`Open::New`] at once while a turn runs: a new session doesn't take the place of one at work. Reads the record
+/// only, as harnessmux counts the idle time anew after each request to the owner, also a status one: asking it kept the
+/// session owned until the wait gave up (DEV-1552).
+async fn wait_for_owner(registry: &harnessmux::Registry, name: &str, open: Open, opener: Opener<'_>) -> Result<(), OpenSessionError> {
+    use harnessmux::SessionState;
+    let limit = session_idle_ttl() + SESSION_END_LIMIT;
+    let until = tokio::time::Instant::now() + limit;
+    let mut waited = false;
+    while let Ok(record) = registry.load(name)
+        && let Some(pid) = session_owner(registry, &record)
+    {
+        let at_work = matches!(record.state, SessionState::Running | SessionState::Waiting);
+        if (open == Open::New && at_work) || tokio::time::Instant::now() >= until {
+            return Err(OpenSessionError::Local(format!("the session {name} is in use by process {pid}; close it with `harnessmux close {name}`")));
+        }
+        if (opener.stop)() {
+            return Err(OpenSessionError::Stopped);
+        }
+        if !waited {
+            waited = true;
+            (opener.note)(format!(
+                "The session {name} is still held by process {pid}, which ran its last job; this job starts once it lets go (waiting up to {}s).",
+                limit.as_secs()
+            ));
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    if waited {
+        // An owner clears its pid in the record just before it drops the session's lock.
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    Ok(())
+}
+
+/// The process that still owns the session, if one does. harnessmux saves the record when an owner claims it, so
 /// an owner pid whose process started after the record's last write was reused by another process (DEV-1230).
 fn session_owner(registry: &harnessmux::Registry, record: &harnessmux::SessionRecord) -> Option<u32> {
     if record.state == harnessmux::SessionState::Ended {
@@ -537,7 +573,7 @@ fn session_owner(registry: &harnessmux::Registry, record: &harnessmux::SessionRe
         .ok()
         .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|since| since.as_secs());
-    record.owner_pid.filter(|pid| *pid != std::process::id() && crate::services::agent_active_jobs::owner_alive_since(*pid, written))
+    record.owner_pid.filter(|pid| crate::services::agent_active_jobs::owner_alive_since(*pid, written))
 }
 
 /// How long ending a failed or stopped job's session may take ([`end_session`]). The ACP client gives its agent
@@ -883,7 +919,7 @@ mod tests {
         std::fs::write(&script, format!("#!/bin/sh\necho $$ > '{}'\nexec sleep 600\n", pid_file.display())).expect("script");
         let detail = AgentProfileDetail { command: Some("/bin/sh".to_string()), args: vec![script.display().to_string()], ..profile("gemini") };
         let table = with_profile_command(harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table"), "gemini", &detail).expect("table");
-        let hung = open_session("lotar-DEV-1176-fix", "gemini", dir.path(), &table, harnessmux::Profile::default(), Open::New, &|| false);
+        let hung = open_session("lotar-DEV-1176-fix", "gemini", dir.path(), &table, harnessmux::Profile::default(), Open::New, OPENER);
         assert!(matches!(&hung, Err(OpenSessionError::StartTimedOut(msg)) if msg.contains("did not start its session within 1s")), "{:?}", hung.err());
         let pid = std::fs::read_to_string(&pid_file).expect("the agent started").trim().to_string();
         let running = || std::process::Command::new("kill").args(["-0", &pid]).status().is_ok_and(|status| status.success());
@@ -894,20 +930,17 @@ mod tests {
         assert!(!running(), "the agent process {pid} still runs after its start timed out");
     }
 
-    /// DEV-1423: a session that ended without a job ending it (idle TTL, agent exit) leaves this process's own
-    /// sessions at the next start, with its event buffer, instead of staying for the life of the server.
-    #[test]
-    fn a_finished_session_leaves_the_owned_sessions() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        // SAFETY: nextest runs each test in its own process.
-        unsafe { std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux")) };
-        let script = dir.path().join("fake-acp.sh");
+    const OPENER: Opener<'static> = Opener { stop: &|| false, note: &|_| {} };
+
+    /// The agent table with `claude` run by a fake ACP agent, written to `dir`.
+    fn fake_claude(dir: &std::path::Path) -> harnessmux::AgentTable {
+        let script = dir.join("fake-acp.sh");
         std::fs::write(
             &script,
             r#"while IFS= read -r line; do
   id=$(printf '%s' "$line" | sed -nE 's/.*"id":("[^"]*"|[0-9]+).*/\1/p')
   case "$line" in
-    *'"initialize"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentCapabilities":{},"authMethods":[]}}\n' "$id" ;;
+    *'"initialize"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true},"authMethods":[]}}\n' "$id" ;;
     *'"session/new"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"sessionId":"fake-1"}}\n' "$id" ;;
     *) [ -n "$id" ] && printf '{"jsonrpc":"2.0","id":%s,"result":{}}\n' "$id" ;;
   esac
@@ -916,8 +949,18 @@ done
         )
         .expect("script");
         let detail = AgentProfileDetail { command: Some("/bin/sh".to_string()), args: vec![script.display().to_string()], ..profile("claude") };
-        let table = with_profile_command(harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table"), "claude", &detail).expect("table");
-        let open = |name: &str| open_session(name, "claude", dir.path(), &table, harnessmux::Profile::default(), Open::New, &|| false).expect("session");
+        with_profile_command(harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table"), "claude", &detail).expect("table")
+    }
+
+    /// DEV-1423: a session that ended without a job ending it (idle TTL, agent exit) leaves this process's own
+    /// sessions at the next start, with its event buffer, instead of staying for the life of the server.
+    #[test]
+    fn a_finished_session_leaves_the_owned_sessions() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux")) };
+        let table = fake_claude(dir.path());
+        let open = |name: &str| open_session(name, "claude", dir.path(), &table, harnessmux::Profile::default(), Open::New, OPENER).expect("session");
         let owned = || OWNED.lock().expect("owned").keys().cloned().collect::<std::collections::BTreeSet<_>>();
 
         let first = open("lotar-DEV-1423-first");
@@ -929,6 +972,55 @@ done
         assert!(!finished(&second));
         assert_eq!(owned(), ["lotar-DEV-1423-second".to_string()].into(), "the finished session left, the open one stays");
         block_on(second.close()).expect("close");
+    }
+
+    /// DEV-1552: a session whose last job ended a moment ago is still held by the process that ran it until it was idle
+    /// for its TTL. The next job, continuing it or starting anew under its name, waits for that and says so in its log.
+    #[test]
+    fn a_job_waits_until_the_sessions_last_owner_lets_go() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux"));
+            std::env::set_var(agent_env::TEST_SESSION_IDLE_TTL_MS, "1000");
+        }
+        let table = fake_claude(dir.path());
+        let name = "lotar-DEV-1552-fix";
+        let notes = Mutex::new(Vec::new());
+        let note = |line: String| notes.lock().expect("notes").push(line);
+        let open = |open: Open| {
+            open_session(name, "claude", dir.path(), &table, harnessmux::Profile::default(), open, Opener { stop: &|| false, note: &note })
+                .unwrap_or_else(|err| panic!("the session opens once its owner lets go: {err}"))
+        };
+        // Forgotten here, the session's owner task runs on as one in another process does.
+        let forget = || drop(OWNED.lock().expect("owned").remove(name));
+
+        open(Open::New);
+        assert!(notes.lock().expect("notes").is_empty(), "nobody held it");
+        forget();
+        open(Open::Resume);
+        assert_eq!(notes.lock().expect("notes").len(), 1);
+        forget();
+        let last = open(Open::New);
+        let notes = notes.lock().expect("notes");
+        assert_eq!(notes.len(), 2);
+        assert!(notes[0].contains(&format!("still held by process {}", std::process::id())), "{notes:?}");
+        block_on(last.close()).expect("close");
+    }
+
+    /// DEV-1552: a job cancelled while it waits for the session's owner stops.
+    #[test]
+    fn a_cancelled_job_stops_waiting_for_the_sessions_owner() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux")) };
+        let mut record = harnessmux::SessionRecord::new("lotar-DEV-1552-review", "claude", dir.path(), harnessmux::Profile::default()).expect("record");
+        record.owner_pid = Some(1);
+        registry().save(&record).expect("save");
+        let table = harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table");
+        let opener = Opener { stop: &|| true, ..OPENER };
+        let opened = open_session(&record.name, "claude", dir.path(), &table, harnessmux::Profile::default(), Open::Resume, opener);
+        assert!(matches!(opened, Err(OpenSessionError::Stopped)));
     }
 
     /// DEV-1230: an owner pid that now names a process started after the record's last write doesn't hold the session.
@@ -956,9 +1048,10 @@ done
         unsafe { std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux")) };
         let mut record = harnessmux::SessionRecord::new("lotar-DEV-1383-fix", "claude", dir.path(), harnessmux::Profile::default()).expect("record");
         record.owner_pid = Some(1);
+        record.state = harnessmux::SessionState::Running;
         registry().save(&record).expect("save");
         let table = harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table");
-        let Err(err) = open_session(&record.name, "claude", dir.path(), &table, harnessmux::Profile::default(), Open::New, &|| false) else {
+        let Err(err) = open_session(&record.name, "claude", dir.path(), &table, harnessmux::Profile::default(), Open::New, OPENER) else {
             panic!("the session is in use");
         };
         assert!(matches!(&err, OpenSessionError::Local(msg) if msg.contains("is in use by process 1")), "{err:?}");

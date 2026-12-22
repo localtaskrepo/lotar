@@ -141,8 +141,9 @@ pub(super) fn run_session(
         }
         should_stop_job(job_id)
     };
+    let opener = crate::services::agent_runner::Opener { stop: &stop, note: &|line| note(Some(line)) };
     let open = if launch.resume { Open::Resume } else { Open::New };
-    let opened = crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, session_profile, open, &stop);
+    let opened = crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, session_profile, open, opener);
     let session = match opened {
         Ok(session) => session,
         Err(crate::services::agent_runner::OpenSessionError::Stopped) => return RunEnd::Stopped,
@@ -162,7 +163,7 @@ pub(super) fn run_session(
             prompt.to_mut().append("Handoff", &handoff_text(tasks_dir, ticket_id, launch.ticket_ref, &record, &events, &why));
             resumed = false;
             let profile = fallback_profile.unwrap_or_default();
-            match crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, profile, Open::New, &stop) {
+            match crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, profile, Open::New, opener) {
                 Ok(session) => session,
                 Err(crate::services::agent_runner::OpenSessionError::Stopped) => return RunEnd::Stopped,
                 Err(err) => return start_failed(&err),

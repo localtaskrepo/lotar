@@ -1,11 +1,10 @@
 title: 'Refactor 15: one error type per layer, and typed REST error codes instead of message matching'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:27:20.835893+00:00
-modified: 2026-12-22T09:17:04.909740+00:00
+modified: 2026-12-22T16:30:26.304164+00:00
 relationships:
   depends_on:
   - DEV-1206
@@ -36,6 +35,8 @@ relationships:
   - DEV-1217
   - DEV-1489
   - DEV-1214
+  - DEV-1523
+  - DEV-1556
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:36.299893+00:00
@@ -226,6 +227,40 @@ comments:
     - Windows type-check with the fix agent's stand-in C compilers: `cargo check --workspace --all-targets --all-features --target x86_64-pc-windows-msvc` passed with 0 errors. That matches CI's `Compile-check all Windows targets`. The only remaining warnings are the older `lotar-core` ones plus a few unused imports in Windows test code; CI doesn't fail on warnings.
     - Not run: a real Windows build and the full suites and smoke tests. The merge runs them. Backend only, so no screenshots were needed. No tickets filed.
   job: job-20261222T091427.987Z-302
+- date: 2026-12-22T09:31:36.332894+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1218` is in `main`.
+
+    - Rebase onto `main` changed nothing (`0ef2f71b7450`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `0ef2f71b7450`: https://github.com/localtaskrepo/lotar/actions/runs/51020177082
+    - Fast-forwarded `main` to `0ef2f71b7450`
+    - Amended the pending `.tasks` changes into the merged commit: `7d2585f8eb38`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 7d2585f8e
+      what: 'DEV-1218 Refactor 15: one error type per layer, and typed REST error codes instead of message matching'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51020177082'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51020177082'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51020177082'
+- date: 2026-12-22T09:47:40.472822+00:00
+  author: automation
+  text: DEV-1218 is on main (`@localtaskrepo/lotar` at `7d2585f8e`, `step lotar` at `7d2585f8e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 7d2585f8eb38bcc29e05f2266786938fe17abec7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e2a733d49601d87b8090cba7acc684635c60c9cb9ae5475198375456afe08ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13e19c9976cd04efef5c1c9f474eed289a9c7eb3f0da8441d4fb7efa506a5fd2
@@ -234,6 +269,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f90daa167c58b7e94298966341c50630579c936dd4255bdd76da5828040cf2e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae1207481dede07ed5792199ef39c1a9a055d799197508364252f4d7852c4d08f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ffdaad138cb27ec5afa5313e4a6a3b4ee8a65a3bcac4db94d1fc81a464bb420
+releases:
+- 34
 description: |-
   Step 15 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 4 (DEV-1206), which touches the same CLI handlers. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -253,7 +290,6 @@ description: |-
 tags:
 - backend
 - spare
-- live-pending
 history:
 - at: 2026-12-08T16:29:36.727872+00:00
   actor: claude
@@ -535,4 +571,42 @@ history:
   - field: tags
     old: backend, spare, live-pending, review-passed
     new: backend, spare, live-pending
+- at: 2026-12-22T09:47:39.712820+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T09:47:41.301289+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T09:47:42.447310+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-22T09:47:44.302436+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T09:47:46.449135+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T09:47:46.841586+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
+    new: backend, spare
+- at: 2026-12-22T16:30:26.304164+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1556"]}'
 fix_provider: claude

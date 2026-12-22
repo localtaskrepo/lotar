@@ -942,7 +942,7 @@ done
 /// names the Mac worktree. Returns the tasks directory, the session's
 /// name and the job's profile; `ssh.log` starts empty.
 fn headless_job_to_take_over(fixture: &Fixture, job_id: &str, env: &[(&str, &str)]) -> (PathBuf, String, crate::config::types::AgentProfileDetail) {
-    use crate::services::agent_runner::{Open, block_on, open_session, registry, session_profile};
+    use crate::services::agent_runner::{Open, Opener, block_on, open_session, registry, session_profile};
     let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
     let agent = fixture.root.join("bin/fake-acp");
     script(&agent, FAKE_ACP_AGENT);
@@ -971,9 +971,16 @@ fn headless_job_to_take_over(fixture: &Fixture, job_id: &str, env: &[(&str, &str
     )
     .expect("host table");
     let name = format!("lotar-dev933-{job_id}");
-    let session =
-        open_session(&name, "claude", &worktree, &table, session_profile(&profile, std::collections::HashMap::new()).expect("profile"), Open::New, &|| false)
-            .expect("session");
+    let session = open_session(
+        &name,
+        "claude",
+        &worktree,
+        &table,
+        session_profile(&profile, std::collections::HashMap::new()).expect("profile"),
+        Open::New,
+        Opener { stop: &|| false, note: &|_| {} },
+    )
+    .expect("session");
     drop(session);
     // lotar exits: its session closes, the agent's work stays on dyson.
     block_on(harnessmux::client::request(&registry(), &name, &harnessmux::ipc::Request::Close)).expect("close");

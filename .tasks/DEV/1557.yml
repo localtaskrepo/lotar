@@ -1,0 +1,31 @@
+title: sprint normalize --write skips the sprints lock and can overwrite a change made at the same time
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-22T16:30:29.714920+00:00
+modified: 2026-12-22T16:30:40.772537+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1550
+description: |-
+  `lotar sprint normalize --write` reads each sprint file, rewrites it in canonical form and saves it with plain `fs::write` (`crates/lotar-lib/src/cli/handlers/sprint/operations/normalize.rs`, the `SprintNormalizeMode::Write` branch). The sprint writes in `crates/lotar-tasks/src/services/sprint_service.rs` hold the sprints lock (`with_storage_lock` with `sprint_lock_name()`) and save with `atomic_write_file`.
+
+  So a sprint change saved by the server or another command between the read and the write is lost, and a crash during the write can leave a cut-off file. Found by reading the code, not seen in use.
+
+  The command's branches are also thinly tested: 45% of the file's lines are covered (CI coverage run 51023005162), with no unit or integration coverage of the no-sprints and missing-file paths and most of the JSON output.
+
+  ## Done when
+
+  - [ ] `--write` reads, normalizes and saves each sprint under the sprints lock, with an atomic write, through `SprintService` rather than in the CLI handler.
+  - [ ] `--check` still writes nothing.
+  - [ ] A test that fails without the fix shows `--write` waits for the sprints lock and keeps a change saved while it waited.
+  - [ ] Tests cover `--write` and `--check` with `--format json`, an unknown sprint ID and a folder without sprints.
+  - [ ] Output and exit codes stay as `docs/help/sprints.md` describes.
+history:
+- at: 2026-12-22T16:30:40.772537+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt

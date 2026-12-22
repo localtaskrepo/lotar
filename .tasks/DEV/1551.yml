@@ -1,0 +1,100 @@
+title: 'Spare pass (2026-12-22): lotar improvements from agent friction'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-22T16:12:46.918856+00:00
+modified: 2026-12-22T16:30:29.749578+00:00
+effort: 1.69pt
+relationships:
+  related:
+  - DEV-1553
+  - DEV-1554
+  - DEV-1441
+  - DEV-1542
+  - DEV-1544
+  - DEV-1552
+comments:
+- date: 2026-12-22T16:30:03.258995+00:00
+  author: claude
+  text: |-
+    Two lotar tickets filed for work agents do by script because the CLI lacks it. No code changed, nothing to commit.
+
+    - Read `session-corrections.md`, `communication.md` and `scorecard.ts`, then searched this Mac's Claude sessions of the last 7 days (2,059 used lotar). The counts come from command patterns, so they are approximate.
+    - [DEV-1553](https://lotar.pyxzl.net/task/DEV-1553): adding a `## Done when` or ticking a box means rewriting the whole description (about 120 sessions). An edit made in between is lost.
+    - [DEV-1554](https://lotar.pyxzl.net/task/DEV-1554): `lotar show` takes one ticket and one comment, so agents loop over it (about 660 sessions for tickets, 260 for comments).
+    - Already fixed or filed: the most frequent failed calls (`list --search`, another repo's ticket, `assignee ""`) are done in DEV-1441 and DEV-1542 to DEV-1544; jobs failing on a session still in use are DEV-1552.
+    - Not filed: the scorecard shows no tokens for fix jobs. STD-1098 records your "Don't file" on that. Nine sessions gave `--next` twice in a comment, too few for a ticket.
+    - Not covered: Codex and Antigravity sessions, and outside sources.
+
+    Checks not run: no code changed.
+
+    Filed: DEV-1553, DEV-1554
+  job: job-20261222T161249.247Z-384
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad55be8a09735d82c8b02a368e9ddc640010febf3b6bbc84eda54f101728590e2
+description: |-
+  Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Read `~/Development/standards/docs/evidence/session-corrections.md`, `~/Development/standards/docs/evidence/communication.md` and `node ~/Development/standards/scripts/scorecard.ts`.
+  - Find recurring agent friction that lotar can fix at the source and file up to 3 normal DEV tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-22:lotar-friction:@localtaskrepo_lotar
+history:
+- at: 2026-12-22T16:12:48.671579+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.69pt
+- at: 2026-12-22T16:12:48.807429+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-22T16:12:49.009647+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T16:26:48.895280+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T16:26:51.140674+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad55be8a09735d82c8b02a368e9ddc640010febf3b6bbc84eda54f101728590e2
+- at: 2026-12-22T16:29:23.108303+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1553"]}'
+- at: 2026-12-22T16:29:33.140139+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1554"]}'
+- at: 2026-12-22T16:30:05.919497+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1441","DEV-1542","DEV-1544","DEV-1552"]}'
+- at: 2026-12-22T16:30:29.749578+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

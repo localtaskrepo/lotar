@@ -1,0 +1,34 @@
+title: 'lotar edit: add to a description and tick its checkboxes without rewriting it'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-22T16:29:18.046901+00:00
+modified: 2026-12-22T16:29:33.377438+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1551
+description: |-
+  Agents add a `## Done when` or tick finished points by reading the whole description, changing it in a script and writing it back with `-D`. That costs a script each time, and a write in between by the owner or another agent is lost without a word.
+
+  Evidence (spare pass DEV-1551, Claude transcripts on this Mac, 2026-12-15 to 12-22, counted by command pattern, so approximate): about 120 of 2,059 sessions that used lotar did this. About 97 took the description from JSON or the ticket's YAML file and wrote it back; about 64 ticked `[ ]` to `[x]` by script (some did both). `lotar edit` only has `-D`, which replaces everything.
+
+  Where: `TaskEditArgs` in `crates/lotar-lib/src/cli/args/task.rs` and the shared task update service. The option names below are a suggestion.
+
+  ## Done when
+
+  - [ ] `lotar edit <ID> --append <TEXT>` adds the text to the end of the description after one blank line and leaves the rest byte for byte; an empty description becomes the text. `--append -` reads stdin, as `-D -` does. Blank text is an error and changes nothing.
+  - [ ] `lotar edit <ID> --check <TEXT|N>` ticks one checkbox of the description, and `--uncheck` clears it; both are repeatable. N is the box's position, counted from 1; any other value matches part of the item's text. Checkboxes inside code blocks don't count.
+  - [ ] No match, or text that matches more than one box, is an error that lists the boxes with their numbers and changes nothing, also when other `--check` values in the call match. A box already in that state is not an error.
+  - [ ] `-D` together with `--append`, `--check` or `--uncheck` is refused. `--append` with `--check` works: the boxes are matched in the old description, then the text is added.
+  - [ ] The change is made on the description as stored when the write happens (under the task's lock), so two appends at the same time both stay. A test proves it.
+  - [ ] `lotar task edit` and `lotar update` take the same options. `--dry-run` shows the result without saving. With `--select`, `--append` applies to every match, and a ticket where `--check` finds no single box is reported as failed while the others are updated, as `--select` does today.
+  - [ ] The MCP task update tool offers the same three operations, with the same errors. REST stays as it is.
+  - [ ] Tests cover each case; `docs/help/task.md` and the MCP help describe it.
+history:
+- at: 2026-12-22T16:29:33.377438+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt

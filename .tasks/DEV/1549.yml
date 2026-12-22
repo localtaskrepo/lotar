@@ -1,0 +1,108 @@
+title: 'Spare pass (2026-12-22): proposals for @localtaskrepo/lotar'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-22T16:08:30.911276+00:00
+modified: 2026-12-22T16:10:38.065003+00:00
+effort: 1.72pt
+relationships:
+  related:
+  - DEV-1529
+  - DEV-1536
+  - DEV-1335
+  - DEV-1423
+  - DEV-1489
+comments:
+- date: 2026-12-22T16:10:23.734807+00:00
+  author: claude
+  text: |-
+    No proposals this time: I found nothing new that needs a decision from you. No code changed, no commit.
+
+    - **Previous pass:** DEV-1536 looked for the same things about 13 hours earlier and also filed none. I read its result and looked for what changed since.
+    - **Refactor epic DEV-1489:** 28 of 29 steps are Done. The last one, DEV-1529, is held only by its due date, 2027-02-15. You already approved this work, so I left a note there instead of a question.
+    - **Performance epic DEV-1335:** it waits on the memory tickets. The next check of the standards server is due 2026-12-23 (DEV-1423).
+    - **Health findings:** the 5 open ones wait on a release, a date or another ticket, none on you. No ticket in this project is HelpNeeded.
+    - **"Later" ideas:** the only ones I found for lotar are those DEV-1536 weighed: sprint capacity from cost estimates, and bundling the process-wide state. Its reasons still hold.
+    - **GitHub:** no open issues or pull requests.
+    - **Seen, not filed:** `repos.ts` reports one leftover local branch, `agent/DEV-1423`, merged and safe to delete.
+
+    Sources: our tickets, docs, decision records and GitHub. No web research.
+
+    Filed: none
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed
+  job: job-20261222T160832.553Z-367
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8241e7b5c4f8891e1d817a04d38a0dfb46f1654141408312fca4513270a53477
+description: |-
+  Spare-work pass (proposals) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Look for open questions in epics and goals (`lotar list type:Epic -status:Done,WontDo`), ideas in `docs/decisions` "Later" lists, and open repo-health findings that need the owner's decision.
+  - File up to 3 Research or proposal tickets with `--tag proposal` and a picker-ready question (`lotar comment <ID> --question "..." --option "a: ..." --option "b: ..." --recommend a`).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-22:proposals:@localtaskrepo_lotar
+history:
+- at: 2026-12-22T16:08:32.206279+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-22T16:08:32.286219+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.72pt
+- at: 2026-12-22T16:08:32.345100+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T16:08:40.937323+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T16:08:44.356020+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8241e7b5c4f8891e1d817a04d38a0dfb46f1654141408312fca4513270a53477
+- at: 2026-12-22T16:10:21.967271+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1529"]}'
+- at: 2026-12-22T16:10:22.895704+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1536"]}'
+- at: 2026-12-22T16:10:24.302094+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1335","DEV-1423","DEV-1489"]}'
+- at: 2026-12-22T16:10:38.065003+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

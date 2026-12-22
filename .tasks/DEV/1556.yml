@@ -1,0 +1,35 @@
+title: Queue worker and T3 host probe decide by error text instead of typed errors
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-22T16:30:24.117583+00:00
+modified: 2026-12-22T16:30:38.743852+00:00
+effort: 1.69pt
+relationships:
+  related:
+  - DEV-1550
+  - DEV-1218
+description: |-
+  DEV-1218 added typed errors, but three decisions in the agent crates still search the message. They work today; rewording a message would change behaviour without a compile error.
+
+  | Where | Matches | Decides |
+  | --- | --- | --- |
+  | `crates/lotar-agent/src/services/agent_queue_service.rs:1691` | `the T3 Code thread` | how a failed start is handled |
+  | `crates/lotar-agent/src/services/agent_queue_service.rs:2262` (`is_ticket_busy`) | `already has an active job` | whether the ticket counts as busy or as a failed start |
+  | `crates/lotar-agent-t3/src/host.rs:49` | `doesn't answer` | `Probe::Down` or `Probe::Refused` |
+
+  The busy message comes from `crates/lotar-agent/src/services/agent_job_service/api.rs:313` and `:320` as a `LoTaRError::ValidationError`. DEV-1218's closing comment lists the text matches it kept on purpose; these three are not in it.
+
+  ## Done when
+
+  - [ ] The three places match an error variant (or a code on it), not message text.
+  - [ ] The messages users see, and the REST status codes and error codes, stay the same.
+  - [ ] A test per place shows the decision follows the variant.
+  - [ ] A search for `to_string().contains(` in non-test code of `lotar-agent` and `lotar-agent-t3` finds no further decision about lotar's own errors, or each one left is named here with the reason.
+history:
+- at: 2026-12-22T16:30:38.743852+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.69pt

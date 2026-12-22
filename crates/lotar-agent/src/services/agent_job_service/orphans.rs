@@ -661,7 +661,15 @@ pub fn resume_session_to_end(
         let env = crate::services::agent_runner::registry().load(name).map(|record| record.profile.env.into_iter().collect()).unwrap_or_default();
         let profile = crate::services::agent_runner::session_profile(profile, env)?;
         let cwd = resolve_repo_root(tasks_dir).unwrap_or_else(|| tasks_dir.to_path_buf());
-        crate::services::agent_runner::open_session(name, agent, &cwd, &table, profile, Open::Follow, &|| should_stop_job(job_id))
+        let opener = crate::services::agent_runner::Opener {
+            stop: &|| should_stop_job(job_id),
+            note: &|line| {
+                update_job(job_id, |state| {
+                    record_and_emit(state, "agent_job_progress", Some(line.clone()));
+                });
+            },
+        };
+        crate::services::agent_runner::open_session(name, agent, &cwd, &table, profile, Open::Follow, opener)
             .map_err(|err| LoTaRError::ValidationError(err.to_string()))
     })();
     let session = match session {

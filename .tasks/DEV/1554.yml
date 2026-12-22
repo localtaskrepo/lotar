@@ -1,0 +1,44 @@
+title: lotar show takes several tickets and several comments in one call
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-22T16:29:29.372901+00:00
+modified: 2026-12-22T16:30:03.139795+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1551
+  - DEV-1542
+description: |-
+  Agents read several tickets, or several comments of one ticket, by calling `lotar show` in a shell loop with their own separators, because it takes one ID and one comment number.
+
+  Evidence (spare pass DEV-1551, Claude transcripts on this Mac, 2026-12-15 to 12-22, counted by command pattern, so approximate):
+
+  - About 660 of 2,059 sessions that used lotar showed two or more tickets in one shell command, by name or in a loop.
+  - About 260 sessions read several comments of a ticket with repeated `--comment <N>` calls. Some guessed the numbers and ran past the last one (`STD-1001 has no comment #5: comments are #1 to #2`).
+  - Today `lotar show DEV-1544 DEV-1542` fails with `unexpected argument`, and `--comment 1,2` with `invalid digit found in string`.
+
+  Where: `TaskShowArgs` in `crates/lotar-lib/src/cli/args/task.rs`. The option names below are a suggestion.
+
+  ## Done when
+
+  - [ ] `lotar show <ID> <ID>...` prints each ticket in the order given, separated by a blank line, each starting with its ID and title as today; `--brief` applies to all. An ID given twice is printed once.
+  - [ ] Each ID is found as a single one is today, also in another registered repo (DEV-1542).
+  - [ ] An ID that isn't found gives its usual error on stderr, the other tickets are still printed, and the exit code is 1.
+  - [ ] `--comment` takes a list and ranges (`--comment 3,5-7`) and prints those comments in full, in number order, each once. `--last <N>` prints the newest N comments in full; more than there are prints all, 0 is an error.
+  - [ ] A listed number that doesn't exist or is deleted gives today's error for that number, the others are still printed, and the exit code is 1.
+  - [ ] `--comment` or `--last` with more than one ticket is refused, and so is any two of `--brief`, `--comment` and `--last` together.
+  - [ ] `--format json` with one ID, or one `--comment` number, keeps today's shape. Several give one valid JSON document, described in the help, that also names the IDs or numbers not found.
+  - [ ] `lotar view` and `lotar task show` do the same. Tests cover each case, and `docs/help/task.md` describes it.
+history:
+- at: 2026-12-22T16:29:40.469801+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1542"]}'
+- at: 2026-12-22T16:30:03.139795+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt

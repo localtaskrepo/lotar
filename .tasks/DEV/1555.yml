@@ -1,0 +1,41 @@
+title: 'Next prerelease: a Release run that failed is never rerun, so an empty prerelease stays public'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-22T16:30:18.968256+00:00
+modified: 2026-12-22T16:30:30.013064+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1550
+  - DEV-1412
+  - DEV-1414
+description: |-
+  Two of the three `v0.18.0-next` releases have no files. GitHub gave their macOS jobs no runner ("The job was not acquired by Runner of type hosted even after multiple attempts"), and nothing ran those jobs again.
+
+  | Tag | Release run | Result (2026-12-22) |
+  | --- | --- | --- |
+  | `v0.18.0-next.1` | 50879017949 | failed at macOS x64 signing, 0 files |
+  | `v0.18.0-next.2` | 50946828128 | ok, 52 files, npm `next` |
+  | `v0.18.0-next.3` | 51019698465 | failed at both macOS builds, 0 files |
+
+  Both failed releases are public prereleases, not drafts.
+
+  Cause: `planNext` in `.github/scripts/next-prerelease.mjs` retries the newest tag only when it has no Release run at all. `releaseShas` comes from `gh run list --workflow release.yml --json headSha` and never looks at the conclusion. `docs/release-guide.md` (lines 67-86) describes this: a newer tag whose run failed holds nothing back.
+
+  Proposal: when the newest next tag's Release run failed, the hourly `next.yml` run reruns its failed jobs (`gh run rerun <id> --failed`; the workflow already has `actions: write`), at most twice, counted by the run's `attempt`. Older failed tags are left alone.
+
+  ## Done when
+
+  - [ ] The newest next tag's failed Release run gets its failed jobs rerun, up to the limit; a running, successful or older run does not.
+  - [ ] After the limit, the next green commit still gets a new tag as today.
+  - [ ] A run that failed after some publish steps had finished can be rerun safely: checked in `release.yml` and noted here.
+  - [ ] `scripts/tests/next-prerelease.test.mjs` covers failed, failed at the limit, running and successful; the failed case fails without the fix.
+  - [ ] `docs/release-guide.md` describes the new behaviour, and what happens to a release that stays empty.
+history:
+- at: 2026-12-22T16:30:30.013064+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt

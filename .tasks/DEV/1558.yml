@@ -1,0 +1,40 @@
+title: Test serve_streams_the_count_of_tickets_waiting_for_you hangs at random and leaves its lotar serve running
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-22T17:03:52.279238+00:00
+modified: 2026-12-22T17:03:54.079519+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1480
+description: |-
+  Found in the fresh-credits checks (STD-404) on 2026-12-22, main at 7d2585f8e (GitHub CI green on it).
+
+  - `lotar-lib::integration cli_serve_features_test::serve_streams_the_count_of_tickets_waiting_for_you` (DEV-1480) timed out at 360 s in the full `node scripts/rust-test-runner.mjs --agent --no-fail-fast` run (3575 passed, 1 failed, 1 timed out).
+  - Alone it hung 3 of 9 runs, also at load 13 to 21; the passing runs took 0.7 to 4.6 s.
+  - Each hang left a `target/debug/lotar serve --port 0` child running in the test's temp dir.
+  - Likely cause: the step where another process writes `.tasks/OTHER/1.yml` (about line 1697 of `crates/lotar-lib/tests/cli_serve_features_test.rs`) waits on a file-watcher event; when the event is lost, the 15 s heartbeats keep the stream alive, so the read timeout never fires. fseventsd on this Mac loses events now (STD-1270), which makes it more frequent, but the test should not wait forever.
+  - The smoke spec `tests/ui.waiting-for-you.smoke.spec.ts` (same feature) failed once in the full smoke run under load (count 2, expected 1 after another process answered); it passed alone.
+
+  ## Done when
+
+  - [ ] The test fails within a bounded time (well under the 360 s slow timeout) with a message naming the step, instead of hanging, when the change event never comes.
+  - [ ] A test that ends or fails stops its `lotar serve` child.
+  - [ ] 20 runs alone pass, or the wait no longer depends on one file-watcher event.
+tags:
+- health
+custom_fields:
+  finding: fresh-credits:waiting-count-test-hang
+history:
+- at: 2026-12-22T17:03:53.370086+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-22T17:03:54.079519+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt

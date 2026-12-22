@@ -1,0 +1,161 @@
+title: 'A job that reuses a ticket''s session seconds after the last job there ended fails: the session still has an owner'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-22T16:18:35.836754+00:00
+modified: 2026-12-22T16:57:51.085523+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1230
+  - DEV-1350
+  - DEV-1551
+comments:
+- date: 2026-12-22T16:43:54.734709+00:00
+  author: claude
+  text: |-
+    Fixed: a job now waits up to 75 s for the last job's process to let go of the session, then starts.
+
+    Two causes:
+
+    - **Continued session (FND-151, OPGA-10):** the wait kept the session held. lotar asked the owner for its status every 200 ms, and each question restarted harnessmux's 60 s idle time, so the wait always gave up after 65 s. In OPGA-10's log the session stopped exactly 60 s after the polling ended. lotar now only reads the session's record.
+    - **New session under the same name (GLIT-255, fallback after a pause):** lotar failed at once, without waiting. It now waits the same way.
+
+    What to know:
+
+    - The job log says `The session … is still held by process …`; cancelling the job ends the wait.
+    - **Session at work:** a new session still fails at once while a turn runs in the held one; a continued one still waits, then fails.
+    - A session still held after the wait no longer counts as a failure of the AI provider.
+    - **Tests:** `a_job_waits_until_the_sessions_last_owner_lets_go` covers both causes and fails with either one put back. It holds the session inside one process, not two. It is in the serial `wall-clock` group.
+    - No overlap with main. Help text updated in `docs/help/agent.md`.
+    - Filed HARN-120 for the idle time restarting on status requests in harnessmux.
+  report:
+    commits:
+    - hash: 4163b2e6b
+      what: wait for the session's last owner without polling it, also for a new session
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest -p lotar-agent (779)
+      result: passed
+    - command: npm run test:changed (76 smoke)
+      result: passed
+    - command: npm run test:rust, dev584/dev626/dev503/session tests (214)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T162006.187Z-397
+- date: 2026-12-22T16:57:34.738149+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The fix does what "Done when" asks. I found no blocking or minor issues.
+
+    - **Reviewed:** commit `4163b2e6b`, its diff against `main` (6 files), harnessmux 0.6.3 (`session.rs`, `ipc.rs`), and the newest `main` commits to `agent_runner.rs` and `session.rs`. Nothing on `main` conflicts with the change.
+    - **Done when 1:** the new `wait_for_owner` (`agent_runner.rs:535`) waits for the last owner when continuing a session and when starting a new one under the same name. It only reads the session's record, so it no longer resets harnessmux's 60 s idle timer. It gives up after 75 s, writes the wait to the job log through `Opener.note`, and stops when the job is cancelled.
+    - **Done when 2:** I set the wait limit to zero in `agent_runner.rs`, and `a_job_waits_until_the_sessions_last_owner_lets_go` failed on its `Open::Resume` step. Then I restored the file.
+    - **Done when 3:** a new session still fails at once while a turn runs in the held one (`Running`/`Waiting`). A continued session still waits as before.
+    - **Removed `pid != own pid` check in `session_owner`:** this is safe. harnessmux's `Session::close` waits until the owner has stopped, and the owner clears `owner_pid` before it stops. So this process's own closed sessions don't hold up the wait.
+    - **Checks rerun:** `cargo nextest run -p lotar-agent -E 'test(agent_runner::) | test(hosted::tests) | test(orphans)'` passed (65 tests). `cargo clippy -p lotar-agent --all-targets --all-features -D warnings` passed, and so did `rustfmt --check` on the changed files. I did not rerun `npm run lint` in full or the smoke suites; the merge runs them.
+    - **Setup:** `worktree.ts create` ran without errors.
+    - **Docs:** `docs/help/agent.md` matches the new behaviour. No UI changes, so no screenshots were needed.
+    - **Tickets filed:** none.
+  job: job-20261222T164418.235Z-442
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60163dc74a7d1de08f4acecf1ddcc92a9ab808e3412e093af66c2fdc21f4543d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcf2e0fc8c115a2d6790d2ca294c88984131eebd6a595bfdb88715e8ad86389a
+description: |-
+  Found in the fresh-credits session (STD-404) on 2026-12-22. Three of about 950 jobs since 2026-12-21 failed to start because the previous job of the same session had not let it go yet:
+
+  - GLIT-255 fix: the antigravity job paused at 03:48:15 (usage limit); its Claude fallback at 03:48:42 failed: "the session app-3a622b-GLIT-255-fix is in use by process 90527".
+  - FND-151 review: completed 05:07:59; the next review at 05:08:16 failed: "session foundera-2d0fb4-FND-151-review already has an owner". A triage job and a new fix and review round followed; the ticket moved on at 05:46.
+  - OPGA-10 triage: completed 20:17:42; the next triage at 20:20:26 failed the same way.
+
+  The docs (lotar agent run, session: continue) say a session another lotar process still owns is resumed once that process lets it go. Here the job failed instead. DEV-1230, DEV-1350 and HARN-71 fixed other owner bugs (reused pid, zombie, two owners).
+
+  ## Done when
+
+  - [ ] A job whose session is still owned by a job that has ended or paused waits for the owner to let go (bounded, logged) and then starts; it does not fail or need triage.
+  - [ ] A test starts a second job on the same session while the first one's owner is still releasing it, and fails before the fix.
+  - [ ] A session held by a job that is still running still fails or waits as today.
+tags:
+- health
+- spare
+custom_fields:
+  finding: fresh-credits:session-owner-race
+history:
+- at: 2026-12-22T16:18:37.871778+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1230","DEV-1350"]}'
+- at: 2026-12-22T16:18:41.167724+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T16:20:05.271519+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-22T16:20:05.448665+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T16:30:05.919644+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1551"]}'
+- at: 2026-12-22T16:33:32.105643+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T16:33:48.299408+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60163dc74a7d1de08f4acecf1ddcc92a9ab808e3412e093af66c2fdc21f4543d
+- at: 2026-12-22T16:44:16.351047+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-22T16:55:34.741211+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcf2e0fc8c115a2d6790d2ca294c88984131eebd6a595bfdb88715e8ad86389a
+- at: 2026-12-22T16:57:35.648736+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-22T16:57:51.085523+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

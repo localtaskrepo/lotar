@@ -4,6 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-21T19:07:08.262078+00:00
+modified: 2026-12-22T16:10:21.966865+00:00
 due_date: 2027-02-15
 relationships:
   depends_on:
@@ -11,7 +12,18 @@ relationships:
   related:
   - DEV-1214
   - DEV-1173
+  - DEV-1549
   parent: DEV-1489
+comments:
+- date: 2026-12-22T16:10:21.172057+00:00
+  author: claude
+  text: |-
+    Only the due date still holds this ticket: every other step of the refactor epic DEV-1489 is Done.
+
+    - DEV-1214, which it depends on, is on main as `8f938db7b`.
+    - The rule "Prerequisites done: continue the waiting ticket" skips a ticket whose due date is still ahead, so this one, and the epic with it, waits until 2027-02-15.
+    - To start it earlier, clear the due date and set the ticket to `Todo`. The approval for step 11 was "start by 2027-02-15 after the earlier steps", so an earlier start fits it. I changed nothing here.
+    - Found in the proposals pass DEV-1549.
 description: |-
   Split from Refactor 11 (DEV-1214) on 2026-12-21. DEV-1214 moves the serve start-up into `lotar_agent::supervisor`, the status feed and job messaging into lotar-agent, and adds `GET /api/capabilities`; it leaves the cargo feature `agents` its Fix names to this ticket.
 
@@ -33,3 +45,9 @@ tags:
 - agent
 - spare
 - waits
+history:
+- at: 2026-12-22T16:10:21.966865+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1549"]}'

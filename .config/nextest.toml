@@ -108,6 +108,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=tests::a_hung_t3_thread_show_ends_at_its_limit)
 + test(=host::tests::hung_ssh_and_t3_calls_end_at_their_limit)
 + test(=services::agent_hosts::tests::a_hung_probe_expires)
++ test(=services::agent_runner::tests::a_job_waits_until_the_sessions_last_owner_lets_go)
 + test(=services::agent_job_service::check_lock::tests::a_busy_check_runs_to_its_end)
 + test(=services::agent_job_service::check_lock::tests::the_holder_answers_within_a_few_milliseconds)
 + test(=services::agent_job_service::tests::terminate_child_kills_a_runner_that_ignores_sigterm_with_its_children)

@@ -1,0 +1,29 @@
+title: Test hub_drops_buffered_events_when_a_collision_appears fails under load, and test:agent runs it without its retries
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-22T17:03:53.833386+00:00
+modified: 2026-12-22T17:03:54.864777+00:00
+effort: 2.19pt
+description: |-
+  Found in the fresh-credits checks (STD-404) on 2026-12-22, main at 7d2585f8e.
+
+  - `cli_serve_features_test::hub_drops_buffered_events_when_a_collision_appears` failed in `npm run test:agent` at crates/lotar-lib/tests/cli_serve_features_test.rs:1384: "the collision arrived after the flush; the test proves nothing". In a second full run (load 36 to 54) it failed with "the collision never reached the hub" after 15.4 s.
+  - Alone at load about 57: 3 runs passed, 2 of them only on a retry.
+  - It is in nextest's wall-clock group with `retries = 2`, but test:agent passes `--retries 0`, so one slow file event fails the merge's checks. fseventsd losing events (STD-1270) adds to it.
+
+  ## Done when
+
+  - [ ] The test either no longer depends on the timing of one file event, or test:agent keeps the wall-clock group's retries.
+  - [ ] 10 runs at load above 40 pass.
+tags:
+- health
+custom_fields:
+  finding: fresh-credits:hub-collision-test-load
+history:
+- at: 2026-12-22T17:03:54.864777+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
