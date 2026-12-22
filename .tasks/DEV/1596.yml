@@ -1,11 +1,11 @@
 title: 'lotar status: set or clear the assignee in the same command'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T22:34:54.959258+00:00
-modified: 2026-12-23T05:32:38.322752+00:00
+modified: 2026-12-23T06:16:36.421585+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -54,8 +54,28 @@ comments:
 - date: 2026-12-23T02:57:48.634532+00:00
   author: claude
   text: 'Stalled since 2026-12-23T02:25Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T06:11:23.361259+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `8f010642c` in full (35 files), the ticket's Done when, the fix comment, DEV-1544/1562/1617.
+    - Every Done when item holds: one write, one history entry (checked by hand in a scratch folder); `--assignee ""` clears; named assignee beats auto-assign and rule `set.assignee` (`without_set_fields` in `automation_service.rs`); job outcome carries `keep_assignee`; refusals leave both fields; `edit --status` hint; docs and job prompt updated; REST `keep_assignee` agrees in `api_types`, `types.ts`, `agentTypes.ts`, `openapi.json`.
+    - By hand: invalid status exits 1 and writes nothing; `task status AB-1 --assignee bob` names `lotar assignee`; `--dry-run --format json` shows `old_assignee`/`new_assignee`.
+    - Reran: `npm run lint` passed; nextest `dev1596|dev320|dev1030|dev528|status` 117 passed, `preprocess` 21 passed, `lotar-agent` + `lotar-tasks` 975 passed; `npm run test:changed` 89 passed. Tree left clean.
+    - Note for the merge: main moved 10 commits; rebase conflicts only in `crates/lotar-lib/tests/integration.rs` (module list, keep both lines).
+    - Fix comment has the Predicts / Must not change / Check on lines. No minor findings filed.
+  job: job-20261223T060540.414Z-319
+- date: 2026-12-23T06:16:28.565179+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1596` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1596` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A63f754a794b19b1a03a597046e90383d6d88ac2752b49f860a114064cb2b34d7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac708b44b91e54f473b742943671e5319ab0e05208b0eb6ff659333a645b9c7bc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd91876da7e5966d7cf16a45751ee989e2aa39471a42e8b5e18bcec5ff24a546
 description: |-
   Closing or handing over a ticket takes two commands today: `lotar status <ID> Done`, then `lotar assignee <ID> --clear`. If the second is forgotten or fails, the ticket is left half changed, for example HelpNeeded with nobody asked.
 
@@ -195,4 +215,32 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1611"]}'
+- at: 2026-12-23T06:06:09.333779+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac708b44b91e54f473b742943671e5319ab0e05208b0eb6ff659333a645b9c7bc
+- at: 2026-12-23T06:11:39.646722+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T06:11:45.497069+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-23T06:16:36.421585+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd91876da7e5966d7cf16a45751ee989e2aa39471a42e8b5e18bcec5ff24a546
 fix_provider: claude

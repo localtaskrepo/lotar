@@ -1,16 +1,16 @@
 title: T3 Code and Amp jobs pass bans harnessmux can't enforce; the next harnessmux refuses to start them
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T22:13:41.092646+00:00
-modified: 2026-12-23T06:04:43.906315+00:00
+modified: 2026-12-23T06:06:27.564874+00:00
 effort: 1.28pt
 relationships:
   related:
   - harnessmux:HARN-124
   - DEV-618
+  - DEV-1523
 comments:
 - date: 2026-12-23T00:32:27.407720+00:00
   author: claude
@@ -136,10 +136,48 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51244815964, on `742b2ffeaf96` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T06:05:22.637077+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `784756a29`.
+
+    - LoTaR had fast-forwarded `main`; it stopped only because `.tasks/DEV/1606.yml` (and now `1593.yml`) were uncommitted. Those are lotar files: amended into the merged commit, `e182c186e` → `784756a29`.
+    - Pushed `363081c37..784756a29` to `origin/main`; the main checkout is clean.
+    - Checks: not rerun, LoTaR's CI run passed and the rebase was clean.
+    - No rules or agent profiles changed: no `lotar trust` needed.
+    - Follow-up: HARN-124 (harnessmux), already tracked; no new ticket.
+  report:
+    commits:
+    - hash: 784756a29
+      what: DEV-1593 T3 Code and Amp jobs drop bans harnessmux can't enforce (with pending .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on 742b2ffeaf96, clean rebase to e2fa80fdd, https://github.com/localtaskrepo/lotar/actions/runs/51244815964
+    - command: npm run -s test:agent
+      result: passed
+      reason: same run, https://github.com/localtaskrepo/lotar/actions/runs/51244815964
+    - command: npm run -s smoke
+      result: passed
+      reason: same run, https://github.com/localtaskrepo/lotar/actions/runs/51244815964
+    next: HARN-124 in harnessmux can now ship the refusal
+  job: job-20261223T041226.923Z-267
+- date: 2026-12-23T06:06:13.951581+00:00
+  author: automation
+  text: DEV-1593 is on main (`@localtaskrepo/lotar` at `784756a29`, `step lotar` at `784756a29`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 784756a29f624603b384f86039fa281162884ecf
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa00d13aede9b6cd89b9620b78862ccc2463d49ed16f32da8f4ab6fe2d0a99545
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fd5382415d72c8bc3f732fb0ea6b64495d3d0ce10fb193ac9b9ca1a7e664ed5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7446083af170b5694b7aaf531b345e7d7dfe7c95e7ebcedc5342db82b2dc447c
+releases:
+- 34
 description: |-
   harnessmux will refuse to start Amp and T3 Code sessions that carry a ban it can't enforce (HARN-124, owner 2026-12-22: "refuse (Refuse to start, after lotar is adapted)"). lotar puts such bans on every T3 Code and Amp job, so its jobs would stop starting with that harnessmux. This ticket adapts lotar first. HARN-124 is built and waits for it.
 
@@ -284,4 +322,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7446083af170b5694b7aaf531b345e7d7dfe7c95e7ebcedc5342db82b2dc447c
+- at: 2026-12-23T06:05:37.042200+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
+- at: 2026-12-23T06:06:13.672774+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T06:06:14.212072+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T06:06:14.589436+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-23T06:06:15.587723+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T06:06:27.270185+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T06:06:27.564874+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
+    new: agent, spare
 fix_provider: claude

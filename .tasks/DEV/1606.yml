@@ -1,11 +1,11 @@
 title: 'Board: hovering a stacked lane''s count shows the count per status'
-status: Reviewing
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T01:00:18.774801+00:00
-modified: 2026-12-23T06:04:34.116248+00:00
+modified: 2026-12-23T06:14:16.499775+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -17,6 +17,7 @@ relationships:
   - DEV-1609
   - DEV-1607
   - DEV-1557
+  - DEV-1568
 comments:
 - date: 2026-12-23T04:04:12.890328+00:00
   author: claude
@@ -111,6 +112,19 @@ comments:
     - **Conflicts:** `BoardGrid.vue` and `BoardCompact.vue`, in the imports and in what they take from `props.swimlanes`.
     - **To resolve:** keep both sides, this ticket's `laneBreakdown`, `laneGroupCount` and `BoardLaneCount`, and DEV-1607's `sectionCollapsed`, `toggleSection` and `BoardSectionToggle`.
     - **Watch out:** this ticket drops `groupedColumnTasks` from `BoardCompact.vue`; DEV-1607 still needs it there.
+- date: 2026-12-23T06:13:59.427387+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `08fbd8708` (13 files) against the ticket, its "Done when" and settled cases, the fix comments, DEV-1571 (`TaskHoverCard.vue` keeps its placement fix in `useHoverCard.ts`), and DEV-1607's overlap note. It adds nothing the ticket didn't ask for and decides nothing that is the owner's call.
+    - **Counts:** the per-status numbers come from `countOf`, the same function `laneCount` sums, so they always add up to the header count. Unloaded done tickets show as "Not loaded yet" in the swimlane list.
+    - **Merge:** a trial merge with main `e2fa80fdd` is clean. knip on the merged tree stays under DEV-1568's lowered `--max-issues 8`.
+    - **Reran:** `npm run lint` passed. 13 UI spec files passed (`UiHoverCard`, `Board*`, `*HoverCard*`, 151 tests). The smoke specs `ui.board-lane-count` and `ui.calendar-hover-card` passed after `build:smoke`.
+    - **Screenshots:** all 24 are on the ticket; I read the after shots and the 390 px before shot. I also took my own after shots from this worktree's binary: 1920/1440 flat and with swimlanes, and 390 px Classic and Compact, each in light and dark. The card shows 9/6/3 = 18 with the WIP limit and the per-swimlane counts, and stays inside the window. Focus opens it, Escape closes it. On a touch screen a tap opens it and a tap elsewhere closes it. A lane with one status shows a plain count.
+    - **Not run:** the full `npm test` and `npm run smoke` (the merge runs them).
+    - **No new findings, no tickets filed.** DEV-1607 still needs the rebase noted in comment 4.
+  job: job-20261223T044052.200Z-1078
 references:
 - file: view/components/board/BoardLaneHeader.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f782804fb97f8629f569a423e7836ad7bed0643a533e4528db4defe6cd22fd7
@@ -379,4 +393,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a3e91d869de7213d2897100ed91ba7e6ea4a2c365d7e0d658dd0a093b6ee414
+- at: 2026-12-23T06:13:59.842541+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1568"]}'
+- at: 2026-12-23T06:14:16.047195+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-23T06:14:16.499775+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui
 fix_provider: claude

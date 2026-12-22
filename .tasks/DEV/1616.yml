@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: codex
+assignee: '@fix'
 created: 2026-12-23T02:20:28.906469+00:00
-modified: 2026-12-23T02:20:31.571943+00:00
+modified: 2026-12-23T06:22:56.379464+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -18,6 +19,7 @@ description: |-
   - [ ] `npm run test:rust:agent -- -E "test(dev118)"` also exits 0 after all 22 pass, keeping the leftover check enabled.
 tags:
 - health
+- spare
 custom_fields:
   finding: rust-test-runner:dev1188-scratch
 history:
@@ -26,3 +28,14 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-23T06:22:56.140612+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-23T06:22:56.379464+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

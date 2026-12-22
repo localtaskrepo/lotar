@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T02:13:56.005254+00:00
-modified: 2026-12-23T02:13:59.188785+00:00
+modified: 2026-12-23T06:22:54.293961+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -29,9 +30,22 @@ description: |-
   - [ ] `docs/help/environment.md` (`LOTAR_STORAGE_LOCK_WAIT_MS`) and `docs/help/automation.md` ("not a person's 2") state the new wait.
 
   Not part of this: what holds the lock for longer than 2 s. DEV-815 and DEV-1265 fixed known holders; a new one gets its own ticket.
+tags:
+- spare
 history:
 - at: 2026-12-23T02:13:59.188785+00:00
   actor: claude
   changes:
   - field: effort
     new: 3.96pt
+- at: 2026-12-23T06:22:54.100155+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T06:22:54.293961+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

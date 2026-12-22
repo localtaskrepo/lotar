@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T00:22:31.468411+00:00
-modified: 2026-12-23T00:22:45.203960+00:00
+modified: 2026-12-23T06:16:28.130587+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -25,6 +26,7 @@ description: |-
   - [ ] Tickets that did move to the status in the window are still counted, with `--project`, `--global` and `--filter`.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-23T00:22:35.082492+00:00
   actor: claude
@@ -36,3 +38,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1592"]}'
+- at: 2026-12-23T06:16:26.749552+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-23T06:16:28.130587+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

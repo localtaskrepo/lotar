@@ -136,7 +136,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
     crate::services::task_service::TaskService::filter_assignees(&mut matching, &filter);
     crate::services::task_list::apply_parent_filter(storage, &mut matching, &parents);
     crate::services::task_list::apply_agent_filter(storage, &mut matching, &agent);
-    crate::services::task_list::apply_waiting_filter(storage, &mut matching, waiting);
+    crate::services::task_list::apply_waiting_filter(&mut matching, waiting);
     crate::services::task_query::apply(&mut matching, &options, now);
     // Excluded filters (`-key:value`, DEV-5) leave tasks out of the matches.
     crate::services::task_list::remove_matching(storage, &exclude, &mut matching, now);

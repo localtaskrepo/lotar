@@ -517,6 +517,7 @@ impl<T: std::ops::Deref<Target = crate::storage::task::Task>, E> TaskSortFields 
 /// implemented for both [`TaskDTO`] and [`crate::services::task_service::TaskView`].
 pub trait TaskQueryView: TaskSortFields + Searchable + crate::utils::custom_fields::TaskFilterSource {
     fn is_done(&self) -> bool;
+    fn is_waiting(&self) -> bool;
     fn deleted_at(&self) -> Option<&str>;
     fn is_archived(&self) -> bool;
     fn status_ref(&self) -> &crate::types::TaskStatus;
@@ -531,6 +532,9 @@ pub trait TaskQueryView: TaskSortFields + Searchable + crate::utils::custom_fiel
 impl TaskQueryView for TaskDTO {
     fn is_done(&self) -> bool {
         self.task_state.as_ref().is_some_and(|state| state.is_done)
+    }
+    fn is_waiting(&self) -> bool {
+        self.task_state.as_ref().is_some_and(|state| state.is_waiting)
     }
     fn deleted_at(&self) -> Option<&str> {
         self.deleted_at.as_deref()
@@ -564,6 +568,9 @@ impl TaskQueryView for TaskDTO {
 impl<T: std::ops::Deref<Target = crate::storage::task::Task>, E> TaskQueryView for crate::services::task_service::TaskView<T, E> {
     fn is_done(&self) -> bool {
         self.task_state.is_done
+    }
+    fn is_waiting(&self) -> bool {
+        self.task_state.is_waiting
     }
     fn deleted_at(&self) -> Option<&str> {
         self.task.deleted_at.as_deref()

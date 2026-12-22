@@ -158,6 +158,10 @@ pub struct TaskStateDTO {
     /// Server-local calendar day (`YYYY-MM-DD`) when this snapshot was
     /// computed, so clients can detect day rollover.
     pub calendar_day: String,
+    /// Whether the status is one its project's `issue.waiting_states` lists,
+    /// for the `has:waiting` filter (DEV-1573). Not part of the answer.
+    #[serde(skip)]
+    pub is_waiting: bool,
 }
 
 pub fn btreemap_u32_is_empty(map: &BTreeMap<u32, u32>) -> bool {

@@ -1,17 +1,17 @@
 title: 'Automation: a misspelled event or action key passes config validate, and the rule silently does nothing'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T21:37:27.568294+00:00
-modified: 2026-12-23T06:04:26.212841+00:00
+modified: 2026-12-23T06:06:36.790666+00:00
 relationships:
   related:
   - DEV-1570
   - DEV-1165
   - DEV-993
   - DEV-1587
+  - DEV-1523
 comments:
 - date: 2026-12-22T23:43:56.264480+00:00
   author: claude
@@ -118,9 +118,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51240989951, on `4411ec48d314` before a clean rebase'
+- date: 2026-12-23T06:06:28.821432+00:00
+  author: automation
+  text: DEV-1586 is on main (`@localtaskrepo/lotar` at `363081c37`, `step lotar` at `784756a29`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 363081c37374ca077b3560d6e50f4d92638dae04
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02aca79c2b972cca0748dc8740ff8958387ef51eacb0b9a8aef1b8d4f90464d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1550cd4b70a181056800d2fe7e04cbc6ef7e6fadca57c84c20067a724348be3a
+releases:
+- 34
 description: |-
   Found by the spare pass DEV-1570 (binary 0.18.0-next.2, scratch workspace).
 
@@ -144,7 +156,6 @@ description: |-
   - [x] The Validation section of `docs/help/automation.md` says so.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-22T21:37:30.948517+00:00
   actor: claude
@@ -249,4 +260,37 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-23T06:06:28.487570+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T06:06:29.050302+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T06:06:29.481373+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T06:06:30.502005+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T06:06:36.477004+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T06:06:36.790666+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

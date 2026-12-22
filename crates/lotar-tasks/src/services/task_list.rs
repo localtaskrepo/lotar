@@ -555,7 +555,7 @@ fn apply_query_pipeline<T: task_query::TaskQueryView + Clone>(storage: &Storage,
     apply_release_filter(tasks, query.releases.as_ref());
     apply_parent_filter(storage, tasks, &query.parents);
     apply_agent_filter(storage, tasks, &query.agent);
-    apply_waiting_filter(storage, tasks, query.waiting);
+    apply_waiting_filter(tasks, query.waiting);
     apply_field_filters(tasks, &query.field_filters, &query.config);
     task_query::apply(tasks, &query.options, now);
     remove_excluded(storage, query, tasks, now);
@@ -599,26 +599,12 @@ pub(crate) fn apply_agent_filter<T>(storage: &Storage, tasks: &mut Vec<(String, 
 
 /// Keep the tasks whose status their own project lists in
 /// `issue.waiting_states` (DEV-1488): a project's list replaces the global
-/// one, as for the waiting count, and with no list nothing waits. Each task
-/// reads the configuration of the root it lives in, cached per root and project.
-pub(crate) fn apply_waiting_filter<T: task_query::TaskQueryView>(storage: &Storage, tasks: &mut Vec<(String, T)>, waiting: bool) {
-    if !waiting {
-        return;
+/// one, as for the waiting count, and with no list nothing waits. The list
+/// checked each status against the root it read the task from (DEV-1573).
+pub(crate) fn apply_waiting_filter<T: task_query::TaskQueryView>(tasks: &mut Vec<(String, T)>, waiting: bool) {
+    if waiting {
+        tasks.retain(|(_, task)| task.is_waiting());
     }
-    let mut states: std::collections::HashMap<(std::path::PathBuf, String), Vec<String>> = std::collections::HashMap::new();
-    tasks.retain(|(id, task)| {
-        let project = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default();
-        let root = storage.resolve_task_location(id).map(|location| location.root).unwrap_or_else(|_| storage.root_path.clone());
-        let listed = states.entry((root, project)).or_insert_with_key(|(root, project)| {
-            crate::config::resolution::config_for_project(root, Some(project))
-                .ok()
-                .and_then(|config| config.issue_waiting_states)
-                .map(|states| states.values.iter().map(|state| state.as_str().to_string()).collect())
-                .unwrap_or_default()
-        });
-        let status = task.status_ref().as_str();
-        listed.iter().any(|state| state.eq_ignore_ascii_case(status))
-    });
 }
 
 /// Leave out tasks matching any of the query's exclusions (DEV-5).
@@ -641,7 +627,7 @@ pub fn remove_matching<T: task_query::TaskQueryView + Clone>(storage: &Storage, 
         apply_release_filter(&mut matching, exclusion.releases.as_ref());
         apply_parent_filter(storage, &mut matching, &exclusion.parents);
         apply_agent_filter(storage, &mut matching, &exclusion.agent);
-        apply_waiting_filter(storage, &mut matching, exclusion.waiting);
+        apply_waiting_filter(&mut matching, exclusion.waiting);
         apply_field_filters(&mut matching, &exclusion.field_filters, &exclusion.config);
         task_query::apply_smart_filters(&mut matching, &exclusion.options, now);
         remove_matching(storage, &exclusion.exclude, &mut matching, now);
@@ -918,5 +904,43 @@ mod tests {
         let row_hist_dto = serde_json::to_value(crate::api_types::TaskListRow::from_task(owned[0].1.clone(), true)).unwrap();
         let row_hist_shared = serde_json::to_value(shared_a[0].1.clone().into_list_row(true)).unwrap();
         assert_eq!(row_hist_shared, row_hist_dto);
+    }
+
+    /// DEV-1573: `has:waiting` looked up every ticket's folder on disk, so a
+    /// board over many repos never loaded. With the folders gone after the
+    /// list was read, only a filter that needs no lookup still answers, and
+    /// each ticket keeps the waiting statuses of the root it was read from.
+    #[test]
+    fn waiting_filter_reads_nothing_from_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join(".tasks");
+        for (tasks, waiting) in [(root.clone(), "NeedsAnswer"), (dir.path().join("nested").join(".tasks"), "Blocked")] {
+            let project = if waiting == "Blocked" { "TWO" } else { "ONE" };
+            std::fs::create_dir_all(tasks.join(project)).unwrap();
+            std::fs::write(tasks.join("config.yml"), format!("issue:\n  states: [Todo, NeedsAnswer, Blocked, Done]\n  waiting_states: [{waiting}]\n")).unwrap();
+            for (number, status) in [(1, "NeedsAnswer"), (2, "Blocked"), (3, "Todo")] {
+                std::fs::write(
+                    tasks.join(project).join(format!("{number}.yml")),
+                    format!("title: T\nstatus: {status}\npriority: Low\ntype: Task\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n"),
+                )
+                .unwrap();
+            }
+        }
+        let storage = Storage::open_read_only(&root);
+        let filter = TaskListFilter::default();
+        let mut owned = crate::services::task_service::TaskService::list(&storage, &filter);
+        let mut shared = crate::services::task_service::TaskService::list_shared(&storage, &filter);
+        assert_eq!((owned.len(), shared.len()), (6, 6));
+        dir.close().unwrap();
+
+        apply_waiting_filter(&mut owned, true);
+        apply_waiting_filter(&mut shared, true);
+
+        let ids = |mut ids: Vec<String>| {
+            ids.sort();
+            ids
+        };
+        assert_eq!(ids(owned.into_iter().map(|(id, _)| id).collect()), ["ONE-1", "TWO-2"]);
+        assert_eq!(ids(shared.into_iter().map(|(id, _)| id).collect()), ["ONE-1", "TWO-2"]);
     }
 }

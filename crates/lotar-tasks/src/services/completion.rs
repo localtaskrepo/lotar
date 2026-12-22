@@ -144,7 +144,13 @@ pub fn compute_task_state(status: &TaskStatus, due_raw: Option<&str>, config: &R
             Some(TaskDueBucketDTO::Later)
         }
     });
-    TaskStateDTO { is_done, done_states: effective_done_status_values(config), due_bucket, calendar_day: today.strftime("%Y-%m-%d").to_string() }
+    TaskStateDTO {
+        is_done,
+        done_states: effective_done_status_values(config),
+        due_bucket,
+        calendar_day: today.strftime("%Y-%m-%d").to_string(),
+        is_waiting: config.waiting_states().iter().any(|state| state.eq_ignore_case(status.as_str())),
+    }
 }
 
 /// Per-task done sets for mixed-project collections: each task resolves

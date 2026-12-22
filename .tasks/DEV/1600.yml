@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-23T06:02:43.055734+00:00
+modified: 2026-12-23T06:15:05.825912+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -132,11 +132,42 @@ comments:
       reason: needs the release
     next: 'Rebase onto main: take main''s ticket_activity (DEV-1574), keep the per-folder LOGS in activity.rs, the test and nextest.toml; show the test fails on main and passes after'
   job: job-20261223T033213.987Z-1052
+- date: 2026-12-23T06:14:50.167803+00:00
+  author: claude
+  text: |-
+    The review's finding is fixed: the branch is rebased onto main and no longer repeats main's ticket fix.
+
+    - The review read `609b7878d`, this branch's HEAD at the time. It is now `769262a2d`, on main `784756a29`.
+    - `status_feed.rs` is main's version unchanged (DEV-1574), so the conflict is gone.
+    - Kept: the job logs per folder in `activity.rs`, the test in `dev881_status_feed_test.rs`, and both `wall-clock` entries in `.config/nextest.toml`.
+    - With main's `activity.rs` the test still fails: the first folder's logs are read again (`after!` instead of `before`). Its ticket half already passes there, as the review expected. With the fix the whole test passes.
+    - This replaces comment #1's "No overlap with main": DEV-1574 covers the ticket half, this branch only the job logs.
+    - The before and after timings in comment #1 are from the earlier version with its own ticket fix; I didn't measure again.
+    - Still open: the two live "Done when" boxes, which need the release.
+  report:
+    commits:
+    - hash: 769262a2d
+      what: keep each folder's job logs between status feeds
+    checks:
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm run lint (its seven parts, run separately)
+      result: passed
+    - command: cargo nextest run --retries 0 (66 status feed, activity, anomaly and hub tests)
+      result: passed
+    - command: npm run test:changed (76 smoke tests)
+      result: passed
+    - command: live /api/status within 1 s in 95 %
+      result: not_run
+      reason: needs the release on the standards server
+    next: 'After the release: 50 requests to the live standards server over 10 minutes with agent jobs running; note how many took over 1 s and over 5 s'
+  job: job-20261223T060243.278Z-1094
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A761327f562477bd72627b3aed9935600a2fb82f7ee547e22cd046f3b917d6cdc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac715ed998872b7ccffe433705b8f43ea740aece7a93dc39f7bfd4ebb5197d958
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25b22c2ad1d5455858c9c5df275e552eb81484197c978bdf049cec2a845627d2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad3fa7d24f0f8ca039ecab68d746f1b55f01c41a4ffbdacfc36e0dc34bc9bce54
 description: |-
   `GET /api/status` on the standards server often takes 5 to 33 s while other requests to the same process answer in under 2 s. staff's stall alarm (STAF-191) gave a feed 5 s and so missed 52 looks at the queues; it now waits 45 s, but the status page still gives up after 5 s and shows no feed.
 
@@ -279,4 +310,24 @@ history:
   - field: tags
     old: backend, spare, review-returned, review-blocked
     new: backend, spare, review-returned, review-returned-twice
+- at: 2026-12-23T06:12:02.790360+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T06:12:06.720802+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad3fa7d24f0f8ca039ecab68d746f1b55f01c41a4ffbdacfc36e0dc34bc9bce54
+- at: 2026-12-23T06:15:05.825912+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude
