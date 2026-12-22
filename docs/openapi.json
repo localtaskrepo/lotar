@@ -2437,6 +2437,10 @@
       "get": {
         "summary": "List releases",
         "description": "Every release in version order, with its state, dates and counts over its tickets (DEV-393).",
+        "parameters": [
+          { "name": "project", "in": "query", "schema": { "type": "string" }, "description": "A project prefix or name: on a hub, only the releases of the folder that holds it; none when no folder does. Ignored outside a hub." },
+          { "$ref": "#/components/parameters/HubReadFolder" }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2459,6 +2463,7 @@
         "summary": "Get a release",
         "description": "A release with its tickets and history.",
         "parameters": [
+          { "$ref": "#/components/parameters/HubReadFolder" },
           {
             "name": "release",
             "in": "query",
@@ -2497,6 +2502,7 @@
         "summary": "Tickets in no release",
         "description": "Open tickets that are in no release. Takes the /api/tasks/list filter parameters (project, query, status, ...) to narrow it.",
         "parameters": [
+          { "$ref": "#/components/parameters/HubReadFolder" },
           {
             "name": "project",
             "in": "query",
@@ -2904,6 +2910,8 @@
       "get": {
         "summary": "List sprints",
         "parameters": [
+          { "name": "project", "in": "query", "schema": { "type": "string" }, "description": "A project prefix or name: on a hub, only the sprints of the folder that holds it; none when no folder does. Ignored outside a hub." },
+          { "$ref": "#/components/parameters/HubReadFolder" },
           {
             "name": "limit",
             "in": "query",
@@ -3252,6 +3260,7 @@
       "get": {
         "summary": "List sync reports",
         "parameters": [
+          { "$ref": "#/components/parameters/HubReadFolder" },
           {
             "name": "project",
             "in": "query",
@@ -3303,6 +3312,7 @@
       "get": {
         "summary": "Get a sync report",
         "parameters": [
+          { "$ref": "#/components/parameters/HubReadFolder" },
           {
             "name": "path",
             "in": "query",
@@ -3416,6 +3426,7 @@
         "summary": "Get sprint summary analytics",
         "description": "Returns lifecycle, completion, and timeline metrics for the selected sprint. Invalid identifiers return 400; an unknown positive sprint id returns 404.",
         "parameters": [
+          { "$ref": "#/components/parameters/HubReadFolder" },
           {
             "name": "sprint",
             "in": "query",
@@ -3455,6 +3466,7 @@
         "summary": "Get sprint burndown series",
         "description": "Returns burndown totals and remaining work series for tasks, points, and hours. Invalid identifiers return 400; an unknown positive sprint id returns 404.",
         "parameters": [
+          { "$ref": "#/components/parameters/HubReadFolder" },
           {
             "name": "sprint",
             "in": "query",
@@ -3494,6 +3506,7 @@
         "summary": "Get sprint velocity trends",
         "description": "Aggregates recent sprints with committed vs completed totals and rolling averages.",
         "parameters": [
+          { "$ref": "#/components/parameters/HubReadFolder" },
           {
             "name": "limit",
             "in": "query",
@@ -4051,6 +4064,9 @@
       "get": {
         "summary": "Read the global active backlog order",
         "description": "Projects .tasks/@sprints/backlog.yml onto currently eligible tasks and appends unlisted IDs in canonical order. Missing metadata is an implicit default, not a write. Does not return a filtered/page replacement list or change task files.",
+        "parameters": [
+          { "$ref": "#/components/parameters/HubReadFolder" }
+        ],
         "responses": {
           "200": {"description": "Full active backlog sequence", "content": {"application/json": {"schema": {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/TaskOrderResponse"}}, "required": ["data"]}}}},
           "400": {"description": "Invalid or corrupt order metadata"},
@@ -4093,6 +4109,7 @@
           }
         },
         "parameters": [
+          { "$ref": "#/components/parameters/HubReadFolder" },
           {
             "name": "project",
             "in": "query",
@@ -7800,9 +7817,20 @@
           "updated_tasks"
         ]
       },
+      "RecordFolder": {
+        "type": "object",
+        "description": "A folder a hub serves: its sprints and releases hold these projects' tickets.",
+        "properties": {
+          "folder": { "type": "string", "description": "Its .tasks path, as `folder` parameters take it." },
+          "projects": { "type": "array", "items": { "type": "string" }, "description": "Its project prefixes." },
+          "missing_sprints": { "type": "array", "items": { "type": "integer", "format": "int32" }, "description": "On /api/sprints/list: sprint IDs its tickets name that have no sprint there." }
+        },
+        "required": ["folder", "projects"]
+      },
       "ReleaseListItem": {
         "type": "object",
         "properties": {
+          "folder": { "type": "string", "description": "On a hub, the served folder that holds it, as `folder` parameters take it. Its ID is unique in that folder only." },
           "id": {
             "type": "integer",
             "format": "int32"
@@ -7870,6 +7898,7 @@
       "ReleaseListResponse": {
         "type": "object",
         "properties": {
+          "folders": { "type": "array", "items": { "$ref": "#/components/schemas/RecordFolder" }, "description": "On a hub, every served folder." },
           "status": {
             "type": "string"
           },
@@ -8251,6 +8280,7 @@
       "SprintListItem": {
         "type": "object",
         "properties": {
+          "folder": { "type": "string", "description": "On a hub, the served folder that holds it, as `folder` parameters take it. Its ID is unique in that folder only." },
           "id": {
             "type": "integer",
             "format": "int32"
@@ -8321,6 +8351,7 @@
       "SprintListResponse": {
         "type": "object",
         "properties": {
+          "folders": { "type": "array", "items": { "$ref": "#/components/schemas/RecordFolder" }, "description": "On a hub, every served folder." },
           "status": {
             "type": "string"
           },
@@ -10071,6 +10102,7 @@
       "SyncReportMeta": {
         "type": "object",
         "properties": {
+          "folder": { "type": "string", "description": "On a hub, the served folder that holds it, as `folder` parameters take it." },
           "id": {
             "type": "string"
           },
@@ -13626,6 +13658,13 @@
       }
     },
     "parameters": {
+      "HubReadFolder": {
+        "name": "folder",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "string" },
+        "description": "On a hub, the served folder (its .tasks path, the `folder` of a listed record) to read. Omitted, a list covers every served folder, one record comes from the first folder that holds it (the server's own first), and velocity covers the server's own folder. A path the server doesn't serve is refused with 400. Ignored outside a hub."
+      },
       "HubFolder": {
         "name": "folder",
         "in": "query",

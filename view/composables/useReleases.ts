@@ -123,5 +123,12 @@ export function releaseLabel(release: Pick<ReleaseListItem, 'version' | 'label' 
 
 /** Value-source entries for the search grammar (`release:0.15.0`). */
 export function useReleaseFilterOptions(list: Ref<ReleaseListItem[]>) {
-    return computed(() => list.value.map((release) => ({ version: release.version, label: releaseLabel(release) })))
+    return computed(() => {
+        // Several of a hub's folders can have the same version.
+        const names = new Map<string, Set<string>>()
+        for (const release of list.value) {
+            names.set(release.version, (names.get(release.version) ?? new Set()).add(releaseLabel(release)))
+        }
+        return [...names].map(([version, labels]) => ({ version, label: [...labels].join(' / ') }))
+    })
 }

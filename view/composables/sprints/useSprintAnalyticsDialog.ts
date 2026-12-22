@@ -2,6 +2,7 @@ import { computed, reactive, ref, watch, type Ref } from 'vue'
 import type { SprintListItem } from '../../api/types'
 import { showToast } from '../../components/toast'
 import { errorMessage } from '../../utils/errors'
+import { folderOf, recordsInFolder } from '../../utils/recordFolders'
 import { DEFAULT_VELOCITY_PARAMS, useSprintAnalytics, type SprintMetric } from '../useSprintAnalytics'
 import { sprintStateKey } from './useSprintWindow'
 
@@ -79,8 +80,12 @@ export function useSprintAnalyticsDialog(
     const analyticsLoading = computed(() => summaryLoading.value || burndownLoading.value)
     const analyticsError = computed(() => summaryError.value ?? burndownError.value)
 
+    // Velocity compares the sprints of one folder: the selected sprint's.
+    const velocityFolder = computed(() => folderOf(selectedAnalyticsSprintId.value ?? 0))
+    const velocitySprints = computed(() => recordsInFolder(nonFutureSprints.value, velocityFolder.value))
+
     const velocityFocusSprintIds = computed(() => {
-        const items = nonFutureSprints.value
+        const items = velocitySprints.value
         if (!items.length) return []
         const selectedId = selectedAnalyticsSprintId.value
         let anchorIndex = selectedId ? items.findIndex((entry) => entry.id === selectedId) : -1
@@ -94,7 +99,7 @@ export function useSprintAnalyticsDialog(
     const velocityWindowSize = computed(() => velocityFocusSprintIds.value.length || 0)
 
     const velocityHistoryLimit = computed(() => {
-        const items = nonFutureSprints.value
+        const items = velocitySprints.value
         if (!items.length) return VELOCITY_WINDOW
         const selectedId = selectedAnalyticsSprintId.value
         let index = selectedId ? items.findIndex((entry) => entry.id === selectedId) : -1
@@ -109,6 +114,7 @@ export function useSprintAnalyticsDialog(
         limit: velocityHistoryLimit.value,
         include_active: DEFAULT_VELOCITY_PARAMS.include_active,
         metric: analyticsModal.velocityMetric,
+        folder: velocityFolder.value,
     }))
 
     const analyticsVelocity = computed(() => sprintAnalytics.getVelocity(velocityParams.value))
@@ -116,7 +122,7 @@ export function useSprintAnalyticsDialog(
     const velocityError = computed(() => sprintAnalytics.getVelocityError(velocityParams.value))
 
     watch(
-        () => [selectedAnalyticsSprintId.value, velocityHistoryLimit.value],
+        () => [selectedAnalyticsSprintId.value, velocityHistoryLimit.value, velocityFolder.value],
         ([id]) => {
             if (!id || !analyticsModal.open) return
             void ensureVelocity(false)

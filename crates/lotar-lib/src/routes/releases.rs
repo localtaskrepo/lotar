@@ -3,7 +3,7 @@
 use super::*;
 use crate::api_types::{
     ReleaseActionRequest, ReleaseAssignmentRequest, ReleaseAssignmentResponse, ReleaseBacklogResponse, ReleaseCreateRequest, ReleaseDeleteResponse,
-    ReleaseGetResponse, ReleaseListResponse, ReleaseMutationResponse, ReleaseUpdateRequest, TaskListRow,
+    ReleaseGetResponse, ReleaseListItem, ReleaseListResponse, ReleaseMutationResponse, ReleaseUpdateRequest, TaskListRow,
 };
 use crate::services::release_service::{ReleaseAssignmentAction, ReleasePatch, ReleaseRecord, ReleaseService};
 use crate::storage::manager::Storage;
@@ -13,26 +13,30 @@ use crate::storage::release::Release;
 const MAX_BACKLOG_IDS: usize = 100;
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    api_server.register_handler("GET", "/api/releases/list", |_req: &HttpRequest| {
-        let resolver = try_response!(resolve_tasks_dir());
-        let storage = Storage { root_path: resolver.path };
-        match ReleaseService::list_items(&storage) {
-            Ok(releases) => ok_json(200, json!({"data": ReleaseListResponse { status: "ok".to_string(), total: releases.len(), releases }})),
-            Err(error) => map_lotar_error(error),
+    api_server.register_handler("GET", "/api/releases/list", |req: &HttpRequest| {
+        let mut releases = Vec::new();
+        for (resolver, folder) in try_response!(hub::record_folders(req)) {
+            match ReleaseService::list_items(&Storage { root_path: resolver.path }) {
+                Ok(items) => releases.extend(items.into_iter().map(|item| ReleaseListItem { folder: folder.clone(), ..item })),
+                Err(error) => return map_lotar_error(error),
+            }
         }
+        let payload = ReleaseListResponse { status: "ok".to_string(), total: releases.len(), releases, folders: hub::served_projects() };
+        ok_json(200, json!({"data": payload}))
     });
 
     api_server.register_handler("GET", "/api/releases/get", |req: &HttpRequest| {
-        let resolver = try_response!(resolve_tasks_dir());
         let Some(reference) = req.query.get("release").or_else(|| req.query.get("id")) else {
             return bad_request("Missing release parameter".to_string());
         };
+        let (resolver, folder) = try_response!(hub::record_folder(req, |root| ReleaseService::resolve(root, reference).is_ok()));
         let storage = Storage { root_path: resolver.path };
         let record = match ReleaseService::resolve(&storage.root_path, reference) {
             Ok(record) => record,
             Err(error) => return map_lotar_error(error),
         };
-        let (release, tasks) = ReleaseService::detail(&storage, &record);
+        let (mut release, tasks) = ReleaseService::detail(&storage, &record);
+        release.folder = folder;
         let payload = ReleaseGetResponse { status: "ok".to_string(), release, tasks, history: record.release.history.clone() };
         ok_json(200, json!({"data": payload}))
     });
@@ -45,7 +49,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         };
         // The /api/tasks/list parameters (including `query`) narrow it.
         let mut params = req.query.clone();
-        for transport in ["limit", "offset"] {
+        for transport in ["limit", "offset", "folder"] {
             params.remove(transport);
         }
         let ids = match params.remove("ids") {
@@ -62,12 +66,11 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(input) => input,
             Err(error) => return bad_request(error.to_string()),
         };
-        let config = try_response!(load_merged_config(&resolver));
-        let storage = Storage { root_path: resolver.path.clone() };
-        let tasks = match ReleaseService::backlog(&storage, input, &config) {
-            Ok(tasks) => tasks,
-            Err(error) => return bad_request(error.to_string()),
-        };
+        let input = ReleaseService::backlog_input(input);
+        let (mut tasks, order) = try_response!(tasks::query_folders(&input, &resolver, |storage, query, _| Ok(ReleaseService::run_backlog(storage, query))));
+        if let Some(order) = order {
+            order.order_results(&mut tasks);
+        }
         let total = tasks.len();
         // DEV-1365: where the named tickets stand, so a page showing part of
         // the backlog keeps it current after task events in one request.
@@ -78,10 +81,17 @@ pub(super) fn register(api_server: &mut ApiServer) {
                     positions.insert(task.id.clone(), index);
                 }
             }
+            let folders = try_response!(hub::record_folders(req));
+            let get = |id: &str| {
+                folders
+                    .iter()
+                    .filter(|(resolver, _)| hub::unscoped().is_none_or(|hub| hub.owns_task(&resolver.path, id)))
+                    .find_map(|(resolver, _)| TaskService::get(&Storage { root_path: resolver.path.clone() }, id, None).ok())
+            };
             let task_url = |id: &str| hub::primary_config().and_then(|config| config.task_url(id));
             let named = ids
                 .iter()
-                .filter_map(|id| TaskService::get(&storage, &id.to_ascii_uppercase(), None).ok())
+                .filter_map(|id| get(&id.to_ascii_uppercase()))
                 .map(|mut task| {
                     task.url = task_url(&task.id);
                     TaskListRow::from_task(task, false)
@@ -208,6 +218,7 @@ fn assign(req: &HttpRequest, action: ReleaseAssignmentAction) -> HttpResponse {
 
 fn mutation_response(tasks_root: &std::path::Path, record: &ReleaseRecord, changed: bool) -> HttpResponse {
     let storage = Storage { root_path: tasks_root.to_path_buf() };
-    let (release, _) = ReleaseService::detail(&storage, record);
+    let (mut release, _) = ReleaseService::detail(&storage, record);
+    release.folder = hub::request_folder();
     ok_json(200, json!({"data": ReleaseMutationResponse { status: "ok".to_string(), release, changed }}))
 }

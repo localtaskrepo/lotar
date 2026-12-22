@@ -96,6 +96,9 @@ pub struct SyncReportMeta {
     pub entries_total: usize,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub stored_path: Option<String>,
+    /// On a hub: the served folder that holds it, as `?folder=` takes it (DEV-1575).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub folder: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

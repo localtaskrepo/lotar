@@ -104,6 +104,7 @@ impl SyncReportRecorder {
             info,
             entries_total: self.entries.len(),
             stored_path,
+            folder: None,
         }
     }
 }

@@ -2,6 +2,7 @@ import { errorMessage } from '../utils/errors'
 import { computed, onMounted, ref, type Ref } from 'vue'
 import { api } from '../api/client'
 import type { SprintIntegrityDiagnostics, SprintListItem } from '../api/types'
+import { recordId } from '../utils/recordFolders'
 
 const sprints = ref<SprintListItem[]>([])
 const loading = ref(false)
@@ -100,5 +101,13 @@ export function useSprints() {
 
 /** Dropdown options for the sprint grammar/filter UI (id + label), shared by pages. */
 export function useSprintFilterOptions(sprints: Ref<SprintListItem[]>) {
-    return computed(() => sprints.value.map((s) => ({ id: s.id, label: s.display_name || `Sprint ${s.id}` })))
+    return computed(() => {
+        // A search names a sprint by its plain ID, which several of a hub's folders can have.
+        const names = new Map<number, Set<string>>()
+        for (const sprint of sprints.value) {
+            const id = recordId(sprint.id)
+            names.set(id, (names.get(id) ?? new Set()).add(sprint.display_name || `Sprint ${id}`))
+        }
+        return [...names].map(([id, labels]) => ({ id, label: [...labels].join(' / ') }))
+    })
 }

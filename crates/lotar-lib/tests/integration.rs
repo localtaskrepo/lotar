@@ -192,6 +192,7 @@ mod dev1542_show_in_another_repo_test;
 mod dev1544_cli_forms_test;
 mod dev1553_description_edit_test;
 mod dev1554_show_several_test;
+mod dev1575_hub_records_test;
 mod dev1578_queue_limits_config_test;
 mod dev4_archive_test;
 mod dev503_harness_jobs_test;

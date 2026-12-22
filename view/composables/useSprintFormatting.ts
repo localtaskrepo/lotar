@@ -1,11 +1,12 @@
 import { computed, type Ref } from 'vue'
 import type { SprintListItem } from '../api/types'
+import { recordId } from '../utils/recordFolders'
 
 export type SprintLookup = Record<number, { label: string; state?: string }>
 
 /** A sprint's label from a lookup (`#12 Name`, whitespace after the number collapsed); `#12` when unknown. */
 export function sprintLabelOf(lookup: SprintLookup, id: number): string {
-    const raw = (lookup[id]?.label || `#${id}`).trim()
+    const raw = (lookup[id]?.label || `#${recordId(id)}`).trim()
     const firstSpace = raw.indexOf(' ')
     if (firstSpace === -1) return raw
     const head = raw.slice(0, firstSpace)
@@ -23,9 +24,9 @@ export function useSprintFormatting(sprints: Ref<SprintListItem[]>) {
     const sprintLookup = computed<SprintLookup>(() => {
         const lookup: SprintLookup = {}
         for (const sprint of sprints.value) {
-            const base = sprint.display_name || sprint.label || `Sprint ${sprint.id}`
+            const base = sprint.display_name || sprint.label || `Sprint ${recordId(sprint.id)}`
             lookup[sprint.id] = {
-                label: `#${sprint.id} ${base}`.trim(),
+                label: `#${recordId(sprint.id)} ${base}`.trim(),
                 state: sprint.state,
             }
         }

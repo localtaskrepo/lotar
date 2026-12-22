@@ -127,6 +127,7 @@ import type {
 } from './types'
 import { showToast } from '../components/toast'
 import { features } from '../features/registry'
+import { folderOf, folderOfTasks, recordId, recordKey, setRecordFolders } from '../utils/recordFolders'
 import { forgetSharedGets, sharedGet } from './sharedGets'
 
 const BASE = '' // same origin; server serves /api
@@ -226,6 +227,34 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     })
     forgetSharedGets()
     return parseEnvelope('POST', path, res)
+}
+
+/** A record from the server, with its key as `id`. */
+const keyed = <T extends { id: number; folder?: string }>(record: T): T => ({
+    ...record,
+    id: recordKey(record.id, record.folder),
+})
+
+/** Query parameters that name a sprint or release by key: its ID, plus its folder on a hub. */
+function recordParams<K extends 'sprint' | 'release'>(params: Record<K, number | string>): object {
+    const [name, record] = Object.entries<number | string>(params)[0] ?? []
+    if (!name || typeof record !== 'number') return params
+    return { [name]: recordId(record), folder: folderOf(record) }
+}
+
+/**
+ * Path and body of a write that names a sprint or release by key. Without a key (`next`, a version, the backlog)
+ * the tickets it moves decide the folder.
+ */
+function recordPost<T extends { sprint?: number | string | null; release?: number | string }>(
+    path: string,
+    payload: T,
+    field: 'sprint' | 'release',
+    tasks: string[] = [],
+): [string, T] {
+    const record = payload[field]
+    if (typeof record !== 'number') return [`${path}${qs({ folder: folderOfTasks(tasks) })}`, payload]
+    return [`${path}${qs({ folder: folderOf(record) })}`, { ...payload, [field]: recordId(record) }]
 }
 
 /**
@@ -488,8 +517,9 @@ export const api = {
     ): Promise<SyncReportListResponse> {
         return get('/api/sync/reports/list', params)
     },
-    syncReportGet(path: string, project?: string): Promise<SyncReport> {
-        return get('/api/sync/reports/get', { path, project })
+    /** `folder`: on a hub, the served folder that holds the report. */
+    syncReportGet(path: string, project?: string, folder?: string): Promise<SyncReport> {
+        return get('/api/sync/reports/get', { path, project, folder })
     },
 
     // Scan
@@ -608,78 +638,115 @@ export const api = {
         return fetch(`/api/tasks/export${qs(params)}`, { headers: { Accept: 'text/csv' } })
     },
 
-    // Sprints
-    sprintList(): Promise<SprintListResponse> {
-        return get('/api/sprints/list')
+    // Sprints: `sprint` and the returned IDs are record keys (utils/recordFolders.ts).
+    async sprintList(): Promise<SprintListResponse> {
+        const response = await get<SprintListResponse>('/api/sprints/list')
+        setRecordFolders(response.folders)
+        const named = response.folders?.flatMap(({ folder, missing_sprints }) =>
+            (missing_sprints ?? []).map((id) => recordKey(id, folder)),
+        )
+        return {
+            ...response,
+            sprints: Array.isArray(response.sprints) ? response.sprints.map(keyed) : response.sprints,
+            missing_sprints: named ?? response.missing_sprints,
+        }
     },
-    sprintCreate(payload: SprintCreateRequest): Promise<SprintCreateResponse> {
-        return post('/api/sprints/create', payload)
+    /** `folder`: on a hub, the served folder that gets the sprint. */
+    async sprintCreate(payload: SprintCreateRequest, folder?: string): Promise<SprintCreateResponse> {
+        const response = await post<SprintCreateResponse>(`/api/sprints/create${qs({ folder })}`, payload)
+        return { ...response, sprint: keyed(response.sprint) }
     },
-    sprintUpdate(payload: SprintUpdateRequest): Promise<SprintUpdateResponse> {
-        return post('/api/sprints/update', payload)
+    async sprintUpdate(payload: SprintUpdateRequest): Promise<SprintUpdateResponse> {
+        const response = await post<SprintUpdateResponse>(...recordPost('/api/sprints/update', payload, 'sprint'))
+        return { ...response, sprint: keyed(response.sprint) }
     },
     sprintDelete(payload: SprintDeleteRequest): Promise<SprintDeleteResponse> {
-        return post('/api/sprints/delete', payload)
+        return post(...recordPost('/api/sprints/delete', payload, 'sprint'))
     },
     sprintAdd(payload: SprintAssignmentRequest): Promise<SprintAssignmentResponse> {
-        return post('/api/sprints/add', payload)
+        return post(...recordPost('/api/sprints/add', payload, 'sprint', payload.tasks))
     },
     sprintRemove(payload: SprintAssignmentRequest): Promise<SprintAssignmentResponse> {
-        return post('/api/sprints/remove', payload)
+        return post(...recordPost('/api/sprints/remove', payload, 'sprint', payload.tasks))
     },
     getBacklogOrder(): Promise<TaskOrderResponse> {
         return get('/api/sprints/backlog/order')
     },
     reorderTasks(payload: TaskOrderRequest): Promise<TaskOrderResponse> {
-        return post('/api/sprints/order', payload)
+        return post(...recordPost('/api/sprints/order', payload, 'sprint', [payload.task]))
     },
-    sprintSummary(sprint: number): Promise<SprintSummaryReportResponse> {
-        return get('/api/sprints/summary', { sprint })
+    async sprintSummary(sprint: number): Promise<SprintSummaryReportResponse> {
+        const response = await get<SprintSummaryReportResponse>('/api/sprints/summary', recordParams({ sprint }))
+        return { ...response, sprint: { ...response.sprint, id: sprint } }
     },
-    sprintBurndown(sprint: number): Promise<SprintBurndownResponse> {
-        return get('/api/sprints/burndown', { sprint })
+    async sprintBurndown(sprint: number): Promise<SprintBurndownResponse> {
+        const response = await get<SprintBurndownResponse>('/api/sprints/burndown', recordParams({ sprint }))
+        return { ...response, sprint: { ...response.sprint, id: sprint } }
     },
-    sprintVelocity(
-        params: { limit?: number; include_active?: boolean; metric?: 'tasks' | 'points' | 'hours' } = {},
+    /** One folder's velocity: `folder`, or the server's own. */
+    async sprintVelocity(
+        params: {
+            limit?: number
+            include_active?: boolean
+            metric?: 'tasks' | 'points' | 'hours'
+            folder?: string
+        } = {},
     ): Promise<SprintVelocityResponse> {
-        return get('/api/sprints/velocity', params)
+        const response = await get<SprintVelocityResponse>('/api/sprints/velocity', params)
+        if (!params.folder || !Array.isArray(response.entries)) return response
+        const entries = response.entries.map((entry) => ({
+            ...entry,
+            summary: { ...entry.summary, id: recordKey(entry.summary.id, params.folder) },
+        }))
+        return { ...response, entries }
     },
 
-    // Releases (DEV-393)
-    releaseList(): Promise<ReleaseListResponse> {
-        return get('/api/releases/list')
+    // Releases (DEV-393): `release` and the returned IDs are record keys (utils/recordFolders.ts).
+    async releaseList(): Promise<ReleaseListResponse> {
+        const response = await get<ReleaseListResponse>('/api/releases/list')
+        setRecordFolders(response.folders)
+        return {
+            ...response,
+            releases: Array.isArray(response.releases) ? response.releases.map(keyed) : response.releases,
+        }
     },
-    releaseGet(release: ReleaseSelector): Promise<ReleaseGetResponse> {
-        return get('/api/releases/get', { release })
+    async releaseGet(release: ReleaseSelector): Promise<ReleaseGetResponse> {
+        const response = await get<ReleaseGetResponse>('/api/releases/get', recordParams({ release }))
+        return { ...response, release: keyed(response.release) }
     },
     releaseBacklog(
         params: { project?: string; limit?: number; offset?: number; ids?: string } = {},
     ): Promise<ReleaseBacklogResponse> {
         return get('/api/releases/backlog', params)
     },
-    releaseCreate(payload: ReleaseCreateRequest): Promise<ReleaseMutationResponse> {
-        return post('/api/releases/create', payload)
+    /** `folder`: on a hub, the served folder that gets the release. */
+    async releaseCreate(payload: ReleaseCreateRequest, folder?: string): Promise<ReleaseMutationResponse> {
+        const response = await post<ReleaseMutationResponse>(`/api/releases/create${qs({ folder })}`, payload)
+        return { ...response, release: keyed(response.release) }
     },
-    releaseUpdate(payload: ReleaseUpdateRequest): Promise<ReleaseMutationResponse> {
-        return post('/api/releases/update', payload)
+    async releaseUpdate(payload: ReleaseUpdateRequest): Promise<ReleaseMutationResponse> {
+        const response = await post<ReleaseMutationResponse>(...recordPost('/api/releases/update', payload, 'release'))
+        return { ...response, release: keyed(response.release) }
     },
-    releaseMarkReleased(payload: ReleaseActionRequest): Promise<ReleaseMutationResponse> {
-        return post('/api/releases/release', payload)
+    async releaseMarkReleased(payload: ReleaseActionRequest): Promise<ReleaseMutationResponse> {
+        const response = await post<ReleaseMutationResponse>(...recordPost('/api/releases/release', payload, 'release'))
+        return { ...response, release: keyed(response.release) }
     },
-    releaseReopen(payload: { release: ReleaseSelector }): Promise<ReleaseMutationResponse> {
-        return post('/api/releases/reopen', payload)
+    async releaseReopen(payload: { release: ReleaseSelector }): Promise<ReleaseMutationResponse> {
+        const response = await post<ReleaseMutationResponse>(...recordPost('/api/releases/reopen', payload, 'release'))
+        return { ...response, release: keyed(response.release) }
     },
     releaseDelete(payload: { release: ReleaseSelector }): Promise<ReleaseDeleteResponse> {
-        return post('/api/releases/delete', payload)
+        return post(...recordPost('/api/releases/delete', payload, 'release'))
     },
     releaseAdd(payload: ReleaseAssignmentRequest): Promise<ReleaseAssignmentResponse> {
-        return post('/api/releases/add', payload)
+        return post(...recordPost('/api/releases/add', payload, 'release', payload.tasks))
     },
     releaseMove(payload: ReleaseAssignmentRequest): Promise<ReleaseAssignmentResponse> {
-        return post('/api/releases/move', payload)
+        return post(...recordPost('/api/releases/move', payload, 'release', payload.tasks))
     },
     releaseRemove(payload: ReleaseAssignmentRequest): Promise<ReleaseAssignmentResponse> {
-        return post('/api/releases/remove', payload)
+        return post(...recordPost('/api/releases/remove', payload, 'release', payload.tasks))
     },
 }
 

@@ -73,13 +73,30 @@ fn query_tasks_with<T: crate::services::task_query::TaskQueryView>(
     resolver: &TasksDirectoryResolver,
     run: fn(&crate::storage::manager::Storage, &crate::services::task_list::TaskQuery, Timestamp) -> Vec<(String, T)>,
 ) -> Result<Vec<(String, T)>, HttpResponse> {
+    let input = crate::services::task_list::TaskQueryInput::from_params(params).map_err(|err| bad_request(err.to_string()))?;
+    let (mut tasks, order) = query_folders(&input, resolver, |storage, query, now| Ok(run(storage, query, now)))?;
+    if let Some(order) = order {
+        order.order_results(&mut tasks);
+    }
+    Ok(tasks)
+}
+
+/// Tasks of several folders, with the query to order them by when they still need ordering.
+type FolderTasks<T> = (Vec<(String, T)>, Option<crate::services::task_list::TaskQuery>);
+
+/// What `run` finds in each folder an unscoped hub request covers, one folder after the other, with the query to
+/// order them all by; outside a hub or in one folder, what it finds there, in its order.
+pub(super) fn query_folders<T>(
+    input: &crate::services::task_list::TaskQueryInput,
+    resolver: &TasksDirectoryResolver,
+    run: impl Fn(&crate::storage::manager::Storage, &crate::services::task_list::TaskQuery, Timestamp) -> Result<Vec<(String, T)>, HttpResponse>,
+) -> Result<FolderTasks<T>, HttpResponse> {
     use crate::services::task_list::TaskQueryInput;
-    let input = TaskQueryInput::from_params(params).map_err(|err| bad_request(err.to_string()))?;
     let now = Timestamp::now();
     let Some(hub) = hub::unscoped() else {
         let config = load_merged_config(resolver)?;
-        let query = input.resolve(&config, &resolver.path).map_err(|err| bad_request(err.to_string()))?;
-        return Ok(run(&read_storage(resolver), &query, now));
+        let query = input.clone().resolve(&config, &resolver.path).map_err(|err| bad_request(err.to_string()))?;
+        return Ok((run(&read_storage(resolver), &query, now)?, None));
     };
     let mut tasks = Vec::new();
     let mut order = None;
@@ -109,7 +126,7 @@ fn query_tasks_with<T: crate::services::task_query::TaskQueryView>(
         }
         match resolved {
             Ok(query) => {
-                tasks.extend(run(&read_storage(&resolver), &query, now).into_iter().filter(|(id, _)| hub.owns_task(root, id)));
+                tasks.extend(run(&read_storage(&resolver), &query, now)?.into_iter().filter(|(id, _)| hub.owns_task(root, id)));
                 order.get_or_insert(query);
             }
             Err(err) => {
@@ -121,12 +138,7 @@ fn query_tasks_with<T: crate::services::task_query::TaskQueryView>(
     if let Some(err) = unknown {
         return Err(bad_request(err.to_string()));
     }
-    if let Some(order) = order {
-        order.order_results(&mut tasks);
-        Ok(tasks)
-    } else {
-        Err(bad_request(first_error.map_or_else(|| "No served folders".into(), |err| err.to_string())))
-    }
+    if order.is_some() { Ok((tasks, order)) } else { Err(bad_request(first_error.map_or_else(|| "No served folders".into(), |err| err.to_string()))) }
 }
 
 /// Repo-relative path of a task's current file, in whatever subfolder or

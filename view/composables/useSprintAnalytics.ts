@@ -9,7 +9,10 @@ type VelocityParams = {
     limit?: number
     include_active?: boolean
     metric?: SprintMetric
+    /** On a hub: the served folder whose sprints count. */
+    folder?: string
 }
+type NormalizedVelocityParams = Required<Omit<VelocityParams, 'folder'>> & Pick<VelocityParams, 'folder'>
 
 type SprintFetchOptions = {
     force?: boolean
@@ -19,13 +22,13 @@ type VelocityFetchOptions = {
     force?: boolean
 }
 
-export const DEFAULT_VELOCITY_PARAMS: Required<VelocityParams> = {
+export const DEFAULT_VELOCITY_PARAMS: NormalizedVelocityParams = {
     limit: 8,
     include_active: true,
     metric: 'points',
 }
 
-function normalizeVelocityParams(params: VelocityParams = {}): Required<VelocityParams> {
+function normalizeVelocityParams(params: VelocityParams = {}): NormalizedVelocityParams {
     return {
         limit:
             typeof params.limit === 'number' && params.limit > 0
@@ -34,11 +37,12 @@ function normalizeVelocityParams(params: VelocityParams = {}): Required<Velocity
         include_active:
             typeof params.include_active === 'boolean' ? params.include_active : DEFAULT_VELOCITY_PARAMS.include_active,
         metric: (params.metric ?? DEFAULT_VELOCITY_PARAMS.metric) satisfies SprintMetric,
+        ...(params.folder ? { folder: params.folder } : {}),
     }
 }
 
-function velocityKey(params: Required<VelocityParams>): string {
-    return `${params.metric}:${params.limit}:${params.include_active ? '1' : '0'}`
+function velocityKey(params: NormalizedVelocityParams): string {
+    return `${params.metric}:${params.limit}:${params.include_active ? '1' : '0'}:${params.folder ?? ''}`
 }
 
 /** Loads and caches one report per key. The newest request for a key wins: an older one changes no state. */

@@ -196,10 +196,10 @@
                       v-for="sprintId in t.sprints || []"
                       :key="`${t.id}-sprint-${sprintId}`"
                       class="chip small sprint-chip"
-                      :class="sprintStateClass(sprintId)"
-                      :title="sprintTooltip(sprintId)"
+                      :class="sprintStateClass(taskRecordKey(t.id, sprintId))"
+                      :title="sprintTooltip(taskRecordKey(t.id, sprintId))"
                     >
-                      {{ sprintLabel(sprintId) }}
+                      {{ sprintLabel(taskRecordKey(t.id, sprintId)) }}
                     </span>
                     <span v-if="!(t.sprints && t.sprints.length)" class="muted">—</span>
                   </div>
@@ -210,9 +210,12 @@
                       v-for="releaseId in t.releases || []"
                       :key="`${t.id}-release-${releaseId}`"
                       class="chip small release-chip"
-                      :class="{ 'release-chip--released': releaseLookupLocal[releaseId]?.state === 'released' }"
+                      :class="{
+                        'release-chip--released':
+                          releaseLookupLocal[taskRecordKey(t.id, releaseId)]?.state === 'released',
+                      }"
                     >
-                      {{ releaseLookupLocal[releaseId]?.label ?? `#${releaseId}` }}
+                      {{ releaseLookupLocal[taskRecordKey(t.id, releaseId)]?.label ?? `#${releaseId}` }}
                     </span>
                     <span v-if="!(t.releases && t.releases.length)" class="muted">—</span>
                   </div>
@@ -398,6 +401,7 @@ import type { TaskDTO } from '../api/types'
 import { findCustomValue } from '../utils/customFields'
 import { asList } from '../utils/lookup'
 import { taskAttachments } from '../utils/taskAttachments'
+import { taskRecordKey } from '../utils/recordFolders'
 import { computed } from 'vue'
 import { useTaskTableState, type TaskTableEmit, type TaskTableProps } from '../composables/useTaskTableState'
 import { useColumnDragReorder } from '../composables/useColumnDragReorder'

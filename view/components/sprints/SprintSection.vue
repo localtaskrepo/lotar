@@ -8,11 +8,11 @@
     :total="total"
     :offset="sprintTaskOffset(sprint.id)"
     empty-text="No tasks in this sprint."
-    :pagination-label="`Sprint #${sprint.id} pagination`"
+    :pagination-label="`Sprint #${recordId(sprint.id)} pagination`"
     :data-sprint-id="sprint.id"
     @dragenter.prevent="onSprintDragEnter($event, sprint.id)"
     @dragleave="onSprintDragLeave(sprint.id)"
-    @dragover.prevent="onSprintDragOver"
+    @dragover.prevent="onSprintDragOver($event, sprint.id)"
     @drop.prevent="onSprintDrop($event, sprint.id)"
     @page="goToSprintPage(sprint.id, $event)"
   >
@@ -112,6 +112,7 @@
 import { computed } from 'vue'
 import type { SprintListItem } from '../../api/types'
 import type { SprintBoard } from '../../composables/sprints/sprintBoard'
+import { recordId } from '../../utils/recordFolders'
 import IconGlyph from '../IconGlyph.vue'
 import UiButton from '../UiButton.vue'
 import UiLoader from '../UiLoader.vue'

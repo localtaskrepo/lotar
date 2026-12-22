@@ -6,6 +6,7 @@ import { customFieldEntriesFromTask } from '../composables/useColumns'
 import { ensureCompletionPolicy, useCompletionPolicy } from '../composables/useCompletionPolicy'
 import { formatRelativeTime, parseTaskDate, startOfLocalDay } from '../utils/date'
 import { formatMember } from '../utils/member'
+import { recordId } from '../utils/recordFolders'
 import { projectOf } from '../utils/text'
 import { firstPreviewImage, taskAttachments } from '../utils/taskAttachments'
 import AttachmentTile from './AttachmentTile.vue'
@@ -192,7 +193,7 @@ const dueInfo = computed(() => {
     </div>
     <div v-if="showSprints && task.sprints?.length" class="task-hover-card__row">
       <dt>Sprints</dt>
-      <dd>{{ task.sprints.map((id) => `#${id}`).join(', ') }}</dd>
+      <dd>{{ task.sprints.map((id) => `#${recordId(id)}`).join(', ') }}</dd>
     </div>
     <div v-if="showModified && modifiedInfo" class="task-hover-card__row">
       <dt>Updated</dt>

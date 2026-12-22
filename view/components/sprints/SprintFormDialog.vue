@@ -38,6 +38,14 @@
           <input class="input" v-model="form.goal" placeholder="Optional goal" />
         </label>
       </div>
+      <label v-if="modal.mode === 'create' && projectOptions.length" class="sprint-form__field">
+        <span class="muted">Project</span>
+        <select class="input" v-model="modal.project">
+          <option v-for="option in projectOptions" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+      </label>
       <div class="sprint-form__grid sprint-form__grid--schedule">
         <label class="sprint-form__field">
           <span class="muted">Planned start</span>
@@ -109,7 +117,7 @@ import UiModal from '../UiModal.vue'
 const props = defineProps<{ state: ReturnType<typeof useSprintDialogs>; busy: boolean }>()
 const emit = defineEmits<{ refresh: [] }>()
 
-const { modal, form, submitting, closeModal, submitModal } = props.state
+const { modal, projectOptions, form, submitting, closeModal, submitModal } = props.state
 const firstField = ref<HTMLInputElement | null>(null)
 
 watch(

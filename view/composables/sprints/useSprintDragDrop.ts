@@ -3,6 +3,7 @@ import { api } from '../../api/client'
 import type { SprintAssignmentRequest, TaskDTO } from '../../api/types'
 import { showToast } from '../../components/toast'
 import { errorMessage } from '../../utils/errors'
+import { canHoldTask, folderOfTasks, recordId } from '../../utils/recordFolders'
 import { normalizeSprintMembership } from '../../utils/sprintPlanning'
 import type { ColKey } from '../useColumns'
 import { useCopyModifier } from '../useCopyModifier'
@@ -61,6 +62,9 @@ export function useSprintDragDrop(options: {
     // authoritative, and generation counters discard the loads it replaces.
     const dragBlocked = computed(() => reordering.value || Object.keys(lifecycleBusy).length > 0)
 
+    /** Whether two tasks have one order: on a hub, each folder orders its own backlog. */
+    const shareOrder = (task: string, other: string) => folderOfTasks([task, other]) !== null
+
     function onRowDragOver(event: DragEvent, task: string, sprint: number | null) {
         if (!draggingTaskId.value || draggingCol.value || dragBlocked.value) return
         if (!isContainerManual(sprint)) {
@@ -76,6 +80,12 @@ export function useSprintDragDrop(options: {
             return
         }
         hideReorderHint()
+        if (!shareOrder(draggingTaskId.value, task)) {
+            rowMarker.value = null
+            // From another list the drop still moves the task; within this one there is no place for it.
+            if (draggingSourceSprint.value === sprint) event.stopPropagation()
+            return
+        }
         event.preventDefault()
         event.stopPropagation()
         const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect()
@@ -100,7 +110,7 @@ export function useSprintDragDrop(options: {
         const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect()
         const position = event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after'
         rowMarker.value = null
-        const manual = isContainerManual(sprint)
+        const manual = isContainerManual(sprint) && shareOrder(task, anchor)
         if (source === sprint && !manual) {
             showReorderHint(event, sprint)
             onTaskDragEnd()
@@ -161,7 +171,7 @@ export function useSprintDragDrop(options: {
         const targetMeta = sprintLookup.value[sprintId]
         const sprintState = (targetMeta?.state || '').toLowerCase()
         const isClosedTarget = sprintState === 'complete'
-        const sprintName = targetMeta?.label || `Sprint #${sprintId}`
+        const sprintName = targetMeta?.label || `Sprint #${recordId(sprintId)}`
         if (isClosedTarget && !allowClosed.value) {
             if (!options.silent) {
                 showToast(`Enable "Allow editing closed sprints" above to modify ${sprintName}.`)
@@ -212,7 +222,7 @@ export function useSprintDragDrop(options: {
         const targetMeta = sprintLookup.value[sprintId]
         const sprintState = (targetMeta?.state || '').toLowerCase()
         const isClosedTarget = sprintState === 'complete'
-        const sprintName = targetMeta?.label || `Sprint #${sprintId}`
+        const sprintName = targetMeta?.label || `Sprint #${recordId(sprintId)}`
         if (isClosedTarget && !allowClosed.value) {
             if (!options.silent) {
                 showToast(`Enable "Allow editing closed sprints" above to modify ${sprintName}.`)
@@ -273,7 +283,7 @@ export function useSprintDragDrop(options: {
     }
 
     function onSprintDragEnter(_event: DragEvent, id: number) {
-        if (!draggingTaskId.value) return
+        if (!draggingTaskId.value || !canHoldTask(id, draggingTaskId.value)) return
         hoverSprintId.value = id
     }
 
@@ -283,8 +293,9 @@ export function useSprintDragDrop(options: {
         }
     }
 
-    function onSprintDragOver(event: DragEvent) {
-        if (!draggingTaskId.value) return
+    function onSprintDragOver(event: DragEvent, id: number) {
+        // Not accepted: the browser shows that the task cannot go here and sends no drop.
+        if (!draggingTaskId.value || !canHoldTask(id, draggingTaskId.value)) return
         event.preventDefault()
         if (event.dataTransfer) {
             const copyMode = resolveCopyModifier(event)
@@ -305,6 +316,10 @@ export function useSprintDragDrop(options: {
         const source = draggingSourceSprint.value
         const copyMode = resolveCopyModifier(event)
         hoverSprintId.value = null
+        if (!canHoldTask(id, taskId)) {
+            onTaskDragEnd()
+            return
+        }
         if (!allowClosed.value) {
             if (isClosedSprintId(id)) {
                 showToast(`Enable "Allow editing closed sprints" above to modify ${sprintLabelById(id)}.`)

@@ -1,11 +1,11 @@
 title: Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: triage
-assignee: '@fix-fable'
+assignee: '@review'
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-23T03:47:25.214805+00:00
+modified: 2026-12-23T04:20:12.807119+00:00
 due_date: 2026-12-23T03:00:00+00:00
 relationships:
   blocks:
@@ -459,6 +459,67 @@ comments:
 - date: 2026-12-23T03:03:00.326301+00:00
   author: automation
   text: 'Live failure handed to @fix-fable: the same failure came back after @fix (owner 2026-12-19, STD-1179). The live check delivers again once its fix is merged or it is back in the queue.'
+- date: 2026-12-23T04:19:40.501637+00:00
+  author: claude
+  text: |-
+    Live check failed again on the build with the last fix (723 MB after 24 h 53 min); new cause found and fixed in `6cc29c64a`: every ticket-folder scan made one needless `stat` call per ticket file.
+
+    **Live reading, 2026-12-23 03:47 UTC**
+    - Standards server PID `90527`, `0.18.0-next.2` (has `dcabf7747`), up 24 h 53 min
+    - `footprint 90527`: 723 MB, 130 MB reclaimable, peak 1416 MB. `heap -s`: 401 MB live. After-release item 1 fails
+    - `ps -o utime,time`: 874 min CPU in 25 h (58% of a core), 61% of it kernel time. 39 s CPU in 32 s while I watched. No request-free hour exists on this server, so item 2 can't pass as written
+    - The last fix worked: 11 event buffers of 416 KB left, was 277
+    - All three after-release items stay unticked
+
+    **Cause**
+    - `sample 90527 30`, named with a symbol build of the same tag: 17 `/api/tasks/list` requests in 30 s took 8 s each, 5 ticket reads 9 s each, one ticket create 23 s
+    - Two thirds of all `stat` time was `path.is_file()` in `walk` (`crates/lotar-core/src/storage/layout.rs`), called for every ticket file by lists, ID lookups and the next-number scan
+    - The server has 5,258 tickets (INBOX 3,917, STD 1,341). Alone a scan's stats cost 20 ms; with about five requests scanning at once they take seconds
+    - Memory follows from that: `leaks --referenceTree` shows one in-flight list request holding 115 MB (all tickets loaded). Five slow requests at once is the 400 MB of live heap
+
+    **Fix**
+    - `walk` trusts the folder entry's type for a plain file and stats only symlinks, which still work
+    - Test `a_scan_stats_only_symlinked_task_files`
+
+    **Not fixed here**
+    - A list still loads every ticket (about 115 MB per request), walks the folder twice and re-validates the config per request (about 11% of its time). Next step if 24 h on the new build still misses
+    - Idle CPU can only be read if "idle" is redefined for a server that always has requests
+
+    **Sources**
+    - Rust std docs, `DirEntry::file_type`: free on most Unix platforms, no extra system call (doc.rust-lang.org/std/fs/struct.DirEntry.html)
+    - users.rust-lang.org thread 55925: `d_type` exists to avoid a `stat`
+    - Gregory Szorc, "Global Kernel Locks in APFS" (2018), OpenRadar 45672132, Apple forum thread 800906: parallel folder reads and stats on APFS contend on kernel locks
+  report:
+    commits:
+    - hash: 6cc29c64a
+      what: a scan for ticket files no longer makes a stat call per file
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core --lib -E 'test(a_scan_stats_only_symlinked_task_files)'
+      result: passed
+      reason: fails without the fix (23 stat calls instead of 3)
+    - command: cargo nextest run --workspace --no-fail-fast -E 'test(/symlink|archiv|max_number|nested|list_from_memory|run_cost|layout|locate|task_index/)'
+      result: passed
+      reason: 74 tests, after cargo build (the first run failed on a stale lotar binary)
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the changed Rust file
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflict with main df3025a4a
+    - command: live footprint under 400 MB after 24 h
+      result: failed
+      reason: 723 MB on 0.18.0-next.2 after 24 h 53 min
+    - command: idle CPU under 5% over a request-free hour
+      result: failed
+      reason: no request-free hour exists; 39 s of CPU in 32 s at 03:52 UTC
+    next: 'Review and merge 6cc29c64a; after 24 h on a build with it, read footprint and CPU again. If still over: each list request loads all 5,258 tickets (about 115 MB) and re-validates the config'
+  job: job-20261223T034654.073Z-251
+- date: 2026-12-23T04:19:47.248170+00:00
+  author: claude
+  text: 'Correction to the comment above: the overlap check ran against main at `e5e6b3e94`, not `df3025a4a` (the branch''s base). No conflict.'
+  job: job-20261223T034654.073Z-251
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
@@ -908,4 +969,13 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A777c4729b07e94ce1b73a7fd568db41c777a0963b0fd92e3d1a752c785c822ce
+- at: 2026-12-23T04:20:12.807119+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review'
 fix_provider: claude

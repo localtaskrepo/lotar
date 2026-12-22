@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { api } from '../../api/client'
 import { showToast } from '../../components/toast'
+import { taskRecordKey } from '../../utils/recordFolders'
 import {
     notifySprintAssignment,
     parseSprintToken,
@@ -136,6 +137,7 @@ export function useTaskPanelSprintAssignment(options: {
             const payload = sprintAssignmentRequest([taskId], sprintDialogMode.value, sprintDialogSelection.value, {
                 allowClosed: sprintDialogAllowClosed.value,
             })
+            if (typeof payload.sprint === 'number') payload.sprint = taskRecordKey(taskId, payload.sprint)
             const response =
                 sprintDialogMode.value === 'add' ? await api.sprintAdd(payload) : await api.sprintRemove(payload)
             const changed = response.modified.length
@@ -207,7 +209,7 @@ export function useTaskPanelSprintAssignment(options: {
         try {
             const response = await api.sprintRemove({
                 tasks: [taskId],
-                sprint: sprintId,
+                sprint: taskRecordKey(taskId, sprintId),
                 cleanup_missing: true,
             })
             const changed = response.modified.length

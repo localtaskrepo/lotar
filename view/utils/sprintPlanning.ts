@@ -1,5 +1,6 @@
 import type { TaskDTO } from '../api/types'
 import { fromDateTimeInputValue, safeTimestamp, toDateTimeInputValue } from './date'
+import { taskRecordKey } from './recordFolders'
 import { displayText } from './text'
 
 // -- Form values -------------------------------------------------------------------
@@ -191,10 +192,16 @@ export function normalizeSprintMembership(raw: unknown): number[] {
 }
 
 /** A task with tags and sprint membership in a predictable shape. */
+/** A task as the sprint page holds it: its sprints under the record keys the sprint list has. */
 export function normalizeTaskRecord(task: TaskDTO): TaskDTO {
     const tags = Array.isArray(task.tags) ? [...task.tags] : []
-    const sprints = normalizeSprintMembership(task.sprints)
-    return { ...task, tags, sprints }
+    const sprints = normalizeSprintMembership(task.sprints).map((id) => taskRecordKey(task.id, id))
+    const order = task.sprint_order
+    if (!order) return { ...task, tags, sprints }
+    const sprint_order = Object.fromEntries(
+        Object.entries(order).map(([id, position]) => [taskRecordKey(task.id, Number(id)), position]),
+    )
+    return { ...task, tags, sprints, sprint_order }
 }
 
 export function sprintMembershipMatches(previous: TaskDTO | null | undefined, next: TaskDTO): boolean {

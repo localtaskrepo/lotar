@@ -204,7 +204,11 @@ pub struct SprintBacklogResponse {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SprintListItem {
+    /// Unique in its folder only.
     pub id: u32,
+    /// On a hub: the served folder that holds it, as `?folder=` takes it (DEV-1575).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub folder: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     pub display_name: String,
@@ -252,6 +256,9 @@ pub struct SprintListResponse {
     pub missing_sprints: Vec<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub integrity: Option<SprintIntegrityDiagnostics>,
+    /// On a hub: every served folder, in the order the sprints are listed.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub folders: Vec<super::RecordFolder>,
 }
 
 #[cfg(test)]

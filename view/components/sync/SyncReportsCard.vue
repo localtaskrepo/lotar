@@ -59,9 +59,12 @@
                 <span v-if="report.source === 'external'" class="pill pill--muted report-item__status-chip"
                   >External</span
                 >
-                <span v-else-if="!project && report.project" class="pill pill--muted report-item__status-chip">{{
-                  report.project
-                }}</span>
+                <span
+                  v-else-if="!project && reportPlace(report)"
+                  class="pill pill--muted report-item__status-chip"
+                  :title="report.folder"
+                  >{{ reportPlace(report) }}</span
+                >
               </div>
               <span class="muted report-item__date">{{ formatDateTime(report.created_at) }}</span>
             </div>
@@ -117,6 +120,11 @@ function reportStatusLabel(status?: string | null): string {
   if (normalized === 'partial') return 'Some failed'
   if (normalized === 'running') return 'Running'
   return normalized.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase())
+}
+
+/** Whose report it is: its project, or on a hub the name of its folder. */
+function reportPlace(report: ReportListItem): string {
+  return report.project || report.folder?.split(/[\\/]/).pop() || ''
 }
 
 function reportActionLabel(report: ReportListItem): string {
@@ -260,9 +268,10 @@ function reportStatusClass(status?: string | null): string {
 
 .report-item__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
 .report-item__chips {
@@ -273,13 +282,14 @@ function reportStatusClass(status?: string | null): string {
 
 .report-item__date {
   font-size: 0.75rem;
+  margin-left: auto;
   text-align: right;
 }
 
 .report-item__row--name {
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: 4px 12px;
 }
 
 .report-item__status-chip {

@@ -127,6 +127,7 @@ vi.mock('../composables/useProjects', () => ({
             { prefix: 'PRJ', name: 'Project' },
             { prefix: 'ACME', name: 'Acme Co' },
         ]),
+        status: ref('ready'),
         refresh: vi.fn(async () => {}),
     }),
 }))

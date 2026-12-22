@@ -6,6 +6,7 @@ import { customFieldEntriesFromTask, injectColumnStore } from '../composables/us
 import { formatMember, memberColor, memberInitials } from '../utils/member'
 import { relationshipCategories, relationshipEntries } from '../utils/relationships'
 import { taskAttachments } from '../utils/taskAttachments'
+import { taskRecordKey } from '../utils/recordFolders'
 import ChildProgressCount from './ChildProgressCount.vue'
 import IconGlyph from './IconGlyph.vue'
 
@@ -174,9 +175,9 @@ const hasMeta = computed(() => hasPrimaryMeta.value || showSprints.value || rela
         v-for="sprintId in task.sprints"
         :key="`${task.id}-sprint-${sprintId}`"
         class="chip small sprint-chip"
-        :class="sprint.stateClass(sprintId)"
-        :title="sprint.tooltip(sprintId)"
-        >{{ sprint.label(sprintId) }}</span
+        :class="sprint.stateClass(taskRecordKey(task.id, sprintId))"
+        :title="sprint.tooltip(taskRecordKey(task.id, sprintId))"
+        >{{ sprint.label(taskRecordKey(task.id, sprintId)) }}</span
       >
     </div>
   </footer>

@@ -45,7 +45,8 @@ Endpoints with quick examples. For full schema see [OpenAPI](../openapi.json).
 - POST /api/sync/push (SyncRequest) -> { data: SyncResponse }
 - POST /api/sync/validate (SyncValidateRequest) -> { data: SyncValidateResponse }
 - GET  /api/sync/reports/list?project=PREFIX&limit=N&offset=N -> { data: SyncReportListResponse }
-- GET  /api/sync/reports/get?path=<relative>[&project=PREFIX] -> { data: SyncReport }
+- GET  /api/sync/reports/get?path=<relative>[&project=PREFIX&folder=PATH] -> { data: SyncReport }
+- On a hub, `/api/sync/reports/list`, `/api/sprints/*` and `/api/releases/*` read every served folder: each record names its `folder`, and `?folder=` or `?project=` reads one ([Hub](./serve.md))
 - GET  /api/agents/profiles[?project=PREFIX] -> { data: { profiles: AgentProfileInfo[], installed_runners: string[], project: string | null } } (name, runner, description?, model?, effort?, provider?, permissions), in config order; without `project` the default project is used
 - POST /api/agents/profiles (AgentProfileCreateRequest: name, runner, project?, global?, model?, effort?, permissions?) -> { data: ConfigSetResponse }; refuses a name that already exists for that scope
 - POST /api/jobs (AgentJobCreateRequest; optional `model`/`effort`/`provider`/`session` override the profile for this run) -> { data: AgentJobCreateResponse }
@@ -68,7 +69,7 @@ Endpoints with quick examples. For full schema see [OpenAPI](../openapi.json).
 - POST /api/sprints/delete ({ sprint, cleanup_missing? }) -> { data: SprintDeleteResponse }; sprint must be >= 1; 404 for unknown sprint ids; tasks keep their data; a failed reference cleanup after the file is gone answers the cause's status with `Sprint #N deleted, but cleaning task references failed: …`
 - POST /api/sprints/add | /api/sprints/remove (SprintAssignmentRequest: { sprint?, tasks?, query?, allow_closed?, force_single?, cleanup_missing? }) -> { data: SprintAssignmentResponse }; `query` also acts on the tasks it selects (web search syntax, the shared task query)
 - GET /api/sprints/backlog[?status&tags&assignee&project&query&limit&cleanup_missing] -> { data: SprintBacklogResponse }; tasks in no sprint, selected with the `/api/tasks/list` grammar (including `query`; `tag` is an alias of `tags`), in manual backlog order unless `sort_by` is given; invalid values return 400
-- GET /api/releases/list -> { data: ReleaseListResponse }; releases in version order with state, dates and task counts ([Releases](./releases.md))
+- GET /api/releases/list[?project=PREFIX&folder=PATH] -> { data: ReleaseListResponse }; releases in version order with state, dates and task counts ([Releases](./releases.md))
 - GET /api/releases/get?release=<id|#id|version|label> -> { data: ReleaseGetResponse }; the release, its tickets and history; 404 for an unknown id
 - GET /api/releases/backlog[?project&query&...&limit&offset&ids] -> { data: ReleaseBacklogResponse }; open tickets in no release, narrowed with the `/api/tasks/list` grammar; with `ids` (up to 100), the named tickets as rows in `named`, the backlog `positions` of those in it and the `total`
 - POST /api/releases/create (ReleaseCreateRequest: { version, label?, notes?, planned_date?, released_at? }) | /api/releases/update (ReleaseUpdateRequest: { release, ...fields }; empty string clears) | /api/releases/release ({ release, at? }) | /api/releases/reopen ({ release }) -> { data: ReleaseMutationResponse }
@@ -107,7 +108,7 @@ Projects, people and config
 - GET  /api/config/inspect[?project=PREFIX] -> { data: ConfigInspectResult }; effective values with the source of each (there is no CLI `config inspect`; use `lotar config show --explain`)
 
 Sprints
-- GET  /api/sprints/list[?limit=N&offset=N] -> { data: sprints }
+- GET  /api/sprints/list[?project=PREFIX&folder=PATH&limit=N&offset=N] -> { data: sprints }
 - GET  /api/sprints/summary?sprint=ID, /api/sprints/burndown?sprint=ID -> { data }; sprint analytics
 - GET  /api/sprints/velocity[?limit=N&include_active=true&metric=...] -> { data }
 - POST /api/sprints/order ({ task, sprint?, before?, after?, allow_closed? }) -> { data: TaskOrderResponse }; moves a task before or after another in the backlog or a sprint

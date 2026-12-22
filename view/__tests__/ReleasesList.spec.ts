@@ -305,7 +305,7 @@ describe('ReleasesList', () => {
         planned.dispatchEvent(new Event('input'))
         form.dispatchEvent(new Event('submit'))
         await flushPromises()
-        expect(api.releaseCreate).toHaveBeenCalledWith({ version: 'v0.12.0', planned_date: '2026-12-01' })
+        expect(api.releaseCreate).toHaveBeenCalledWith({ version: 'v0.12.0', planned_date: '2026-12-01' }, undefined)
     })
 
     it('narrows the tickets and counts to the project picked (DEV-464)', async () => {

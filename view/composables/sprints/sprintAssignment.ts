@@ -5,6 +5,7 @@ import type {
     SprintListItem,
 } from '../../api/types'
 import { showToast } from '../../components/toast'
+import { recordId } from '../../utils/recordFolders'
 import { titleCase } from '../../utils/text'
 import { notifyIntegrity } from './notifyIntegrity'
 
@@ -13,7 +14,7 @@ export type SprintAssignMode = 'add' | 'remove'
 /** What a task can be assigned to: the relative targets, then every sprint by ID. */
 export function sprintTargetOptions(sprints: SprintListItem[], active: SprintListItem[]) {
     const label = (sprint: SprintListItem) =>
-        `#${sprint.id} ${sprint.label || sprint.display_name || `Sprint ${sprint.id}`}`
+        `#${recordId(sprint.id)} ${sprint.label || sprint.display_name || `Sprint ${recordId(sprint.id)}`}`
     const single = active[0]
     const activeLabel = !single
         ? 'Auto (requires an active sprint)'

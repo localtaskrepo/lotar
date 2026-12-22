@@ -647,13 +647,13 @@ describe('SyncHub scope isolation', () => {
         await item.trigger('click')
         await flushPromises()
         // Global aggregator item resolves via the global root even though report.project is ALPHA.
-        expect(api.syncReportGet).toHaveBeenCalledWith('glob-1.yml', undefined)
+        expect(api.syncReportGet).toHaveBeenCalledWith('glob-1.yml', undefined, undefined)
 
         await switchScope(wrapper, 'ALPHA')
         const alphaItem = wrapper.findAll('.report-item').find((el) => el.text().includes('avremote'))!
         await alphaItem.trigger('click')
         await flushPromises()
-        expect(api.syncReportGet).toHaveBeenCalledWith('alpha-1.yml', 'ALPHA')
+        expect(api.syncReportGet).toHaveBeenCalledWith('alpha-1.yml', 'ALPHA', undefined)
         wrapper.unmount()
     })
 
@@ -680,8 +680,8 @@ describe('SyncHub scope isolation', () => {
         const item = wrapper.findAll('.report-item').find((el) => el.text().includes('extremote'))!
         await item.trigger('click')
         await flushPromises()
-        expect(api.syncReportGet).toHaveBeenCalledWith('ext-9.yml', 'ALPHA')
-        expect(api.syncReportGet).toHaveBeenCalledWith('ext-9.yml', undefined)
+        expect(api.syncReportGet).toHaveBeenCalledWith('ext-9.yml', 'ALPHA', undefined)
+        expect(api.syncReportGet).toHaveBeenCalledWith('ext-9.yml', undefined, undefined)
         expect(wrapper.text()).not.toContain('Failed to load report')
         wrapper.unmount()
     })
@@ -1320,7 +1320,7 @@ describe('SyncHub external runs and field attribution (B3)', () => {
         const storedItem = wrapper.findAll('.report-item').find((el) => el.text().includes('shared'))!
         await storedItem.trigger('click')
         await flushPromises()
-        expect(api.syncReportGet).toHaveBeenCalledWith('ext-7.yml', 'ALPHA')
+        expect(api.syncReportGet).toHaveBeenCalledWith('ext-7.yml', 'ALPHA', undefined)
 
         // A pathless run keeps its accumulated progress entries after completion.
         emitSse('sync_started', {

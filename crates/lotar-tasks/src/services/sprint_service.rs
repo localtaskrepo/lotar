@@ -665,6 +665,7 @@ pub fn sprint_record_to_list_item(record: &SprintRecord, reference: Timestamp) -
     let capacity = plan.and_then(|plan| plan.capacity.as_ref());
     crate::api_types::SprintListItem {
         id: record.id,
+        folder: None,
         label: record.sprint.plan.as_ref().and_then(|plan| plan.label.clone()),
         display_name: crate::services::sprint_assignment::sprint_display_name(record),
         created: record.sprint.created.clone(),

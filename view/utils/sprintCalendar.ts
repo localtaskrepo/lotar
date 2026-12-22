@@ -1,5 +1,6 @@
 import type { SprintListItem } from '../api/types'
 import { parseTaskDate, startOfLocalDay, toDateKey } from './date'
+import { recordId } from './recordFolders'
 
 export interface SprintCalendarDayEntry {
     id: number
@@ -83,7 +84,7 @@ function normalizeSprintWindow(sprint: SprintListItem): SprintWindow | null {
 }
 
 function labelForSprint(sprint: SprintListItem): string {
-    return sprint.display_name || sprint.label || `Sprint ${sprint.id}`
+    return sprint.display_name || sprint.label || `Sprint ${recordId(sprint.id)}`
 }
 
 function addDay(date: Date): Date {

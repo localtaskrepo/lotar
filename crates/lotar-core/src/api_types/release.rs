@@ -8,7 +8,11 @@ use super::{TaskDTO, TaskListRow};
 /// A release (DEV-393) with counts over its tickets.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ReleaseListItem {
+    /// Unique in its folder only.
     pub id: u32,
+    /// On a hub: the served folder that holds it, as `?folder=` takes it (DEV-1575).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub folder: Option<String>,
     pub version: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub label: Option<String>,
@@ -57,6 +61,20 @@ pub struct ReleaseListResponse {
     /// In version order.
     #[serde(default)]
     pub releases: Vec<ReleaseListItem>,
+    /// On a hub: every served folder, in the order the releases are listed.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub folders: Vec<RecordFolder>,
+}
+
+/// A folder a hub serves, with its projects (DEV-1575): its sprints and releases hold these projects' tickets.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RecordFolder {
+    /// Its tasks folder, as `?folder=` takes it.
+    pub folder: String,
+    pub projects: Vec<String>,
+    /// On `/api/sprints/list`: sprint IDs its tickets name that have no sprint there.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub missing_sprints: Vec<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

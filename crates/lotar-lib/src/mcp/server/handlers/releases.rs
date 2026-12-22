@@ -64,7 +64,7 @@ pub(crate) fn handle_release_list(req: JsonRpcRequest) -> JsonRpcResponse {
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let storage = Storage { root_path: resolver.path };
     match ReleaseService::list_items(&storage) {
-        Ok(releases) => text_result(req.id, &ReleaseListResponse { status: "ok".to_string(), total: releases.len(), releases }),
+        Ok(releases) => text_result(req.id, &ReleaseListResponse { status: "ok".to_string(), total: releases.len(), releases, folders: Vec::new() }),
         Err(error) => domain_error(req.id, &error),
     }
 }

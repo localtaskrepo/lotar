@@ -210,10 +210,12 @@ import { useSprintWindow } from '../composables/sprints/useSprintWindow'
 import { useConfig } from '../composables/useConfig'
 import { useProjectFilterSync } from '../composables/useFilterBuilder'
 import { useFilterOptions } from '../composables/useFilterOptions'
+import { useRecordProjects } from '../composables/useRecordProjects'
 import { useReleaseFilterOptions, useReleases } from '../composables/useReleases'
 import { useSprintFilterOptions, useSprints } from '../composables/useSprints'
 import { useSse } from '../composables/useSse'
 import { featureSprintMeta } from '../features/registry'
+import { folderOfProject, recordId, recordsInFolder, taskRecordKey } from '../utils/recordFolders'
 import { onJson } from '../utils/sseJson'
 import { eventTaskId } from '../utils/taskEventBatch'
 
@@ -227,7 +229,6 @@ const {
   missingSprints,
   hasMissing: hasMissingSprints,
 } = useSprints()
-const sprintFilterOptions = useSprintFilterOptions(sprints)
 const { releases: releaseList } = useReleases()
 const releaseFilterOptions = useReleaseFilterOptions(releaseList)
 const {
@@ -257,7 +258,11 @@ const { onFilterUpdate, clearFilters: clearFiltersAction } = useProjectFilterSyn
   routePath: '/sprints',
 })
 
-const sprintWindow = useSprintWindow(sprints, sprintDefaults)
+// On a hub, the sprints the selected project's tickets can be in.
+const scopedSprints = computed(() => recordsInFolder(sprints.value, folderOfProject(project.value)))
+const sprintFilterOptions = useSprintFilterOptions(scopedSprints)
+
+const sprintWindow = useSprintWindow(scopedSprints, sprintDefaults)
 const {
   timeRange,
   timeRangeChoices,
@@ -268,7 +273,7 @@ const {
   showAllowClosedControl,
 } = sprintWindow
 
-const taskState = useSprintTasks(filter, project, sprints)
+const taskState = useSprintTasks(filter, project, scopedSprints)
 const {
   tasks,
   tasksLoading,
@@ -347,7 +352,7 @@ const board: SprintBoard = {
   taskState,
 }
 
-const dialogs = useSprintDialogs({ getTasksForSprint: lists.getTasksForSprint, refreshAll })
+const dialogs = useSprintDialogs({ getTasksForSprint: lists.getTasksForSprint, project, refreshAll })
 const { deleteDialogSubmitting, openCreate, openEdit, openDelete } = dialogs
 
 const {
@@ -375,9 +380,15 @@ const {
 
 const backlogRef = ref<ComponentPublicInstance | null>(null)
 
+const { projectsLabel } = useRecordProjects()
 const missingSprintMessage = computed(() => {
   if (!hasMissingSprints.value) return ''
-  return missingSprints.value.map((id) => `#${id}`).join(', ')
+  return missingSprints.value
+    .map((id) => {
+      const projects = projectsLabel(id)
+      return projects ? `#${recordId(id)} (${projects})` : `#${recordId(id)}`
+    })
+    .join(', ')
 })
 
 const filtersActive = computed(() => Object.entries(filter.value).some(([key, value]) => key !== 'order' && !!value))
@@ -461,7 +472,7 @@ onMounted(() => {
     if (disposed) return
     if (!Array.isArray(order) || !order.every((id: unknown) => typeof id === 'string')) return
     if (sprintId != null && (!Number.isInteger(sprintId) || sprintId <= 0)) return
-    lists.supersedeOrderLoads(sprintId ?? null)
+    lists.supersedeOrderLoads(sprintId == null ? null : taskRecordKey(order[0] ?? '', sprintId))
     // Notifications may race after commit; reconcile current metadata rather
     // than applying a delayed writer's snapshot over a newer order.
     void Promise.all([refreshTasks(), refreshBacklogOrder()])

@@ -3,6 +3,7 @@ import { api } from '../../api/client'
 import type { SprintListItem } from '../../api/types'
 import { showToast } from '../../components/toast'
 import { errorMessage } from '../../utils/errors'
+import { folderOfTasks, recordsInFolder } from '../../utils/recordFolders'
 import {
     notifySprintAssignment,
     sprintAssignmentChanged,
@@ -23,7 +24,11 @@ export function useTaskSprintDialog(options: {
     // The last used choices, offered again when the dialog opens.
     const sprintSelection = ref('active')
     const allowClosedSprint = ref(false)
-    const sprintOptions = computed(() => sprintTargetOptions(sprints.value, activeSprints.value))
+    const sprintDialogIds = ref<string[]>([])
+    const sprintOptions = computed(() => {
+        const folder = folderOfTasks(sprintDialogIds.value)
+        return sprintTargetOptions(recordsInFolder(sprints.value, folder), recordsInFolder(activeSprints.value, folder))
+    })
 
     watch(
         sprintOptions,
@@ -37,7 +42,6 @@ export function useTaskSprintDialog(options: {
 
     const sprintDialogOpen = ref(false)
     const sprintDialogSubmitting = ref(false)
-    const sprintDialogIds = ref<string[]>([])
     const sprintDialogMode = ref<SprintAssignMode>('add')
     const sprintDialogSelection = ref('active')
     const sprintDialogAllowClosed = ref(false)
@@ -62,6 +66,10 @@ export function useTaskSprintDialog(options: {
         const unique = Array.from(new Set(ids))
         if (!unique.length) {
             showToast('Select at least one task first')
+            return
+        }
+        if (folderOfTasks(unique) === null) {
+            showToast('A sprint holds the tasks of one project folder: select tasks of one project')
             return
         }
         sprintDialogIds.value = unique

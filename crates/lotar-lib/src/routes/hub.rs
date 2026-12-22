@@ -1,4 +1,5 @@
 use super::*;
+use crate::api_types::RecordFolder;
 use crate::storage::TaskId;
 use crate::workspace::TasksDirectorySource;
 use std::cell::RefCell;
@@ -123,6 +124,26 @@ impl Hub {
         let by_project = |project: &str| self.project_index(projects, project);
         let query = |key| req.query.get(key).map(String::as_str);
         let project = value("project").or_else(|| query("project"));
+        // A folder's sprints and releases hold only its own tickets: their
+        // writes go to the server's own folder (DEV-997), or to the one
+        // `?folder=` names, as the CLI in a served folder does (DEV-1460).
+        // An unscoped relationship repair, a change for every project of
+        // a folder, names the folder too; other writes, a project-scoped
+        // repair included, keep their routing (DEV-1425, DEV-1426).
+        // Reads of sprints, releases and sync reports take it as well (DEV-1575).
+        let own_only = path.starts_with("/api/sprints/") || path.starts_with("/api/releases/");
+        let by_folder = own_only || (read && path.starts_with("/api/sync/reports/")) || (path == "/api/relationships/repair" && project.is_none());
+        let folder = match query("folder").filter(|_| by_folder) {
+            Some(folder) => {
+                let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+                let wanted = canonical(Path::new(folder));
+                match self.folders.iter().position(|served| canonical(&served.path) == wanted) {
+                    Some(index) => Some(index),
+                    None => return bad_request(format!("{folder} is not a folder this server serves")),
+                }
+            }
+            None => None,
+        };
         let mut write_owner = 0;
         let mut ids = ["task_id", "ticket_id"].into_iter().flat_map(|key| [query(key), value(key)]).flatten().collect::<Vec<_>>();
         if path.starts_with("/api/tasks/") {
@@ -155,24 +176,6 @@ impl Hub {
             // written, and a target in another repo is stored there as
             // `repo:ID` or refused (DEV-1543).
             ids.extend(value("target"));
-            // A folder's sprints and releases hold only its own tickets: their
-            // writes go to the server's own folder (DEV-997), or to the one
-            // `?folder=` names, as the CLI in a served folder does (DEV-1460).
-            // An unscoped relationship repair, a change for every project of
-            // a folder, names the folder too; other writes, a project-scoped
-            // repair included, keep their routing (DEV-1425, DEV-1426).
-            let own_only = path.starts_with("/api/sprints/") || path.starts_with("/api/releases/");
-            let folder = match query("folder").filter(|_| own_only || (path == "/api/relationships/repair" && project.is_none())) {
-                Some(folder) => {
-                    let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-                    let wanted = canonical(Path::new(folder));
-                    match self.folders.iter().position(|served| canonical(&served.path) == wanted) {
-                        Some(index) => Some(index),
-                        None => return bad_request(format!("{folder} is not a folder this server serves")),
-                    }
-                }
-                None => None,
-            };
             let own_folder = own_only.then(|| folder.unwrap_or(0));
             if owners.len() > 1 || own_folder.is_some_and(|own| owners.iter().any(|index| *index != own)) {
                 let mut spanned = owners.clone();
@@ -188,13 +191,11 @@ impl Hub {
         }
         let selected = if !read {
             Some(write_owner)
-        } else if path.starts_with("/api/jobs")
-            || matches!(path.as_str(), "/api/projects/list" | "/api/branding")
-            || path.starts_with("/api/branding/")
-            || path.starts_with("/api/sprints/")
-            || path.starts_with("/api/releases/")
-        {
+        } else if path.starts_with("/api/jobs") || matches!(path.as_str(), "/api/projects/list" | "/api/branding") || path.starts_with("/api/branding/") {
             None
+        } else if by_folder {
+            // Without a folder or a served project the read covers every folder.
+            folder.or_else(|| project.and_then(by_project))
         } else {
             ids.iter().find_map(|id| from_id(id)).or_else(|| project.and_then(by_project))
         };
@@ -245,6 +246,50 @@ impl Drop for ResetRequest {
 
 pub(super) fn unscoped() -> Option<Arc<Hub>> {
     REQUEST.with_borrow(|req| req.as_ref().filter(|req| req.root.is_none()).map(|req| Arc::clone(&req.hub)))
+}
+
+/// On a hub, the folder the request reads or writes, as `?folder=` takes it.
+pub(super) fn request_folder() -> Option<String> {
+    REQUEST.with_borrow(|req| req.as_ref().map(|req| req.root.as_deref().unwrap_or_else(|| req.hub.primary()).display().to_string()))
+}
+
+/// The folders a read of sprints, releases or sync reports covers: on a hub every served one, unless the request
+/// names a folder or project; none when no served folder holds the project (DEV-1575). Each comes with the path its
+/// records carry as `folder` on a hub.
+pub(super) fn record_folders(req: &HttpRequest) -> Result<Vec<(TasksDirectoryResolver, Option<String>)>, HttpResponse> {
+    let Some(hub) = unscoped() else {
+        return Ok(vec![(resolve_tasks_dir()?, request_folder())]);
+    };
+    if req.query.get("project").is_some_and(|project| !project.trim().is_empty()) {
+        return Ok(Vec::new());
+    }
+    Ok(hub.roots().map(|root| (resolver(root.to_path_buf()), Some(root.display().to_string()))).collect())
+}
+
+/// The folder to read one record from: the first covered one that `holds` it, else the request's own, whose answer
+/// then says that it is missing.
+pub(super) fn record_folder(req: &HttpRequest, holds: impl Fn(&Path) -> bool) -> Result<(TasksDirectoryResolver, Option<String>), HttpResponse> {
+    match record_folders(req)?.into_iter().find(|(resolver, _)| holds(&resolver.path)) {
+        Some(found) => Ok(found),
+        None => Ok((resolve_tasks_dir()?, request_folder())),
+    }
+}
+
+/// Every served folder with its projects; empty outside a hub.
+pub(super) fn served_projects() -> Vec<RecordFolder> {
+    let Some(hub) = REQUEST.with_borrow(|req| req.as_ref().map(|req| Arc::clone(&req.hub))) else {
+        return Vec::new();
+    };
+    let projects = hub.projects.read().ok().and_then(|projects| projects.as_ref().ok().cloned()).unwrap_or_default();
+    hub.folders
+        .iter()
+        .enumerate()
+        .map(|(index, folder)| RecordFolder {
+            folder: folder.path.display().to_string(),
+            projects: projects.iter().filter(|(_, owner)| **owner == index).map(|(prefix, _)| prefix.clone()).collect(),
+            missing_sprints: Vec::new(),
+        })
+        .collect()
 }
 
 /// Whether the request's folder owns this ticket; true outside a hub.

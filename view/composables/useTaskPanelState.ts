@@ -33,6 +33,7 @@ import { useTaskRelationships } from './useTaskRelationships'
 import type { RequestScope } from './useTaskComments'
 import { useTaskStore } from './useTaskStore'
 import { applyTaskSnapshot, projectPrefixOfTaskId } from '../utils/text'
+import { recordsForTicket } from '../utils/recordFolders'
 import { statusKind } from '../utils/statusKind'
 import { relationshipMutation } from '../utils/relationships'
 
@@ -83,13 +84,13 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
 
     const { projects, refresh: refreshProjects } = useProjects()
     const {
-        sprints: sprintList,
+        sprints: allSprints,
         loading: sprintsLoading,
-        missingSprints,
-        active: activeSprints,
+        missingSprints: allMissingSprints,
+        active: allActiveSprints,
         refresh: refreshSprints,
     } = useSprints()
-    const { releases: releaseList, loading: releasesLoading } = useReleases()
+    const { releases: allReleases, loading: releasesLoading } = useReleases()
     const {
         statuses,
         priorities,
@@ -305,6 +306,17 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         configCustomFields,
         applyPatch,
     })
+
+    // A ticket can join only the sprints and releases of its own folder, which its plain IDs name.
+    const sprintList = computed(() => recordsForTicket(allSprints.value, form.project))
+    const activeSprints = computed(() => recordsForTicket(allActiveSprints.value, form.project))
+    const releaseList = computed(() => recordsForTicket(allReleases.value, form.project))
+    const missingSprints = computed(() =>
+        recordsForTicket(
+            allMissingSprints.value.map((id) => ({ id })),
+            form.project,
+        ).map(({ id }) => id),
+    )
 
     const {
         sprintLookup,

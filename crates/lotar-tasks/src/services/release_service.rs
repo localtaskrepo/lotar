@@ -337,14 +337,24 @@ impl ReleaseService {
     /// Open tickets in no release that a task query selects.
     pub fn backlog(
         storage: &Storage,
-        mut input: crate::services::task_list::TaskQueryInput,
+        input: crate::services::task_list::TaskQueryInput,
         config: &crate::config::types::ResolvedConfig,
     ) -> Result<Vec<(String, TaskDTO)>, crate::services::task_list::TaskQueryError> {
-        input.releases.push("none".to_string());
-        let query = input.resolve(config, &storage.root_path)?;
-        let mut tasks = crate::services::task_list::run(storage, &query, Timestamp::now());
+        let query = Self::backlog_input(input).resolve(config, &storage.root_path)?;
+        Ok(Self::run_backlog(storage, &query))
+    }
+
+    /// [`Self::backlog`] for a query resolved from [`Self::backlog_input`].
+    pub fn run_backlog(storage: &Storage, query: &crate::services::task_list::TaskQuery) -> Vec<(String, TaskDTO)> {
+        let mut tasks = crate::services::task_list::run(storage, query, Timestamp::now());
         tasks.retain(|(_, task)| !task.task_state.as_ref().is_some_and(|state| state.is_done));
-        Ok(tasks)
+        tasks
+    }
+
+    /// `input` narrowed to tickets in no release.
+    pub fn backlog_input(mut input: crate::services::task_list::TaskQueryInput) -> crate::services::task_list::TaskQueryInput {
+        input.releases.push("none".to_string());
+        input
     }
 
     /// The tickets named plus those a search selects, for add / move /
@@ -391,6 +401,7 @@ impl ReleaseService {
             !release.is_released() && release.planned_date.as_deref().and_then(|date| Date::strptime("%Y-%m-%d", date).ok()).is_some_and(|date| date < today);
         ReleaseListItem {
             id: record.id,
+            folder: None,
             version: release.version.clone(),
             label: release.label.clone(),
             display_name: release.display_name(),

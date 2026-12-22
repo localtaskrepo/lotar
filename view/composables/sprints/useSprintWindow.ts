@@ -1,6 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import type { SprintListItem } from '../../api/types'
 import { safeTimestamp } from '../../utils/date'
+import { recordId } from '../../utils/recordFolders'
 import { formatElapsedDuration, parseDurationToMs, toTrimmedString } from '../../utils/sprintPlanning'
 import { storageGet, storageSet } from '../../utils/storage'
 
@@ -146,7 +147,7 @@ export function useSprintWindow(
 
     function sprintLabelById(id: number | null | undefined) {
         if (!id) return 'this sprint'
-        return sprintLookup.value[id]?.label || `Sprint #${id}`
+        return sprintLookup.value[id]?.label || `Sprint #${recordId(id)}`
     }
 
     watch(showAllowClosedControl, (value) => {
@@ -158,7 +159,7 @@ export function useSprintWindow(
     function sprintLabel(id: number) {
         const entry = sprintLookup.value[id]
         if (entry?.label) return entry.label
-        return `#${id}`
+        return `#${recordId(id)}`
     }
 
     function sprintStateClass(id: number) {

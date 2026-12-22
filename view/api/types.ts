@@ -1026,7 +1026,10 @@ export interface SprintIntegrityDiagnostics {
  * omitted when empty for `warnings`.
  */
 export interface SprintListItem {
+    /** Unique in its folder only; the API client makes it unique (`utils/recordFolders.ts`). */
     id: number
+    /** On a hub: the served folder that holds it, as `?folder=` takes it. */
+    folder?: string
     label?: string
     display_name: string
     created?: string
@@ -1055,11 +1058,25 @@ export interface SprintListResponse {
     sprints: SprintListItem[]
     missing_sprints: number[]
     integrity?: SprintIntegrityDiagnostics
+    /** On a hub: every served folder, in the order the records are listed. */
+    folders?: RecordFolder[]
+}
+
+/** A folder a hub serves, with its projects: its sprints and releases hold these projects' tickets. */
+export interface RecordFolder {
+    /** Its tasks folder, as `?folder=` takes it. */
+    folder: string
+    projects: string[]
+    /** On the sprint list: sprint IDs its tickets name that have no sprint there; omitted when empty. */
+    missing_sprints?: number[]
 }
 
 /** A release (DEV-393) with counts over its tickets. */
 export interface ReleaseListItem {
+    /** Unique in its folder only; the API client makes it unique (`utils/recordFolders.ts`). */
     id: number
+    /** On a hub: the served folder that holds it, as `?folder=` takes it. */
+    folder?: string
     /** Stored without a leading `v` (`0.15.0`). */
     version: string
     label?: string
@@ -1087,6 +1104,8 @@ export interface ReleaseListResponse {
     total: number
     /** In version order. */
     releases: ReleaseListItem[]
+    /** On a hub: every served folder, in the order the records are listed. */
+    folders?: RecordFolder[]
 }
 
 export interface ReleaseGetResponse {
@@ -1945,6 +1964,8 @@ export interface SyncReportMeta {
     info?: string[]
     entries_total: number
     stored_path?: string | null
+    /** On a hub: the served folder that holds it, as `?folder=` takes it. */
+    folder?: string
 }
 
 export interface SyncReport {

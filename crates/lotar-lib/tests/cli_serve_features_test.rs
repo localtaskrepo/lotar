@@ -29,7 +29,7 @@ const OUTPUT_CAPTURE_TIMEOUT: Duration = Duration::from_secs(15);
 // fails the test instead of stalling the run.
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(15);
 
-struct ServeChild {
+pub(super) struct ServeChild {
     child: Option<Child>,
     host: String,
     port: u16,
@@ -47,7 +47,7 @@ enum ServeStart {
 
 /// Spawn a serve child that is expected to reach readiness; panics with the
 /// captured output otherwise.
-fn spawn_serve(cwd: &std::path::Path, extra_args: &[&str]) -> ServeChild {
+pub(super) fn spawn_serve(cwd: &std::path::Path, extra_args: &[&str]) -> ServeChild {
     match try_spawn_serve(cwd, extra_args) {
         ServeStart::Ready(serve) => serve,
         ServeStart::Failed { status, stdout, stderr } => panic!("serve exited before a readiness banner ({status}); stdout:\n{stdout}\nstderr:\n{stderr}"),
@@ -187,7 +187,7 @@ impl ServeChild {
         TcpStream::connect((self.host.as_str(), self.port)).unwrap_or_else(|e| panic!("connect to {}:{} failed: {e}", self.host, self.port))
     }
 
-    fn http_request(&self, method: &str, path: &str, body: Option<&str>) -> (u16, Vec<u8>) {
+    pub(super) fn http_request(&self, method: &str, path: &str, body: Option<&str>) -> (u16, Vec<u8>) {
         let mut stream = self.connect();
         stream.set_read_timeout(Some(RESPONSE_TIMEOUT)).unwrap();
         let payload = body.unwrap_or("");
@@ -242,7 +242,7 @@ impl ServeChild {
     /// Stop the owned child through the test stop endpoint, wake the accept
     /// loop once, and reap the process with a bounded wait (kill fallback).
     /// Returns the exit code the process had.
-    fn stop(&mut self) -> std::process::ExitStatus {
+    pub(super) fn stop(&mut self) -> std::process::ExitStatus {
         let _ = self.get("/__test/stop");
         let _ = TcpStream::connect((self.host.as_str(), self.port));
 
@@ -708,12 +708,12 @@ fn serve_explicit_default_port_is_strict_when_held() {
     }
 }
 
-const HUB_ARGS: &[&str] = &["serve", "--host", "127.0.0.1", "--port", "0"];
+pub(super) const HUB_ARGS: &[&str] = &["serve", "--host", "127.0.0.1", "--port", "0"];
 const HUB_CONFIG: &str = "repos:\n  second: ../second\n  alias: ../second/.tasks\nserver:\n  serve: [second, alias]\n  public_url: https://hub.example.test\nagents:\n  quick:\n    runner: command\n    command: 'true'\n";
 const JOB_HEADER: &str = r#"{"type":"header","job_id":"job-hub-remote","ticket_id":"SECOND-1","runner":"command","created_at":"2026-12-02T10:00:00Z"}"#;
 const AT: &str = "2026-12-02T10:00:00Z";
 
-fn hub_workspace() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+pub(super) fn hub_workspace() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
     let temp = tempfile::tempdir().unwrap();
     let primary = temp.path().join("primary");
     let second = temp.path().join("second");
@@ -738,7 +738,7 @@ fn write_hub_task(path: &std::path::Path, title: &str, status: &str) {
         .unwrap();
 }
 
-fn hub_json(serve: &ServeChild, method: &str, path: &str, payload: Option<&str>, expected: u16) -> serde_json::Value {
+pub(super) fn hub_json(serve: &ServeChild, method: &str, path: &str, payload: Option<&str>, expected: u16) -> serde_json::Value {
     let (status, body) = serve.http_request(method, path, payload);
     assert_eq!(status, expected, "{method} {path}: {}", String::from_utf8_lossy(&body));
     serde_json::from_slice(&body).unwrap()
@@ -847,7 +847,7 @@ fn hub_folder_selector_sends_sprint_and_release_writes_to_that_folder() {
     assert_eq!(std::fs::read(second.join(".tasks/SECOND/1.yml")).unwrap(), before);
     assert!(!std::fs::read_to_string(primary.join(".tasks/FIRST/1.yml")).unwrap().contains("releases:"));
     let sprints = hub_json(&serve, "GET", "/api/sprints/list", None, 200);
-    assert_eq!(sprints["data"]["total"], 0, "the hub lists its own sprints: {sprints}");
+    assert_eq!(sprints["data"]["sprints"][0]["folder"], serde_json::json!(folder), "the hub lists the served folder's sprint: {sprints}");
     assert!(serve.stop().success());
 }
 

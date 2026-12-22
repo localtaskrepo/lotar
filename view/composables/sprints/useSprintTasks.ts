@@ -2,6 +2,7 @@ import { onUnmounted, ref, type Ref } from 'vue'
 import { api } from '../../api/client'
 import type { SprintListItem, TaskDTO, TaskListResponse } from '../../api/types'
 import { errorMessage } from '../../utils/errors'
+import { recordId } from '../../utils/recordFolders'
 import { normalizeTaskRecord } from '../../utils/sprintPlanning'
 import { RECENT_PAGE_SIZE, loadSprintPageTasks } from '../../utils/sprintTaskLoading'
 import { createTaskEventBatch } from '../../utils/taskEventBatch'
@@ -127,7 +128,8 @@ export function useSprintTasks(
             }
             const { tasks: collected, unloaded } = await loadSprintPageTasks((query) => api.listTasks(query), payload, {
                 doneLabels: await doneLabelsInScope(payload.project),
-                sprintIds: sprints.value.map((sprint) => sprint.id),
+                // The query takes plain IDs, which repeat between a hub's folders.
+                sprintIds: [...new Set(sprints.value.map((sprint) => recordId(sprint.id)))],
                 recentLimit: recentLimit.value,
             })
             if (generation === taskGeneration) unloadedDoneCount.value = unloaded

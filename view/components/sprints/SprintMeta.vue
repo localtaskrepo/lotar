@@ -2,7 +2,11 @@
   <div class="group-meta">
     <div class="meta-item">
       <span class="meta-label">ID</span>
-      <span class="meta-value">#{{ sprint.id }}</span>
+      <span class="meta-value">#{{ recordId(sprint.id) }}</span>
+    </div>
+    <div v-if="projects" class="meta-item">
+      <span class="meta-label">Project</span>
+      <span class="meta-value">{{ projects }}</span>
     </div>
     <template v-if="sprint.actual_start">
       <div class="meta-item">
@@ -129,12 +133,18 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { SprintListItem } from '../../api/types'
 import type { StartDelayInfo } from '../../composables/sprints/useSprintWindow'
+import { useRecordProjects } from '../../composables/useRecordProjects'
 import { featureSprintMeta } from '../../features/registry'
 import { formatRelativeTime } from '../../utils/date'
+import { recordId } from '../../utils/recordFolders'
 
-defineProps<{ sprint: SprintListItem; startDelay?: StartDelayInfo; overdueLimit?: string }>()
+const props = defineProps<{ sprint: SprintListItem; startDelay?: StartDelayInfo; overdueLimit?: string }>()
+
+const { projectsLabel } = useRecordProjects()
+const projects = computed(() => projectsLabel(props.sprint.id))
 
 function capacitySummary(sprint: SprintListItem): string {
   const points = typeof sprint.capacity_points === 'number' ? sprint.capacity_points : null

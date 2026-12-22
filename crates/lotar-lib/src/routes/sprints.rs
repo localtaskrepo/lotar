@@ -2,13 +2,17 @@ use super::*;
 use jiff::Timestamp;
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    api_server.register_handler("GET", "/api/sprints/backlog/order", |_req: &HttpRequest| {
-        let resolver = try_response!(resolve_tasks_dir());
-        let storage = crate::storage::manager::Storage { root_path: resolver.path };
-        match crate::services::task_order::get_order(&storage, None) {
-            Ok(response) => ok_json(200, json!({"data": response})),
-            Err(error) => map_lotar_error(error),
+    api_server.register_handler("GET", "/api/sprints/backlog/order", |req: &HttpRequest| {
+        let mut response = crate::api_types::TaskOrderResponse { status: "ok".to_string(), tasks: Vec::new(), changed: false, sprint_id: None };
+        let hub = hub::unscoped();
+        for (resolver, _) in try_response!(hub::record_folders(req)) {
+            let root = resolver.path;
+            match crate::services::task_order::get_order(&crate::storage::manager::Storage { root_path: root.clone() }, None) {
+                Ok(order) => response.tasks.extend(order.tasks.into_iter().filter(|id| hub.as_ref().is_none_or(|hub| hub.owns_task(&root, id)))),
+                Err(error) => return map_lotar_error(error),
+            }
         }
+        ok_json(200, json!({"data": response}))
     });
     api_server.register_handler("POST", "/api/sprints/order", |req: &HttpRequest| {
         let body: crate::api_types::TaskOrderRequest = try_response!(parse_body(req));
@@ -20,45 +24,40 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
     });
     api_server.register_handler("GET", "/api/sprints/list", |req: &HttpRequest| {
-        let resolver = try_response!(resolve_tasks_dir());
-
         let page = match crate::utils::pagination::parse_page(&req.query, 200, 500) {
             Ok(v) => v,
             Err(msg) => return bad_request(msg),
         };
 
-        let storage = match crate::storage::manager::Storage::try_open(&resolver.path.clone()) {
-            Some(storage) => storage,
-            None => {
-                let payload = SprintListResponse {
-                    status: "ok".to_string(),
-                    total: 0,
-                    count: 0,
-                    limit: page.limit,
-                    offset: page.offset,
-                    sprints: Vec::new(),
-                    missing_sprints: Vec::new(),
-                    integrity: None,
-                };
-                return ok_json(200, json!({"data": payload}));
-            }
-        };
-        let records = match SprintService::list(&storage) {
-            Ok(records) => records,
-            Err(err) => {
-                return internal_error(format!("Failed to load sprints: {}", err));
-            }
-        };
-
         let now = Timestamp::now();
-        let mut sprints: Vec<SprintListItem> = records.iter().map(|record| sprint_record_to_list_item(record, now)).collect();
+        let mut sprints: Vec<SprintListItem> = Vec::new();
+        let mut folders = hub::served_projects();
+        let mut missing = sprint_integrity::MissingSprintReport::default();
+        for (resolver, folder) in try_response!(hub::record_folders(req)) {
+            let Some(storage) = crate::storage::manager::Storage::try_open(&resolver.path) else {
+                continue;
+            };
+            let records = match SprintService::list(&storage) {
+                Ok(records) => records,
+                Err(err) => return internal_error(format!("Failed to load sprints: {}", err)),
+            };
+            let mut items: Vec<SprintListItem> =
+                records.iter().map(|record| SprintListItem { folder: folder.clone(), ..sprint_record_to_list_item(record, now) }).collect();
+            items.sort_by_key(|item| item.id);
+            sprints.extend(items);
 
-        sprints.sort_by_key(|a| a.id);
+            let report = sprint_integrity::detect_missing_sprints(&storage, &records);
+            if let Some(served) = folders.iter_mut().find(|served| Some(&served.folder) == folder.as_ref()) {
+                served.missing_sprints.clone_from(&report.missing_sprints);
+            }
+            missing.add(report);
+        }
+
         let total = sprints.len();
         let (start, end) = crate::utils::pagination::slice_bounds(total, page.offset, page.limit);
         let page_sprints = sprints[start..end].to_vec();
 
-        let integrity = sprint_integrity::IntegrityCheck::unchanged(sprint_integrity::detect_missing_sprints(&storage, &records));
+        let integrity = sprint_integrity::IntegrityCheck::unchanged(missing);
         let payload = SprintListResponse {
             status: "ok".to_string(),
             total,
@@ -68,6 +67,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             sprints: page_sprints,
             missing_sprints: integrity.after.missing_sprints.clone(),
             integrity: integrity.diagnostics(),
+            folders,
         };
 
         ok_json(200, json!({"data": payload}))
@@ -95,7 +95,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
         let response = SprintCreateResponse {
             status: "ok".to_string(),
-            sprint: sprint_record_to_list_item(&outcome.record, Timestamp::now()),
+            sprint: SprintListItem { folder: hub::request_folder(), ..sprint_record_to_list_item(&outcome.record, Timestamp::now()) },
             warnings: outcome.warnings.iter().map(|warning| warning.message().to_string()).collect(),
             applied_defaults: outcome.applied_defaults.clone(),
         };
@@ -210,69 +210,55 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("GET", "/api/sprints/backlog", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
-
-        let mut storage = match crate::storage::manager::Storage::try_open(&resolver.path.clone()) {
-            Some(storage) => storage,
-            None => {
-                let payload = SprintBacklogResponse {
-                    status: "ok".to_string(),
-                    count: 0,
-                    truncated: false,
-                    tasks: Vec::new(),
-                    missing_sprints: Vec::new(),
-                    integrity: None,
-                };
-                return ok_json(200, json!({"data": payload}));
-            }
-        };
-
         let limit = req.query.get("limit").and_then(|value| value.parse::<usize>().ok()).unwrap_or(20);
+
+        let mut missing = sprint_integrity::MissingSprintReport::default();
+        let mut opened = false;
+        for (folder, _) in try_response!(hub::record_folders(req)) {
+            // A GET never writes task files (DEV-254): any site can trigger a
+            // cross-origin GET, so `cleanup_missing` is ignored here. Cleanup
+            // stays available on the POST sprint endpoints and MCP.
+            let Some(storage) = crate::storage::manager::Storage::try_open(&folder.path) else {
+                continue;
+            };
+            opened = true;
+            match SprintService::list(&storage) {
+                Ok(records) => missing.add(sprint_integrity::detect_missing_sprints(&storage, &records)),
+                Err(err) => return internal_error(format!("Failed to load sprints: {}", err)),
+            }
+        }
+        if !opened {
+            let payload =
+                SprintBacklogResponse { status: "ok".to_string(), count: 0, truncated: false, tasks: Vec::new(), missing_sprints: Vec::new(), integrity: None };
+            return ok_json(200, json!({"data": payload}));
+        }
         if limit == 0 {
             return bad_request("--limit must be greater than zero".to_string());
         }
-
-        // A GET never writes task files (DEV-254): any site can trigger a
-        // cross-origin GET, so `cleanup_missing` is ignored here. Cleanup
-        // stays available on the POST sprint endpoints and MCP.
-        let cleanup_missing = false;
-
-        let mut records = match SprintService::list(&storage) {
-            Ok(records) => records,
-            Err(err) => {
-                return internal_error(format!("Failed to load sprints: {}", err));
-            }
-        };
-
-        let integrity = try_response!(sprint_integrity_check(&mut storage, &mut records, cleanup_missing, None));
+        let integrity = sprint_integrity::IntegrityCheck::unchanged(missing);
 
         // The shared task query (DEV-236): the /api/tasks/list parameters
         // (including query); `tag` is accepted for `tags`.
         let mut params = req.query.clone();
-        for transport in ["limit", "cleanup_missing", "cursor", "offset"] {
+        for transport in ["limit", "cleanup_missing", "cursor", "offset", "folder"] {
             params.remove(transport);
         }
         if let Some(tag) = params.remove("tag") {
             params.entry("tags".to_string()).or_insert(tag);
         }
-        let cfg = try_response!(load_merged_config(&resolver));
         let input = match crate::services::task_list::TaskQueryInput::from_params(&params) {
             Ok(input) => input,
             Err(e) => return bad_request(e.to_string()),
         };
+        // The manual order is each folder's own: on a hub one folder follows the other.
         let manual_order = input.sort_by.is_none();
-        let options = sprint_assignment::SprintBacklogOptions {
-            query: match input.resolve(&cfg, resolver.path.as_path()) {
-                Ok(query) => query,
-                Err(e) => return bad_request(e.to_string()),
-            },
-            manual_order,
-            limit,
-        };
-
-        let result = match sprint_assignment::fetch_backlog(&storage, &options) {
-            Ok(result) => result,
-            Err(msg) => return bad_request(msg.to_string()),
-        };
+        let (mut tasks, order) = try_response!(tasks::query_folders(&input, &resolver, |storage, query, _| {
+            sprint_assignment::backlog_tasks(storage, query, manual_order).map_err(|err| bad_request(err.to_string()))
+        }));
+        if let Some(order) = order.filter(|_| !manual_order) {
+            order.order_results(&mut tasks);
+        }
+        let result = sprint_assignment::SprintBacklogResult::first(tasks, limit);
 
         let tasks: Vec<SprintBacklogItem> = result
             .entries
@@ -310,7 +296,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
             }
         };
 
-        let resolver = try_response!(resolve_tasks_dir());
+        let holds = |root: &std::path::Path| SprintService::get(&crate::storage::manager::Storage { root_path: root.to_path_buf() }, sprint_id).is_ok();
+        let (resolver, _) = try_response!(hub::record_folder(req, holds));
 
         let storage = crate::storage::manager::Storage::new(&resolver.path);
 
@@ -337,7 +324,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
             }
         };
 
-        let resolver = try_response!(resolve_tasks_dir());
+        let holds = |root: &std::path::Path| SprintService::get(&crate::storage::manager::Storage { root_path: root.to_path_buf() }, sprint_id).is_ok();
+        let (resolver, _) = try_response!(hub::record_folder(req, holds));
 
         let storage = crate::storage::manager::Storage::new(&resolver.path);
 
@@ -382,7 +370,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
         let payload = SprintUpdateResponse {
             status: "ok".to_string(),
-            sprint: sprint_record_to_list_item(&outcome.record, Timestamp::now()),
+            sprint: SprintListItem { folder: hub::request_folder(), ..sprint_record_to_list_item(&outcome.record, Timestamp::now()) },
             warnings: outcome.warnings.iter().map(|warning| warning.message().to_string()).collect(),
         };
 

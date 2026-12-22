@@ -218,7 +218,7 @@ export function useSyncReports(scope: Ref<SyncScope>, config: SyncScopeConfig, r
         for (const candidate of candidates) {
             if (!isCurrentDetail(gen)) return
             try {
-                const report = await api.syncReportGet(storedPath, candidate || undefined)
+                const report = await api.syncReportGet(storedPath, candidate || undefined, item.folder)
                 if (!isCurrentDetail(gen)) return
                 selectedReportItem.value = item
                 selectedReport.value = report

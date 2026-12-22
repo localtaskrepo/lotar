@@ -3,6 +3,7 @@ import { api } from '../../api/client'
 import type { ReleaseListItem } from '../../api/types'
 import { showToast } from '../../components/toast'
 import { errorMessage } from '../../utils/errors'
+import { folderOfTasks, recordsInFolder } from '../../utils/recordFolders'
 
 /** The dialog that adds tasks to a release or removes them from it. */
 export function useTaskReleaseDialog(options: {
@@ -11,7 +12,7 @@ export function useTaskReleaseDialog(options: {
     /** Runs after a request that changed something. */
     refresh: () => Promise<unknown>
 }) {
-    const { releaseList, releaseLookup, refresh } = options
+    const { releaseLookup, refresh } = options
 
     // Add to / remove from a release (DEV-393): membership is not exclusive.
     const releaseDialog = reactive<{
@@ -21,6 +22,8 @@ export function useTaskReleaseDialog(options: {
         ids: string[]
         selection: string
     }>({ open: false, submitting: false, mode: 'add', ids: [], selection: '' })
+    /** The releases the dialog's tasks can join. */
+    const releaseList = computed(() => recordsInFolder(options.releaseList.value, folderOfTasks(releaseDialog.ids)))
     const releaseDialogTitle = computed(() => {
         const count = releaseDialog.ids.length
         const noun = `${count} task${count === 1 ? '' : 's'}`
@@ -34,10 +37,15 @@ export function useTaskReleaseDialog(options: {
             showToast('Select at least one task first')
             return
         }
-        const planned = releaseList.value.find((release) => release.state === 'planned') ?? releaseList.value[0]
+        if (folderOfTasks(unique) === null) {
+            showToast('A release holds the tasks of one project folder: select tasks of one project')
+            return
+        }
         releaseDialog.ids = unique
+        const targets = releaseList.value
+        const planned = targets.find((release) => release.state === 'planned') ?? targets[0]
         releaseDialog.mode = mode
-        if (!releaseList.value.some((release) => String(release.id) === releaseDialog.selection)) {
+        if (!targets.some((release) => String(release.id) === releaseDialog.selection)) {
             releaseDialog.selection = planned ? String(planned.id) : ''
         }
         releaseDialog.open = true
@@ -58,7 +66,7 @@ export function useTaskReleaseDialog(options: {
             const response =
                 releaseDialog.mode === 'add' ? await api.releaseAdd(payload) : await api.releaseRemove(payload)
             const changed = response.modified.length
-            const name = releaseLookup.value[response.release_id]?.label ?? response.release_version
+            const name = releaseLookup.value[release]?.label ?? response.release_version
             if (changed) {
                 const verb = releaseDialog.mode === 'add' ? 'Added' : 'Removed'
                 showToast(`${verb} ${changed} task(s) ${releaseDialog.mode === 'add' ? 'to' : 'from'} ${name}`)

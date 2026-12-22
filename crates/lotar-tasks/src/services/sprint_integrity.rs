@@ -23,6 +23,23 @@ pub struct MissingSprintReport {
     pub reference_counts: Vec<SprintMissingReference>,
 }
 
+impl MissingSprintReport {
+    /// Count another tasks folder's report in: a hub reports on all it serves.
+    pub fn add(&mut self, other: Self) {
+        self.scanned_tasks += other.scanned_tasks;
+        self.tasks_with_missing += other.tasks_with_missing;
+        self.missing_sprints.extend(other.missing_sprints);
+        self.missing_sprints.sort_unstable();
+        self.missing_sprints.dedup();
+        for reference in other.reference_counts {
+            match self.reference_counts.iter_mut().find(|known| known.sprint_id == reference.sprint_id) {
+                Some(known) => known.count += reference.count,
+                None => self.reference_counts.push(reference),
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SprintCleanupOutcome {
     pub scanned_tasks: usize,

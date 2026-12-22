@@ -1,9 +1,11 @@
-import { computed, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onUnmounted, reactive, ref, watch, type Ref } from 'vue'
 import { api } from '../../api/client'
 import type { SprintListItem, TaskDTO } from '../../api/types'
 import { showToast } from '../../components/toast'
 import { errorMessage } from '../../utils/errors'
+import { folderOfProject, recordId } from '../../utils/recordFolders'
 import { normalizeSprintMembership, toTrimmedString } from '../../utils/sprintPlanning'
+import { useRecordProjects } from '../useRecordProjects'
 import { useSprintForm } from '../useSprintForm'
 import { notifyIntegrity } from './notifyIntegrity'
 
@@ -22,13 +24,18 @@ function countExclusiveSprintTasks(list: TaskDTO[] | undefined | null, sprintId:
 /** The create/edit and delete dialogs: their state and requests. */
 export function useSprintDialogs(options: {
     getTasksForSprint: (id: number) => TaskDTO[]
+    /** The page's project. */
+    project: Ref<string>
     refreshAll: (force: boolean) => Promise<void>
 }) {
-    const { getTasksForSprint, refreshAll } = options
+    const { getTasksForSprint, project, refreshAll } = options
+    const { projectOptions, defaultProject } = useRecordProjects()
 
-    const modal = reactive<{ open: boolean; mode: 'create' | 'edit'; sprintId: number | null }>({
+    const modal = reactive<{ open: boolean; mode: 'create' | 'edit'; sprintId: number | null; project: string }>({
         open: false,
         mode: 'create',
+        // On a hub, a new sprint goes to this project's folder.
+        project: '',
         sprintId: null,
     })
 
@@ -52,7 +59,7 @@ export function useSprintDialogs(options: {
         if (trimmed.length) {
             return `Delete ${trimmed}`
         }
-        return `Delete sprint #${deleteDialog.sprintId}`
+        return `Delete sprint #${recordId(deleteDialog.sprintId)}`
     })
 
     const submitting = ref(false)
@@ -88,7 +95,7 @@ export function useSprintDialogs(options: {
     function openDelete(sprint: SprintListItem) {
         if (deleteDialogSubmitting.value) return
         deleteDialog.sprintId = sprint.id
-        deleteDialog.label = (sprint.display_name || sprint.label || `Sprint #${sprint.id}`).trim()
+        deleteDialog.label = (sprint.display_name || sprint.label || `Sprint #${recordId(sprint.id)}`).trim()
         const sprintTasks = getTasksForSprint(sprint.id)
         deleteDialog.backlogCount = countExclusiveSprintTasks(sprintTasks, sprint.id)
         deleteDialog.open = true
@@ -110,7 +117,9 @@ export function useSprintDialogs(options: {
                 sprint: deleteDialog.sprintId,
                 cleanup_missing: true,
             })
-            const name = deleteDialog.label.trim().length ? deleteDialog.label : `Sprint #${deleteDialog.sprintId}`
+            const name = deleteDialog.label.trim().length
+                ? deleteDialog.label
+                : `Sprint #${recordId(deleteDialog.sprintId)}`
             showToast(`Deleted ${name}`)
             if (response.removed_references > 0) {
                 const referencePlural = response.removed_references === 1 ? '' : 's'
@@ -145,6 +154,7 @@ export function useSprintDialogs(options: {
     function openCreate() {
         modal.mode = 'create'
         modal.sprintId = null
+        modal.project = defaultProject(project.value)
         resetForm()
         modal.open = true
     }
@@ -173,7 +183,7 @@ export function useSprintDialogs(options: {
         try {
             if (modal.mode === 'create') {
                 const payload = createPayload(trimmedLabel)
-                const response = await api.sprintCreate(payload)
+                const response = await api.sprintCreate(payload, folderOfProject(modal.project))
                 showToast(`Created ${response.sprint.display_name}`)
                 if (response.applied_defaults?.length) {
                     showToast(`Applied defaults: ${response.applied_defaults.join(', ')}`)
@@ -204,6 +214,7 @@ export function useSprintDialogs(options: {
 
     return {
         modal,
+        projectOptions,
         form,
         submitting,
         openCreate,

@@ -28,6 +28,7 @@ import type { SprintMetric } from '../../composables/useSprintAnalytics'
 import { computed } from 'vue'
 import type { SprintVelocityEntryPayload, SprintVelocityResponse } from '../../api/types'
 import BarChart from '../BarChart.vue'
+import { recordId } from '../../utils/recordFolders'
 
 const props = withDefaults(
   defineProps<{
@@ -47,7 +48,7 @@ const props = withDefaults(
   },
 )
 
-const fallbackLabel = (entry: SprintVelocityEntryPayload) => entry.summary.label || `#${entry.summary.id}`
+const fallbackLabel = (entry: SprintVelocityEntryPayload) => entry.summary.label || `#${recordId(entry.summary.id)}`
 const chartWindowSize = computed(() => Math.max(1, props.windowSize ?? 1))
 
 const orderedEntries = computed(() => {

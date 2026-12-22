@@ -1,3 +1,4 @@
+use crate::api_types::TaskDTO;
 use crate::errors::LoTaRResult;
 use jiff::Timestamp;
 use serde::Serialize;
@@ -335,34 +336,42 @@ pub struct SprintBacklogResult {
 }
 
 pub fn fetch_backlog(storage: &Storage, options: &SprintBacklogOptions) -> LoTaRResult<SprintBacklogResult> {
-    // Tasks the query selects that are in no sprint.
-    let mut entries: Vec<SprintBacklogEntry> = crate::services::task_list::run(storage, &options.query, Timestamp::now())
-        .into_iter()
-        .filter(|(_, task)| task.sprints.is_empty())
-        .map(|(id, task)| SprintBacklogEntry {
-            id,
-            title: task.title,
-            status: task.status.to_string(),
-            priority: task.priority.to_string(),
-            assignee: task.assignee,
-            due_date: task.due_date,
-            tags: task.tags,
-        })
-        .collect();
+    Ok(SprintBacklogResult::first(backlog_tasks(storage, &options.query, options.manual_order)?, options.limit))
+}
 
-    if options.manual_order {
-        let order = crate::services::task_order::backlog_order_for_ids(storage, entries.iter().map(|entry| entry.id.clone()))?;
+/// The tasks a query selects that are in no sprint, in the query's order or the manual one.
+pub fn backlog_tasks(storage: &Storage, query: &crate::services::task_list::TaskQuery, manual_order: bool) -> LoTaRResult<Vec<(String, TaskDTO)>> {
+    let mut tasks = crate::services::task_list::run(storage, query, Timestamp::now());
+    tasks.retain(|(_, task)| task.sprints.is_empty());
+    if manual_order {
+        let order = crate::services::task_order::backlog_order_for_ids(storage, tasks.iter().map(|(id, _)| id.clone()))?;
         let positions: HashMap<_, _> = order.into_iter().enumerate().map(|(index, id)| (id, index)).collect();
-        entries.sort_by_key(|entry| positions.get(&entry.id).copied().unwrap_or(usize::MAX));
+        tasks.sort_by_key(|(id, _)| positions.get(id).copied().unwrap_or(usize::MAX));
     }
+    Ok(tasks)
+}
 
-    let mut truncated = false;
-    if options.limit > 0 && entries.len() > options.limit {
-        entries.truncate(options.limit);
-        truncated = true;
+impl SprintBacklogResult {
+    /// The first `limit` of `tasks`; all of them with a limit of 0.
+    pub fn first(mut tasks: Vec<(String, TaskDTO)>, limit: usize) -> Self {
+        let truncated = limit > 0 && tasks.len() > limit;
+        if truncated {
+            tasks.truncate(limit);
+        }
+        let entries = tasks
+            .into_iter()
+            .map(|(id, task)| SprintBacklogEntry {
+                id,
+                title: task.title,
+                status: task.status.to_string(),
+                priority: task.priority.to_string(),
+                assignee: task.assignee,
+                due_date: task.due_date,
+                tags: task.tags,
+            })
+            .collect();
+        Self { entries, truncated }
     }
-
-    Ok(SprintBacklogResult { entries, truncated })
 }
 
 pub fn resolve_sprint_id(records: &[SprintRecord], reference: Option<&str>) -> LoTaRResult<u32> {

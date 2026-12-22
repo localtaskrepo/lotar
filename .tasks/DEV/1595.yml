@@ -1,11 +1,11 @@
 title: 'Config page: a Queue section to edit the queue''s limits, with current readings'
-status: Blocked
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@review-shots'
 created: 2026-12-22T22:19:10.550763+00:00
-modified: 2026-12-22T23:44:30.601864+00:00
+modified: 2026-12-23T04:21:08.172066+00:00
 relationships:
   depends_on:
   - DEV-1578
@@ -476,4 +476,10 @@ history:
   - field: status
     old: Reviewing
     new: Blocked
+- at: 2026-12-23T04:21:08.172066+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Reviewing
 fix_provider: claude

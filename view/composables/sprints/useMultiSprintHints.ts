@@ -1,5 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import type { TaskDTO } from '../../api/types'
+import { recordId } from '../../utils/recordFolders'
 import { storageGetFlag, storageSetFlag } from '../../utils/storage'
 
 const highlightPreferenceStorageKey = 'lotar.sprints.highlightMulti'
@@ -30,7 +31,7 @@ export function useMultiSprintHints(tasks: Ref<TaskDTO[]>, sprintLookup: Ref<Rec
         if (uniqueMemberships.length <= 1) {
             return 'Assigned to multiple sprints'
         }
-        const labelFor = (id: number) => sprintLookup.value[id]?.label || `Sprint #${id}`
+        const labelFor = (id: number) => sprintLookup.value[id]?.label || `Sprint #${recordId(id)}`
         const otherIds =
             currentSprintId === null ? uniqueMemberships : uniqueMemberships.filter((id) => id !== currentSprintId)
         const hints = Array.from(new Set(otherIds.map(labelFor).filter((label) => label && label.trim().length > 0)))

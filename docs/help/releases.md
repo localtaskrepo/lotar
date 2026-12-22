@@ -104,6 +104,8 @@ Several values (`release:0.15,0.16`) match tickets in any of them. REST `/api/ta
 - `POST /api/releases/add`, `/move`, `/remove` with `{ "release": ..., "tasks": [...], "query": "..." }`.
 - Task create and update take `releases: [<id>]` (update replaces the list; `[]` or `null` clears it). Every task carries `releases`.
 
+On a [hub](./serve.md), the list holds every served folder's releases, each with its `folder`; `?folder=<its .tasks path>` or `?project=` reads one folder's, and a write goes to the folder `?folder=` names.
+
 The schemas are in [openapi.json](../openapi.json). A change to a release file sends a `release_changed` [event](./sse.md).
 
 ## MCP tools

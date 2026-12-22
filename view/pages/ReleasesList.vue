@@ -58,7 +58,8 @@
         aria-label="Target release"
         data-testid="release-bulk-target"
       >
-        <option v-for="release in orderedReleases" :key="release.id" :value="String(release.id)">
+        <option v-if="!bulkReleases.length" value="" disabled>Select tickets of one project</option>
+        <option v-for="release in bulkReleases" :key="release.id" :value="String(release.id)">
           {{ release.display_name }}
         </option>
       </select>
@@ -149,7 +150,11 @@
               <div class="group-meta">
                 <div class="meta-item">
                   <span class="meta-label">ID</span>
-                  <span class="meta-value">#{{ release.id }}</span>
+                  <span class="meta-value">#{{ recordId(release.id) }}</span>
+                </div>
+                <div v-if="projectsLabel(release.id)" class="meta-item" data-testid="release-projects">
+                  <span class="meta-label">Project</span>
+                  <span class="meta-value">{{ projectsLabel(release.id) }}</span>
                 </div>
                 <div v-if="release.planned_date" class="meta-item" :class="{ 'meta-item--danger': release.overdue }">
                   <span class="meta-label">Planned</span>
@@ -325,6 +330,14 @@
             <IconGlyph name="close" />
           </UiButton>
         </header>
+        <label v-if="dialog.mode === 'create' && projectOptions.length" class="release-form__field">
+          <span class="muted">Project</span>
+          <select v-model="form.project" class="input" data-testid="release-form-project">
+            <option v-for="option in projectOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
         <div class="release-form__grid">
           <label class="release-form__field">
             <span class="muted">Version *</span>
@@ -422,6 +435,7 @@ import UiPagination from '../components/UiPagination.vue'
 import UiSelect from '../components/UiSelect.vue'
 import { useProjectNames } from '../composables/useProjectNames'
 import { useProjects } from '../composables/useProjects'
+import { useRecordProjects } from '../composables/useRecordProjects'
 import { useReleases } from '../composables/useReleases'
 import { useSse } from '../composables/useSse'
 import { useTaskPanelController } from '../composables/useTaskPanelController'
@@ -429,13 +443,22 @@ import { formatTaskDate, toDateInputValue } from '../utils/date'
 import { errorMessage } from '../utils/errors'
 import { readTasksPageSizePreference } from '../utils/preferences'
 import { formatProjectLabel } from '../utils/projectLabels'
+import {
+  canHoldTask,
+  folderOfProject,
+  folderOfTasks,
+  recordId,
+  recordsInFolder,
+  taskRecordKey,
+} from '../utils/recordFolders'
 import { createGapRetry, createTaskEventBatch, eventTaskId } from '../utils/taskEventBatch'
 import { projectOf } from '../utils/text'
 import { compareVersionText } from '../utils/versions'
 
 type Section = number | 'backlog'
 
-const { releases, refresh: refreshReleases } = useReleases()
+const { releases: allReleases, refresh: refreshReleases } = useReleases()
+const { projectsLabel, projectOptions, defaultProject } = useRecordProjects()
 const { openTaskPanel } = useTaskPanelController()
 const { projects, refresh: refreshProjects } = useProjects()
 const { projectName, projectLabel } = useProjectNames()
@@ -470,8 +493,10 @@ function formatDay(value: string): string {
   return formatTaskDate(value, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-// The project filter (`?project=`) narrows the tickets shown; releases span projects.
+// The project filter (`?project=`) narrows the tickets shown. A folder's releases span its projects; on a hub, the
+// releases of the other folders go.
 const project = ref(typeof route.query.project === 'string' ? route.query.project : '')
+const releases = computed(() => recordsInFolder(allReleases.value, folderOfProject(project.value)))
 
 function setProject(next: string) {
   if (next === project.value) return
@@ -700,10 +725,18 @@ function toggleAll(tasks: string[], source: number | null, checked: boolean) {
   ensureBulkTarget()
 }
 
+/** The releases every selected ticket can join: those of the tickets' folder, none when they span folders. */
+const bulkReleases = computed(() => {
+  const folder = folderOfTasks(selectedTaskIds())
+  return folder === null ? [] : recordsInFolder(orderedReleases.value, folder)
+})
+
 function ensureBulkTarget() {
-  if (releases.value.some((release) => String(release.id) === bulkTarget.value)) return
-  const planned = releases.value.find((release) => release.state === 'planned') ?? releases.value[0]
-  bulkTarget.value = planned ? String(planned.id) : ''
+  const targets = bulkReleases.value
+  if (targets.some((release) => String(release.id) === bulkTarget.value)) return
+  const planned = releases.value.find((release) => release.state === 'planned' && targets.includes(release))
+  const target = planned ?? targets[0]
+  bulkTarget.value = target ? String(target.id) : ''
 }
 
 function clearSelection() {
@@ -718,11 +751,13 @@ function pruneSelection() {
   }
   for (const task of backlog.value) present.add(selectionKey(task.id, null))
   const next = new Map([...selection.value].filter(([key]) => present.has(key)))
-  if (next.size !== selection.value.size) selection.value = next
+  if (next.size === selection.value.size) return
+  selection.value = next
+  ensureBulkTarget()
 }
 
 function releaseName(id: number): string {
-  return releases.value.find((release) => release.id === id)?.display_name ?? `#${id}`
+  return releases.value.find((release) => release.id === id)?.display_name ?? `#${recordId(id)}`
 }
 
 async function assign(action: 'add' | 'move' | 'remove', release: number, tasks: string[]): Promise<boolean> {
@@ -736,7 +771,7 @@ async function assign(action: 'add' | 'move' | 'remove', release: number, tasks:
         : await api.releaseRemove(payload)
   const count = response.modified.length
   const noun = `${count} ticket${count === 1 ? '' : 's'}`
-  const name = releaseName(response.release_id)
+  const name = releaseName(release)
   if (!count) showToast(action === 'remove' ? 'Nothing to remove' : `Already in ${name}`)
   else if (action === 'add') showToast(`Added ${noun} to ${name}`)
   else if (action === 'move') showToast(`Moved ${noun} to ${name}`)
@@ -810,7 +845,7 @@ function canDrop(section: Section): boolean {
   const drag = dragging.value
   if (!drag) return false
   if (section === 'backlog') return drag.source !== null
-  return drag.source !== section
+  return drag.source !== section && canHoldTask(section, drag.task)
 }
 
 function onDragEnter(section: Section) {
@@ -891,7 +926,7 @@ const dialog = reactive({
   submitting: false,
   error: '',
 })
-const form = reactive({ version: '', label: '', planned_date: '', released_at: '', notes: '' })
+const form = reactive({ version: '', label: '', planned_date: '', released_at: '', notes: '', project: '' })
 
 function fillForm(release: ReleaseListItem | null) {
   form.version = release?.version ?? ''
@@ -906,6 +941,7 @@ function openCreate() {
   dialog.release = null
   dialog.error = ''
   fillForm(null)
+  form.project = defaultProject(project.value)
   dialog.open = true
 }
 
@@ -945,13 +981,16 @@ async function submitDialog() {
   dialog.error = ''
   try {
     if (dialog.mode === 'create') {
-      const response = await api.releaseCreate({
-        version,
-        ...(form.label.trim() ? { label: form.label.trim() } : {}),
-        ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
-        ...(form.planned_date ? { planned_date: form.planned_date } : {}),
-        ...(form.released_at ? { released_at: form.released_at } : {}),
-      })
+      const response = await api.releaseCreate(
+        {
+          version,
+          ...(form.label.trim() ? { label: form.label.trim() } : {}),
+          ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
+          ...(form.planned_date ? { planned_date: form.planned_date } : {}),
+          ...(form.released_at ? { released_at: form.released_at } : {}),
+        },
+        folderOfProject(form.project),
+      )
       showToast(`Created ${response.release.display_name}`)
     } else if (dialog.release) {
       const payload = updatePayload(dialog.release)
@@ -1112,7 +1151,7 @@ async function patchTaskRows(ids: string[]): Promise<boolean> {
       .filter(([, releaseRows]) => releaseRows.some((row) => row.id === id))
       .map(([release]) => Number(release))
       .sort((a, b) => a - b)
-    const now = [...(task.releases ?? [])].sort((a, b) => a - b)
+    const now = (task.releases ?? []).map((release) => taskRecordKey(id, release)).sort((a, b) => a - b)
     if (now.join(',') !== held.join(',')) return false
     if (loaded && isDone(loaded) !== isDone(task)) return false
   }

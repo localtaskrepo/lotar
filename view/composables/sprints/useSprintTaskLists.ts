@@ -3,6 +3,7 @@ import { api } from '../../api/client'
 import type { SprintListItem, TaskDTO } from '../../api/types'
 import { errorMessage } from '../../utils/errors'
 import { onPreferencesChanged, readTasksPageSizePreference } from '../../utils/preferences'
+import { folderOfTasks } from '../../utils/recordFolders'
 import { clampPageOffset, pageOffset, pageSlice } from '../../utils/sprintPlanning'
 import { storageGetFlag, storageGetJson, storageSetFlag, storageSetJson } from '../../utils/storage'
 import { colKeyToSortBy, compareTaskIds, sortTasks as sortTasksByContract } from '../../utils/taskSort'
@@ -29,6 +30,15 @@ function storedSprintOrder(): number[] {
     return Array.isArray(stored)
         ? stored.filter((id): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0)
         : []
+}
+
+/** The backlog order with one folder's part replaced: on a hub, each folder orders its own backlog. */
+function mergeOrder(current: string[], ids: string[]): string[] {
+    const folder = folderOfTasks(ids)
+    if (!folder) return ids
+    const rest = [...ids].reverse()
+    const merged = current.flatMap((id) => (folderOfTasks([id]) === folder ? (rest.pop() ?? []) : id))
+    return [...merged, ...rest.reverse()]
 }
 
 /** The page's lists (each sprint and, as `null`, the backlog): which tasks, in which order, on which page. */
@@ -236,7 +246,7 @@ export function useSprintTaskLists(options: {
 
     function applyTaskOrder(sprint: number | null, ids: string[]) {
         if (sprint === null) {
-            backlogOrder.value = ids
+            backlogOrder.value = mergeOrder(backlogOrder.value, ids)
             backlogOrderError.value = null
         } else {
             const positions = new Map(ids.map((id, index) => [id, index]))

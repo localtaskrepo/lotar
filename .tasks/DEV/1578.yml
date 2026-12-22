@@ -1,17 +1,17 @@
 title: 'Queue settings: edit the provider, memory/load, disk and planner limits from the UI'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T20:43:06.934471+00:00
-modified: 2026-12-23T01:19:49.379800+00:00
+modified: 2026-12-23T04:21:09.620192+00:00
 effort: 3.88pt
 relationships:
   blocks:
   - DEV-1595
   related:
   - DEV-1595
+  - DEV-1523
 comments:
 - date: 2026-12-22T22:25:20.082084+00:00
   author: claude
@@ -60,9 +60,45 @@ comments:
     - Only type declarations changed in `view/api/`. No changed page to screenshot here. The approved Config > Agents form and visual review belong to DEV-1595.
     - Full `npm test` and `npm run smoke` left to merge.
   job: job-20261222T222649.386Z-820
+- date: 2026-12-23T04:18:52.219674+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1578` is in `main`.
+
+    - Rebased `agent/DEV-1578` onto `main` (`da3a16310760`): `80a0562bad0a`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `80a0562bad0a`: https://github.com/localtaskrepo/lotar/actions/runs/51243633541
+    - Fast-forwarded `main` to `80a0562bad0a`
+    - Amended the pending `.tasks` changes into the merged commit: `e5e6b3e94d8d`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e5e6b3e94
+      what: 'DEV-1578 Queue settings: edit the provider, memory/load, disk and planner limits from the UI'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51243633541'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51243633541'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51243633541'
+- date: 2026-12-23T04:21:01.886796+00:00
+  author: automation
+  text: DEV-1578 is on main (`@localtaskrepo/lotar` at `e5e6b3e94`, `step lotar` at `e5e6b3e94`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e5e6b3e94d8dcb19668e398ff8a821aa282acf9c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2af3b3f672bf72ba78c9a7a76bf8710277604a1f484727a28938b4230a9ebcc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6114fdc737499b5782e1f25a5130bdc12f65460785a6c399d9f796e29536e8ec
+releases:
+- 34
 description: |-
   ## Problem
   The queue's limits could only be changed by hand in the global config file; `config set` and the config API refused them. They are `agent.provider_gate`, `agent.provider_health`, `agent.memory_gate`, `agent.disk_gate` and `agent.planner`. The owner asked for a way to configure the queue's parameters (2026-12-22).
@@ -140,5 +176,44 @@ history:
     new: '@merge'
   - field: tags
     old: web-ui, review-passed
+    new: web-ui
+- at: 2026-12-23T04:18:53.633803+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, live-pending
+- at: 2026-12-23T04:21:01.593394+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T04:21:02.093311+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T04:21:02.491895+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, live-pending
+    new: web-ui, live-closing
+- at: 2026-12-23T04:21:03.231343+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T04:21:09.377730+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T04:21:09.620192+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, live-closing
     new: web-ui
 fix_provider: claude

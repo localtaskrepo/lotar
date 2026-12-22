@@ -1,5 +1,6 @@
 import { computed, type Ref } from 'vue'
 import type { SprintListItem, TaskDTO } from '../../api/types'
+import { projectsOfRecord, recordId } from '../../utils/recordFolders'
 import { normalizeTaskRecord, sprintMembershipMatches } from '../../utils/sprintPlanning'
 import { projectOf } from '../../utils/text'
 import { useTaskPanelController } from '../useTaskPanelController'
@@ -55,8 +56,8 @@ export function useSprintTaskPanel(options: {
         if (taskPanelOpen.value || busy.value || isLifecycleBusy(sprint.id) || sprintAddDisabled(sprint)) return
         openTaskPanel({
             taskId: 'new',
-            initialProject: project.value || null,
-            initialSprint: sprint.id,
+            initialProject: project.value || projectsOfRecord(sprint.id)[0] || null,
+            initialSprint: recordId(sprint.id),
             onCreated: handleTaskPanelCreated,
         })
     }

@@ -7,13 +7,6 @@ use crate::api_types::{SyncReport, SyncReportListResponse, SyncReportMeta};
 use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
 
-#[derive(Default, Debug, Clone)]
-pub struct SyncReportListFilter {
-    pub project: Option<String>,
-    pub limit: usize,
-    pub offset: usize,
-}
-
 pub struct SyncReportService;
 
 impl SyncReportService {
@@ -63,11 +56,11 @@ impl SyncReportService {
         unreachable!("report filename suffix exhausted")
     }
 
-    #[expect(clippy::needless_pass_by_value, reason = "the caller hands this value over and does not use it afterwards")]
-    pub fn list_reports(tasks_dir: &Path, config: &ResolvedConfig, filter: SyncReportListFilter) -> LoTaRResult<SyncReportListResponse> {
+    /// The reports in a tasks folder, or only `project`'s, in no particular order.
+    pub fn reports_in(tasks_dir: &Path, config: &ResolvedConfig, project: Option<&str>) -> LoTaRResult<Vec<SyncReportMeta>> {
         let root = Self::compute_reports_root(tasks_dir, config)?;
         if !root.exists() {
-            return Ok(SyncReportListResponse { total: 0, limit: filter.limit, offset: filter.offset, reports: Vec::new() });
+            return Ok(Vec::new());
         }
 
         let mut reports = Vec::new();
@@ -92,7 +85,7 @@ impl SyncReportService {
                 Ok(value) => value,
                 Err(_) => continue,
             };
-            if let Some(project) = filter.project.as_deref()
+            if let Some(project) = project
                 && report.project.as_deref() != Some(project)
             {
                 continue;
@@ -101,14 +94,14 @@ impl SyncReportService {
             reports.push(report_to_meta(&report, stored_path));
         }
 
+        Ok(reports)
+    }
+
+    /// One page of `reports`, newest first.
+    pub fn page(mut reports: Vec<SyncReportMeta>, limit: usize, offset: usize) -> SyncReportListResponse {
         reports.sort_by(sort_report_meta);
-
         let total = reports.len();
-        let start = filter.offset.min(total);
-        let end = start.saturating_add(filter.limit).min(total);
-        let page = if start >= end { Vec::new() } else { reports[start..end].to_vec() };
-
-        Ok(SyncReportListResponse { total, limit: filter.limit, offset: filter.offset, reports: page })
+        SyncReportListResponse { total, limit, offset, reports: reports.into_iter().skip(offset).take(limit).collect() }
     }
 
     pub fn read_report(tasks_dir: &Path, config: &ResolvedConfig, rel_path: &str) -> LoTaRResult<SyncReport> {
@@ -191,6 +184,7 @@ fn report_to_meta(report: &SyncReport, stored_path: Option<String>) -> SyncRepor
         info: report.info.clone(),
         entries_total: report.entries.len(),
         stored_path,
+        folder: None,
     }
 }
 

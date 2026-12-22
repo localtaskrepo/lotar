@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T20:39:43.652776+00:00
-modified: 2026-12-23T02:40:59.908826+00:00
+modified: 2026-12-23T04:25:27.146026+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -102,6 +102,12 @@ comments:
     - **Live check:** a scratch hub with two folders (PLAT and DOCS), each holding release #1, sprint #1 and a sync report. Releases, Sprints, Sync and Calendar list both folders, each record with its project. Opening the DOCS report sends `folder=…/docs/.tasks`, and Insights on each sprint asks that sprint's own folder for summary and burndown. Adding DOCS-2 with `?folder=` wrote to `docs/.tasks/@sprints/1.yml`; a DOCS ticket sent to the hub's own folder got `CROSS_FOLDER`, as it should.
     - **Screenshots:** I read the fix agent's (releases, sprints, sync and release-create at 390, 1440 and 1920, light and dark) and took my own of Releases, Sprints, Sync and Calendar in light and dark at 1920, 1440 and 390, plus the report and Insights dialogs. Nothing is clipped or overlapping in either set.
   job: job-20261222T223750.528Z-839
+- date: 2026-12-23T04:25:26.249204+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1575` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1575` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e4f23addec24a8449115e5772fd5f41e4245c1d6e2d4abb77b63175719faf75
 - attachment: calendar-after-dark-1440.5f395d4b90258993ca0f5ddaa8ba1f0b.png
@@ -201,6 +207,7 @@ references:
 - attachment: tasks-before-light-1920.ba06fbc0c70302ce580cf021be2cb66b.png
 - attachment: tasks-before-light-390.727e7d390d78eea116c55c6214085f42.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A285fe7a9808fe7d41f6f23b937ffc51c7335da3f6ffd309548ba6feaa621f805
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A54123cc059124d184617c228e6ad8d1acf98cff28969e4c68633ec519bf5112d
 description: |-
   ## Problem
   On a hub (`server.serve`), the Releases and Sprints pages show none of the served folders' records, and the Sync reports list without a project shows only the hub root's reports. Measured on https://standards.pyxzl.net 2026-12-22: `/api/releases/list` returns `{"releases":[],"total":0}` though lotar's `.tasks/@releases` holds 34; `/api/sprints/list` (also with `?project=DEV`) returns 0 though lotar's `.tasks/@sprints` holds 12; `/api/sync/reports/list` without a project lists only standards' `@reports`.
@@ -795,4 +802,9 @@ history:
   - field: tags
     old: web-ui, ui, review-passed
     new: web-ui, ui
+- at: 2026-12-23T04:25:27.146026+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A54123cc059124d184617c228e6ad8d1acf98cff28969e4c68633ec519bf5112d
 fix_provider: claude

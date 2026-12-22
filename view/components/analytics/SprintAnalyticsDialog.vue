@@ -184,6 +184,7 @@ import type {
   SprintVelocityResponse,
 } from '../../api/types'
 import IconGlyph from '../IconGlyph.vue'
+import { recordId } from '../../utils/recordFolders'
 import ReloadButton from '../ReloadButton.vue'
 import UiButton from '../UiButton.vue'
 import UiCard from '../UiCard.vue'
@@ -264,7 +265,7 @@ const metricLabels: Record<SprintMetric, string> = {
 const currentSprint = computed(() => props.sprints.find((entry) => entry.id === props.selectedSprintId) ?? null)
 const currentSprintLabel = computed(() => {
   if (currentSprint.value?.display_name) return currentSprint.value.display_name
-  if (props.selectedSprintId) return `Sprint #${props.selectedSprintId}`
+  if (props.selectedSprintId) return `Sprint #${recordId(props.selectedSprintId)}`
   return ''
 })
 const metricAvailability = computed<Record<SprintMetric, boolean>>(() => ({

@@ -106,7 +106,7 @@ fn list(root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let storage = Storage { root_path: root.to_path_buf() };
     let releases = ReleaseService::list_items(&storage)?;
     if matches!(renderer.format, OutputFormat::Json) {
-        renderer.emit_json(&ReleaseListResponse { status: "ok".to_string(), total: releases.len(), releases });
+        renderer.emit_json(&ReleaseListResponse { status: "ok".to_string(), total: releases.len(), releases, folders: Vec::new() });
         return Ok(());
     }
     if releases.is_empty() {

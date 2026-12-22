@@ -306,6 +306,7 @@ import { useTaskPanelController } from '../composables/useTaskPanelController'
 import { useTaskStore, type TaskQueryHandle } from '../composables/useTaskStore'
 import { parseTaskDate, startOfLocalDay, toDateKey } from '../utils/date'
 import { filtersFromQuery } from '../utils/overlayQuery'
+import { folderOfProject, recordsInFolder } from '../utils/recordFolders'
 import { buildSprintSchedule, type SprintCalendarDayEntry } from '../utils/sprintCalendar'
 
 const { projectName, projectLabel } = useProjectNames()
@@ -559,9 +560,13 @@ function endOfGrid(d: Date) {
   const w = e.getDay()
   return new Date(e.getFullYear(), e.getMonth(), e.getDate() + (6 - w))
 }
+/** On a hub, the sprints and releases the picked project's tickets can be in. */
+const inProjectFolder = <T extends { id: number }>(records: T[]) =>
+  recordsInFolder(records, folderOfProject(project.value))
+
 const sprintSchedule = computed(() => {
   if (!showSprints.value) return {} as Record<string, SprintCalendarDayEntry[]>
-  return buildSprintSchedule(sprintList.value, startOfGrid(cursor.value), endOfGrid(cursor.value))
+  return buildSprintSchedule(inProjectFolder(sprintList.value), startOfGrid(cursor.value), endOfGrid(cursor.value))
 })
 // Releases (DEV-393) show on their planned day, and on the day they shipped.
 interface ReleaseDayEntry {
@@ -576,7 +581,7 @@ const releaseDays = computed(() => {
     const parsed = parseTaskDate(value)
     if (parsed) (days[toDateKey(parsed)] ??= []).push(entry)
   }
-  for (const release of releaseList.value) {
+  for (const release of inProjectFolder(releaseList.value)) {
     if (release.released_at) {
       add(release.released_at, {
         id: release.id,
