@@ -546,6 +546,31 @@ describe('ReleasesList', () => {
             expect(groupOf(wrapper, 'backlog').text()).toContain('Renamed')
         })
 
+        it('keeps asking while a burst brings new tickets, without a reload (DEV-1548)', async () => {
+            const wrapper = await mountPage()
+            const lists = vi.mocked(api.releaseList).mock.calls.length
+            const asked = backlogIdsCalls().length
+            // Each answer already counts the next written ticket, whose event comes after it.
+            const anchors = [task('P-1'), task('P-50')]
+            where = whereAnswer([task('P-30'), ...anchors], { 'P-30': 1, 'P-1': 2, 'P-50': 50 }, 120)
+            await changed(['P-30'])
+            where = whereAnswer(
+                [task('P-80'), task('P-30'), ...anchors],
+                { 'P-80': 1, 'P-30': 2, 'P-1': 3, 'P-50': 51 },
+                120,
+            )
+            await changed(['P-80'])
+            where = whereAnswer(
+                [task('P-81'), task('P-80'), task('P-30'), ...anchors],
+                { 'P-81': 0, 'P-80': 1, 'P-30': 2, 'P-1': 3, 'P-50': 51 },
+                120,
+            )
+            await changed(['P-81'])
+            expect(backlogIdsCalls()).toHaveLength(asked + 3)
+            expect(vi.mocked(api.releaseList).mock.calls.length).toBe(lists)
+            expect(rowsOf(wrapper, 'backlog').slice(0, 4)).toEqual(['P-81', 'P-80', 'P-30', 'P-1'])
+        })
+
         it('reloads a later page, after asking once more, when a ticket leaves an earlier one as another joins after it', async () => {
             const wrapper = await mountPage()
             wrapper.findComponent({ name: 'UiPagination' }).vm.$emit('page', 2)

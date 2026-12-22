@@ -1055,6 +1055,30 @@ describe('TaskStore', () => {
                 page.release()
             })
 
+            it('a burst whose events trail its writes keeps asking for the new tasks, without a reload (DEV-1548)', async () => {
+                const page = await loadWindow(['T-3', 'T-4', 'T-5'], 10)
+                const answer = (positions: Record<string, number>) => ({
+                    ...listResponse(
+                        Object.keys(positions).map((id) => makeTask(id)),
+                        10,
+                    ),
+                    positions,
+                })
+                // Each answer already counts the next written task, whose event comes after it.
+                mockClient.listTasks
+                    .mockResolvedValueOnce(answer({ 'T-4': 1, 'T-3': 3 }))
+                    .mockResolvedValueOnce(answer({ 'T-6': 1, 'T-4': 2, 'T-3': 4 }))
+                    .mockResolvedValueOnce(answer({ 'T-7': 0, 'T-6': 1, 'T-4': 2, 'T-3': 3 }))
+                for (const id of ['T-4', 'T-6', 'T-7']) {
+                    fireEvent('task_updated', makeTask(id, { title: 'changed' }))
+                    await vi.advanceTimersByTimeAsync(1100)
+                }
+                await vi.waitFor(() => expect(ids(page)).toEqual(['T-4', 'T-3', 'T-5']))
+                expect(mockClient.listTasks).toHaveBeenCalledTimes(3)
+                expect(mockClient.listTasks).toHaveBeenLastCalledWith({ status: ['Todo'], ids: 'T-4,T-6,T-7,T-3' })
+                page.release()
+            })
+
             it('a task that enters before the page reloads it', async () => {
                 const page = await loadWindow(['T-3', 'T-4', 'T-5'], 10)
                 fireEvent('task_updated', makeTask('T-0', { status: 'Todo' }))

@@ -429,7 +429,7 @@ import { formatTaskDate, toDateInputValue } from '../utils/date'
 import { errorMessage } from '../utils/errors'
 import { readTasksPageSizePreference } from '../utils/preferences'
 import { formatProjectLabel } from '../utils/projectLabels'
-import { createTaskEventBatch, eventTaskId } from '../utils/taskEventBatch'
+import { createGapRetry, createTaskEventBatch, eventTaskId } from '../utils/taskEventBatch'
 import { projectOf } from '../utils/text'
 import { compareVersionText } from '../utils/versions'
 
@@ -1013,12 +1013,12 @@ let disposed = false
 const taskEvents = createTaskEventBatch(async ({ ids, full }) => {
   if (disposed) return
   if (full || !(await patchTaskRows(ids))) {
-    rebuildRetried = false
+    gapRetry.reset()
     await refreshAll()
   }
 })
-/** The last `ids=` answer could not rebuild the backlog page and is asked again. */
-let rebuildRetried = false
+/** Whether an `ids=` answer that could not rebuild the backlog page is asked again. */
+const gapRetry = createGapRetry()
 
 function isDone(task: TaskDTO | undefined): boolean {
   return Boolean(task?.task_state?.is_done)
@@ -1119,12 +1119,10 @@ async function patchTaskRows(ids: string[]): Promise<boolean> {
   const page = rebuildBacklogPage(rows, changed, positions, fresh, response.total)
   if (!page) {
     // A ticket the server changed before its event arrived breaks the
-    // rebuild: ask once more with the events that came meanwhile.
-    if (rebuildRetried) return false
-    rebuildRetried = true
-    return askLater()
+    // rebuild: ask again with the events that came meanwhile.
+    return gapRetry.again(ids.length) && askLater()
   }
-  rebuildRetried = false
+  gapRetry.reset()
   const patch = (releaseRows: TaskDTO[]) => releaseRows.map((row) => fresh.get(row.id.toUpperCase()) ?? row)
   releaseTasks.value = Object.fromEntries(
     Object.entries(releaseTasks.value).map(([release, releaseRows]) => [release, patch(releaseRows)]),

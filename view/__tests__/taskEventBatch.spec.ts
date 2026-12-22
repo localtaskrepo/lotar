@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createTaskEventBatch, type TaskEventBatch } from '../utils/taskEventBatch'
+import { createGapRetry, createTaskEventBatch, type TaskEventBatch } from '../utils/taskEventBatch'
 
 describe('createTaskEventBatch (DEV-1365)', () => {
     beforeEach(() => {
@@ -82,5 +82,22 @@ describe('createTaskEventBatch (DEV-1365)', () => {
         batch.add('E-2')
         await vi.advanceTimersByTimeAsync(2000)
         expect(flush).not.toHaveBeenCalled()
+    })
+})
+
+describe('createGapRetry (DEV-1548)', () => {
+    it('asks again only while there are more tasks to ask for', () => {
+        const retry = createGapRetry()
+        expect(retry.again(1)).toBe(true)
+        expect(retry.again(3)).toBe(true)
+        expect(retry.again(3)).toBe(false)
+        retry.reset()
+        expect(retry.again(1)).toBe(true)
+    })
+
+    it('gives up after five misses although new tasks keep coming', () => {
+        const retry = createGapRetry()
+        const answers = [1, 2, 3, 4, 5].map((asked) => retry.again(asked))
+        expect(answers).toEqual([true, true, true, true, false])
     })
 })

@@ -1,11 +1,11 @@
 title: 'Refactor 15: one error type per layer, and typed REST error codes instead of message matching'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-08T10:27:20.835893+00:00
-modified: 2026-12-22T08:06:29.589886+00:00
+modified: 2026-12-22T08:46:12.140347+00:00
 relationships:
   depends_on:
   - DEV-1206
@@ -102,10 +102,54 @@ comments:
     - Added depends-on links to DEV-1208–DEV-1217 and kept the tag `waits`. It continues by itself once they are Done.
     - No code changed, no commit.
   job: job-20261220T051923.186Z-3
+- date: 2026-12-22T08:45:49.425829+00:00
+  author: claude
+  text: |-
+    Errors now keep their type from the services up to the CLI and REST, and lotar no longer guesses an error from its message text.
+
+    **What changed**
+    - `ConfigError` converts into `LoTaRError`, and its IO case holds the real IO error.
+    - Agent services return the new `AgentError` (`crates/lotar-agent/src/errors.rs`), which converts into `LoTaRError`. CLI handlers return `LoTaRError`.
+    - REST errors carry `error.details` with a stable `reason`, such as `task_not_found` with the `id`. `error.code` is unchanged. A CLI that writes through a running server reads `reason` (`instance_writes.rs`).
+    - A missing agent job has its own error, `job_not_found`. `lotar agent cancel` relied on "any 404 means no such job".
+    - MCP handlers with a single text result share one helper.
+    - `docs/openapi.json`, `view/api/types.ts` and `docs/help/errors.md` describe the new field.
+
+    **Error text**
+    - I ran about 60 commands, mostly failing ones, with the installed lotar and with this build: the output is the same. 15 of them also ran through a running server.
+    - MCP, adding a ticket to an unknown release: the "Validation error: " prefix no longer appears twice, and is gone from "Release not found: #5".
+    - REST, assigning sprints or releases: a disk or storage fault now answers 500 instead of 400.
+    - A 404 without `details` reads as the server wrote it, without "Task not found: " in front.
+
+    **Left as plain text on purpose**
+    - Value parsers (core, agent config, command-line arguments), some `lotar-lib` helper services, and output of outside programs (`gh`, `ssh`, `t3`).
+    - One message match remains inside MCP: "Invalid comment index".
+  report:
+    commits:
+    - hash: be5731298
+      what: one error type per layer, typed REST error details
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: node scripts/rust-test-runner.mjs --agent --no-fail-fast
+      result: passed
+      reason: 3577 tests, run before the last edit to release assign
+    - command: cargo nextest run -p lotar-tasks -p lotar-core
+      result: passed
+      reason: 419 tests, after the last edit
+    - command: cargo nextest run -p lotar-lib (release, sprint, instance, mcp, error tests)
+      result: passed
+      reason: 361 tests, after the last edit
+    - command: npm run test:changed
+      result: passed
+      reason: 1880 UI and 96 smoke tests, before the last edit
+    next: 'Merge agent: rebase on main, run the full suites and merge'
+  job: job-20261222T080513.267Z-280
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e2a733d49601d87b8090cba7acc684635c60c9cb9ae5475198375456afe08ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13e19c9976cd04efef5c1c9f474eed289a9c7eb3f0da8441d4fb7efa506a5fd2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A816f2d35c93e565921f7460e4f08e686529c70e6eece15ffc7308be44537684f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c666503e5ec8d1ceb952e837e8809fd34daa8d37c3618db1857bcb00423979a
 description: |-
   Step 15 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 4 (DEV-1206), which touches the same CLI handlers. Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -317,4 +361,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A816f2d35c93e565921f7460e4f08e686529c70e6eece15ffc7308be44537684f
+- at: 2026-12-22T08:45:58.855462+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-22T08:46:12.140347+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c666503e5ec8d1ceb952e837e8809fd34daa8d37c3618db1857bcb00423979a
 fix_provider: claude

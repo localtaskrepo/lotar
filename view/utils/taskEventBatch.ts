@@ -87,6 +87,30 @@ export function createTaskEventBatch(
     }
 }
 
+/**
+ * DEV-1548: whether to ask again with `ids=` when an answer left a gap in the
+ * loaded rows. While tasks are written faster than their events arrive, a gap
+ * is a task whose event is still on its way: each retry then asks for more
+ * tasks than the last. One that asks for no more, or the fifth miss in a row,
+ * means the gap is a row that was never loaded: reload.
+ */
+export function createGapRetry(maxMisses = 5): { again(asked: number): boolean; reset(): void } {
+    let misses = 0
+    let lastAsked = 0
+    return {
+        again(asked) {
+            misses += 1
+            if (asked <= lastAsked || misses >= maxMisses) return false
+            lastAsked = asked
+            return true
+        },
+        reset() {
+            misses = 0
+            lastAsked = 0
+        },
+    }
+}
+
 /** The task ID an SSE task event names, or null (then reload in full). */
 export function eventTaskId(event: { data?: unknown }): string | null {
     const id = eventJson<TaskEvent>(event)?.id

@@ -1,11 +1,10 @@
 title: 'Sprints page: a failed load shows an empty page and a toast instead of an inline error with retry'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T07:18:01.059990+00:00
-modified: 2026-12-22T08:26:35.156840+00:00
+modified: 2026-12-22T08:41:55.706689+00:00
 effort: 2.19pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1217
   - DEV-1548
+  - DEV-1523
   parent: DEV-1489
 comments:
 - date: 2026-12-22T07:20:26.995129+00:00
@@ -159,6 +159,43 @@ comments:
       reason: merge only
     next: Merge ae5111c6f through the normal checks
   job: job-20261222T082405.038Z-291
+- date: 2026-12-22T08:38:11.678906+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1547` is in `main`.
+
+    - Rebase onto `main` changed nothing (`ae5111c6ff2f`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `ae5111c6ff2f`: https://github.com/localtaskrepo/lotar/actions/runs/51010569657
+    - Fast-forwarded `main` to `ae5111c6ff2f`
+    - Amended the pending `.tasks` changes into the merged commit: `6e2d7cff095c`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[ui-errors:sprints-load]`
+  report:
+    commits:
+    - hash: 6e2d7cff0
+      what: 'DEV-1547 Sprints page: a failed load shows an empty page and a toast instead of an inline error with retry'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51010569657'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51010569657'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51010569657'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-22T08:41:51.127875+00:00
+  author: automation
+  text: DEV-1547 is on main (`@localtaskrepo/lotar` at `6e2d7cff0`, `step lotar` at `6e2d7cff0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6e2d7cff095c3ce44dadb8b129511d41791129c3
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0b6cacaa5d2e83deba3a6edb69d96f940ffe5bf2df8a3dfc478bed08e3c8945a
 - attachment: sprints-list-error-after-dark-1440.c8aa5f7571de691d6985328a7d9a2f7e.png
@@ -223,6 +260,8 @@ references:
 - attachment: sprints-order-empty-error-before-light-1920.988b040b51d8e49513a09c06eab0322a.png
 - attachment: sprints-order-empty-error-before-light-390.b96efb1bf80eadc8a8d8e941f5cecfe1.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9531c7b5cf2f1275511e24df66471d685e2e82988e12fe9609f5178f420bf59c
+releases:
+- 34
 description: |-
   Found while splitting the Sprints page (DEV-1217, left as it was because it changes what the user sees).
 
@@ -236,7 +275,6 @@ tags:
 - health
 - ui
 - spare
-- review-returned
 custom_fields:
   finding: ui-errors:sprints-load
 history:
@@ -677,4 +715,43 @@ history:
   - field: tags
     old: health, ui, spare, review-returned, review-passed
     new: health, ui, spare, review-returned
+- at: 2026-12-22T08:38:13.217798+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare, review-returned
+    new: health, ui, spare, live-pending
+- at: 2026-12-22T08:41:50.568701+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T08:41:51.313680+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T08:41:51.808568+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-pending
+    new: health, ui, spare, live-closing
+- at: 2026-12-22T08:41:53.284084+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T08:41:55.265577+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T08:41:55.706689+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-closing
+    new: health, ui, spare
 fix_provider: claude

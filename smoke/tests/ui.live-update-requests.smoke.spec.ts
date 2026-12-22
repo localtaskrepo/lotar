@@ -10,10 +10,6 @@ import { SmokeWorkspace } from '../helpers/workspace.js';
  * small request: the task by ID, never the whole list. Insights reloads its aggregated answer instead (DEV-1364).
  */
 
-interface Envelope<T> {
-    data: T;
-}
-
 const PAGES = [
     { label: 'tasks', path: '/', data: 'tr[data-task-row]' },
     { label: 'board', path: '/boards', data: 'article.task' },
@@ -48,7 +44,7 @@ async function untilQuiet(page: Page, last: () => number): Promise<void> {
     }
 }
 
-async function post(url: string, body: unknown): Promise<unknown> {
+async function post(url: string, body: unknown): Promise<void> {
     const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -57,7 +53,6 @@ async function post(url: string, body: unknown): Promise<unknown> {
     if (!response.ok) {
         throw new Error(`${url}: ${response.status} ${await response.text()}`);
     }
-    return ((await response.json()) as Envelope<unknown>).data;
 }
 
 describe('live task updates on open pages (DEV-1365)', () => {
@@ -70,16 +65,12 @@ describe('live task updates on open pages (DEV-1365)', () => {
             }
             await workspace.runLotar(['sprint', 'create', '--label', 'Live sprint']);
             await workspace.runLotar(['sprint', 'add', ...ids.slice(0, 4), '--sprint', '1']);
+            // Before the server starts: the file watcher can report a release created later only after the pages
+            // went quiet, and each page then reloads its release list (DEV-1548).
+            await workspace.runLotar(['release', 'create', '1.0.0']);
+            await workspace.runLotar(['release', 'add', '1.0.0', ...ids.slice(4, 8)]);
             const server = await startLotarServer(workspace);
             try {
-                const created = (await post(`${server.url}/api/releases/create`, { version: '1.0.0' })) as {
-                    release: { id: number };
-                };
-                await post(`${server.url}/api/releases/add`, {
-                    release: created.release.id,
-                    tasks: ids.slice(4, 8),
-                });
-
                 await withBrowser({}, async (context) => {
                     const open = [];
                     for (const spec of PAGES) {

@@ -96,6 +96,7 @@ import { registerTaskQueryInvalidator } from './useCompletionPolicy'
 import { features, type FeatureExtension } from '../features/registry'
 import { useSse } from './useSse'
 import { onJson } from '../utils/sseJson'
+import { createGapRetry } from '../utils/taskEventBatch'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -291,8 +292,8 @@ interface QueryEntry {
     moreInFlight: Promise<void> | null
     /** DEV-1363: the one page of rows this query loads; unset loads every page. */
     window?: { offset: number; limit: number }
-    /** DEV-1363: the last `ids=` answer could not place the window's rows; the next miss reloads it. */
-    windowMissed: boolean
+    /** DEV-1363: whether an `ids=` answer that could not place the window's rows is asked again or reloads it. */
+    gapRetry: ReturnType<typeof createGapRetry>
     /** Tasks whose membership an `ids=` request will settle (DEV-692). */
     pendingIds: Set<string>
     idsTimer: ReturnType<typeof setTimeout> | null
@@ -700,7 +701,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 liveAt: 0,
                 moreInFlight: null,
                 window,
-                windowMissed: false,
+                gapRetry: createGapRetry(),
             }
             queries.set(key, entry)
         }
@@ -933,18 +934,20 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                     : null
             if (!page) {
                 // A task written after the events so far may stand in the gap:
-                // ask again once, with the events that arrive meanwhile.
-                if (entry.windowMissed || entry.pendingIds.size + requested.length > MAX_PENDING_IDS) {
+                // ask again, with the events that arrive meanwhile.
+                if (
+                    entry.pendingIds.size + requested.length > MAX_PENDING_IDS ||
+                    !entry.gapRetry.again(requested.length)
+                ) {
                     clearPendingIds(entry)
                     invalidateEntry(entry)
                 } else {
-                    entry.windowMissed = true
                     for (const id of requested) entry.pendingIds.add(id)
                     scheduleIdsRefresh(entry)
                 }
                 return
             }
-            entry.windowMissed = false
+            entry.gapRetry.reset()
             entry.ids.value = page
             entry.ranks.value = new Map(page.map((id, index) => [id, index]))
             entry.total.value = total
@@ -1020,7 +1023,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         clearEntryTimer(entry)
         entry.dirty = false
         entry.runningGeneration = generation
-        entry.windowMissed = false
+        entry.gapRetry.reset()
 
         const ids = new Set<string>()
         const ranks = new Map<string, number>()
