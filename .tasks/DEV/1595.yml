@@ -1,11 +1,10 @@
 title: 'Config page: a Queue section to edit the queue''s limits, with current readings'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T22:19:10.550763+00:00
-modified: 2026-12-23T07:30:44.570317+00:00
+modified: 2026-12-23T07:54:44.336808+00:00
 relationships:
   depends_on:
   - DEV-1578
@@ -13,6 +12,8 @@ relationships:
   - DEV-1578
   - DEV-1588
   - DEV-1611
+  - DEV-1523
+  - DEV-1614
 comments:
 - date: 2026-12-22T22:19:22.906163+00:00
   author: claude
@@ -118,6 +119,41 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1595` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1595` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T07:44:53.283547+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `92dfa8bb3` is on `main` and on GitHub.
+
+    - **Rebase:** `git rebase --onto main f0e7f6438`. The branch carried an older copy of DEV-1578; its code matches main's `e5e6b3e94` line for line, so only the DEV-1595 commit was replayed, with no conflicts.
+    - **Checks:** all passed on GitHub Actions for `0d801a673` ([run 51276709810](https://github.com/localtaskrepo/lotar/actions/runs/51276709810)): lint, Rust, UI unit tests, smoke tests, release builds. The `merge/DEV-1595` branch is deleted.
+    - **Main checkout:** fast-forwarded. The pending `.tasks` edits were folded into the commit (`--amend -- .tasks`), then pushed.
+    - **Trust:** not needed, because no rule or config files changed.
+    - **Follow-ups:** none. The build without the `machine` feature is still untested, which is a known limit, not a planned step.
+  report:
+    commits:
+    - hash: 92dfa8bb3
+      what: DEV-1595 Config page Queue limits card (rebased onto main)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51276709810
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51276709810
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51276709810
+  job: job-20261223T073025.379Z-347
+- date: 2026-12-23T07:47:01.780345+00:00
+  author: automation
+  text: DEV-1595 is on main (`@localtaskrepo/lotar` at `92dfa8bb3`, `step lotar` at `92dfa8bb3`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 92dfa8bb338128b033f83e387a44b323f982ff78
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - attachment: queue-limits-mockup-light-1440.ca8e9b08b545fc6fd11d36890365ad39.png
 - attachment: queue-limits-mockup-dark-1440.0332ccc3fef214c2e096b087cd6e6a1f.png
@@ -162,6 +198,8 @@ references:
 - attachment: config-agents-before-light-390.92428e49d7153856c9c56ffe509b6093.webp
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa58893537e64d888115f460b228410b55bcf69788964506cb8a48001d61acbd9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84d319eebba524ef6bbaf28cdfd3ebbe7c60c8bc630b4dc58ee06efe6ab231f5
+releases:
+- 34
 description: |-
   The queue's limits can be set with `lotar config set` and the config API since DEV-1578. This ticket adds the page to edit them. The owner asked for a way to configure the queue's parameters (2026-12-22).
 
@@ -547,4 +585,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84d319eebba524ef6bbaf28cdfd3ebbe7c60c8bc630b4dc58ee06efe6ab231f5
+- at: 2026-12-23T07:46:24.935291+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, live-pending
+- at: 2026-12-23T07:47:01.408716+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T07:47:02.165240+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T07:47:02.965574+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-closing
+- at: 2026-12-23T07:47:04.613242+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T07:47:13.156953+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T07:47:13.557694+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-closing
+    new: web-ui, ui
+- at: 2026-12-23T07:54:44.336808+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1614"]}'
 fix_provider: claude

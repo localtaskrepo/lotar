@@ -187,35 +187,45 @@ pub fn validate_explicit_prefix(explicit_prefix: &str, project_name: &str, tasks
     Ok(())
 }
 
+/// The folder in `tasks_dir` of the project `input` names, by its prefix or its configured name.
+pub fn find_project(input: &str, tasks_dir: &std::path::Path) -> Option<String> {
+    find_project_in(input, tasks_dir, &project_folders(tasks_dir))
+}
+
+fn project_folders(tasks_dir: &std::path::Path) -> Vec<String> {
+    crate::utils::filesystem::list_visible_subdirs(tasks_dir).into_iter().map(|(name, _)| name).collect()
+}
+
+/// Folder names are compared by listing the directory, never with
+/// `exists()`: on macOS and Windows `DEMO` also "exists" as `demo`, which
+/// gave one task two IDs (DEV-269). A name that differs only in case
+/// resolves to the existing folder's spelling on every platform.
+fn existing_folder(folders: &[String], candidate: &str) -> Option<String> {
+    folders.iter().find(|name| name.as_str() == candidate).or_else(|| folders.iter().find(|name| name.eq_ignore_ascii_case(candidate))).cloned()
+}
+
+fn find_project_in(input: &str, tasks_dir: &std::path::Path, folders: &[String]) -> Option<String> {
+    // Inputs containing path separators or traversal sequences are never
+    // treated as direct prefixes; they can only match via project-name
+    // resolution or prefix generation.
+    if crate::storage::safety::is_valid_project_prefix(input)
+        && let Some(folder) = existing_folder(folders, input)
+    {
+        return Some(folder);
+    }
+    let named = |folder: &&String| {
+        let config_path = crate::utils::paths::project_config_path(tasks_dir, folder);
+        crate::utils::config::read_project_name_from_config(&config_path).is_some_and(|name| name == input)
+    };
+    folders.iter().find(named).cloned()
+}
+
 /// Smart resolver that accepts either a project name or prefix and returns the appropriate prefix
 /// for storage operations. This allows users to use either format in --project parameters.
 pub fn resolve_project_input(input: &str, tasks_dir: &std::path::Path) -> String {
-    let folders: Vec<String> = crate::utils::filesystem::list_visible_subdirs(tasks_dir).into_iter().map(|(name, _)| name).collect();
-    // Folder names are compared by listing the directory, never with
-    // `exists()`: on macOS and Windows `DEMO` also "exists" as `demo`, which
-    // gave one task two IDs (DEV-269). A name that differs only in case
-    // resolves to the existing folder's spelling on every platform.
-    let existing = |candidate: &str| -> Option<String> {
-        folders.iter().find(|name| name.as_str() == candidate).or_else(|| folders.iter().find(|name| name.eq_ignore_ascii_case(candidate))).cloned()
-    };
-
-    // Inputs containing path separators or traversal sequences are never
-    // treated as direct prefixes; they can only match via project-name
-    // resolution or prefix generation below.
-    if crate::storage::safety::is_valid_project_prefix(input)
-        && let Some(folder) = existing(input)
-    {
+    let folders = project_folders(tasks_dir);
+    if let Some(folder) = find_project_in(input, tasks_dir, &folders) {
         return folder;
-    }
-
-    // A configured project name.
-    for dir_name in &folders {
-        let config_path = crate::utils::paths::project_config_path(tasks_dir, dir_name);
-        if let Some(project_name) = crate::utils::config::read_project_name_from_config(&config_path)
-            && project_name == input
-        {
-            return dir_name.clone();
-        }
     }
 
     // Otherwise the prefix generated from the name. When that folder belongs
@@ -225,7 +235,7 @@ pub fn resolve_project_input(input: &str, tasks_dir: &std::path::Path) -> String
     let generated_prefix = generate_project_prefix(input);
     let mut candidate = generated_prefix.clone();
     for suffix in 2..100 {
-        let Some(folder) = existing(&candidate) else {
+        let Some(folder) = existing_folder(&folders, &candidate) else {
             return candidate;
         };
         let config_path = crate::utils::paths::project_config_path(tasks_dir, &folder);

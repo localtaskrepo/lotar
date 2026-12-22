@@ -11,6 +11,7 @@ use crate::cli::handlers::{
 use crate::errors::LoTaRResult;
 use crate::workspace::TasksDirectoryResolver;
 
+mod all_repos;
 mod archive;
 pub(crate) mod context;
 mod delete;

@@ -70,6 +70,9 @@ impl std::str::FromStr for LogLevel {
 #[derive(Debug, Clone, Serialize)]
 pub struct TaskDisplayInfo {
     pub id: String,
+    /// The registered repo that holds the task (`list --all-repos`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
     /// The task's web link (DEV-332); JSON only, omitted while unset.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,

@@ -113,7 +113,7 @@ Flags set the same filters as the query and combine with it: list filters add up
 | Category | Flags |
 | --- | --- |
 | Query | `--search/-q '<query>'`: the query as a flag (repeatable) |
-| Project or workspace | `--project/-p`, `--tasks-dir` |
+| Project or workspace | `--project/-p`, `--tasks-dir`, `--all-repos` ([every registered repo](#all-registered-repos)) |
 | Values | `--status/-s`, `--priority/-P`, `--type/-t`, `--tag/-i`, `--sprint` (repeat a flag for several values), `--assignee/-a` (`@me`, `__none__`) |
 | Dates | `--due <bucket>`, `--due-within <days>`, `--recent 7d` (any days or weeks) |
 | Missing or present | `--needs effort,due`, `--has attachment,image,link,tag,question,sprint,waiting` |
@@ -124,6 +124,24 @@ Flags set the same filters as the query and combine with it: list filters add up
 | Output | `--format text|json`, `--log-level info`, `--details`; `table`/`markdown`/`md` are text aliases |
 
 The former shortcuts are gone; write the filter instead: `--mine` is `mine:true`, `--unassigned` is `assignee:__none__`, `--high`/`--critical` are `priority:high`/`priority:critical`, `--overdue` is `due:overdue`, `--due-soon=N` is `due_within:N`, and `--where key=value` is `key=value` (or `field:name=value`).
+
+## All registered repos
+
+`--all-repos` runs the query over this folder and every repo registered in the [`repos`](./config-reference.md) setting, as one list with one order, one total and one page size. It needs no running server and changes no file.
+
+```bash
+lotar list --all-repos 'status:todo "login redirect"'
+#   APP-12 - Fix the login redirect loop [Todo] (High) | type: Bug | assignee: alice | repo: app
+#   OPS-3 - Login redirect in the proxy [Todo] (Medium) | type: Task | assignee: unassigned | repo: infra
+```
+
+- **Which repo:** text output ends the common columns with `repo: <name>`; in JSON each task has a `repo` field. This folder goes by the name it is registered under, else `.`. A folder registered under several names counts once.
+- **A registered path without a `.tasks` folder** is read as a tasks folder itself: only the tickets in it are listed, not those of the folders next to it. A warning names it when it has no `config.yml` either.
+- **This folder** is the one you are in, or the one `--tasks-dir` names; its `repos` setting and your home config's apply.
+- **Values differ per repo:** a status, priority or type that a repo doesn't configure matches nothing there, and an exclusion such as `-status:shipped` leaves out nothing there. One that no repo configures is an error. A filter on a custom field a repo doesn't declare matches nothing there either.
+- **`--project`** (or `project:`) lists only that project's tickets, from whichever repos hold it.
+- **Sorting** by `priority` or `status` follows this folder's order; values only other repos have rank after it. Sprint and release numbers belong to each repo, so `sprint:4` finds sprint 4 of every repo.
+- **Left-out repos:** a registered folder that is missing or can't be read is named in a warning on stderr, and the others are still listed. JSON has the warnings in a `warnings` list instead (empty without any). When no other repo is registered, a warning says that only this folder was listed.
 
 ## Totals
 
@@ -175,6 +193,9 @@ lotar list -status:done -recent:30d
 
 # In-progress release work
 lotar list status:inprogress tag:release --sort-by due-date
+
+# Every ticket about a topic, in all registered repos
+lotar list --all-repos '"rate limit"' --page-size 50
 
 # Check another workspace
 lotar list --tasks-dir /repos/infra/.tasks --project INFRA

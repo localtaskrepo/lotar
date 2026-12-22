@@ -35,8 +35,8 @@ Each section links to relevant source files and tests. Additions should follow t
 - **User help:** [../help/list.md](../help/list.md)
 - **Args & handler:** `TaskSearchArgs` in `crates/lotar-lib/src/cli/args/task.rs`; `SearchHandler` in `crates/lotar-lib/src/cli/handlers/task/search.rs`.
 - **Core services:** `services::task_list::run` (the shared list query of CLI, REST and MCP) and `task_list::sum_field`; sorting in `services::task_query`.
-- **Features:** alias `ls`, multi-project resolution, the web search syntax as the positional query (`crates/lotar-core/src/utils/search_syntax.rs`, checked against `crates/lotar-core/tests/fixtures/search_syntax_cases.json` together with the web parser), value flags that add to it, the shared task query (`crates/lotar-tasks/src/services/task_list.rs`), limit/sort combination, text and JSON output. `table`/`markdown`/`md` are text aliases; malformed terms fail before searching.
-- **Tests:** `crates/lotar-lib/tests/cli_list_alias_test.rs`, `crates/lotar-lib/tests/cli_list_effort_filters_and_sort_test.rs`, `crates/lotar-lib/tests/cli_list_pagination_test.rs`, `crates/lotar-lib/tests/dev75_cli_list_contract_test.rs`.
+- **Features:** alias `ls`, multi-project resolution, the web search syntax as the positional query (`crates/lotar-core/src/utils/search_syntax.rs`, checked against `crates/lotar-core/tests/fixtures/search_syntax_cases.json` together with the web parser), value flags that add to it, the shared task query (`crates/lotar-tasks/src/services/task_list.rs`), limit/sort combination, text and JSON output. `--all-repos` gathers the registered folders in `crates/lotar-lib/src/cli/handlers/task/all_repos.rs` and merges them with `task_list::run_in_folders`, which the hub's list uses too. `table`/`markdown`/`md` are text aliases; malformed terms fail before searching.
+- **Tests:** `crates/lotar-lib/tests/cli_list_alias_test.rs`, `crates/lotar-lib/tests/cli_list_effort_filters_and_sort_test.rs`, `crates/lotar-lib/tests/cli_list_pagination_test.rs`, `crates/lotar-lib/tests/dev75_cli_list_contract_test.rs`, `crates/lotar-lib/tests/dev1583_list_all_repos_test.rs`.
 
 ### lotar status
 

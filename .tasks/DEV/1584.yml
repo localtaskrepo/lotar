@@ -1,11 +1,11 @@
 title: 'lotar list: show how to search for any of several words, in the help and after an empty result'
-status: Reviewing
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T21:30:50.434349+00:00
-modified: 2026-12-23T07:31:54.762823+00:00
+modified: 2026-12-23T07:50:27.702452+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -50,9 +50,28 @@ comments:
 - date: 2026-12-22T23:52:45.498755+00:00
   author: claude
   text: 'Stalled since 2026-12-22T23:16Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T07:49:17.888201+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `65ce93306` (only commit on `main..HEAD`), the ticket's Done when, the fix comment, DEV-1583, DEV-1601, recent `main` commits to the touched files.
+    - **Done when:** all five points are met: `docs/help/list.md` (Quick Start, "Every word must match", backslash rule), the bundled `lotar-workflow` skill, the stderr hint with escaped words and kept filters/flags, no hint for one word, filters only, phrase or regex, JSON unchanged, tests for each case.
+    - **Safety:** `any_word_query` only returns a query when re-parsing it gives the same filters and text, so the hint can't print a query that means something else. Search matching is unchanged.
+    - **Reran:** `cargo nextest run --workspace -E 'test(dev1584) | test(any_word) | test(search_syntax) | test(text_search)'` (36 passed), `-E 'test(/search|list/)'` (272 passed), `npm run lint` passed. `worktree.ts create` ran fine.
+    - **Merge note:** rebasing onto `main` (`dc247cb5a`) gives a small conflict in `crates/lotar-lib/tests/integration.rs` (the `mod` list), easy to resolve during the merge. DEV-1583 is now in Merging too: whichever lands second adds `--all-repos` to `any_word_command`, as the fix comment says.
+    - Predicts / Must not change / Check on lines are there (check in DEV-1601 on 2027-01-19). No minor tickets filed.
+  job: job-20261223T073145.328Z-348
+- date: 2026-12-23T07:50:25.439583+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1584` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1584` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15d465c8606bbd5e8d447d1ae2af9d58f414285abb78911aca7fc7566b2d6321
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85063c21eca9efe130b3890e65a62a280255e7c7f3bc19502dc9b518b2bd32f9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A69aa0d29a0d8eefadc5bb1102bf808e011abed5e8b573e5af20caf92a4549be1
 description: |-
   Agents look for an existing ticket with several words, one `lotar list` call per word: `for q in 'send-as' 'sender' 'footer'; do lotar list "$q"; done`. From 2026-12-18 to 2026-12-22, about 100 Claude and Codex sessions on this Mac did that (158 calls, counted by command pattern, so approximate), and tickets that match two words are printed twice.
 
@@ -162,4 +181,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85063c21eca9efe130b3890e65a62a280255e7c7f3bc19502dc9b518b2bd32f9
+- at: 2026-12-23T07:49:18.432050+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-23T07:49:38.814181+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+- at: 2026-12-23T07:50:27.702452+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A69aa0d29a0d8eefadc5bb1102bf808e011abed5e8b573e5af20caf92a4549be1
 fix_provider: claude

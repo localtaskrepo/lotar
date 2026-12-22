@@ -867,6 +867,11 @@ pub struct TaskSearchArgs {
     #[serde(default, deserialize_with = "crate::api_types::deserialize_string_or_vec")]
     pub query: Vec<String>,
 
+    /// List this folder and every repo registered in the `repos` setting as one result
+    #[arg(long = "all-repos")]
+    #[serde(default)]
+    pub all_repos: bool,
+
     /// Excluded filters from the query (`-status:done`), routed here by the
     /// argument preprocessor so Clap does not read them as short flags.
     #[arg(long = "query-term", hide = true, allow_hyphen_values = true)]

@@ -15,7 +15,7 @@ use crate::storage::manager::Storage;
 use jiff::Timestamp;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// REST query keys with their own meaning; any other key is a field filter.
 pub const KNOWN_QUERY_KEYS: &[&str] = &[
@@ -308,18 +308,6 @@ impl TaskQueryInput {
     /// project-only values work. Explicit invalid values are errors; nothing
     /// is silently dropped.
     pub fn resolve(self, base: &ResolvedConfig, tasks_root: &Path) -> Result<TaskQuery, TaskQueryError> {
-        self.resolve_with(base, tasks_root, None)
-    }
-
-    /// Like [`Self::resolve`], for one of several served folders (DEV-1448):
-    /// an exclusion whose value this folder doesn't know can match none of
-    /// its tasks, so it excludes nothing here instead of failing the folder's
-    /// whole query. Its error goes into `refused`, at the exclusion's index.
-    pub fn resolve_in_folder(self, base: &ResolvedConfig, tasks_root: &Path, refused: &mut [Option<TaskQueryError>]) -> Result<TaskQuery, TaskQueryError> {
-        self.resolve_with(base, tasks_root, Some(refused))
-    }
-
-    fn resolve_with(self, base: &ResolvedConfig, tasks_root: &Path, mut refused: Option<&mut [Option<TaskQueryError>]>) -> Result<TaskQuery, TaskQueryError> {
         if let Some(text) = self.text.as_deref() {
             crate::utils::text_search::SearchQuery::validate(text)?;
         }
@@ -442,21 +430,13 @@ impl TaskQueryInput {
         // remove whatever the main query found. Their values validate against
         // the requested project's configuration, as the main query's do.
         let mut exclude = Vec::with_capacity(self.exclude.len());
-        for (index, mut exclusion) in self.exclude.into_iter().enumerate() {
+        for mut exclusion in self.exclude {
             if !exclusion.keep_known_types(&config, tasks_root) {
                 continue;
             }
             exclusion.deletion = DeletionFilter::All;
             exclusion.archived = filter.archived;
-            match (exclusion.resolve(&config, tasks_root), refused.as_deref_mut()) {
-                (Ok(resolved), _) => exclude.push(resolved),
-                (Err(err), Some(refused)) => {
-                    if let Some(slot) = refused.get_mut(index) {
-                        *slot = Some(err);
-                    }
-                }
-                (Err(err), None) => return Err(err),
-            }
+            exclude.push(exclusion.resolve(&config, tasks_root)?);
         }
 
         let releases = if self.releases.is_empty() {
@@ -496,11 +476,108 @@ fn query_config(project: Option<&str>, base: &ResolvedConfig, tasks_root: &Path)
     }
 }
 
-impl TaskQuery {
-    /// Apply the query's ordering to results already filtered across workspaces.
-    pub fn order_results<T: task_query::TaskSortFields + crate::utils::text_search::Searchable>(&self, tasks: &mut [(String, T)]) {
-        task_query::order_tasks(tasks, &self.options);
+/// One tasks folder of a query over several, see [`run_in_folders`].
+pub struct QueryFolder {
+    pub root: PathBuf,
+    /// The configuration its values resolve against without a `project`.
+    pub config: ResolvedConfig,
+    /// The queried project, as this folder names it.
+    pub project: Option<String>,
+}
+
+/// A task [`run_in_folders`] found, with the index of its folder: two folders
+/// may each hold a ticket of the same ID.
+pub struct FolderTask<T> {
+    pub folder: usize,
+    pub id: String,
+    pub task: T,
+}
+
+impl<T> FolderTask<T> {
+    fn row(&self) -> (&str, &T) {
+        (&self.id, &self.task)
     }
+}
+
+/// Query several tasks folders as one list in one order, `run` answering each
+/// folder's part. A status, priority or type a folder doesn't know matches no
+/// task there, and an exclusion it doesn't know excludes none (DEV-1448); one
+/// that no folder knows is an error, as in a single folder. So is a query
+/// every folder refuses for another reason, such as an unknown field.
+pub fn run_in_folders<T: task_query::TaskSortFields + crate::utils::text_search::Searchable>(
+    input: &TaskQueryInput,
+    folders: &[QueryFolder],
+    run: impl FnMut(usize, TaskQuery) -> Vec<(String, T)>,
+) -> Result<Vec<FolderTask<T>>, TaskQueryError> {
+    let (mut tasks, order) = query_in_folders(input, folders, run)?;
+    if let Some(options) = order {
+        task_query::order_rows(&mut tasks, FolderTask::row, &options);
+    }
+    Ok(tasks)
+}
+
+/// [`run_in_folders`] without the common order: each folder's tasks in the
+/// order `run` gives them, one folder after the other, with the order that
+/// spans them all (none when no folder took the query).
+pub fn query_in_folders<T>(
+    input: &TaskQueryInput,
+    folders: &[QueryFolder],
+    mut run: impl FnMut(usize, TaskQuery) -> Vec<(String, T)>,
+) -> Result<(Vec<FolderTask<T>>, Option<TaskQueryOptions>), TaskQueryError> {
+    let status = known_values(&input.status, folders, |value| TaskQueryInput { status: vec![value], ..Default::default() })?;
+    let priority = known_values(&input.priority, folders, |value| TaskQueryInput { priority: vec![value], ..Default::default() })?;
+    let task_type = known_values(&input.task_type, folders, |value| TaskQueryInput { task_type: vec![value], ..Default::default() })?;
+    let exclude = known_values(&input.exclude, folders, |value| TaskQueryInput { exclude: vec![value], ..Default::default() })?;
+    let known = status.into_iter().zip(priority).zip(task_type).zip(exclude);
+
+    let mut tasks = Vec::new();
+    let mut order: Option<TaskQueryOptions> = None;
+    let mut first_error = None;
+    for (index, (folder, (((status, priority), task_type), exclude))) in folders.iter().zip(known).enumerate() {
+        let nothing_left = |asked: &[String], known: &[String]| !asked.is_empty() && known.is_empty();
+        let no_match = nothing_left(&input.status, &status) || nothing_left(&input.priority, &priority) || nothing_left(&input.task_type, &task_type);
+        let here = TaskQueryInput { project: folder.project.clone(), status, priority, task_type, exclude, ..input.clone() };
+        let query = match here.resolve(&folder.config, &folder.root) {
+            Ok(query) => query,
+            Err(err) => {
+                first_error.get_or_insert(err);
+                continue;
+            }
+        };
+        match &mut order {
+            Some(order) => order.add_folder(&query.options),
+            None => order = Some(query.options.clone()),
+        }
+        if !no_match {
+            tasks.extend(run(index, query).into_iter().map(|(id, task)| FolderTask { folder: index, id, task }));
+        }
+    }
+    match (order, first_error) {
+        (None, Some(err)) => Err(err),
+        (order, _) => Ok((tasks, order)),
+    }
+}
+
+/// Per folder, the `values` it accepts when `part` queries one alone; the
+/// first folder's error for a value that no folder accepts.
+fn known_values<V: Clone>(values: &[V], folders: &[QueryFolder], part: impl Fn(V) -> TaskQueryInput) -> Result<Vec<Vec<V>>, TaskQueryError> {
+    let mut known = vec![Vec::new(); folders.len()];
+    for value in values {
+        let mut refused = Vec::new();
+        for (folder, known) in folders.iter().zip(&mut known) {
+            let alone = TaskQueryInput { project: folder.project.clone(), ..part(value.clone()) };
+            match alone.resolve(&folder.config, &folder.root) {
+                Ok(_) => known.push(value.clone()),
+                Err(err) => refused.push(err),
+            }
+        }
+        if refused.len() == folders.len()
+            && let Some(err) = refused.into_iter().next()
+        {
+            return Err(err);
+        }
+    }
+    Ok(known)
 }
 
 /// The spelling of `raw` as a status the base configuration lacks. A query
@@ -790,11 +867,11 @@ pub struct FieldSum {
 
 /// Sum `field` (`effort`, or a custom field by name or `field:<name>`) over
 /// `tasks`. Other builtin fields are not numbers and are rejected.
-pub fn sum_field(tasks: &[(String, TaskDTO)], field: &str, config: &ResolvedConfig) -> Result<FieldSum, String> {
+pub fn sum_field(tasks: &[&TaskDTO], field: &str, config: &ResolvedConfig) -> Result<FieldSum, String> {
     let field = field.trim();
     if field.eq_ignore_ascii_case("effort") {
         let mut sum = FieldSum { field: "effort".to_string(), total: None, hours: Some(0.0), points: Some(0.0), counted: 0, missing: 0, invalid: 0 };
-        for (_, task) in tasks {
+        for task in tasks {
             match task.effort.as_deref().map(str::trim).filter(|e| !e.is_empty()) {
                 None => sum.missing += 1,
                 Some(raw) => match crate::utils::effort::parse_effort(raw).map(|e| e.kind) {
@@ -815,7 +892,7 @@ pub fn sum_field(tasks: &[(String, TaskDTO)], field: &str, config: &ResolvedConf
     let name = if crate::utils::fields::is_reserved_field(field).is_some() { None } else { crate::utils::custom_fields::resolve_filter_name(field, config) }
         .ok_or_else(|| format!("Cannot sum '{field}': use effort or a numeric custom field (field:<name>)"))?;
     let mut sum = FieldSum { field: format!("field:{name}"), total: Some(0.0), hours: None, points: None, counted: 0, missing: 0, invalid: 0 };
-    for (_, task) in tasks {
+    for task in tasks {
         let value = crate::utils::custom_fields::extract_value_strings(&task.custom_fields, &name)
             .and_then(|values| values.into_iter().next())
             .filter(|v| !v.trim().is_empty());

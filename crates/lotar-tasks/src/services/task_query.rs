@@ -234,6 +234,30 @@ fn compare_ranked(order: &[String], a: &str, b: &str) -> Ordering {
     rank(a).cmp(&rank(b)).then_with(|| a.cmp(b))
 }
 
+impl TaskQueryOptions {
+    /// Apply this order to results already filtered across workspaces.
+    pub fn order_results<T: TaskSortFields + Searchable>(&self, tasks: &mut [(String, T)]) {
+        order_rows(tasks, pair, self);
+    }
+
+    /// Order the tasks of another folder too: its priorities and statuses
+    /// rank after the known ones, and a field is a version field when any
+    /// folder declares it as one.
+    pub(super) fn add_folder(&mut self, other: &Self) {
+        for (known, added) in [(&mut self.ranks.priority, &other.ranks.priority), (&mut self.ranks.status, &other.ranks.status)] {
+            for value in added {
+                let key = crate::types::canonical_key(value);
+                if !known.iter().any(|known| crate::types::canonical_key(known) == key) {
+                    known.push(value.clone());
+                }
+            }
+        }
+        if matches!(other.sort, SortSpec::Version(_)) {
+            self.sort = other.sort.clone();
+        }
+    }
+}
+
 impl Default for TaskQueryOptions {
     fn default() -> Self {
         Self {
@@ -817,7 +841,19 @@ pub fn sort_tasks<T: TaskSortFields>(tasks: &mut [(String, T)], spec: &SortSpec,
 
 /// [`sort_tasks`] with the configured priority and status order.
 pub fn sort_tasks_ranked<T: TaskSortFields>(tasks: &mut [(String, T)], spec: &SortSpec, order: SortOrder, ranks: &SortRanks) {
-    tasks.sort_by(|(id_a, a), (id_b, b)| {
+    sort_rows_ranked(tasks, pair, spec, order, ranks);
+}
+
+/// The ID and task of a row that may carry more, such as the folder it came from.
+type RowTask<R, T> = fn(&R) -> (&str, &T);
+
+fn pair<T>(row: &(String, T)) -> (&str, &T) {
+    (&row.0, &row.1)
+}
+
+fn sort_rows_ranked<R, T: TaskSortFields>(rows: &mut [R], task: RowTask<R, T>, spec: &SortSpec, order: SortOrder, ranks: &SortRanks) {
+    rows.sort_by(|a, b| {
+        let ((id_a, a), (id_b, b)) = (task(a), task(b));
         let primary = compare_by_spec(id_a, a, id_b, b, spec, ranks);
         let primary = if order.is_desc() { primary.reverse() } else { primary };
         if primary == Ordering::Equal { crate::storage::compare_task_ids(id_a, id_b) } else { primary }
@@ -828,47 +864,45 @@ pub fn sort_tasks_ranked<T: TaskSortFields>(tasks: &mut [(String, T)], spec: &So
 /// and ordered task list; pagination stays a caller concern.
 pub fn apply<T: TaskQueryView>(tasks: &mut Vec<(String, T)>, options: &TaskQueryOptions, now: Timestamp) {
     apply_smart_filters(tasks, options, now);
-    order_tasks(tasks, options);
+    order_rows(tasks, pair, options);
 }
 
-pub(super) fn order_tasks<T: TaskSortFields + Searchable>(tasks: &mut [(String, T)], options: &TaskQueryOptions) {
+pub(super) fn order_rows<R, T: TaskSortFields + Searchable>(rows: &mut [R], task: RowTask<R, T>, options: &TaskQueryOptions) {
     if options.sort == SortSpec::Builtin(SortKey::Relevance) {
-        sort_by_relevance(tasks, options.search.as_ref(), options.order);
+        sort_by_relevance(rows, task, options.search.as_ref(), options.order);
     } else {
-        sort_tasks_ranked(tasks, &options.sort, options.order, &options.ranks);
-        exact_id_first(tasks, options.search.as_ref());
+        sort_rows_ranked(rows, task, &options.sort, options.order, &options.ranks);
+        exact_id_first(rows, task, options.search.as_ref());
     }
 }
 
 /// Put the task whose ID is the whole search first in any non-relevance
 /// order, so `lotar list DEV-5` leads with DEV-5 and not with tickets that
 /// mention it (DEV-529). The sort is stable: the others keep their order.
-fn exact_id_first<T: Searchable>(tasks: &mut [(String, T)], search: Option<&SearchQuery>) {
+fn exact_id_first<R, T: Searchable>(rows: &mut [R], task: RowTask<R, T>, search: Option<&SearchQuery>) {
     if let Some(query) = search {
-        tasks.sort_by_key(|(id, task)| !query.is_exact_id(&task.search_document(id)));
+        rows.sort_by_key(|row| {
+            let (id, task) = task(row);
+            !query.is_exact_id(&task.search_document(id))
+        });
     }
 }
 
 /// Order by search relevance: descending puts the best match first. Ties,
 /// and every task when there is no search, fall back to the default order
-/// (modified desc, then canonical ID asc).
-pub fn sort_by_relevance<T: TaskSortFields + Searchable>(tasks: &mut [(String, T)], search: Option<&SearchQuery>, order: SortOrder) {
-    let scores: std::collections::HashMap<String, u32> = match search {
-        Some(query) if !query.is_empty() => tasks
-            .iter()
-            .map(|(id, task)| {
-                let score = query.score(&task.search_document(id)).unwrap_or(0);
-                (id.clone(), score)
-            })
-            .collect(),
-        _ => Default::default(),
-    };
-    tasks.sort_by(|(id_a, a), (id_b, b)| {
-        let score_a = scores.get(id_a).copied().unwrap_or(0);
-        let score_b = scores.get(id_b).copied().unwrap_or(0);
-        let by_score = if order.is_desc() { score_b.cmp(&score_a) } else { score_a.cmp(&score_b) };
-        by_score.then_with(|| compare_parsed_instant(b.modified(), a.modified())).then_with(|| crate::storage::compare_task_ids(id_a, id_b))
+/// (modified desc, then canonical ID asc), which the stable sort by score keeps.
+fn sort_by_relevance<R, T: TaskSortFields + Searchable>(rows: &mut [R], task: RowTask<R, T>, search: Option<&SearchQuery>, order: SortOrder) {
+    rows.sort_by(|a, b| {
+        let ((id_a, a), (id_b, b)) = (task(a), task(b));
+        compare_parsed_instant(b.modified(), a.modified()).then_with(|| crate::storage::compare_task_ids(id_a, id_b))
     });
+    if let Some(query) = search.filter(|query| !query.is_empty()) {
+        rows.sort_by_cached_key(|row| {
+            let (id, task) = task(row);
+            let score = i64::from(query.score(&task.search_document(id)).unwrap_or(0));
+            if order.is_desc() { -score } else { score }
+        });
+    }
 }
 
 #[cfg(test)]

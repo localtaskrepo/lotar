@@ -81,64 +81,53 @@ fn query_tasks_with<T: crate::services::task_query::TaskQueryView>(
     Ok(tasks)
 }
 
-/// Tasks of several folders, with the query to order them by when they still need ordering.
-type FolderTasks<T> = (Vec<(String, T)>, Option<crate::services::task_list::TaskQuery>);
+/// Tasks of several folders, with the order to sort them by when they still need ordering.
+type FolderTasks<T> = (Vec<(String, T)>, Option<crate::services::task_query::TaskQueryOptions>);
 
-/// What `run` finds in each folder an unscoped hub request covers, one folder after the other, with the query to
+/// What `run` finds in each folder an unscoped hub request covers, one folder after the other, with the order to
 /// order them all by; outside a hub or in one folder, what it finds there, in its order.
 pub(super) fn query_folders<T>(
     input: &crate::services::task_list::TaskQueryInput,
     resolver: &TasksDirectoryResolver,
     run: impl Fn(&crate::storage::manager::Storage, &crate::services::task_list::TaskQuery, Timestamp) -> Result<Vec<(String, T)>, HttpResponse>,
 ) -> Result<FolderTasks<T>, HttpResponse> {
-    use crate::services::task_list::TaskQueryInput;
+    use crate::services::task_list::QueryFolder;
     let now = Timestamp::now();
     let Some(hub) = hub::unscoped() else {
         let config = load_merged_config(resolver)?;
         let query = input.clone().resolve(&config, &resolver.path).map_err(|err| bad_request(err.to_string()))?;
         return Ok((run(&read_storage(resolver), &query, now)?, None));
     };
-    let mut tasks = Vec::new();
-    let mut order = None;
-    let mut first_error = None;
-    // An exclusion a folder doesn't know excludes nothing there (DEV-1448); one no folder knows is an error.
-    let exclusions = input.exclude.len();
-    let mut excluded_somewhere = vec![false; exclusions];
-    let mut exclusion_errors: Vec<Option<crate::services::task_list::TaskQueryError>> = vec![None; exclusions];
-    for root in hub.roots() {
-        let resolver = hub::resolver(root.to_path_buf());
-        let config = load_merged_config(&resolver)?;
-        let mut refused = vec![None; exclusions];
-        let resolved = input.clone().resolve_in_folder(&config, root, &mut refused);
-        // A folder the positive filters skip still knows the exclusions it knows.
-        let checked = resolved.is_ok() || {
-            let alone = TaskQueryInput { project: input.project.clone(), exclude: input.exclude.clone(), ..TaskQueryInput::default() };
-            refused = vec![None; exclusions];
-            alone.resolve_in_folder(&config, root, &mut refused).is_ok()
-        };
-        for (index, refusal) in refused.into_iter().enumerate().filter(|_| checked) {
-            match refusal {
-                None => excluded_somewhere[index] = true,
-                Some(err) => {
-                    exclusion_errors[index].get_or_insert(err);
-                }
+    let folders = hub
+        .roots()
+        .map(|root| {
+            let config = load_merged_config(&hub::resolver(root.to_path_buf()))?;
+            Ok(QueryFolder { root: root.to_path_buf(), config, project: input.project.clone() })
+        })
+        .collect::<Result<Vec<_>, HttpResponse>>()?;
+    let mut failed = None;
+    let (tasks, order) = crate::services::task_list::query_in_folders(input, &folders, |index, query| {
+        let root = &folders[index].root;
+        if failed.is_some() {
+            return Vec::new();
+        }
+        match run(&read_storage(&hub::resolver(root.clone())), &query, now) {
+            Ok(mut tasks) => {
+                tasks.retain(|(id, _)| hub.owns_task(root, id));
+                tasks
+            }
+            Err(response) => {
+                failed = Some(response);
+                Vec::new()
             }
         }
-        match resolved {
-            Ok(query) => {
-                tasks.extend(run(&read_storage(&resolver), &query, now)?.into_iter().filter(|(id, _)| hub.owns_task(root, id)));
-                order.get_or_insert(query);
-            }
-            Err(err) => {
-                first_error.get_or_insert(err);
-            }
-        }
+    })
+    .map_err(|err| bad_request(err.to_string()))?;
+    if let Some(response) = failed {
+        return Err(response);
     }
-    let unknown = excluded_somewhere.into_iter().zip(exclusion_errors).find_map(|(known, err)| if known { None } else { err });
-    if let Some(err) = unknown {
-        return Err(bad_request(err.to_string()));
-    }
-    if order.is_some() { Ok((tasks, order)) } else { Err(bad_request(first_error.map_or_else(|| "No served folders".into(), |err| err.to_string()))) }
+    let Some(order) = order else { return Err(bad_request("No served folders".into())) };
+    Ok((tasks.into_iter().map(|found| (found.id, found.task)).collect(), Some(order)))
 }
 
 /// Repo-relative path of a task's current file, in whatever subfolder or

@@ -1,11 +1,11 @@
 title: Agent job prompt and skills name only show --comment <N>, not several IDs, comment lists or --last
-status: Reviewing
+status: InProgress
 priority: Low
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-22T18:50:24.626238+00:00
-modified: 2026-12-23T07:19:25.588937+00:00
+modified: 2026-12-23T07:52:15.723605+00:00
 effort: 3.96pt
 relationships:
   depends_on:
@@ -72,6 +72,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1b2efdd90ea4eb0faaaf7da22d6517fa818a46b9cb023befecad16f61a1eccd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05adba36ec27ff57ee000784c1b28c275b8a92f3c6daca2fada71a06382f4e7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A183b81638ecbf7781afcf8808eea5fc5804528dfdab475dc918ce054e5cb9669
 description: |-
   DEV-1554 lets `lotar show` take several IDs, `--comment 3,5-7` and `--last <N>`. Agents learn the command from the job prompt and skills, which still name only one ID and `--comment <N>`, so the shell loops DEV-1554 counted keep going.
 
@@ -202,4 +203,15 @@ history:
   - field: tags
     old: spare, review-blocked
     new: spare, review-returned
+- at: 2026-12-23T07:52:10.787674+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T07:52:15.723605+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A183b81638ecbf7781afcf8808eea5fc5804528dfdab475dc918ce054e5cb9669
 fix_provider: claude

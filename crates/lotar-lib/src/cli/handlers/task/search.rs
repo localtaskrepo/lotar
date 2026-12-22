@@ -1,10 +1,12 @@
 use crate::api_types::TaskDTO;
 use crate::cli::TaskSearchArgs;
 use crate::cli::handlers::CommandHandler;
+use crate::cli::handlers::task::all_repos::AllRepos;
 use crate::cli::handlers::task::context::TaskCommandContext;
+use crate::cli::project::ProjectResolver;
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
-use crate::services::task_list::TaskQueryInput;
+use crate::services::task_list::{FieldSum, TaskQueryInput, sum_field};
 use crate::storage::DeletionFilter;
 use crate::workspace::TasksDirectoryResolver;
 use jiff::Timestamp;
@@ -19,33 +21,87 @@ impl CommandHandler for SearchHandler {
 
     fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &crate::output::OutputRenderer) -> Self::Result {
         renderer.log_info("list: begin");
+        if args.all_repos {
+            return Self::list_all_repos(&args, project, resolver, renderer);
+        }
         let ctx = TaskCommandContext::for_reading(resolver, project, None)?;
         let project_prefix = project.map(|p| ctx.project_prefix_for(Some(p)));
-        let input = Self::query_input(&args, project_prefix, &ctx.config)?;
+        let mut input = Self::query_input(&args, project_prefix)?;
+        Self::sort_by_flag(&args, &mut input, &[&ctx.config])?;
         // Enums and fields validate against the context's configuration (the
         // detected project's when there is one), as the CLI always has.
         let query = input.resolve(&ctx.config, resolver.path.as_path()).map_err(|e| e.cli_message())?;
 
         renderer.log_debug("list: executing search");
         let tasks = crate::services::task_list::run(&ctx.storage, &query, Timestamp::now());
-        let total_matching = tasks.len();
-        // Totals over every matching task, not just this page (DEV-13).
-        let sums = args.sum.iter().map(|field| crate::services::task_list::sum_field(&tasks, field, &query.config)).collect::<Result<Vec<_>, _>>()?;
-        let (offset, limit) = Self::resolve_pagination(&args)?;
-        let (start, end) = crate::utils::pagination::slice_bounds(total_matching, offset, limit);
-        let page = tasks.into_iter().skip(start).take(end - start).collect();
-
-        Self::render_results(renderer, page, total_matching, offset, limit, args.details, &sums);
-
-        Ok(())
+        let rows = tasks.into_iter().map(|(id, task)| ListRow { repo: None, id, task }).collect();
+        Self::print_page(&args, renderer, rows, &[&query.config], None)
     }
 }
 
+/// A listed task, with its repo when several are listed.
+struct ListRow {
+    repo: Option<String>,
+    id: String,
+    task: TaskDTO,
+}
+
+/// What a listing adds to its page of tasks.
+struct Extras {
+    sums: Vec<FieldSum>,
+    /// Of a listing over every repo, a field of its JSON.
+    warnings: Option<Vec<String>>,
+}
+
 impl SearchHandler {
+    /// `--all-repos`: this folder and every registered repo as one list.
+    fn list_all_repos(
+        args: &TaskSearchArgs,
+        project: Option<&str>,
+        resolver: &TasksDirectoryResolver,
+        renderer: &crate::output::OutputRenderer,
+    ) -> LoTaRResult<()> {
+        if project.is_some() {
+            // Refuses a malformed name, as without the flag.
+            ProjectResolver::new(resolver)?.resolve_project("", project)?;
+        }
+        let mut input = Self::query_input(args, project.map(str::to_string))?;
+        let wanted = input.project.take().map(|name| name.trim().to_string()).filter(|name| !name.is_empty());
+        let mut repos = AllRepos::open(resolver, wanted.as_deref())?;
+        // Before the query, whose error may come from a repo left out.
+        if !matches!(renderer.format, crate::output::OutputFormat::Json) {
+            for warning in &repos.warnings {
+                renderer.emit_warning(warning);
+            }
+        }
+        Self::sort_by_flag(args, &mut input, &repos.configs())?;
+        let rows = repos.run(&input)?.into_iter().map(|found| ListRow { repo: Some(found.repo), id: found.id, task: found.task }).collect();
+        let warnings = std::mem::take(&mut repos.warnings);
+        Self::print_page(args, renderer, rows, &repos.configs(), Some(warnings))
+    }
+
+    fn print_page(
+        args: &TaskSearchArgs,
+        renderer: &crate::output::OutputRenderer,
+        rows: Vec<ListRow>,
+        configs: &[&ResolvedConfig],
+        warnings: Option<Vec<String>>,
+    ) -> LoTaRResult<()> {
+        let total_matching = rows.len();
+        // Totals over every matching task, not just this page (DEV-13).
+        let tasks: Vec<&TaskDTO> = rows.iter().map(|row| &row.task).collect();
+        let sums = args.sum.iter().map(|field| first_ok(configs, |config| sum_field(&tasks, field, config))).collect::<Result<Vec<_>, _>>()?;
+        let (offset, limit) = Self::resolve_pagination(args)?;
+        let (start, end) = crate::utils::pagination::slice_bounds(total_matching, offset, limit);
+        let page = rows.into_iter().skip(start).take(end - start).collect();
+        Self::render_results(renderer, page, total_matching, offset, limit, args.details, &Extras { sums, warnings });
+        Ok(())
+    }
+
     /// The shared query input: the value flags, then the search text in the
     /// web search-box syntax (DEV-231), which adds to list filters and wins
     /// for single values.
-    fn query_input(args: &TaskSearchArgs, project: Option<String>, config: &ResolvedConfig) -> LoTaRResult<TaskQueryInput> {
+    fn query_input(args: &TaskSearchArgs, project: Option<String>) -> LoTaRResult<TaskQueryInput> {
         let csv = |values: &[String]| (!values.is_empty()).then(|| values.join(","));
         let mut input = TaskQueryInput {
             project,
@@ -69,7 +125,6 @@ impl SearchHandler {
             has: csv(&args.has),
             effort_min: args.effort_min.clone(),
             effort_max: args.effort_max.clone(),
-            sort_by: args.sort_by.as_deref().map(|key| Self::sort_key(key, config)).transpose()?,
             ..TaskQueryInput::default()
         };
         let terms: Vec<&str> = args.query.iter().chain(&args.query_terms).chain(&args.search).map(String::as_str).collect();
@@ -79,6 +134,16 @@ impl SearchHandler {
             input.order = Some(Self::order(args.reverse).to_string());
         }
         Ok(input)
+    }
+
+    /// Apply `--sort-by`, checked against the listed folders' configurations;
+    /// `sort_by=` in the query wins.
+    fn sort_by_flag(args: &TaskSearchArgs, input: &mut TaskQueryInput, configs: &[&ResolvedConfig]) -> LoTaRResult<()> {
+        if let Some(key) = args.sort_by.as_deref() {
+            let key = first_ok(configs, |config| Self::sort_key(key, config))?;
+            input.sort_by.get_or_insert(key);
+        }
+        Ok(())
     }
 
     /// `--sort-by` for the shared query. The CLI also accepts a bare declared
@@ -118,21 +183,24 @@ impl SearchHandler {
 
     fn render_results(
         renderer: &crate::output::OutputRenderer,
-        tasks: Vec<(String, TaskDTO)>,
+        tasks: Vec<ListRow>,
         total_matching: usize,
         offset: usize,
         limit: usize,
         show_details: bool,
-        sums: &[crate::services::task_list::FieldSum],
+        extras: &Extras,
     ) {
-        let with_sums = |mut value: serde_json::Value| {
-            if !sums.is_empty() {
-                value["sums"] = serde_json::json!(sums);
+        let with_extras = |mut value: serde_json::Value| {
+            if !extras.sums.is_empty() {
+                value["sums"] = serde_json::json!(extras.sums);
+            }
+            if let Some(warnings) = &extras.warnings {
+                value["warnings"] = serde_json::json!(warnings);
             }
             value.to_string()
         };
         let print_sums = || {
-            for sum in sums {
+            for sum in &extras.sums {
                 renderer.emit_raw_stdout(format_args!("  {}", sum.describe()));
             }
         };
@@ -142,7 +210,7 @@ impl SearchHandler {
             let total_pages = if limit == 0 { 1 } else { total_matching.div_ceil(limit).max(1) };
             match renderer.format {
                 crate::output::OutputFormat::Json => {
-                    renderer.emit_raw_stdout(with_sums(serde_json::json!({
+                    renderer.emit_raw_stdout(with_extras(serde_json::json!({
                             "status": "success",
                             "message": if total_matching == 0 {
                                 "No tasks found".to_string()
@@ -181,11 +249,12 @@ impl SearchHandler {
 
         let display_tasks: Vec<crate::output::TaskDisplayInfo> = tasks
             .into_iter()
-            .map(|(task_id, task)| {
-                let project = crate::storage::TaskId::parse(&task_id).ok().map(|parsed| parsed.project);
+            .map(|ListRow { repo, id, task }| {
+                let project = crate::storage::TaskId::parse(&id).ok().map(|parsed| parsed.project);
 
                 crate::output::TaskDisplayInfo {
-                    id: task_id,
+                    id,
+                    repo,
                     url: task.url,
                     title: task.title,
                     status: task.status.to_string(),
@@ -219,7 +288,7 @@ impl SearchHandler {
 
         match renderer.format {
             crate::output::OutputFormat::Json => {
-                renderer.emit_raw_stdout(with_sums(serde_json::json!({
+                renderer.emit_raw_stdout(with_extras(serde_json::json!({
                         "status": "success",
                         "message": format!("Found {} task(s)", display_tasks.len()),
                         "tasks": display_tasks,
@@ -244,6 +313,10 @@ impl SearchHandler {
                     let assignee = task.assignee.as_deref().unwrap_or("unassigned");
                     let mut line =
                         format!("  {} - {} [{}] ({}) | type: {} | assignee: {}", task.id, task.title, task.status, task.priority, task.task_type, assignee);
+
+                    if let Some(repo) = task.repo.as_deref() {
+                        line.push_str(&format!(" | repo: {}", repo));
+                    }
 
                     if let Some(due_date) = task.due_date.as_deref() {
                         line.push_str(&format!(" | due: {}", due_date));
@@ -291,4 +364,10 @@ impl SearchHandler {
             }
         }
     }
+}
+
+/// The first configuration's answer that is no error, else the first error.
+fn first_ok<T, E>(configs: &[&ResolvedConfig], mut answer: impl FnMut(&ResolvedConfig) -> Result<T, E>) -> Result<T, E> {
+    let (first, others) = configs.split_first().expect("a listing has a configuration");
+    answer(first).or_else(|err| others.iter().find_map(|config| answer(config).ok()).ok_or(err))
 }

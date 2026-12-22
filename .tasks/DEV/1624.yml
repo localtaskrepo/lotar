@@ -1,0 +1,49 @@
+title: 'config normalize: skipping a project folder with an invalid prefix has no test'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-23T07:48:17.228099+00:00
+modified: 2026-12-23T07:48:36.496298+00:00
+effort: 1.39pt
+relationships:
+  depends_on:
+  - DEV-1588
+  related:
+  - DEV-1588
+description: |-
+  Found in the review of DEV-1588.
+
+  `crates/lotar-lib/src/cli/handlers/config/normalize.rs` (DEV-1588) now skips a `.tasks` subfolder with a `config.yml` whose name is not a valid project prefix (`validate_project_prefix`, e.g. a space in the name) and warns `Skipping <dir>: ...`. Before, it was normalized. No test reaches this branch.
+
+  ## Done when
+
+  - [ ] A test in `crates/lotar-lib/tests/config_normalize_and_ticket_patterns_test.rs` puts `config.yml` in a folder named `bad name` next to a valid project, runs `lotar config normalize --write`, and checks the warning, that the bad folder's file is unchanged, and that the valid project is normalized.
+tags:
+- spare
+history:
+- at: 2026-12-23T07:48:19.062655+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1588"]}'
+- at: 2026-12-23T07:48:21.285+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.39pt
+- at: 2026-12-23T07:48:24.378551+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1588"]}'
+- at: 2026-12-23T07:48:34.971764+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"blocks":["DEV-1588"]}'
+- at: 2026-12-23T07:48:36.496298+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1588"]}'

@@ -2514,10 +2514,11 @@ impl TaskService {
 
         let sprint_lookup = Self::load_sprint_lookup(storage);
         let requested_sprints: HashSet<u32> = filter.sprints.iter().copied().collect();
+        let in_roots = |root: &PathBuf| filter.roots.as_ref().is_none_or(|roots| roots.contains(root));
         let mut results: Vec<(String, TaskDTO)> = storage
             .search_located(&storage_filter)
             .into_iter()
-            .filter(|(_, task, _)| include_moved || task.moved_to.is_none())
+            .filter(|(_, task, root)| (include_moved || task.moved_to.is_none()) && in_roots(root))
             .filter(|(id, _, _)| {
                 if requested_sprints.is_empty() {
                     return true;
@@ -2566,12 +2567,13 @@ impl TaskService {
         let mut config_cache: HashMap<(PathBuf, String), ResolvedConfig> = HashMap::new();
         let sprint_lookup = Self::load_sprint_lookup(storage);
         let requested_sprints: HashSet<u32> = filter.sprints.iter().copied().collect();
+        let in_roots = |root: &PathBuf| filter.roots.as_ref().is_none_or(|roots| roots.contains(root));
         let storage_root = Arc::new(storage.root_path.clone());
         let now = Timestamp::now();
         let mut results: Vec<(String, ListedTask)> = storage
             .search_shared_located(&storage_filter)
             .into_iter()
-            .filter(|entry| entry.task.moved_to.is_none())
+            .filter(|entry| entry.task.moved_to.is_none() && in_roots(&entry.root))
             .filter(|entry| {
                 if requested_sprints.is_empty() {
                     return true;

@@ -1,17 +1,20 @@
 title: config normalize --write drops an explicit server.port 8080 and reports unchanged files as updated
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T21:39:36.353040+00:00
-modified: 2026-12-23T07:31:57.465118+00:00
+modified: 2026-12-23T07:49:11.735737+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-1624
   related:
   - DEV-1570
   - DEV-1583
   - DEV-1595
+  - DEV-1624
 comments:
 - date: 2026-12-22T23:26:54.453954+00:00
   author: claude
@@ -46,6 +49,19 @@ comments:
 - date: 2026-12-23T00:01:50.664467+00:00
   author: claude
   text: 'Stalled since 2026-12-22T23:27Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T07:48:59.385655+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `8ec2651eb` (only commit on `main..HEAD`, no newer ticket branch), the ticket, its fix comment, DEV-1570/1583/1595, and the last 5 main commits to `normalize.rs`, `operations.rs` and `config.md`. Nothing on main changes what the fix relies on.
+    - **Port:** the preview uses `to_canonical_global_yaml_with` with `global_config_sets_server_port`, the same rule `overwrite_global_config` uses (`PreserveExisting`), so the preview and the written file agree and an explicit 8080 stays.
+    - **Unchanged files:** a file is written only when its text differs from the canonical form. `overwrite_*` renders the same canonical YAML (`to_global_yaml_preserving(None, ..)` / `to_canonical_project_yaml`), so a second run reports `Unchanged` and `0 file(s) updated`.
+    - **Write path:** the plain `std::fs::write` is gone; the writes go through the shared atomic write with cache invalidation.
+    - **Done when:** every box holds. The single-project and missing-project tests are there. The failing-first claim fits the old code, which dropped 8080 and always wrote. I didn't rebuild main to rerun it.
+    - **Reran:** `cargo nextest run --workspace -E 'test(/normalize|config/)'` 466 passed; `cargo clippy -p lotar-lib --all-targets -- -D warnings` clean; `rustfmt --check` and `prettier --check` on the changed files clean. `worktree.ts create` ran fine. UI review skipped: no UI changed.
+    - **Minor, filed:** [DEV-1624](https://lotar.pyxzl.net/task/DEV-1624): the new skip for project folders with an invalid prefix has no test (depends on DEV-1588).
+  job: job-20261223T073148.100Z-349
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44d65b9c505dd533770f5e38e7f41ff58879374bad0c64809c138cec953d6a2b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f58ea3aedd77e2998065a25c9dea2aadda033c9ddb4f08c93b3c456c5c2c689
@@ -147,4 +163,42 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f58ea3aedd77e2998065a25c9dea2aadda033c9ddb4f08c93b3c456c5c2c689
+- at: 2026-12-23T07:48:19.061129+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1624"]}'
+- at: 2026-12-23T07:48:24.377879+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1624"]}'
+- at: 2026-12-23T07:48:34.971346+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-1624"]}'
+- at: 2026-12-23T07:48:36.495849+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1624"]}'
+- at: 2026-12-23T07:49:11.160879+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T07:49:11.735737+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

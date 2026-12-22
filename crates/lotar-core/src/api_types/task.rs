@@ -404,6 +404,10 @@ pub struct TaskListFilter {
     /// `yes` lists only archived tasks, `all` lists both.
     #[serde(default)]
     pub archived: crate::storage::layout::ArchiveFilter,
+    /// Only tasks stored in these (canonical) tasks folders, for a listing of
+    /// several folders that share a sibling workspace folder (DEV-1583).
+    #[serde(skip)]
+    pub roots: Option<Vec<std::path::PathBuf>>,
 }
 
 pub fn deserialize_string_or_vec<'de, D>(d: D) -> Result<Vec<String>, D::Error>

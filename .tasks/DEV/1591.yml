@@ -1,11 +1,11 @@
 title: 'Sprint calendar and velocity make up dates: a sprint without dates shows today and ''starts overdue by 0m'''
-status: Reviewing
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-22T22:09:36.384960+00:00
-modified: 2026-12-23T07:32:58.273612+00:00
+modified: 2026-12-23T07:56:00.256155+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -55,9 +55,21 @@ comments:
 - date: 2026-12-23T01:09:03.088318+00:00
   author: claude
   text: 'Stalled since 2026-12-23T00:32Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T07:48:00.948698+00:00
+  author: claude
+  text: |-
+    Review: blocking — the new calendar test fails on main since DEV-1590 (`c64f3323c`) landed.
+
+    - **Failure:** `01b8623ba` cherry-picked onto main `dc247cb5a`, `cargo nextest run -p lotar-lib --test integration -E 'test(/sprint_calendar|sprint_velocity/)'`: 5 passed, 1 failed, `sprint_calendar_leaves_missing_dates_out`.
+    - **Cause:** `crates/lotar-lib/tests/cli_sprint_calendar_test.rs:170` (`store_sprint`) creates the "Unreadable" sprint with `SprintService::create`, which now refuses it: `ValidationError("starts_at: Invalid date/time: 'not-a-timestamp' …")`. The fix comment #2 predicted this. The merge's `test:agent` would fail.
+    - **Fix:** rebase onto main and write that sprint as a file, as the same test file already does at line 84 (`std::fs::write(... "@sprints/<id>.yml", "plan:\n  label: Unreadable\n  starts_at: not-a-timestamp\n")`). Keep its ID order so the expected label order still holds.
+    - **Rest of the change is right:** `resolve_calendar_end` loses only `planned_end`, but `computed_end` already holds it (`sprint_status.rs:106`). Calendar sorting puts sprints without a start last, by ID. One `format_calendar_window` is left. The burndown is untouched. The `start`, `end` and `time_until_*` fields were already optional in serde, OpenAPI and TS. The help text is accurate.
+    - **Also checked:** the velocity test and the other sprint calendar and velocity tests pass after the rebase. I did not rerun lint. This is not UI work, so no screenshots were needed.
+  job: job-20261223T073225.606Z-350
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f3d9908e7ada2d1dad0d3de2bd38d4cd601762c7f10c7813f0ce65f82b3aba6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41f6118812a05c2524c456fc717c9bf110ae4a4aa8ccb0906126cfa2e5417bb7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A101490a4c2e60b44cebc767fe61955de6aa047c423f1de3a116f8d5ba3ddbb74
 description: |-
   Found by the spare pass DEV-1589 (binary 0.18.0-next.2, scratch workspace).
 
@@ -82,6 +94,7 @@ description: |-
   - [x] One copy of `format_calendar_window` is left.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-22T22:09:41.546981+00:00
   actor: claude
@@ -162,4 +175,30 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41f6118812a05c2524c456fc717c9bf110ae4a4aa8ccb0906126cfa2e5417bb7
+- at: 2026-12-23T07:48:15.270193+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-23T07:48:47.931550+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
+- at: 2026-12-23T07:55:45.037720+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T07:56:00.256155+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A101490a4c2e60b44cebc767fe61955de6aa047c423f1de3a116f8d5ba3ddbb74
 fix_provider: claude

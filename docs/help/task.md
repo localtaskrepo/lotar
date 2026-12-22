@@ -288,6 +288,8 @@ same JSON as in that repo. A project in a tasks folder of this repo always wins:
 a number it lacks is `not found`, without a look elsewhere. So is a ticket whose
 project is in no registered repo, or in several (the error names them; use
 `<repo>:<ID>`). Registered folders that are missing or unreadable are skipped.
+To search every registered repo at once, use
+[`lotar list --all-repos`](./list.md#all-registered-repos).
 Commands that change a ticket (`status`, `assignee`, `comment`, `task edit`, ...)
 refuse one of another repo and write nothing; the error names the repo and the
 `--tasks-dir <folder>` to use.

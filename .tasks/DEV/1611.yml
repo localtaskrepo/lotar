@@ -1,11 +1,11 @@
 title: GET /api/jobs takes 3 s in a hub server even with limit=10 or active=true
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T02:00:54.370436+00:00
-modified: 2026-12-23T07:40:07.851964+00:00
+modified: 2026-12-23T07:51:02.726946+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -83,6 +83,21 @@ comments:
       reason: it runs the installed release; DEV-1620 checks after the release
     next: review; after the release DEV-1620 measures the standards server
   job: job-20261223T020103.485Z-1022
+- date: 2026-12-23T07:50:47.478703+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `e236685d5` (12 files), the ticket and its 4 comments, DEV-1620, the Agents page callers in `view/features/agents/AgentJobs.vue` and `useAgentActivity.ts`, and main's later commits to the touched files.
+    - **Read cache:** `read_once` in `crates/lotar-agent/src/services/agent_active_jobs.rs:91` is opened only in `overview_with`, `queue_stall::check` (closed before `write_state`) and `list_hub_jobs`. Dispatch, `slot_wait_reason`, cancel and register still read the folders fresh. The guard is `!Send` and resets when the outermost scope ends, so nothing carries over between requests.
+    - **`active=true`:** it reads the logs of live records only (`add_running_jobs`, `api.rs:251`). A log has no queued status, so the list matches the old one. The counts and names now cover only active jobs. No UI caller reads them from this request (`AgentJobs.vue:974`; the counts come from the history request at `:1004`). Help docs and `openapi.json` say so too.
+    - **Done when:** three boxes are met. "Under 300 ms on the standards server" stays open until after the release, and DEV-1620 tracks it. Comment 1's question about the stream wait is answered in comment 3.
+    - **Tests:** `dev1611_active_jobs_test.rs` counts log and folder reads. The old code would read all 8 logs, not 2, and would count the ended jobs.
+    - **Merge:** `git merge-tree` against main shows only the `mod` line conflict in `crates/lotar-lib/tests/integration.rs`. Keep both lines.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` (nothing to install), `cargo nextest run -p lotar-lib --test integration -E 'test(dev1611) | test(jobs) | test(hub) | test(queue)'` (213 passed), `cargo nextest run -p lotar-agent --features test-support agent_active_jobs queue_stall agent_log_service agent_queue` (136 passed), `npm run lint` (exit 0). The worktree is clean afterwards.
+    - **Not rerun:** `npm run test:changed` and the hub smoke specs (the fix agent ran them, and there's no UI change). I didn't run the test against the code before the fix: its counters don't exist there.
+    - No UI change, so no screenshots needed. No minor findings filed.
+  job: job-20261223T053251.752Z-1088
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc4b49bf0f4f06886a0d768061f41696850d69d17b2fde82e7071570817a5857
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2858ff0b15c8230b33ccfb4d4d8090be0df3c105ffc167c3a696ce8cb27fb931
@@ -180,4 +195,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2858ff0b15c8230b33ccfb4d4d8090be0df3c105ffc167c3a696ce8cb27fb931
+- at: 2026-12-23T07:50:48.305753+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-23T07:51:02.726946+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
 fix_provider: claude

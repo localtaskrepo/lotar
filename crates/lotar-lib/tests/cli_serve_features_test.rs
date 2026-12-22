@@ -821,6 +821,20 @@ fn hub_exclusion_counts_for_a_folder_the_positive_filters_skip() {
     assert!(serve.stop().success());
 }
 
+/// Of `status=A,B`, a folder that knows only one value still lists its tickets with that one (DEV-1583).
+#[test]
+fn hub_status_list_counts_per_folder_for_the_values_it_knows() {
+    let (_temp, primary, _second) = hub_workspace();
+    std::fs::write(primary.join(".tasks/FIRST/config.yml"), "issue:\n  states: [Todo, HelpNeeded]\n").unwrap();
+    write_hub_task(&primary.join(".tasks/FIRST/2.yml"), "Help local", "HelpNeeded");
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    let both = hub_json(&serve, "GET", "/api/tasks/list?status=HelpNeeded,Shipped&sort_by=title&order=asc", None, 200);
+    assert_eq!(both["data"]["total"], 2, "{both}");
+    assert_eq!((&both["data"]["tasks"][0]["id"], &both["data"]["tasks"][1]["id"]), (&"SECOND-1".into(), &"FIRST-2".into()));
+    hub_json(&serve, "GET", "/api/tasks/list?status=HelpNeeded,Bogus", None, 400);
+    assert!(serve.stop().success());
+}
+
 /// `?folder=` sends sprint and release writes to that served folder's
 /// records, as the CLI there does; tickets of another folder are refused
 /// with or without it (DEV-1425, DEV-1460).

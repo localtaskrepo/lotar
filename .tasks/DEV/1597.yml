@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T22:34:59.939826+00:00
-modified: 2026-12-23T07:39:40.465128+00:00
+modified: 2026-12-23T07:47:37.676336+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -60,9 +60,16 @@ comments:
     - **Not rerun:** `npm run test:changed`. There are no UI changes beyond a type and client method.
     - **Findings:** none blocking and none minor. No tickets filed.
   job: job-20261223T073358.837Z-352
+- date: 2026-12-23T07:47:32.326640+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1597` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1597` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A229fbf8ad37dbabeba44591f8916ee9fab9eed030580101c71d8d5d96fc4aaac
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff82583552c6b6c26f08d78c66bd9eec95770685f5f7cb2d9234f68c79eff8be
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2debb09141edb45b909c908f057af98e1cc118757c726f7f7a38c42d36d503d5
 description: |-
   `lotar task relationships add` takes one target and one `--kind` per call, while `lotar add` takes `--depends-on`, `--blocks`, `--related` and more, repeated. So agents run it once per link.
 
@@ -209,4 +216,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T07:47:37.676336+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2debb09141edb45b909c908f057af98e1cc118757c726f7f7a38c42d36d503d5
 fix_provider: claude
