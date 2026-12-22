@@ -1,11 +1,11 @@
 title: 'Sprint dates: ''tomorrow'' is saved as text, so the sprint moves every day; unreadable or reversed dates are saved too'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T22:09:30.920547+00:00
-modified: 2026-12-23T01:08:46.042211+00:00
+modified: 2026-12-23T05:43:52.492530+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +13,8 @@ relationships:
   - DEV-1575
   - DEV-1591
   - DEV-1557
+  - DEV-1574
+  - DEV-1578
 comments:
 - date: 2026-12-23T00:32:30.238657+00:00
   author: claude
@@ -51,8 +53,43 @@ comments:
 - date: 2026-12-23T01:08:46.042211+00:00
   author: claude
   text: 'Stalled since 2026-12-23T00:32Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T05:43:27.397940+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `09faac189` (diff `main...HEAD`, 14 files), the ticket and both comments, DEV-1591, AGENTS.md, and the 10 newer `main` commits on the same files (DEV-1557, DEV-1574, DEV-1575, DEV-1578).
+    - **Done when:** every point is met. The check is in `sprint_service.rs` (`check_new_sprint`, `SprintMetadataPatch::checked` / `check_order_in`). Create and REST share it, and so do MCP and the running-instance path. An update checks only the fields it sets. Defaults are added after the check, so bad `sprints.defaults` still only warn. The docs gained a "Dates and durations" section.
+    - **Merge:** `git merge-tree main HEAD` is clean. On `main`, DEV-1575's `routes/sprints.rs` still calls `SprintService::create` / `update_with_patch` through `map_lotar_error`, so the 400 still holds after the merge.
+    - **Callers:** `SprintService::update` (unchecked) is now called only from tests. `sprint start/close` moved to the checked patch path.
+    - **By hand (scratch workspace):** `--starts-at "next monday"` is saved as an RFC3339 timestamp. `start --at "2 days ago"` and `start --force --at +1w` work. `update --ends-at "2026-12-25 10:00"` before the start exits 1 with the field and value named, and the file is unchanged.
+    - **Web form:** for an untouched edit, `fillFormFromSprint` matches what the watchers compute (`planLengthBetween` gives `''` for reversed dates), so a rename sends no dates. The smoke spec covers this with an old broken sprint.
+    - **Not asked for, but fine:** a date-only value in `parse_human_datetime_to_utc` now uses `earliest_local_instant`, so a midnight in a DST gap resolves instead of failing. Huge offsets no longer panic (has a test).
+    - **Failing tests first:** I took the fix agent's claim from the test content and didn't rebuild `main` to rerun them there.
+    - **Overlap:** DEV-1591's calendar test must write its broken sprint as a file, as this branch does in `cli_sprint_calendar_test.rs`. This is already commented on DEV-1591.
+    - No minor tickets filed. No stray files, and no second copy of the fix.
+  report:
+    checks:
+    - command: cargo nextest run -E 'test(/sprint|dev1590|time|human_datetime/)'
+      result: passed
+      reason: 234 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 55 tests, includes ui.sprint-form-dates smoke
+    - command: manual CLI scratch run (relative create, start --at, start --force, reversed update)
+      result: passed
+    - command: UI screenshots
+      result: not_run
+      reason: diff changes no page, component or style, only view/composables/useSprintForm.ts; the new smoke spec drives the form
+    - command: npm test and full smoke
+      result: not_run
+      reason: the merge runs them
+  job: job-20261223T053917.315Z-301
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14aac05939891c670d175dd1140d5738f2acde24a6455b7c134f0487b44b47bd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c572e9918aef92d0dac3adbf6c227d48ff329c609b09cbe259e80d05404899e
 description: |-
   Found by the spare pass DEV-1589 (binary 0.18.0-next.2, scratch workspace).
 
@@ -167,4 +204,32 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T05:39:31.092971+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c572e9918aef92d0dac3adbf6c227d48ff329c609b09cbe259e80d05404899e
+- at: 2026-12-23T05:43:27.689348+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1574","DEV-1578"]}'
+- at: 2026-12-23T05:43:28.198905+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T05:43:52.492530+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

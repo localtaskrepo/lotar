@@ -35,7 +35,7 @@ describe('Offered custom fields (DEV-485)', () => {
         try {
             const server = await startLotarServer(workspace);
             try {
-                const fieldOptions = async (page: import('playwright').Page) =>
+                const fieldOptions = async (page: import('@playwright/test').Page) =>
                     (
                         await page
                             .getByTestId('board-groupby')

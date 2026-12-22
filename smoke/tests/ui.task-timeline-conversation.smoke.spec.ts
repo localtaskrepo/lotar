@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, it } from 'vitest';
-import type { Page } from 'playwright';
+import type { Page } from '@playwright/test';
 import { startLotarServer } from '../helpers/server.js';
 import { withBrowser } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';

@@ -1,4 +1,4 @@
-import type { Page } from 'playwright';
+import type { Page } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
 import { stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';

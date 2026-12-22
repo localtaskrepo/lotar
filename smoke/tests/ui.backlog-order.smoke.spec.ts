@@ -1,5 +1,5 @@
 import { stat } from 'node:fs/promises';
-import type { Locator } from 'playwright';
+import type { Locator } from '@playwright/test';
 import { describe, it } from 'vitest';
 import { parse, stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';

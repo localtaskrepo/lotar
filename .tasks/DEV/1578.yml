@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-22T20:43:06.934471+00:00
-modified: 2026-12-23T04:21:09.620192+00:00
+modified: 2026-12-23T05:43:27.689070+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -12,6 +12,7 @@ relationships:
   related:
   - DEV-1595
   - DEV-1523
+  - DEV-1590
 comments:
 - date: 2026-12-22T22:25:20.082084+00:00
   author: claude
@@ -216,4 +217,9 @@ history:
   - field: tags
     old: web-ui, live-closing
     new: web-ui
+- at: 2026-12-23T05:43:27.689070+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1590"]}'
 fix_provider: claude

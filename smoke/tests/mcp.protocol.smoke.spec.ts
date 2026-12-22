@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initializeFramedMcp, spawnFramedMcp } from '../helpers/mcp-harness.js';
+import { initializeMcp, spawnFramedMcp } from '../helpers/mcp-harness.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
 
 const BASIC_CONFIG = `default:\n  project: CLI\nissue:\n  states: [Todo]\n  priorities: [Low]\n  types: [Feature]\n`;
@@ -56,7 +56,7 @@ describe.concurrent('MCP framed transport compatibility', () => {
         try {
             const client = await spawnFramedMcp(workspace);
             try {
-                await initializeFramedMcp(client);
+                await initializeMcp(client);
 
                 const configA = `default:\n  project: CLI\nissue:\n  states: [Todo,Doing]\n  priorities: [Low]\n  types: [Feature]\n`;
                 const configB = `default:\n  project: CLI\nissue:\n  states: [Todo,Doing,Done]\n  priorities: [Low]\n  types: [Feature]\n`;
@@ -100,7 +100,7 @@ describe.concurrent('MCP framed transport compatibility', () => {
         try {
             const client = await spawnFramedMcp(workspace);
             try {
-                await initializeFramedMcp(client);
+                await initializeMcp(client);
 
                 const oversizedLength = 10 * 1024 * 1024 + 1;
                 const header = `Content-Length: ${oversizedLength}\r\n\r\n`;
@@ -143,7 +143,7 @@ describe.concurrent('MCP framed transport compatibility', () => {
         try {
             const client = await spawnFramedMcp(workspace);
             try {
-                await initializeFramedMcp(client);
+                await initializeMcp(client);
 
                 await new Promise<void>((resolve, reject) => {
                     client.childProcess.stdin!.write('Content-Length: 100\r\n\r\n{"jsonrpc":"2.0","id":1', (error) =>

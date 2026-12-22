@@ -24,6 +24,8 @@ const WALL_CLOCK_SPECS = [
     'tests/api.review-policy.smoke.spec.ts',
     'tests/cli.automation.smoke.spec.ts',
     'tests/harness.agent-launcher.smoke.spec.ts',
+    // Its agent_run jobs outlived their test and left a workspace behind in a grouped run at load 60 (DEV-1568).
+    'tests/mcp.agent-tools.smoke.spec.ts',
     // The perf budget (DEV-1341) times endpoints and pages: alone, after the rest.
     'tests/perf.budgets.smoke.spec.ts',
     // Its keyboard-focus check lost focus in a grouped run and passed alone (DEV-1362).
@@ -32,6 +34,8 @@ const WALL_CLOCK_SPECS = [
     // It takes a page as loaded after 2 s without a request; a late release event failed it in a grouped run (DEV-1215).
     'tests/ui.live-update-requests.smoke.spec.ts',
     'tests/ui.relationships.smoke.spec.ts',
+    // A file change didn't arrive within its 15 s wait in a grouped run at load 60, fseventsd busy (DEV-1568).
+    'tests/ui.soft-delete.smoke.spec.ts',
     // A file change arrived after its 15 s wait in a grouped run at load 50, fseventsd busy (DEV-1215).
     'tests/ui.sse-reactivity.smoke.spec.ts',
     // A file change didn't arrive within its 15 s wait in a full run under load, fseventsd busy (DEV-1558).
@@ -101,11 +105,5 @@ export default defineConfig({
                 },
             },
         ],
-    },
-    resolve: {
-        alias: {
-            '@smoke': path.resolve(__dirname),
-            '@smoke/helpers': path.resolve(__dirname, 'helpers'),
-        },
     },
 });

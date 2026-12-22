@@ -95,8 +95,6 @@ export async function initializeMcp(client: McpClientLike, options: InitializeMc
     return initializeResponse;
 }
 
-export const initializeFramedMcp = initializeMcp;
-
 export async function callTool(
     client: McpClientLike,
     id: number | string,
@@ -122,19 +120,6 @@ export async function withMcpClient<T>(
     options: { env?: NodeJS.ProcessEnv } = {},
 ): Promise<T> {
     const client = await spawnMcpClient(workspace, options);
-    try {
-        await initializeMcp(client);
-        return await body(client);
-    } finally {
-        await client.dispose();
-    }
-}
-
-export async function withFramedMcpClient<T>(
-    workspace: SmokeWorkspace,
-    body: (client: FramedMcpClient) => Promise<T>,
-): Promise<T> {
-    const client = await spawnFramedMcp(workspace);
     try {
         await initializeMcp(client);
         return await body(client);

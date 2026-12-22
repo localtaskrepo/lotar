@@ -1,0 +1,41 @@
+title: An agent assigned while the ticket's last job runs its end rules gets no job
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-23T05:49:44.578078+00:00
+modified: 2026-12-23T05:49:47.077561+00:00
+effort: 2.24pt
+description: |-
+  A rule that assigns an agent while the ticket's previous job is still running its `job_failed` rules sets the assignee, but no job starts and nothing on the ticket says so.
+
+  ## Found
+
+  opgate OPGA-51, twice on 2026-12-23 (UTC), lotar 0.18.0-next.2:
+
+  - 03:39:28 review `job-20261223T033840.571Z-248` failed; its rule's commands ran until 03:40:02. At 03:40:01 the manual rule "Owner: triage" set `@triage`. The job log ends with "OPGA-51 is now HelpNeeded, assigned to @triage"; no triage job followed for two hours.
+  - 02:39 the same after `job-20261223T023144.030Z-199`, until standards' live check started it at 03:11.
+
+  Likely cause, read in the code and not reproduced: `maybe_queue_agent_on_assignment` (`crates/lotar-agent/src/services/automation_service.rs`) returns "already has a job; it reads the ticket when it starts" when `has_active_job_in` is true. That holds for a job that hasn't started, not for one that has ended its work and only runs its end rules.
+
+  Workaround: standards' live check (`triageStarts` in `scripts/repos.ts`) starts a lost triage after 30 minutes.
+
+  ## Check
+
+  A test: a `job_failed` rule whose `run` command runs a manual rule that assigns another agent.
+
+  ## Done when
+
+  - [ ] That assignment queues the agent's job once the ending job is finished, exactly once
+  - [ ] An assignment while a job really runs or waits behaves as before
+  - [ ] The test fails first, then passes
+tags:
+- health
+custom_fields:
+  finding: job-end:assignment-starts-no-job
+history:
+- at: 2026-12-23T05:49:47.077561+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt

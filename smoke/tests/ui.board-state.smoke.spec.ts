@@ -1,5 +1,5 @@
 import { describe, it } from 'vitest';
-import type { Page } from 'playwright';
+import type { Page } from '@playwright/test';
 import { stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
 import { loadedBoardCards, withPage } from '../helpers/ui.js';

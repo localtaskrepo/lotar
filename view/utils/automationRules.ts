@@ -148,38 +148,6 @@ type NamedOption<T extends string> = {
     label: string
 }
 
-export type ConditionFieldOptionValue =
-    | 'status'
-    | 'assignee'
-    | 'reporter'
-    | 'priority'
-    | 'type'
-    | 'tags'
-    | 'title'
-    | 'description'
-    | 'due_date'
-    | 'effort'
-    | 'created'
-    | 'modified'
-    | 'status_changed'
-    | 'release'
-    | 'custom_field'
-    | 'other'
-
-export type SetFieldOptionValue =
-    | 'status'
-    | 'assignee'
-    | 'reporter'
-    | 'priority'
-    | 'type'
-    | 'due_date'
-    | 'effort'
-    | 'title'
-    | 'description'
-    | 'tags'
-    | 'labels'
-    | 'custom_field'
-
 let rowCounter = 0
 
 const EVENT_LABELS: Record<AutomationEventKey, string> = {
@@ -321,40 +289,6 @@ const SUPPORTED_LIST_FIELDS = new Set(['tags', 'labels', 'sprint', 'release', 'd
 export const automationEventOptions: NamedOption<AutomationEventKey>[] = (
     Object.keys(EVENT_LABELS) as AutomationEventKey[]
 ).map((value) => ({ value, label: EVENT_LABELS[value] }))
-
-export const automationConditionFieldOptions: NamedOption<ConditionFieldOptionValue>[] = [
-    { value: 'status', label: 'Status' },
-    { value: 'assignee', label: 'Assignee' },
-    { value: 'reporter', label: 'Reporter' },
-    { value: 'priority', label: 'Priority' },
-    { value: 'type', label: 'Type' },
-    { value: 'tags', label: 'Tags' },
-    { value: 'title', label: 'Title' },
-    { value: 'description', label: 'Description' },
-    { value: 'due_date', label: 'Due date' },
-    { value: 'effort', label: 'Effort' },
-    { value: 'created', label: 'Created' },
-    { value: 'modified', label: 'Last changed' },
-    { value: 'status_changed', label: 'Time in current status' },
-    { value: 'release', label: 'Release' },
-    { value: 'custom_field', label: 'Custom field' },
-    { value: 'other', label: 'Other field' },
-]
-
-export const automationSetFieldOptions: NamedOption<SetFieldOptionValue>[] = [
-    { value: 'status', label: 'Status' },
-    { value: 'assignee', label: 'Assignee' },
-    { value: 'reporter', label: 'Reporter' },
-    { value: 'priority', label: 'Priority' },
-    { value: 'type', label: 'Type' },
-    { value: 'due_date', label: 'Due date' },
-    { value: 'effort', label: 'Effort' },
-    { value: 'title', label: 'Title' },
-    { value: 'description', label: 'Description' },
-    { value: 'tags', label: 'Tags' },
-    { value: 'labels', label: 'Labels' },
-    { value: 'custom_field', label: 'Custom field' },
-]
 
 export function parseAutomationYamlDocument(yaml: string): AutomationParsedDocument {
     if (!yaml.trim()) {

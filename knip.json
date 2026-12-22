@@ -5,10 +5,13 @@
         "scripts/**/*.mjs",
         "smoke/tests/**/*.ts",
         "smoke/fixtures/*/vitest.config.ts",
+        "smoke/fixtures/*/*.fixture.ts",
         "view/__tests__/**/*.ts"
     ],
     "project": ["view/**/*.{ts,vue}", "smoke/**/*.ts", "scripts/**/*.{mjs,mts}", "*.{mjs,mts}"],
     "ignore": ["scripts/check-lock.d.mts"],
     "ignoreBinaries": ["actionlint", "betterleaks", "ffmpeg", "img2webp", "uvx", "vhs", "vulture"],
+    // mermaid's type definitions import type-fest, but mermaid lists it only as a dev dependency
+    "ignoreDependencies": ["type-fest"],
     "ignoreExportsUsedInFile": true
 }

@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T20:41:44.138470+00:00
-modified: 2026-12-23T05:32:37.183143+00:00
+modified: 2026-12-23T05:48:56.752788+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -88,21 +88,57 @@ comments:
 
     - The two branches merge without a text conflict; the merged code was not compiled.
     - Whichever lands second: on `active=true`, the counts and names now cover only active jobs, and the job list comes from `active_jobs_in` / `active_folder_jobs`, not `folder_jobs`. Queued jobs this ticket adds to the list must reach that path too.
+- date: 2026-12-23T05:48:26.464633+00:00
+  author: claude
+  text: |-
+    Fixed: usage rows that show "not read" are now marked stale with their age too.
+
+    - **Stale usage (the blocking finding):** a "not read" row whose reading is over 6 h old gets the **stale** chip and, for example, "last read 19 days ago, before the Thu, Dec 3, 10:24 PM reset". Screen readers hear "(stale)" as well. Newer "not read" rows keep "last reading before … reset". Code: `resetText` in `view/features/agents/providerUsage.ts`, `isStale` in `view/features/agents/AgentUsagePanel.vue`.
+    - **Phone:** the longer text wraps on narrow cards instead of being cut off.
+    - **Tests:** two new specs with a reading whose reset has passed (`providerUsage.spec.ts`, `AgentUsagePanel.spec.ts`); both failed before the fix.
+    - **Docs:** `docs/help/usage.md` describes the new text.
+    - **Screenshots:** all 12 replaced, now with two old Antigravity 3P rows like the ticket's; no sideways scrolling at 1920, 1440 or 390 px.
+    - **DEV-1611 overlap:** not on `main` yet, so nothing changed for it here. Whichever lands second must keep this ticket's queued jobs in the `active=true` list.
+    - `test:changed` ran as its two parts side by side (unit specs, and build plus smoke), with the same picks.
+  report:
+    commits:
+    - hash: 565d123ea
+      what: the whole ticket, amended with the review fix (was 1ac970952)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: test:changed picks, UI unit (17 files, 386 tests)
+      result: passed
+    - command: test:changed picks, smoke on a fresh build:smoke (19 files, 95 tests)
+      result: passed
+    - command: cargo nextest
+      result: not_run
+      reason: no Rust changed in this round; the review ran 584 on the same Rust code
+    - command: live hub with 15 folders
+      result: not_run
+      reason: shots use sample data
+    next: Review again
+  job: job-20261223T032830.872Z-1050
+- date: 2026-12-23T05:48:54.477710+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261223T054838.856Z-1091
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1da772adc15507f2629fd2f556e4f77c25c02e36629568ab82fbdf4b8de2cec4
-- attachment: agents-after-dark-1440.354d8d015aa3ef8079dfed90f8e8ee85.png
-- attachment: agents-after-dark-1920.850128799489d04ba5b7b2128794b6bc.png
-- attachment: agents-after-dark-390.b9dfe6873e18e591ba7a963164a0bdaa.png
-- attachment: agents-after-light-1440.226345b5fc1913578405787e3736ceb9.png
-- attachment: agents-after-light-1920.baf82dd7e38a02b062da6586240fb93e.png
-- attachment: agents-after-light-390.2999780f3570a8db79f3054b255795ed.png
-- attachment: agents-before-dark-1440.8083ea4e7cf295d53d525b09e7d4a5c5.png
-- attachment: agents-before-dark-1920.75ec09bd8c36dff86473b90322b0bf02.png
-- attachment: agents-before-dark-390.7286a5eba692ee6c4edc002ce829b2a1.png
-- attachment: agents-before-light-1440.27c002511b60492429a4836dd4fe20b8.png
-- attachment: agents-before-light-1920.ef8b47e43cbd56a0abd062babb60ad75.png
-- attachment: agents-before-light-390.bf7a7b1ce40fd2bc7da8084ff5f6938d.png
+- attachment: agents-after-dark-1440.542611ba426a5bfc2047102fedde2e27.png
+- attachment: agents-after-dark-1920.d62c90afd0bc91c10350afeb96f0dee0.png
+- attachment: agents-after-dark-390.ee5100746fed781e70112a2ba4bb3cd6.png
+- attachment: agents-after-light-1440.dddd0bf43a626b31125fc316ee2fa962.png
+- attachment: agents-after-light-1920.e25aebe916ea04980663705c8482d6a4.png
+- attachment: agents-after-light-390.191c4b3e6c74e9978717fed241efdcb1.png
+- attachment: agents-before-dark-1440.60388e129e68e3c7980969347c100bf3.png
+- attachment: agents-before-dark-1920.8f3d2d3a56bd520be459af393005b317.png
+- attachment: agents-before-dark-390.f38346e04c568efbf9198937c8d6214c.png
+- attachment: agents-before-light-1440.31a101ed8224dea053f25846877d58ce.png
+- attachment: agents-before-light-1920.0266c3af6c5b0d84114eed121dc1c4a8.png
+- attachment: agents-before-light-390.40f67e20d0e70d51195205add9c16071.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87c4c3e4463eaba9b6826500a505a4694fe96764e456330a9d1103661f52f66d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e6f1967a99efac56531e8a03e24d8170e182875c404048968740f499bc45add
 description: |-
   ## Problem
   The Agents page on the Core hub (standards, 15 served folders) shows numbers that disagree with each other and with what runs. Measured 2026-12-22:
@@ -251,4 +287,150 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1611"]}'
+- at: 2026-12-23T05:44:33.020170+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T05:44:36.157345+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e6f1967a99efac56531e8a03e24d8170e182875c404048968740f499bc45add
+- at: 2026-12-23T05:48:08.992573+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.542611ba426a5bfc2047102fedde2e27.png
+- at: 2026-12-23T05:48:09.097732+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-dark-1440.354d8d015aa3ef8079dfed90f8e8ee85.png
+- at: 2026-12-23T05:48:09.260125+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.d62c90afd0bc91c10350afeb96f0dee0.png
+- at: 2026-12-23T05:48:09.351668+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-dark-1920.850128799489d04ba5b7b2128794b6bc.png
+- at: 2026-12-23T05:48:09.527885+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.ee5100746fed781e70112a2ba4bb3cd6.png
+- at: 2026-12-23T05:48:09.634819+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-dark-390.b9dfe6873e18e591ba7a963164a0bdaa.png
+- at: 2026-12-23T05:48:09.812259+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.dddd0bf43a626b31125fc316ee2fa962.png
+- at: 2026-12-23T05:48:09.914466+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-light-1440.226345b5fc1913578405787e3736ceb9.png
+- at: 2026-12-23T05:48:10.083963+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.e25aebe916ea04980663705c8482d6a4.png
+- at: 2026-12-23T05:48:10.180493+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-light-1920.baf82dd7e38a02b062da6586240fb93e.png
+- at: 2026-12-23T05:48:10.335191+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.191c4b3e6c74e9978717fed241efdcb1.png
+- at: 2026-12-23T05:48:10.422515+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-light-390.2999780f3570a8db79f3054b255795ed.png
+- at: 2026-12-23T05:48:10.584366+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.60388e129e68e3c7980969347c100bf3.png
+- at: 2026-12-23T05:48:10.684762+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-before-dark-1440.8083ea4e7cf295d53d525b09e7d4a5c5.png
+- at: 2026-12-23T05:48:10.850523+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.8f3d2d3a56bd520be459af393005b317.png
+- at: 2026-12-23T05:48:10.935889+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-before-dark-1920.75ec09bd8c36dff86473b90322b0bf02.png
+- at: 2026-12-23T05:48:11.096491+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.f38346e04c568efbf9198937c8d6214c.png
+- at: 2026-12-23T05:48:11.174788+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-before-dark-390.7286a5eba692ee6c4edc002ce829b2a1.png
+- at: 2026-12-23T05:48:11.320529+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.31a101ed8224dea053f25846877d58ce.png
+- at: 2026-12-23T05:48:11.408970+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-before-light-1440.27c002511b60492429a4836dd4fe20b8.png
+- at: 2026-12-23T05:48:11.560832+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.0266c3af6c5b0d84114eed121dc1c4a8.png
+- at: 2026-12-23T05:48:11.642518+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-before-light-1920.ef8b47e43cbd56a0abd062babb60ad75.png
+- at: 2026-12-23T05:48:11.791039+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.40f67e20d0e70d51195205add9c16071.png
+- at: 2026-12-23T05:48:11.887708+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-before-light-390.bf7a7b1ce40fd2bc7da8084ff5f6938d.png
+- at: 2026-12-23T05:48:38.631671+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-23T05:48:56.752788+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude
