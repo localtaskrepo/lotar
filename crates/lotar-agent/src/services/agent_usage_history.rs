@@ -645,11 +645,14 @@ fn rework_jobs<'a>(records: &'a [UsageRecord], tickets: &[String]) -> HashSet<&'
         .collect()
 }
 
-/// The ticket's ID and the IDs it had before moves (DEV-183), so its jobs from before a move count too.
+/// The ticket's current ID and the IDs it had before moves (DEV-183), so its jobs from before a move count too.
+/// `ticket` may be any of them.
 pub fn ticket_and_earlier_ids(tasks_dir: &Path, ticket: &str) -> Vec<String> {
     let storage = crate::Storage::new(tasks_dir);
-    let earlier = crate::services::task_service::TaskService::get(&storage, ticket, None).map(|task| task.moved_from).unwrap_or_default();
-    std::iter::once(ticket.to_string()).chain(earlier).collect()
+    match crate::services::task_service::TaskService::get(&storage, ticket, None) {
+        Ok(task) => std::iter::once(task.id).chain(task.moved_from).collect(),
+        Err(_) => vec![ticket.to_string()],
+    }
 }
 
 /// The records of every logs folder the tasks folder's projects write to, priced at today's prices ([`price`]).

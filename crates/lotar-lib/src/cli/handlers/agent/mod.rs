@@ -36,7 +36,7 @@ impl AgentHandler {
             AgentAction::Cancel { id } => Self::cancel(&id, resolver, renderer),
             AgentAction::Check(args) => Self::check(&args, project, resolver, renderer),
             AgentAction::ListRunning(args) => Self::list_running(&args, resolver, renderer),
-            AgentAction::ListJobs(args) => Self::list_jobs(&args, resolver, renderer),
+            AgentAction::ListJobs(args) => Self::list_jobs(&args, project, resolver, renderer),
             AgentAction::Usage(args) => Self::usage(&args, project, resolver, renderer),
             AgentAction::Plan(args) => Self::plan(&args, resolver, renderer),
             AgentAction::Queue(args) => Self::queue(args, resolver, renderer),

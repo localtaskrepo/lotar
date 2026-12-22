@@ -313,7 +313,7 @@ pub enum TaskAction {
     Assignee {
         /// Task ID (with or without project prefix)
         id: String,
-        /// New assignee. If omitted, shows current assignee.
+        /// New assignee; an empty value clears it. If omitted, shows current assignee.
         assignee: Option<String>,
     },
     /// Change task due date

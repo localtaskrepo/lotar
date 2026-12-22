@@ -8,8 +8,9 @@ Change or view a task's assignee with validation and project-aware ID resolution
 # View current assignee
 lotar assignee <TASK_ID>
 
-# Unassign (-n previews)
+# Unassign (-n previews); an empty value does the same
 lotar assignee <TASK_ID> --clear
+lotar assignee <TASK_ID> ""
 
 # Change assignee
 lotar assignee <TASK_ID> <NEW_ASSIGNEE> [--dry-run] [--explain]
@@ -80,7 +81,7 @@ When no assignee is set: `"assignee": null`.
 
 ## Notes
 
-- Validation rejects invalid usernames and emails.
+- Validation rejects invalid usernames and emails. An empty value, or only spaces, is `--clear`, also in `lotar task assignee`.
 - @me is resolved to a concrete identity when saving.
 - Works across multi-project workspaces; resolution is project-aware.
 

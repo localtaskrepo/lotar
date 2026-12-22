@@ -152,9 +152,12 @@ pub struct AgentCheckArgs {
 
 #[derive(Args)]
 pub struct AgentListJobsArgs {
-    /// Limit number of jobs to list
+    /// List at most this many jobs, the newest (with --ticket: of that ticket's jobs)
     #[arg(long, short = 'n', default_value = "20")]
     pub limit: usize,
+    /// Only this ticket's jobs, including those under its earlier IDs
+    #[arg(long)]
+    pub ticket: Option<String>,
 }
 
 #[derive(Args)]

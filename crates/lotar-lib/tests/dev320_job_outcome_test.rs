@@ -414,9 +414,13 @@ fn clearing_the_assignee_during_a_job_records_a_cleared_assignee() {
             check: None,
         },
     );
-    let out = cmd().args(["assignee", "OUTL-1", "--clear"]).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    assert!(String::from_utf8_lossy(&out.stdout).contains("The assignee will be cleared when job job-clear ends"), "{}", String::from_utf8_lossy(&out.stdout));
+    // An empty value is `--clear` (DEV-1544).
+    for args in [&["assignee", "OUTL-1", "--clear"][..], &["assignee", "OUTL-1", ""], &["task", "assignee", "OUTL-1", " "]] {
+        let out = cmd().args(args).output().unwrap();
+        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.contains("The assignee will be cleared when job job-clear ends"), "{args:?}: {text}");
+    }
     assert_eq!(agent_active_jobs::peek_outcome(&tasks_dir, "job-clear").and_then(|outcome| outcome.assignee).as_deref(), Some(""));
 }
 

@@ -1,6 +1,7 @@
 //! `agent run`, job status, logs, cancel and the job lists.
 
 use super::*;
+use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::config::AgentConfigExt;
 
 impl AgentHandler {
@@ -336,7 +337,15 @@ impl AgentHandler {
         Ok(())
     }
 
-    pub(super) fn list_jobs(args: &AgentListJobsArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+    pub(super) fn list_jobs(
+        args: &AgentListJobsArgs,
+        project: Option<&str>,
+        resolver: &TasksDirectoryResolver,
+        renderer: &OutputRenderer,
+    ) -> Result<(), String> {
+        let ticket = args.ticket.as_deref().map(|raw| resolve_ticket(raw.trim(), project, resolver)).transpose()?;
+        // The ticket's current and earlier IDs (DEV-183).
+        let ticket_ids = ticket.as_deref().map(|id| crate::services::agent_usage_history::ticket_and_earlier_ids(&resolver.path, id));
         // New jobs that wait for memory (DEV-623) or disk space (DEV-837) have no log yet.
         let memory_hold = crate::services::memory_gate::status(&resolver.path).hold;
         let hold_json = memory_hold.as_ref().map(crate::services::memory_gate::MemoryHold::to_json);
@@ -380,8 +389,22 @@ impl AgentHandler {
         }
 
         let mut jobs = Vec::new();
-        for (job_id, logs_dir) in job_ids.iter().rev().take(args.limit) {
+        // Every job that matches, those over the limit too.
+        let mut matching = 0;
+        for (job_id, logs_dir) in job_ids.iter().rev() {
+            // Without a ticket to match, a job over the limit counts unread.
+            if ticket_ids.is_none() && jobs.len() >= args.limit {
+                matching += 1;
+                continue;
+            }
             let Ok(Some(header)) = AgentLogService::load_header(workspace_root, logs_dir, job_id) else { continue };
+            if ticket_ids.as_ref().is_some_and(|ids| !ids.iter().any(|id| crate::storage::identity::aliases_match(id, &header.ticket_id))) {
+                continue;
+            }
+            matching += 1;
+            if jobs.len() >= args.limit {
+                continue;
+            }
             let status = AgentLogService::load_status(workspace_root, logs_dir, job_id).ok().flatten();
 
             jobs.push(serde_json::json!({
@@ -407,6 +430,11 @@ impl AgentHandler {
             return Ok(());
         }
 
+        if let Some(ticket) = ticket.as_deref().filter(|_| matching == 0) {
+            renderer.emit_notice(format_args!("No job logs found for {ticket}."));
+            return Ok(());
+        }
+
         renderer.emit_raw_stdout(format_args!("job_id\tticket\tstatus\trunner"));
         for job in &jobs {
             renderer.emit_raw_stdout(format_args!(
@@ -420,8 +448,22 @@ impl AgentHandler {
                 job["runner"].as_str().unwrap_or("-")
             ));
         }
+        // On stderr, so it also shows when the list is piped into `grep` (DEV-1544).
+        if matching > jobs.len() {
+            let shown = jobs.len();
+            renderer.emit_raw_stderr(match &ticket {
+                Some(ticket) => format!("Showing the newest {shown} of {matching} jobs (--ticket {ticket}). -n <LIMIT> lists more."),
+                None => format!("Showing the newest {shown} of {matching} jobs. -n <LIMIT> lists more, --ticket <ID> one ticket's jobs."),
+            });
+        }
         Ok(())
     }
+}
+
+/// The ticket ID `raw` names today: a number gets its project, an ID from before a move the current one.
+fn resolve_ticket(raw: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> Result<String, String> {
+    let full_id = TaskCommandContext::new_read_only(resolver, project, Some(raw))?.resolve_full_task_id(raw, project)?;
+    crate::storage::TaskId::parse(&full_id).map(|id| id.canonical()).map_err(|e| format!("Invalid ticket ID '{raw}': {e}"))
 }
 
 /// Get the logs directory and workspace root from config.

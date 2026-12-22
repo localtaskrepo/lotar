@@ -105,7 +105,7 @@ pub enum Commands {
     Assignee {
         /// Task ID (with or without project prefix)
         id: String,
-        /// New assignee. If omitted, shows current assignee.
+        /// New assignee; an empty value clears it, like --clear. If omitted, shows current assignee.
         assignee: Option<String>,
         /// Remove the assignee
         #[arg(long, conflicts_with = "assignee")]

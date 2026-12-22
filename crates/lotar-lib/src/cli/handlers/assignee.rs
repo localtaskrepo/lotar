@@ -1,5 +1,6 @@
 use crate::api_types::TaskUpdate;
 use crate::cli::handlers::CommandHandler;
+use crate::cli::handlers::clear_field::{ClearableField, clear_task_field};
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
 use crate::cli::handlers::task::render::{
@@ -40,6 +41,11 @@ impl CommandHandler for AssigneeHandler {
         let project_hint = explicit_project.as_deref().or(project);
         renderer.log_info(format_args!("assignee: begin task_id={} explicit_project={:?}", task_id, project_hint));
 
+        // An empty value clears, as `--clear` and `task edit -a ""` do (DEV-1544).
+        if new_assignee.as_deref().is_some_and(|value| value.trim().is_empty()) {
+            return clear_task_field(resolver, project_hint, &task_id, ClearableField::Assignee, dry_run, renderer);
+        }
+
         let mut ctx = if new_assignee.is_some() {
             TaskCommandContext::new(resolver, project_hint, Some(task_id.as_str()))?
         } else {
@@ -72,9 +78,6 @@ fn handle_set_assignee(
     renderer.log_debug(format_args!("assignee: validating new_assignee='{}'", candidate));
 
     let trimmed = candidate.trim();
-    if trimmed.is_empty() {
-        return Err("Assignee validation failed: value cannot be empty".to_string());
-    }
 
     // The ticket's own reporter is an identity LoTaR already stored, even
     // when it is not username-shaped (a git user.name such as "Sam Example"),
