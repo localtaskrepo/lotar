@@ -129,7 +129,7 @@ impl Hub {
             ids.extend([query("id"), value("id")].into_iter().flatten());
         }
         if !read {
-            ids.extend(["source", "target", "task"].into_iter().filter_map(value));
+            ids.extend(["source", "task"].into_iter().filter_map(value));
             ids.extend(
                 body.as_ref()
                     .and_then(|body| body.get("tasks"))
@@ -151,6 +151,10 @@ impl Hub {
                 .collect::<Vec<_>>();
             owners.sort_unstable();
             owners.dedup();
+            // A relationship's `target` picks no folder: only the source's is
+            // written, and a target in another repo is stored there as
+            // `repo:ID` or refused (DEV-1543).
+            ids.extend(value("target"));
             // A folder's sprints and releases hold only its own tickets: their
             // writes go to the server's own folder (DEV-997), or to the one
             // `?folder=` names, as the CLI in a served folder does (DEV-1460).

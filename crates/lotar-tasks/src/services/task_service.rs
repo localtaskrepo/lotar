@@ -734,7 +734,8 @@ impl TaskService {
             }
         }
         t.tags = normalize_tags(normalized_tags);
-        if let Some(rel) = relationships {
+        if let Some(mut rel) = relationships {
+            crate::services::external_tasks::qualify_new_task(&storage.root_path, &project, &mut rel);
             t.relationships = rel;
         }
         if let Some(cf) = custom_fields {

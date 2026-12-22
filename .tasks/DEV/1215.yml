@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:27:05.105496+00:00
-modified: 2026-12-22T05:05:42.283043+00:00
+modified: 2026-12-22T05:21:29.249799+00:00
 relationships:
   depends_on:
   - DEV-1214
@@ -319,6 +319,30 @@ comments:
     - UI: no page changed since the reviewed screenshots (automation's screenshot check passed: 228 shots). My own after shots (`scripts/screenshots.mjs --out <scratch>`, tasks, board, task panel, automations, config, light and dark) show nothing wrong.
     - No new findings, no tickets filed. Full smoke and `test:agent` not run: the merge runs them.
   job: job-20261222T050307.944Z-61
+- date: 2026-12-22T05:21:29.249799+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1215` is in `main`.
+
+    - Rebase onto `main` changed nothing (`0917e080d9b8`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `0917e080d9b8`: https://github.com/localtaskrepo/lotar/actions/runs/50978277915
+    - Fast-forwarded `main` to `0917e080d9b8`
+    - Amended the pending `.tasks` changes into the merged commit: `0a676adc03dd`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 0a676adc0
+      what: 'DEV-1215 Refactor 12: web UI agent feature module driven by server capabilities; core pages import no agent code'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50978277915'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50978277915'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50978277915'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A099dcd06772544574f88096a41466c292efc87d910e3296de5cbb8e2339691e2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afddcac379da341e9addcc95a21f90f339fb61000e4745719e0fd05883cb0365e

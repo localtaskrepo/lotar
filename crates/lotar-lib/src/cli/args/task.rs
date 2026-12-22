@@ -109,8 +109,9 @@ where
 
 /// Relationships `add` stores in the write that creates the task, so the
 /// `created` rules see them. IDs as `lotar task relationships add` takes
-/// them: `DEV-12`, `12` in the task's project, `lotar:DEV-374` for a task
-/// in another repo (depends-on and related only).
+/// them: `DEV-12`, `12` in the task's project, `lotar:DEV-374` (or
+/// `DEV-374`, when one registered repo has that project and this one doesn't)
+/// for a task in another repo (depends-on, related and parent only).
 #[derive(Args, Deserialize, Debug, Default)]
 #[command(next_help_heading = "Relationships")]
 pub struct AddRelationshipArgs {

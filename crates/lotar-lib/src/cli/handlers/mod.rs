@@ -369,6 +369,7 @@ impl AddHandler {
             // Fails where creating the task would: missing tasks, cycles.
             if !task.relationships.is_empty() {
                 let storage = Storage::try_open(&write_root).ok_or("Relationship tasks are missing: the tasks directory does not exist")?;
+                crate::services::external_tasks::qualify_new_task(&write_root, &project_for_storage, &mut task.relationships);
                 let next = crate::storage::operations::StorageOperations::get_current_id(&write_root.join(&project_for_storage)) + 1;
                 crate::services::relationships::check_new_task(&storage, &format!("{project_for_storage}-{next}"), &task.relationships)
                     .map_err(TaskStorageAction::Create.map_err(&project_for_storage))?;

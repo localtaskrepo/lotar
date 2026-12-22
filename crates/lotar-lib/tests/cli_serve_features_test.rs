@@ -771,14 +771,18 @@ fn hub_routes_reads_and_refuses_writes_across_folders() {
 
     let file = second.join(".tasks/SECOND/1.yml");
     let original = std::fs::read(&file).unwrap();
-    for (path, payload) in [
-        ("/api/tasks/move?project=FIRST", r#"{"id":"FIRST-1","project":"SECOND"}"#),
-        ("/api/relationships/mutate", r#"{"source":"FIRST-1","target":"SECOND-1","kind":"related","operation":"add"}"#),
-        ("/api/sprints/add", r#"{"sprint":"1","tasks":["SECOND-1"]}"#),
-    ] {
+    for (path, payload) in
+        [("/api/tasks/move?project=FIRST", r#"{"id":"FIRST-1","project":"SECOND"}"#), ("/api/sprints/add", r#"{"sprint":"1","tasks":["SECOND-1"]}"#)]
+    {
         let rejected = hub_json(&serve, "POST", path, Some(payload), 400);
         assert_eq!(rejected["error"]["code"], "CROSS_FOLDER", "{path}");
     }
+    // `second` and `alias` both hold SECOND, so its plain ID names neither (DEV-1543).
+    let link = |target: &str| format!(r#"{{"source":"FIRST-1","target":"{target}","kind":"related","operation":"add"}}"#);
+    let ambiguous = hub_json(&serve, "POST", "/api/relationships/mutate", Some(&link("SECOND-1")), 400);
+    assert!(ambiguous["error"]["message"].as_str().unwrap().contains("name a ticket in another repo as <repo>:<ID>"), "{ambiguous}");
+    let linked = hub_json(&serve, "POST", "/api/relationships/mutate", Some(&link("second:SECOND-1")), 200);
+    assert_eq!(linked["data"]["changed_tasks"], serde_json::json!(["FIRST-1"]));
     assert_eq!(std::fs::read(&file).unwrap(), original);
     assert!(serve.stop().success());
 }

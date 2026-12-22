@@ -99,6 +99,7 @@ mod dev1457_budget_planner_test;
 mod dev1478_agent_anomaly_test;
 mod dev152_retired_agent_automation_test;
 mod dev153_worktree_settings_test;
+mod dev1543_plain_foreign_ids_test;
 mod dev15_relationship_transport_test;
 mod dev15_relationships_cli_test;
 mod dev167_text_search_test;

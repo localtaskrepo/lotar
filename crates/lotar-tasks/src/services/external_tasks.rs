@@ -9,6 +9,7 @@
 use crate::config::types::is_repo_name;
 use crate::storage::TaskId;
 use crate::storage::task::Task;
+use crate::types::TaskRelationships;
 use std::path::{Path, PathBuf};
 
 /// The repo name and canonical task ID of `repo:ID`, or `None` for anything else.
@@ -47,6 +48,33 @@ fn has_project(root: &Path, project: &str) -> bool {
     crate::storage::locator::StorageLocator::candidate_task_roots(root).iter().any(|candidate| {
         std::fs::read_dir(candidate).is_ok_and(|entries| entries.flatten().any(|entry| entry.file_name().to_str() == Some(project) && entry.path().is_dir()))
     })
+}
+
+/// [`qualify`] every bare ID in the links of a new ticket of `project`, each
+/// ticket listed once per kind (DEV-1543). `project` may start with this
+/// ticket, so its IDs are always local.
+pub fn qualify_new_task(local_root: &Path, project: &str, relationships: &mut TaskRelationships) {
+    let qualified = |raw: &str| {
+        let local = TaskId::parse(raw.trim()).is_ok_and(|id| id.project == project);
+        if local { None } else { qualify(local_root, raw) }
+    };
+    let TaskRelationships { depends_on, blocks, related, parent, children, fixes, duplicate_of, extra: _ } = relationships;
+    for ids in [depends_on, blocks, related, children, fixes] {
+        for index in (0..ids.len()).rev() {
+            if let Some(reference) = qualified(&ids[index]) {
+                if ids.iter().any(|other| canonical(other).as_ref() == Some(&reference)) {
+                    ids.remove(index);
+                } else {
+                    ids[index] = reference;
+                }
+            }
+        }
+    }
+    for id in [parent, duplicate_of].into_iter().flatten() {
+        if let Some(reference) = qualified(id) {
+            *id = reference;
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
