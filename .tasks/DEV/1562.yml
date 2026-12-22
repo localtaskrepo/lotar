@@ -1,11 +1,11 @@
 title: Agent job prompt and skills name only show --comment <N>, not several IDs, comment lists or --last
-status: Reviewing
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T18:50:24.626238+00:00
-modified: 2026-12-23T08:08:16.265744+00:00
+modified: 2026-12-23T08:20:13.058263+00:00
 effort: 3.96pt
 relationships:
   depends_on:
@@ -98,10 +98,24 @@ comments:
       reason: the merge runs them
     next: review again
   job: job-20261223T075140.631Z-359
+- date: 2026-12-23T08:20:02.514456+00:00
+  author: claude
+  text: |-
+    Review: passed. HEAD `c57fda494` does what "Done when" asks, and the built-in prompt fits its limit again.
+
+    - Read: `git diff main...HEAD` (5 files), the ticket and its comments, DEV-1554's `show` docs (`docs/help/task.md:69-95`), and the recent main commits to the touched files (DEV-1596 `600bfc0ae` is under the branch).
+    - The prompt's comments line (`prompt.rs:460`), the built-in prompt (`docs/help/agent-instructions.md:8`) and both skills name several IDs, `--comment 3,5-7` and `--last <N>`. This matches the CLI: `--comment` and `--last` take one ticket, and the dev-tracking skill says so.
+    - Last review's finding is fixed: `agent-instructions.md` is 2,594 characters (limit 2,600). `git merge-tree` against main `b20d54b43` is clean. The two main commits since then don't touch these files.
+    - Must not change holds: `--brief` is still the first read, and the timeline, relationships and the other commands are still named. Predicts, Must not change and Check on are all present.
+    - Reran: `worktree.ts create` passed. `cargo nextest run -p lotar-agent` passed, 806 of 806. `rustfmt --check` on both changed `.rs` files passed.
+    - Not rerun: the full lint, `test:changed` and the full suites (the merge runs them). No UI changes.
+    - No minor findings, no tickets filed.
+  job: job-20261223T081829.223Z-365
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1b2efdd90ea4eb0faaaf7da22d6517fa818a46b9cb023befecad16f61a1eccd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05adba36ec27ff57ee000784c1b28c275b8a92f3c6daca2fada71a06382f4e7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A183b81638ecbf7781afcf8808eea5fc5804528dfdab475dc918ce054e5cb9669
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a73787a041fa4b7568af425af36a572fc6a454ab058f8df0cc30d17f32acb63
 description: |-
   DEV-1554 lets `lotar show` take several IDs, `--comment 3,5-7` and `--last <N>`. Agents learn the command from the job prompt and skills, which still name only one ID and `--comment <N>`, so the shell loops DEV-1554 counted keep going.
 
@@ -252,4 +266,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-23T08:18:43.863485+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a73787a041fa4b7568af425af36a572fc6a454ab058f8df0cc30d17f32acb63
+- at: 2026-12-23T08:20:03.168803+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, review-passed
+- at: 2026-12-23T08:20:13.058263+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, review-passed
+    new: spare, review-returned
 fix_provider: claude

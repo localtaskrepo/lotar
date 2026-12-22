@@ -268,7 +268,8 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
 
                         // Running now, the queue and the history, each its own section (DEV-1327).
                         await page.getByTestId('agent-history').waitFor({ timeout: 10_000 });
-                        expect(await page.getByTestId('agent-running').textContent()).toContain('Nothing is running.');
+                        // Both say "Loading…" until their first reply (DEV-1577).
+                        await page.getByText('Nothing is running.').waitFor({ timeout: 10_000 });
                         expect(await page.getByTestId('agent-queue-count').textContent()).toBe('0 waiting');
                         expect(await page.getByTestId('agent-queue-state-slots').textContent()).toContain('running');
                         expect(await page.getByTestId('agent-profile-row').count()).toBe(1);

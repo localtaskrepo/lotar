@@ -1,11 +1,10 @@
 title: 'task relationships add: several links and kinds in one call'
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T22:34:59.939826+00:00
-modified: 2026-12-23T07:47:37.676336+00:00
+modified: 2026-12-23T08:16:05.716360+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -13,6 +12,8 @@ relationships:
   - DEV-1598
   - DEV-1596
   - DEV-1611
+  - DEV-1583
+  - DEV-1523
 comments:
 - date: 2026-12-23T02:06:46.250240+00:00
   author: claude
@@ -66,10 +67,48 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1597` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1597` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T08:14:57.367849+00:00
+  author: claude
+  text: |-
+    Merged and pushed to `main` as `b20d54b43`.
+
+    - **Rebase:** conflict in `crates/lotar-lib/tests/integration.rs`, only the `mod` list: kept both sides (`dev1575`, `dev1578`, `dev1596` from main, `dev1597` from the branch).
+    - **Main moved on** during the first CI run (DEV-1583); rebased again cleanly and reran CI on the new commit.
+    - **CI:** run [51281776840](https://github.com/localtaskrepo/lotar/actions/runs/51281776840) passed on `c6e19c346` (lint, tests, smoke). The earlier run `51279552877` also passed. `merge/DEV-1597` deleted.
+    - **Lotar files:** the main checkout's `.tasks` changes were amended into the merge commit.
+    - **Trust:** not needed, no rule or config files changed.
+    - **Follow-ups:** none left by the fix or review.
+  report:
+    commits:
+    - hash: b20d54b43
+      what: 'task relationships add: several links and kinds in one call'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51281776840
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51281776840
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51281776840
+  job: job-20261223T074644.088Z-355
+- date: 2026-12-23T08:15:56.348050+00:00
+  author: automation
+  text: DEV-1597 is on main (`@localtaskrepo/lotar` at `b20d54b43`, `step lotar` at `b20d54b43`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b20d54b4355cdee362d6e16f9c25a3d008096c07
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A229fbf8ad37dbabeba44591f8916ee9fab9eed030580101c71d8d5d96fc4aaac
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff82583552c6b6c26f08d78c66bd9eec95770685f5f7cb2d9234f68c79eff8be
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2debb09141edb45b909c908f057af98e1cc118757c726f7f7a38c42d36d503d5
+releases:
+- 34
 description: |-
   `lotar task relationships add` takes one target and one `--kind` per call, while `lotar add` takes `--depends-on`, `--blocks`, `--related` and more, repeated. So agents run it once per link.
 
@@ -221,4 +260,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2debb09141edb45b909c908f057af98e1cc118757c726f7f7a38c42d36d503d5
+- at: 2026-12-23T08:14:57.796187+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1583"]}'
+- at: 2026-12-23T08:15:10.912317+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T08:15:55.995451+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T08:15:56.597098+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T08:15:57.082588+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T08:15:58.091901+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T08:16:05.518802+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T08:16:05.716360+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

@@ -549,6 +549,113 @@ describe('AgentJobs stop-all confirmation', () => {
     })
 })
 
+describe('AgentJobs running and queue states (DEV-1577)', () => {
+    const section = (wrapper: ReturnType<typeof mount>, testid: string) => wrapper.get(`[data-testid="${testid}"]`)
+    const SECTIONS = ['agent-running', 'agent-queue']
+
+    /** Answer the running jobs' and queue's reads one after the other with these (an Error fails it, the last one repeats); the history answers at once. */
+    function serveActive(...answers: Array<Error | { jobs: AgentJob[] } | Promise<{ jobs: AgentJob[] }>>) {
+        ;(api.listAgentJobs as any).mockImplementation(async (query: AgentJobListQuery) => {
+            if (!query.active) return { jobs: [] }
+            const answer = answers.length > 1 ? answers.shift()! : answers[0]!
+            if (answer instanceof Error) throw answer
+            return answer
+        })
+    }
+
+    it('says Loading until the first reply, and that nothing runs or waits only after an empty one', async () => {
+        const first = deferred<{ jobs: AgentJob[] }>()
+        serveActive(first.promise)
+        const wrapper = await mountAgentJobs()
+        try {
+            for (const testid of SECTIONS) {
+                expect(section(wrapper, testid).text()).toContain('Loading…')
+                expect(section(wrapper, testid).text()).not.toMatch(/Nothing|\d/)
+            }
+            first.resolve({ jobs: [] })
+            await flushPromises()
+            expect(section(wrapper, 'agent-running').text()).toContain('Nothing is running.')
+            expect(section(wrapper, 'agent-queue').text()).toContain('0 waiting')
+            expect(section(wrapper, 'agent-queue').text()).toContain('Nothing waits.')
+            expect(wrapper.text()).not.toContain('Loading…')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('shows a failed first read with a retry in both sections, never as empty', async () => {
+        const retried = deferred<{ jobs: AgentJob[] }>()
+        serveActive(new Error('hub unreachable'), retried.promise)
+        const wrapper = await mountAgentJobs()
+        try {
+            for (const testid of SECTIONS) {
+                expect(section(wrapper, testid).get('[role="alert"]').text()).toContain('hub unreachable')
+                expect(section(wrapper, testid).text()).not.toMatch(/Nothing|Loading|\d/)
+            }
+            await section(wrapper, 'agent-queue').get('[data-testid="agent-queue-retry"]').trigger('click')
+            retried.resolve({ jobs: [runningJob, queuedJob] })
+            await flushPromises()
+            expect(wrapper.findAll('[data-testid="agent-running-job"]')).toHaveLength(1)
+            expect(section(wrapper, 'agent-queue').text()).toContain('1 waiting')
+            for (const testid of SECTIONS) expect(section(wrapper, testid).find('[role="alert"]').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('shows no history counts until the first reply, nor after a failed read', async () => {
+        const first = deferred<{ jobs: AgentJob[]; status_counts: Record<string, number> }>()
+        let history: () => Promise<unknown> = () => first.promise
+        ;(api.listAgentJobs as any).mockImplementation(async (query: AgentJobListQuery) =>
+            query.active ? { jobs: [] } : history(),
+        )
+        const wrapper = await mountAgentJobs()
+        const tabs = () => wrapper.get('.filter-tabs').text().replace(/\s+/g, ' ')
+        try {
+            expect(section(wrapper, 'agent-history').text()).toContain('Loading jobs…')
+            expect(tabs()).not.toMatch(/\d/)
+            // A live event can't start a count either: the rest is still unknown.
+            openSse()
+            emitSse('agent_job_completed', { ...runningJob, id: 'job-early', status: 'completed' })
+            await flushPromises()
+            expect(tabs()).not.toMatch(/\d/)
+
+            first.reject(new Error('hub unreachable'))
+            await flushPromises()
+            expect(wrapper.get('[data-testid="agent-history-error"]').text()).toContain('hub unreachable')
+            expect(tabs()).not.toMatch(/\d/)
+
+            history = async () => ({ jobs: [], status_counts: {} })
+            await wrapper.get('[data-testid="agent-history-error"] button').trigger('click')
+            await flushPromises()
+            expect(tabs()).toMatch(/All ?0 ?Failed ?0 ?Completed ?0/)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('keeps the lists when a background read fails, and says so when a reload fails', async () => {
+        serveActive({ jobs: [runningJob, queuedJob] }, new Error('blip'), new Error('hub unreachable'))
+        const wrapper = await mountAgentJobs()
+        try {
+            openSse()
+            await flushPromises()
+            expect(wrapper.text()).not.toContain('blip')
+            await wrapper
+                .findAll('button')
+                .find((button) => button.text() === 'Reload')!
+                .trigger('click')
+            await flushPromises()
+            for (const testid of SECTIONS) {
+                expect(section(wrapper, testid).get('[role="alert"]').text()).toContain('hub unreachable')
+                expect(section(wrapper, testid).findAll('.job-row')).toHaveLength(1)
+            }
+        } finally {
+            wrapper.unmount()
+        }
+    })
+})
+
 describe('AgentJobs live synchronization', () => {
     it('a stale list response cannot drop a job added by a live event', async () => {
         // Reproduces the CI failure shape: a list request is slow, the job

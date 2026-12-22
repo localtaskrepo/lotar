@@ -73,10 +73,22 @@
       <UiCard class="agents-section" data-testid="agent-running" aria-label="Running now">
         <div class="agents-section__header">
           <h2 class="section-title">Running now</h2>
-          <span class="section-note">{{ runningJobs.length }}</span>
+          <span v-if="activeLoaded" class="section-note">{{ runningJobs.length }}</span>
         </div>
-        <p v-if="!runningJobs.length" class="section-empty">Nothing is running.</p>
-        <ul v-else class="job-rows">
+        <div v-if="activeError" class="read-error" role="alert">
+          <span>Couldn't load the running jobs: {{ activeError }}</span>
+          <UiButton
+            type="button"
+            data-testid="agent-running-retry"
+            aria-label="Retry loading the running jobs"
+            :disabled="activeLoading"
+            @click="refreshActive()"
+            >Retry</UiButton
+          >
+        </div>
+        <p v-else-if="!activeLoaded" class="section-empty">Loading…</p>
+        <p v-else-if="!runningJobs.length" class="section-empty">Nothing is running.</p>
+        <ul v-if="runningJobs.length" class="job-rows">
           <li v-for="job in runningJobs" :key="job.id">
             <button
               type="button"
@@ -107,12 +119,24 @@
       <UiCard class="agents-section" data-testid="agent-queue" aria-label="Queue">
         <div class="agents-section__header">
           <h2 class="section-title">Queue</h2>
-          <span class="section-note" data-testid="agent-queue-count"
+          <span v-if="activeLoaded" class="section-note" data-testid="agent-queue-count"
             >{{ queueCount }} waiting<template v-if="queueCount"> · starts top first</template></span
           >
         </div>
         <div v-if="moveError" class="queue-error" role="alert">{{ moveError }}</div>
-        <p v-if="!queueCount && !queueParked" class="section-empty">Nothing waits.</p>
+        <div v-if="activeError" class="read-error" role="alert">
+          <span>Couldn't load the queue: {{ activeError }}</span>
+          <UiButton
+            type="button"
+            data-testid="agent-queue-retry"
+            aria-label="Retry loading the queue"
+            :disabled="activeLoading"
+            @click="refreshActive()"
+            >Retry</UiButton
+          >
+        </div>
+        <p v-else-if="!activeLoaded" class="section-empty">Loading…</p>
+        <p v-else-if="!queueCount && !queueParked" class="section-empty">Nothing waits.</p>
         <ol v-if="queue?.pending.length" class="queue-list">
           <li
             v-for="(entry, index) in queue.pending"
@@ -235,17 +259,7 @@
             Jobs on {{ traceTicket }}<template v-if="withChildren"> and its sub-tickets</template>
           </h2>
           <h2 v-else class="section-title">History</h2>
-          <span v-if="traceTicket" class="section-note" data-testid="agent-trace-note"
-            >oldest first ·
-            <template v-if="jobs.length < historyTotal"
-              >{{ jobs.length }} of {{ historyTotal }} jobs loaded<template v-if="traceCost">
-                · {{ traceCost }} for those</template
-              ></template
-            ><template v-else
-              >{{ historyTotal }} {{ historyTotal === 1 ? 'job' : 'jobs'
-              }}<template v-if="traceCost"> · {{ traceCost }}</template></template
-            ></span
-          >
+          <span v-if="traceTicket" class="section-note" data-testid="agent-trace-note">{{ traceNote }}</span>
           <span v-else-if="activeTab === 'all'" class="section-note">failures first</span>
         </div>
         <div class="filter-tabs" role="tablist" aria-label="Filter jobs">
@@ -260,7 +274,7 @@
             @click="activeTab = tab.value"
           >
             {{ tab.label }}
-            <span class="tab-count">{{ tab.count }}</span>
+            <span v-if="tab.count !== null" class="tab-count">{{ tab.count }}</span>
           </button>
         </div>
 
@@ -304,12 +318,7 @@
         </div>
 
         <div v-if="loading && !jobs.length" class="muted">Loading jobs…</div>
-        <div
-          v-else-if="historyError && !jobs.length"
-          class="history-error"
-          role="alert"
-          data-testid="agent-history-error"
-        >
+        <div v-else-if="historyError && !jobs.length" class="read-error" role="alert" data-testid="agent-history-error">
           <span>Couldn't read the jobs: {{ historyError }}</span>
           <UiButton variant="ghost" type="button" @click="refresh()">Retry</UiButton>
         </div>
@@ -399,7 +408,7 @@
             </li>
           </ul>
           <div class="history-footer">
-            <span class="section-note">{{ jobs.length }} of {{ historyTotal }}</span>
+            <span v-if="historyTotal !== null" class="section-note">{{ jobs.length }} of {{ historyTotal }}</span>
             <UiButton
               v-if="nextBefore"
               variant="ghost"
@@ -533,6 +542,10 @@ import { useTaskPanelController } from '../../composables/useTaskPanelController
 const jobs = ref<AgentJob[]>([])
 /** Running and queued jobs, read apart from the history's filters. */
 const activeJobs = ref<AgentJob[]>([])
+// Running now and Queue say they are empty only after a reply (DEV-1577); a failed read shows there with a retry.
+const activeLoaded = ref(false)
+const activeLoading = ref(false)
+const activeError = ref('')
 const queueStats = ref<AgentQueueStats | null>(null)
 // The tickets waiting in the queue of every process, which have no job yet (DEV-771).
 const queue = ref<AgentQueueOverview | null>(null)
@@ -559,7 +572,8 @@ const TRACE_LIMIT = 500
 const ACTIVE_LIMIT = 200
 const nextBefore = ref<string | null>(null)
 const loadingMore = ref(false)
-const statusCounts = ref<Record<string, number>>({})
+/** The history's jobs per status; null until a reply, and after a failed read, so no count shows as 0 (DEV-1577). */
+const statusCounts = ref<Record<string, number> | null>(null)
 const agentNames = ref<string[]>([])
 const projectNames = ref<string[]>([])
 const providerNames = ref<string[]>([])
@@ -671,7 +685,7 @@ function scheduleQueueRefresh() {
   if (queueTimer) clearTimeout(queueTimer)
   queueTimer = setTimeout(() => {
     queueTimer = null
-    void refreshActive()
+    void refreshActive({ silent: true })
     void loadStatus({ silent: true })
   }, 500)
 }
@@ -845,13 +859,24 @@ function matchesFilters(job: AgentJob, inserting: boolean) {
   return text.some((value) => value?.toLowerCase().includes(query))
 }
 
-const countOf = (...statuses: string[]) => statuses.reduce((sum, status) => sum + (statusCounts.value[status] ?? 0), 0)
+function countOf(...statuses: string[]) {
+  const counts = statusCounts.value
+  return counts && statuses.reduce((sum, status) => sum + (counts[status] ?? 0), 0)
+}
 const tabs = computed(() => [
   { value: 'all' as const, label: 'All', count: countOf(...tabStatuses('all')) },
   { value: 'failed' as const, label: 'Failed', count: countOf(...TAB_STATUSES.failed) },
   { value: 'completed' as const, label: 'Completed', count: countOf(...TAB_STATUSES.completed) },
 ])
 const historyTotal = computed(() => countOf(...tabStatuses(activeTab.value)))
+const traceNote = computed(() => {
+  const total = historyTotal.value
+  if (total === null) return 'oldest first'
+  const partial = jobs.value.length < total
+  const count = partial ? `${jobs.value.length} of ${total} jobs loaded` : `${total} ${total === 1 ? 'job' : 'jobs'}`
+  const cost = traceCost.value && ` · ${traceCost.value}${partial ? ' for those' : ''}`
+  return `oldest first · ${count}${cost}`
+})
 
 // The running and queued jobs are read apart from the history, and events keep them current.
 const hasCancelableJobs = computed(() => activeJobs.value.length > 0)
@@ -967,16 +992,22 @@ async function showOdd(entry: StatusOdd) {
 }
 
 /** The running and queued jobs and the queue, without the history's filters. */
-async function refreshActive() {
+async function refreshActive(options: { silent?: boolean } = {}) {
   const mine = ++activeSeq
+  activeLoading.value = true
   const seqAtRequest = eventSeq
   try {
     const response = await api.listAgentJobs({ active: true, limit: ACTIVE_LIMIT, tickets: true })
     if (mine !== activeSeq) return
     activeJobs.value = sortActive(withRecentEvents(response.jobs, seqAtRequest, isActiveStatus))
     applyQueue(response)
-  } catch {
-    // The next refresh tries again.
+    activeLoaded.value = true
+    activeError.value = ''
+  } catch (err) {
+    // A silent read that fails keeps the lists on screen; the next one tries again.
+    if (mine === activeSeq && (!options.silent || !activeLoaded.value)) activeError.value = errorText(err)
+  } finally {
+    if (mine === activeSeq) activeLoading.value = false
   }
 }
 
@@ -1011,8 +1042,9 @@ async function refresh(options: { silent?: boolean } = {}) {
     applyTickets(jobsResponse)
   } catch (err) {
     if (reportErrors && myRefresh === refreshSeq) {
-      // The list on screen answered other filters: it gives way to the error and its retry.
+      // The list on screen answered other filters: it and its counts give way to the error and its retry.
       jobs.value = []
+      statusCounts.value = null
       nextBefore.value = null
       historyError.value = errorText(err)
     }
@@ -1024,7 +1056,7 @@ async function refresh(options: { silent?: boolean } = {}) {
 }
 
 function refreshAll(options: { silent?: boolean } = {}) {
-  return Promise.all([refresh(options), refreshActive(), loadStatus(options)])
+  return Promise.all([refresh(options), refreshActive(options), loadStatus(options)])
 }
 
 // The next page under the same filters: older jobs, or in a trace newer ones.
@@ -1147,8 +1179,7 @@ function mergeJob(next: AgentJob) {
     (detailJob.value?.id === next.id ? detailJob.value : undefined)
   const merged = known ? mergeJobFields(known, next) : next
   if (matchesFilters(merged, !known)) {
-    if (known) recount(known.status, merged.status)
-    else statusCounts.value = { ...statusCounts.value, [merged.status]: (statusCounts.value[merged.status] ?? 0) + 1 }
+    recount(known?.status, merged.status)
   }
   if (detailJob.value?.id === merged.id) detailJob.value = merged
 
@@ -1174,11 +1205,12 @@ function mergeJob(next: AgentJob) {
   if (!known && !ticketInfo.value[merged.ticket_id]) void loadTicket(merged.ticket_id)
 }
 
-// A job changed status: move it between the tab counts until the next read.
-function recount(from: string, to: string) {
-  const counts = statusCounts.value
-  if (from === to) return
-  statusCounts.value = { ...counts, [from]: Math.max(0, (counts[from] ?? 0) - 1), [to]: (counts[to] ?? 0) + 1 }
+// A job is new or changed status: keep the tab counts current until the next read.
+function recount(from: string | undefined, to: string) {
+  if (!statusCounts.value || from === to) return
+  const counts = { ...statusCounts.value, [to]: (statusCounts.value[to] ?? 0) + 1 }
+  if (from) counts[from] = Math.max(0, (counts[from] ?? 0) - 1)
+  statusCounts.value = counts
 }
 
 /** Field-level merge of an event-derived job over known state; event wins. */
@@ -1425,7 +1457,7 @@ onMounted(async () => {
   // The poll also rereads the status feed, so This machine's load, memory and disk stay current on an idle page (DEV-1485).
   queuePoll = setInterval(() => {
     if (document.visibilityState !== 'visible') return
-    if (movingKey.value === null) void refreshActive()
+    if (movingKey.value === null) void refreshActive({ silent: true })
     void loadStatus({ silent: true })
   }, QUEUE_POLL_MS)
   void loadProfiles()
@@ -1711,12 +1743,12 @@ onBeforeUnmount(() => {
   color: var(--color-warning);
 }
 
-.history-error {
+.read-error {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-size: 13px;
 }
 
