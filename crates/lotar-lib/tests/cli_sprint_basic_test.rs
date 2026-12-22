@@ -1229,3 +1229,153 @@ fn sprint_normalize_rewrites_yaml_when_requested() {
     assert!(plan.length.is_none());
     assert_eq!(plan.ends_at.as_deref(), Some("2030-01-15T17:00:00Z"));
 }
+
+const DIRTY_SPRINT: &str = "plan:\n  label: Sprint Dirty\n  ends_at: 2030-01-15T17:00:00Z\n  length: 2w\n";
+
+fn write_sprint_file(fixtures: &common::TestFixtures, name: &str, contents: &str) -> std::path::PathBuf {
+    let sprint_dir = fixtures.tasks_root.join("@sprints");
+    std::fs::create_dir_all(&sprint_dir).expect("create sprints dir");
+    let path = sprint_dir.join(name);
+    std::fs::write(&path, contents).expect("write sprint file");
+    path
+}
+
+fn canonical_sprint(contents: &str) -> String {
+    let mut sprint: Sprint = serde_yaml_ng::from_str(contents).expect("parse sprint");
+    sprint.canonicalize();
+    sprint.to_yaml().expect("serialize sprint")
+}
+
+fn hold_sprints_lock(fixtures: &common::TestFixtures) -> lotar::storage::safety::StorageLock {
+    lotar::storage::safety::acquire_storage_lock(&fixtures.tasks_root.join("@sprints"), lotar::storage::safety::sprint_lock_name()).expect("sprints lock")
+}
+
+#[test]
+fn sprint_normalize_write_waits_for_the_sprints_lock_and_keeps_the_change_saved_meanwhile() {
+    let fixtures = common::TestFixtures::new();
+    drop(fixtures.create_storage());
+    let path = write_sprint_file(&fixtures, "1.yml", DIRTY_SPRINT);
+    let lock = hold_sprints_lock(&fixtures);
+    // Asking for the sprints lock puts back a missing runtime .gitignore just
+    // before the first try, so the file says that normalize reached the lock.
+    let reached_lock = fixtures.tasks_root.join(".gitignore");
+    std::fs::remove_file(&reached_lock).expect("taking the lock wrote .gitignore");
+
+    let mut cmd = common::cargo_bin_in(&fixtures);
+    cmd.env(lotar::storage::safety::STORAGE_LOCK_WAIT_ENV, "120000").args(["sprint", "normalize", "--write"]);
+    let normalize = std::thread::spawn(move || cmd.output().expect("run normalize"));
+
+    // Only catches a hang: a normalize that never asks for the lock ends instead.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+    while !reached_lock.exists() {
+        assert!(!normalize.is_finished(), "normalize must ask for the sprints lock: {:?}", normalize.join());
+        assert!(std::time::Instant::now() < deadline, "normalize never asked for the sprints lock");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), DIRTY_SPRINT);
+
+    let changed = format!("{DIRTY_SPRINT}  goal: Saved while normalize waited\ntasks:\n- TEST-1\n");
+    std::fs::write(&path, &changed).unwrap();
+    drop(lock);
+
+    let output = normalize.join().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let contents = std::fs::read_to_string(&path).unwrap();
+    assert!(contents.contains("Saved while normalize waited") && contents.contains("TEST-1"), "{contents}");
+    assert_eq!(contents, canonical_sprint(&changed));
+}
+
+#[test]
+fn sprint_normalize_with_a_busy_lock_fails_write_unchanged_and_still_checks() {
+    let fixtures = common::TestFixtures::new();
+    let path = write_sprint_file(&fixtures, "1.yml", DIRTY_SPRINT);
+    let _lock = hold_sprints_lock(&fixtures);
+
+    for (mode, message) in [("--write", "is still busy"), ("--check", "Sprint normalization required for: #1")] {
+        common::cargo_bin_in(&fixtures)
+            .env(lotar::storage::safety::STORAGE_LOCK_WAIT_ENV, "50")
+            .args(["sprint", "normalize", mode])
+            .assert()
+            .failure()
+            .stderr(predicate::str::contains(message));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), DIRTY_SPRINT, "{mode}");
+    }
+}
+
+#[test]
+fn sprint_normalize_json_reports_check_and_write() {
+    let fixtures = common::TestFixtures::new();
+    let dirty = write_sprint_file(&fixtures, "1.yml", DIRTY_SPRINT);
+    let canonical = canonical_sprint("plan:\n  label: Clean\n");
+    let clean = write_sprint_file(&fixtures, "2.yml", &canonical);
+    // Listed as sprint 3, but sprints are stored as `<id>.yml`.
+    write_sprint_file(&fixtures, "3.yaml", DIRTY_SPRINT);
+    let run = |args: &[&str]| {
+        let output = common::cargo_bin_in(&fixtures).args(["sprint", "normalize", "--format", "json"]).args(args).output().unwrap();
+        let payload: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|err| panic!("{err}: {output:?}"));
+        (output.status.success(), payload)
+    };
+    let warnings = serde_json::json!([{
+        "sprint_id": 1,
+        "code": "length_discarded_in_favor_of_ends_at",
+        "message": "plan.length was ignored because plan.ends_at was provided.",
+    }]);
+    let skipped = |payload: &Value| {
+        let skipped = payload["skipped"].as_array().expect("skipped").clone();
+        assert_eq!(skipped.len(), 1, "{payload}");
+        assert_eq!(skipped[0]["sprint_id"], 3);
+        assert!(skipped[0]["reason"].as_str().unwrap().contains("3.yml is missing"), "{payload}");
+    };
+
+    let (ok, payload) = run(&["--check"]);
+    assert!(!ok, "a check that finds work exits non-zero");
+    assert_eq!((&payload["status"], &payload["mode"]), (&"needs_normalization".into(), &"check".into()));
+    assert_eq!((&payload["processed"], &payload["updated"]), (&2.into(), &0.into()));
+    assert_eq!(payload["changes_required"], serde_json::json!([1]));
+    assert_eq!(payload.get("updated_ids"), None);
+    assert_eq!(payload["warnings"], warnings);
+    skipped(&payload);
+    assert_eq!(std::fs::read_to_string(&dirty).unwrap(), DIRTY_SPRINT);
+
+    let (ok, payload) = run(&["--write"]);
+    assert!(ok);
+    assert_eq!((&payload["status"], &payload["mode"]), (&"ok".into(), &"write".into()));
+    assert_eq!((&payload["processed"], &payload["updated"]), (&2.into(), &1.into()));
+    assert_eq!(payload["updated_ids"], serde_json::json!([1]));
+    assert_eq!(payload.get("changes_required"), None);
+    assert_eq!(payload["warnings"], warnings);
+    skipped(&payload);
+    assert_eq!(std::fs::read_to_string(&dirty).unwrap(), canonical_sprint(DIRTY_SPRINT));
+    assert_eq!(std::fs::read_to_string(&clean).unwrap(), canonical);
+
+    let (ok, payload) = run(&["1", "--check"]);
+    assert!(ok);
+    assert_eq!(payload, serde_json::json!({"status": "ok", "mode": "check", "processed": 1, "updated": 0}));
+}
+
+#[test]
+fn sprint_normalize_rejects_an_unknown_sprint() {
+    let fixtures = common::TestFixtures::new();
+    let path = write_sprint_file(&fixtures, "1.yml", DIRTY_SPRINT);
+    for mode in ["--check", "--write"] {
+        common::cargo_bin_in(&fixtures).args(["sprint", "normalize", "9", mode]).assert().failure().stderr(predicate::str::contains("Sprint #9 not found."));
+    }
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), DIRTY_SPRINT);
+}
+
+#[test]
+fn sprint_normalize_without_sprints_has_nothing_to_do() {
+    let fixtures = common::TestFixtures::new();
+    for mode in ["check", "write"] {
+        let flag = format!("--{mode}");
+        common::cargo_bin_in(&fixtures)
+            .args(["sprint", "normalize", &flag])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("No sprints found. Nothing to normalize."));
+        let output = common::cargo_bin_in(&fixtures).args(["sprint", "normalize", &flag, "--format", "json"]).assert().success().get_output().stdout.clone();
+        let payload: Value = serde_json::from_slice(&output).expect("json");
+        assert_eq!(payload, serde_json::json!({"status": "ok", "mode": mode, "processed": 0, "updated": 0}));
+    }
+    assert!(!fixtures.tasks_root.join("@sprints").exists());
+}

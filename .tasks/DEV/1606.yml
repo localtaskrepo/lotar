@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T01:00:18.774801+00:00
-modified: 2026-12-23T04:03:57.885828+00:00
+modified: 2026-12-23T04:04:12.890328+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -16,6 +16,60 @@ relationships:
   - DEV-1608
   - DEV-1609
   - DEV-1607
+comments:
+- date: 2026-12-23T04:04:12.890328+00:00
+  author: claude
+  text: |-
+    Hovering, focusing or tapping a stacked lane's count now shows the count per status
+
+    - **Card:** each status in board order, the total, and the WIP limit if set. With swimlanes on, also the lane's count per swimlane. Lanes with one status keep a plain count.
+    - **Hint:** the count of a stacked lane now has a dotted underline.
+    - **Phone:** in the Compact board the count sits inside a tab, which can't hold a control. A stacked lane therefore repeats it beside "2 of 3", and tapping it opens the card. This small text is new.
+    - **Reusable:** `view/components/UiHoverCard.vue` is the component for DEV-1608 and DEV-1609. `TaskHoverCard.vue` now shares its open/close and placement code (`view/composables/useHoverCard.ts`).
+    - **Also fixed:** a count like `18 / 15` no longer wraps onto three lines in narrow lanes.
+    - **Help:** `docs/help/preferences.md` describes the card.
+    - **Overlap:** none with main. DEV-1571 (`05f3853c7`, merging) conflicts in `TaskHoverCard.vue`. Keep this ticket's script and DEV-1571's CSS; `useHoverCard.ts` already has its `top` fix.
+    - **Screenshots** (made-up tickets, the 390 px ones in Compact; Classic at 390 px is covered by the smoke test):
+      - [board-flat-after-dark-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-after-dark-1440.6ada751172659bfd3bcf2d366195fbf2.png)
+      - [board-flat-after-dark-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-after-dark-1920.e3d4b1ae836a94900d46001073f14166.png)
+      - [board-flat-after-dark-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-after-dark-390.cd5741c0e41921171502e9dc4d1fd7e5.png)
+      - [board-flat-after-light-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-after-light-1440.49c193f8eb9c3cfba7743f5fb47eacd3.png)
+      - [board-flat-after-light-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-after-light-1920.e15ea4714b3e8a81265b5a2bedeb31bb.png)
+      - [board-flat-after-light-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-after-light-390.9d4fad68418cf7fc3b6ce04730fb9210.png)
+      - [board-flat-before-dark-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-before-dark-1440.902697b86019f6b3dbb574e59603c127.png)
+      - [board-flat-before-dark-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-before-dark-1920.c25b8feaec6510008eccfb1bb57b41a8.png)
+      - [board-flat-before-dark-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-before-dark-390.ac632f08bdc5a205ca264c5c67352d29.png)
+      - [board-flat-before-light-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-before-light-1440.ac08efbd5e784b753135765d1dd5e341.png)
+      - [board-flat-before-light-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-before-light-1920.02c3d8501f425c83e3929e9d251e3e5c.png)
+      - [board-flat-before-light-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-flat-before-light-390.e962cbee1fd107812638fa10f72dad64.png)
+      - [board-swimlanes-after-dark-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-after-dark-1440.3fc3f34a73198e35b9f1d2dfef4095c9.png)
+      - [board-swimlanes-after-dark-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-after-dark-1920.9d829086cfc662fe43ae1e08f1240beb.png)
+      - [board-swimlanes-after-dark-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-after-dark-390.6dd503308acde9e453065eb218e9cf6c.png)
+      - [board-swimlanes-after-light-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-after-light-1440.aea5958566c0080bfac4dd57f8221a32.png)
+      - [board-swimlanes-after-light-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-after-light-1920.0287c9d9448bf8e17a43d4553d3d933c.png)
+      - [board-swimlanes-after-light-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-after-light-390.b3a22bfef8c855f81ed325659802e6d0.png)
+      - [board-swimlanes-before-dark-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-before-dark-1440.6bd57d3591b13e96e913ebbc36a83580.png)
+      - [board-swimlanes-before-dark-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-before-dark-1920.1692c68757e84b3cc7d43bb2668b7c4f.png)
+      - [board-swimlanes-before-dark-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-before-dark-390.4a92a010fdb23535054f3a08006a3af8.png)
+      - [board-swimlanes-before-light-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-before-light-1440.599e45cc2ecc1485ad3ccd6ca55c85f9.png)
+      - [board-swimlanes-before-light-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-before-light-1920.d580451a15850f1a294aac76fb44209e.png)
+      - [board-swimlanes-before-light-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/board-swimlanes-before-light-390.a1e3563b3a6169483e3ecd56f85038f2.png)
+  report:
+    commits:
+    - hash: 66477be03
+      what: hover card with the count per status
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed -- --no-build (fresh build; 771 UI, 76 smoke tests)
+      result: passed
+    - command: lighthouse agentic-browsing on /boards
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T010047.177Z-1005
 references:
 - file: view/components/board/BoardLaneHeader.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f782804fb97f8629f569a423e7836ad7bed0643a533e4528db4defe6cd22fd7
@@ -63,10 +117,17 @@ description: |-
 
   ## Done when
 
-  - [ ] Hovering or focusing the count of a stacked lane shows the count for each status; the numbers add up to the header count.
-  - [ ] It works in the flat and swimlane layouts, on narrow screens, and in light and dark themes.
-  - [ ] A Vitest test for the component and the breakdown, and a Playwright smoke test that hovers a stacked lane's count.
-  - [ ] Before and after screenshots attached (skill ui-review).
+  - [x] Hovering or focusing the count of a stacked lane shows the count for each status; the numbers add up to the header count.
+  - [x] It works in the flat and swimlane layouts, on narrow screens (Classic and Compact), and in light and dark themes.
+  - [x] A Vitest test for the component and the breakdown, and a Playwright smoke test that hovers a stacked lane's count.
+  - [x] Before and after screenshots attached (skill ui-review).
+
+  ## Cases settled while building
+
+  - The per-status numbers always win: they add up to the header count. Swimlane numbers cover loaded tickets only; the card names the rest as "Not loaded yet".
+  - A ticket in several swimlanes (custom field with a list) counts in each, and the card says so.
+  - The card lists the first 10 swimlanes with tickets, then "+N more".
+  - Compact phone board: a stacked lane repeats its count beside "2 of 3"; tapping it opens the card.
 tags:
 - ui
 history:
@@ -246,3 +307,8 @@ history:
   changes:
   - field: reference_added
     new: attachment:board-swimlanes-before-light-390.a1e3563b3a6169483e3ecd56f85038f2.png
+- at: 2026-12-23T04:04:11.532064+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +11 -4 lines

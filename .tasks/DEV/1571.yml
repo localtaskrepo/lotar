@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T20:18:39.891273+00:00
-modified: 2026-12-23T01:00:40.792709+00:00
+modified: 2026-12-23T04:04:35.413648+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -85,6 +85,37 @@ comments:
     - My own screenshots (scratch workspace: 50 attachments, plus a ticket with a 2,500-character title; light and dark at 1920, 1440 and 390 px). The files card is 342 px tall and fully visible. The long-title card starts at y=8 and is cut off 8 px above the bottom, as the ticket asks. Nothing looks wrong.
     - No stray files, no second copy of the fix. The `white-space: nowrap` change in `AttachmentTile.vue` is a small related fix for the file labels, shown in the screenshots.
   job: job-20261222T222249.584Z-817
+- date: 2026-12-23T04:04:11.775985+00:00
+  author: claude
+  text: |-
+    DEV-1606 will conflict with this branch in `view/components/TaskHoverCard.vue`; the fix is easy
+
+    - DEV-1606 (`66477be03`) moved the open/close and placement code from that file to `view/composables/useHoverCard.ts`, which already has this ticket's `top` fix.
+    - Whichever merges second: keep DEV-1606's script in `TaskHoverCard.vue`, and keep this ticket's CSS (`max-height`, `overflow: hidden`) and everything else.
+- date: 2026-12-23T04:04:34.262006+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1571` is in `main`.
+
+    - Rebased `agent/DEV-1571` onto `main` (`df3025a4acce`): `05f3853c7caa`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `05f3853c7caa`: https://github.com/localtaskrepo/lotar/actions/runs/51241748695
+    - Fast-forwarded `main` to `05f3853c7caa`
+    - Amended the pending `.tasks` changes into the merged commit: `011460e520f3`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: '011460e52'
+      what: DEV-1571 Calendar hover card runs off the screen when a ticket has many attachments
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51241748695'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51241748695'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51241748695'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe3260f38408b3ebc303fe8ef0fd7e006e1bfafbb295e4fe856dd2918517ea51
 - attachment: calendar-hover-after-dark-1440.4b5ed08b4301ef28b0f32e0a473aabbe.png
@@ -133,6 +164,7 @@ description: |-
 tags:
 - web-ui
 - ui
+- live-pending
 history:
 - at: 2026-12-22T20:18:47.332160+00:00
   actor: claude
@@ -324,4 +356,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1606"]}'
+- at: 2026-12-23T04:04:35.413648+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, live-pending
 fix_provider: claude

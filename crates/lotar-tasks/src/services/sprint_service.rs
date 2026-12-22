@@ -191,6 +191,14 @@ impl SprintMetadataPatch {
     }
 }
 
+/// What `sprint normalize` finds in one stored sprint file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SprintNormalization {
+    /// Whether the stored bytes differ from the canonical YAML.
+    pub changed: bool,
+    pub warnings: Vec<SprintCanonicalizationWarning>,
+}
+
 pub struct SprintService;
 
 impl SprintService {
@@ -314,6 +322,42 @@ impl SprintService {
         })?;
         Self::fire_lifecycle_events(storage, before.as_ref(), &outcome.record);
         Ok(outcome)
+    }
+
+    /// Whether the stored sprint file is canonical YAML. Writes nothing and
+    /// takes no lock.
+    pub fn check_normalized(storage: &Storage, id: u32) -> LoTaRResult<SprintNormalization> {
+        Self::canonical_form(&Sprint::path_for_id(&storage.root_path, id), id).map(|(result, _)| result)
+    }
+
+    /// Rewrite the stored sprint file as canonical YAML, read and saved under
+    /// the sprints lock (DEV-1557). `modified` stays as it was: the content
+    /// means the same.
+    pub fn normalize(storage: &mut Storage, id: u32) -> LoTaRResult<SprintNormalization> {
+        let dir = Sprint::dir(&storage.root_path);
+        if !dir.exists() {
+            return Err(LoTaRError::SprintNotFound(id));
+        }
+        crate::storage::safety::with_storage_lock(&dir, crate::storage::safety::sprint_lock_name(), || {
+            let path = Sprint::path_for_id(&storage.root_path, id);
+            let (result, canonical) = Self::canonical_form(&path, id)?;
+            if result.changed {
+                crate::storage::safety::atomic_write_file(&path, &canonical).map_err(|err| format!("Failed to write {}: {}", path.display(), err))?;
+            }
+            Ok(result)
+        })
+    }
+
+    fn canonical_form(path: &Path, id: u32) -> LoTaRResult<(SprintNormalization, String)> {
+        let original = match fs::read_to_string(path) {
+            Ok(original) => original,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Err(LoTaRError::SprintNotFound(id)),
+            Err(err) => return Err(format!("Failed to read {}: {}", path.display(), err).into()),
+        };
+        let mut sprint: Sprint = serde_yaml_ng::from_str(&original).map_err(|err| format!("Failed to parse sprint #{}: {}", id, err))?;
+        let warnings = sprint.canonicalize();
+        let canonical = sprint.to_yaml().map_err(|err| format!("Failed to serialize sprint #{}: {}", id, err))?;
+        Ok((SprintNormalization { changed: canonical != original, warnings }, canonical))
     }
 
     /// Fire `sprint_started` / `sprint_closed` on each ticket of a sprint

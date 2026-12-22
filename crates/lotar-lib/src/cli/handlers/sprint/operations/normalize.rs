@@ -1,11 +1,10 @@
-use crate::errors::LoTaRResult;
+use crate::errors::{LoTaRError, LoTaRResult};
 use std::collections::HashSet;
-use std::fs;
 use std::path::Path;
 
 use crate::cli::args::sprint::SprintNormalizeArgs;
 use crate::output::{OutputFormat, OutputRenderer};
-use crate::services::sprint_service::SprintService;
+use crate::services::sprint_service::{SprintNormalization, SprintService};
 use crate::storage::manager::Storage;
 use crate::storage::sprint::Sprint;
 use serde::Serialize;
@@ -14,7 +13,7 @@ pub(crate) fn handle_normalize(normalize_args: &SprintNormalizeArgs, tasks_root:
     let mode = resolve_normalize_mode(normalize_args)?;
     let is_json = matches!(renderer.format, OutputFormat::Json);
 
-    let storage = match Storage::try_open(tasks_root) {
+    let mut storage = match Storage::try_open(tasks_root) {
         Some(storage) => storage,
         None => {
             if is_json {
@@ -74,28 +73,26 @@ pub(crate) fn handle_normalize(normalize_args: &SprintNormalizeArgs, tasks_root:
     let mut skipped = Vec::new();
 
     for sprint_id in target_ids {
-        let path = Sprint::path_for_id(&storage.root_path, sprint_id);
-        if !path.exists() {
-            let message = format!("Skipping sprint #{}; {} is missing.", sprint_id, path.display());
-            if is_json {
-                skipped.push(SprintNormalizeSkipPayload { sprint_id, reason: message });
-            } else {
-                renderer.emit_warning(&message);
+        let result = match mode {
+            SprintNormalizeMode::Write => SprintService::normalize(&mut storage, sprint_id),
+            SprintNormalizeMode::Check => SprintService::check_normalized(&storage, sprint_id),
+        };
+        let SprintNormalization { changed: dirty, warnings } = match result {
+            Err(LoTaRError::SprintNotFound(_)) => {
+                let message = format!("Skipping sprint #{}; {} is missing.", sprint_id, Sprint::path_for_id(&storage.root_path, sprint_id).display());
+                if is_json {
+                    skipped.push(SprintNormalizeSkipPayload { sprint_id, reason: message });
+                } else {
+                    renderer.emit_warning(&message);
+                }
+                continue;
             }
-            continue;
-        }
-
-        let original = fs::read_to_string(&path).map_err(|err| format!("Failed to read {}: {}", path.display(), err))?;
-        let mut sprint: Sprint = serde_yaml_ng::from_str(&original).map_err(|err| format!("Failed to parse sprint #{}: {}", sprint_id, err))?;
-
-        let warnings = sprint.canonicalize();
-        let canonical = sprint.to_yaml().map_err(|err| format!("Failed to serialize sprint #{}: {}", sprint_id, err))?;
-        let dirty = canonical != original;
+            result => result?,
+        };
 
         match mode {
             SprintNormalizeMode::Write => {
                 if dirty {
-                    fs::write(&path, canonical.as_bytes()).map_err(|err| format!("Failed to write {}: {}", path.display(), err))?;
                     updated += 1;
                     updated_ids.push(sprint_id);
                     if !is_json {
