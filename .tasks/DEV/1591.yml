@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T22:09:36.384960+00:00
-modified: 2026-12-23T08:29:06.669205+00:00
+modified: 2026-12-23T09:04:24.512985+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -106,6 +106,38 @@ comments:
     - **Not run:** full `test:agent` and smoke (the merge runs them). No UI change, so no screenshots needed. `worktree.ts create` ran with no errors.
     - **Findings:** none; no tickets filed.
   job: job-20261223T082709.067Z-371
+- date: 2026-12-23T09:04:21.010873+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1591` is in `main`.
+
+    - Rebased `agent/DEV-1591` onto `main` (`3cd5484b9024`): `5c312149d0f0`
+    - Waited 19 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `5c312149d0f0`: https://github.com/localtaskrepo/lotar/actions/runs/51287003422
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1591` onto `main` (`949885fdd16a`): `b9d9082f0ea7`
+    - The CI run passed on `5c312149d0f0`, and the rebase onto `main` was clean: `b9d9082f0ea7` landed without a new run
+    - Fast-forwarded `main` to `b9d9082f0ea7`
+    - Amended the pending `.tasks` changes into the merged commit: `3d9694294b5c`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 09d5a5694
+      what: 'DEV-1607 Board: status sections in a stacked lane collapse and expand'
+    - hash: 949885fdd
+      what: 'DEV-1584 lotar list: show how to search for any of several words, in the help and after an empty result'
+    - hash: 3d9694294
+      what: 'DEV-1591 Sprint calendar and velocity make up dates: a sprint without dates shows today and ''starts overdue by 0m'''
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51287003422, on `5c312149d0f0` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51287003422, on `5c312149d0f0` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51287003422, on `5c312149d0f0` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f3d9908e7ada2d1dad0d3de2bd38d4cd601762c7f10c7813f0ce65f82b3aba6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41f6118812a05c2524c456fc717c9bf110ae4a4aa8ccb0906126cfa2e5417bb7
@@ -135,7 +167,7 @@ description: |-
   - [x] One copy of `format_calendar_window` is left.
 tags:
 - spare
-- review-returned
+- live-pending
 history:
 - at: 2026-12-22T22:09:41.546981+00:00
   actor: claude
@@ -274,4 +306,10 @@ history:
   - field: tags
     old: spare, review-returned, review-passed
     new: spare, review-returned
+- at: 2026-12-23T09:04:24.512985+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, live-pending
 fix_provider: claude

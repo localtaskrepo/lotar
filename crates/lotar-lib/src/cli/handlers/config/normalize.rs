@@ -1,7 +1,9 @@
 use super::ConfigHandler;
+use crate::config::types::{GlobalConfig, ProjectConfig};
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::workspace::TasksDirectoryResolver;
+use std::path::{Path, PathBuf};
 
 impl ConfigHandler {
     pub(super) fn handle_config_normalize(
@@ -11,62 +13,78 @@ impl ConfigHandler {
         project: Option<String>,
         write: bool,
     ) -> LoTaRResult<()> {
+        use crate::config::normalization::{
+            GlobalYamlOptions, parse_global_from_yaml_str, parse_project_from_yaml_str, to_canonical_global_yaml_with, to_canonical_project_yaml,
+        };
+        use crate::config::operations::{overwrite_global_config, overwrite_project_config};
+        use crate::storage::safety::validate_project_prefix;
         use crate::utils::paths;
-        use std::path::PathBuf;
 
-        let mut targets: Vec<(String, PathBuf)> = Vec::new();
+        let tasks_dir = &resolver.path;
+        let mut files: Vec<ConfigFile> = Vec::new();
 
-        if global || project.is_none() {
-            let path = paths::global_config_path(&resolver.path);
-            if path.exists() {
-                targets.push(("global".to_string(), path));
-            }
+        // Parse every file before the first write, so an invalid one changes nothing.
+        let global_path = paths::global_config_path(tasks_dir);
+        if (global || project.is_none()) && global_path.exists() {
+            let current = read(&global_path)?;
+            let parsed = parse_global_from_yaml_str(&current)?;
+            // The same rule as the write: a port the file sets stays, also the default one.
+            let options = GlobalYamlOptions { explicit_server_port: crate::config::persistence::global_config_sets_server_port(tasks_dir) };
+            let canonical = to_canonical_global_yaml_with(&parsed, options);
+            files.push(ConfigFile { label: "global".to_string(), path: global_path, current, canonical, parsed: Parsed::Global(Box::new(parsed)) });
         }
 
-        if let Some(proj) = project {
-            let path = paths::project_config_path(&resolver.path, &proj);
+        let mut prefixes: Vec<String> = Vec::new();
+        if let Some(prefix) = project {
+            validate_project_prefix(&prefix)?;
+            let path = paths::project_config_path(tasks_dir, &prefix);
             if !path.exists() {
                 return Err(format!("Project config not found: {}", path.display()).into());
             }
-            targets.push((format!("project:{}", proj), path));
+            prefixes.push(prefix);
         } else if !global {
             // If neither --global nor --project specified, normalize all project configs
-            for (prefix, dir) in crate::utils::filesystem::list_visible_subdirs(&resolver.path) {
-                let cfg = dir.join("config.yml");
-                if cfg.exists() {
-                    targets.push((format!("project:{}", prefix), cfg));
+            for (prefix, dir) in crate::utils::filesystem::list_visible_subdirs(tasks_dir) {
+                if !dir.join("config.yml").exists() {
+                    continue;
+                }
+                match validate_project_prefix(&prefix) {
+                    Ok(()) => prefixes.push(prefix),
+                    Err(reason) => renderer.emit_warning(format_args!("Skipping {}: {}", dir.display(), reason)),
                 }
             }
         }
+        for prefix in prefixes {
+            let path = paths::project_config_path(tasks_dir, &prefix);
+            let current = read(&path)?;
+            let parsed = parse_project_from_yaml_str(&prefix, &current)?;
+            let canonical = to_canonical_project_yaml(&parsed);
+            files.push(ConfigFile { label: format!("project:{}", prefix), path, current, canonical, parsed: Parsed::Project(prefix, Box::new(parsed)) });
+        }
 
-        if targets.is_empty() {
+        if files.is_empty() {
             renderer.emit_info("No configuration files found to normalize");
             return Ok(());
         }
 
         let mut changed = 0usize;
-        for (label, path) in targets {
-            let content = std::fs::read_to_string(&path).map_err(|e| format!("Failed to read {}: {}", path.display(), e))?;
+        for file in files {
+            let unchanged = file.current == file.canonical;
+            if unchanged {
+                renderer.emit_info(format_args!("Unchanged {} -> {}", file.label, file.path.display()));
+            } else if !write {
+                renderer.emit_info(format_args!("Would normalize {} -> {}", file.label, file.path.display()));
+            }
 
-            // Attempt normalization via round-trip through our tolerant parsers,
-            // then emit in canonical nested style.
-            let canonical = if label == "global" {
-                let parsed = crate::config::normalization::parse_global_from_yaml_str(&content)?;
-                crate::config::normalization::to_canonical_global_yaml(&parsed)
-            } else {
-                // label is project:<prefix>
-                let proj = label.split_once(':').map(|(_, p)| p).unwrap_or("");
-                let parsed = crate::config::normalization::parse_project_from_yaml_str(proj, &content)?;
-                crate::config::normalization::to_canonical_project_yaml(&parsed)
-            };
-
-            if write {
-                std::fs::write(&path, canonical.as_bytes()).map_err(|e| format!("Failed to write {}: {}", path.display(), e))?;
-                renderer.emit_success(format_args!("Normalized {} -> {}", label, path.display()));
+            if !write {
+                renderer.emit_raw_stdout(&file.canonical);
+            } else if !unchanged {
+                match &file.parsed {
+                    Parsed::Global(config) => overwrite_global_config(tasks_dir, config)?,
+                    Parsed::Project(prefix, config) => overwrite_project_config(tasks_dir, prefix, config)?,
+                }
+                renderer.emit_success(format_args!("Normalized {} -> {}", file.label, file.path.display()));
                 changed += 1;
-            } else {
-                renderer.emit_info(format_args!("Would normalize {} -> {}", label, path.display()));
-                renderer.emit_raw_stdout(&canonical);
             }
         }
 
@@ -75,4 +93,23 @@ impl ConfigHandler {
         }
         Ok(())
     }
+}
+
+/// A config file to normalize: what it holds now and its canonical form.
+struct ConfigFile {
+    label: String,
+    path: PathBuf,
+    current: String,
+    canonical: String,
+    parsed: Parsed,
+}
+
+enum Parsed {
+    Global(Box<GlobalConfig>),
+    /// The project's prefix and its config.
+    Project(String, Box<ProjectConfig>),
+}
+
+fn read(path: &Path) -> LoTaRResult<String> {
+    std::fs::read_to_string(path).map_err(|e| format!("Failed to read {}: {}", path.display(), e).into())
 }

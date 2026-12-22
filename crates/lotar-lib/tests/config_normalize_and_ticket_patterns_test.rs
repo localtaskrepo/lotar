@@ -62,6 +62,115 @@ fn normalize_writes_when_write_flag_is_set() {
     assert!(new_contents.contains("project:"));
 }
 
+fn write_config(tasks: &std::path::Path, relative: &str, yaml: &str) -> std::path::PathBuf {
+    let path = tasks.join(relative);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, yaml).unwrap();
+    path
+}
+
+#[test]
+fn normalize_keeps_an_explicit_default_server_port() {
+    let tmp = crate::common::temp_dir();
+    let cfg_path = write_config(&tmp.path().join(".tasks"), "config.yml", "server: { port: 8080 }\n");
+
+    lotar_in(tmp.path()).args(["config", "normalize"]).assert().success().stdout(predicate::str::contains("server:\n  port: 8080\n"));
+
+    lotar_in(tmp.path()).args(["config", "normalize", "--write"]).assert().success();
+    assert_eq!(fs::read_to_string(&cfg_path).unwrap(), "server:\n  port: 8080\n");
+}
+
+#[test]
+fn normalize_does_not_add_a_server_port() {
+    let tmp = crate::common::temp_dir();
+    let cfg_path = write_config(&tmp.path().join(".tasks"), "config.yml", "default.project: DEMO\n");
+
+    lotar_in(tmp.path()).args(["config", "normalize", "--write"]).assert().success();
+    assert_eq!(fs::read_to_string(&cfg_path).unwrap(), "default:\n  project: DEMO\n");
+}
+
+#[test]
+fn normalize_leaves_canonical_files_alone_and_counts_only_changed_ones() {
+    let tmp = crate::common::temp_dir();
+    let tasks = tmp.path().join(".tasks");
+    let global = write_config(&tasks, "config.yml", "server.port: 8080\n");
+    let project = write_config(&tasks, "DEMO/config.yml", "project_name: Demo\n");
+
+    lotar_in(tmp.path()).args(["config", "normalize", "--write"]).assert().success().stdout(predicate::str::contains("(2 file(s) updated)"));
+
+    // An old modification time shows whether a later run writes the file.
+    let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    let age = |path: &std::path::Path| fs::File::options().write(true).open(path).unwrap().set_modified(old).unwrap();
+    let modified = |path: &std::path::Path| fs::metadata(path).unwrap().modified().unwrap();
+    age(&global);
+    age(&project);
+
+    lotar_in(tmp.path()).args(["config", "normalize", "--write"]).assert().success().stdout(
+        predicate::str::contains("Unchanged global")
+            .and(predicate::str::contains("Unchanged project:DEMO"))
+            .and(predicate::str::contains("(0 file(s) updated)"))
+            .and(predicate::str::contains("Normalized").not()),
+    );
+    assert_eq!(modified(&global), old);
+    assert_eq!(modified(&project), old);
+
+    // Only the project needs a rewrite now.
+    fs::write(&project, "project_name: Renamed\n").unwrap();
+    lotar_in(tmp.path()).args(["config", "normalize", "--write"]).assert().success().stdout(
+        predicate::str::contains("Unchanged global")
+            .and(predicate::str::contains("Normalized project:DEMO"))
+            .and(predicate::str::contains("(1 file(s) updated)")),
+    );
+    assert_eq!(modified(&global), old);
+    assert_eq!(fs::read_to_string(&project).unwrap(), "project:\n  name: Renamed\n");
+}
+
+#[test]
+fn normalize_project_writes_only_that_project() {
+    let tmp = crate::common::temp_dir();
+    let tasks = tmp.path().join(".tasks");
+    let global = write_config(&tasks, "config.yml", "server.port: 8080\n");
+    let demo = write_config(&tasks, "DEMO/config.yml", "project_name: Demo\n");
+    let other = write_config(&tasks, "OTHER/config.yml", "project_name: Other\n");
+
+    lotar_in(tmp.path())
+        .args(["config", "normalize", "--project=DEMO", "--write"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Normalized project:DEMO").and(predicate::str::contains("(1 file(s) updated)")));
+
+    assert_eq!(fs::read_to_string(&demo).unwrap(), "project:\n  name: Demo\n");
+    assert_eq!(fs::read_to_string(&global).unwrap(), "server.port: 8080\n");
+    assert_eq!(fs::read_to_string(&other).unwrap(), "project_name: Other\n");
+}
+
+#[test]
+fn normalize_rejects_a_project_that_does_not_exist() {
+    let tmp = crate::common::temp_dir();
+    let tasks = tmp.path().join(".tasks");
+    let global = write_config(&tasks, "config.yml", "server.port: 8080\n");
+
+    lotar_in(tmp.path())
+        .args(["config", "normalize", "--global", "--project=NOPE", "--write"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("Project config not found"));
+
+    assert!(!tasks.join("NOPE").exists());
+    assert_eq!(fs::read_to_string(&global).unwrap(), "server.port: 8080\n");
+}
+
+#[test]
+fn normalize_writes_nothing_when_one_file_is_invalid() {
+    let tmp = crate::common::temp_dir();
+    let tasks = tmp.path().join(".tasks");
+    let global = write_config(&tasks, "config.yml", "server.port: 8080\n");
+    write_config(&tasks, "DEMO/config.yml", "- not a mapping\n");
+
+    lotar_in(tmp.path()).args(["config", "normalize", "--write"]).assert().failure();
+    assert_eq!(fs::read_to_string(&global).unwrap(), "server.port: 8080\n");
+}
+
 #[test]
 fn validation_reports_invalid_and_ambiguous_ticket_patterns_global() {
     let tmp = crate::common::temp_dir();
