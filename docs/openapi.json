@@ -12591,7 +12591,7 @@
           "version": {"type": "integer", "description": "Format version, 5."},
           "instance": {"$ref": "#/components/schemas/StatusInstance"},
           "generated_at": {"type": "string", "format": "date-time"},
-          "running": {"type": "array", "description": "Jobs running now, oldest first.", "items": {"$ref": "#/components/schemas/StatusRunningJob"}},
+          "running": {"type": "array", "description": "Jobs running now in every served folder, oldest first.", "items": {"$ref": "#/components/schemas/StatusRunningJob"}},
           "queue": {"$ref": "#/components/schemas/StatusQueue"},
           "waiting": {"type": "array", "description": "Tickets in a status their project's issue.waiting_states or issue.blocked_states lists, longest waiting first.", "items": {"$ref": "#/components/schemas/StatusWaitingTicket"}},
           "waiting_count": {"type": "object", "description": "Tickets in a status their project's issue.waiting_states lists, by assignee, unassigned under the empty string; assignees with none are left out, and it is empty when no list is set (DEV-1480).", "additionalProperties": {"type": "integer", "minimum": 1}},
@@ -12766,10 +12766,10 @@
       "StatusQueue": {
         "type": "object",
         "properties": {
-          "count": {"type": "integer", "description": "Number of entries."},
-          "held": {"type": "boolean", "description": "The queue starts no new job: memory or disk space is short, the queue is paused, or the last queue worker stopped on an error."},
+          "count": {"type": "integer", "description": "Waiting entries over every served folder, as `queue_stats.queued` of GET /api/jobs."},
+          "held": {"type": "boolean", "description": "The queue starts no new job: memory or disk space is short, the queue is paused, or the last queue worker stopped on an error, in every served folder where work waits. A hold of one provider doesn't count; its entries name it in `waits_for`."},
           "held_reason": {"type": ["string", "null"], "description": "Why it is held."},
-          "entries": {"type": "array", "description": "Waiting entries in start order, as `lotar agent queue` lists them.", "items": {"$ref": "#/components/schemas/StatusQueueEntry"}}
+          "entries": {"type": "array", "description": "Waiting entries of every served folder in start order, then those kept in a lotar process's memory.", "items": {"$ref": "#/components/schemas/StatusQueueEntry"}}
         },
         "required": ["count", "held", "entries"]
       },

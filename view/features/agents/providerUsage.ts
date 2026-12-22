@@ -15,6 +15,8 @@ export interface UsageRow {
     /** The reading's reset is in the past, or it has no used % (and isn't out). */
     notRead: boolean
     resetsAt: number | null
+    /** The reading's time once it is older than the queue trusts one ({@link STALE_AFTER_MS}); else null. */
+    staleSince: number | null
 }
 
 /** A provider that is out until its latest reset. */
@@ -23,6 +25,8 @@ export interface UsageOut {
     provider: string
     until: number
     window: string | null
+    /** As {@link UsageRow.staleSince}. */
+    staleSince: number | null
 }
 
 export interface UsagePanel {
@@ -31,6 +35,9 @@ export interface UsagePanel {
     /** The newest reading's time. */
     readAt: number | null
 }
+
+/** A reading this old holds no job: `STALE_AFTER` of the queue's provider gate (DEV-1576). */
+export const STALE_AFTER_MS = 6 * 60 * 60 * 1000
 
 export const PROVIDER_ORDER = ['claude', 'codex', 'antigravity', 'antigravity-3p']
 const PROVIDER_NAMES: Record<string, string> = {
@@ -118,6 +125,7 @@ export function usagePanel(readings: ProviderUsageReading[], now: number): Usage
     for (const reading of sorted) {
         const read = safeTimestamp(reading.read_at)
         if (read !== null && (readAt === null || read > readAt)) readAt = read
+        const staleSince = read !== null && now - read > STALE_AFTER_MS ? read : null
         const resetsAt = safeTimestamp(reading.resets_at)
         const passed = resetsAt !== null && resetsAt <= now
         const group = groupKey(reading.provider, reading.account)
@@ -125,7 +133,7 @@ export function usagePanel(readings: ProviderUsageReading[], now: number): Usage
         if (reading.status === 'rejected' && resetsAt !== null && !passed) {
             const last = out.get(group)
             if (!last || resetsAt > last.until)
-                out.set(group, { group, provider, until: resetsAt, window: reading.window })
+                out.set(group, { group, provider, until: resetsAt, window: reading.window, staleSince })
         }
         if (!reading.window) continue
         const status = STATUS_NAMES[reading.status] ?? reading.status
@@ -141,6 +149,7 @@ export function usagePanel(readings: ProviderUsageReading[], now: number): Usage
             status,
             notRead,
             resetsAt,
+            staleSince,
         })
     }
     return { rows, out: [...out.values()], readAt }
@@ -159,9 +168,19 @@ export function formatReset(at: number, now: number): string {
     return `${day}, ${time}`
 }
 
-/** The text after a row's chip: when it resets, or why it wasn't read. */
+/** How long ago a stale reading was taken: "read 9 h ago", "read 3 days ago". */
+export function ageText(staleSince: number, now: number): string {
+    const hours = Math.floor((now - staleSince) / (60 * 60 * 1000))
+    return hours < 48 ? `read ${hours} h ago` : `read ${Math.floor(hours / 24)} days ago`
+}
+
+/** The text after a row's chip: a stale reading's age, when it resets, or why it wasn't read. */
 export function resetText(row: UsageRow, now: number): string {
-    if (row.resetsAt === null) return 'reset not given'
-    if (row.notRead) return `last reading before ${formatReset(row.resetsAt, now)} reset`
-    return `resets ${formatReset(row.resetsAt, now)}`
+    const age = row.staleSince === null ? null : ageText(row.staleSince, now)
+    if (row.notRead && row.resetsAt !== null) {
+        const reset = `${formatReset(row.resetsAt, now)} reset`
+        return age ? `last ${age}, before the ${reset}` : `last reading before ${reset}`
+    }
+    const resets = row.resetsAt === null ? 'reset not given' : `resets ${formatReset(row.resetsAt, now)}`
+    return age ? `${age} · ${resets}` : resets
 }

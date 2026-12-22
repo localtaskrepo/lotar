@@ -80,10 +80,33 @@ describe('usagePanel', () => {
                 provider: 'Antigravity',
                 until: Date.parse('2026-12-20T20:13:38Z'),
                 window: 'seven_day',
+                staleSince: null,
             },
         ])
         // Readings without a window feed only the out line.
         expect(rows.map((row) => row.window)).toEqual(['5 hours', 'week'])
+    })
+
+    it('marks a reading over 6 hours old as stale and says its age (DEV-1576)', () => {
+        const at = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString()
+        const row = (hours: number) => usagePanel([reading({ read_at: at(hours) })], NOW).rows[0]!
+        expect(row(6).staleSince).toBeNull()
+        expect(row(9).staleSince).toBe(Date.parse(at(9)))
+        expect(resetText(row(9), NOW)).toMatch(/^read 9 h ago · resets /)
+        expect(resetText(row(75), NOW)).toMatch(/^read 3 days ago · resets /)
+        const { out } = usagePanel([reading({ status: 'rejected', read_at: at(9) })], NOW)
+        expect(out[0]!.staleSince).toBe(Date.parse(at(9)))
+    })
+
+    it('says the age of a stale reading that is not read: its reset passed, or it has no percent (DEV-1576)', () => {
+        const read_at = new Date(NOW - 19 * 86_400_000).toISOString()
+        const row = (over: Partial<ProviderUsageReading>) => usagePanel([reading({ read_at, ...over })], NOW).rows[0]!
+        const resets_at = '2026-12-03T06:30:00Z'
+        const passed = row({ window: 'five_hour', resets_at })
+        expect([passed.notRead, passed.left]).toEqual([true, null])
+        const reset = formatReset(Date.parse(resets_at), NOW)
+        expect(resetText(passed, NOW)).toBe(`last read 19 days ago, before the ${reset} reset`)
+        expect(resetText(row({ used_percent: null, resets_at: null }), NOW)).toBe('read 19 days ago · reset not given')
     })
 
     it('orders providers Claude, Codex, Antigravity, 3P, then others, and windows 5 hours, week, then others', () => {

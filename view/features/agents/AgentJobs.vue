@@ -136,7 +136,7 @@
           >
         </div>
         <p v-else-if="!activeLoaded" class="section-empty">Loading…</p>
-        <p v-else-if="!queueCount && !queueParked" class="section-empty">Nothing waits.</p>
+        <p v-else-if="!queueCount && !queueParked && !queue?.pending.length" class="section-empty">Nothing waits.</p>
         <ol v-if="queue?.pending.length" class="queue-list">
           <li
             v-for="(entry, index) in queue.pending"
@@ -615,7 +615,11 @@ const QUEUE_POLL_MS = 15000
 const runningJobs = computed(() => activeJobs.value.filter((job) => RUNNING_STATUSES.includes(job.status)))
 const queuedJobs = computed(() => activeJobs.value.filter((job) => QUEUED_STATUSES.includes(job.status)))
 const queueParked = computed(() => queue.value?.waiting_for_prerequisites.length ?? 0)
-const queueCount = computed(() => (queue.value?.pending.length ?? 0) + queuedJobs.value.length)
+// The server's own count, so it agrees with `lotar agent queue` and `/api/status`: a listed entry whose job already
+// starts is a running job, and the list is one page of the queued jobs (DEV-1576).
+const queueCount = computed(
+  () => queueStats.value?.queued ?? (queue.value?.pending.length ?? 0) + queuedJobs.value.length,
+)
 
 function applyQueue(response: AgentJobListResponse) {
   queueStats.value = response.queue_stats || null

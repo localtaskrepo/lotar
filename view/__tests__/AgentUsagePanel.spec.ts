@@ -78,6 +78,40 @@ describe('AgentUsagePanel', () => {
         expect(rows[1]).toMatch(/0% left\s*out/)
     })
 
+    it('shows an old reading as stale with its age (DEV-1576)', async () => {
+        const read_at = new Date(Date.now() - 9.5 * 3_600_000).toISOString()
+        providerUsage.mockResolvedValue({
+            readings: [reading({ read_at }), reading({ provider: 'codex', status: 'allowed_warning' })],
+        })
+        const wrapper = mount(AgentUsagePanel)
+        await flushPromises()
+        const [old, fresh] = wrapper.findAll('[data-testid="agent-usage-row"]')
+        expect(old!.attributes('data-stale')).toBeDefined()
+        expect(old!.text()).toMatch(/60% left\s*stale\s*read 9 h ago · resets /)
+        expect(fresh!.attributes('data-stale')).toBeUndefined()
+        expect(fresh!.text()).toMatch(/warning\s*resets /)
+    })
+
+    it('shows an old reading whose reset has passed as stale with its age (DEV-1576)', async () => {
+        const read_at = new Date(Date.now() - 19 * 86_400_000).toISOString()
+        const resets_at = new Date(Date.now() - 18.9 * 86_400_000).toISOString()
+        const recent = new Date(Date.now() - 3_600_000).toISOString()
+        providerUsage.mockResolvedValue({
+            readings: [
+                reading({ window: 'five_hour', read_at, resets_at }),
+                reading({ provider: 'codex', read_at: recent, resets_at: recent }),
+            ],
+        })
+        const wrapper = mount(AgentUsagePanel)
+        await flushPromises()
+        const [old, fresh] = wrapper.findAll('[data-testid="agent-usage-row"]')
+        expect(old!.attributes('data-stale')).toBeDefined()
+        expect(old!.text()).toMatch(/not read\s*stale\s*last read 19 days ago, before the .* reset$/)
+        expect(old!.find('[role="img"]').attributes('aria-label')).toBe('Claude 5 hours: not read (stale)')
+        expect(fresh!.attributes('data-stale')).toBeUndefined()
+        expect(fresh!.text()).toMatch(/not read\s*last reading before .* reset$/)
+    })
+
     it('starts a group per login, also when their folders end alike', async () => {
         providerUsage.mockResolvedValue({
             readings: [

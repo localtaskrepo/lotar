@@ -44,9 +44,9 @@
             </span>
             <span data-testid="agent-queue-state-slots">{{ slotsText(folder) }}</span>
           </div>
-          <ul v-if="items(folder).length" class="queue-state__items">
+          <ul v-if="itemsOf(folder).length" class="queue-state__items">
             <li
-              v-for="item in items(folder)"
+              v-for="item in itemsOf(folder)"
               :key="item.key"
               class="queue-state__item"
               :class="`queue-state__item--${item.kind}`"
@@ -61,7 +61,9 @@
               </span>
             </li>
           </ul>
-          <p v-else class="queue-state__clear">Nothing holds work back.</p>
+          <p v-else class="queue-state__clear">
+            {{ items(folder).length ? 'Only the shared holds listed above.' : 'Nothing holds work back.' }}
+          </p>
         </section>
         <RouterLink :to="QUEUE_LIMITS_LINK" class="queue-state__limits" data-testid="agent-queue-state-limits"
           >Change the queue limits</RouterLink
@@ -193,12 +195,42 @@ function phoneReason(label: string) {
   return short.charAt(0).toUpperCase() + short.slice(1)
 }
 
+// Holds of this machine or a provider's account: every folder reports the same one, so it is listed once, in the
+// first folder that has it (DEV-1576).
+const SHARED_KINDS = ['provider', 'memory', 'memory-error', 'disk']
+const sharedKey = (item: Item) => (item.kind === 'provider' ? `${item.key} ${item.text}` : item.key)
+const folderItems = computed(() => {
+  const lists = folders.value.map((folder) => ({ folder, items: items(folder) }))
+  const shared = new Map<string, Item>()
+  const count = new Map<string, number>()
+  for (const item of lists.flatMap((list) => list.items)) {
+    if (!SHARED_KINDS.includes(item.kind)) continue
+    const key = sharedKey(item)
+    count.set(key, (count.get(key) ?? 0) + 1)
+    const first = shared.get(key)
+    if (!first) shared.set(key, item)
+    else if (item.since && first.since && Date.parse(item.since) < Date.parse(first.since)) first.since = item.since
+  }
+  return new Map(
+    lists.map(({ folder, items }) => [
+      folder.repo,
+      items
+        .filter((item) => !SHARED_KINDS.includes(item.kind) || shared.get(sharedKey(item)) === item)
+        .map((item) => {
+          const times = SHARED_KINDS.includes(item.kind) ? (count.get(sharedKey(item)) ?? 1) : 1
+          return times > 1 ? { ...item, text: `${item.text} · in ${times} folders` } : item
+        }),
+    ]),
+  )
+})
+const itemsOf = (folder: Folder) => folderItems.value.get(folder.repo) ?? []
+
 const reasons = computed(() => {
   const counts = new Map<string, number>()
   const add = (label: string) => counts.set(label, (counts.get(label) ?? 0) + 1)
   for (const folder of folders.value) {
     for (const entry of folder.queue.pending) add(shortReason(entry.waits_for))
-    for (const item of items(folder)) {
+    for (const item of itemsOf(folder)) {
       // The queue's own reason is its first waiting entry's, counted above; a folder without waiting entries
       // still says why (a stopped worker, jobs `lotar serve` holds).
       if (item.kind === 'queue' || item.kind === 'worker') {
@@ -288,15 +320,15 @@ function readingItems({ repo, queue }: Folder): Item[] {
   const machine = props.machine
   if (!machine || repo !== '.') return []
   const list: Item[] = []
-  const add = (kind: string, detail: string | undefined) => {
+  const add = (kind: string, detail: string | undefined, id = kind) => {
     const text = `would hold the next job${detail ? `: ${detail}` : ''}`
     if (!list.some((item) => item.text === text)) {
-      list.push({ key: `reading-${kind}`, kind, label: holdLabel(kind), text })
+      list.push({ key: `reading-${id}`, kind, label: holdLabel(kind), text })
     }
   }
   if (!queue.memory_hold) {
     if (machine.memory.holds) add('memory', machine.memory.detail)
-    if (machine.load.holds) add('memory', machine.load.detail)
+    if (machine.load.holds) add('memory', machine.load.detail, 'load')
   }
   if (!queue.disk_hold && machine.disk.holds) add('disk', machine.disk.detail)
   return list

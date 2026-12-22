@@ -2163,6 +2163,19 @@ describe('AgentJobs queue of every process (DEV-771)', () => {
         }
     })
 
+    it('shows the queue count of the stats, which also counts entries that are starting (DEV-1576)', async () => {
+        serve([], {
+            queue_stats: { running: 0, queued: 5, max_parallel: 2 },
+            queue: { worker_state: 'active', reason: null, pending: [], waiting_for_prerequisites: [] },
+        })
+        const wrapper = await mountAgentJobs()
+        try {
+            expect(wrapper.get('[data-testid="agent-queue-count"]').text()).toContain('5 waiting')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('says when nothing waits', async () => {
         serve([completedJob], { queue: { worker_state: 'active', pending: [], waiting_for_prerequisites: [] } })
         const wrapper = await mountAgentJobs()

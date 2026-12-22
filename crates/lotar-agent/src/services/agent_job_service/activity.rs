@@ -83,12 +83,13 @@ struct LineType<'a> {
 static LOGS: LazyLock<Mutex<HashMap<PathBuf, CachedLog>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn running_jobs_in_memory(tasks_dir: &Path) -> Vec<AgentJob> {
+    let root = crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir);
     let registry = JOB_REGISTRY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     registry
         .jobs
         .values()
         .map(|state| &state.record)
-        .filter(|job| job.tasks_dir == tasks_dir && job.status == AgentJobStatus::Running)
+        .filter(|job| super::saved::in_folder(&job.tasks_dir, &root) && job.status == AgentJobStatus::Running)
         .map(|job| job.to_dto())
         .collect()
 }

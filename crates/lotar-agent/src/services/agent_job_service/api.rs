@@ -733,6 +733,51 @@ impl AgentJobService {
         }
     }
 
+    /// This process's jobs of one tasks directory: those that hold a slot
+    /// and those that wait in its queue. A hub's folders add up to its
+    /// [`Self::queue_stats`] (DEV-1576).
+    pub(in crate::services) fn folder_queue_stats(tasks_dir: &std::path::Path) -> crate::api_types::AgentQueueStats {
+        let root = crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir);
+        JOB_REGISTRY.lock().map_or(crate::api_types::AgentQueueStats { running: 0, queued: 0, max_parallel: None }, |registry| {
+            let here = |job: &str| registry.jobs.get(job).is_some_and(|state| in_folder(&state.record.tasks_dir, &root));
+            crate::api_types::AgentQueueStats {
+                running: slot_jobs(&registry).iter().filter(|(_, job)| here(job)).count(),
+                queued: registry.pending_queue.iter().filter(|pending| here(&pending.job_id)).count(),
+                max_parallel: registry.max_parallel_jobs,
+            }
+        })
+    }
+
+    /// The jobs (ticket, job id) that hold a slot of this process, in every
+    /// folder it serves: what a start counts, so a waiting entry's reason
+    /// names the same number (DEV-1576).
+    pub(in crate::services) fn jobs_in_slots() -> Vec<(String, String)> {
+        JOB_REGISTRY.lock().map(|registry| slot_jobs(&registry)).unwrap_or_default()
+    }
+
+    /// The jobs waiting in this process's queue for the tasks directory, in
+    /// start order.
+    pub(in crate::services) fn folder_queued_jobs(tasks_dir: &std::path::Path) -> Vec<agent_active_jobs::QueuedJob> {
+        let root = crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir);
+        JOB_REGISTRY
+            .lock()
+            .map(|registry| {
+                let waiting = registry.pending_queue.iter().filter_map(|pending| registry.jobs.get(&pending.job_id));
+                waiting
+                    .filter(|state| in_folder(&state.record.tasks_dir, &root))
+                    .map(|state| agent_active_jobs::QueuedJob {
+                        job_id: state.record.id.clone(),
+                        ticket_id: state.record.ticket_id.clone(),
+                        owner_pid: std::process::id(),
+                        owner_started: agent_active_jobs::own_started(),
+                        queued_at: Some(state.record.queued_at.clone().unwrap_or_else(|| state.record.created_at.clone())),
+                        agent: state.record.agent_profile.clone(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// Why the job waits in this process's queue instead of running, or
     /// `None` once it runs (DEV-525). A waiting job has no log yet and
     /// `lotar agent queue` doesn't list it, so its ticket has to say so.
@@ -810,6 +855,7 @@ impl AgentJobService {
         })
     }
 
+    /// The folder's tickets with a job this process runs or queues.
     pub(in crate::services) fn folder_active_jobs(tasks_dir: &std::path::Path) -> Vec<(String, String)> {
         let root = crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir);
         JOB_REGISTRY

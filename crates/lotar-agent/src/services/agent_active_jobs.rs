@@ -960,6 +960,11 @@ pub struct QueuedJob {
     /// When the owner started ([`ActiveJob::owner_started`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner_started: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queued_at: Option<String>,
+    /// The agent profile, for the jobs of the reading process only.
+    #[serde(skip)]
+    pub agent: Option<String>,
 }
 
 /// Record that this process queues the job. A record that can't be
@@ -972,7 +977,14 @@ pub fn register_queued(tasks_dir: &Path, job_id: &str, ticket_id: &str) {
     if std::fs::create_dir_all(&dir).is_err() {
         return;
     }
-    let record = QueuedJob { job_id: job_id.to_string(), ticket_id: ticket_id.to_string(), owner_pid: std::process::id(), owner_started: own_started() };
+    let record = QueuedJob {
+        job_id: job_id.to_string(),
+        ticket_id: ticket_id.to_string(),
+        owner_pid: std::process::id(),
+        owner_started: own_started(),
+        queued_at: Some(crate::utils::time::now_rfc3339()),
+        agent: None,
+    };
     if let Ok(json) = serde_json::to_string(&record) {
         let _ = crate::storage::safety::atomic_write_file(&dir.join(format!("{name}.queued")), &json);
     }
@@ -1017,7 +1029,14 @@ pub fn mark_mac_waiting(tasks_dir: &Path, job_id: &str, ticket_id: &str) {
     if std::fs::create_dir_all(&dir).is_err() {
         return;
     }
-    let record = QueuedJob { job_id: job_id.to_string(), ticket_id: ticket_id.to_string(), owner_pid: std::process::id(), owner_started: own_started() };
+    let record = QueuedJob {
+        job_id: job_id.to_string(),
+        ticket_id: ticket_id.to_string(),
+        owner_pid: std::process::id(),
+        owner_started: own_started(),
+        queued_at: None,
+        agent: None,
+    };
     if let Ok(json) = serde_json::to_string(&record) {
         let _ = crate::storage::safety::atomic_write_file(&dir.join(format!("{name}.macwait")), &json);
     }
@@ -1157,7 +1176,7 @@ mod tests {
         unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
         let tasks = tempfile::tempdir().unwrap();
         let write = |job_id: &str, owner_pid: u32| {
-            let record = QueuedJob { job_id: job_id.into(), ticket_id: "T-1".into(), owner_pid, owner_started: None };
+            let record = QueuedJob { job_id: job_id.into(), ticket_id: "T-1".into(), owner_pid, owner_started: None, queued_at: None, agent: None };
             std::fs::create_dir_all(dir(tasks.path())).unwrap();
             std::fs::write(dir(tasks.path()).join(format!("{job_id}.queued")), serde_json::to_string(&record).unwrap()).unwrap();
         };
@@ -1168,7 +1187,10 @@ mod tests {
         write("other", other);
         write("dead", 0);
         let found = queued_elsewhere(tasks.path());
-        assert_eq!(found, vec![QueuedJob { job_id: "other".into(), ticket_id: "T-1".into(), owner_pid: other, owner_started: None }]);
+        assert_eq!(
+            found,
+            vec![QueuedJob { job_id: "other".into(), ticket_id: "T-1".into(), owner_pid: other, owner_started: None, queued_at: None, agent: None }]
+        );
         assert!(!dir(tasks.path()).join("dead.queued").exists(), "a dead process's record is removed");
         unregister_queued(tasks.path(), "own");
         assert!(!dir(tasks.path()).join("own.queued").exists());

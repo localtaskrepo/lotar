@@ -1,11 +1,11 @@
 title: 'Web UI: hover cards for totals and short labels whose details are already loaded'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T01:02:25.421287+00:00
-modified: 2026-12-23T11:11:20.559327+00:00
+modified: 2026-12-23T11:27:16.723773+00:00
 relationships:
   depends_on:
   - DEV-1606
@@ -97,6 +97,19 @@ comments:
 - date: 2026-12-23T11:11:20.559327+00:00
   author: claude
   text: 'Stalled since 2026-12-23T10:38Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T11:27:03.655623+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read**: commit `02494bbc7` (42 files, all in `view/`, `smoke/`, `docs/help/serve.md`), the ticket's "Done when", the candidate list (comment 1), the fix comment and the DEV-1606 hover card it builds on. Nothing on `main` since the branch started touches these files.
+    - **Done when**: every box holds in the code. Cards are shut off where parts don't add up or aren't all loaded (`countRows` in `view/utils/breakdown.ts`, `children.length !== total` in `ChildProgressCount.vue`). Dependency graph cards pass `plain` and keep their `title`. Clicks stop at the count: `@click.stop` and `keepFromRow`/`keepFromCard`. The swimlane header is now a `div` with a toggle button plus the count, so a click elsewhere still folds the lane.
+    - **Setup**: `node ~/Development/standards/scripts/worktree.ts create` passed.
+    - **Reran**: `npm run lint:frontend`, `lint:js` and `fmt:js:check` passed. 17 Vitest files passed (239 tests: breakdown, BoardCardMeta, Board*, ProjectInsights, ReleasesList, SprintsList, TaskPanelChildrenSection, attachmentPreviews, UiHoverCard). After `npm run build:smoke`, 18 smoke files passed (46 tests: ui.hover-breakdowns, board-lane-count, board, sprints, releases, insights). I didn't rerun backend lint: the commit has no Rust changes.
+    - **Browser**: I ran the branch's build on the Atlas demo (`seed:test-tasks --demo`), with children, blocks, a release and a sprint capacity added. Swimlane count, child progress (board and task list), the "+2" relation chip, sprint count and capacity, the release count and the Insights tiles each open a card on hover. No `/api/` request goes out on hover. Escape closes the card. A click on child progress or on "+2" opens no ticket. No sideways scroll at 390, 1440 or 1920 px, light or dark.
+    - **Screenshots**: I read the fix agent's board, phone board and Insights screenshots, plus my own (board lane, relation chip, task list on the phone in dark mode, sprint capacity over limit, release, Insights). No visible problem.
+    - **Findings**: none blocking, no minor tickets filed.
+  job: job-20261223T111800.837Z-453
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8e1fd5e72c777cbd794ec79476a346244065feffdbbfcd5fa2ec42542e09301
 - attachment: backlog-after-dark-1440.02bbdc6dee145725a564cd2a50aae8a4.png
@@ -261,6 +274,7 @@ references:
 - attachment: tasks-before-light-1440.94ff0374c4918206015182390939a8e3.png
 - attachment: tasks-before-light-1920.865b6433bbaa3ce9c74f2e832c7b59c4.png
 - attachment: tasks-before-light-390.1cffbc4234b77fe77edf31840be288ed.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8a17d2ced13ec5a32b54b2d0a2a615df408434e3ad881e28e08b01c335dad90
 description: |-
   Go through the web UI for totals, counts and short labels whose details are already loaded in the browser, and add a hover card that shows them, using the shared component from DEV-1606.
 
@@ -1215,4 +1229,27 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T11:18:34.837585+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8a17d2ced13ec5a32b54b2d0a2a615df408434e3ad881e28e08b01c335dad90
+- at: 2026-12-23T11:27:04.075552+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-23T11:27:16.723773+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

@@ -8,7 +8,7 @@ use crate::api_types::{
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::services::agent_job_service::AgentJobService;
-use crate::services::agent_queue_service::{AgentQueueService, QueuedEntry};
+use crate::services::agent_queue_service::{AgentQueueService, PauseReason, QueueOverview, QueuedEntry};
 use crate::services::{agent_hosts, agent_job_service, disk_gate, load_supervisor, memory_gate, provider_gate};
 use crate::storage::TaskFilter;
 use crate::storage::layout::ArchiveFilter;
@@ -50,18 +50,14 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
         .or_else(|| root.file_name().map(|name| name.to_string_lossy().into_owned()))
         .unwrap_or_else(|| "lotar".to_string());
     let ticket_url = |id: &str| format!("{base}/task/{id}");
-    let storage = Storage::open_read_only(tasks_dir);
+    // A hub's running jobs and queue are those of every folder it serves (DEV-1576).
+    let folders = crate::services::instance::worker_folders(tasks_dir);
 
-    let jobs = running_jobs(tasks_dir);
+    let jobs = running_jobs(&folders);
     let hosts = hosts(config.as_ref(), &jobs, now);
     let running = jobs
         .into_iter()
-        .map(|(job, _)| StatusRunningJob {
-            title: title_of(&storage, &job.ticket_id),
-            job_url: format!("{base}/agents?job={}", job.job_id),
-            ticket_url: ticket_url(&job.ticket_id),
-            ..job
-        })
+        .map(|(job, _)| StatusRunningJob { job_url: format!("{base}/agents?job={}", job.job_id), ticket_url: ticket_url(&job.ticket_id), ..job })
         .collect();
     let Activity { waiting, questions: questions_24h, waiting_for, .. } = ticket_activity(tasks_dir, now);
     let mut waiting_count = BTreeMap::new();
@@ -80,7 +76,7 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
         instance: StatusInstance { name, url: base.clone() },
         generated_at: now.to_string(),
         running,
-        queue: queue(tasks_dir, &ticket_url),
+        queue: queue(&folders, &ticket_url),
         waiting,
         waiting_count,
         jobs_24h,
@@ -118,9 +114,9 @@ fn machine(tasks_dir: &Path) -> StatusMachine {
     }
 }
 
-/// The jobs of this process and those the other processes' records name,
-/// oldest first. Links and titles are filled in by [`build`].
-fn running_jobs(tasks_dir: &Path) -> Vec<(StatusRunningJob, Option<String>)> {
+/// The jobs of this process and those the other processes' records name, in
+/// every folder, oldest first. Links are filled in by [`build`].
+fn running_jobs(folders: &[PathBuf]) -> Vec<(StatusRunningJob, Option<String>)> {
     let job = |job_id: String, ticket_id: String, profile: Option<String>, runner: String, started_at: String| StatusRunningJob {
         job_id,
         ticket_id,
@@ -132,34 +128,82 @@ fn running_jobs(tasks_dir: &Path) -> Vec<(StatusRunningJob, Option<String>)> {
         job_url: String::new(),
         ticket_url: String::new(),
     };
-    let mut jobs: Vec<_> = crate::services::agent_active_jobs::list(tasks_dir)
-        .into_iter()
-        .map(|record| {
-            let running = StatusRunningJob {
-                starting_since: record.starting_since,
-                ..job(record.job_id, record.ticket_id, record.agent, record.runner, record.started_at)
-            };
-            (running, record.host)
-        })
-        .collect();
-    let mut seen: HashSet<String> = jobs.iter().map(|(job, _)| job.job_id.clone()).collect();
-    for own in agent_job_service::running_jobs_in_memory(tasks_dir) {
-        if seen.insert(own.id.clone()) {
-            let started_at = own.started_at.unwrap_or(own.created_at);
-            jobs.push((job(own.id, own.ticket_id, own.agent, own.runner, started_at), own.host));
+    let mut jobs: Vec<(StatusRunningJob, Option<String>)> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for folder in folders {
+        let first = jobs.len();
+        for record in crate::services::agent_active_jobs::list(folder) {
+            if seen.insert(record.job_id.clone()) {
+                let running = StatusRunningJob {
+                    starting_since: record.starting_since,
+                    ..job(record.job_id, record.ticket_id, record.agent, record.runner, record.started_at)
+                };
+                jobs.push((running, record.host));
+            }
+        }
+        for own in agent_job_service::running_jobs_in_memory(folder) {
+            if seen.insert(own.id.clone()) {
+                let started_at = own.started_at.unwrap_or(own.created_at);
+                jobs.push((job(own.id, own.ticket_id, own.agent, own.runner, started_at), own.host));
+            }
+        }
+        let storage = Storage::open_read_only(folder);
+        for (job, _) in &mut jobs[first..] {
+            job.title = title_of(&storage, &job.ticket_id);
         }
     }
     jobs.sort_by(|(a, _), (b, _)| a.started_at.cmp(&b.started_at).then_with(|| a.job_id.cmp(&b.job_id)));
     jobs
 }
 
-fn queue(tasks_dir: &Path, ticket_url: &dyn Fn(&str) -> String) -> StatusQueue {
-    let Ok(overview) = AgentQueueService::status_overview(tasks_dir) else {
-        return StatusQueue { count: 0, held: false, held_reason: None, entries: Vec::new() };
-    };
+/// What waits in every folder's queue, then the jobs queued in a lotar
+/// process's memory. `count` is the same number as the `queue_stats.queued`
+/// of `GET /api/jobs` (DEV-1576).
+fn queue(folders: &[PathBuf], ticket_url: &dyn Fn(&str) -> String) -> StatusQueue {
+    let mut count = 0;
+    let mut entries: Vec<StatusQueueEntry> = Vec::new();
+    // Each folder's holds, and whether something waits in it.
+    let mut holds: Vec<(Vec<String>, bool)> = Vec::new();
+    for (index, folder) in folders.iter().enumerate() {
+        let overview = if index == 0 { AgentQueueService::status_overview(folder) } else { AgentQueueService::external_overview(folder) };
+        let Ok(overview) = overview else { continue };
+        count += overview.stats.queued;
+        holds.push((queue_holds(folder, &overview), overview.stats.queued > 0));
+        entries.extend(overview.pending.into_iter().map(|QueuedEntry { entry, waits_for, .. }| StatusQueueEntry {
+            ticket_url: ticket_url(&entry.ticket_id),
+            ticket_id: entry.ticket_id,
+            profile: entry.agent,
+            queued_at: entry.queued_at,
+            waits_for,
+        }));
+        entries.extend(AgentQueueService::queued_in_memory(folder).into_iter().map(|job| StatusQueueEntry {
+            ticket_url: ticket_url(&job.ticket_id),
+            waits_for: format!("waiting in the memory of lotar process {}, which starts it", job.owner_pid),
+            ticket_id: job.ticket_id,
+            profile: job.agent.unwrap_or_default(),
+            queued_at: job.queued_at.unwrap_or_default(),
+        }));
+    }
+    // The queue is held when every folder with waiting work is; a folder
+    // that has none says nothing about the others.
+    let any_waits = holds.iter().any(|(_, waits)| *waits);
+    let concerned: Vec<&Vec<String>> = holds.iter().filter(|(_, waits)| *waits || !any_waits).map(|(reasons, _)| reasons).collect();
+    let held = !concerned.is_empty() && concerned.iter().all(|reasons| !reasons.is_empty());
+    let mut reasons: Vec<&str> = Vec::new();
+    for reason in concerned.into_iter().flatten() {
+        if !reasons.contains(&reason.as_str()) {
+            reasons.push(reason);
+        }
+    }
+    StatusQueue { count, held, held_reason: held.then(|| reasons.join("; ")), entries }
+}
+
+/// What holds every job of the folder's queue back. A hold on one provider
+/// is not one: the jobs it holds say so in their `waits_for` (DEV-1576).
+fn queue_holds(folder: &Path, overview: &QueueOverview) -> Vec<String> {
     let mut reasons: Vec<String> = Vec::new();
     // The last worker stopped on an error (DEV-1074).
-    if let Some(err) = AgentQueueService::worker_error(tasks_dir).filter(|_| !overview.pending.is_empty()) {
+    if let Some(err) = AgentQueueService::worker_error(folder).filter(|_| !overview.pending.is_empty()) {
         reasons.push(format!("the queue worker stopped: {err}"));
     }
     if let Some(hold) = &overview.memory.hold {
@@ -168,20 +212,9 @@ fn queue(tasks_dir: &Path, ticket_url: &dyn Fn(&str) -> String) -> StatusQueue {
     if let Some(hold) = &overview.disk {
         reasons.push(format!("waiting for disk space: {}", hold.describe()));
     }
-    reasons.extend(overview.pauses.iter().map(|pause| format!("the queue is {}", pause.summary())));
-    let held_reason = (!reasons.is_empty()).then(|| reasons.join("; "));
-    let entries: Vec<StatusQueueEntry> = overview
-        .pending
-        .into_iter()
-        .map(|QueuedEntry { entry, waits_for, .. }| StatusQueueEntry {
-            ticket_url: ticket_url(&entry.ticket_id),
-            ticket_id: entry.ticket_id,
-            profile: entry.agent,
-            queued_at: entry.queued_at,
-            waits_for,
-        })
-        .collect();
-    StatusQueue { count: entries.len(), held: held_reason.is_some(), held_reason, entries }
+    let whole_queue = overview.pauses.iter().filter(|pause| !matches!(pause.reason, PauseReason::Usage | PauseReason::Auth));
+    reasons.extend(whole_queue.map(|pause| format!("the queue is {}", pause.summary())));
+    reasons
 }
 
 fn title_of(storage: &Storage, id: &str) -> String {

@@ -7,6 +7,7 @@ use crate::config::manager::ConfigManager;
 use crate::config::types::AgentUsageFallback;
 use crate::errors::AgentResult;
 use crate::errors::{LoTaRError, LoTaRResult};
+use crate::services::agent_active_jobs::QueuedJob;
 use crate::services::agent_job_service::{AgentJobService, QueueRoute};
 use crate::services::launch_gate::{Hold, JobKind};
 use crate::services::provider_gate::ProviderSlots;
@@ -1012,7 +1013,7 @@ impl AgentQueueService {
         if let Some(at) = pending.iter().map(AgentQueueEntry::waiting_until).collect::<Option<Vec<_>>>().and_then(|times| times.into_iter().min()) {
             return (WorkerState::Active, Some(format!("waiting for a provider's usage limit to reset; the next job runs at {at}")));
         }
-        let reason = job_slots(tasks_dir, pending, &AgentJobService::folder_active_jobs(tasks_dir))
+        let reason = job_slots(tasks_dir, pending, &AgentJobService::jobs_in_slots())
             .ok()
             .and_then(|slots| pending.iter().find_map(|entry| slots.wait_reason(entry_project(entry).as_deref(), false)))
             .unwrap_or_else(|| "waiting for the running jobs of their tickets to end".to_string());
@@ -1025,7 +1026,7 @@ impl AgentQueueService {
     /// (DEV-1051). Without a limit in this process's
     /// registry, the configured global limit (DEV-771).
     pub fn queue_stats(tasks_dir: &Path, pending: &[AgentQueueEntry]) -> AgentQueueStats {
-        Self::folder_queue_stats(tasks_dir, pending, AgentJobService::queue_stats())
+        Self::folder_queue_stats(tasks_dir, pending, AgentJobService::folder_queue_stats(tasks_dir))
     }
 
     fn folder_queue_stats(tasks_dir: &Path, pending: &[AgentQueueEntry], own: AgentQueueStats) -> AgentQueueStats {
@@ -1047,7 +1048,7 @@ impl AgentQueueService {
     /// The queue as `lotar agent queue`, `GET /api/jobs` and the Agents page
     /// show it, with what each waiting ticket waits for (DEV-771).
     pub fn overview(tasks_dir: &Path) -> LoTaRResult<QueueOverview> {
-        let mut overview = Self::overview_with(tasks_dir, AgentJobService::queue_stats(), true)?;
+        let mut overview = Self::overview_with(tasks_dir, AgentJobService::folder_queue_stats(tasks_dir), true)?;
         overview.machine = Some(MachineState {
             #[cfg(feature = "machine")]
             load_allowance: crate::services::load_supervisor::current(),
@@ -1058,15 +1059,23 @@ impl AgentQueueService {
         Ok(overview)
     }
 
-    /// The status poll reports local slot limits without asking or waking hosts.
-    pub fn status_overview(tasks_dir: &Path) -> LoTaRResult<QueueOverview> {
-        Self::overview_with(tasks_dir, AgentJobService::queue_stats(), false)
+    /// The folder's jobs queued in a lotar process's memory: this one's, then
+    /// the other processes'. They left the queue file (DEV-871).
+    pub fn queued_in_memory(tasks_dir: &Path) -> Vec<QueuedJob> {
+        let mut jobs = AgentJobService::folder_queued_jobs(tasks_dir);
+        jobs.extend(crate::services::agent_active_jobs::queued_elsewhere(tasks_dir));
+        jobs
     }
 
-    /// Read a queue belonging to another repository. The hub's own jobs
-    /// belong to its primary queue, and the hub asks or wakes no hosts for it.
+    /// The status poll reports local slot limits without asking or waking hosts.
+    pub fn status_overview(tasks_dir: &Path) -> LoTaRResult<QueueOverview> {
+        Self::overview_with(tasks_dir, AgentJobService::folder_queue_stats(tasks_dir), false)
+    }
+
+    /// Read the queue of another folder a hub serves. Its limit is the one
+    /// in the config, and the hub asks or wakes no hosts for it.
     pub fn external_overview(tasks_dir: &Path) -> LoTaRResult<QueueOverview> {
-        Self::overview_with(tasks_dir, AgentQueueStats { running: 0, queued: 0, max_parallel: None }, false)
+        Self::overview_with(tasks_dir, AgentQueueStats { max_parallel: None, ..AgentJobService::folder_queue_stats(tasks_dir) }, false)
     }
 
     fn overview_with(tasks_dir: &Path, own: AgentQueueStats, check_hosts: bool) -> LoTaRResult<QueueOverview> {
@@ -1846,7 +1855,7 @@ fn entries_waits(
     let mut running: HashMap<String, String> = own.iter().cloned().collect();
     running.extend(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| (job.ticket_id, job.job_id)));
     let mut provider_slots = crate::services::provider_gate::ProviderSlots::read(tasks_dir, &AgentJobService::active_job_providers());
-    let mut slots = job_slots(tasks_dir, pending, &own).ok();
+    let mut slots = job_slots(tasks_dir, pending, &AgentJobService::jobs_in_slots()).ok();
     // What a merge entry waits for at the machine's check lock (DEV-1076),
     // read once; a merge that starts before it takes the lock first.
     let mut merge_waits: Option<Option<String>> = None;
@@ -2374,25 +2383,23 @@ fn gate_holds(memory: &crate::services::memory_gate::GateStatus, disk: Option<&c
     memory.hold.iter().map(MemoryHold::launch_hold).chain(disk.map(DiskHold::launch_hold)).collect()
 }
 
-/// With the queue file empty, the jobs a lotar process (`lotar serve`, this
-/// one or another) holds in its memory, which Queued counts (DEV-871): they
-/// wait there, and that process starts them (DEV-910).
+/// With the queue file empty, how many jobs each lotar process (`lotar
+/// serve`, this one or another) holds in its memory, which Queued counts
+/// (DEV-871): they wait there, and that process starts them (DEV-910). The
+/// job list names them (DEV-1576).
 fn held_in_memory(tasks_dir: &Path) -> Option<String> {
-    let mut held: Vec<(String, u32)> = AgentJobService::queued_tickets(tasks_dir).into_iter().map(|ticket| (ticket, std::process::id())).collect();
-    held.extend(crate::services::agent_active_jobs::queued_elsewhere(tasks_dir).into_iter().map(|job| (job.ticket_id, job.owner_pid)));
-    if held.is_empty() {
-        return None;
+    let mut held: BTreeMap<u32, usize> = BTreeMap::new();
+    for job in AgentQueueService::queued_in_memory(tasks_dir) {
+        *held.entry(job.owner_pid).or_default() += 1;
     }
-    held.sort_by_key(|(_, pid)| *pid);
     let parts: Vec<String> = held
-        .chunk_by(|a, b| a.1 == b.1)
-        .filter_map(|chunk| {
-            let pid = chunk.first()?.1;
-            let tickets: Vec<&str> = chunk.iter().map(|(ticket, _)| ticket.as_str()).collect();
-            Some(format!("{} in lotar process {pid}", tickets.join(", ")))
+        .into_iter()
+        .map(|(pid, count)| {
+            let (jobs, them) = if count == 1 { ("job", "it") } else { ("jobs", "them") };
+            format!("{count} {jobs} queued in the memory of lotar process {pid}, which starts {them}")
         })
         .collect();
-    Some(format!("nothing in the queue file; queued in a lotar process's memory (such as `lotar serve`'s), which starts them: {}", parts.join("; ")))
+    (!parts.is_empty()).then(|| parts.join("; "))
 }
 
 /// This process's counts with the job records of every process and the queue
@@ -4298,13 +4305,7 @@ mod tests {
         assert_eq!(state, WorkerState::Idle, "no worker runs for the queue file");
         assert_eq!(
             reason.as_deref(),
-            Some(
-                format!(
-                    "nothing in the queue file; queued in a lotar process's memory (such as `lotar serve`'s), which starts them: TEST-4 in lotar process {}",
-                    std::os::unix::process::parent_id()
-                )
-                .as_str()
-            )
+            Some(format!("1 job queued in the memory of lotar process {}, which starts it", std::os::unix::process::parent_id()).as_str())
         );
         std::fs::remove_file(records.join("job-1.queued")).unwrap();
         assert_eq!(AgentQueueService::worker_state(&tasks_dir, &[], &[]), (WorkerState::Idle, None), "nothing queued anywhere");
@@ -6577,6 +6578,54 @@ agents:
         let pending = AgentQueueService::list_pending(&first).unwrap();
         assert_eq!(AgentQueueService::worker_state(&first, &pending, &[]).0, WorkerState::Stopped);
         own.unlock().unwrap();
+    }
+
+    /// DEV-1576: a hub's page said 13 running while 4 ran. A job queued in
+    /// this process's memory holds no slot, and a folder's counts hold only
+    /// its own jobs, so a hub's sum counts each once.
+    #[test]
+    fn dev1576_running_counts_only_the_jobs_that_run() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue").to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let [first, second] = ["first", "second"].map(|name| dir.path().join(name).join(".tasks"));
+        for folder in [&first, &second] {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(folder.join("config.yml"), "default:\n  project: RUN\nagent:\n  worktree:\n    enabled: false\n    max_parallel_jobs: 1\n").unwrap();
+        }
+        // One job runs, in the second folder.
+        let mut state = crate::services::agent_job_service::test_support::unit_job_state("job-running");
+        state.record.ticket_id = "OTH-1".to_string();
+        state.record.tasks_dir = second.clone();
+        state.worker_running = true;
+        {
+            let mut registry = crate::services::agent_job_service::JOB_REGISTRY.lock().unwrap();
+            registry.jobs.insert("job-running".to_string(), state);
+            registry.active_by_ticket.insert("OTH-1".to_string(), "job-running".to_string());
+            registry.running_count = 1;
+        }
+        // Two jobs of the first folder wait in memory for its slot.
+        for title in ["one", "two"] {
+            let task = crate::storage::task::Task::new(first.clone(), title.to_string(), crate::types::Priority::from("Medium"));
+            let ticket_id = crate::storage::manager::Storage::new(&first).add(&task, "RUN", None).unwrap();
+            let request = AgentJobCreateRequest { ticket_id, prompt: "p".to_string(), runner: Some("command".to_string()), ..Default::default() };
+            assert_eq!(AgentJobService::start_job_with_tasks_dir(request, &first).unwrap().status, "queued");
+        }
+
+        let pending = [entry("RUN-3")];
+        assert_eq!(
+            entries_wait_for(&first, WorkerState::Active, &pending, &[], &[], &[], false),
+            ["waiting for a free slot (1 of the global agent.worktree.max_parallel_jobs 1 running)"]
+        );
+        let counts = |overview: LoTaRResult<QueueOverview>| overview.map(|overview| (overview.stats.running, overview.stats.queued)).unwrap();
+        assert_eq!(counts(AgentQueueService::overview(&first)), (0, 2), "the primary leaves out the other folder's job");
+        assert_eq!(counts(AgentQueueService::status_overview(&first)), (0, 2));
+        assert_eq!(counts(AgentQueueService::external_overview(&second)), (1, 0));
+        // The reason stays short however many jobs wait in memory.
+        assert_eq!(
+            AgentQueueService::overview(&first).unwrap().reason,
+            Some(format!("2 jobs queued in the memory of lotar process {}, which starts them", std::process::id()))
+        );
     }
 
     /// DEV-865: this process's queued jobs and the queue file's tickets are

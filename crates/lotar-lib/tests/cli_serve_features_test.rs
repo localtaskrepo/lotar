@@ -1614,6 +1614,58 @@ fn hub_jobs_count_the_global_job_limit_once() {
     assert!(serve.stop().success());
 }
 
+/// DEV-1576: `/api/status` covered only the hub's own folder and called the
+/// queue held when one provider was, and `/api/jobs` listed that hold once
+/// per folder.
+#[cfg(unix)]
+#[test]
+fn hub_job_list_and_status_feed_agree_on_running_and_waiting_jobs() {
+    let (temp, primary, second) = hub_workspace();
+    let held = "  held:\n    runner: codex\n";
+    for folder in [&primary, &second] {
+        let config = folder.join(".tasks/config.yml");
+        std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + held).unwrap();
+    }
+    let queue = temp.path().join("queue");
+    let configure = queue_env(queue.clone());
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&primary, HUB_ARGS, &configure) else {
+        panic!("hub did not start");
+    };
+    for (folder, ticket, until) in [(&primary, "FIRST-1", "2098-12-02T10:00:00Z"), (&second, "SECOND-1", "2099-12-02T10:00:00Z")] {
+        queue_cli(folder, &configure, &["agent", "queue", "hold", "codex", "--until", until]);
+        queue_cli(folder, &configure, &["agent", "run", ticket, "go", "--agent", "held"]);
+    }
+    // One job runs in the served folder, in this test's process.
+    // SAFETY: nextest runs each test in its own process.
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", &queue) };
+    let record = serde_json::from_value(serde_json::json!({
+        "job_id": "job-second", "ticket_id": "SECOND-2", "runner": "command",
+        "owner_pid": std::process::id(), "child_pid": 0, "started_at": AT,
+    }))
+    .unwrap();
+    write_hub_task(&second.join(".tasks/SECOND/2.yml"), "Runs elsewhere", "Todo");
+    lotar::services::agent_active_jobs::register(&second.join(".tasks"), &record);
+
+    let jobs = hub_json(&serve, "GET", "/api/jobs", None, 200)["data"].clone();
+    let status = hub_json(&serve, "GET", "/api/status", None, 200)["data"].clone();
+    assert_eq!((&jobs["queue_stats"]["running"], &jobs["queue_stats"]["queued"]), (&1.into(), &2.into()), "{jobs}");
+    let running: Vec<_> = status["running"].as_array().unwrap().iter().map(|job| (job["ticket_id"].as_str(), job["title"].as_str())).collect();
+    assert_eq!(running, [(Some("SECOND-2"), Some("Runs elsewhere"))]);
+    assert_eq!(status["queue"]["count"], 2);
+    let waiting: Vec<_> = status["queue"]["entries"].as_array().unwrap().iter().map(|entry| entry["ticket_id"].as_str().unwrap()).collect();
+    assert_eq!(waiting, ["FIRST-1", "SECOND-1"]);
+    assert_eq!(status["queue"]["held"], false, "one provider is held, not the queue: {}", status["queue"]);
+
+    let holds = jobs["queue"]["provider_holds"].as_array().unwrap();
+    assert_eq!(holds.len(), 1, "{holds:?}");
+    assert_eq!(holds[0]["until"], "2099-12-02T10:00:00+00:00", "the one that lasts longest");
+    assert_eq!(jobs["queue"]["pauses"].as_array().unwrap().len(), 1);
+    for repo in [".", "alias"] {
+        assert_eq!(jobs["queues"][repo]["queue"]["provider_holds"].as_array().unwrap().len(), 1, "{repo} keeps its own");
+    }
+    assert!(serve.stop().success());
+}
+
 #[test]
 fn hub_announces_a_queue_change_in_a_secondary_folder() {
     let (temp, primary, second) = hub_workspace();

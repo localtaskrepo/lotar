@@ -1,5 +1,7 @@
 use super::*;
-use crate::api_types::{AgentFolderQueue, AgentJob, AgentJobEvent, AgentJobListResponse, AgentQueueOverview, AgentQueueStats};
+use crate::api_types::{
+    AgentFolderQueue, AgentJob, AgentJobEvent, AgentJobListResponse, AgentProviderHold, AgentQueueOverview, AgentQueuePause, AgentQueueStats,
+};
 use crate::services::{agent_job_service::AgentJobService, agent_queue_service::AgentQueueService};
 use lotar_agent::errors::AgentResult;
 use std::path::Path;
@@ -327,11 +329,11 @@ fn list_hub_jobs(hub: &hub::Hub, query: &JobQuery) -> HttpResponse {
             queue.worker_state.clone_from(&snapshot.queue.worker_state);
         }
         if let Some(reason) = &snapshot.queue.reason {
-            reasons.push(format!("{}: {reason}", folder.repo));
+            reasons.push((folder.repo.as_str(), reason.clone()));
         }
         queue.pending.extend(snapshot.queue.pending.iter().cloned());
         queue.waiting_for_prerequisites.extend(snapshot.queue.waiting_for_prerequisites.iter().cloned());
-        queue.provider_holds.extend(snapshot.queue.provider_holds.iter().cloned());
+        merge_holds(&mut queue.provider_holds, &snapshot.queue.provider_holds, |hold| (hold.provider.clone(), hold.function.clone()));
         if queue.memory_hold.is_none() {
             queue.memory_hold.clone_from(&snapshot.queue.memory_hold);
         }
@@ -341,7 +343,8 @@ fn list_hub_jobs(hub: &hub::Hub, query: &JobQuery) -> HttpResponse {
         if queue.disk_hold.is_none() {
             queue.disk_hold.clone_from(&snapshot.queue.disk_hold);
         }
-        queue.pauses.extend(snapshot.queue.pauses.iter().cloned());
+        let kind = |pause: &AgentQueuePause| (pause.reason.clone(), pause.provider.clone(), pause.function.clone());
+        merge_holds(&mut queue.pauses, &snapshot.queue.pauses, kind);
         // The load supervisor and the check lock are this machine's: only the server's own folder reads them (DEV-1326).
         if index == 0 {
             queue.load_paused.clone_from(&snapshot.queue.load_paused);
@@ -350,7 +353,7 @@ fn list_hub_jobs(hub: &hub::Hub, query: &JobQuery) -> HttpResponse {
         }
         queues.insert(folder.repo.clone(), snapshot);
     }
-    queue.reason = (!reasons.is_empty()).then(|| reasons.join("; "));
+    queue.reason = hub_reason(&reasons);
     let mut response = query.page(jobs, &hub.roots().collect::<Vec<_>>());
     response.queue_stats = Some(stats);
     response.queue = Some(queue);
@@ -367,6 +370,56 @@ fn list_hub_jobs(hub: &hub::Hub, query: &JobQuery) -> HttpResponse {
         response.thread_links = thread_links(&response.jobs, root_of);
     }
     ok_json(200, json!({"data": response}))
+}
+
+/// Add a folder's holds to the hub's, each `kind` once: a provider's limit
+/// holds every folder, so each reports it (DEV-1576). The one that lasts
+/// longest stays; `queues` has every folder's own.
+fn merge_holds<T: Clone + Until, K: PartialEq>(merged: &mut Vec<T>, folder: &[T], kind: impl Fn(&T) -> K) {
+    for hold in folder {
+        match merged.iter_mut().find(|seen| kind(seen) == kind(hold)) {
+            Some(seen) if hold.until() > seen.until() => *seen = hold.clone(),
+            Some(_) => {}
+            None => merged.push(hold.clone()),
+        }
+    }
+}
+
+/// When a listed hold ends, or tries again.
+trait Until {
+    fn until(&self) -> Option<jiff::Timestamp>;
+}
+
+impl Until for AgentProviderHold {
+    fn until(&self) -> Option<jiff::Timestamp> {
+        self.until.parse().ok()
+    }
+}
+
+impl Until for AgentQueuePause {
+    fn until(&self) -> Option<jiff::Timestamp> {
+        self.next_try_at.parse().ok()
+    }
+}
+
+/// The hub's one reason from its folders' (folder, reason): the most common,
+/// and how many folders have another. `queues` has each in full (DEV-1576).
+fn hub_reason(reasons: &[(&str, String)]) -> Option<String> {
+    let mut counts: Vec<(&str, &str, usize)> = Vec::new();
+    for (repo, reason) in reasons {
+        match counts.iter_mut().find(|(_, seen, _)| seen == reason) {
+            Some((_, _, count)) => *count += 1,
+            None => counts.push((repo, reason, 1)),
+        }
+    }
+    let most = counts.iter().map(|(_, _, count)| *count).max()?;
+    let (repo, reason, count) = counts.into_iter().find(|(_, _, count)| *count == most)?;
+    let shown = if count == 1 { format!("{repo}: {reason}") } else { format!("{count} folders: {reason}") };
+    Some(match reasons.len() - count {
+        0 => shown,
+        1 => format!("{shown}; 1 more folder has another reason"),
+        others => format!("{shown}; {others} more folders have other reasons"),
+    })
 }
 
 /// The filters and paging of `GET /api/jobs` (DEV-1325, DEV-1360). Without `limit` the list holds every job, as

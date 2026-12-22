@@ -1288,9 +1288,10 @@ pub struct StatusRunningJob {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct StatusQueue {
-    /// Number of entries.
+    /// Waiting entries over every served folder, as `queue_stats.queued` of the job list.
     pub count: usize,
-    /// The queue starts no new job: memory is short, the queue is paused, or the last queue worker stopped on an error.
+    /// The queue starts no new job: memory or disk space is short, the queue is paused, or the last queue worker
+    /// stopped on an error, in every served folder where work waits. A hold of one provider doesn't count.
     pub held: bool,
     /// Why it is held.
     #[serde(skip_serializing_if = "Option::is_none", default)]

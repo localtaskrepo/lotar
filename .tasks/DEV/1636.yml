@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T10:10:10.710560+00:00
-modified: 2026-12-23T10:10:20.221915+00:00
+modified: 2026-12-23T11:17:56.053249+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -20,6 +21,7 @@ description: |-
   - [ ] Normal totals keep their result.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-23T10:10:12.931074+00:00
   actor: claude
@@ -36,3 +38,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1605"]}'
+- at: 2026-12-23T11:17:55.906816+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-23T11:17:56.053249+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

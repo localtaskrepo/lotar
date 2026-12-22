@@ -16,7 +16,8 @@
     <p v-if="error" class="usage__error" role="alert">Couldn't read usage: {{ error }}</p>
     <p v-for="line in panel.out" :key="line.group" class="usage__out" data-testid="agent-usage-out">
       <strong>{{ line.provider }} out until {{ formatReset(line.until, now) }}</strong
-      ><span v-if="line.window" class="usage__out-window"> · {{ outWindow(line.window) }}</span>
+      ><span v-if="line.window" class="usage__out-window"> · {{ outWindow(line.window) }}</span
+      ><template v-if="line.staleSince !== null"> · {{ ageText(line.staleSince, now) }}</template>
     </p>
     <ul class="usage__rows">
       <li
@@ -24,6 +25,7 @@
         :key="row.key"
         class="usage-row"
         :class="{ 'usage-row--first': index === 0 || panel.rows[index - 1]?.group !== row.group }"
+        :data-stale="isStale(row) || undefined"
         data-testid="agent-usage-row"
       >
         <span class="usage-row__provider">{{ row.provider }}</span>
@@ -32,7 +34,7 @@
           v-if="row.notRead"
           class="usage-meter usage-meter--unread"
           role="img"
-          :aria-label="`${row.provider} ${row.window}: not read`"
+          :aria-label="`${row.provider} ${row.window}: not read${isStale(row) ? ' (stale)' : ''}`"
         ></span>
         <span
           v-else
@@ -41,18 +43,20 @@
           aria-valuemin="0"
           aria-valuemax="100"
           :aria-valuenow="row.left ?? 0"
-          :aria-label="`${row.provider} ${row.window} left`"
+          :aria-label="`${row.provider} ${row.window} left${isStale(row) ? ' (stale)' : ''}`"
           ><span
             class="usage-meter__fill"
-            :class="`usage-meter__fill--${row.status}`"
+            :class="`usage-meter__fill--${shownStatus(row)}`"
             :style="{ width: `${row.left}%` }"
           ></span
         ></span>
-        <span class="usage-row__left" :class="{ 'usage-row__left--unread': row.notRead }">{{
+        <span class="usage-row__left" :class="{ 'usage-row__left--unread': row.notRead || isStale(row) }">{{
           row.notRead ? 'not read' : `${row.left}% left`
         }}</span>
         <span class="usage-row__reset">
-          <span v-if="!row.notRead" class="usage-chip" :class="`usage-chip--${row.status}`">{{ row.status }}</span>
+          <span v-if="!row.notRead || isStale(row)" class="usage-chip" :class="`usage-chip--${shownStatus(row)}`">{{
+            shownStatus(row)
+          }}</span>
           <span class="usage-row__reset-text">{{ resetText(row, now) }}</span>
         </span>
       </li>
@@ -66,13 +70,17 @@ import { api } from '../../api/client'
 import type { ProviderUsageReading } from '../../api/agentTypes'
 import { useSse } from '../../composables/useSse'
 import { errorMessage } from '../../utils/errors'
-import { formatReset, resetText, usagePanel } from './providerUsage'
+import { ageText, formatReset, resetText, usagePanel, type UsageRow } from './providerUsage'
 import UiCard from '../../components/UiCard.vue'
 
 const readings = ref<ProviderUsageReading[]>([])
 const error = ref('')
 const now = ref(Date.now())
 const panel = computed(() => usagePanel(readings.value, now.value))
+
+// An old reading says what was, so its row leaves out the ok, warning or out of its time (DEV-1576).
+const isStale = (row: UsageRow) => row.staleSince !== null
+const shownStatus = (row: UsageRow) => (isStale(row) ? 'stale' : row.status)
 
 const OUT_WINDOWS: Record<string, string> = { five_hour: '5-hour window', seven_day: 'weekly window' }
 function outWindow(window: string): string {
@@ -248,6 +256,10 @@ onBeforeUnmount(() => {
   background: var(--color-danger);
 }
 
+.usage-meter__fill--stale {
+  background: var(--color-muted);
+}
+
 .usage-row__left {
   grid-area: left;
   text-align: right;
@@ -315,6 +327,14 @@ onBeforeUnmount(() => {
       'reset reset reset';
     gap: 6px 6px;
     padding: 9px 0;
+  }
+
+  .usage-row__reset {
+    flex-wrap: nowrap;
+  }
+
+  .usage-row__reset-text {
+    white-space: normal;
   }
 
   .usage-row:not(.usage-row--first) .usage-row__provider {

@@ -375,4 +375,42 @@ describe('AgentQueueState', () => {
         const clear = mount(AgentQueueState, { props: { queue: idle(), stats: null, stall: null } })
         expect(clear.find('[data-testid="agent-queue-stall"]').exists()).toBe(false)
     })
+
+    it('lists and counts a hold every folder shares once, and keeps each provider and folder hold (DEV-1576)', () => {
+        vi.useFakeTimers({ toFake: ['Date'] })
+        vi.setSystemTime(new Date('2026-12-10T10:10:00Z'))
+        const held = (since: string) =>
+            idle({
+                disk_hold: { reason: '3.0 GB free, limit 10 GB', since },
+                provider_holds: [
+                    { provider: 'claude', since, until: '2099-12-01T16:00:00Z' },
+                    { provider: 'codex', since, until: '2099-12-01T16:00:00Z' },
+                ],
+            })
+        const stats = { running: 0, queued: 0, max_parallel: 4 }
+        const wrapper = mount(AgentQueueState, {
+            props: {
+                queue: idle(),
+                stats,
+                queues: {
+                    '.': { queue: held('2026-12-10T10:00:00Z'), queue_stats: stats },
+                    standards: { queue: held('2026-12-10T09:00:00Z'), queue_stats: stats },
+                    website: { queue: idle(), queue_stats: stats },
+                },
+            },
+        })
+        const items = texts(wrapper, '.queue-state__item')
+        expect(items).toHaveLength(3)
+        expect(items.every((item) => item.includes('in 2 folders'))).toBe(true)
+        expect(items.filter((item) => item.includes('claude usage held'))).toHaveLength(1)
+        expect(items.filter((item) => item.includes('codex usage held'))).toHaveLength(1)
+        const folders = texts(wrapper, '[data-testid="agent-queue-state-folder"]')
+        expect(folders[1]).toContain('Only the shared holds listed above.')
+        expect(folders[2]).toContain('Nothing holds work back.')
+        // The earliest folder's start counts.
+        expect(items.find((item) => item.includes('3.0 GB free'))).toMatch(/1 ?h/)
+        const line = wrapper.get('[data-testid="agent-queue-state-line"]').text()
+        expect(line).toContain('Provider hold 2')
+        expect(line).toContain('Disk gate 1')
+    })
 })

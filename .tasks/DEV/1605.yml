@@ -1,11 +1,10 @@
 title: Effort accepts nan and inf, which breaks the effort totals
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T00:22:33.985583+00:00
-modified: 2026-12-23T10:32:33.235677+00:00
+modified: 2026-12-23T11:16:15.356827+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -14,6 +13,8 @@ relationships:
   - DEV-1592
   - DEV-1562
   - DEV-1636
+  - DEV-1614
+  - DEV-1523
 comments:
 - date: 2026-12-23T09:28:17.881027+00:00
   author: claude
@@ -84,10 +85,49 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51306204161'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T11:15:03.650716+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `afa726102` is on `main` and `origin/main`.
+
+    - **Conflict:** `crates/lotar-lib/tests/integration.rs`, mod list only. Kept both lines (`dev1605_effort_values_test`, `dev1621_assignment_during_end_rules_test`).
+    - **CI run 1** (`fb7653dbf`) failed only `dev584_usage_limit_pause_test::a_reset_more_than_7_days_away_waits_the_default_and_says_so` ("timed out waiting for the retry"). It passed alone locally (all 14 dev584 tests, 6 s). As AGENTS.md says, I added it to the serial `wall-clock` group in `.config/nextest.toml`, amended into the DEV-1605 commit.
+    - **CI run 2** (`1245be6d0`) passed. `main` moved on (DEV-1614), so I rebased cleanly and CI run 3 (`ec6a431c8`) passed: https://github.com/localtaskrepo/lotar/actions/runs/51315543107
+    - **lotar files:** the main checkout's `.tasks` changes are amended into the merged commit.
+    - **Trust:** no rules or config changed, so I didn't run `lotar trust`.
+    - **Follow-up:** [DEV-1636](https://lotar.pyxzl.net/task/DEV-1636) already exists. Nothing new to file.
+  report:
+    commits:
+    - hash: afa726102
+      what: DEV-1605 fix, rebased onto main 10f6e9c7e, landed and pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51315543107 on ec6a431c8 (same tree as afa726102 minus .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51315543107 on ec6a431c8
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51315543107 on ec6a431c8
+    next: 'None: DEV-1636 already tracks the group-total overflow'
+  job: job-20261223T101048.698Z-409
+- date: 2026-12-23T11:16:06.606477+00:00
+  author: automation
+  text: DEV-1605 is on main (`@localtaskrepo/lotar` at `afa726102`, `step lotar` at `afa726102`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: afa7261024226f4588b8aa6456954f851ad6f8a8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f370143c5a5859d86c1029b76c8d01deb91193bec47b1b2a5bd989150d3f833
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4946df19dcf5c3ec0adc867af5a3cba1f315d4c2c685fddbbb1a73806c8e9306
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab81c717907ee66989f7f549fcb3e1f33572b900957a558322a38c37cc04f69db
+releases:
+- 34
 description: |-
   An effort of `nan` or `inf` is accepted and saved, and it breaks the totals of every ticket in the same group.
 
@@ -231,4 +271,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab81c717907ee66989f7f549fcb3e1f33572b900957a558322a38c37cc04f69db
+- at: 2026-12-23T11:15:04.018824+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1614"]}'
+- at: 2026-12-23T11:15:24.962867+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-23T11:16:06.375597+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T11:16:06.798292+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T11:16:07.157742+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-23T11:16:08.073744+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T11:16:15.156656+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T11:16:15.356827+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude
