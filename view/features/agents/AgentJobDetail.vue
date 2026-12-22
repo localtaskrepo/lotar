@@ -138,7 +138,7 @@
 
       <section class="job-detail__section" aria-label="Log">
         <h3 class="job-detail__heading">Log</h3>
-        <AgentT3Thread v-if="job.runner === 't3'" :job-id="job.id" />
+        <AgentT3Thread v-if="job.runner === 't3' && hasAgentFeature('t3')" :job-id="job.id" />
         <div class="job-detail__log">
           <div v-if="logsLoading" class="muted">Loading logs…</div>
           <div v-else-if="logsError" class="error">{{ logsError }}</div>
@@ -167,29 +167,23 @@
 </template>
 
 <script setup lang="ts">
+import { hasAgentFeature } from './capabilities'
 import { computed, ref, watch } from 'vue'
-import { api } from '../api/client'
-import type { AgentJob, AgentJobLogEntry, TaskRelationships } from '../api/types'
-import { formatDateTime, formatRelativeTime } from '../utils/date'
-import { errorText } from '../utils/errors'
-import { projectOf } from '../utils/text'
-import {
-  describeUsage,
-  formatCost,
-  isActiveJob,
-  isToolLine,
-  jobDuration,
-  runSettings,
-  usageDetail,
-} from '../utils/agentJobs'
+import { api } from '../../api/client'
+import type { AgentJob, AgentJobLogEntry } from '../../api/agentTypes'
+import type { TaskRelationships } from '../../api/types'
+import { formatDateTime, formatRelativeTime } from '../../utils/date'
+import { errorText } from '../../utils/errors'
+import { projectOf } from '../../utils/text'
+import { describeUsage, formatCost, isActiveJob, isToolLine, jobDuration, runSettings, usageDetail } from './agentJobs'
 import AgentJobLog from './AgentJobLog.vue'
 import AgentRunInputs from './AgentRunInputs.vue'
 import AgentT3Thread from './AgentT3Thread.vue'
-import IconGlyph from './IconGlyph.vue'
-import MarkdownContent from './MarkdownContent.vue'
-import UiButton from './UiButton.vue'
-import UiInput from './UiInput.vue'
-import UiModal from './UiModal.vue'
+import IconGlyph from '../../components/IconGlyph.vue'
+import MarkdownContent from '../../components/MarkdownContent.vue'
+import UiButton from '../../components/UiButton.vue'
+import UiInput from '../../components/UiInput.vue'
+import UiModal from '../../components/UiModal.vue'
 
 // The Agents page's drawer for one job and its ticket (DEV-1327): the job, its
 // ticket's chain of jobs, the related tickets, the log and the message box.

@@ -80,7 +80,7 @@ describe.concurrent('Task timeline (DEV-518)', () => {
                     }
 
                     // The profile is the run's author.
-                    expect(await page.locator('.timeline__item--job .task-panel__history-actor').textContent()).toBe(
+                    expect(await page.locator('[data-kind="job"] .task-panel__history-actor').textContent()).toBe(
                         '@fix',
                     );
 

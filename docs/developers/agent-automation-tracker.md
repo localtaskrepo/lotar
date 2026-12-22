@@ -224,8 +224,8 @@ The following test scenarios are NOT yet covered. Most require complex setup (sp
 | REST routes | `crates/lotar-lib/src/routes/jobs.rs` (job endpoints), `crates/lotar-lib/src/routes/automation.rs` (automation endpoints) |
 | API DTOs | `crates/lotar-agent/src/api_types.rs` (over the task types in `crates/lotar-core/src/api_types.rs`) |
 | MCP handlers | `crates/lotar-lib/src/mcp/server/handlers/agent.rs` |
-| UI page | `view/pages/AgentJobs.vue` |
-| UI types | `view/api/types.ts` |
+| UI page | `view/features/agents/AgentJobs.vue` |
+| UI types | `view/api/agentTypes.ts` |
 | Templates | `crates/lotar-lib/src/cli/handlers/config/init/templates/agent-pipeline.yml`, `crates/lotar-lib/src/cli/handlers/config/init/templates/agent-reviewed.yml`, `crates/lotar-lib/src/cli/handlers/config/init/templates/agent-team.yml` |
 | Integration tests | `crates/lotar-lib/tests/agent_automation_integration_test.rs`, `crates/lotar-lib/tests/agent_safety_test.rs`, `crates/lotar-lib/tests/cli_agent_check_test.rs`, `crates/lotar-lib/tests/cli_single_field_automation_test.rs`, `crates/lotar-agent/tests/dev59_automation_composition_test.rs`, `crates/lotar-lib/tests/dev102_automation_noop_test.rs` |
 | Smoke: CLI automation | `smoke/tests/cli.automation.smoke.spec.ts` |

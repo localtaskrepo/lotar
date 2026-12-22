@@ -23,7 +23,7 @@ excludeAgent: ["code-review"]
 ## Contract sync
 
 Changing a REST input/output shape means updating **all three** together:
-`crates/lotar-core/src/api_types.rs` (or `crates/lotar-agent/src/api_types.rs`), `view/api/types.ts`, `docs/openapi.json`. See the
+`crates/lotar-core/src/api_types.rs` (or `crates/lotar-agent/src/api_types.rs`), `view/api/types.ts` (or `view/api/agentTypes.ts`), `docs/openapi.json`. See the
 `api-contract-change-end-to-end` skill.
 
 ## Change discipline

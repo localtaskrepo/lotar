@@ -80,11 +80,11 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { StatusFailedJob, StatusFeed } from '../api/types'
-import { formatDateTime } from '../utils/date'
-import IconGlyph from './IconGlyph.vue'
-import UiButton from './UiButton.vue'
-import UiCard from './UiCard.vue'
+import type { StatusFailedJob, StatusFeed } from '../../api/agentTypes'
+import { formatDateTime } from '../../utils/date'
+import IconGlyph from '../../components/IconGlyph.vue'
+import UiButton from '../../components/UiButton.vue'
+import UiCard from '../../components/UiCard.vue'
 
 // The Agents page's "Last 24 hours" (DEV-1476): `/api/status` `jobs_24h`, the runs per profile by the hour
 // they were queued (owner 2026-12-20: "runs by queued hour (today's /api/status data)").

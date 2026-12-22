@@ -15,9 +15,9 @@ description: Choose meaningful behavior checks and run targeted Rust, UI, or smo
   runs the existing specs that reach the change: UI unit specs that import a
   changed file, smoke specs for a changed page's route, an API path a changed
   file calls (specs that watch those requests) or serves, a changed smoke helper
-  or fake agent, agent job code, and `perf.budgets` for any UI or HTTP route
-  change. It prints each pick with its reason and lists the changed files it
-  could not map; cover those yourself (Rust: nextest). `--list` only prints;
+  or fake agent, agent job code, a CSS class or test id the change removes from
+  the UI, and `perf.budgets` for any UI or HTTP route change. It prints each
+  pick with its reason and lists the changed files it could not map; cover those yourself (Rust: nextest). `--list` only prints;
   `--no-build` skips `npm run build:smoke`. A spec it should have picked and
   didn't is a bug in the script: fix its rule, with a case in
   `scripts/tests/changed-tests.test.mjs`.

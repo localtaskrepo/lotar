@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 import type { ConfigInspectResult, GlobalConfigRaw, ProjectConfigRaw, ResolvedConfigDTO } from '../api/types'
 import { useConfigForm } from '../composables/useConfigForm'
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 // DEV-146: every settable config field has a bespoke control, and list
 // restrictions distinguish inherit / any (*) / only these / none ([]).

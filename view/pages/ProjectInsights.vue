@@ -84,7 +84,7 @@
 
     <nav class="insights-tabs" role="tablist" aria-label="Insight views">
       <button
-        v-for="lens in LENSES"
+        v-for="lens in lenses"
         :id="`insights-tab-${lens.key}`"
         :key="lens.key"
         type="button"
@@ -138,7 +138,6 @@ import { api } from '../api/client'
 import type { InsightsQuery, InsightsResponse, TaskValuesDTO } from '../api/types'
 import FilterBar from '../components/FilterBar.vue'
 import { fmt, provideInsights, toDay, type PeriodChoice } from '../components/insights/insightsContext'
-import AgentsLens from '../components/insights/lenses/AgentsLens.vue'
 import DeliveryLens from '../components/insights/lenses/DeliveryLens.vue'
 import MyWorkLens from '../components/insights/lenses/MyWorkLens.vue'
 import OverviewLens from '../components/insights/lenses/OverviewLens.vue'
@@ -153,16 +152,22 @@ import { buildServerFilter, useProjectFilterSync } from '../composables/useFilte
 import { useSprintFilterOptions, useSprints } from '../composables/useSprints'
 import { useReleaseFilterOptions, useReleases } from '../composables/useReleases'
 import { useSse } from '../composables/useSse'
+import { featureInsightsLenses, insertBefore } from '../features/registry'
 import { isPeriodKey, PERIOD_OPTIONS } from '../utils/insightsMetrics'
 import { storageGet, storageSet } from '../utils/storage'
 import { compareVersionText } from '../utils/versions'
 
 defineOptions({ name: 'ProjectInsights' })
 
-type LensKey = 'overview' | 'delivery' | 'team' | 'planning' | 'quality' | 'agents' | 'mine'
+interface Lens {
+  key: string
+  label: string
+  note: string
+  component: Component
+}
 
 const { projectName, projectLabel } = useProjectNames()
-const LENSES: Array<{ key: LensKey; label: string; note: string; component: Component }> = [
+const CORE_LENSES: Lens[] = [
   {
     key: 'overview',
     label: 'Overview',
@@ -194,18 +199,16 @@ const LENSES: Array<{ key: LensKey; label: string; note: string; component: Comp
     component: QualityLens,
   },
   {
-    key: 'agents',
-    label: 'Agents',
-    note: "For whoever pays for the agents: what lotar's agent jobs cost, in tokens and money, and how often they fail, stall or wait.",
-    component: AgentsLens,
-  },
-  {
     key: 'mine',
     label: 'My work',
     note: 'Your own open work, deadlines and what you completed.',
     component: MyWorkLens,
   },
 ]
+
+const lenses = computed(() =>
+  insertBefore(CORE_LENSES, featureInsightsLenses.value, (entry, lens) => entry.key === lens.before),
+)
 
 /** URL keys holding this page's view state; they survive project changes. */
 const VIEW_QUERY_KEYS = ['view', 'period', 'from', 'to']
@@ -395,9 +398,9 @@ function clearFilters() {
 const isPeriodChoice = (value: unknown): value is PeriodChoice => value === 'custom' || isPeriodKey(value)
 const isDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
 
-function readLens(): LensKey {
+function readLens(): string {
   const candidate = route.query.view ?? storageGet('lotar.insights.view')
-  return LENSES.some((lens) => lens.key === candidate) ? (candidate as LensKey) : 'overview'
+  return lenses.value.some((lens) => lens.key === candidate) ? String(candidate) : 'overview'
 }
 function readPeriod(): PeriodChoice {
   const candidate = route.query.period ?? storageGet('lotar.insights.period')
@@ -407,7 +410,7 @@ function readDay(key: 'from' | 'to'): string {
   const candidate = route.query[key] ?? storageGet(`lotar.insights.${key}`)
   return isDay(candidate) ? candidate : ''
 }
-const activeLens = ref<LensKey>(readLens())
+const activeLens = ref(readLens())
 const period = ref<PeriodChoice>(readPeriod())
 const customFrom = ref(readDay('from'))
 const customTo = ref(readDay('to'))
@@ -416,7 +419,7 @@ const customRangeComplete = computed(
 )
 const activeLensInfo = computed(() =>
   required(
-    LENSES.find((lens) => lens.key === activeLens.value),
+    lenses.value.find((lens) => lens.key === activeLens.value),
     `insights lens ${activeLens.value}`,
   ),
 )
@@ -437,21 +440,21 @@ function writeViewQuery() {
   const same = VIEW_QUERY_KEYS.every((key) => (route.query[key] ?? undefined) === next[key])
   if (!same) void router.replace({ path: '/insights', query: next })
 }
-function setLens(key: LensKey) {
+function setLens(key: string) {
   activeLens.value = key
   storageSet('lotar.insights.view', key)
   writeViewQuery()
 }
-function focusLens(key: LensKey) {
+function focusLens(key: string) {
   setLens(key)
   document.getElementById(`insights-tab-${key}`)?.focus()
 }
 function focusEdgeLens(edge: 'first' | 'last') {
-  focusLens(itemAt(LENSES, edge === 'first' ? 0 : LENSES.length - 1, 'insights lens').key)
+  focusLens(itemAt(lenses.value, edge === 'first' ? 0 : lenses.value.length - 1, 'insights lens').key)
 }
 function stepLens(direction: number) {
-  const index = LENSES.findIndex((lens) => lens.key === activeLens.value)
-  focusLens(itemAt(LENSES, (index + direction + LENSES.length) % LENSES.length, 'insights lens').key)
+  const index = lenses.value.findIndex((lens) => lens.key === activeLens.value)
+  focusLens(itemAt(lenses.value, (index + direction + lenses.value.length) % lenses.value.length, 'insights lens').key)
 }
 function setPeriod(value: string) {
   if (!isPeriodChoice(value)) return

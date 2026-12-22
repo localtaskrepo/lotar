@@ -124,6 +124,24 @@ impl AgentRunnerKind {
         }
     }
 
+    /// The CLI's own name, for people: `Claude Code` for `claude`.
+    pub const fn label(&self) -> &'static str {
+        match self {
+            Self::Codex => "Codex",
+            Self::Claude => "Claude Code",
+            Self::Copilot => "GitHub Copilot",
+            Self::Gemini => "Gemini",
+            Self::Cursor => "Cursor",
+            Self::Amp => "Amp",
+            Self::Droid => "Factory Droid",
+            Self::Opencode => "OpenCode",
+            Self::Kilo => "Kilo Code",
+            Self::Antigravity => "Antigravity",
+            Self::T3 => "T3 Code",
+            Self::Command => "Command",
+        }
+    }
+
     /// Every runner a profile may name.
     pub const ALL: [AgentRunnerKind; 12] = [
         Self::Claude,

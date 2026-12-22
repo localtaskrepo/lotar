@@ -1,7 +1,8 @@
 import { computed, reactive, ref, watch, type ComputedRef, type Ref } from 'vue'
 import type { ConfigInspectResult, ConfigSource, ProjectDTO } from '../api/types'
 import type { BuildContext, CheckContext, LoadedProperties, PopulateContext } from '../utils/configFieldRules'
-import { CONFIG_CHECKS, CONFIG_SECTIONS } from '../utils/configSections'
+import { featureConfigSections } from '../features/registry'
+import { configSections, type ConfigSectionDefinition } from '../utils/configSections'
 import { provenanceClass as getProvenanceClass, provenanceLabel as getProvenanceLabel } from '../utils/provenance'
 
 export type ToggleValue = 'inherit' | 'true' | 'false'
@@ -13,9 +14,6 @@ export type ToggleValue = 'inherit' | 'true' | 'false'
  * clears the override).
  */
 export type ListMode = 'inherit' | 'any' | 'list' | 'none'
-
-/** Where agent instructions come from; `inherit` is project scope only. */
-export type AgentInstructionsMode = 'inherit' | 'builtin' | 'inline' | 'file'
 
 export interface BranchAliasEntry {
     key: string
@@ -33,6 +31,7 @@ export interface TagColorEntry {
     color: string
 }
 
+/** The page's settings; a feature adds its own section's fields by declaration merging. */
 export interface ConfigFormState {
     serverPort: string
     defaultProject: string
@@ -89,23 +88,6 @@ export interface ConfigFormState {
     versionFields: string[]
     syncReportsDir: string
     syncWriteReports: ToggleValue
-    agentContextEnabled: ToggleValue
-    agentContextExtension: string
-    agentLogsDir: string
-    agentInstructionsMode: AgentInstructionsMode
-    agentInstructions: string
-    agentInstructionsFile: string
-    agentWorktreeEnabled: ToggleValue
-    agentWorktreeDir: string
-    agentWorktreeBranchPrefix: string
-    /** DEV-153: job limit and cleanup after jobs. */
-    agentWorktreeMaxParallelJobs: string
-    agentWorktreeCleanupOnDone: ToggleValue
-    agentWorktreeCleanupOnFailure: ToggleValue
-    agentWorktreeCleanupOnCancel: ToggleValue
-    agentWorktreeCleanupDeleteBranches: ToggleValue
-    agentWorktreeCleanupIgnoredFiles: ToggleValue
-    agentWorktreeCleanupPaths: string[]
     /** Global-only sprint defaults. */
     sprintLength: string
     sprintOverdueAfter: string
@@ -123,32 +105,10 @@ export interface ConfigFormState {
     uiThemeFile: string
 }
 
-export type ToggleField =
-    | 'autoSetReporter'
-    | 'autoReciprocalRelationships'
-    | 'autoLinkMentions'
-    | 'autoAssignOnStatus'
-    | 'autoCodeownersAssign'
-    | 'autoTagsFromPath'
-    | 'autoBranchInferType'
-    | 'autoBranchInferStatus'
-    | 'autoBranchInferPriority'
-    | 'autoIdentity'
-    | 'autoIdentityGit'
-    | 'scanEnableTicketWords'
-    | 'scanEnableMentions'
-    | 'scanStripAttributes'
-    | 'strictMembers'
-    | 'autoPopulateMembers'
-    | 'syncWriteReports'
-    | 'agentContextEnabled'
-    | 'agentWorktreeEnabled'
-    | 'agentWorktreeCleanupOnDone'
-    | 'agentWorktreeCleanupOnFailure'
-    | 'agentWorktreeCleanupOnCancel'
-    | 'agentWorktreeCleanupDeleteBranches'
-    | 'agentWorktreeCleanupIgnoredFiles'
-    | 'sprintNotificationsEnabled'
+/** The form fields that hold an on/off setting. */
+export type ToggleField = {
+    [K in keyof ConfigFormState]: ConfigFormState[K] extends ToggleValue ? K : never
+}[keyof ConfigFormState]
 
 export type AliasField = 'branchTypeAliases' | 'branchStatusAliases' | 'branchPriorityAliases'
 
@@ -167,6 +127,7 @@ type ToggleOption = {
 }
 
 type UseConfigFormReturn = {
+    sections: readonly ConfigSectionDefinition[]
     form: ConfigFormState
     baseline: Ref<ConfigFormState | null>
     errors: Record<string, string | null>
@@ -218,8 +179,11 @@ type UseConfigFormReturn = {
 
 export function useConfigForm({ project, projects, inspectData, saving }: UseConfigFormOptions): UseConfigFormReturn {
     const savingRef = saving ?? ref(false)
+    // One list for the page's lifetime: a feature that registers later has no loaded values here.
+    const sections = configSections.value
 
     const form = reactive<ConfigFormState>({
+        ...(Object.assign({}, ...featureConfigSections.value.map((section) => section.initial())) as ConfigFormState),
         serverPort: '',
         defaultProject: '',
         attachmentsDir: '',
@@ -266,22 +230,6 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
         versionFields: [],
         syncReportsDir: '',
         syncWriteReports: 'true',
-        agentContextEnabled: 'true',
-        agentContextExtension: '',
-        agentLogsDir: '',
-        agentInstructionsMode: 'builtin',
-        agentInstructions: '',
-        agentInstructionsFile: '',
-        agentWorktreeEnabled: 'false',
-        agentWorktreeDir: '',
-        agentWorktreeBranchPrefix: '',
-        agentWorktreeMaxParallelJobs: '',
-        agentWorktreeCleanupOnDone: 'false',
-        agentWorktreeCleanupOnFailure: 'false',
-        agentWorktreeCleanupOnCancel: 'false',
-        agentWorktreeCleanupDeleteBranches: 'false',
-        agentWorktreeCleanupIgnoredFiles: 'true',
-        agentWorktreeCleanupPaths: [],
         sprintLength: '',
         sprintOverdueAfter: '',
         sprintCapacityPoints: '',
@@ -556,24 +504,12 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
                 return global.auto_populate_members ?? null
             case 'syncWriteReports':
                 return global.sync_write_reports
-            case 'agentContextEnabled':
-                return global.agent_context_enabled ?? null
-            case 'agentWorktreeEnabled':
-                return global.agent_worktree?.enabled ?? null
-            case 'agentWorktreeCleanupOnDone':
-                return global.agent_worktree?.cleanup_on_done ?? null
-            case 'agentWorktreeCleanupOnFailure':
-                return global.agent_worktree?.cleanup_on_failure ?? null
-            case 'agentWorktreeCleanupOnCancel':
-                return global.agent_worktree?.cleanup_on_cancel ?? null
-            case 'agentWorktreeCleanupDeleteBranches':
-                return global.agent_worktree?.cleanup_delete_branches ?? null
-            case 'agentWorktreeCleanupIgnoredFiles':
-                return global.agent_worktree?.cleanup_ignored_files ?? null
             case 'sprintNotificationsEnabled':
                 return global.sprint_notifications?.enabled ?? null
-            default:
-                return null
+            default: {
+                const own = featureConfigSections.value.map((section) => section.globalToggle(field, global))
+                return own.find((value) => value !== undefined) ?? null
+            }
         }
     }
 
@@ -599,7 +535,8 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
 
     /** Property maps as loaded for this scope; saving keeps their other properties. */
     const loaded: LoadedProperties = { tagProperties: {}, fieldProperties: {} }
-    const rules = CONFIG_SECTIONS.flatMap((section) => section.rules)
+    const rules = sections.flatMap((section) => section.rules)
+    const checks = Object.fromEntries(sections.flatMap((section) => Object.entries(section.checks)))
 
     function checkContext(): CheckContext {
         return {
@@ -612,7 +549,7 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
     }
 
     function validateField(field: string) {
-        const check = CONFIG_CHECKS[field]
+        const check = checks[field]
         if (!check) return
         const message = check.run(checkContext())
         errors[field] = message
@@ -621,7 +558,7 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
 
     function validateAll(): boolean {
         const scope = isGlobal.value ? 'global' : 'project'
-        for (const [field, check] of Object.entries(CONFIG_CHECKS)) {
+        for (const [field, check] of Object.entries(checks)) {
             if (!check.scope || check.scope === scope) validateField(field)
         }
         return !hasErrors.value
@@ -656,6 +593,7 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
     }
 
     return {
+        sections,
         form,
         baseline,
         errors,

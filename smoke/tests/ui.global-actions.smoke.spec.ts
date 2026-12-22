@@ -94,7 +94,7 @@ describe.concurrent('Global task action and compact toolbars (DEV-98)', () => {
                             '/preferences',
                         ]) {
                             await page.goto(`${server.url}${route}`);
-                            expect(await globalCreate.isVisible()).toBe(true);
+                            await globalCreate.waitFor({ state: 'visible' });
                             await globalCreate.focus();
                             await globalCreate.press('Enter');
                             const panel = page.getByRole('dialog', { name: 'Create task', exact: true });

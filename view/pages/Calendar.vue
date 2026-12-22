@@ -206,7 +206,7 @@
                       <span class="title">{{ shortTitle(t.title) }}</span>
                     </div>
                   </TaskHoverCard>
-                  <AgentActivityIndicator :task-id="t.id" class="calendar-agent" />
+                  <FeatureSlot name="task-badge" :task-id="t.id" class="calendar-agent" />
                 </li>
                 <li
                   v-if="hiddenCountFor(cell) > 0"
@@ -266,7 +266,7 @@
                 <span class="title">{{ t.title }}</span>
               </div>
             </TaskHoverCard>
-            <AgentActivityIndicator :task-id="t.id" label class="calendar-agent" />
+            <FeatureSlot name="task-badge" :task-id="t.id" label class="calendar-agent" />
           </li>
         </ul>
       </div>
@@ -284,7 +284,7 @@ import type { TaskDTO } from '../api/types'
 import ColumnsMenu from '../components/ColumnsMenu.vue'
 import FilterBar from '../components/FilterBar.vue'
 import IconGlyph from '../components/IconGlyph.vue'
-import AgentActivityIndicator from '../components/AgentActivityIndicator.vue'
+import FeatureSlot from '../features/FeatureSlot'
 import AttachmentTile from '../components/AttachmentTile.vue'
 import TaskHoverCard from '../components/TaskHoverCard.vue'
 import { firstPreviewImage, taskAttachments } from '../utils/taskAttachments'

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 import type { ConfigInspectResult, GlobalConfigRaw, ProjectConfigRaw, ResolvedConfigDTO } from '../api/types'
 import { useConfigForm, type ConfigFormState } from '../composables/useConfigForm'
-import { CONFIG_SECTIONS } from '../utils/configSections'
+import { configSections } from '../utils/configSections'
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 // DEV-1511: every Config page field, populated from a config, built back into
 // a payload and validated. The sections own these rules; this pins them.
@@ -882,13 +885,13 @@ describe('config form fields (DEV-1511)', () => {
 
     it('has a message case for every validated key', () => {
         const covered = new Set(cases.map(([, key]) => key))
-        const validated = CONFIG_SECTIONS.flatMap((section) => section.errorKeys)
+        const validated = configSections.value.flatMap((section) => section.errorKeys)
         expect(validated.filter((key) => !covered.has(key))).toEqual([])
     })
 
     it('puts every form field in exactly one section', () => {
-        const fields = CONFIG_SECTIONS.flatMap((section) => section.fields)
+        const fields = configSections.value.flatMap((section) => section.fields)
         expect(new Set(fields).size).toBe(fields.length)
-        expect([...fields].sort()).toEqual(Object.keys(load('').form).sort())
+        expect(new Set<string>(fields)).toEqual(new Set(Object.keys(load('').form)))
     })
 })

@@ -125,7 +125,9 @@
             <div class="queue-row__main">
               <div class="queue-row__identity">
                 <button class="chip" type="button" @click="openTask(entry.ticket_id)">{{ entry.ticket_id }}</button>
-                <span class="queue-kind" :class="`queue-kind--${kindClass(entry.kind)}`">{{ entry.kind }}</span>
+                <span class="queue-kind" :class="{ 'queue-kind--first': firstKinds.has(entry.kind) }">{{
+                  entry.kind
+                }}</span>
                 <span class="queue-row__priority">{{ entry.priority || 'No priority' }}</span>
                 <span class="phase-chip">{{ entry.agent ? `@${entry.agent}` : entry.runner }}</span>
                 <span v-if="ticketInfo[entry.ticket_id]?.title" class="ticket-title">{{
@@ -479,13 +481,13 @@
 </template>
 
 <script setup lang="ts">
-import { errorText } from '../utils/errors'
-import PageHeader from '../components/PageHeader.vue'
+import { errorText } from '../../utils/errors'
+import PageHeader from '../../components/PageHeader.vue'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { routerKey } from 'vue-router'
-import { api } from '../api/client'
-import { formatDateTime, formatRelativeTime } from '../utils/date'
-import { projectOf } from '../utils/text'
+import { api } from '../../api/client'
+import { formatDateTime, formatRelativeTime } from '../../utils/date'
+import { projectOf } from '../../utils/text'
 import type {
   AgentJob,
   AgentJobListQuery,
@@ -502,26 +504,27 @@ import type {
   AgentQueuedTicket,
   QueueStall,
   StatusOdd,
-} from '../api/types'
-import AgentHostsCard from '../components/AgentHostsCard.vue'
-import AgentActivity24h from '../components/AgentActivity24h.vue'
-import AgentJobDetail from '../components/AgentJobDetail.vue'
-import AgentProfilesTable from '../components/AgentProfilesTable.vue'
-import AgentQueueState from '../components/AgentQueueState.vue'
-import AgentUsagePanel from '../components/AgentUsagePanel.vue'
-import AgentRunDialog from '../components/AgentRunDialog.vue'
-import IconGlyph from '../components/IconGlyph.vue'
-import AgentSetupPanel from '../components/AgentSetupPanel.vue'
-import MarkdownContent from '../components/MarkdownContent.vue'
-import { formatCost, isFailedJob, jobDuration } from '../utils/agentJobs'
-import UiButton from '../components/UiButton.vue'
-import UiCard from '../components/UiCard.vue'
-import UiEmptyState from '../components/UiEmptyState.vue'
-import UiInput from '../components/UiInput.vue'
-import UiModal from '../components/UiModal.vue'
-import UiSelect from '../components/UiSelect.vue'
-import { useSse } from '../composables/useSse'
-import { useTaskPanelController } from '../composables/useTaskPanelController'
+} from '../../api/agentTypes'
+import AgentHostsCard from './AgentHostsCard.vue'
+import AgentActivity24h from './AgentActivity24h.vue'
+import AgentJobDetail from './AgentJobDetail.vue'
+import AgentProfilesTable from './AgentProfilesTable.vue'
+import AgentQueueState from './AgentQueueState.vue'
+import AgentUsagePanel from './AgentUsagePanel.vue'
+import AgentRunDialog from './AgentRunDialog.vue'
+import IconGlyph from '../../components/IconGlyph.vue'
+import AgentSetupPanel from './AgentSetupPanel.vue'
+import MarkdownContent from '../../components/MarkdownContent.vue'
+import { formatCost, isFailedJob, jobDuration } from './agentJobs'
+import UiButton from '../../components/UiButton.vue'
+import UiCard from '../../components/UiCard.vue'
+import UiEmptyState from '../../components/UiEmptyState.vue'
+import UiInput from '../../components/UiInput.vue'
+import UiModal from '../../components/UiModal.vue'
+import UiSelect from '../../components/UiSelect.vue'
+import { agentCapabilities } from './capabilities'
+import { changesJobState, useAgentJobsFeed, type AgentJobEvent, type AgentJobEventKind } from './useAgentJobsFeed'
+import { useTaskPanelController } from '../../composables/useTaskPanelController'
 
 // The page in sections (DEV-1327, the owner's layout A): what runs, what waits,
 // the finished jobs paged with failures first, and one job's details in a drawer.
@@ -685,9 +688,10 @@ const moveActions = [
 
 const queueKey = (entry: AgentQueuedTicket) => `${entry.ticket_id}:${entry.agent}:${entry.runner ?? ''}`
 
-function kindClass(kind: string) {
-  return ['release', 'merge', 'review', 'fix', 'run'].includes(kind) ? kind : 'other'
-}
+// Kinds the queue starts ahead of others stand out.
+const firstKinds = computed(
+  () => new Set(agentCapabilities.value.kinds.filter((kind) => kind.starts_first).map((kind) => kind.name)),
+)
 
 function canMove(index: number, to: AgentQueueMove) {
   const pending = queue.value?.pending ?? []
@@ -913,8 +917,7 @@ function onRunStarted(job: AgentJob) {
   mergeJob(job)
 }
 
-let sse: ReturnType<typeof useSse> | null = null
-const sseUnsubscribers: Array<() => void> = []
+let stopFeed: (() => void) | null = null
 
 // Events can arrive while a list request is still in flight (and events
 // delivered before the stream opens are lost entirely). Each applied event
@@ -1061,19 +1064,10 @@ watch([jobSearch, ticketFilter], () => {
   }, 300)
 })
 
-/** An agent_job_* SSE payload: the job's fields plus the event's message, time and log sequence. */
-type AgentJobEventPayload = Partial<Omit<AgentJob, 'last_message'>> & {
-  message?: string | null
-  tool?: AgentJobTool | null
-  plan?: AgentJobPlanEntry[] | null
-  at: string
-  sequence: number
-}
-
 const LOG_ONLY_KINDS = new Set(['agent_job_thought', 'agent_job_plan', 'agent_job_orphaned', 'agent_job_stalled'])
 
-function updateFromEvent(payload: AgentJobEventPayload | null, kind: string) {
-  if (!payload?.id) return
+function updateFromEvent(kind: AgentJobEventKind, payload: AgentJobEvent) {
+  if (!payload.id) return
   const next: AgentJob = {
     id: payload.id,
     ticket_id: payload.ticket_id || 'UNKNOWN',
@@ -1103,26 +1097,19 @@ function updateFromEvent(payload: AgentJobEventPayload | null, kind: string) {
   }
   mergeJob(next)
   recentEventJobs.set(next.id, { job: next, seq: ++eventSeq })
-  if (kind.startsWith('agent_job_')) {
-    const entry: AgentJobLogEntry = {
-      kind,
-      at: payload.at,
-      message: payload.message ?? null,
-      sequence: payload.sequence,
-      tool: payload.tool ?? null,
-      plan: payload.plan ?? null,
-    }
-    updateLogEntries(next.id, [entry])
+  if (payload.at && typeof payload.sequence === 'number') {
+    updateLogEntries(next.id, [
+      {
+        kind,
+        at: payload.at,
+        message: payload.message ?? null,
+        sequence: payload.sequence,
+        tool: payload.tool ?? null,
+        plan: payload.plan ?? null,
+      },
+    ])
   }
-  if (
-    [
-      'agent_job_started',
-      'agent_job_completed',
-      'agent_job_failed',
-      'agent_job_cancelled',
-      'agent_job_paused',
-    ].includes(kind)
-  ) {
+  if (changesJobState(kind)) {
     refreshTicketSoon(next.ticket_id)
     scheduleQueueRefresh()
     if (mayJoinTrace(next)) scheduleTraceRefresh()
@@ -1390,71 +1377,26 @@ function openTask(taskId: string) {
 
 const formatDate = (value?: string | null) => formatDateTime(value, { empty: 'unknown' })
 
-const JOB_EVENT_KINDS = [
-  'agent_job_started',
-  'agent_job_init',
-  'agent_job_progress',
-  'agent_job_message',
-  'agent_job_tool',
-  'agent_job_thought',
-  'agent_job_plan',
-  'agent_job_input',
-  'agent_job_question',
-  'agent_job_result',
-  'agent_job_completed',
-  'agent_job_failed',
-  'agent_job_cancelled',
-  'agent_job_paused',
-  'agent_job_orphaned',
-  'agent_job_stalled',
-]
-
-function setupSse() {
-  if (sse) sse.close()
-  sseUnsubscribers.splice(0).forEach((fn) => fn())
-  sse = useSse('/api/events', {
-    kinds: [...JOB_EVENT_KINDS, 'agent_queue_changed', 'task_updated'].join(','),
-  })
-
-  const onTaskUpdated = (ev: MessageEvent) => {
-    try {
-      const id = JSON.parse(ev.data || '{}')?.id
-      if (typeof id === 'string' && ticketInfo.value[id]) void loadTicket(id)
-    } catch {
-      // Ignore malformed payloads.
-    }
-  }
-  sse?.on('task_updated', onTaskUpdated)
-  sseUnsubscribers.push(() => sse?.off('task_updated', onTaskUpdated))
-  sse?.on('agent_queue_changed', scheduleQueueRefresh)
-  sseUnsubscribers.push(() => sse?.off('agent_queue_changed', scheduleQueueRefresh))
-
-  JOB_EVENT_KINDS.forEach((kind) => {
-    const wrapped = (ev: MessageEvent) => {
-      if (!ev.data) return
-      try {
-        updateFromEvent(JSON.parse(String(ev.data)) as AgentJobEventPayload | null, kind)
-      } catch (err) {
-        console.warn('Failed to parse agent job SSE payload', err)
-      }
-    }
-    sse?.on(kind, wrapped)
-    sseUnsubscribers.push(() => sse?.off(kind, wrapped))
-  })
-
-  // Reconcile whenever the stream (re)opens: events delivered before the
-  // first open are lost, and events during a disconnect gap are missed, so
-  // the pre-open snapshot cannot be trusted once the stream is live. The
-  // reconcile is silent so a slow or dropped fetch can never blank the
-  // already-visible list.
-  // The first open starts the first load instead (onMounted waits for it), so
-  // a page open reads the jobs once.
-  sse?.on('open', () => {
-    if (!firstLoadStarted) {
-      streamOpened?.()
-      return
-    }
-    void refreshAll({ silent: true })
+function followEvents() {
+  stopFeed = useAgentJobsFeed({
+    onJob: updateFromEvent,
+    // The transcript button reads its own state.
+    ignore: ['agent_job_transcript'],
+    onQueueChanged: scheduleQueueRefresh,
+    onTaskUpdated: (id) => {
+      if (ticketInfo.value[id]) void loadTicket(id)
+    },
+    // Reconcile whenever the stream (re)opens: events delivered before the
+    // first open are lost, and events during a disconnect gap are missed, so
+    // the pre-open snapshot cannot be trusted once the stream is live. The
+    // reconcile is silent so a slow or dropped fetch can never blank the
+    // already-visible list.
+    // The first open starts the first load instead (onMounted waits for it), so
+    // a page open reads the jobs once.
+    onOpen: () => {
+      if (firstLoadStarted) void refreshAll({ silent: true })
+      else streamOpened?.()
+    },
   })
 }
 
@@ -1465,7 +1407,7 @@ let firstLoadStarted = false
 let streamOpened: (() => void) | null = null
 
 function waitForStreamOpen(): Promise<void> {
-  if (!sse) return Promise.resolve()
+  if (!stopFeed) return Promise.resolve()
   return new Promise((resolve) => {
     const timer = setTimeout(resolve, STREAM_OPEN_WAIT_MS)
     streamOpened = () => {
@@ -1476,7 +1418,7 @@ function waitForStreamOpen(): Promise<void> {
 }
 
 onMounted(async () => {
-  setupSse()
+  followEvents()
   clock = setInterval(() => {
     if (activeJobs.value.length) now.value = Date.now()
   }, 1000)
@@ -1584,8 +1526,7 @@ onBeforeUnmount(() => {
   if (traceTimer) clearTimeout(traceTimer)
   if (typingTimer) clearTimeout(typingTimer)
   ticketTimers.forEach((timer) => clearTimeout(timer))
-  sseUnsubscribers.splice(0).forEach((fn) => fn())
-  sse?.close()
+  stopFeed?.()
 })
 </script>
 
@@ -1848,9 +1789,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-.queue-kind--release,
-.queue-kind--merge,
-.queue-kind--review {
+.queue-kind--first {
   border-color: var(--color-accent);
   color: var(--color-accent-strong);
 }

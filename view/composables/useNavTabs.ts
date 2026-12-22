@@ -1,4 +1,5 @@
 import { computed, ref, watch } from 'vue'
+import { featureNavTabs, insertAfter, type FeatureNavTab, type IconName } from '../features/registry'
 import { storageGetJson, storageSetJson } from '../utils/storage'
 
 const STORAGE_KEY = 'lotar.preferences.hiddenTabs'
@@ -6,10 +7,12 @@ const STORAGE_KEY = 'lotar.preferences.hiddenTabs'
 export interface NavTabDefinition {
     label: string
     path: string
+    /** Sidebar group and icon of a feature's tab; the app knows its own. */
+    group?: string
+    icon?: IconName
 }
 
-/** All main tabs, in nav order. */
-export const NAV_TABS: NavTabDefinition[] = [
+const CORE_TABS: NavTabDefinition[] = [
     { label: 'Tasks', path: '/' },
     { label: 'Sprints', path: '/sprints' },
     { label: 'Releases', path: '/releases' },
@@ -17,12 +20,20 @@ export const NAV_TABS: NavTabDefinition[] = [
     { label: 'Calendar', path: '/calendar' },
     { label: 'Dependencies', path: '/dependencies' },
     { label: 'Insights', path: '/insights' },
-    { label: 'Agents', path: '/agents' },
     { label: 'Automations', path: '/automations' },
     { label: 'Sync', path: '/sync' },
     { label: 'Scan', path: '/scan' },
     { label: 'Config', path: '/config' },
 ]
+
+/** All main tabs, in nav order, with those the registered features add. */
+export const navTabs = computed(() =>
+    insertAfter<NavTabDefinition, FeatureNavTab>(
+        CORE_TABS,
+        featureNavTabs.value,
+        (tab, added) => tab.path === added.after,
+    ),
+)
 
 /** Tabs that cannot be hidden (the preferences UI itself must stay reachable). */
 const ALWAYS_VISIBLE = new Set(['/preferences'])
@@ -44,7 +55,7 @@ watch(
 )
 
 export function useNavTabs() {
-    const visibleTabs = computed(() => NAV_TABS.filter((tab) => !hiddenTabs.value.has(tab.path)))
+    const visibleTabs = computed(() => navTabs.value.filter((tab) => !hiddenTabs.value.has(tab.path)))
 
     function isTabVisible(path: string): boolean {
         return ALWAYS_VISIBLE.has(path) || !hiddenTabs.value.has(path)

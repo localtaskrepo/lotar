@@ -140,17 +140,17 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { api } from '../../../api/client'
-import type { AgentUsageDimension, AgentUsageReport, AgentUsageRow, AgentUsageTotals } from '../../../api/types'
-import type { ColumnSeries } from '../ColumnChart.vue'
-import BarList from '../BarList.vue'
-import ChartCard from '../ChartCard.vue'
-import ColumnChart from '../ColumnChart.vue'
-import { fmt, pct, useInsights } from '../insightsContext'
-import type { BarRow } from '../insightsTypes'
-import SeriesTable from '../SeriesTable.vue'
-import StatTile from '../StatTile.vue'
-import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
+import { api } from '../../api/client'
+import type { AgentUsageDimension, AgentUsageReport, AgentUsageRow, AgentUsageTotals } from '../../api/agentTypes'
+import type { ColumnSeries } from '../../components/insights/ColumnChart.vue'
+import BarList from '../../components/insights/BarList.vue'
+import ChartCard from '../../components/insights/ChartCard.vue'
+import ColumnChart from '../../components/insights/ColumnChart.vue'
+import { fmt, pct, useInsights } from '../../components/insights/insightsContext'
+import type { BarRow } from '../../components/insights/insightsTypes'
+import SeriesTable from '../../components/insights/SeriesTable.vue'
+import StatTile from '../../components/insights/StatTile.vue'
+import TaskTable, { type TaskTableRow } from '../../components/insights/TaskTable.vue'
 
 const { project, range, buckets, bucketLabels, bucketPartial, bucketUnit, completed, openTask } = useInsights()
 

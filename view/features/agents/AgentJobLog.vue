@@ -201,8 +201,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
-import type { AgentJob, AgentJobLogEntry } from '../api/types'
-import { formatDuration, formatLogTime, type LogTone } from '../utils/agentJobs'
+import type { AgentJob, AgentJobLogEntry } from '../../api/agentTypes'
+import { formatDuration, formatLogTime, type LogTone } from './agentJobs'
 import {
   buildLogLeaves,
   countLeaves,
@@ -213,15 +213,15 @@ import {
   type LogView,
   type ToolGroup,
   type ToolLeaf,
-} from '../utils/agentJobLog'
-import { provideFileProject, useFileProject } from '../composables/useFileViewer'
-import { formatDateTime } from '../utils/date'
-import { storageGetJson, storageSetJson } from '../utils/storage'
-import { projectOf } from '../utils/text'
+} from './agentJobLog'
+import { provideFileProject, useFileProject } from '../../composables/useFileViewer'
+import { formatDateTime } from '../../utils/date'
+import { storageGetJson, storageSetJson } from '../../utils/storage'
+import { projectOf } from '../../utils/text'
 import AgentJobToolCall from './AgentJobToolCall.vue'
 import AgentRunInputsPanel from './AgentRunInputsPanel.vue'
-import MarkdownContent from './MarkdownContent.vue'
-import UiButton from './UiButton.vue'
+import MarkdownContent from '../../components/MarkdownContent.vue'
+import UiButton from '../../components/UiButton.vue'
 
 const props = withDefaults(
   defineProps<{

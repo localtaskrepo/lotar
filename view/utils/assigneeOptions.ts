@@ -1,5 +1,14 @@
-import type { AgentProfileInfo } from '../api/types'
 import { storageGetJson, storageSetJson } from './storage'
+
+/** An agent a task can be assigned to as `@<name>`; the picker shows the parts set. */
+export interface AssigneeProfile {
+    name: string
+    runner?: string | null
+    model?: string | null
+    effort?: string | null
+    provider?: string | null
+    description?: string | null
+}
 
 /** What a row stands for; the picker draws a glyph per kind. */
 export type AssigneeOptionKind = 'unassigned' | 'self' | 'person' | 'agent' | 'special' | 'custom'
@@ -31,7 +40,7 @@ export interface AssigneeSpecial {
 export interface AssigneeSource {
     whoami?: string | null
     people?: string[]
-    profiles?: AgentProfileInfo[]
+    profiles?: AssigneeProfile[]
     /** Tokens such as `@assignee`, listed first under Special. */
     specials?: AssigneeSpecial[]
     recent?: string[]
@@ -55,14 +64,14 @@ export function agentRole(name: string): string {
     return index > 0 ? name.slice(0, index) : name
 }
 
-export function agentDetail(profile: AgentProfileInfo): string {
+export function agentDetail(profile: AssigneeProfile): string {
     return [profile.runner, profile.model, profile.effort, profile.provider]
         .map((part) => (part ?? '').trim())
         .filter(Boolean)
         .join(' · ')
 }
 
-function agentOption(profile: AgentProfileInfo, group: string): AssigneeOption {
+function agentOption(profile: AssigneeProfile, group: string): AssigneeOption {
     return {
         key: `${group}:@${profile.name}`,
         value: `@${profile.name}`,
@@ -86,8 +95,8 @@ export function matchesAssigneeQuery(option: AssigneeOption, query: string): boo
 }
 
 /** Agent groups by role: roles in the order of their first profile, base profile first, variants in config order (the server keeps it). */
-function agentGroups(profiles: AgentProfileInfo[]): AssigneeGroup[] {
-    const roles = new Map<string, AgentProfileInfo[]>()
+function agentGroups(profiles: AssigneeProfile[]): AssigneeGroup[] {
+    const roles = new Map<string, AssigneeProfile[]>()
     for (const profile of profiles) {
         if (!profile.name) continue
         const role = agentRole(profile.name)

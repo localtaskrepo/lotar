@@ -30,10 +30,29 @@ test('DEV-1364: an Insights page and route change picks the spec that opens Insi
 });
 
 test('DEV-1362: a composable change picks the unit specs that import it through components', () => {
-    const { unit, smoke } = select('view/composables/useAgentActivity.ts');
+    const { unit, smoke } = select('view/composables/useTaskStore.ts');
     assert.ok(unit.has('view/__tests__/TaskTable.spec.ts'));
     assert.ok(unit.has('view/__tests__/Calendar.spec.ts'));
     assert.ok(smoke.has(PERF_BUDGETS));
+});
+
+test('a page a feature adds picks the specs that open its route', () => {
+    const { smoke } = select('view/features/agents/AgentJobDetail.vue');
+    assert.ok(smoke.has('smoke/tests/ui.lazy-routes.smoke.spec.ts'));
+    assert.ok(smoke.has('smoke/tests/ui.agent-jobs.smoke.spec.ts'));
+});
+
+test('DEV-1215: a class or test id gone from the UI picks the specs that look for it', () => {
+    const file = 'view/components/task-panel/TaskPanelTimelineTab.vue';
+    const spec = 'smoke/tests/ui.task-timeline.smoke.spec.ts';
+    const pickFor = (specText, text) => {
+        const old = { ...reader, read: (name) => (name === spec ? specText : reader.read(name)) };
+        return selectTests([{ path: file, lines: new Set([1]), text: [text] }], old).smoke.has(spec);
+    };
+    assert.ok(pickFor("page.locator('.gone__item--job .actor')", `:class="{ 'gone__item--job': job }"`));
+    assert.ok(pickFor("page.getByTestId('gone-run')", '<div data-testid="gone-run">'));
+    assert.ok(!pickFor("page.locator('.gone__item--jobs')", `:class="{ 'gone__item--job': job }"`));
+    assert.ok(!pickFor("page.locator('.timeline__item')", '<li class="timeline__item">'), 'still in the UI');
 });
 
 test('DEV-1357: the fake ACP agent and the session code pick the agent jobs page spec', () => {

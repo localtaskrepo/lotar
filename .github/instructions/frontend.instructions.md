@@ -14,8 +14,13 @@ excludeAgent: ["code-review"]
 ## API connectivity
 
 - Use the existing API client: `view/api/client.ts`.
-- Use the shared DTOs: `view/api/types.ts` (kept aligned with `crates/lotar-core/src/api_types.rs` and `crates/lotar-agent/src/api_types.rs`).
+- Use the shared DTOs: `view/api/types.ts` (kept aligned with `crates/lotar-core/src/api_types.rs`) and `view/api/agentTypes.ts` (with `crates/lotar-agent/src/api_types.rs`).
 - Prefer same-origin `/api/*` URLs (the Rust server serves both the SPA and the API).
+
+## Agent features
+
+- Agent UI lives in `view/features/agents/`, loaded only when `GET /api/capabilities` reports agents on. Core pages import none of it (oxlint checks this): a feature adds its routes, tabs, config sections, badges and timeline entries through `view/features/registry.ts`.
+- Runner, effort, job kind and hold names come from the capabilities, never from a list in the UI.
 
 ## Tests + lint
 

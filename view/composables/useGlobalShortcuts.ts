@@ -1,5 +1,5 @@
 import { onMounted, onUnmounted } from 'vue'
-import { GO_SEQUENCE_TIMEOUT_MS, GO_SHORTCUTS, isEditableTarget, isPaletteChord } from '../utils/keyboardShortcuts'
+import { GO_SEQUENCE_TIMEOUT_MS, goShortcuts, isEditableTarget, isPaletteChord } from '../utils/keyboardShortcuts'
 
 export interface GlobalShortcutHandlers {
     openPalette: () => void
@@ -44,7 +44,7 @@ export function useGlobalShortcuts(handlers: GlobalShortcutHandlers) {
         }
         const key = event.key
         if (goPending) {
-            const target = GO_SHORTCUTS.find((entry) => entry.key === key.toLowerCase())
+            const target = goShortcuts.value.find((entry) => entry.key === key.toLowerCase())
             resetGo()
             if (target) {
                 event.preventDefault()

@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AgentJobTranscript } from '../api/types'
-import AgentJobTranscriptView from '../components/AgentJobTranscript.vue'
+import type { AgentJobTranscript } from '../api/agentTypes'
+import AgentJobTranscriptView from '../features/agents/AgentJobTranscript.vue'
 
 vi.mock('../api/client', () => ({
     api: { getAgentJobTranscript: vi.fn() },

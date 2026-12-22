@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AgentProfileInfo } from '../api/types'
+import type { AgentProfileInfo } from '../api/agentTypes'
 import {
     RECENT_ASSIGNEES_KEY,
     agentDetail,

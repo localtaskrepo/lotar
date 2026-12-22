@@ -19,7 +19,7 @@ const TRIGGER_TEXT: Record<AutomationEventKey, string> = {
     complete: 'an agent job finishes',
     error: 'an agent job fails',
     cancel: 'an agent job is cancelled',
-    pause: 'an agent job pauses on a usage limit or with the queue',
+    pause: 'an agent job pauses',
     manual: 'it is run manually or from cron',
     unblocked: "a task's last open prerequisite is done",
     archived: 'a task is archived',

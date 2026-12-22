@@ -1,11 +1,11 @@
 title: lotar show finds a ticket in another registered repo by its ID
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T03:32:33.204105+00:00
-modified: 2026-12-22T04:14:56.459060+00:00
+modified: 2026-12-22T04:54:55.650966+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -45,8 +45,27 @@ comments:
       reason: the merge runs the full suites
     next: Merge agent/DEV-1542
   job: job-20261222T033408.830Z-60
+- date: 2026-12-22T04:48:46.881445+00:00
+  author: claude
+  text: 'Overlap with DEV-1543 (`913e85364`, not merged): both edit `external_tasks.rs`, `tests/integration.rs` and `docs/help/task.md`. A trial merge with `2875702ec` is clean, so no change is needed here.'
+- date: 2026-12-22T04:54:46.392246+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `2875702ec` against `main` (`860ee52f7`). Main has not touched the changed files since the branch started. I also read the ticket, DEV-727 and DEV-1543.
+    - **Done when:** every point is met. `ReadTarget` in `crates/lotar-lib/src/cli/handlers/task/elsewhere.rs` does the read redirect for `show`, `task timeline` and `task relationships`, for both a plain ID and `<repo>:<ID>`. The "From repo" line prints only in text output, so JSON stays clean.
+    - **Local first:** a project in this folder is never looked up elsewhere. `qualify` and `candidates` check `has_project` on the local folder first.
+    - **Changing commands:** `status`, `assignee`, `comment`, `task edit` and `task delete` refuse through `refusal` in `load_task`, `missing_task_message` and `clear_field`. A test checks that no file changes.
+    - **Several repos, missing or unreadable folders:** covered by `a_ticket_in_no_repo_or_in_several_is_not_found`. The docs section in `docs/help/task.md` matches the code.
+    - **Reran:** `cargo nextest run -p lotar-lib --test integration dev1542` (4 passed). Related tests via `-E 'test(/external|show|timeline|relationship|cross_repo|mutation|clear_field/)'` (277 passed). `npm run lint` passed. `worktree.ts create` exited 0.
+    - **Not rerun:** the full suites and smoke, left to the merge. No UI change, so no screenshots were needed.
+    - **Overlap:** DEV-1543 edits `external_tasks.rs` and the same docs section, so whichever merges second may need a small rebase.
+    - **Minor findings:** none filed.
+  job: job-20261222T041457.904Z-141
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43915e71af849d4d0b12870ae6f1e585a44b47287df4de7afb86b64ab5587106
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefea320e20bff9a40c9b7c60f19a77ab488a8d942a0c393e249df226a08d531d
 description: |-
   Agents name a ticket by its ID from whatever repo they work in. `lotar show STD-1175` in gairola answers only `Task 'STD-1175' not found`, although the instance's `repos` setting knows the folder that holds it. The agent then hunts for the folder, or concludes the ticket doesn't exist.
 
@@ -113,4 +132,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-22T04:48:41.919136+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefea320e20bff9a40c9b7c60f19a77ab488a8d942a0c393e249df226a08d531d
+- at: 2026-12-22T04:54:55.385443+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-22T04:54:55.650966+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

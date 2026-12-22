@@ -16,7 +16,7 @@
     <header v-if="hasHeader || compact" class="row task-header">
       <div v-if="hasIdentity" class="row task-header__left">
         <span v-if="fields?.isVisible('id') && (task.id || '').trim()" class="muted id">{{ task.id }}</span>
-        <AgentActivityIndicator :task-id="task.id" />
+        <FeatureSlot name="task-badge" :task-id="task.id" />
         <strong v-if="fields?.isVisible('title') && (task.title || '').trim()" class="title">{{ task.title }}</strong>
       </div>
       <span
@@ -56,7 +56,7 @@ import { computed } from 'vue'
 import type { TaskDTO } from '../api/types'
 import { injectColumnStore } from '../composables/useColumns'
 import type { TaskAttachmentView } from '../utils/taskAttachments'
-import AgentActivityIndicator from './AgentActivityIndicator.vue'
+import FeatureSlot from '../features/FeatureSlot'
 import AttachmentTile from './AttachmentTile.vue'
 import BoardCardMeta from './BoardCardMeta.vue'
 import IconGlyph from './IconGlyph.vue'

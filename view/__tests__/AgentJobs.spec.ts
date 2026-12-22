@@ -8,8 +8,8 @@ import type {
     AgentJobLogEntry,
     AgentJobLogsResponse,
     AgentQueuedTicket,
-} from '../api/types'
-import AgentJobs from '../pages/AgentJobs.vue'
+} from '../api/agentTypes'
+import AgentJobs from '../features/agents/AgentJobs.vue'
 
 const sseCalls: Array<{
     params: Record<string, string>
@@ -78,6 +78,9 @@ vi.mock('../composables/useSse', () => ({
 }))
 
 import { api } from '../api/client'
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 const stubs = {
     UiInput: {

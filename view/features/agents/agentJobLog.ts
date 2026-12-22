@@ -1,4 +1,4 @@
-import type { AgentJobLogEntry, AgentJobTool } from '../api/types'
+import type { AgentJobLogEntry, AgentJobTool } from '../../api/agentTypes'
 import { describeLogEntry, formatDuration, type LogEntryView } from './agentJobs'
 
 /** What a log entry is about; an entry can be in more than one (a failed tool is a tool and a problem). */

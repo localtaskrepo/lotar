@@ -486,7 +486,7 @@ describe.concurrent('UI relationship integrity and dependencies (DEV-15/DEV-8/DE
                     await nav.getByRole('link', { name: 'Preferences', exact: true }).click();
                     await page.getByRole('checkbox', { name: 'Dependencies', exact: true }).check();
                     await page.reload();
-                    expect(await nav.getByRole('link', { name: 'Dependencies', exact: true }).count()).toBe(1);
+                    await nav.getByRole('link', { name: 'Dependencies', exact: true }).waitFor();
                 });
             } finally {
                 await server.stop();

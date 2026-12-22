@@ -16,7 +16,7 @@
 <script setup lang="ts">
 import { ref, useId, watch } from 'vue'
 import AgentRunInputsPanel from './AgentRunInputsPanel.vue'
-import UiButton from './UiButton.vue'
+import UiButton from '../../components/UiButton.vue'
 
 // The Instructions button with its panel below it, for a job without a log to show them in.
 defineProps<{ jobId: string }>()

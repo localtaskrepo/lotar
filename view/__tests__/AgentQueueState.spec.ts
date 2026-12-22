@@ -1,7 +1,10 @@
 import { mount, type DOMWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AgentQueueOverview, StatusMachine } from '../api/types'
-import AgentQueueState from '../components/AgentQueueState.vue'
+import type { AgentQueueOverview, StatusMachine } from '../api/agentTypes'
+import AgentQueueState from '../features/agents/AgentQueueState.vue'
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 // DEV-1326: the Agents page says why work waits, per folder, as `lotar agent queue` does.
 

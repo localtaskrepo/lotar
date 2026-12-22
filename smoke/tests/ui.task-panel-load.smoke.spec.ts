@@ -83,6 +83,8 @@ describe('UI task panel chunk loading', () => {
 
     it('Reload page opens the same task, also with another startup page', async ({ expect }) => {
         await withSeededPage(async (page, _server, taskId) => {
+            // The app reads the startup page when it mounts, after the load event: change it only then.
+            await page.getByText('Panel chunk seed').first().waitFor();
             await page.evaluate(() => localStorage.setItem('lotar.preferences.startupDestination', 'boards'));
             await page.route(panelChunk, (route) => route.fulfill({ status: 503, body: 'unavailable' }));
             await page.getByText('Panel chunk seed').first().click();

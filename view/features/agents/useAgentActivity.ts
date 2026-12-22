@@ -1,7 +1,7 @@
 import { computed, getCurrentScope, onScopeDispose, ref, type ComputedRef } from 'vue'
-import { api } from '../api/client'
-import type { AgentJob, AgentJobListResponse, AgentJobQuestion, AgentQueuedTicket } from '../api/types'
-import { useSse } from './useSse'
+import { api } from '../../api/client'
+import type { AgentJob, AgentJobListResponse, AgentQueuedTicket } from '../../api/agentTypes'
+import { JOB_END_EVENTS, useAgentJobsFeed, type AgentJobEvent } from './useAgentJobsFeed'
 
 /**
  * A job that is running or waiting to run for a task (DEV-249), or a queue
@@ -43,27 +43,9 @@ export interface AgentActivity {
 }
 
 const ACTIVE = new Set(['running', 'queued', 'pending', 'starting'])
-const DONE_EVENTS = new Set(['agent_job_completed', 'agent_job_failed', 'agent_job_cancelled', 'agent_job_paused'])
 const TAKEN_OVER = 'Taken over'
 const STALLED = 'Stalled'
 const WARNINGS: Record<string, string> = { agent_job_orphaned: TAKEN_OVER, agent_job_stalled: STALLED }
-const EVENTS = [
-    'agent_job_started',
-    'agent_job_init',
-    'agent_job_progress',
-    'agent_job_message',
-    'agent_job_input',
-    'agent_job_question',
-    'agent_job_result',
-    'agent_job_tool',
-    'agent_job_completed',
-    'agent_job_failed',
-    'agent_job_cancelled',
-    'agent_job_paused',
-    'agent_job_orphaned',
-    'agent_job_stalled',
-]
-
 /**
  * How long the stream stays open after the last indicator left (DEV-1365):
  * the rows' fade-out can take over a second in a background tab, whose timers
@@ -96,8 +78,7 @@ let reloadCount = 0
  */
 const lastSequence = new Map<string, number>()
 let users = 0
-let stream: ReturnType<typeof useSse> | null = null
-let unsubscribers: Array<() => void> = []
+let stopFeed: (() => void) | null = null
 let graceTimer: ReturnType<typeof setTimeout> | null = null
 
 function fromJob(job: AgentJob): AgentActivity | null {
@@ -216,23 +197,7 @@ function scheduleReload() {
 }
 
 /** Apply one live job event; exported for tests. */
-interface AgentJobEventPayload {
-    id?: string
-    ticket_id?: string
-    agent?: string | null
-    runner?: string
-    message?: string | null
-    started_at?: string | null
-    model?: string | null
-    status?: string
-    sequence?: number
-    /** When the job recorded the event. */
-    at?: string
-    question?: AgentJobQuestion | null
-    tool?: { status?: string } | null
-}
-
-export function applyAgentJobEvent(kind: string, payload: AgentJobEventPayload | null | undefined) {
+export function applyAgentJobEvent(kind: string, payload: AgentJobEvent | null | undefined) {
     if (!payload?.id) return
     if (typeof payload.sequence === 'number') {
         if (payload.sequence <= (lastSequence.get(payload.id) ?? 0)) return
@@ -241,7 +206,7 @@ export function applyAgentJobEvent(kind: string, payload: AgentJobEventPayload |
     const next = new Map(jobs.value)
     eventCount += 1
     // A note logged after the job ended carries its ended status.
-    if (DONE_EVENTS.has(kind) || (payload.status && !ACTIVE.has(payload.status))) {
+    if (JOB_END_EVENTS.has(kind) || (payload.status && !ACTIVE.has(payload.status))) {
         next.delete(payload.id)
         endedAt.set(payload.id, eventCount)
         touchedAt.delete(payload.id)
@@ -289,39 +254,26 @@ export function applyAgentJobEvent(kind: string, payload: AgentJobEventPayload |
 function connect() {
     void reload()
     try {
-        stream = useSse('/api/events', { kinds: [...EVENTS, 'agent_queue_changed'].join(',') })
+        stopFeed = useAgentJobsFeed({
+            // Thoughts, plans and transcripts say nothing the badge shows.
+            ignore: ['agent_job_thought', 'agent_job_plan', 'agent_job_transcript'],
+            onJob: applyAgentJobEvent,
+            // A queued, paused or retried entry shows in the queue, which has no event per entry.
+            onQueueChanged: scheduleReload,
+            // Events missed while disconnected: reconcile from the job list.
+            onOpen: () => void reload(),
+        })
     } catch {
         // No event stream (tests, very old browsers): the list load still shows jobs.
-        stream = null
-        return
+        stopFeed = null
     }
-    for (const kind of EVENTS) {
-        const handler = (event: MessageEvent) => {
-            try {
-                applyAgentJobEvent(kind, JSON.parse(String(event.data || '{}')) as AgentJobEventPayload | null)
-            } catch {
-                // Ignore malformed payloads.
-            }
-        }
-        stream.on(kind, handler)
-        unsubscribers.push(() => stream?.off(kind, handler))
-    }
-    // A queued, paused or retried entry shows in the queue, which has no event per entry.
-    stream.on('agent_queue_changed', scheduleReload)
-    unsubscribers.push(() => stream?.off('agent_queue_changed', scheduleReload))
-    // Events missed while disconnected: reconcile from the job list.
-    const onOpen = () => void reload()
-    stream.on('open', onOpen)
-    unsubscribers.push(() => stream?.off('open', onOpen))
 }
 
 function disconnect() {
     if (queueTimer) clearTimeout(queueTimer)
     queueTimer = null
-    unsubscribers.forEach((off) => off())
-    unsubscribers = []
-    stream?.close()
-    stream = null
+    stopFeed?.()
+    stopFeed = null
 }
 
 /**
@@ -334,7 +286,7 @@ export function useAgentActivity() {
         clearTimeout(graceTimer)
         graceTimer = null
     }
-    if (users === 1 && !stream) connect()
+    if (users === 1 && !stopFeed) connect()
     if (getCurrentScope()) {
         onScopeDispose(() => {
             users -= 1

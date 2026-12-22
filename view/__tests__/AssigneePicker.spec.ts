@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
-import type { AgentProfileInfo } from '../api/types'
+import type { AgentProfileInfo } from '../api/agentTypes'
 import AssigneePicker from '../components/AssigneePicker.vue'
 import { RECENT_ASSIGNEES_KEY } from '../utils/assigneeOptions'
 

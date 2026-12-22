@@ -36,11 +36,11 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { api } from '../api/client'
-import type { AgentJobInstructionsOrigin, AgentJobRunInputs } from '../api/types'
-import { formatDateTime } from '../utils/date'
-import { showToast } from './toast'
-import UiButton from './UiButton.vue'
+import { api } from '../../api/client'
+import type { AgentJobInstructionsOrigin, AgentJobRunInputs } from '../../api/agentTypes'
+import { formatDateTime } from '../../utils/date'
+import { showToast } from '../../components/toast'
+import UiButton from '../../components/UiButton.vue'
 
 // Mounted when first opened: it loads the job's recorded prompt and settings.
 const props = defineProps<{ jobId: string; open: boolean }>()

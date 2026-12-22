@@ -420,7 +420,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
             },
         })
 
-    const { whoami, agentProfileInfos, orderedKnownUsers, setOwner, preloadPeople, knownFieldValues } =
+    const { whoami, assigneeProfiles, orderedKnownUsers, setOwner, preloadPeople, knownFieldValues } =
         useTaskPanelOwnership({
             form,
             mode,
@@ -833,7 +833,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         answeringQuestion,
         answerQuestion,
         orderedKnownUsers,
-        agentProfileInfos,
+        assigneeProfiles,
         setOwner,
         preloadPeople,
         whoami,

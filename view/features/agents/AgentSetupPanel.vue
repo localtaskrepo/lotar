@@ -60,50 +60,39 @@
 </template>
 
 <script setup lang="ts">
-import { errorText } from '../utils/errors'
-import { useProjectNames } from '../composables/useProjectNames'
+import { errorText } from '../../utils/errors'
+import { useProjectNames } from '../../composables/useProjectNames'
 import { computed, ref, watch } from 'vue'
-import { api } from '../api/client'
-import UiButton from './UiButton.vue'
-import UiCard from './UiCard.vue'
+import { api } from '../../api/client'
+import UiButton from '../../components/UiButton.vue'
+import UiCard from '../../components/UiCard.vue'
+import { agentCapabilities } from './capabilities'
 
 const { projectName } = useProjectNames()
 const props = defineProps<{ installed: string[]; project?: string | null }>()
 const emit = defineEmits<{ added: [name: string] }>()
 
-const RUNNERS = [
-  { value: 'claude', label: 'Claude Code' },
-  { value: 'codex', label: 'Codex' },
-  { value: 'copilot', label: 'GitHub Copilot' },
-  { value: 'gemini', label: 'Gemini' },
-  { value: 'cursor', label: 'Cursor' },
-  { value: 'amp', label: 'Amp' },
-  { value: 'droid', label: 'Factory Droid' },
-  { value: 'opencode', label: 'OpenCode' },
-  { value: 'kilo', label: 'Kilo Code' },
-  { value: 'antigravity', label: 'Antigravity' },
-  { value: 't3', label: 'T3 Code' },
-]
+// The CLIs a profile can run; a `command` profile needs its command, which this form doesn't ask for.
+const runners = computed(() => agentCapabilities.value.runners.filter((kind) => kind !== 'command'))
 
 const name = ref('implement')
-const runner = ref('claude')
+const runner = ref('')
 const scope = ref<'project' | 'global'>('project')
 const submitting = ref(false)
 const error = ref('')
 
 const runnerOptions = computed(() =>
-  RUNNERS.map((option) => ({
-    value: option.value,
-    label: props.installed.length
-      ? `${option.label}${props.installed.includes(option.value) ? '' : ' (not found)'}`
-      : option.label,
-  })),
+  runners.value.map((kind) => {
+    const label = agentCapabilities.value.runner_labels[kind] ?? kind
+    const missing = props.installed.length > 0 && !props.installed.includes(kind)
+    return { value: kind, label: missing ? `${label} (not found)` : label }
+  }),
 )
 
 watch(
   () => [props.installed, props.project] as const,
   ([installed, project]) => {
-    runner.value = installed.find((cli) => RUNNERS.some((option) => option.value === cli)) ?? 'claude'
+    runner.value = installed.find((cli) => runners.value.includes(cli)) ?? runners.value[0] ?? ''
     scope.value = project ? 'project' : 'global'
   },
   { immediate: true },

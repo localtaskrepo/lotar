@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { AgentJobLogEntry } from '../api/types'
-import { buildLogLeaves, countLeaves, layoutLog, stripAnsi } from '../utils/agentJobLog'
+import type { AgentJobLogEntry } from '../api/agentTypes'
+import { buildLogLeaves, countLeaves, layoutLog, stripAnsi } from '../features/agents/agentJobLog'
 
 const at = '2026-11-21T12:00:00Z'
 const entry = (kind: string, sequence: number, message: string): AgentJobLogEntry => ({ kind, sequence, at, message })

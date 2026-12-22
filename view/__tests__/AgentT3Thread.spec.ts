@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AgentJobT3Thread } from '../api/types'
-import AgentT3Thread from '../components/AgentT3Thread.vue'
+import type { AgentJobT3Thread } from '../api/agentTypes'
+import AgentT3Thread from '../features/agents/AgentT3Thread.vue'
 
 vi.mock('../api/client', () => ({
     api: { getAgentJobT3Thread: vi.fn() },

@@ -1,6 +1,9 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import SmartListChips from '../components/SmartListChips.vue'
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 describe('SmartListChips', () => {
     it('does not render a Review chip even when review-like statuses exist', () => {

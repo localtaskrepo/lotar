@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ProviderUsageReading } from '../api/types'
-import AgentUsagePanel from '../components/AgentUsagePanel.vue'
+import type { ProviderUsageReading } from '../api/agentTypes'
+import AgentUsagePanel from '../features/agents/AgentUsagePanel.vue'
 
 const handlers = new Map<string, () => void>()
 let reconnect: (() => void) | undefined

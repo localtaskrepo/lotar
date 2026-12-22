@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AgentJob, AgentJobLogEntry, AgentJobTool } from '../api/types'
-import AgentJobLog from '../components/AgentJobLog.vue'
+import type { AgentJob, AgentJobLogEntry, AgentJobTool } from '../api/agentTypes'
+import AgentJobLog from '../features/agents/AgentJobLog.vue'
 
 vi.mock('../api/client', () => ({
     api: { getAgentJobInputs: vi.fn().mockResolvedValue({ inputs: null }) },

@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { api } from '../api/client'
 import { useTaskPanelOwnership } from '../composables/useTaskPanelOwnership'
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 vi.mock('../api/client', () => ({
     api: {
@@ -79,7 +82,7 @@ describe('task panel ownership', () => {
         expect(api.listAgentProfiles).toHaveBeenCalledWith('A')
         expect(ownership.orderedKnownUsers.value).toEqual(['@fix', '@review', 'marco', 'priya'])
 
-        expect(ownership.agentProfileInfos.value.map((profile) => [profile.name, profile.runner])).toEqual([
+        expect(ownership.assigneeProfiles.value.map((profile) => [profile.name, profile.runner])).toEqual([
             ['fix', 'claude'],
             ['review', 'codex'],
         ])
@@ -92,7 +95,7 @@ describe('task panel ownership', () => {
         const { ownership } = setup()
         await ownership.preloadPeople('A')
         expect(ownership.orderedKnownUsers.value).toEqual(['marco', 'priya'])
-        expect(ownership.agentProfileInfos.value).toEqual([])
+        expect(ownership.assigneeProfiles.value).toEqual([])
     })
 
     it('offers the people, tags and field values of the project without loading its tasks', async () => {

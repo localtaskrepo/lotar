@@ -1,5 +1,5 @@
-import type { ProviderUsageReading } from '../api/types'
-import { safeTimestamp } from './date'
+import type { ProviderUsageReading } from '../../api/agentTypes'
+import { safeTimestamp } from '../../utils/date'
 
 /** One window's row in the Agents page's Usage panel (DEV-1475). */
 export interface UsageRow {

@@ -4,6 +4,7 @@ import App from './App.vue'
 import { scrollBehavior } from './utils/routerScroll'
 // DEV-274: only the default route ships in the entry chunk; every other page
 // (and what only it uses, such as chart.js) loads on first visit.
+import { NOT_FOUND_ROUTE, startFeatures } from './features/boot'
 import TasksList from './pages/TasksList.vue'
 import './styles.css'
 import './themes.css'
@@ -28,7 +29,6 @@ const router = createRouter({
         { path: '/calendar', component: () => import('./pages/Calendar.vue') },
         { path: '/insights', component: () => import('./pages/ProjectInsights.vue') },
         { path: '/dependencies', component: () => import('./pages/Dependencies.vue') },
-        { path: '/agents', component: () => import('./pages/AgentJobs.vue') },
         { path: '/automations', component: () => import('./pages/AutomationView.vue') },
         { path: '/sync', component: () => import('./pages/SyncHub.vue') },
         { path: '/scan', component: () => import('./pages/ScanView.vue') },
@@ -39,7 +39,7 @@ const router = createRouter({
             path: '/sprints/backlog',
             redirect: (to) => ({ path: '/sprints', hash: '#backlog', query: to.query }),
         },
-        { path: '/:pathMatch(.*)*', component: () => import('./pages/NotFound.vue') },
+        { path: '/:pathMatch(.*)*', name: NOT_FOUND_ROUTE, component: () => import('./pages/NotFound.vue') },
     ],
 })
 
@@ -63,4 +63,4 @@ router.afterEach((to) => {
     storeLastVisitedStartupRoute(to.path)
 })
 
-createApp(App).use(router).mount('#app')
+void startFeatures(router).then(() => createApp(App).use(router).mount('#app'))

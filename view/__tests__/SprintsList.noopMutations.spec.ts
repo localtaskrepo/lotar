@@ -148,6 +148,9 @@ vi.mock('../composables/useSprintAnalytics', () => ({
 }))
 
 import SprintsList from '../pages/SprintsList.vue'
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 function makeTask(id: string, sprints: number[]) {
     return {

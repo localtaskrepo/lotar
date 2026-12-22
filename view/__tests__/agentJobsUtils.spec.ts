@@ -6,8 +6,8 @@ import {
     jobDuration,
     runSettings,
     visibleLogEntries,
-} from '../utils/agentJobs'
-import type { AgentJob, AgentJobLogEntry, AgentJobTool } from '../api/types'
+} from '../features/agents/agentJobs'
+import type { AgentJob, AgentJobLogEntry, AgentJobTool } from '../api/agentTypes'
 
 const entry = (kind: string, message: string | null = null) => ({ kind, sequence: 1, at: '', message })
 

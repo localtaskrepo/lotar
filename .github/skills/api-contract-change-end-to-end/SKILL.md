@@ -17,7 +17,7 @@ Make API changes once, but keep all consumers consistent (CLI/server, UI, docs).
 - If you adjust validation/errors, keep behavior consistent with existing API error shapes (`crates/lotar-core/src/errors.rs`).
 
 3. Update UI types + API client
-- DTOs: `view/api/types.ts` (explicit note at top: aligned with `crates/lotar-core/src/api_types.rs` and `crates/lotar-agent/src/api_types.rs`)
+- DTOs: `view/api/types.ts` (aligned with `crates/lotar-core/src/api_types.rs`), `view/api/agentTypes.ts` (with `crates/lotar-agent/src/api_types.rs`)
 - Calls: `view/api/client.ts`
 
 4. Update OpenAPI + help docs

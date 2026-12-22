@@ -134,7 +134,7 @@
                       >{{ t.title }}</span
                     >
                     <ChildProgressCount :progress="t.child_progress" />
-                    <AgentActivityIndicator :task-id="t.id" label class="task-table__agent" />
+                    <FeatureSlot name="task-badge" :task-id="t.id" label class="task-table__agent" />
                     <OpenQuestion :task="t" class="task-table__question" />
                     <span
                       v-if="t.deleted_at != null"
@@ -390,7 +390,7 @@
 
 <script setup lang="ts">
 import { tagAttrs } from '../composables/useTagColors'
-import AgentActivityIndicator from './AgentActivityIndicator.vue'
+import FeatureSlot from '../features/FeatureSlot'
 import ChildProgressCount from './ChildProgressCount.vue'
 import OpenQuestion from './OpenQuestion.vue'
 import AttachmentTile from './AttachmentTile.vue'

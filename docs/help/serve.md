@@ -213,12 +213,17 @@ These still write the files directly: `sprint cleanup-refs` and `normalize`, whi
 `GET /api/capabilities` says what this build of lotar can do, so a client shows only the features it has:
 
 ```json
-{"data": {"agents": {"enabled": true, "runners": ["claude", "codex", "copilot", "gemini", "cursor", "amp", "droid", "opencode", "kilo", "antigravity", "t3", "command"], "efforts": ["low", "medium", "high", "xhigh", "max"], "features": ["holds", "hosts", "t3", "transcript"]}}}
+{"data": {"agents": {"enabled": true, "runners": ["claude", "codex", "copilot", "gemini", "cursor", "amp", "droid", "opencode", "kilo", "antigravity", "t3", "command"], "runner_labels": {"claude": "Claude Code", "codex": "Codex"}, "efforts": ["low", "medium", "high", "xhigh", "max"], "kinds": [{"name": "release", "starts_first": true}, {"name": "fix", "starts_first": false}], "holds": [{"kind": "memory", "label": "Memory gate", "short_label": "Memory"}], "features": ["holds", "hosts", "t3", "transcript"]}}}
 ```
 
-- `agents.enabled`: whether the server runs agent jobs.
+(`runner_labels`, `kinds` and `holds` are shortened here.)
+
+- `agents.enabled`: whether the server runs agent jobs. The web UI shows its agent pages, settings and job details only then.
 - `agents.runners`: the runners an agent profile can name that this build can run. `t3` is listed only when lotar was built with the T3 Code runner (cargo feature `t3`, on by default).
+- `agents.runner_labels`: each of those runners as people know it, such as `Claude Code` for `claude`.
 - `agents.efforts`: the reasoning efforts a profile's `effort` takes, lowest first.
+- `agents.kinds`: the kinds of jobs lotar tells apart by the profile's name, in the order the queue starts them; `starts_first` marks those that finish started work and so start ahead of other jobs of the same priority.
+- `agents.holds`: what can hold the queue's work back, as the Agents page names it: the `kind`, its `label` and a `short_label` for a narrow screen.
 - `agents.features`: `holds` (the [memory and disk gates](agent.md#memory-gate)), `hosts` ([agent hosts](agent.md#agent-hosts)), `t3` (T3 Code threads) and `transcript` (job transcripts, `GET /api/jobs/transcript`), as this build has them.
 
 The answer depends only on the build, not on the folder or its config.

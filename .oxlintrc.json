@@ -7,6 +7,28 @@
   "ignorePatterns": ["target/**", "docs/**", ".tasks/**", ".history/**", ".kilo/**", ".playwright-mcp/**", "site/**"],
   "overrides": [
     {
+      // Core UI code imports no agent code (DEV-1215): the agent feature registers itself through
+      // view/features/registry.ts, and view/features/boot.ts loads it when the server has agents on.
+      "files": ["view/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/features/agents", "**/features/agents/**", "./agents", "./agents/**", "**/agentTypes"],
+                "message": "Core UI code imports no agent code: add a slot to view/features/registry.ts."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["view/features/boot.ts", "view/features/agents/**", "view/api/**", "view/__tests__/**"],
+      "rules": { "no-restricted-imports": "off" }
+    },
+    {
       // The npm launcher is CommonJS so it runs on every supported Node.js without a package "type" (DEV-250).
       "files": ["packaging/npm/**/*.js"],
       "rules": { "typescript/no-require-imports": "off" }

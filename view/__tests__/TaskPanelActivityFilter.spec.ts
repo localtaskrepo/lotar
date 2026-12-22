@@ -6,6 +6,11 @@ import TaskPanelCommentsTab from '../components/task-panel/TaskPanelCommentsTab.
 import TaskPanelTimelineTab from '../components/task-panel/TaskPanelTimelineTab.vue'
 import { COMMENT_FILTER_KEY, TIMELINE_FILTER_KEY } from '../composables/task-panel/useActivityFilter'
 import { useTaskPanelController } from '../composables/useTaskPanelController'
+// Loaded up front, so the lazy component shows within a flush.
+import '../features/agents/TimelineJobEntry.vue'
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 const timeline = vi.hoisted(() => ({ entries: [] as unknown[] }))
 const sseHandlers = vi.hoisted(() => new Map<string, (event: MessageEvent) => void>())

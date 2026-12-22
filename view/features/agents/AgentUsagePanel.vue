@@ -62,12 +62,12 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { api } from '../api/client'
-import type { ProviderUsageReading } from '../api/types'
-import { useSse } from '../composables/useSse'
-import { errorMessage } from '../utils/errors'
-import { formatReset, resetText, usagePanel } from '../utils/providerUsage'
-import UiCard from './UiCard.vue'
+import { api } from '../../api/client'
+import type { ProviderUsageReading } from '../../api/agentTypes'
+import { useSse } from '../../composables/useSse'
+import { errorMessage } from '../../utils/errors'
+import { formatReset, resetText, usagePanel } from './providerUsage'
+import UiCard from '../../components/UiCard.vue'
 
 const readings = ref<ProviderUsageReading[]>([])
 const error = ref('')

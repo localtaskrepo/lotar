@@ -1,18 +1,9 @@
 import type {
-    CommentAnswerInput,
-    AutomationRunRequest,
-    AutomationRunResponse,
-    TaskMoveRequest,
-    TaskMoveResponse,
-    ActivityFeedItem,
     AgentJobCancelAllResponse,
     AgentUsageQuery,
     AgentUsageReport,
     ProviderUsageResponse,
-    InsightsQuery,
-    InsightsResponse,
     StatusFeed,
-    WaitingForYouEvent,
     AgentJobAnswerRequest,
     AgentJobCancelResponse,
     AgentJobCreateRequest,
@@ -30,6 +21,17 @@ import type {
     AgentJobMessageResponse,
     AgentProfileCreateRequest,
     AgentProfilesResponse,
+} from './agentTypes'
+import type {
+    CommentAnswerInput,
+    AutomationRunRequest,
+    AutomationRunResponse,
+    TaskMoveRequest,
+    TaskMoveResponse,
+    ActivityFeedItem,
+    InsightsQuery,
+    InsightsResponse,
+    WaitingForYouEvent,
     ApiEnvelope,
     AttachmentRemoveRequest,
     AttachmentRemoveResponse,
@@ -113,7 +115,6 @@ import type {
     SyncValidateResponse,
     TaskCreate,
     TaskDTO,
-    JobOutcome,
     TaskOrderRequest,
     TaskOrderResponse,
     TaskTimeline,
@@ -122,8 +123,10 @@ import type {
     TaskListResponse,
     TaskUpdate,
     TaskValuesDTO,
+    ServerCapabilities,
 } from './types'
 import { showToast } from '../components/toast'
+import { features } from '../features/registry'
 import { forgetSharedGets, sharedGet } from './sharedGets'
 
 const BASE = '' // same origin; server serves /api
@@ -225,21 +228,9 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     return parseEnvelope('POST', path, res)
 }
 
-/** The lines `lotar status`/`lotar assignee` print for a held-back change. */
-export function describeJobOutcome(outcome: JobOutcome): string[] {
-    const lines: string[] = []
-    if (outcome.status) lines.push(`${outcome.status} will be set when job ${outcome.job_id} ends`)
-    if (outcome.assignee === '') lines.push(`The assignee will be cleared when job ${outcome.job_id} ends`)
-    else if (outcome.assignee) lines.push(`${outcome.assignee} will be assigned when job ${outcome.job_id} ends`)
-    for (const field of outcome.cleared ?? []) {
-        lines.push(`deferred ${field} cleared; the job's rules decide when job ${outcome.job_id} ends`)
-    }
-    return lines
-}
-
 /**
- * A task update; a change held back for the ticket's running agent job
- * (DEV-320) is announced in a toast, since the returned task is unchanged.
+ * A task update; a change the server held back (`deferred`, DEV-320) is
+ * announced in a toast, since the returned task is unchanged.
  */
 async function postTaskChange(path: string, body: unknown): Promise<TaskDTO> {
     const res = await fetch(`${BASE}${path}`, {
@@ -249,14 +240,19 @@ async function postTaskChange(path: string, body: unknown): Promise<TaskDTO> {
     })
     forgetSharedGets()
     return parseEnvelope('POST', path, res, (envelope) => {
-        const deferred = envelope.deferred as JobOutcome | undefined
-        if (deferred?.job_id) {
-            showToast(describeJobOutcome(deferred).join('. '), 'Agent job running', 6000)
+        if (!envelope.deferred) return
+        for (const feature of features.value) {
+            const held = feature.describeDeferred(envelope.deferred)
+            if (held) showToast(held.message, held.title, 6000)
         }
     })
 }
 
 export const api = {
+    /** What this server's optional features can do. */
+    capabilities(): Promise<ServerCapabilities> {
+        return get('/api/capabilities')
+    },
     relationshipGraph(params: RelationshipGraphRequest = {}): Promise<RelationshipGraphResponse> {
         const { relationship_kinds, ...query } = params
         return get('/api/relationships/graph', {

@@ -54,7 +54,7 @@
             <button type="button" class="release-table__open" @click.stop="emit('open', task)">
               {{ task.title || 'Untitled task' }}
             </button>
-            <AgentActivityIndicator :task-id="task.id" label />
+            <FeatureSlot name="task-badge" :task-id="task.id" label />
           </td>
           <td class="release-table__status">{{ task.status }}</td>
           <td class="release-table__assignee">
@@ -70,7 +70,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { TaskDTO } from '../api/types'
-import AgentActivityIndicator from './AgentActivityIndicator.vue'
+import FeatureSlot from '../features/FeatureSlot'
 import { formatMember } from '../utils/member'
 import { numericOf, projectOf } from '../utils/text'
 

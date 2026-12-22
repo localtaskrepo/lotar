@@ -1,16 +1,47 @@
 title: 'Sprint analytics: an older reply overwrites refreshed data, and its loader has no unit tests'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T03:32:06.572852+00:00
-modified: 2026-12-22T04:09:13.047782+00:00
+modified: 2026-12-22T04:40:01.226628+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1537
   - DEV-1217
+  - DEV-1535
+comments:
+- date: 2026-12-22T04:39:50.659066+00:00
+  author: claude
+  text: |-
+    Sprint Insights keeps the refreshed numbers when an older reply arrives late.
+
+    - **Fix:** `view/composables/useSprintAnalytics.ts` has one loader, `createReportLoader`, instead of three copies. An older reply or error no longer changes the data, error text or loading flag, and no longer drops the newer pending request.
+    - **Placement:** the loader is a private function in the composable's file, above `useSprintAnalytics()`. The composable returns the same functions, so `SprintsList.vue` is unchanged.
+    - **Tests first:** `view/__tests__/useSprintAnalytics.spec.ts` has 24 tests; 12 failed on the old code. The stale-reply cases run for summary, burndown and velocity.
+    - **Not changed:** the caller of an older request still gets that request's own reply or error. If an older forced load fails after a newer one succeeded, the page still shows the failure toast, but the dialog keeps the good data.
+    - **Existing helper not used:** `useResource.ts` also ignores older replies, but holds one value without a cache per sprint or shared requests.
+    - **Overlap:** none. `main` gained `860ee52f7` (DEV-1535), which touches other files; the merge check is clean. The open branch `agent/DEV-1215` changes `SprintsList.vue`, not this file.
+  report:
+    commits:
+    - hash: 77fd5baa0
+      what: one report loader where the newest request wins, plus its spec
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run view/__tests__/useSprintAnalytics.spec.ts
+      result: passed
+      reason: 24 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 108 UI unit and 54 smoke tests
+    - command: stale reply reproduced in a browser
+      result: not_run
+      reason: covered by unit tests only
+    next: Review, then merge
+  job: job-20261222T033420.687Z-67
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c6bc87959d0723719385637ec880874aecf29d615a8b44a7f4001fe95300193
 description: |-
@@ -63,3 +94,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c6bc87959d0723719385637ec880874aecf29d615a8b44a7f4001fe95300193
+- at: 2026-12-22T04:39:51.093858+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1535"]}'
+- at: 2026-12-22T04:40:01.226628+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

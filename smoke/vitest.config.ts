@@ -29,7 +29,11 @@ const WALL_CLOCK_SPECS = [
     // Its keyboard-focus check lost focus in a grouped run and passed alone (DEV-1362).
     'tests/ui.agent-activity.smoke.spec.ts',
     'tests/ui.agent-jobs.smoke.spec.ts',
+    // It takes a page as loaded after 2 s without a request; a late release event failed it in a grouped run (DEV-1215).
+    'tests/ui.live-update-requests.smoke.spec.ts',
     'tests/ui.relationships.smoke.spec.ts',
+    // A file change arrived after its 15 s wait in a grouped run at load 50, fseventsd busy (DEV-1215).
+    'tests/ui.sse-reactivity.smoke.spec.ts',
 ];
 
 // Slow browser specs that hit their timeouts in full runs under load without a

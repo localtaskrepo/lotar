@@ -137,7 +137,7 @@
               aria-label="Value"
               placeholder="Choose a person or agent"
               :people="people"
-              :profiles="agentProfiles"
+              :profiles="assigneeProfiles"
               :specials="CONDITION_SPECIALS"
               custom-verb="Match"
               data-testid="automation-condition-value"
@@ -176,7 +176,7 @@
               placeholder="anything"
               empty-label="anything"
               :people="people"
-              :profiles="agentProfiles"
+              :profiles="assigneeProfiles"
               :specials="CONDITION_SPECIALS"
               custom-verb="Match"
             />
@@ -197,7 +197,7 @@
               placeholder="anything"
               empty-label="anything"
               :people="people"
-              :profiles="agentProfiles"
+              :profiles="assigneeProfiles"
               :specials="CONDITION_SPECIALS"
               custom-verb="Match"
             />
@@ -283,7 +283,7 @@
                 placeholder="Choose a person or agent"
                 :aria-label="`Value for ${row.field}`"
                 :people="people"
-                :profiles="agentProfiles"
+                :profiles="assigneeProfiles"
                 :specials="SET_SPECIALS"
                 :custom-verb="row.field === 'reporter' ? 'Set reporter to' : 'Assign to'"
                 :data-testid="`automation-set-${row.field}`"
@@ -616,9 +616,7 @@
         <option v-for="value in customFields" :key="value" :value="value" />
       </datalist>
       <datalist id="automation-agent-efforts">
-        <option value="low" />
-        <option value="medium" />
-        <option value="high" />
+        <option v-for="value in agentEfforts" :key="value" :value="value" />
       </datalist>
       <datalist id="automation-preview-tasks">
         <option v-for="task in previewSuggestions" :key="task.id" :value="task.id">{{ task.title }}</option>
@@ -631,7 +629,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { stringify as stringifyYaml } from 'yaml'
 import { api } from '../../api/client'
-import type { AgentProfileInfo, AutomationSimulateResponse, TaskDTO } from '../../api/types'
+import type { AutomationSimulateResponse, TaskDTO } from '../../api/types'
 import {
   automationEventOptions,
   buildAutomationRuleFromDraft,
@@ -649,6 +647,8 @@ import {
   type AutomationSetFieldDraft,
 } from '../../utils/automationRules'
 import { describeAutomationRule, templateVariables, triggerText } from '../../utils/automationText'
+import { features, loadAssigneeProfiles, type AutomationRecipe } from '../../features/registry'
+import type { AssigneeProfile } from '../../utils/assigneeOptions'
 import { required } from '../../utils/lookup'
 import AssigneePicker from '../AssigneePicker.vue'
 import IconGlyph from '../IconGlyph.vue'
@@ -1041,11 +1041,19 @@ function clearExtra(action: AutomationEventActionDraft, extra: Extra) {
   if (extra === 'archive') action.archive = ''
 }
 
+/** What registered features add to rules. */
+const automation = computed(() => features.value.map((feature) => feature.automation))
+const agentEfforts = computed(() => automation.value.flatMap((entry) => entry.efforts))
+
 function actionMenu(action: AutomationEventActionDraft) {
   const has = (extra: Extra) => shows(action, extra)
   return [
     { value: 'set:status', label: 'Set the status', disabled: false },
-    { value: 'set:assignee', label: 'Assign to someone or an agent', disabled: false },
+    {
+      value: 'set:assignee',
+      label: ['Assign to someone', ...automation.value.map((entry) => entry.assignee)].join(' or '),
+      disabled: false,
+    },
     { value: 'set:priority', label: 'Set the priority', disabled: false },
     { value: 'set:other', label: 'Set another field', disabled: false },
     { value: 'add:tags', label: 'Add tags', disabled: false },
@@ -1057,7 +1065,11 @@ function actionMenu(action: AutomationEventActionDraft) {
     { value: 'add:depends_on', label: 'Link another task', disabled: false },
     { value: 'comment', label: 'Add a comment', disabled: has('comment') },
     { value: 'run', label: 'Run a command', disabled: has('run') },
-    { value: 'agent', label: 'Agent run settings (model, prompt)', disabled: has('agent') },
+    ...automation.value.map((entry) => ({
+      value: 'agent',
+      label: entry.agentSettingsLabel,
+      disabled: has('agent'),
+    })),
     { value: 'archive', label: 'Archive the task', disabled: has('archive') },
   ]
 }
@@ -1138,13 +1150,6 @@ function save() {
 
 // ── recipes ─────────────────────────────────────────────────────────────────
 
-interface Recipe {
-  id: string
-  label: string
-  description: string
-  rule: () => AutomationRecord
-}
-
 function pickStatus(...needles: string[]): string {
   for (const needle of needles) {
     const found = props.statuses.find((status) =>
@@ -1158,29 +1163,14 @@ function pickStatus(...needles: string[]): string {
   return needles[0] ?? ''
 }
 
-const recipes = computed<Recipe[]>(() => [
+const recipes = computed<AutomationRecipe[]>(() => [
   {
     id: 'blank',
     label: 'Blank',
     description: 'Start empty',
     rule: () => ({ on: {} }),
   },
-  {
-    id: 'agent-handback',
-    label: 'Hand back after an agent',
-    description: 'When an agent finishes, move the task to review and give it back to the reporter',
-    rule: () => ({
-      name: 'Hand back after an agent',
-      when: { assignee: '@agent' },
-      on: {
-        job_started: { set: { status: pickStatus('inprogress', 'doing') } },
-        job_completed: {
-          set: { status: pickStatus('review', 'done'), assignee: '@reporter' },
-          comment: 'Agent finished on ${{agent.worktree_branch}}. Ready for review.',
-        },
-      },
-    }),
-  },
+  ...automation.value.flatMap((entry) => entry.recipes(pickStatus)),
   {
     id: 'archive-done',
     label: 'Archive done work after 30 days',
@@ -1213,7 +1203,7 @@ const recipes = computed<Recipe[]>(() => [
   },
 ])
 
-function applyRecipe(recipe: Recipe) {
+function applyRecipe(recipe: AutomationRecipe) {
   recipeId.value = recipe.id
   load(recipe.rule())
 }
@@ -1239,21 +1229,14 @@ function load(rule: AutomationRecord | null) {
   tryError.value = ''
 }
 
-const agentProfiles = ref<AgentProfileInfo[]>([])
-async function loadAgentProfiles() {
-  try {
-    agentProfiles.value = (await api.listAgentProfiles(props.project || undefined)).profiles ?? []
-  } catch {
-    agentProfiles.value = []
-  }
-}
+const assigneeProfiles = ref<AssigneeProfile[]>([])
 
 watch(
   () => [props.open, props.rule] as const,
   ([isOpen]) => {
     if (!isOpen) return
     recipeId.value = ''
-    void loadAgentProfiles()
+    void loadAssigneeProfiles(props.project || undefined).then((loaded) => (assigneeProfiles.value = loaded))
     load(props.rule)
   },
   { immediate: true },

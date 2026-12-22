@@ -555,7 +555,7 @@ import {
 } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
-import type { AgentProfileInfo, SprintAssignmentRequest, TaskDTO } from '../api/types'
+import type { SprintAssignmentRequest, TaskDTO } from '../api/types'
 import AssigneePicker from '../components/AssigneePicker.vue'
 import ColumnsMenu from '../components/ColumnsMenu.vue'
 import FilterBar from '../components/FilterBar.vue'
@@ -576,6 +576,8 @@ import { buildServerFilter } from '../composables/useFilterBuilder'
 import { useProjects } from '../composables/useProjects'
 import { useSprintFormatting } from '../composables/useSprintFormatting'
 import { useSprintFilterOptions, useSprints } from '../composables/useSprints'
+import { loadAssigneeProfiles } from '../features/registry'
+import type { AssigneeProfile } from '../utils/assigneeOptions'
 import { releaseLabel, useReleaseFilterOptions, useReleases } from '../composables/useReleases'
 import { useSse } from '../composables/useSse'
 import { useTaskPanelController } from '../composables/useTaskPanelController'
@@ -1186,7 +1188,7 @@ const assignDialogIds = ref<string[]>([])
 const assignDialogMode = ref<'single' | 'bulk'>('bulk')
 const assignInputValue = ref('')
 const assignPickerRef = ref<InstanceType<typeof AssigneePicker> | null>(null)
-const assignProfiles = ref<AgentProfileInfo[]>([])
+const assignProfiles = ref<AssigneeProfile[]>([])
 const assignWhoami = ref('')
 const assignTaskPeople = ref<string[]>([])
 const assignPeople = computed(() =>
@@ -1197,11 +1199,11 @@ const assignPeople = computed(() =>
 async function loadAssignDirectory() {
   const scope = configScope.value || undefined
   const [profiles, identity, values] = await Promise.allSettled([
-    (async () => api.listAgentProfiles(scope))(),
+    loadAssigneeProfiles(scope),
     (async () => api.whoami())(),
     (async () => api.taskValues(scope))(),
   ])
-  assignProfiles.value = profiles.status === 'fulfilled' ? (profiles.value?.profiles ?? []) : []
+  assignProfiles.value = profiles.status === 'fulfilled' ? profiles.value : []
   assignWhoami.value =
     identity.status === 'fulfilled' && typeof identity.value === 'string' ? identity.value.trim() : ''
   assignTaskPeople.value = values.status === 'fulfilled' ? (values.value?.people ?? []) : []

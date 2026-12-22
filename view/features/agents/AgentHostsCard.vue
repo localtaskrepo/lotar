@@ -130,12 +130,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { StatusAgentHost, StatusFeed, StatusGate, StatusRunningJob } from '../api/types'
-import { formatDuration } from '../utils/agentJobs'
-import { formatRelativeTime } from '../utils/date'
-import IconGlyph from './IconGlyph.vue'
-import UiButton from './UiButton.vue'
-import UiCard from './UiCard.vue'
+import type { StatusAgentHost, StatusFeed, StatusGate, StatusRunningJob } from '../../api/agentTypes'
+import { formatDuration } from './agentJobs'
+import { formatRelativeTime } from '../../utils/date'
+import IconGlyph from '../../components/IconGlyph.vue'
+import UiButton from '../../components/UiButton.vue'
+import UiCard from '../../components/UiCard.vue'
 
 // The Agents page's "Hosts" (DEV-1477): `/api/status` `hosts` and `machine`, this machine's gates against their limits
 // and each agent host's reachability, hours and jobs (owner 2026-12-19: "Build it as shown").

@@ -55,15 +55,15 @@
 </template>
 
 <script setup lang="ts">
-import type { AgentProfileInfo } from '../../api/types'
 import type { TaskPanelFormState } from '../../composables/task-panel/useTaskPanelPersistence'
+import type { AssigneeProfile } from '../../utils/assigneeOptions'
 import AssigneePicker from '../AssigneePicker.vue'
 import UiInput from '../UiInput.vue'
 
 defineProps<{
   form: TaskPanelFormState
   orderedKnownUsers: string[]
-  profiles: AgentProfileInfo[]
+  profiles: AssigneeProfile[]
   whoami: string | null
   /** Show visible labels for due date and effort (large view). */
   labelled?: boolean

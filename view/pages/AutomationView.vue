@@ -250,6 +250,7 @@ import { api } from '../api/client'
 import type { AutomationRunResponse, AutomationSimulateResponse, ConfigInspectResult, ProjectDTO } from '../api/types'
 import { showToast } from '../components/toast'
 import { useBeforeUnloadWarning } from '../composables/useBeforeUnloadWarning'
+import { loadAssigneeProfiles } from '../features/registry'
 import { formatProjectLabel } from '../utils/projectLabels'
 import AutomationRulesEditor from '../components/AutomationRulesEditor.vue'
 import UiButton from '../components/UiButton.vue'
@@ -330,16 +331,13 @@ async function refresh() {
   error.value = ''
   rulesSaveError.value = ''
   try {
-    const [automationResponse, configResponse, profilesResponse] = await Promise.all([
+    const [automationResponse, configResponse, profiles] = await Promise.all([
       api.inspectAutomation(scope || undefined),
       api.inspectConfig(scope || undefined).catch(() => null),
-      // Agent profiles only fill pickers; never let them block the page.
-      Promise.resolve()
-        .then(() => api.listAgentProfiles(scope || undefined))
-        .catch(() => null),
+      loadAssigneeProfiles(scope || undefined),
     ])
     if (request !== generation) return
-    agentProfiles.value = (profilesResponse?.profiles ?? []).map((profile) => profile.name)
+    agentProfiles.value = profiles.map((profile) => profile.name)
     automationSource.value = automationResponse.source || ''
     scopeYaml.value = automationResponse.scope_yaml || ''
     effectiveYaml.value = automationResponse.effective_yaml || ''

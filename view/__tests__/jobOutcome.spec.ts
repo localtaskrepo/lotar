@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, describeJobOutcome } from '../api/client'
+import { api } from '../api/client'
 import { dismissToast, toasts } from '../components/toast'
+import { describeJobOutcome } from '../features/agents/jobOutcome'
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 describe('changes held back for a running agent job (DEV-320)', () => {
     afterEach(() => {

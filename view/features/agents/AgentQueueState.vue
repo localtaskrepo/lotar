@@ -69,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import { agentCapabilities, holdLabel } from './capabilities'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type {
   AgentFolderQueue,
@@ -77,11 +78,11 @@ import type {
   AgentQueueStats,
   QueueStall,
   StatusMachine,
-} from '../api/types'
-import { NARROW_QUERY } from '../composables/useCompactLayout'
-import { formatDateTime, formatRelativeTime } from '../utils/date'
-import MarkdownContent from './MarkdownContent.vue'
-import UiCard from './UiCard.vue'
+} from '../../api/agentTypes'
+import { NARROW_QUERY } from '../../composables/useCompactLayout'
+import { formatDateTime, formatRelativeTime } from '../../utils/date'
+import MarkdownContent from '../../components/MarkdownContent.vue'
+import UiCard from '../../components/UiCard.vue'
 
 // What `lotar agent queue` says about why work waits, one row per served
 // folder (DEV-1326): the merged `queue` hides which folder a hold is in.
@@ -176,18 +177,9 @@ function shortReason(text: string) {
 
 /** The few words of a reason a phone shows: "Provider hold" reads "Provider", "Waiting for the claude usage hold until …"
  * reads "Claude hold". */
-const SHORT_LABELS: Record<string, string> = {
-  'Memory gate': 'Memory',
-  'Memory reading failed': 'Memory reading',
-  'Disk gate': 'Disk',
-  'Load supervisor': 'Load',
-  'Provider hold': 'Provider',
-  'Queue paused': 'Paused',
-  'Check lock': 'Check lock',
-}
 function phoneReason(label: string) {
-  const known = SHORT_LABELS[label]
-  if (known) return known
+  const hold = agentCapabilities.value.holds.find((entry) => entry.label === label)
+  if (hold) return hold.short_label
   const words = label
     .replace(/^waiting for (the |a |an |its )?/i, '')
     .split(/ until | since | to /)[0]
@@ -292,15 +284,17 @@ function readingItems({ repo, queue }: Folder): Item[] {
   const machine = props.machine
   if (!machine || repo !== '.') return []
   const list: Item[] = []
-  const add = (key: string, label: string, detail: string | undefined) => {
+  const add = (kind: string, detail: string | undefined) => {
     const text = `would hold the next job${detail ? `: ${detail}` : ''}`
-    if (!list.some((item) => item.text === text)) list.push({ key: `reading-${key}`, kind: key, label, text })
+    if (!list.some((item) => item.text === text)) {
+      list.push({ key: `reading-${kind}`, kind, label: holdLabel(kind), text })
+    }
   }
   if (!queue.memory_hold) {
-    if (machine.memory.holds) add('memory', 'Memory gate', machine.memory.detail)
-    if (machine.load.holds) add('memory', 'Memory gate', machine.load.detail)
+    if (machine.memory.holds) add('memory', machine.memory.detail)
+    if (machine.load.holds) add('memory', machine.load.detail)
   }
-  if (!queue.disk_hold && machine.disk.holds) add('disk', 'Disk gate', machine.disk.detail)
+  if (!queue.disk_hold && machine.disk.holds) add('disk', machine.disk.detail)
   return list
 }
 
@@ -328,7 +322,7 @@ function items(folder: Folder): Item[] {
     list.push({
       key: 'memory',
       kind: 'memory',
-      label: 'Memory gate',
+      label: holdLabel('memory'),
       text: queue.memory_hold.reason,
       since: queue.memory_hold.since,
     })
@@ -337,7 +331,7 @@ function items(folder: Folder): Item[] {
     list.push({
       key: 'memory-error',
       kind: 'memory-error',
-      label: 'Memory reading failed',
+      label: holdLabel('memory-error'),
       text: `${queue.memory_error}; the queue doesn't wait for memory or CPU`,
     })
   }
@@ -345,7 +339,7 @@ function items(folder: Folder): Item[] {
     list.push({
       key: 'disk',
       kind: 'disk',
-      label: 'Disk gate',
+      label: holdLabel('disk'),
       text: queue.disk_hold.reason,
       since: queue.disk_hold.since,
     })
@@ -355,7 +349,7 @@ function items(folder: Folder): Item[] {
     list.push({
       key: 'load',
       kind: 'load',
-      label: 'Load supervisor',
+      label: holdLabel('load'),
       text: allowance.why,
       since: allowance.overloaded_since,
     })
@@ -366,7 +360,7 @@ function items(folder: Folder): Item[] {
     list.push({
       key: `provider:${hold.provider}:${hold.function ?? ''}`,
       kind: 'provider',
-      label: 'Provider hold',
+      label: holdLabel('provider'),
       text: `${what} held until ${formatDateTime(hold.until)}${reason ? ` · ${reason}` : ''}`,
       since: hold.since,
     })
@@ -378,7 +372,7 @@ function items(folder: Folder): Item[] {
     list.push({
       key: `pause:${pause.reason}:${pause.provider ?? ''}`,
       kind: 'pause',
-      label: 'Queue paused',
+      label: holdLabel('pause'),
       text: `${what}${job}; one held job tries again ${formatRelativeTime(pause.next_try_at)}`,
       since: pause.since,
     })
@@ -387,7 +381,7 @@ function items(folder: Folder): Item[] {
     list.push({
       key: `load-paused:${paused.job_id}`,
       kind: 'load-paused',
-      label: 'Job paused',
+      label: holdLabel('load-paused'),
       text: `${paused.ticket_id} by the load supervisor: ${paused.why}`,
       since: paused.since,
     })
@@ -397,7 +391,7 @@ function items(folder: Folder): Item[] {
     list.push({
       key: 'check-lock',
       kind: 'check-lock',
-      label: 'Check lock',
+      label: holdLabel('check-lock'),
       text: `held by ${queue.check_lock.held_by}${next}`,
     })
   }

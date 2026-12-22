@@ -14,11 +14,13 @@
     >
     <UiButton :variant="isNoEstimate ? 'primary' : ''" type="button" @click="toggleNoEstimate">No estimate</UiButton>
     <UiButton
-      :variant="isAgentWorking ? 'primary' : ''"
+      v-for="filter in featureQuickFilters"
+      :key="filter.id"
+      :variant="isActive(filter) ? 'primary' : ''"
       type="button"
-      title="Tasks an agent job runs or waits in the queue for"
-      @click="toggleAgentWorking"
-      >Agent working</UiButton
+      :title="filter.chip.title"
+      @click="toggle(filter)"
+      >{{ filter.chip.label }}</UiButton
     >
   </div>
 </template>
@@ -26,6 +28,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { listFromCsv } from '../composables/useFilterBuilder'
+import { featureQuickFilters, type FeatureQuickFilter } from '../features/registry'
 import UiButton from './UiButton.vue'
 
 const props = defineProps<{
@@ -60,13 +63,15 @@ function getNeeds(): string[] {
   return listFromCsv(String(props.value?.needs || ''))
 }
 const isNoEstimate = computed(() => getNeeds().includes('effort'))
-// `agent:running,queued` covers every agent job state: waiting and paused jobs are running too.
-const AGENT_WORKING = 'running,queued'
-// Active only for exactly running and queued, in any order: another agent: value switches to it on click.
-const isAgentWorking = computed(() => {
-  const states = new Set(listFromCsv(String(props.value?.agent || '')).map((state) => state.toLowerCase()))
-  return states.size === 2 && states.has('running') && states.has('queued')
-})
+const valueSet = (csv: string | undefined) => new Set(listFromCsv(String(csv || '')).map((item) => item.toLowerCase()))
+// Active only for exactly the filter's values, in any order: another value of its keys switches to it on click.
+function isActive({ filters }: FeatureQuickFilter) {
+  return Object.entries(filters).every(([key, wanted]) => {
+    const values = valueSet(props.value?.[key])
+    const expected = valueSet(wanted)
+    return values.size === expected.size && [...expected].every((item) => values.has(item))
+  })
+}
 
 function patch(next: Partial<Record<string, string>>) {
   // An empty value clears that filter.
@@ -95,8 +100,9 @@ function toggleOverdue() {
 function toggleRecent() {
   patch({ recent: isRecent.value ? '' : '7d' })
 }
-function toggleAgentWorking() {
-  patch({ agent: isAgentWorking.value ? '' : AGENT_WORKING })
+function toggle(filter: FeatureQuickFilter) {
+  const on = isActive(filter)
+  patch(on ? Object.fromEntries(Object.keys(filter.filters).map((key) => [key, ''])) : filter.filters)
 }
 function toggleNoEstimate() {
   const set = new Set(getNeeds())

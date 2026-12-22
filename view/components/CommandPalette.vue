@@ -39,7 +39,7 @@
               {{ item.label }}
             </span>
             <!-- Outside the label's truncation; a tap or focus on it opens its details, not the task. -->
-            <AgentActivityIndicator v-if="item.taskId" :task-id="item.taskId" label class="palette__agent" />
+            <FeatureSlot name="task-badge" v-if="item.taskId" :task-id="item.taskId" label class="palette__agent" />
             <kbd v-if="item.shortcut" class="palette__shortcut">{{ item.shortcut }}</kbd>
           </div>
         </div>
@@ -60,7 +60,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { api } from '../api/client'
 import { commandMatchRank, PALETTE_GROUPS } from '../utils/keyboardShortcuts'
-import AgentActivityIndicator from './AgentActivityIndicator.vue'
+import FeatureSlot from '../features/FeatureSlot'
 import UiModal from './UiModal.vue'
 
 export interface PaletteCommand {

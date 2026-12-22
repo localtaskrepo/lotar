@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:27:05.105496+00:00
-modified: 2026-12-22T03:54:03.781851+00:00
+modified: 2026-12-22T05:05:42.283043+00:00
 relationships:
   depends_on:
   - DEV-1214
@@ -223,6 +223,102 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50964504461'
     next: The merge agent takes over in a new session
+- date: 2026-12-22T04:21:05.317651+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/50964504461 failed on `333ead9f87ff`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 50964504461 --log-failed`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:53.9284063Z   {\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:53.9284248Z     \"page\": \"insights\",\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:53.9284474Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:53.9284670Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:53.9285244Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\",\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:53.9285637Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\"\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:53.9285933Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:53.9286198Z   }\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:53.9286315Z ]\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:53.9286385Z \nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0240875Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.live-update-requests.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 7789^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0241748Z    ^[[32m✓^[[39m live task updates on open pages (DEV-1365) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0242535Z      ^[[33m^[[2m✓^[[22m^[[39m costs each open page at most one small request per task update^[[33m 7787^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0294103Z \nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0294820Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 2 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0295112Z \nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0298315Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.task-panel-load.smoke.spec.ts^[[2m > ^[[22mUI task panel chunk loading^[[2m > ^[[22mReload page opens the same task, also with another startup page\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0303792Z ^[[31m^[[1mTimeoutError^[[22m: locator.waitFor: Timeout 20000ms exceeded.\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0304382Z Call log:\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0304864Z   - waiting for getByRole('dialog', { name: 'The task panel didn\\'t load' }) to be visible\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0305402Z ^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0305858Z ^[[36m ^[[2m❯^[[22m tests/ui.task-panel-load.smoke.spec.ts:^[[2m90:26^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0332904Z     ^[[90m 88|^[[39m             ^[[35mawait^[[39m page^[[33m.^[[39m^[[34mgetByText^[[39m(^[[32m'Panel chunk seed'^[[39m)^[[33m.^[[39m^[[34mfirst^[[39m()^[[33m.^[[39m^[[34mclick^[[39m()^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0333846Z     ^[[90m 89|^[[39m             const dialog = page.getByRole('dialog', { name: \"The task …\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0334748Z     ^[[90m 90|^[[39m             ^[[35mawait^[[39m dialog^[[33m.^[[39m^[[34mwaitFor^[[39m({ timeout^[[33m:^[[39m ^[[34m20_000^[[39m })^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0335607Z     ^[[90m   |^[[39m                          ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0336249Z     ^[[90m 91|^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0336781Z     ^[[90m 92|^[[39m             ^[[35mawait^[[39m page^[[33m.^[[39m^[[34munroute^[[39m(panelChunk)^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0337326Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0337801Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0338401Z ^[[90m ^[[2m❯^[[22m withSeededPage tests/ui.task-panel-load.smoke.spec.ts:^[[2m20:13^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0339053Z ^[[90m ^[[2m❯^[[22m tests/ui.task-panel-load.smoke.spec.ts:^[[2m85:9^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0339458Z \nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0339691Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0339888Z \nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0340793Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.task-timeline.smoke.spec.ts^[[2m > ^[[22mTask timeline (DEV-518)^[[2m > ^[[22mlists changes, comments and a saved agent run, whose thread opens on demand\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0341773Z ^[[31m^[[1mTimeoutError^[[22m: locator.textContent: Timeout 30000ms exceeded.\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0342133Z Call log:\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0342612Z   - waiting for locator('.timeline__item--job .task-panel__history-actor')\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0342994Z ^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0343399Z ^[[36m ^[[2m❯^[[22m tests/ui.task-timeline.smoke.spec.ts:^[[2m83:98^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0346989Z     ^[[90m 81|^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0347403Z     ^[[90m 82|^[[39m                     ^[[90m// The profile is the run's author.^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0347926Z     ^[[90m 83|^[[39m                     expect(await page.locator('.timeline__item--job .t…\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0348514Z     ^[[90m   |^[[39m                                                                                                  ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0348991Z     ^[[90m 84|^[[39m                         ^[[32m'@fix'^[[39m^[[33m,^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0349431Z     ^[[90m 85|^[[39m                     )^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0349808Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0350529Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0351022Z ^[[90m ^[[2m❯^[[22m tests/ui.task-timeline.smoke.spec.ts:^[[2m69:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0351436Z \nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0351667Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0351863Z \nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0351882Z \nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0355366Z ^[[2m Test Files ^[[22m ^[[1m^[[31m2 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m129 passed^[[39m^[[22m^[[90m (131)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0357495Z ^[[2m      Tests ^[[22m ^[[1m^[[31m2 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m448 passed^[[39m^[[22m^[[90m (450)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0357960Z ^[[2m   Start at ^[[22m 04:17:18\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0361274Z ^[[2m   Duration ^[[22m 215.56s^[[2m (tests 91%, import 8%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0369231Z \nSmoke Tests\tRun smoke suite\t2026-12-22T04:20:54.0978768Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebase onto `main` changed nothing (`333ead9f87ff`)"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50964504461'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50964504461'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50964504461'
+    next: The merge agent takes over in a new session
+- date: 2026-12-22T04:33:59.563377+00:00
+  author: claude
+  text: |-
+    Not merged: 2 smoke specs fail because of this branch (they pass on `main`). Back to @fix.
+
+    - Rebased onto `main` `860ee52f7` without conflicts: branch is now `f74a05bdf`.
+    - CI run https://github.com/localtaskrepo/lotar/actions/runs/50964504461 failed the same 2 specs in all 3 attempts. `main`'s CI passes (run `50933185763`).
+    - Reproduced locally on `f74a05bdf`: `npm run -s test:smoke:agent -- smoke/tests/ui.task-panel-load.smoke.spec.ts smoke/tests/ui.task-timeline.smoke.spec.ts` gives 2 failed, 2 passed.
+    - `ui.task-timeline` "lists changes, comments and a saved agent run": the job entry has no `.task-panel__history-actor` (expected `@fix`). The author now comes from `featureOf(entry.kind)?.author(entry)` in `TaskPanelTimelineTab.vue`, and the agents feature doesn't seem to give a job's profile as its author.
+    - `ui.task-panel-load` "Reload page opens the same task, also with another startup page": the "The task panel didn't load" dialog never shows when the panel chunk fails. Likely cause: `main.ts` now mounts only after `startFeatures(router)`, which changes how loading works when the startup page is `boards`.
+    - Lint and `test:agent` didn't run: the merge stopped at smoke.
+  report:
+    checks:
+    - command: npm run -s smoke
+      result: failed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/50964504461 failed the same 2 specs in all 3 attempts; reproduced locally on f74a05bdf
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: merge stopped at smoke
+    - command: npm run -s test:agent
+      result: not_run
+      reason: merge stopped at smoke
+    next: '@fix: make ui.task-panel-load and ui.task-timeline smoke specs pass on agent/DEV-1215, then back to review/merge'
+  job: job-20261222T041624.908Z-43
+- date: 2026-12-22T04:48:05.626628+00:00
+  author: claude
+  text: |-
+    The two smoke specs that stopped the merge pass again. Both causes were in the tests; no app code changed this round.
+
+    - **`ui.task-timeline`**: the author `@fix` was shown all along. The spec looked for the class `timeline__item--job`, which this branch renamed; it now uses `[data-kind="job"]`.
+    - **`ui.task-panel-load`**: the app now mounts just after the page's load event, once it has the server's capabilities. The spec changed the startup page before that, so the app could open on Boards. It now waits for the task list first.
+    - **Why `test:changed` missed the timeline spec**: it didn't look at renamed classes. It now also picks specs that look for a CSS class or test id the change removes from the UI (`scripts/changed-tests.mjs`, with a test). It still wouldn't pick `ui.task-panel-load` for a change in startup timing.
+
+    **Two other specs failed here**
+    - `ui.relationships` and `ui.sse-reactivity` timed out in `test:changed` while waiting for a ticket file change to reach the page. Later runs were mixed: `ui.relationships` failed in some, all passed in the last four. Neither was among the failures on CI.
+    - The cause is this Mac, not the branch: without any web UI, 1 of 12 file changes took 39.9 s to arrive, the others under 2 s. `fseventsd` (macOS file events) sits at 100-120% CPU with a load of 50-119. If it stays there when the Mac is idle, restarting it needs sudo.
+    - `ui.sse-reactivity` joined the serial `wall-clock` group; `ui.relationships` was already in it.
+
+    **For the review**
+    - No overlap: `main` has no commits beyond this branch. No page changed, so the attached screenshots still hold.
+    - Predicts: a renamed class or test id no longer first fails at the merge; replaying this branch's earlier commit now picks `ui.task-timeline`.
+    - Must not change: the other picks of `test:changed`, and it stays a targeted run.
+    - Check on: seen in this job, by that replay.
+  report:
+    commits:
+    - hash: 0917e080d
+      what: web UI agent feature module, now with the smoke spec fixes
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: smoke ui.task-panel-load + ui.task-timeline
+      result: passed
+    - command: node --test scripts/tests/changed-tests.test.mjs
+      result: passed
+    - command: npm run test:changed
+      result: failed
+      reason: UI unit 1878/1878, smoke 199/201; the 2 failures wait on macOS file events, see comment
+    - command: npm run smoke (full)
+      result: not_run
+      reason: the merge runs it on CI
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs it on CI
+    next: review, then merge
+  job: job-20261222T043554.626Z-52
+- date: 2026-12-22T04:52:25.108023+00:00
+  author: automation
+  text: 'Screenshot check passed: 228 shots, 25 views; the review starts (STD-1041)'
+  job: job-20261222T044947.002Z-58
+- date: 2026-12-22T05:05:32.841021+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `0917e080d` on `agent/DEV-1215`, one commit on `main` `860ee52f7`; `agent/DEV-1215` has nothing HEAD lacks. Since the last passed review (`c45b70662`) `view/` and app code are unchanged (`git range-diff`); the new parts are test-only.
+    - `ui.task-timeline` now finds the job entry by `[data-kind="job"]` instead of the renamed class. `ui.task-panel-load` waits for the list before it sets the startup page. That matches `view/main.ts`, which mounts after `startFeatures()` (up to 1 s), and a real user can't change the startup page in that window.
+    - `scripts/changed-tests.mjs` adds a rule: it picks specs that look for a class or test id the change removes. It has a case in `scripts/tests/changed-tests.test.mjs`. The `testing-strategy` skill was updated to match. The fix comment has Predicts / Must not change / Check on, and the other picks are unchanged. `ui.sse-reactivity` moved into `WALL_CLOCK_SPECS`, and the hand-off names it.
+    - Reran: `node …/worktree.ts create` (ok), `npm run lint` (passed), `node --test scripts/tests/changed-tests.test.mjs` (10/10), `npm run test:smoke:agent` for `ui.task-panel-load`, `ui.task-timeline`, `ui.agents-off`, `ui.sse-reactivity` (9/9 passed).
+    - UI: no page changed since the reviewed screenshots (automation's screenshot check passed: 228 shots). My own after shots (`scripts/screenshots.mjs --out <scratch>`, tasks, board, task panel, automations, config, light and dark) show nothing wrong.
+    - No new findings, no tickets filed. Full smoke and `test:agent` not run: the merge runs them.
+  job: job-20261222T050307.944Z-61
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A099dcd06772544574f88096a41466c292efc87d910e3296de5cbb8e2339691e2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afddcac379da341e9addcc95a21f90f339fb61000e4745719e0fd05883cb0365e
@@ -456,6 +552,9 @@ references:
 - attachment: timeline-before-light-390.31b272a64c7df50a481b1d5043f8db9c.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15e90de7c6021b0337df8b274648c88d195e61708a304bd6b17512e56a356fcf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74c4f6e8ce227673e81a918c690656a87b3bb0a13f6e9e310a2489a4c410d195
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d926869da6d0111420b7179ab20eff6d7e624e948f08157cfe4fc6a3d17b9a4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affb6abb9a39adcf9706573b2f412e1470868d366ba3aea0e77a647c30c9f0d03
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fddf7533fb62b86ca230c8539867c726e5f6d1a72f895d1ed0b5b28255ccbb2
 description: |-
   Step 12 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 11 (DEV-1214). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -476,7 +575,7 @@ tags:
 - ui
 - agent
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-08T16:29:19.851174+00:00
   actor: claude
@@ -1821,4 +1920,67 @@ history:
   - field: tags
     old: ui, agent, spare
     new: ui, agent, spare, job-paused
+- at: 2026-12-22T04:21:07.132028+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d926869da6d0111420b7179ab20eff6d7e624e948f08157cfe4fc6a3d17b9a4
+- at: 2026-12-22T04:34:14.037453+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare, job-paused
+    new: ui, agent, spare, live-pending
+- at: 2026-12-22T04:34:22.787859+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-22T04:36:17.810617+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affb6abb9a39adcf9706573b2f412e1470868d366ba3aea0e77a647c30c9f0d03
+- at: 2026-12-22T04:48:22.278460+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-22T04:52:27.941455+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-22T05:03:19.636584+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fddf7533fb62b86ca230c8539867c726e5f6d1a72f895d1ed0b5b28255ccbb2
+- at: 2026-12-22T05:05:41.996224+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, spare, live-pending
+    new: ui, agent, spare, live-pending, review-passed
+- at: 2026-12-22T05:05:42.283043+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, spare, live-pending, review-passed
+    new: ui, agent, spare, live-pending
 fix_provider: claude

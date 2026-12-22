@@ -555,12 +555,8 @@ impl AgentQueueEntry {
     /// Releases, merges and reviews finish work, so they go before fixes and
     /// other jobs of the same priority.
     fn kind_rank(&self) -> u8 {
-        match self.kind().as_str() {
-            "release" => 0,
-            "merge" => 1,
-            "review" => 2,
-            _ => 3,
-        }
+        use crate::services::profile_kind::ProfileKind;
+        ProfileKind::of(&self.kind()).map_or(3, ProfileKind::start_rank)
     }
 
     /// When the entry still waits for its `not_before` time, that time.

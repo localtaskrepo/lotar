@@ -6,8 +6,11 @@ import App from '../App.vue'
 import logoLight from '../assets/branding/lotar-logo.svg'
 import logoDark from '../assets/branding/lotar-logo-dark.svg'
 import { useTaskPanelController } from '../composables/useTaskPanelController'
-import { NAV_TABS, useNavTabs } from '../composables/useNavTabs'
+import { navTabs, useNavTabs } from '../composables/useNavTabs'
 import Preferences from '../pages/Preferences.vue'
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 vi.mock('../composables/useTaskStore', () => ({
     useTaskStore: () => ({
@@ -71,7 +74,7 @@ describe('App shell', () => {
         const wrapper = await mountApp('/preferences')
         try {
             expect(wrapper.findAll('.nav__link').map((link) => link.attributes('href'))).toEqual([
-                ...NAV_TABS.map((tab) => tab.path),
+                ...navTabs.value.map((tab) => tab.path),
                 '/preferences',
             ])
             const link = wrapper.get('.nav__link[href="/dependencies"]')

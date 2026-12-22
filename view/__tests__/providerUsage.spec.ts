@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ProviderUsageReading } from '../api/types'
-import { formatReset, resetText, usagePanel } from '../utils/providerUsage'
+import type { ProviderUsageReading } from '../api/agentTypes'
+import { formatReset, resetText, usagePanel } from '../features/agents/providerUsage'
 
 const NOW = Date.parse('2026-12-19T21:46:00Z')
 

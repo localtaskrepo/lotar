@@ -1,14 +1,14 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-import type {
-    AgentUsageTotals,
-    InsightsCompletedTask,
-    InsightsOpenTask,
-    InsightsPeriodStats,
-    InsightsResponse,
-} from '../api/types'
+import type { AgentUsageTotals } from '../api/agentTypes'
+import type { InsightsCompletedTask, InsightsOpenTask, InsightsPeriodStats, InsightsResponse } from '../api/types'
 import { invalidateCompletionPolicies } from '../composables/useCompletionPolicy'
+// Loaded up front, so the lazy component shows within a flush.
+import '../features/agents/AgentsLens.vue'
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 const api = vi.hoisted(() => ({
     insights: vi.fn(),

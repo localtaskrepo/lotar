@@ -28,7 +28,7 @@
 
 <script setup lang="ts">
 import { computed, useId } from 'vue'
-import { GO_SHORTCUTS, paletteShortcutLabel } from '../utils/keyboardShortcuts'
+import { goShortcuts, paletteShortcutLabel } from '../utils/keyboardShortcuts'
 import IconGlyph from './IconGlyph.vue'
 import UiButton from './UiButton.vue'
 import UiModal from './UiModal.vue'
@@ -60,7 +60,7 @@ const sections = computed(() => [
   },
   {
     title: 'Go to',
-    rows: GO_SHORTCUTS.map((entry) => ({ keys: ['g', entry.key], label: entry.label })),
+    rows: goShortcuts.value.map((entry) => ({ keys: ['g', entry.key], label: entry.label })),
   },
 ])
 

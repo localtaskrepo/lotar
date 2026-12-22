@@ -149,7 +149,7 @@
               >
                 <DependencyCardDetails :node="node" :fields="fields" />
               </component>
-              <AgentActivityIndicator :task-id="node.id" label class="dependency-agent" />
+              <FeatureSlot name="task-badge" :task-id="node.id" label class="dependency-agent" />
               <span class="dependency-node-state"
                 >{{ stateLabel(node.state) }}{{ node.is_done ? ' / complete' : '' }}</span
               >
@@ -182,7 +182,7 @@
                 @click="navigate(node.id, $event)"
                 ><DependencyCardDetails :node="node" :fields="fields"
               /></component>
-              <AgentActivityIndicator :task-id="node.id" label class="dependency-agent" />
+              <FeatureSlot name="task-badge" :task-id="node.id" label class="dependency-agent" />
               <span>{{ stateLabel(node.state) }}{{ node.is_done ? ' / complete' : '' }}</span>
               <strong v-if="cycleNodes.has(node.id)" class="dependency-cycle-label">Cycle issue</strong>
               <strong v-if="node.matches_filter === false">Context: outside filters</strong>
@@ -318,7 +318,7 @@ import type {
 import { useRelationshipGraph } from '../composables/useRelationshipGraph'
 import { useTaskPanelController } from '../composables/useTaskPanelController'
 import UiButton from './UiButton.vue'
-import AgentActivityIndicator from './AgentActivityIndicator.vue'
+import FeatureSlot from '../features/FeatureSlot'
 import DependencyCardDetails from './DependencyCardDetails.vue'
 import { dependencyLayout } from '../utils/dependencyLayout'
 import { compareTasks, normalizeSortBy } from '../utils/taskSort'

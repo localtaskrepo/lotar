@@ -513,46 +513,24 @@
         </section>
 
         <section
-          v-show="activeSection === 'agents'"
-          :id="`config-section-agents`"
+          v-for="section in featureSections"
+          v-show="activeSection === section.id"
+          :id="`config-section-${section.id}`"
+          :key="section.id"
           class="config-section"
-          data-section="agents"
-          :aria-label="sectionLabel('agents')"
+          :data-section="section.id"
+          :aria-label="section.label"
         >
-          <h2 class="config-nav__sr">{{ sectionLabel('agents') }}</h2>
+          <h2 class="config-nav__sr">{{ section.label }}</h2>
           <div class="config-section__item">
-            <ConfigAgentSection
-              :description="
-                isGlobal
-                  ? 'Defaults for agent jobs started from LoTaR.'
-                  : 'Override agent job settings for this project. Blank values and Inherit use the global settings.'
-              "
+            <component
+              :is="section.component"
+              :form="form"
               :is-global="isGlobal"
               :errors="errors"
-              v-model:context-enabled="form.agentContextEnabled"
-              v-model:context-extension="form.agentContextExtension"
-              v-model:logs-dir="form.agentLogsDir"
-              v-model:instructions-mode="form.agentInstructionsMode"
-              v-model:instructions="form.agentInstructions"
-              v-model:instructions-file="form.agentInstructionsFile"
-              v-model:worktree-enabled="form.agentWorktreeEnabled"
-              v-model:worktree-dir="form.agentWorktreeDir"
-              v-model:worktree-branch-prefix="form.agentWorktreeBranchPrefix"
-              v-model:worktree-max-parallel-jobs="form.agentWorktreeMaxParallelJobs"
-              v-model:worktree-cleanup-on-done="form.agentWorktreeCleanupOnDone"
-              v-model:worktree-cleanup-on-failure="form.agentWorktreeCleanupOnFailure"
-              v-model:worktree-cleanup-on-cancel="form.agentWorktreeCleanupOnCancel"
-              v-model:worktree-cleanup-delete-branches="form.agentWorktreeCleanupDeleteBranches"
-              v-model:worktree-cleanup-ignored-files="form.agentWorktreeCleanupIgnoredFiles"
-              v-model:worktree-cleanup-paths="form.agentWorktreeCleanupPaths"
-              :global-context-extension="inspectData.global_effective?.agent_context_extension ?? ''"
-              :global-logs-dir="inspectData.global_effective?.agent_logs_dir ?? ''"
-              :global-branch-prefix="inspectData.global_effective?.agent_worktree?.branch_prefix ?? ''"
-              :global-worktree-dir="inspectData.global_effective?.agent_worktree?.dir ?? ''"
-              :global-max-parallel-jobs="inspectData.global_effective?.agent_worktree?.max_parallel_jobs ?? null"
+              :global-effective="inspectData.global_effective"
               :source-for="sourceFor"
               :toggle-select-options="toggleSelectOptions"
-              :global-toggle-summary="globalToggleSummary"
               :provenance-label="provenanceLabel"
               :provenance-class="provenanceClass"
               @validate="validateField"
@@ -739,7 +717,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, w
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import AutomationRulesEditor from '../components/AutomationRulesEditor.vue'
-import ConfigAgentSection from '../components/ConfigAgentSection.vue'
 import ConfigAppearanceSection from '../components/ConfigAppearanceSection.vue'
 import ConfigAutomationSection from '../components/ConfigAutomationSection.vue'
 import ConfigBranchAliasSection from '../components/ConfigBranchAliasSection.vue'
@@ -766,13 +743,13 @@ import { refreshCompletionPoliciesForScope } from '../composables/useCompletionP
 import { useConfigScope } from '../composables/useConfigScope'
 import { notifyProjectsChanged } from '../composables/useProjects'
 import {
-  CONFIG_SECTIONS,
   dirtySections,
   errorSections,
   resolveSection,
   sectionsForScope,
   type ConfigSectionId,
 } from '../utils/configSections'
+import { featureConfigSections } from '../features/registry'
 import { formatProjectLabel } from '../utils/projectLabels'
 import {
   detectPrefixConflict,
@@ -916,6 +893,7 @@ async function submitCreateProject() {
 }
 
 const {
+  sections,
   form,
   baseline,
   errors,
@@ -1111,11 +1089,12 @@ const hasChanges = computed(() => isDirty.value || automationDirty.value)
 // unsaved values; the URL carries ?section= next to ?project=.
 const route = useRoute()
 const router = useRouter()
-const visibleSections = computed(() => sectionsForScope(isGlobal.value))
-const activeSection = computed<ConfigSectionId>(() => resolveSection(route.query.section, isGlobal.value))
+const featureSections = featureConfigSections.value
+const visibleSections = computed(() => sectionsForScope(isGlobal.value, sections))
+const activeSection = computed<ConfigSectionId>(() => resolveSection(route.query.section, isGlobal.value, sections))
 
 function sectionLabel(id: ConfigSectionId) {
-  return CONFIG_SECTIONS.find((section) => section.id === id)?.label ?? id
+  return sections.find((section) => section.id === id)?.label ?? id
 }
 
 function sectionHref(id: ConfigSectionId) {
@@ -1149,11 +1128,11 @@ watch(
 )
 
 const sectionDirtyIds = computed(() => {
-  const dirty = dirtySections(snapshotForm(), baseline.value)
+  const dirty = dirtySections(snapshotForm(), baseline.value, sections)
   if (automationDirty.value) dirty.add('automation')
   return dirty
 })
-const sectionErrorIds = computed(() => errorSections(errors))
+const sectionErrorIds = computed(() => errorSections(errors, sections))
 
 // ---- Unsaved-change guards --------------------------------------------------
 type DiscardPrompt = { message: string; resolve: (discard: boolean) => void }

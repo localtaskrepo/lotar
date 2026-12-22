@@ -54,14 +54,14 @@
 </template>
 
 <script setup lang="ts">
-import { errorText } from '../utils/errors'
+import { errorText } from '../../utils/errors'
 import { computed, ref, useId } from 'vue'
-import { api } from '../api/client'
-import type { AgentJobTranscript } from '../api/types'
+import { api } from '../../api/client'
+import type { AgentJobTranscript } from '../../api/agentTypes'
 import AgentJobLog from './AgentJobLog.vue'
-import { showToast } from './toast'
-import UiButton from './UiButton.vue'
-import UiLoader from './UiLoader.vue'
+import { showToast } from '../../components/toast'
+import UiButton from '../../components/UiButton.vue'
+import UiLoader from '../../components/UiLoader.vue'
 
 // A job's conversation from its harnessmux event log (DEV-909): nothing loads until it is first opened.
 const props = defineProps<{ jobId: string }>()

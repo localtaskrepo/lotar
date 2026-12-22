@@ -141,11 +141,12 @@ import UiButton from './components/UiButton.vue'
 import WaitingForYou from './components/WaitingForYou.vue'
 import { showToast } from './components/toast'
 import { useActiveFilterBar } from './composables/useFilterCommands'
+import { featureQuickFilters, type IconName } from './features/registry'
 import { useCompactLayout } from './composables/useCompactLayout'
 import { useGlobalShortcuts } from './composables/useGlobalShortcuts'
 import { useTaskPanelController } from './composables/useTaskPanelController'
-import { NAV_TABS, useNavTabs } from './composables/useNavTabs'
-import { GO_SHORTCUTS, paletteShortcutLabel } from './utils/keyboardShortcuts'
+import { navTabs, useNavTabs, type NavTabDefinition } from './composables/useNavTabs'
+import { goShortcuts, paletteShortcutLabel } from './utils/keyboardShortcuts'
 import {
   NAV_LAYOUT_KEY,
   onPreferencesChanged,
@@ -216,7 +217,7 @@ function openGlobalNewTask() {
 
 const { visibleTabs } = useNavTabs()
 // DEV-1059: the nav is a sidebar on wide screens; DEV-1136: on phones it is a
-// row in the top bar that scrolls sideways. Links stay in NAV_TABS order; a
+// row in the top bar that scrolls sideways. Links stay in navTabs order; a
 // group label precedes the first visible link of each group (sidebar only).
 // DEV-1160: in the top bar Preferences and Activity show only their icons
 // (`.nav__item--icon`), as before DEV-1059. DEV-1319: every link has an icon,
@@ -229,11 +230,9 @@ const NAV_GROUP: Record<string, string> = {
   '/calendar': 'Work',
   '/dependencies': 'Overview',
   '/insights': 'Overview',
-  '/agents': 'Automation',
   '/automations': 'Automation',
   '/preferences': 'You',
 }
-type IconName = InstanceType<typeof IconGlyph>['$props']['name']
 const NAV_ICON: Record<string, IconName> = {
   '/': 'list',
   '/sprints': 'stopwatch',
@@ -242,7 +241,6 @@ const NAV_ICON: Record<string, IconName> = {
   '/calendar': 'calendar',
   '/dependencies': 'dependencies',
   '/insights': 'chart',
-  '/agents': 'agent',
   '/automations': 'bolt',
   '/sync': 'refresh',
   '/scan': 'scan',
@@ -258,10 +256,9 @@ interface NavEntry {
 }
 const navEntries = computed<NavEntry[]>(() => {
   let previous = ''
-  const items = [...visibleTabs.value, { label: 'Preferences', path: '/preferences' }]
-  return items.map(({ label, path }) => {
-    const group = NAV_GROUP[path] ?? 'Repository'
-    const entry: NavEntry = { label, path, icon: NAV_ICON[path] ?? 'list', iconOnly: path === '/preferences' }
+  const items: NavTabDefinition[] = [...visibleTabs.value, { label: 'Preferences', path: '/preferences' }]
+  return items.map(({ label, path, group = NAV_GROUP[path] ?? 'Repository', icon = NAV_ICON[path] ?? 'list' }) => {
+    const entry: NavEntry = { label, path, icon, iconOnly: path === '/preferences' }
     if (group !== previous) entry.groupStart = group
     previous = group
     return entry
@@ -357,7 +354,7 @@ const compactLayout = useCompactLayout()
 watch(compactLayout, (on) => document.documentElement.classList.toggle('layout-compact', on), { immediate: true })
 
 function goKeys(path: string): string | undefined {
-  const entry = GO_SHORTCUTS.find((shortcut) => shortcut.path === path)
+  const entry = goShortcuts.value.find((shortcut) => shortcut.path === path)
   return entry ? `G ${entry.key.toUpperCase()}` : undefined
 }
 function setTheme(theme: ThemePreference) {
@@ -476,18 +473,12 @@ const QUICK_FILTERS: Array<{ id: string; label: string; keywords: string; filter
     keywords: 'recent modified updated week',
     filters: { recent: '7d' },
   },
-  {
-    id: 'agent-working',
-    label: 'Show tasks agents work on',
-    keywords: 'agent job running queued waiting paused',
-    filters: { agent: 'running,queued' },
-  },
 ]
 
 const filterCommands = computed<PaletteCommand[]>(() => {
   const bar = activeFilterBar.value
   if (!bar) return []
-  const commands: PaletteCommand[] = QUICK_FILTERS.map((quick) => ({
+  const commands: PaletteCommand[] = [...QUICK_FILTERS, ...featureQuickFilters.value].map((quick) => ({
     id: `filter-${quick.id}`,
     group: 'Filters' as const,
     label: quick.label,
@@ -532,7 +523,7 @@ const paletteCommands = computed<PaletteCommand[]>(() => [
   ...taskCommands.value,
   ...recentCommands.value,
   ...filterCommands.value,
-  ...[...NAV_TABS, { label: 'Preferences', path: '/preferences' }].map((tab) => ({
+  ...[...navTabs.value, { label: 'Preferences', path: '/preferences' }].map((tab) => ({
     id: `go-${tab.path.replace(/\W+/g, '') || 'tasks'}`,
     group: 'Go to' as const,
     label: tab.label,

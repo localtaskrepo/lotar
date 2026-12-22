@@ -1,5 +1,4 @@
 import type {
-    AgentInstructionsValue,
     ConfigInspectResult,
     CustomFieldProperties,
     ProjectConfigRaw,
@@ -7,7 +6,6 @@ import type {
     TagProperties,
 } from '../api/types'
 import type {
-    AgentInstructionsMode,
     AliasField,
     BranchAliasEntry,
     ConfigFormState,
@@ -295,42 +293,6 @@ export const doneStates: ConfigFieldRule = {
         if (!samePresence || !arraysEqual(currentDone ?? [], baseDone ?? [])) {
             payload.issue_done_states = currentDone === null ? '' : normalizeCsv(currentDone)
         }
-    },
-}
-
-/** Where agent instructions come from: one source at a time, inline text and file path share a setting. */
-export const agentInstructions: ConfigFieldRule = {
-    fields: ['agentInstructionsMode', 'agentInstructions', 'agentInstructionsFile'],
-    populate: (form, { raw, effective }) => {
-        const value: AgentInstructionsValue = raw ? raw.agent_instructions : effective.agent_instructions
-        const unsetMode: AgentInstructionsMode = raw ? 'inherit' : 'builtin'
-        form.agentInstructions = ''
-        form.agentInstructionsFile = ''
-        if (typeof value === 'string') {
-            form.agentInstructionsMode = 'inline'
-            form.agentInstructions = value
-        } else if (value && typeof value === 'object' && typeof value.file === 'string') {
-            form.agentInstructionsMode = 'file'
-            form.agentInstructionsFile = value.file
-        } else {
-            form.agentInstructionsMode = unsetMode
-        }
-    },
-    build: ({ current, base, payload }) => {
-        const saved = (state: ConfigFormState): [string, string] => {
-            switch (state.agentInstructionsMode) {
-                case 'inline':
-                    return ['agent_instructions', state.agentInstructions.trim()]
-                case 'file':
-                    return ['agent_instructions_file', state.agentInstructionsFile.trim()]
-                case 'builtin':
-                case 'inherit':
-                    return ['agent_instructions', '']
-            }
-        }
-        const [key, value] = saved(current)
-        const [baseKey, baseValue] = saved(base)
-        if (key !== baseKey || value !== baseValue) payload[key] = value
     },
 }
 

@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import type { ConfigInspectResult, ProjectDTO } from '../api/types'
 import { useConfigForm } from '../composables/useConfigForm'
 import ConfigView from '../pages/ConfigView.vue'
-import { CONFIG_SECTIONS, resolveSection } from '../utils/configSections'
+import { configSections, resolveSection } from '../utils/configSections'
 
 // DEV-19: the Config page shows one section at a time, routed through
 // ?section=, without losing unsaved edits.
@@ -35,6 +35,10 @@ vi.mock('../components/UiModal.vue', () => ({
 }))
 
 import { api } from '../api/client'
+// Loaded up front, so the lazy component shows within a flush.
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 function resolved() {
     return {
@@ -136,9 +140,9 @@ describe('Config section map (DEV-19)', () => {
             projects: ref<ProjectDTO[]>([]),
             inspectData: ref(inspect()),
         })
-        const keys = Object.keys(form.snapshotForm()).sort()
-        const mapped = CONFIG_SECTIONS.flatMap((section) => section.fields as string[])
-        expect([...mapped].sort()).toEqual(keys)
+        const keys = Object.keys(form.snapshotForm())
+        const mapped = configSections.value.flatMap((section) => section.fields as string[])
+        expect(new Set(mapped)).toEqual(new Set(keys))
         expect(new Set(mapped).size).toBe(mapped.length)
     })
 

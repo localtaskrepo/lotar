@@ -19,7 +19,7 @@
           :id="`${uid}-extension`"
           v-model="contextExtension"
           maxlength="64"
-          :placeholder="isGlobal ? '.context' : inheritPlaceholder(globalContextExtension)"
+          :placeholder="isGlobal ? '.context' : inheritPlaceholder(globalEffective?.agent_context_extension)"
           @blur="emit('validate', 'agent_context_extension')"
         />
         <p v-if="errors.agent_context_extension" class="field-error">{{ errors.agent_context_extension }}</p>
@@ -81,7 +81,9 @@
           v-model="logsDir"
           maxlength="512"
           :placeholder="
-            isGlobal ? '<tasks dir>/@agent-logs' : inheritPlaceholder(globalLogsDir || '<tasks dir>/@agent-logs')
+            isGlobal
+              ? '<tasks dir>/@agent-logs'
+              : inheritPlaceholder(globalEffective?.agent_logs_dir || '<tasks dir>/@agent-logs')
           "
         />
         <p class="field-hint">
@@ -108,7 +110,7 @@
           :id="`${uid}-prefix`"
           v-model="worktreeBranchPrefix"
           maxlength="100"
-          :placeholder="isGlobal ? 'agent/' : inheritPlaceholder(globalBranchPrefix)"
+          :placeholder="isGlobal ? 'agent/' : inheritPlaceholder(globalWorktree?.branch_prefix)"
           @blur="emit('validate', 'agent_worktree_branch_prefix')"
         />
         <p v-if="errors.agent_worktree_branch_prefix" class="field-error">{{ errors.agent_worktree_branch_prefix }}</p>
@@ -119,7 +121,7 @@
           :id="`${uid}-worktree-dir`"
           v-model="worktreeDir"
           maxlength="512"
-          :placeholder="isGlobal ? 'Next to the repository' : inheritPlaceholder(globalWorktreeDir)"
+          :placeholder="isGlobal ? 'Next to the repository' : inheritPlaceholder(globalWorktree?.dir)"
         />
         <p class="field-hint">Relative paths resolve from the repository's parent folder.</p>
       </div>
@@ -225,85 +227,53 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import type { ConfigSource } from '../api/types'
-import type { AgentInstructionsMode, ToggleField, ToggleValue } from '../composables/useConfigForm'
-import ChipListField from './ChipListField.vue'
-import ConfigGroup from './ConfigGroup.vue'
-import ConfigToggleField from './ConfigToggleField.vue'
-import UiInput from './UiInput.vue'
-import UiSelect from './UiSelect.vue'
+import { computed, toRefs, useId } from 'vue'
+import type { ConfigSectionProps } from '../registry'
+import ChipListField from '../../components/ChipListField.vue'
+import ConfigGroup from '../../components/ConfigGroup.vue'
+import ConfigToggleField from '../../components/ConfigToggleField.vue'
+import UiInput from '../../components/UiInput.vue'
+import UiSelect from '../../components/UiSelect.vue'
 
-const contextEnabled = defineModel<ToggleValue>('contextEnabled', { required: true })
-const contextExtension = defineModel<string>('contextExtension', { required: true })
-const logsDir = defineModel<string>('logsDir', { required: true })
-const instructionsMode = defineModel<AgentInstructionsMode>('instructionsMode', { required: true })
-const instructions = defineModel<string>('instructions', { required: true })
-const instructionsFile = defineModel<string>('instructionsFile', { required: true })
-const worktreeEnabled = defineModel<ToggleValue>('worktreeEnabled', { required: true })
-const worktreeDir = defineModel<string>('worktreeDir', { required: true })
-const worktreeBranchPrefix = defineModel<string>('worktreeBranchPrefix', { required: true })
-const worktreeMaxParallelJobs = defineModel<string>('worktreeMaxParallelJobs', { default: '' })
-const worktreeCleanupOnDone = defineModel<ToggleValue>('worktreeCleanupOnDone', { default: 'false' })
-const worktreeCleanupOnFailure = defineModel<ToggleValue>('worktreeCleanupOnFailure', { default: 'false' })
-const worktreeCleanupOnCancel = defineModel<ToggleValue>('worktreeCleanupOnCancel', { default: 'false' })
-const worktreeCleanupDeleteBranches = defineModel<ToggleValue>('worktreeCleanupDeleteBranches', {
-  default: 'false',
-})
-const worktreeCleanupIgnoredFiles = defineModel<ToggleValue>('worktreeCleanupIgnoredFiles', { default: 'true' })
-const worktreeCleanupPaths = defineModel<string[]>('worktreeCleanupPaths', { default: () => [] })
+const { form, isGlobal, errors, globalEffective, sourceFor, toggleSelectOptions, provenanceLabel, provenanceClass } =
+  defineProps<ConfigSectionProps>()
 
 const {
-  description,
-  isGlobal,
-  errors,
-  globalContextExtension = '',
-  globalLogsDir = '',
-  globalBranchPrefix = '',
-  globalWorktreeDir = '',
-  globalMaxParallelJobs = null,
-  sourceFor,
-  toggleSelectOptions,
-  provenanceLabel,
-  provenanceClass,
-} = defineProps<{
-  description: string
-  isGlobal: boolean
-  errors: Record<string, string | null>
-  globalContextExtension?: string
-  globalLogsDir?: string
-  globalBranchPrefix?: string
-  globalWorktreeDir?: string
-  globalMaxParallelJobs?: number | null
-  sourceFor: (field: string) => ConfigSource | undefined
-  toggleSelectOptions: (field: ToggleField) => Array<{ value: ToggleValue; label: string }>
-  /** Unused since the inherit option states the global value; kept for callers. */
-  globalToggleSummary?: (field: ToggleField) => string
-  provenanceLabel: (source: ConfigSource | undefined) => string
-  provenanceClass: (source: ConfigSource | undefined) => string
-}>()
+  agentContextEnabled: contextEnabled,
+  agentContextExtension: contextExtension,
+  agentLogsDir: logsDir,
+  agentInstructionsMode: instructionsMode,
+  agentInstructions: instructions,
+  agentInstructionsFile: instructionsFile,
+  agentWorktreeEnabled: worktreeEnabled,
+  agentWorktreeDir: worktreeDir,
+  agentWorktreeBranchPrefix: worktreeBranchPrefix,
+  agentWorktreeMaxParallelJobs: worktreeMaxParallelJobs,
+  agentWorktreeCleanupOnDone: worktreeCleanupOnDone,
+  agentWorktreeCleanupOnFailure: worktreeCleanupOnFailure,
+  agentWorktreeCleanupOnCancel: worktreeCleanupOnCancel,
+  agentWorktreeCleanupDeleteBranches: worktreeCleanupDeleteBranches,
+  agentWorktreeCleanupIgnoredFiles: worktreeCleanupIgnoredFiles,
+  agentWorktreeCleanupPaths: worktreeCleanupPaths,
+} = toRefs(form)
 
-const emit = defineEmits<{
-  (
-    e: 'validate',
-    field:
-      | 'agent_context_extension'
-      | 'agent_instructions'
-      | 'agent_worktree_branch_prefix'
-      | 'agent_worktree_max_parallel_jobs',
-  ): void
-}>()
+const description = computed(() =>
+  isGlobal
+    ? 'Defaults for agent jobs started from LoTaR.'
+    : 'Override agent job settings for this project. Blank values and Inherit use the global settings.',
+)
+const globalWorktree = computed(() => globalEffective?.agent_worktree)
+
+const emit = defineEmits<{ (e: 'validate', field: string): void }>()
 
 const uid = useId()
 
 const maxJobsPlaceholder = computed(() => {
   if (isGlobal) return 'No limit'
-  return globalMaxParallelJobs === null || globalMaxParallelJobs === undefined
-    ? 'Inherit global (no limit)'
-    : `Inherit global (${globalMaxParallelJobs})`
+  return `Inherit global (${globalWorktree.value?.max_parallel_jobs ?? 'no limit'})`
 })
 
-function inheritPlaceholder(value: string) {
+function inheritPlaceholder(value: string | null | undefined) {
   return value ? `Inherit global (${value})` : 'Inherit global'
 }
 </script>

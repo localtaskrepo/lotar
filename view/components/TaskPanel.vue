@@ -41,7 +41,7 @@
                 class="task-panel__review-badge"
                 data-testid="task-panel-review-badge"
               />
-              <AgentActivityIndicator v-if="mode === 'edit'" :task-id="form.id" label />
+              <FeatureSlot name="task-badge" v-if="mode === 'edit'" :task-id="form.id" label />
               <span v-if="isDeleted" class="badge task-panel__deleted-badge" data-testid="task-panel-deleted-badge"
                 >Deleted</span
               >
@@ -570,7 +570,7 @@
                     :form="form"
                     :ordered-known-users="orderedKnownUsers"
                     :whoami="whoami"
-                    :profiles="agentProfileInfos"
+                    :profiles="assigneeProfiles"
                     @setOwner="setOwner"
                     @fieldBlur="handleFieldBlur"
                   />
@@ -641,7 +641,7 @@
                     @update:releases="setReleases"
                   />
 
-                  <TaskPanelAgentCostSection v-if="mode === 'edit' && task.id" :task-id="task.id" />
+                  <FeatureSlot name="task-panel-cost" v-if="mode === 'edit' && task.id" :task-id="task.id" />
 
                   <TaskPanelCustomFieldsSection
                     :custom-fields="customFields"
@@ -999,7 +999,7 @@ import type {
   TaskDTO,
   TaskMoveResponse,
 } from '../api/types'
-import AgentActivityIndicator from './AgentActivityIndicator.vue'
+import FeatureSlot from '../features/FeatureSlot'
 import { useTaskPanelState } from '../composables/useTaskPanelState'
 import {
   pastedFiles,
@@ -1049,7 +1049,6 @@ import TaskPanelRelationshipsTab from './task-panel/TaskPanelRelationshipsTab.vu
 import TaskPanelChildrenSection from './task-panel/TaskPanelChildrenSection.vue'
 import TaskPanelSummarySection from './task-panel/TaskPanelSummarySection.vue'
 import TaskPanelTagEditor from './task-panel/TaskPanelTagEditor.vue'
-import TaskPanelAgentCostSection from './task-panel/TaskPanelAgentCostSection.vue'
 import TaskPanelReleasesSection from './task-panel/TaskPanelReleasesSection.vue'
 import TaskMoveDialog from './TaskMoveDialog.vue'
 import { showToast } from './toast'
@@ -1176,7 +1175,7 @@ const {
   answeringQuestion,
   answerQuestion,
   orderedKnownUsers,
-  agentProfileInfos,
+  assigneeProfiles,
   setOwner,
   whoami,
   refreshSprints,

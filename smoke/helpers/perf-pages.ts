@@ -21,7 +21,8 @@ export interface PageBudget {
     readonly firstDataMs: number;
     /**
      * `/api/` requests from navigation until none came for `QUIET_MS`: the count of 2026-12-12 (DEV-1359). A change
-     * that needs one more says why in its ticket. No page may ask for the same URL twice in that time.
+     * that needs one more says why in its ticket: DEV-1215 added `/api/capabilities`, read once at start, to every
+     * page. No page may ask for the same URL twice in that time.
      */
     readonly requests: number;
     /**
@@ -75,7 +76,7 @@ export const PAGES: readonly PageBudget[] = [
         dataRequest: '/api/tasks/list',
         firstDataMs: 1_000,
         // The open tickets, then one page of each done status (Done, WontDo: DEV-1355).
-        requests: 11,
+        requests: 12,
         donePerStatus: DONE_PAGE,
         ticket: 'DEV-1335',
     },
@@ -86,7 +87,7 @@ export const PAGES: readonly PageBudget[] = [
         dataRequest: '/api/tasks/list',
         firstDataMs: 1_000,
         // The fixture's open tickets take five 1,000-row pages, plus one page per done status and one config per project.
-        requests: 17,
+        requests: 18,
         donePerStatus: DONE_PAGE,
         longestTaskMs: 200,
         blockingMs: 500,
@@ -99,7 +100,7 @@ export const PAGES: readonly PageBudget[] = [
         data: 'article.task',
         dataRequest: '/api/tasks/list',
         firstDataMs: 1_000,
-        requests: 17,
+        requests: 18,
         donePerStatus: DONE_PAGE,
         longestTaskMs: 200,
         blockingMs: 500,
@@ -112,7 +113,7 @@ export const PAGES: readonly PageBudget[] = [
         data: '.backlog-group .sprint-table tbody tr',
         dataRequest: '/api/tasks/list',
         firstDataMs: 1_000,
-        requests: 12,
+        requests: 13,
         ticket: 'DEV-1359',
     },
     {
@@ -122,7 +123,7 @@ export const PAGES: readonly PageBudget[] = [
         dataRequest: '/api/releases/backlog',
         firstDataMs: 1_000,
         // DEV-1362: the agent badge on release rows reads the shared `/api/jobs?active=true`.
-        requests: 7,
+        requests: 8,
         ticket: 'DEV-1359',
     },
     {
@@ -131,7 +132,7 @@ export const PAGES: readonly PageBudget[] = [
         data: '.calendar .cell.day',
         dataRequest: '/api/tasks/list',
         firstDataMs: 1_000,
-        requests: 9,
+        requests: 10,
         ticket: 'DEV-1359',
     },
     {
@@ -140,7 +141,7 @@ export const PAGES: readonly PageBudget[] = [
         data: '.dependency-count, .dependency-lists',
         dataRequest: '/api/relationships/graph',
         firstDataMs: 1_000,
-        requests: 8,
+        requests: 9,
         ticket: 'DEV-1359',
     },
     {
@@ -150,7 +151,7 @@ export const PAGES: readonly PageBudget[] = [
         // DEV-1364: one `/api/insights` answer instead of every task with its history.
         dataRequest: '/api/insights',
         firstDataMs: 1_000,
-        requests: 10,
+        requests: 11,
         ticket: 'DEV-1364',
     },
     {
@@ -163,7 +164,7 @@ export const PAGES: readonly PageBudget[] = [
         // hours" card reads `/api/status`, the only answer with the runs per hour. DEV-1475: the Usage card reads
         // `/api/usage`. DEV-1478:
         // Needs attention shares the "Last 24 hours" `/api/status` read.
-        requests: 9,
+        requests: 10,
         ticket: 'DEV-1335',
     },
     {
@@ -172,7 +173,7 @@ export const PAGES: readonly PageBudget[] = [
         data: '.automation-builder__rule-list, .automation-builder .empty',
         dataRequest: '/api/automation/show',
         firstDataMs: 1_000,
-        requests: 7,
+        requests: 8,
         ticket: 'DEV-1359',
     },
     {
@@ -182,7 +183,7 @@ export const PAGES: readonly PageBudget[] = [
         data: '.remote-row, [data-testid="sync-no-remotes"]',
         dataRequest: '/api/config/inspect?project=',
         firstDataMs: 1_000,
-        requests: 8,
+        requests: 9,
         ticket: 'DEV-1359',
     },
     {
@@ -191,7 +192,7 @@ export const PAGES: readonly PageBudget[] = [
         data: '[data-testid="scan-settings"]',
         dataRequest: '/api/config/inspect',
         firstDataMs: 1_000,
-        requests: 5,
+        requests: 6,
         ticket: 'DEV-1359',
     },
     {
@@ -200,7 +201,7 @@ export const PAGES: readonly PageBudget[] = [
         data: '.config-body',
         dataRequest: '/api/config/inspect?project=',
         firstDataMs: 1_000,
-        requests: 7,
+        requests: 8,
         ticket: 'DEV-1359',
     },
     {
@@ -209,7 +210,7 @@ export const PAGES: readonly PageBudget[] = [
         data: '[data-testid="task-panel-status-badge"]',
         dataRequest: '/api/tasks/get',
         firstDataMs: 1_000,
-        requests: 15,
+        requests: 16,
         ticket: 'DEV-1359',
     },
 ];

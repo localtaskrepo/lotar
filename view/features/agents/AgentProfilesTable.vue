@@ -52,12 +52,12 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { api } from '../api/client'
-import type { AgentProfileInfo, AgentUsageRow } from '../api/types'
-import { formatCost, runSettings } from '../utils/agentJobs'
-import { errorText } from '../utils/errors'
-import UiButton from './UiButton.vue'
-import UiCard from './UiCard.vue'
+import { api } from '../../api/client'
+import type { AgentProfileInfo, AgentUsageRow } from '../../api/agentTypes'
+import { formatCost, runSettings } from './agentJobs'
+import { errorText } from '../../utils/errors'
+import UiButton from '../../components/UiButton.vue'
+import UiCard from '../../components/UiCard.vue'
 
 // Each agent profile's jobs, failure share and cost of the last days, from the usage
 // history (DEV-1327); it replaces the row of profile chips.

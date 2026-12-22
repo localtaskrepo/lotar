@@ -26,7 +26,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { api } from '../../api/client'
-import type { AgentUsageReport } from '../../api/types'
+import type { AgentUsageReport } from '../../api/agentTypes'
 
 const props = defineProps<{ taskId: string }>()
 

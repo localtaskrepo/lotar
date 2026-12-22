@@ -96,14 +96,15 @@
 </template>
 
 <script setup lang="ts">
-import { errorText } from '../utils/errors'
+import { errorText } from '../../utils/errors'
 import { computed, ref, useId, watch } from 'vue'
-import { api } from '../api/client'
-import type { AgentJob, AgentProfileInfo } from '../api/types'
-import AssigneePicker from './AssigneePicker.vue'
-import UiButton from './UiButton.vue'
-import UiModal from './UiModal.vue'
-import { DEFAULT_RUN_PROMPT } from '../utils/agentJobs'
+import { api } from '../../api/client'
+import type { AgentJob, AgentProfileInfo } from '../../api/agentTypes'
+import AssigneePicker from '../../components/AssigneePicker.vue'
+import UiButton from '../../components/UiButton.vue'
+import UiModal from '../../components/UiModal.vue'
+import { DEFAULT_RUN_PROMPT } from './agentJobs'
+import { agentCapabilities } from './capabilities'
 
 const props = defineProps<{
   open: boolean
@@ -116,7 +117,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; started: [job: AgentJob] }>()
 
 const headingId = useId()
-const efforts = ['low', 'medium', 'high', 'xhigh', 'max']
+const efforts = computed(() => agentCapabilities.value.efforts)
 const ticket = ref('')
 const agent = ref('')
 const model = ref('')

@@ -117,7 +117,7 @@
               Hide tabs you don't use to reduce clutter. The pages stay reachable by URL.
             </p>
             <div class="preferences__tabs row" style="gap: 8px; flex-wrap: wrap">
-              <label v-for="tab in NAV_TABS" :key="tab.path" class="row" style="gap: 6px; align-items: center">
+              <label v-for="tab in navTabs" :key="tab.path" class="row" style="gap: 6px; align-items: center">
                 <input
                   type="checkbox"
                   :checked="isTabVisible(tab.path)"
@@ -261,7 +261,7 @@ import UiButton from '../components/UiButton.vue'
 import UiCard from '../components/UiCard.vue'
 import UiInput from '../components/UiInput.vue'
 import UiSelect from '../components/UiSelect.vue'
-import { NAV_TABS, useNavTabs } from '../composables/useNavTabs'
+import { navTabs, useNavTabs } from '../composables/useNavTabs'
 import { getContrastingColor } from '../utils/color'
 import { paletteShortcutLabel } from '../utils/keyboardShortcuts'
 import { autoTagColor, tagChipAttrs } from '../utils/tagColors'

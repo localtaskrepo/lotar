@@ -673,12 +673,36 @@ pub struct AgentCapabilities {
     pub enabled: bool,
     /// The runners a profile can name and this build can run, as profiles name them.
     pub runners: Vec<String>,
+    /// Each of `runners` as people know it, such as `Claude Code` for `claude`.
+    pub runner_labels: std::collections::BTreeMap<String, String>,
     /// The reasoning efforts a profile can name, lowest first.
     pub efforts: Vec<String>,
+    /// The kinds of jobs lotar tells apart by the profile's name, in the queue's order.
+    pub kinds: Vec<AgentKindInfo>,
+    /// What can hold the queue's work back, as the queue calls it.
+    pub holds: Vec<AgentHoldLabel>,
     /// Optional agent features of this build: `holds` (memory and disk
     /// gates), `hosts` (agent hosts), `t3` (the T3 Code runner) and
     /// `transcript` (job transcripts).
     pub features: Vec<String>,
+}
+
+/// A kind of agent job, as a queue entry's `kind` names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentKindInfo {
+    pub name: String,
+    /// Whether it finishes started work, so it starts ahead of other jobs of the same priority.
+    pub starts_first: bool,
+}
+
+/// The name of one reason the queue holds work back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentHoldLabel {
+    /// `memory`, `memory-error`, `disk`, `load`, `provider`, `pause`, `load-paused` or `check-lock`
+    pub kind: String,
+    pub label: String,
+    /// The same in the fewest words, for a narrow screen.
+    pub short_label: String,
 }
 
 /// The agent queue as `lotar agent queue` shows it (DEV-771).

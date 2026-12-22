@@ -79,17 +79,12 @@
 
 <script setup lang="ts">
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
-import {
-  describeAgentActivity,
-  leadingStatus,
-  useAgentActivity,
-  type AgentActivity,
-} from '../composables/useAgentActivity'
-import { formatDuration } from '../utils/agentJobs'
-import { formatDateTime, formatRelativeTime } from '../utils/date'
-import { titleCase } from '../utils/text'
-import IconGlyph from './IconGlyph.vue'
-import MarkdownContent from './MarkdownContent.vue'
+import { describeAgentActivity, leadingStatus, useAgentActivity, type AgentActivity } from './useAgentActivity'
+import { formatDuration } from './agentJobs'
+import { formatDateTime, formatRelativeTime } from '../../utils/date'
+import { titleCase } from '../../utils/text'
+import IconGlyph from '../../components/IconGlyph.vue'
+import MarkdownContent from '../../components/MarkdownContent.vue'
 
 /**
  * Shows that an agent is working on, queued for or paused on a task (DEV-249,

@@ -124,13 +124,13 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, useId, watch, type CSSProperties } from 'vue'
-import type { AgentProfileInfo } from '../api/types'
 import {
   buildAssigneeGroups,
   readRecentAssignees,
   rememberRecentAssignee,
   type AssigneeOption,
   type AssigneeOptionKind,
+  type AssigneeProfile,
   type AssigneeSpecial,
 } from '../utils/assigneeOptions'
 import IconGlyph from './IconGlyph.vue'
@@ -142,7 +142,7 @@ const props = withDefaults(
     id?: string
     ariaLabel?: string
     people?: string[]
-    profiles?: AgentProfileInfo[]
+    profiles?: AssigneeProfile[]
     whoami?: string | null
     specials?: AssigneeSpecial[]
     /** Label of the empty value; leave unset where the field can't be empty. */

@@ -15,7 +15,8 @@ pub enum ProfileKind {
 }
 
 impl ProfileKind {
-    const ALL: [Self; 5] = [Self::Release, Self::Merge, Self::Review, Self::Fix, Self::Triage];
+    /// Every kind, those the queue starts first first.
+    pub const ALL: [Self; 5] = [Self::Release, Self::Merge, Self::Review, Self::Fix, Self::Triage];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -24,6 +25,17 @@ impl ProfileKind {
             Self::Review => "review",
             Self::Fix => "fix",
             Self::Triage => "triage",
+        }
+    }
+
+    /// The queue's start order at the same priority: work that finishes started
+    /// work goes first (0, 1, 2), any other job last (3).
+    pub const fn start_rank(self) -> u8 {
+        match self {
+            Self::Release => 0,
+            Self::Merge => 1,
+            Self::Review => 2,
+            Self::Fix | Self::Triage => 3,
         }
     }
 

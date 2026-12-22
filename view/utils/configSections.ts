@@ -1,6 +1,7 @@
+import { computed } from 'vue'
 import type { ConfigFormState } from '../composables/useConfigForm'
+import { featureConfigSections, insertBefore, type FeatureConfigSection } from '../features/registry'
 import {
-    agentInstructions,
     aliasEntriesError,
     aliases,
     brandingPathError,
@@ -24,26 +25,14 @@ import {
     workflowListError,
     type ConfigCheck,
     type ConfigFieldRule,
-    type PopulateContext,
 } from './configFieldRules'
 import { itemAt } from './lookup'
 import { parseThemeValue } from './themes'
 
-/** Sections of the Config page, in menu order (DEV-19). */
-export type ConfigSectionId =
-    | 'general'
-    | 'appearance'
-    | 'defaults'
-    | 'workflow'
-    | 'fields'
-    | 'people'
-    | 'automation'
-    | 'git'
-    | 'storage'
-    | 'agents'
-    | 'sprints'
+/** A section of the Config page (DEV-19); features add their own. */
+export type ConfigSectionId = string
 
-interface ConfigSectionSpec {
+export interface ConfigSectionSpec {
     id: ConfigSectionId
     label: string
     summary: string
@@ -492,107 +481,6 @@ const SECTIONS: readonly ConfigSectionSpec[] = [
         },
     },
     {
-        id: 'agents',
-        label: 'Agents',
-        summary: 'Agent job context, instructions and worktrees.',
-        rules: [
-            toggle(
-                'agentContextEnabled',
-                'agent_context_enabled',
-                (e) => e.agent_context_enabled !== false,
-                (r) => r.agent_context_enabled,
-            ),
-            text(
-                'agentContextExtension',
-                'agent_context_extension',
-                (c) =>
-                    c.raw
-                        ? typeof c.raw.agent_context_extension === 'string'
-                            ? c.raw.agent_context_extension
-                            : ''
-                        : (c.effective.agent_context_extension ?? ''),
-                { allowEmpty: 'project' },
-            ),
-            text('agentLogsDir', 'agent_logs_dir', (c) =>
-                c.raw
-                    ? typeof c.raw.agent_logs_dir === 'string'
-                        ? c.raw.agent_logs_dir
-                        : ''
-                    : (c.effective.agent_logs_dir ?? ''),
-            ),
-            agentInstructions,
-            toggle(
-                'agentWorktreeEnabled',
-                'agent_worktree_enabled',
-                (e) => !!e.agent_worktree?.enabled,
-                (r) => r.agent_worktree?.enabled,
-            ),
-            text('agentWorktreeDir', 'agent_worktree_dir', (c) => worktree(c)?.dir ?? ''),
-            text('agentWorktreeBranchPrefix', 'agent_worktree_branch_prefix', (c) => worktree(c)?.branch_prefix ?? '', {
-                allowEmpty: 'project',
-            }),
-            text(
-                'agentWorktreeMaxParallelJobs',
-                'agent_worktree_max_parallel_jobs',
-                (c) => worktree(c)?.max_parallel_jobs?.toString() ?? '',
-            ),
-            toggle(
-                'agentWorktreeCleanupOnDone',
-                'agent_worktree_cleanup_on_done',
-                (e) => !!e.agent_worktree?.cleanup_on_done,
-                (r) => r.agent_worktree?.cleanup_on_done,
-            ),
-            toggle(
-                'agentWorktreeCleanupOnFailure',
-                'agent_worktree_cleanup_on_failure',
-                (e) => !!e.agent_worktree?.cleanup_on_failure,
-                (r) => r.agent_worktree?.cleanup_on_failure,
-            ),
-            toggle(
-                'agentWorktreeCleanupOnCancel',
-                'agent_worktree_cleanup_on_cancel',
-                (e) => !!e.agent_worktree?.cleanup_on_cancel,
-                (r) => r.agent_worktree?.cleanup_on_cancel,
-            ),
-            toggle(
-                'agentWorktreeCleanupDeleteBranches',
-                'agent_worktree_cleanup_delete_branches',
-                (e) => !!e.agent_worktree?.cleanup_delete_branches,
-                (r) => r.agent_worktree?.cleanup_delete_branches,
-            ),
-            toggle(
-                'agentWorktreeCleanupIgnoredFiles',
-                'agent_worktree_cleanup_ignored_files',
-                (e) => e.agent_worktree?.cleanup_ignored_files !== false,
-                (r) => r.agent_worktree?.cleanup_ignored_files,
-            ),
-            list('agentWorktreeCleanupPaths', 'agent_worktree_cleanup_paths', (c) => worktree(c)?.cleanup_paths ?? []),
-        ],
-        checks: {
-            agent_context_extension: { run: requiredTextError('agentContextExtension', 'Context file extension') },
-            agent_instructions: {
-                run: ({ form }) => {
-                    const mode = form.agentInstructionsMode
-                    if (mode === 'inline' && !form.agentInstructions.trim()) {
-                        return 'Enter the instructions text, or choose another source.'
-                    }
-                    if (mode === 'file' && !form.agentInstructionsFile.trim()) {
-                        return 'Enter the instructions file path, or choose another source.'
-                    }
-                    return null
-                },
-            },
-            agent_worktree_branch_prefix: { run: requiredTextError('agentWorktreeBranchPrefix', 'Branch prefix') },
-            agent_worktree_max_parallel_jobs: {
-                run: ({ form }) =>
-                    wholeNumberError(
-                        form.agentWorktreeMaxParallelJobs,
-                        'Enter a whole number (0 pauses new jobs), or leave it empty for no limit.',
-                    ),
-            },
-        },
-    },
-    {
         id: 'sprints',
         label: 'Sprints',
         summary: 'Defaults for new sprints.',
@@ -648,38 +536,43 @@ const SECTIONS: readonly ConfigSectionSpec[] = [
     },
 ]
 
-/** The agent worktree settings a scope edits: the project's own, or the effective ones. */
-function worktree(ctx: PopulateContext) {
-    return ctx.raw ? ctx.raw.agent_worktree : ctx.effective.agent_worktree
-}
-
-export const CONFIG_SECTIONS: readonly ConfigSectionDefinition[] = SECTIONS.map((section) => ({
+const fromSpec = (section: ConfigSectionSpec): ConfigSectionDefinition => ({
     ...section,
     fields: section.rules.flatMap((rule) => rule.fields),
     errorKeys: Object.keys(section.checks),
-}))
+})
 
-/** Every error key's check, from all sections. */
-export const CONFIG_CHECKS: Readonly<Record<string, ConfigCheck>> = Object.fromEntries(
-    SECTIONS.flatMap((section) => Object.entries(section.checks)),
+/** Every section in menu order, with those the registered features add. */
+export const configSections = computed<readonly ConfigSectionDefinition[]>(() =>
+    insertBefore<ConfigSectionSpec, FeatureConfigSection>(
+        SECTIONS,
+        featureConfigSections.value,
+        (section, added) => section.id === added.before,
+    ).map(fromSpec),
 )
 
-export function sectionsForScope(isGlobal: boolean): ConfigSectionDefinition[] {
-    return CONFIG_SECTIONS.filter((section) => isGlobal || !section.globalOnly)
+type Sections = readonly ConfigSectionDefinition[]
+
+export function sectionsForScope(isGlobal: boolean, sections: Sections = configSections.value): Sections {
+    return sections.filter((section) => isGlobal || !section.globalOnly)
 }
 
 /** The requested section when it exists in this scope, else the first one. */
-export function resolveSection(requested: unknown, isGlobal: boolean): ConfigSectionId {
-    const available = sectionsForScope(isGlobal)
+export function resolveSection(requested: unknown, isGlobal: boolean, sections?: Sections): ConfigSectionId {
+    const available = sectionsForScope(isGlobal, sections)
     const match = available.find((section) => section.id === requested)
     return (match ?? itemAt(available, 0, 'config section')).id
 }
 
 /** Sections whose fields differ from the loaded baseline. */
-export function dirtySections(current: ConfigFormState, baseline: ConfigFormState | null): Set<ConfigSectionId> {
+export function dirtySections(
+    current: ConfigFormState,
+    baseline: ConfigFormState | null,
+    sections: Sections = configSections.value,
+): Set<ConfigSectionId> {
     const dirty = new Set<ConfigSectionId>()
     if (!baseline) return dirty
-    for (const section of CONFIG_SECTIONS) {
+    for (const section of sections) {
         if (section.fields.some((field) => JSON.stringify(current[field]) !== JSON.stringify(baseline[field]))) {
             dirty.add(section.id)
         }
@@ -688,9 +581,12 @@ export function dirtySections(current: ConfigFormState, baseline: ConfigFormStat
 }
 
 /** Sections that currently show a validation error. */
-export function errorSections(errors: Record<string, string | null | undefined>): Set<ConfigSectionId> {
+export function errorSections(
+    errors: Record<string, string | null | undefined>,
+    sections: Sections = configSections.value,
+): Set<ConfigSectionId> {
     const failing = new Set<ConfigSectionId>()
-    for (const section of CONFIG_SECTIONS) {
+    for (const section of sections) {
         if (section.errorKeys.some((key) => errors[key])) {
             failing.add(section.id)
         }

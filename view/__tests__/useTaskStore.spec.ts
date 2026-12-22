@@ -1334,6 +1334,10 @@ describe('TaskStore', () => {
         })
 
         it('DEV-1292: agent job and queue events refresh only the lists filtered by agent state', async () => {
+            // Registers after the store connected, as with a slow server.
+            const { registerAgentsFeature } = await import('./agentsFeature')
+            registerAgentsFeature()
+            await nextTick()
             const working = await retainedQuery({ agent: 'running,queued' }, ['J-1'])
             const typed = await retainedQuery({ query: 'tag:ui -agent:running' }, ['J-2'])
             const plain = await retainedQuery({ project: 'J' }, ['J-1', 'J-2'])

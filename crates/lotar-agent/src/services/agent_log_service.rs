@@ -578,7 +578,7 @@ static SUMMARY_CACHE: std::sync::LazyLock<std::sync::Mutex<SummaryCache>> = std:
 /// or how the job ended. Not a takeover or stall note, which is lotar's
 /// (DEV-1022), a thought, the prompt, or a tool's completion, which doesn't
 /// say what the agent does now (DEV-789). The web UI applies the same rule to
-/// live events (`view/composables/useAgentActivity.ts`).
+/// live events (`view/features/agents/useAgentActivity.ts`).
 pub fn shows_as_last_message(kind: &str, tool: Option<&crate::api_types::AgentJobTool>) -> bool {
     match kind {
         "agent_job_progress"

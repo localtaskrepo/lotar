@@ -49,7 +49,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { clipOutput, type ToolCall } from '../utils/agentJobLog'
+import { clipOutput, type ToolCall } from './agentJobLog'
 
 // `query` is the log's search: a call whose input or output holds it opens, so the highlight shows.
 const props = defineProps<{ call: ToolCall; query?: string }>()

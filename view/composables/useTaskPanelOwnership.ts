@@ -1,6 +1,7 @@
 import { computed, nextTick, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { api } from '../api/client'
-import type { AgentProfileInfo } from '../api/types'
+import { loadAssigneeProfiles } from '../features/registry'
+import type { AssigneeProfile } from '../utils/assigneeOptions'
 
 export interface TaskPanelFormShape {
     id?: string
@@ -32,8 +33,8 @@ export function useTaskPanelOwnership(options: UseTaskPanelOwnershipOptions) {
     const knownFieldValues = ref<Record<string, string[]>>({})
     const whoami = ref('')
     // Agent profiles; an assignee `@<profile>` starts that agent. The picker shows their runner, model and effort.
-    const agentProfileInfos = ref<AgentProfileInfo[]>([])
-    const agentProfiles = computed(() => agentProfileInfos.value.map((profile) => profile.name).filter(Boolean))
+    const assigneeProfiles = ref<AssigneeProfile[]>([])
+    const agentProfiles = computed(() => assigneeProfiles.value.map((profile) => profile.name).filter(Boolean))
 
     const orderedKnownUsers = computed(() => {
         const base = knownUsers.value.slice().filter(Boolean)
@@ -83,15 +84,6 @@ export function useTaskPanelOwnership(options: UseTaskPanelOwnershipOptions) {
         options.form[field] = next
     }
 
-    async function loadAgentProfiles(scope?: string) {
-        try {
-            const response = await api.listAgentProfiles(scope)
-            return response.profiles.filter((profile) => !!profile.name)
-        } catch {
-            return []
-        }
-    }
-
     async function loadTaskValues(scope?: string) {
         try {
             return await api.taskValues(scope)
@@ -103,8 +95,8 @@ export function useTaskPanelOwnership(options: UseTaskPanelOwnershipOptions) {
     async function preloadPeople(project?: string | null) {
         const scope = project && project.trim() ? project.trim() : undefined
         // The distinct values only, not whole tasks (DEV-545).
-        const [profiles, values] = await Promise.all([loadAgentProfiles(scope), loadTaskValues(scope)])
-        agentProfileInfos.value = profiles
+        const [profiles, values] = await Promise.all([loadAssigneeProfiles(scope), loadTaskValues(scope)])
+        assigneeProfiles.value = profiles
         const baseline = seedKnownUsers()
         if (values) {
             const seen = new Set<string>()
@@ -188,7 +180,7 @@ export function useTaskPanelOwnership(options: UseTaskPanelOwnershipOptions) {
         knownUsers,
         knownFieldValues,
         whoami,
-        agentProfileInfos,
+        assigneeProfiles,
         orderedKnownUsers,
         setOwner,
         preloadPeople,

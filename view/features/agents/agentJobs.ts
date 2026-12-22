@@ -1,4 +1,4 @@
-import type { AgentJob, AgentJobLogEntry, AgentJobUsage } from '../api/types'
+import type { AgentJob, AgentJobLogEntry, AgentJobUsage } from '../../api/agentTypes'
 
 export type LogTone = 'neutral' | 'tool' | 'agent' | 'user' | 'note' | 'warning' | 'success' | 'danger'
 

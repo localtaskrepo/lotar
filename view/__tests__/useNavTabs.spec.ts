@@ -1,7 +1,10 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
-import { NAV_TABS, useNavTabs } from '../composables/useNavTabs'
+import { navTabs, useNavTabs } from '../composables/useNavTabs'
+import { registerAgentsFeature } from './agentsFeature'
+
+registerAgentsFeature()
 
 function mountHarness() {
     const component = defineComponent({
@@ -18,12 +21,12 @@ describe('useNavTabs', () => {
         localStorage.clear()
         // reset module state by hiding then unhiding everything
         const { setTabHidden } = useNavTabs()
-        for (const tab of NAV_TABS) setTabHidden(tab.path, false)
+        for (const tab of navTabs.value) setTabHidden(tab.path, false)
     })
 
     it('shows every tab by default', () => {
         const { visibleTabs } = useNavTabs()
-        expect(visibleTabs.value.map((t) => t.path)).toEqual(NAV_TABS.map((t) => t.path))
+        expect(visibleTabs.value.map((t) => t.path)).toEqual(navTabs.value.map((t) => t.path))
     })
 
     it('hides and restores tabs with persistence', async () => {

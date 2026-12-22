@@ -13,7 +13,8 @@
 // - smoke specs that reach the change: a changed spec; a changed smoke helper (the exports its changed lines are in) or
 //   fake agent script; a changed page's route; an API path a changed view line calls (specs that watch those requests,
 //   and the ones that watch every `/api/` request) or a changed HTTP route serves; agent job code (specs that run a fake
-//   agent); and perf.budgets for any change under view/ or the HTTP routes (it counts requests per page).
+//   agent); a CSS class or test id the change removed from the UI (specs that look for it); and perf.budgets for any
+//   change under view/ or the HTTP routes (it counts requests per page).
 // It prints each pick with its reason and lists the changed files it found no spec for. Rust tests stay with nextest.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -170,6 +171,16 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const mentionsPath = (text, apiPath) => new RegExp(`${escape(apiPath)}(?![\\w/-])`).test(text);
 const mentionsRoute = (text, route) => new RegExp(`(?<![\\w-])${escape(route)}(?![\\w-])`).test(text);
 const mentionsWord = (text, word) => new RegExp(`\\b${escape(word)}\\b`).test(text);
+const mentionsClass = (text, name) => new RegExp(`\\.${escape(name)}(?![\\w-])`).test(text);
+const mentionsTestId = (text, id) => new RegExp(`(?:getByTestId\\(\\s*|data-testid=)['"]${escape(id)}['"]`).test(text);
+
+/** The BEM classes (`block__part`, `block--variant`) and test ids in a text. */
+function uiHooks(text) {
+    return {
+        classes: new Set([...text.matchAll(/(?<![\w-])[a-z][\w-]*?(?:__|--)\w[\w-]*/g)].map((match) => match[0])),
+        testIds: new Set([...text.matchAll(/data-testid="([^"]+)"/g)].map((match) => match[1])),
+    };
+}
 
 /**
  * The lines around a spec's request watches (`page.on('request')`, `waitForResponse`, `route`), with the constants
@@ -290,20 +301,33 @@ export function selectTests(changes, reader) {
     const watched = new Map(smokeSpecs.map((spec) => [spec, watchedText(specText.get(spec))]));
     const watchers = smokeSpecs.filter((spec) => watched.get(spec) !== '');
 
-    // Routes: page file -> route path, from the router in view/main.ts.
-    const mainText = reader.read('view/main.ts') ?? '';
-    const pageImports = new Map(
-        [...mainText.matchAll(/import\s+(\w+)\s+from\s+'\.\/pages\/(\w+\.vue)'/g)].map((m) => [m[1], m[2]]),
-    );
+    // Routes: page file -> route path, from the router in view/main.ts and the features that add their own.
     const routes = [];
-    for (const match of mainText.matchAll(
-        /path:\s*'([^']+)',\s*component:\s*(?:(\w+)|\(\)\s*=>\s*import\('\.\/pages\/(\w+\.vue)'\))/g,
-    )) {
-        const page = match[3] ?? pageImports.get(match[2]);
-        if (page) routes.push({ route: match[1].replace(/\/:.*$/, ''), page: `view/pages/${page}` });
+    for (const file of viewFiles.filter((name) => /^view\/(main|features\/\w+\/index)\.ts$/.test(name))) {
+        const text = reader.read(file) ?? '';
+        const pageImports = new Map(
+            [...text.matchAll(/import\s+(\w+)\s+from\s+'(\.\/[\w/]+\.vue)'/g)].map((m) => [m[1], m[2]]),
+        );
+        for (const match of text.matchAll(
+            /path:\s*'([^']+)',\s*component:\s*(?:(\w+)|\(\)\s*=>\s*import\('(\.\/[\w/]+\.vue)'\))/g,
+        )) {
+            const page = match[3] ?? pageImports.get(match[2]);
+            if (!page) continue;
+            routes.push({
+                route: match[1].replace(/\/:.*$/, ''),
+                page: path.posix.join(path.posix.dirname(file), page),
+            });
+        }
     }
     const appReach = reachable(viewGraph, 'view/App.vue');
     const pageReach = new Map(routes.map(({ page }) => [page, reachable(viewGraph, page)]));
+
+    const hooksNow = uiHooks(
+        viewFiles
+            .filter((file) => !file.startsWith('view/__tests__/'))
+            .map((file) => reader.read(file) ?? '')
+            .join('\n'),
+    );
 
     const pickHelperUsers = (helper, names, reason, file) => {
         // Specs that use the helper (directly or through the index) and, when known, one of its changed exports.
@@ -365,6 +389,17 @@ export function selectTests(changes, reader) {
                         if (mentionsRoute(reader.read(spec) ?? '', route)) {
                             pick(smoke, spec, `opens ${route} (${page}), which reaches ${file}`, file);
                         }
+                    }
+                }
+            }
+            const hooks = uiHooks(change.text.join('\n'));
+            for (const [now, touched, mentions] of [
+                [hooksNow.classes, hooks.classes, mentionsClass],
+                [hooksNow.testIds, hooks.testIds, mentionsTestId],
+            ]) {
+                for (const name of [...touched].filter((candidate) => !now.has(candidate))) {
+                    for (const spec of smokeSpecs.filter((candidate) => mentions(specText.get(candidate), name))) {
+                        pick(smoke, spec, `looks for ${name}, which ${file} no longer has`, file);
                     }
                 }
             }

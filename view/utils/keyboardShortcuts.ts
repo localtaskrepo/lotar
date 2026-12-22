@@ -1,21 +1,37 @@
+import { computed } from 'vue'
+import { featureNavTabs, insertAfter } from '../features/registry'
+
 // Keyboard shortcut definitions shared by the global handler, the command
 // palette and the shortcuts reference (DEV-158).
 
 /** `g` then a letter jumps to a page. */
-export const GO_SHORTCUTS: Array<{ key: string; path: string; label: string }> = [
+interface GoShortcut {
+    key: string
+    path: string
+    label: string
+}
+
+const CORE_GO_SHORTCUTS: GoShortcut[] = [
     { key: 't', path: '/', label: 'Tasks' },
     { key: 's', path: '/sprints', label: 'Sprints' },
     { key: 'b', path: '/boards', label: 'Boards' },
     { key: 'c', path: '/calendar', label: 'Calendar' },
     { key: 'd', path: '/dependencies', label: 'Dependencies' },
     { key: 'i', path: '/insights', label: 'Insights' },
-    { key: 'a', path: '/agents', label: 'Agents' },
     { key: 'u', path: '/automations', label: 'Automations' },
     { key: 'y', path: '/sync', label: 'Sync' },
     { key: 'n', path: '/scan', label: 'Scan' },
     { key: 'o', path: '/config', label: 'Config' },
     { key: 'p', path: '/preferences', label: 'Preferences' },
 ]
+
+export const goShortcuts = computed(() =>
+    insertAfter<GoShortcut, GoShortcut & { after: string }>(
+        CORE_GO_SHORTCUTS,
+        featureNavTabs.value.map(({ goKey, path, label, after }) => ({ key: goKey, path, label, after })),
+        (shortcut, added) => shortcut.path === added.after,
+    ),
+)
 
 /** Command palette groups, in the order the palette lists them. */
 export const PALETTE_GROUPS = ['This task', 'Recent tasks', 'Go to', 'Filters', 'Actions'] as const

@@ -1,8 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AgentActivityIndicator from '../components/AgentActivityIndicator.vue'
-import { applyAgentJobEvent, STREAM_GRACE_MS } from '../composables/useAgentActivity'
+import AgentActivityIndicator from '../features/agents/AgentActivityIndicator.vue'
+import { applyAgentJobEvent, STREAM_GRACE_MS } from '../features/agents/useAgentActivity'
 import { api } from '../api/client'
+import type { AgentJobTool } from '../api/agentTypes'
 
 // DEV-249: tasks an agent is working on show an indicator that says what the
 // agent last reported.
@@ -364,14 +365,14 @@ describe('AgentActivityIndicator', () => {
         const card = mount(AgentActivityIndicator, { props: { taskId: 'DEV-8', label: true } })
         await flushPromises()
         const title = () => card.find('[data-testid="agent-activity"]').attributes('aria-label')
-        const tool = (status: string, message: string, sequence: number) =>
+        const tool = (status: AgentJobTool['status'], message: string, sequence: number) =>
             applyAgentJobEvent('agent_job_tool', {
                 id: 'job-8',
                 ticket_id: 'DEV-8',
                 agent: 'fix',
                 sequence,
                 message,
-                tool: { status },
+                tool: { id: 'tool-1', title: message, status },
             })
 
         tool('running', 'Bash: npm test', 1)
@@ -691,7 +692,7 @@ describe('AgentActivityIndicator', () => {
             message: 'Terminal',
             sequence: 6,
             at: new Date().toISOString(),
-            tool: { status: 'completed' },
+            tool: { id: 'tool-1', title: 'Terminal', status: 'completed' },
         })
         await flushPromises()
         expect(popover()).toContain('npm done')

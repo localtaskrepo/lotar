@@ -1,7 +1,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { StatusFeed, StatusGate, StatusMachine } from '../api/types'
-import AgentHostsCard from '../components/AgentHostsCard.vue'
+import type { StatusFeed, StatusGate, StatusMachine } from '../api/agentTypes'
+import AgentHostsCard from '../features/agents/AgentHostsCard.vue'
 
 // DEV-1477: the Agents page's Hosts card, this machine's gates and each agent host from `/api/status`.
 

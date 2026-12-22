@@ -4,13 +4,14 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-22T03:32:04.282312+00:00
-modified: 2026-12-22T04:00:38.526105+00:00
+modified: 2026-12-22T04:22:14.833104+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1537
   - DEV-1098
   - DEV-499
+  - DEV-1544
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b5a01d1995f6cd2a9824b511c0cff27a5a63b948e29448cebefe50a68c75c0a
 description: |-
@@ -72,4 +73,9 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
+- at: 2026-12-22T04:22:14.833104+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1544"]}'
 fix_provider: antigravity

@@ -12240,24 +12240,116 @@
         "type": "object",
         "description": "The agent job features of this build.",
         "properties": {
-          "enabled": {"type": "boolean", "description": "Whether this server runs agent jobs at all."},
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether this server runs agent jobs at all."
+          },
           "runners": {
             "type": "array",
-            "items": {"type": "string"},
+            "items": {
+              "type": "string"
+            },
             "description": "The runners a profile can name and this build can run; t3 only with the T3 Code runner built in."
+          },
+          "runner_labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Each of runners as people know it, such as Claude Code for claude."
           },
           "efforts": {
             "type": "array",
-            "items": {"type": "string"},
+            "items": {
+              "type": "string"
+            },
             "description": "The reasoning efforts a profile can name, lowest first."
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentKindInfo"
+            },
+            "description": "The kinds of jobs lotar tells apart by the profile's name, in the queue's order."
+          },
+          "holds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentHoldLabel"
+            },
+            "description": "What can hold the queue's work back, as the queue calls it."
           },
           "features": {
             "type": "array",
-            "items": {"type": "string", "enum": ["holds", "hosts", "t3", "transcript"]},
+            "items": {
+              "type": "string",
+              "enum": [
+                "holds",
+                "hosts",
+                "t3",
+                "transcript"
+              ]
+            },
             "description": "Optional agent features of this build: holds (memory and disk gates), hosts (agent hosts), t3 (the T3 Code runner), transcript (job transcripts)."
           }
         },
-        "required": ["enabled", "runners", "efforts", "features"]
+        "required": [
+          "enabled",
+          "runners",
+          "runner_labels",
+          "efforts",
+          "kinds",
+          "holds",
+          "features"
+        ]
+      },
+      "AgentKindInfo": {
+        "type": "object",
+        "description": "A kind of agent job, as a queue entry's kind names it.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "starts_first": {
+            "type": "boolean",
+            "description": "Whether it finishes started work, so it starts ahead of other jobs of the same priority."
+          }
+        },
+        "required": [
+          "name",
+          "starts_first"
+        ]
+      },
+      "AgentHoldLabel": {
+        "type": "object",
+        "description": "The name of one reason the queue holds work back.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "memory",
+              "memory-error",
+              "disk",
+              "load",
+              "provider",
+              "pause",
+              "load-paused",
+              "check-lock"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "short_label": {
+            "type": "string",
+            "description": "The same in the fewest words, for a narrow screen."
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "short_label"
+        ]
       },
       "WaitingForYouEvent": {
         "type": "object",

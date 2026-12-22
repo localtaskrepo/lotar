@@ -40,7 +40,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue'
-import { CONFIG_SECTIONS, type ConfigSectionId } from '../utils/configSections'
+import { configSections, type ConfigSectionId } from '../utils/configSections'
 import IconGlyph from './IconGlyph.vue'
 
 /**
@@ -84,8 +84,8 @@ function ownText(element: Element | null): string {
 
 function collect(): Omit<SearchResult, 'rank'>[] {
   const entries: Omit<SearchResult, 'rank'>[] = []
-  const labelOf = new Map(CONFIG_SECTIONS.map((section) => [section.id, section.label]))
-  for (const section of CONFIG_SECTIONS) {
+  const labelOf = new Map(configSections.value.map((section) => [section.id, section.label]))
+  for (const section of configSections.value) {
     if (!props.sections.includes(section.id)) continue
     entries.push({
       key: `section:${section.id}`,

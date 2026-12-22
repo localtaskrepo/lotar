@@ -1,18 +1,63 @@
 title: 'A plain ID of another repo is refused in relationships: through the hub and in lotar add'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-22T03:32:35.181686+00:00
-modified: 2026-12-22T04:14:40.510344+00:00
+modified: 2026-12-22T05:09:12.884605+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1538
   - DEV-1542
+comments:
+- date: 2026-12-22T04:48:46.093240+00:00
+  author: claude
+  text: |-
+    A plain ID of another repo, such as `DEV-1457`, now works in relationships through the hub and in `lotar add`; it is stored as `<repo>:<ID>`.
+
+    - **Hub** (`crates/lotar-lib/src/routes/hub.rs`): the relationship's target no longer counts as a folder being written. Only the focused ticket changes, for the CLI and REST.
+    - **Create** (`qualify_new_task` in `crates/lotar-tasks/src/services/external_tasks.rs`): `lotar add`, `lotar task add`, REST and MCP take the plain ID; `--dry-run` shows the stored form.
+    - **Still refused**: kinds that can't name another repo, IDs in no or several registered repos, and sprint or release writes across folders (`CROSS_FOLDER`).
+    - **Tests**: `crates/lotar-lib/tests/dev1543_plain_foreign_ids_test.rs`, failing before the fix. `hub_routes_reads_and_refuses_writes_across_folders` changed: its relationship case is no longer `CROSS_FOLDER`.
+    - **Docs**: `add.md`, `task.md`, `serve.md` in `docs/help/`.
+    - **Flaky test**: `hub_drops_buffered_events_when_a_collision_appears` ("the collision never reached the hub") fails now and then on this Mac: 1 of 3 runs with the old sources, 1 of 3 with the new ones, 3 of 3 passed alone. Probably late file events: `fseventsd` is at about 100% CPU and the load is above 60. It is already in the serial `wall-clock` group.
+    - **Overlap**: DEV-1542 (`2875702ec`, not merged) edits `external_tasks.rs`, `tests/integration.rs` and `task.md` too. I moved my code away from its lines; a trial merge of both branches is now clean.
+  report:
+    commits:
+    - hash: 913e85364
+      what: 'DEV-1543 A plain ID of another repo is refused in relationships: through the hub and in lotar add'
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: 'nextest: dev1543, hub_*, dev386/494/1063/1460/1425 (65 tests)'
+      result: passed
+      reason: 65 of 65 in 2 of the last 3 runs; the third failed only hub_drops_buffered_events_when_a_collision_appears, which also fails without this change
+    - command: npm run test:changed
+      result: passed
+      reason: run before the last amend, which only moved a function and a test-list line
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: left to the merge
+    next: merge; whichever of DEV-1542 and DEV-1543 lands second gets a trial rebase first
+  job: job-20261222T033410.674Z-61
+- date: 2026-12-22T05:09:01.552228+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `913e85364` (only commit on `agent/DEV-1543`, base `4e281253d`; main's later commits don't touch the changed files).
+    - **Hub** (`crates/lotar-lib/src/routes/hub.rs:157`): `target` no longer picks a folder, but still counts for the "numeric ID needs a project" check. Only `RelationshipMutationRequest` has a body `target`, so no other route changes.
+    - **Create** (`qualify_new_task`, `external_tasks.rs:53`): used by the CLI pre-check (`handlers/mod.rs:372`) and by `TaskService` create, which also covers REST, MCP and the hub. Kinds that can't name another repo are qualified first and then refused by `check_new_task` with "can only be in …", and nothing is written. A plain ID given twice, or once plain and once as `repo:ID`, is stored once.
+    - **Done when:** every item is covered by `dev1543_plain_foreign_ids_test.rs` and the changed `hub_routes_reads_and_refuses_writes_across_folders` (REST mutate, ambiguous ID, `CROSS_FOLDER` for move and sprint still in place). The docs in `add.md`, `task.md` and `serve.md` match what the code does; `add.md` names `--parent` because `lotar add` has no `--child`.
+    - **Not verified:** that the tests failed before the fix. I didn't rerun them on main's code; the logic they test was clearly refused before.
+    - **Reran:** `cargo nextest run --workspace -E 'test(/hub|relationship|external|cross_repo|add_/)'` passed (259 tests), the `dev1543` tests passed (31) and `npm run lint` passed. `worktree.ts create` ran fine. Not run: the full suites and `test:changed` (no UI files changed).
+    - **No minor findings.** No stray files. DEV-1542's overlap is the merge's to handle.
+  job: job-20261222T044856.530Z-175
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3088f7dd4a3d0fe8cf5e9f2c0e2efedea1d75634d1138f4bea4ac33540775d66
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f2715d5e5177dd500102e4d8b009b3ac9b54d2988308241c96bb4f6166cb937
 description: |-
   `docs/help/task.md` (Tasks in another repo) says a plain ID such as `DEV-374` works in a relationship when its project is in no tasks folder here and in exactly one registered repo, and is stored as `lotar:DEV-374`. `docs/help/add.md` says `lotar add` takes the same forms. Two paths don't do that:
 
@@ -64,3 +109,36 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1542"]}'
+- at: 2026-12-22T04:48:56.106869+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-22T05:05:52.811113+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f2715d5e5177dd500102e4d8b009b3ac9b54d2988308241c96bb4f6166cb937
+- at: 2026-12-22T05:09:02.548687+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-22T05:09:12.884605+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude
