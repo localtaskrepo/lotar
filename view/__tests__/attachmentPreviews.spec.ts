@@ -172,6 +172,23 @@ describe('card and hover previews', () => {
         expect(off.find('.task-hover-card__preview').exists()).toBe(false)
         expect(off.find('.task-hover-card__files').exists()).toBe(false)
     })
+
+    it('lists the first six files in the hover card and counts the rest (DEV-1571)', () => {
+        const withFiles = (count: number) =>
+            mount(TaskHoverCardBody, {
+                props: {
+                    task: task(Array.from({ length: count }, (_, i) => ({ attachment: `file-${i + 1}.${HASH}.pdf` }))),
+                    fields: {},
+                },
+            })
+        const many = withFiles(50)
+        const names = many.findAll('.task-hover-card__file').map((file) => file.text())
+        expect(names).toEqual([1, 2, 3, 4, 5, 6].map((n) => `PDFfile-${n}.pdf`))
+        expect(many.find('.task-hover-card__files-more').text()).toBe('+44 more files')
+
+        expect(withFiles(7).find('.task-hover-card__files-more').text()).toBe('+1 more file')
+        expect(withFiles(6).find('.task-hover-card__files-more').exists()).toBe(false)
+    })
 })
 
 describe('task table attachments column', () => {

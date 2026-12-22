@@ -1,0 +1,28 @@
+title: Rust test runner exits 1 after dev1188 passes because .lotar-test-scratch remains
+status: Todo
+priority: Medium
+type: Bug
+reporter: codex
+created: 2026-12-23T02:20:28.906469+00:00
+modified: 2026-12-23T02:20:31.571943+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1587
+description: |-
+  Found reviewing DEV-1587 at eb85c1b5b. The unrelated process tests in `crates/lotar-lib/tests/dev1188_orphaned_processes_test.rs` reproduce this alone.
+
+  ## Done when
+
+  - [ ] `npm run test:rust:agent -- -E "test(dev1188)"` passes all six tests and exits 0. Currently exits 1 with a leftover `.lotar-test-scratch`.
+  - [ ] `npm run test:rust:agent -- -E "test(dev118)"` also exits 0 after all 22 pass, keeping the leftover check enabled.
+tags:
+- health
+custom_fields:
+  finding: rust-test-runner:dev1188-scratch
+history:
+- at: 2026-12-23T02:20:31.571943+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

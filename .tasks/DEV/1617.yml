@@ -1,0 +1,45 @@
+title: Check that agents use lotar status --assignee instead of two commands
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-23T02:24:55.071550+00:00
+modified: 2026-12-23T02:24:57.807942+00:00
+due_date: 2027-01-08
+relationships:
+  depends_on:
+  - DEV-1596
+  - DEV-1523
+  related:
+  - DEV-1523
+  - DEV-1596
+description: |-
+  DEV-1596 added `lotar status <ID> <STATUS> --assignee <HANDLE>` and put it in the agent job prompt, so agents stop changing status and assignee with two commands. Whether they use it shows only after the release that carries it (DEV-1523 or later) has been installed for a week.
+
+  ## Baseline
+
+  Claude and Codex sessions on this Mac, 2026-12-15 to 2026-12-22, that used lotar (2,555): 488 changed both fields on one ticket in one shell call.
+
+  ## Done when
+
+  - [ ] Count the same patterns over a week after the install: `lotar status` followed by `lotar assignee` on one ticket, and `lotar status ... --assignee`.
+  - [ ] Most of these changes use the one command; if not, say where agents still learn the two commands (prompt, skills, templates) and fix that.
+  - [ ] No ticket went to the wrong person because a rule's assignee was left out.
+tags:
+- waits
+history:
+- at: 2026-12-23T02:24:56.761072+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T02:24:57.353937+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1523"]}'
+- at: 2026-12-23T02:24:57.807942+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1596"]}'

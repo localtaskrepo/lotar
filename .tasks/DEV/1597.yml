@@ -1,15 +1,53 @@
 title: 'task relationships add: several links and kinds in one call'
-status: Todo
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T22:34:59.939826+00:00
-modified: 2026-12-23T00:46:49.245300+00:00
+modified: 2026-12-23T02:57:59.272545+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1585
+  - DEV-1598
+  - DEV-1596
+comments:
+- date: 2026-12-23T02:06:46.250240+00:00
+  author: claude
+  text: |-
+    `lotar task relationships add` now links several tickets, of several kinds, in one all-or-nothing call.
+
+    - **Two forms:** `add APP-42 --depends-on APP-9 --related APP-10 --related lotar:DEV-374`, or `add APP-42 APP-11 APP-12 --kind blocks`. Mixing them is refused with a clear message.
+    - **Refusals:** a missing ticket, a cycle or a second parent stores nothing. The error names every refused link and why.
+    - **Output:** one line per link, `added` or `exists already`; `--format json` lists them in `links`.
+    - **One link:** prints and answers in JSON as before. `--expected-current` works only there.
+    - **`--parent` and `--duplicate-of`:** once per call, as in `lotar add`, since a ticket has only one of each.
+    - **Server:** new route `POST /api/relationships/add`; tested without a server and through a hub with served folders, also with tickets of other repos. A running server has to be on this version for calls with several links.
+    - **Docs:** `docs/help/task.md`, `docs/help/api-quick-reference.md`, `docs/openapi.json`.
+    - **Overlap:** none; `main` has no commits that this branch lacks.
+  report:
+    commits:
+    - hash: 5a36c55ef
+      what: task relationships add takes several links and kinds
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run separately, each on the final state of the files it covers
+    - command: npm run test:rust -- dev1597 dev1543 openapi dev15_ dev494 dev1425 dev1171 cli_task_relationships cli_forms
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review and merge agent/DEV-1597
+  job: job-20261222T223629.128Z-832
+- date: 2026-12-23T02:57:59.272545+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T02:24Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A229fbf8ad37dbabeba44591f8916ee9fab9eed030580101c71d8d5d96fc4aaac
 description: |-
   `lotar task relationships add` takes one target and one `--kind` per call, while `lotar add` takes `--depends-on`, `--blocks`, `--related` and more, repeated. So agents run it once per link.
 
@@ -70,3 +108,62 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T01:48:42.288801+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: ''
+- at: 2026-12-23T01:48:45.484335+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T01:57:54.061722+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T01:57:59.008125+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A229fbf8ad37dbabeba44591f8916ee9fab9eed030580101c71d8d5d96fc4aaac
+- at: 2026-12-23T02:02:58.170378+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1598"]}'
+- at: 2026-12-23T02:06:57.729571+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T02:06:58.583546+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-23T02:24:59.022923+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1596"]}'
+- at: 2026-12-23T02:57:55.849657+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T02:57:56.810446+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+fix_provider: claude

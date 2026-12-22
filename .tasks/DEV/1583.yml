@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-22T21:30:42.935830+00:00
-modified: 2026-12-23T00:01:54.899004+00:00
+modified: 2026-12-23T02:04:05.539259+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -55,8 +55,18 @@ comments:
 - date: 2026-12-23T00:01:54.899004+00:00
   author: claude
   text: 'Stalled since 2026-12-22T23:26Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T02:03:47.092835+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-lib/src/cli/handlers/task/all_repos.rs:113-125` warns about a checkout with no `.tasks` or `config.yml` but still adds it. With `plain: ../plain` and an unregistered `../private/.tasks/PRV/1.yml`, the scan of `plain`'s parent picks up `private` and reports `PRV-1` as `repo: plain`. See `crates/lotar-core/src/storage/locator.rs:76-83` and `storage/search.rs:307`. This can include unrelated tickets in the results and totals.
+    - Skip that invalid root before sibling discovery, or restrict a configless direct tasks folder to its own tickets. Extend the existing `plain` fixture in `dev1583_list_all_repos_test.rs` with an unregistered neighbor and verify its tickets stay out.
+    - Reviewed `f8dbc7c68` against `main`, related tickets, help, registry, hub and storage paths. Found this by code inspection. Worktree setup, `npm run lint`, `npm run test:rust` (808 targeted tests), `npm run test:changed` (perf budgets) and `git diff --check` passed. Full suites left for merge.
+  job: job-20261223T015945.768Z-177
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3a7c3a1dd96935b99a2d30ffa0b7b56f896314ad9baf8b9de283f34357ec71
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af38f968a1b3c31c83f19cf8f99c2de73a026b8f520bc7b1a6b2d3507179d52a2
 description: |-
   `lotar list` reads one tasks folder. An agent that asks "is this filed in any repo?" or "what is open everywhere?" writes a shell loop over a hand-typed list of repo folders. From 2026-12-18 to 2026-12-22, about 39 Claude and Codex sessions on this Mac did that (64 calls), and up to 39 more listed several folders one after another in one command (counted by command pattern, so approximate). The typed lists differ, so a repo is easily left out.
 
@@ -83,6 +93,7 @@ description: |-
 tags:
 - backend
 - spare
+- review-returned
 history:
 - at: 2026-12-22T21:30:50.797326+00:00
   actor: claude
@@ -168,4 +179,24 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T02:01:26.747907+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af38f968a1b3c31c83f19cf8f99c2de73a026b8f520bc7b1a6b2d3507179d52a2
+- at: 2026-12-23T02:03:47.330985+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-blocked
+- at: 2026-12-23T02:04:05.539259+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: backend, spare, review-blocked
+    new: backend, spare, review-returned
 fix_provider: claude

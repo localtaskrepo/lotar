@@ -1,0 +1,32 @@
+title: 'Rust tests: agents pick a test file with --test or binary() and get ''no test target''; put the right filter where they look'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-23T02:13:58.612122+00:00
+modified: 2026-12-23T02:14:00.001693+00:00
+effort: 1.30pt
+relationships:
+  related:
+  - DEV-1599
+  - DEV-1255
+description: |-
+  Most integration tests are modules of one binary per crate (`crates/lotar-lib/tests/integration.rs`, `crates/lotar-agent/tests/integration.rs`), so `--test <file>` and `-E 'binary(<file>)'` match nothing. Agents try them anyway, because the files look like separate test targets, and the command stops before any test runs.
+
+  Evidence (spare pass DEV-1599, Claude and Codex sessions on this Mac since 2026-12-19): of 302 sessions with a nextest command, 47 failed with `no test target named ...` or `operator didn't match any binary names`. 37 of the 47 never opened the `testing-strategy` skill, which has the right form; 57 of the 302 did. Each case costs a failed command, not a wrong result.
+
+  Fix the guidance, not nextest: `.github/instructions/backend.instructions.md` ("Tests + lint") says to use nextest but not how to pick a file, and `AGENTS.md` ("Verification and contracts") names only nextest.
+
+  ## Done when
+
+  - [ ] The nextest sentence in `AGENTS.md`, which every agent has in context, gives the command for one test file: `cargo nextest run --cargo-profile dev -E 'test(/^<file>::/)'`, and says that `--test <file>` and `binary(<file>)` don't work because the files are modules of one binary.
+  - [ ] `backend.instructions.md` has the same form or points to that sentence; the details (`-p`, stale binary) stay only in `testing-strategy`.
+  - [ ] The command is run once for a file in `crates/lotar-lib/tests` and once for one in `crates/lotar-agent/tests`, and each runs that file's tests only.
+  - [ ] The files that stay separate binaries (`nextest_guard_test`, `performance_test`, `windows_regressions`) are not described as modules.
+  - [ ] The hand-off has the Predicts, Must not change and Check on lines, with a dated check ticket: the share of nextest sessions with these two errors (47 of 302 now) goes down.
+history:
+- at: 2026-12-23T02:14:00.001693+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.30pt

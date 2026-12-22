@@ -254,6 +254,7 @@ function onError() {
 }
 
 .attachment-tile--file {
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;

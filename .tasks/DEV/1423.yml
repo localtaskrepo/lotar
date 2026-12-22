@@ -1,10 +1,11 @@
 title: Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
-status: Blocked
+status: InProgress
 priority: High
 type: Bug
 reporter: triage
+assignee: '@fix-fable'
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-22T23:08:43.702153+00:00
+modified: 2026-12-23T03:47:25.214805+00:00
 due_date: 2026-12-23T03:00:00+00:00
 relationships:
   blocks:
@@ -452,6 +453,12 @@ comments:
     - `sample` over 3 s: 15 `notify-rs fsevents loop` threads; the busy frames are `stat` and `__getdirentries64`, so it is scanning folders.
     - It also holds about 80 queued jobs in memory for 11 repos (`lotar agent queue`).
     - The Mac's `fseventsd` is at 121% CPU and 7.9 GB (standards STD-1270), which may feed the scans.
+- date: 2026-12-23T03:02:57.522046+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `dcabf7747`, `step lotar` at `df3025a4a`.'
+- date: 2026-12-23T03:03:00.326301+00:00
+  author: automation
+  text: 'Live failure handed to @fix-fable: the same failure came back after @fix (owner 2026-12-19, STD-1179). The live check delivers again once its fix is merged or it is back in the queue.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
@@ -459,6 +466,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77f5d391c1b3fecfb41801e86a0d8a4130e4f2cf452f11517005a92536c65155
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc25b7168bd455bf784eb03d4116eaca84f2b1e01fe6375d4c5f5fd0e7989c10
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1704bd075e9259cb95f76a8f308263a58046d3e7166303c870643b2b0900243
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A777c4729b07e94ce1b73a7fd568db41c777a0963b0fd92e3d1a752c785c822ce
 releases:
 - 21
 description: |-
@@ -478,7 +486,6 @@ tags:
 - health
 - backend
 - live-pending
-- waits
 custom_fields:
   finding: live:DEV-1386-v0.16.19
 history:
@@ -882,4 +889,23 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1600"]}'
+- at: 2026-12-23T03:02:59.230900+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, backend, live-pending, waits
+    new: health, backend, live-pending
+- at: 2026-12-23T03:03:05.179328+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: assignee
+    new: '@fix-fable'
+- at: 2026-12-23T03:47:25.214805+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A777c4729b07e94ce1b73a7fd568db41c777a0963b0fd92e3d1a752c785c822ce
 fix_provider: claude

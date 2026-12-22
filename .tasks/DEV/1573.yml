@@ -1,11 +1,11 @@
 title: 'Board: has:waiting never loads on the all-projects board, the list looks up each ticket''s folder on disk'
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T20:22:17.291802+00:00
-modified: 2026-12-22T23:01:52.372918+00:00
+modified: 2026-12-23T03:39:58.125937+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -67,6 +67,20 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261222T222712.854Z-822
+- date: 2026-12-23T03:39:42.162876+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Work:** `44d4e8c5b` (6 code files). The list now stores whether each ticket waits when it reads it, using the config of the folder it read the ticket from. The `has:waiting` filter only reads that stored value, so it no longer looks anything up on disk. API answers don't change: `is_waiting` is `#[serde(skip)]`, and `/api/tasks/list?has=waiting` doesn't return it.
+    - **Same rules as before:** `ResolvedConfig::waiting_states()` reads the same `issue_waiting_states` that the old per-ticket lookup read. The relationship graph builds its views with each folder's own config. Only the two-folders-share-an-ID case changes, which the fix comment says.
+    - **Test fails first:** in a detached copy with the old filter, `waiting_filter_reads_nothing_from_disk` failed. With the fix it passes.
+    - **Reran:** `cargo nextest run -p lotar-core -p lotar-tasks` passed (425 tests). The `lotar-lib` shared-query, completion, waiting and relationship tests passed (93). `npm run lint` passed.
+    - **Speed:** on this repo's backlog, `lotar list --has waiting` took 0.42 s with the debug build and 7.06 s with the installed build. `--status HelpNeeded` took 0.16 s. Both builds found the same tickets (none wait right now).
+    - **UI:** I read the fix agent's 12 screenshots: the old build is stuck at "Loading board…" and the new one shows the board. I took my own on a scratch folder (3 projects, 1,200 tickets), at `/boards?assignee=@me&has=waiting`, light and dark, 1920/1440/390 px. The board loads with 24 waiting tickets, and the badge also shows 24. I saw no problems.
+    - **Not checked:** the board on the real hub, which needs the merged build to be live.
+    - **Setup:** `worktree.ts create` passed. I filed no tickets.
+  job: job-20261222T230154.686Z-900
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24ba02cc97f5276cf2ce5061c43f20a5da8c8a9dfadb883aa7f30de77277aac5
 - attachment: boards-after-dark-1440.f0fac3283df30c2c04dbda0a9129631b.png
@@ -81,6 +95,7 @@ references:
 - attachment: boards-before-light-1440.4923b8762afad733f3298a7b75d86f9f.png
 - attachment: boards-before-light-1920.f2f3466a42bbbcbc4bcf0f6e4856b454.png
 - attachment: boards-before-light-390.e4d6d95a008c653ace389fc8644f867d.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25811249a7e5b4ccd4915ccd6223b1aa6ce658111e7f946e1541da945c40791d
 description: |-
   Found 2026-12-22 by the owner: filtering the board with `has:waiting` (the waiting-for-you button's link, `/boards?assignee=@me&has=waiting`) never shows tickets.
 
@@ -193,4 +208,27 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-23T03:34:22.831872+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25811249a7e5b4ccd4915ccd6223b1aa6ce658111e7f946e1541da945c40791d
+- at: 2026-12-23T03:39:43.150109+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, backend
+    new: ui, backend, review-passed
+- at: 2026-12-23T03:39:58.125937+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, backend, review-passed
+    new: ui, backend
 fix_provider: claude

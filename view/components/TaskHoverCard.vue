@@ -160,8 +160,8 @@ function updateTeleportPosition() {
   }
   left = Math.min(Math.max(margin, left), window.innerWidth - margin - cardRect.width)
 
-  let top = triggerRect.top
-  top = Math.min(Math.max(margin, top), window.innerHeight - margin - cardRect.height)
+  // The top margin wins over the bottom one, so a tall card shows its start.
+  const top = Math.max(margin, Math.min(triggerRect.top, window.innerHeight - margin - cardRect.height))
 
   teleportPos.value = { top, left }
 }
@@ -304,6 +304,10 @@ const cardClasses = computed(() => [
   left: 0;
   right: auto;
   z-index: var(--z-modal-high);
+  /* The window less the 8px margin updateTeleportPosition keeps, the card's
+     padding and its border, on both sides. */
+  max-height: calc(100vh - 2 * (8px + 12px + 1px));
+  overflow: hidden;
   pointer-events: none;
 }
 

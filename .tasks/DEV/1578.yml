@@ -1,11 +1,11 @@
 title: 'Queue settings: edit the provider, memory/load, disk and planner limits from the UI'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T20:43:06.934471+00:00
-modified: 2026-12-22T23:43:49.436786+00:00
+modified: 2026-12-23T01:19:49.379800+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -48,8 +48,21 @@ comments:
       reason: the merge runs the full suites
     next: Review and merge; the page follows in DEV-1595 once mallox answers there
   job: job-20261222T204313.242Z-680
+- date: 2026-12-23T01:19:39.086099+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `6391b5c3e` against `main df3025a4a`, the ticket, DEV-1595 and recent file history. No findings or follow-ups. Clean merge and worktree.
+    - Checked gate layering, planner validation, live readers and `docs/help/agent.md`. The API round trip changed the running server’s swap threshold. The worker started a waiting job after the CLI lowered the disk floor.
+    - Passed `worktree.ts create`, `npm run lint`, `npm run test:changed` and `git diff --check main...HEAD`.
+    - `cargo nextest run --cargo-profile dev` passed 29 `lotar-agent` agent_config tests and 323 `lotar-lib` integration tests matching config, gate, dev1578 or dev837.
+    - Only type declarations changed in `view/api/`. No changed page to screenshot here. The approved Config > Agents form and visual review belong to DEV-1595.
+    - Full `npm test` and `npm run smoke` left to merge.
+  job: job-20261222T222649.386Z-820
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2af3b3f672bf72ba78c9a7a76bf8710277604a1f484727a28938b4230a9ebcc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6114fdc737499b5782e1f25a5130bdc12f65460785a6c399d9f796e29536e8ec
 description: |-
   ## Problem
   The queue's limits could only be changed by hand in the global config file; `config set` and the config API refused them. They are `agent.provider_gate`, `agent.provider_health`, `agent.memory_gate`, `agent.disk_gate` and `agent.planner`. The owner asked for a way to configure the queue's parameters (2026-12-22).
@@ -105,4 +118,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1595"]}'
+- at: 2026-12-23T01:16:39.073802+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6114fdc737499b5782e1f25a5130bdc12f65460785a6c399d9f796e29536e8ec
+- at: 2026-12-23T01:19:49.129150+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, review-passed
+- at: 2026-12-23T01:19:49.379800+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, review-passed
+    new: web-ui
 fix_provider: claude

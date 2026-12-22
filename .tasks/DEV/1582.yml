@@ -1,16 +1,20 @@
 title: Rust CLI tests call a fresh lotar binary stale in a new job checkout
-status: Reviewing
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T21:24:04.820400+00:00
-modified: 2026-12-22T23:25:17.911474+00:00
+modified: 2026-12-23T01:57:08.939972+00:00
 effort: 3.96pt
 relationships:
+  blocks:
+  - DEV-1610
   related:
   - DEV-1574
   - DEV-1583
+  - DEV-1610
+  - DEV-1255
 comments:
 - date: 2026-12-22T22:34:26.264941+00:00
   author: claude
@@ -43,8 +47,38 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261222T212440.658Z-750
+- date: 2026-12-23T01:56:58.386324+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `cfe83e59f` against `main`, both files’ history, DEV-1574, DEV-1583 and the DEV-1255 stale-binary requirement. Clean worktree.
+    - Cloned main’s target with `cp -cR` into a scratch `CARGO_TARGET_DIR` in this job. All 44 serve and 6 helper tests passed while `lotar.d` still named main. The older binary fixture was rejected. Plain `cargo build` then passed the serve check too.
+    - The fix agent reproduced the failure before editing. The new tests came with the fix. The comment omitted `Predicts`, `Must not change` and `Check on`.
+    - Minor follow-up DEV-1610 depends on this ticket. `crates/lotar-lib/tests/workspace_bin_test.rs:70` expects Unix separators. Use a native joined path. Windows was not run and its CI selection excludes this module.
+  report:
+    commits:
+    - hash: cfe83e59f
+      what: reviewed cloned dep-info handling
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no affected UI or smoke specs
+    - command: cargo nextest run --cargo-profile dev -E 'test(cli_serve_features_test) | test(workspace_bin_test)'
+      result: passed
+      reason: 50/50
+    - command: cargo build and serve_ephemeral_port_is_advertised_and_api_answers
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge CI
+    next: Merge DEV-1582, then address DEV-1610.
+  job: job-20261222T223443.360Z-828
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd14dc0c4be84acc61600b9a519687fb28df6884c1bd2f0cea17e6f4fe7bc5eb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7af63675da822b648284974efcc1cd2c4b2bb9f411b18d56c5eea6c620dc3713
 description: |-
   Found during DEV-1574 (2026-12-22), seen once.
 
@@ -104,4 +138,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1583"]}'
+- at: 2026-12-23T01:54:25.485719+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7af63675da822b648284974efcc1cd2c4b2bb9f411b18d56c5eea6c620dc3713
+- at: 2026-12-23T01:55:41.802955+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1610"]}'
+- at: 2026-12-23T01:55:50.211794+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1610"]}'
+- at: 2026-12-23T01:56:59.036977+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1255"]}'
+- at: 2026-12-23T01:57:08.644897+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-23T01:57:08.939972+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude

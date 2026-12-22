@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review'
 created: 2026-12-22T18:50:24.626238+00:00
-modified: 2026-12-22T23:46:09.207748+00:00
+modified: 2026-12-23T02:24:58.335528+00:00
 effort: 3.96pt
 relationships:
   depends_on:
@@ -15,6 +15,7 @@ relationships:
   related:
   - DEV-1554
   - DEV-1551
+  - DEV-1596
 comments:
 - date: 2026-12-22T22:16:18.551949+00:00
   author: claude
@@ -50,6 +51,12 @@ comments:
 - date: 2026-12-22T23:46:09.207748+00:00
   author: claude
   text: 'Stalled since 2026-12-22T22:16Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T02:24:58.145850+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1596 (commit `8f010642c` on `agent/DEV-1596`, not on main yet): it changes the CLI block and the hand-back paragraph of `docs/help/agent-instructions.md`.
+
+    - The text is now 2,597 characters; the test `built_in_instructions_stay_short` allows 2,600. If both tickets add text, whoever lands second has to shorten it.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1b2efdd90ea4eb0faaaf7da22d6517fa818a46b9cb023befecad16f61a1eccd
 description: |-
@@ -156,4 +163,9 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T02:24:58.335528+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1596"]}'
 fix_provider: claude

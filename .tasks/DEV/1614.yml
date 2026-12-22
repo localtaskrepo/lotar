@@ -1,0 +1,37 @@
+title: CLI writes give up on a busy storage lock after 2 s, so agents lose comments and tickets and retry by hand
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-23T02:13:56.005254+00:00
+modified: 2026-12-23T02:13:59.188785+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1599
+  - DEV-1265
+  - DEV-815
+description: |-
+  A `lotar` write from the command line waits 2 s for a busy task or sprint lock (`DEFAULT_STORAGE_LOCK_WAIT` in `crates/lotar-core/src/storage/safety.rs`), then fails with `Storage lock ... is still busy after 2 seconds; ... mutation was not run`. In a script that goes on after the error, that write is simply missing. Automation `run` commands already wait 30 s for this reason (DEV-1265, `RUN_LOCK_WAIT_MS` in `automation_service.rs`); an agent's own commands don't.
+
+  Evidence (spare pass DEV-1599, Claude and Codex sessions on this Mac, 2026-12-10 to 12-22): about 7 sessions had a `lotar comment`, `add` or `task edit` refused this way, 5 of them since 12-20 (STD-1218, STD-1258, STD-1123, LOCA-1371, QIS-498). STD-1218 failed again after `sleep 5`, then used a loop of six tries; LOCA-1371 wrote the same loop.
+
+  A write goes either straight to the files or through the running instance (`crates/lotar-lib/src/services/instance_writes.rs`), whose refusal comes back as a 400 with the same text. Both need the longer wait.
+
+  ## Done when
+
+  - [ ] A CLI write that meets a busy task, sprint or attachment lock keeps trying for up to 30 s in total and succeeds once the lock frees, with and without a running instance.
+  - [ ] Through a running instance, the CLI sends the refused request again; the server's own wait stays 2 s, so its request threads aren't held. Only a refusal that says the mutation was not run is sent again, never another error, so no write happens twice.
+  - [ ] After 30 s the command fails with a non-zero exit code and an error that names the lock and the time it really waited.
+  - [ ] A set `LOTAR_STORAGE_LOCK_WAIT_MS` wins over the 30 s, on both paths.
+  - [ ] The web UI, REST and MCP keep their 2 s wait, and an automation `run` command its 30 s.
+  - [ ] Tests: a lock held for 3 s lets `lotar comment` and `lotar add` through on both paths, with exactly one comment or ticket written; a lock that stays busy fails within a short limit set by the variable.
+  - [ ] `docs/help/environment.md` (`LOTAR_STORAGE_LOCK_WAIT_MS`) and `docs/help/automation.md` ("not a person's 2") state the new wait.
+
+  Not part of this: what holds the lock for longer than 2 s. DEV-815 and DEV-1265 fixed known holders; a new one gets its own ticket.
+history:
+- at: 2026-12-23T02:13:59.188785+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt

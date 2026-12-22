@@ -1,11 +1,11 @@
 title: Releases, Sprints and sync reports on a hub show none of the served folders' records
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T20:39:43.652776+00:00
-modified: 2026-12-22T22:37:50.221944+00:00
+modified: 2026-12-23T02:40:59.908826+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-997
   - DEV-1590
   - DEV-1591
+  - DEV-1581
 comments:
 - date: 2026-12-22T22:00:45.789715+00:00
   author: claude
@@ -87,6 +88,20 @@ comments:
   author: automation
   text: 'Screenshot check passed: 96 shots, 8 views; the review starts (STD-1041)'
   job: job-20261222T220101.368Z-788
+- date: 2026-12-23T02:40:44.661219+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Commit `f160460ba` covers every "Done when" box; I found nothing blocking and filed no tickets.
+
+    - **Read:** the diff against `main` (65 files), the ticket and its comments, DEV-1460/997/1590/1591 and AGENTS.md. Since the fix agent's comment, `main` gained 7 commits. DEV-1581 also touches `view/pages/Calendar.vue`, but `git merge-tree` merges cleanly and the two edits don't overlap.
+    - **Server (`routes/hub.rs`):** reads of sprints, releases and sync reports now go to the folder that `?folder=` or `?project=` names. Without either, they cover every served folder. An unknown project returns nothing, and an unknown folder returns 400. Writes are routed as before.
+    - **Test first:** `dev1575_hub_records_test.rs` asserts the new `folders` and `folder` fields, which `main` doesn't return. A second test checks that a single-folder server answers without those fields.
+    - **Reran, all passed:** `npm run lint`; `cargo nextest run -p lotar-lib --test integration` filtered to dev1575, dev1460, serve, sprint, release and sync report (189 tests); `npm run test:ui:agent` (2062); `npm run test:changed -- --no-build` (133 smoke tests, including the new `ui.hub-records.smoke.spec.ts`). Nothing was changed to make them pass.
+    - **Live check:** a scratch hub with two folders (PLAT and DOCS), each holding release #1, sprint #1 and a sync report. Releases, Sprints, Sync and Calendar list both folders, each record with its project. Opening the DOCS report sends `folder=…/docs/.tasks`, and Insights on each sprint asks that sprint's own folder for summary and burndown. Adding DOCS-2 with `?folder=` wrote to `docs/.tasks/@sprints/1.yml`; a DOCS ticket sent to the hub's own folder got `CROSS_FOLDER`, as it should.
+    - **Screenshots:** I read the fix agent's (releases, sprints, sync and release-create at 390, 1440 and 1920, light and dark) and took my own of Releases, Sprints, Sync and Calendar in light and dark at 1920, 1440 and 390, plus the report and Insights dialogs. Nothing is clipped or overlapping in either set.
+  job: job-20261222T223750.528Z-839
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e4f23addec24a8449115e5772fd5f41e4245c1d6e2d4abb77b63175719faf75
 - attachment: calendar-after-dark-1440.5f395d4b90258993ca0f5ddaa8ba1f0b.png
@@ -185,6 +200,7 @@ references:
 - attachment: tasks-before-light-1440.8f603a8bbaf872bcd026c43016031325.png
 - attachment: tasks-before-light-1920.ba06fbc0c70302ce580cf021be2cb66b.png
 - attachment: tasks-before-light-390.727e7d390d78eea116c55c6214085f42.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A285fe7a9808fe7d41f6f23b937ffc51c7335da3f6ffd309548ba6feaa621f805
 description: |-
   ## Problem
   On a hub (`server.serve`), the Releases and Sprints pages show none of the served folders' records, and the Sync reports list without a project shows only the hub root's reports. Measured on https://standards.pyxzl.net 2026-12-22: `/api/releases/list` returns `{"releases":[],"total":0}` though lotar's `.tasks/@releases` holds 34; `/api/sprints/list` (also with `?project=DEV`) returns 0 though lotar's `.tasks/@sprints` holds 12; `/api/sync/reports/list` without a project lists only standards' `@reports`.
@@ -751,4 +767,32 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-23T02:30:55.249777+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A285fe7a9808fe7d41f6f23b937ffc51c7335da3f6ffd309548ba6feaa621f805
+- at: 2026-12-23T02:40:45.578460+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1581"]}'
+- at: 2026-12-23T02:40:58.720720+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, review-passed
+- at: 2026-12-23T02:40:59.908826+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, ui, review-passed
+    new: web-ui, ui
 fix_provider: claude

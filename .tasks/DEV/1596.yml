@@ -1,16 +1,60 @@
 title: 'lotar status: set or clear the assignee in the same command'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T22:34:54.959258+00:00
-modified: 2026-12-23T00:46:46.906649+00:00
+modified: 2026-12-23T02:57:48.634532+00:00
 effort: 3.96pt
 relationships:
+  blocks:
+  - DEV-1617
   related:
   - DEV-1585
   - DEV-1544
+  - DEV-1617
+  - DEV-1562
+  - DEV-1597
+  - DEV-1598
+comments:
+- date: 2026-12-23T02:24:58.623546+00:00
+  author: claude
+  text: |-
+    `lotar status <ID> <STATUS> --assignee <HANDLE>` now sets both fields in one write; `--assignee ""` clears the assignee.
+
+    - The named assignee wins over auto-assign and over an automation rule for that change. Other parts of the rule still run. Without the flag nothing changes.
+    - If the status or assignee is invalid, or a rule refuses the change, both fields stay as they were.
+    - During an agent job both are recorded for the job's end, and the output has a line for each.
+    - It works through a running server: `/api/tasks/update` takes a new optional `keep_assignee`. A server older than this change refuses the flag's request and writes nothing, so restart it after the update.
+    - `lotar edit <ID> --status X` still fails, and now names the right command.
+    - One old rule stays: a job's hand-back to a reporter that is an agent name still loses to an end rule that sets an assignee.
+    - Overlaps: main has no new commits. DEV-1562 edits the same job prompt, which is 3 characters under its limit; I commented there. DEV-1597 and DEV-1598 touch `cli/args/task.rs` and `task.md` too; both agents know.
+
+    **Predicts:** agents change status and assignee with one command, so fewer tickets end up half changed.
+    **Must not change:** `lotar status` without the flag, `lotar assignee`, and what rules do for them.
+    **Check on:** 2027-01-08, a week or more after the release: DEV-1617.
+  report:
+    commits:
+    - hash: 8f010642c
+      what: status and assignee in one command, with tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: nextest, 768 tests on status, assignee, jobs, automation, REST, MCP, help
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full test suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T223623.771Z-829
+- date: 2026-12-23T02:57:48.634532+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T02:25Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A63f754a794b19b1a03a597046e90383d6d88ac2752b49f860a114064cb2b34d7
 description: |-
   Closing or handing over a ticket takes two commands today: `lotar status <ID> Done`, then `lotar assignee <ID> --clear`. If the second is forgotten or fails, the ticket is left half changed, for example HelpNeeded with nobody asked.
 
@@ -20,15 +64,15 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar status <ID> <STATUS> --assignee <HANDLE>` and `lotar task status` with the same flag set both fields in one write, with one history entry; `--assignee ""` clears it.
-  - [ ] The named assignee wins over auto-assign on status and over an assignee an automation rule sets for that status change. Without the flag nothing changes from today.
-  - [ ] An invalid status, an invalid assignee, or a rule or guard that refuses the change leaves both fields as they were, and the command exits non-zero.
-  - [ ] While an agent job runs on the ticket, both are recorded for the job's end, as the two commands do now, and the output says so for both.
-  - [ ] `--assignee` without a new status is refused with a line that names `lotar assignee`.
-  - [ ] `--dry-run`, `--explain` and `--format json` show both changes; it works the same through a running server.
-  - [ ] `lotar edit <ID> --status X` still fails, but the error names `lotar status <ID> X --assignee`.
-  - [ ] `docs/help/status.md`, `docs/help/assignee.md` and the CLI section of the agent job prompt show the one-command form.
-  - [ ] CLI tests cover set, clear, a refused change, and a change during a job.
+  - [x] `lotar status <ID> <STATUS> --assignee <HANDLE>` and `lotar task status` with the same flag set both fields in one write, with one history entry; `--assignee ""` clears it.
+  - [x] The named assignee wins over auto-assign on status and over an assignee an automation rule sets for that status change. Without the flag nothing changes from today.
+  - [x] An invalid status, an invalid assignee, or a rule or guard that refuses the change leaves both fields as they were, and the command exits non-zero.
+  - [x] While an agent job runs on the ticket, both are recorded for the job's end, as the two commands do now, and the output says so for both.
+  - [x] `--assignee` without a new status is refused with a line that names `lotar assignee`.
+  - [x] `--dry-run`, `--explain` and `--format json` show both changes; it works the same through a running server.
+  - [x] `lotar edit <ID> --status X` still fails, but the error names `lotar status <ID> X --assignee`.
+  - [x] `docs/help/status.md`, `docs/help/assignee.md` and the CLI section of the agent job prompt show the one-command form.
+  - [x] CLI tests cover set, clear, a refused change, and a change during a job.
 tags:
 - spare
 history:
@@ -72,3 +116,77 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T01:49:18.067476+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: ''
+- at: 2026-12-23T01:49:21.884893+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T01:57:46.762161+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T01:57:56.329480+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A63f754a794b19b1a03a597046e90383d6d88ac2752b49f860a114064cb2b34d7
+- at: 2026-12-23T02:24:56.288616+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1617"]}'
+- at: 2026-12-23T02:24:57.807756+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1617"]}'
+- at: 2026-12-23T02:24:58.335754+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1562"]}'
+- at: 2026-12-23T02:24:59.022721+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1597","DEV-1598"]}'
+- at: 2026-12-23T02:25:20.761831+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-23T02:25:29.048537+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T02:25:29.594587+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-23T02:57:44.171733+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T02:57:45.109360+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+fix_provider: claude

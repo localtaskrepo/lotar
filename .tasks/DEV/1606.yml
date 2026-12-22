@@ -1,11 +1,11 @@
 title: 'Board: hovering a stacked lane''s count shows the count per status'
-status: Todo
+status: InProgress
 priority: High
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T01:00:18.774801+00:00
-modified: 2026-12-23T01:02:39.967140+00:00
+modified: 2026-12-23T04:03:57.885828+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -18,6 +18,31 @@ relationships:
   - DEV-1607
 references:
 - file: view/components/board/BoardLaneHeader.vue
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f782804fb97f8629f569a423e7836ad7bed0643a533e4528db4defe6cd22fd7
+- attachment: board-flat-after-dark-1440.6ada751172659bfd3bcf2d366195fbf2.png
+- attachment: board-flat-after-dark-1920.e3d4b1ae836a94900d46001073f14166.png
+- attachment: board-flat-after-dark-390.cd5741c0e41921171502e9dc4d1fd7e5.png
+- attachment: board-flat-after-light-1440.49c193f8eb9c3cfba7743f5fb47eacd3.png
+- attachment: board-flat-after-light-1920.e15ea4714b3e8a81265b5a2bedeb31bb.png
+- attachment: board-flat-after-light-390.9d4fad68418cf7fc3b6ce04730fb9210.png
+- attachment: board-flat-before-dark-1440.902697b86019f6b3dbb574e59603c127.png
+- attachment: board-flat-before-dark-1920.c25b8feaec6510008eccfb1bb57b41a8.png
+- attachment: board-flat-before-dark-390.ac632f08bdc5a205ca264c5c67352d29.png
+- attachment: board-flat-before-light-1440.ac08efbd5e784b753135765d1dd5e341.png
+- attachment: board-flat-before-light-1920.02c3d8501f425c83e3929e9d251e3e5c.png
+- attachment: board-flat-before-light-390.e962cbee1fd107812638fa10f72dad64.png
+- attachment: board-swimlanes-after-dark-1440.3fc3f34a73198e35b9f1d2dfef4095c9.png
+- attachment: board-swimlanes-after-dark-1920.9d829086cfc662fe43ae1e08f1240beb.png
+- attachment: board-swimlanes-after-dark-390.6dd503308acde9e453065eb218e9cf6c.png
+- attachment: board-swimlanes-after-light-1440.aea5958566c0080bfac4dd57f8221a32.png
+- attachment: board-swimlanes-after-light-1920.0287c9d9448bf8e17a43d4553d3d933c.png
+- attachment: board-swimlanes-after-light-390.b3a22bfef8c855f81ed325659802e6d0.png
+- attachment: board-swimlanes-before-dark-1440.6bd57d3591b13e96e913ebbc36a83580.png
+- attachment: board-swimlanes-before-dark-1920.1692c68757e84b3cc7d43bb2668b7c4f.png
+- attachment: board-swimlanes-before-dark-390.4a92a010fdb23535054f3a08006a3af8.png
+- attachment: board-swimlanes-before-light-1440.599e45cc2ecc1485ad3ccd6ca55c85f9.png
+- attachment: board-swimlanes-before-light-1920.d580451a15850f1a294aac76fb44209e.png
+- attachment: board-swimlanes-before-light-390.a1e3563b3a6169483e3ecd56f85038f2.png
 description: |-
   On a board lane that groups several statuses, the header at the top shows only the combined count. To see how many tickets each status holds, you have to scroll down to that status's section, which takes a while when the sections are long. Hovering or focusing the count should show the breakdown.
 
@@ -90,3 +115,134 @@ history:
   changes:
   - field: reference_added
     new: file:view/components/board/BoardLaneHeader.vue
+- at: 2026-12-23T03:56:18.931167+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T03:56:23.930331+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f782804fb97f8629f569a423e7836ad7bed0643a533e4528db4defe6cd22fd7
+- at: 2026-12-23T04:03:54.409155+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-after-dark-1440.6ada751172659bfd3bcf2d366195fbf2.png
+- at: 2026-12-23T04:03:54.562166+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-after-dark-1920.e3d4b1ae836a94900d46001073f14166.png
+- at: 2026-12-23T04:03:54.721932+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-after-dark-390.cd5741c0e41921171502e9dc4d1fd7e5.png
+- at: 2026-12-23T04:03:54.881116+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-after-light-1440.49c193f8eb9c3cfba7743f5fb47eacd3.png
+- at: 2026-12-23T04:03:55.035559+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-after-light-1920.e15ea4714b3e8a81265b5a2bedeb31bb.png
+- at: 2026-12-23T04:03:55.184925+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-after-light-390.9d4fad68418cf7fc3b6ce04730fb9210.png
+- at: 2026-12-23T04:03:55.331351+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-before-dark-1440.902697b86019f6b3dbb574e59603c127.png
+- at: 2026-12-23T04:03:55.476185+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-before-dark-1920.c25b8feaec6510008eccfb1bb57b41a8.png
+- at: 2026-12-23T04:03:55.648574+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-before-dark-390.ac632f08bdc5a205ca264c5c67352d29.png
+- at: 2026-12-23T04:03:55.791258+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-before-light-1440.ac08efbd5e784b753135765d1dd5e341.png
+- at: 2026-12-23T04:03:55.945765+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-before-light-1920.02c3d8501f425c83e3929e9d251e3e5c.png
+- at: 2026-12-23T04:03:56.108742+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-flat-before-light-390.e962cbee1fd107812638fa10f72dad64.png
+- at: 2026-12-23T04:03:56.260046+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-dark-1440.3fc3f34a73198e35b9f1d2dfef4095c9.png
+- at: 2026-12-23T04:03:56.405766+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-dark-1920.9d829086cfc662fe43ae1e08f1240beb.png
+- at: 2026-12-23T04:03:56.544192+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-dark-390.6dd503308acde9e453065eb218e9cf6c.png
+- at: 2026-12-23T04:03:56.688819+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-light-1440.aea5958566c0080bfac4dd57f8221a32.png
+- at: 2026-12-23T04:03:56.840892+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-light-1920.0287c9d9448bf8e17a43d4553d3d933c.png
+- at: 2026-12-23T04:03:56.984196+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-light-390.b3a22bfef8c855f81ed325659802e6d0.png
+- at: 2026-12-23T04:03:57.122826+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-dark-1440.6bd57d3591b13e96e913ebbc36a83580.png
+- at: 2026-12-23T04:03:57.263567+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-dark-1920.1692c68757e84b3cc7d43bb2668b7c4f.png
+- at: 2026-12-23T04:03:57.418195+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-dark-390.4a92a010fdb23535054f3a08006a3af8.png
+- at: 2026-12-23T04:03:57.577040+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-light-1440.599e45cc2ecc1485ad3ccd6ca55c85f9.png
+- at: 2026-12-23T04:03:57.719897+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-light-1920.d580451a15850f1a294aac76fb44209e.png
+- at: 2026-12-23T04:03:57.885828+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-light-390.a1e3563b3a6169483e3ecd56f85038f2.png

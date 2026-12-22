@@ -1,0 +1,47 @@
+title: Agents page says "Nothing is running" and "Nothing waits" while the jobs are still loading
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T02:01:15.398576+00:00
+modified: 2026-12-23T02:01:17.159424+00:00
+deleted_at: 2026-12-23T02:01:56.682398+00:00
+effort: 2.19pt
+relationships:
+  parent: DEV-1335
+description: |-
+  Owner 2026-12-22: "It also shouldn't say there are no jobs while it's still loading and doesn't know the state."
+
+  ## Seen 2026-12-22 (lotar 0.18.0-next.2, standards.pyxzl.net/agents, 1600 px)
+
+  Two seconds after opening the page, while `GET /api/jobs` was still in flight (about 3 s, see the sibling ticket), it showed:
+  - Running now `0` · "Nothing is running."
+  - Queue `0 waiting` · "Nothing waits."
+  - History tabs All 0 / Failed 0 / Completed 0
+  - Last 24 hours and Hosts did correctly show "Loading…".
+
+  In `view/features/agents/AgentJobs.vue`, `refreshActive()` has no loading flag, so `runningJobs`, `queueCount` and `queueParked` render as empty before the first answer arrives. The history tab counts read `statusCounts` before it is set. `onMounted` also waits up to `STREAM_OPEN_WAIT_MS` (1 s) for the event stream before the first load starts.
+
+  ## Done when
+
+  - [ ] A failing UI test shows the empty texts and zero counts before the first `listAgentJobs` answer; it passes after the fix.
+  - [ ] Until the first answer, Running now, Queue and the History counts show a loading state, not "nothing" and not 0. A failed first load shows the error and a retry, not "nothing".
+  - [ ] Later silent refreshes keep the last data on screen (no flashing back to loading).
+  - [ ] The first load doesn't wait on the event stream opening, or the ticket explains why it must.
+history:
+- at: 2026-12-23T02:01:16.725678+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-23T02:01:17.159424+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-23T02:01:56.682398+00:00
+  actor: claude
+  changes:
+  - field: deleted
+    new: 2026-12-23T02:01:56.682398+00:00

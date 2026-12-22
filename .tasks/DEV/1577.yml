@@ -3,10 +3,14 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-22T20:42:46.356996+00:00
-modified: 2026-12-22T22:40:17.958205+00:00
+modified: 2026-12-23T02:37:28.391225+00:00
 effort: 2.19pt
+relationships:
+  related:
+  - DEV-1611
+  - DEV-1613
 comments:
 - date: 2026-12-22T21:17:26.069805+00:00
   author: claude
@@ -50,6 +54,27 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261222T211736.941Z-734
+- date: 2026-12-23T02:01:56.822473+00:00
+  author: claude
+  text: |-
+    For the review, seen again 2026-12-22 17:57 PST on 0.18.0-next.2 at 1600 px (owner: "It also shouldn't say there are no jobs while it's still loading and doesn't know the state"). Besides Queue, two more places show a confident zero before the first answer:
+    - Running now: `0` · "Nothing is running."
+    - History tabs: All 0 / Failed 0 / Completed 0, because `statusCounts` is read before it is set.
+    Check that the fix covers all three. The slow `/api/jobs` behind this is DEV-1611.
+- date: 2026-12-23T02:37:14.105093+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    History tabs still say **All 0 / Failed 0 / Completed 0** while the jobs load or fail to load. Comment #3 quotes the owner ("It also shouldn't say there are no jobs while it's still loading and doesn't know the state") and asks the review to check this as the third place. `db41acb0d` fixes Running now and Queue only.
+
+    - **Finding:** `view/features/agents/AgentJobs.vue:287` shows `tab.count` from `countOf()` (`:871-877`), which reads `statusCounts` (`:585`, `{}` until `refresh()` sets it at `:1033`). Before the first reply the tabs show `0`, under "Loading jobs…" or "Couldn't read the jobs". **Fix:** hide the tab counts (or show `–`) until the first history reply sets `statusCounts`. Also hide them while the first read has failed. Add a component test with a pending history `/api/jobs` that checks the tabs show no `0`.
+    - **Seen in a browser:** I built the branch's UI and ran `lotar serve --web-ui-path` on a scratch workspace with one profile. I held `/api/jobs` open, then answered it with 503. The `.filter-tabs` text read `All 0 Failed 0 Completed 0` in both cases. I took 18 screenshots (light and dark, 1920, 1440 and 390 px; loading, error and loaded) and read 1440 dark loading and 390 light error. Running now and Queue look right: "Loading…", then the error with **Retry**, with no counts.
+    - **Fix agent's screenshots:** all 24 are attached. Running now and Queue look right. The History tabs show `0` in them too, because only the active read was held.
+    - **Reran:** `npx vitest run --config view/vitest.config.ts view/__tests__/AgentJobs.spec.ts` passed (67). The 3 DEV-1577 tests fail against `main`'s `AgentJobs.vue`, so they do test the bug. `oxlint` and `prettier --check` on the changed files passed. `worktree.ts create` ran without errors.
+    - **Rest of the diff is fine:** `refreshActive({ silent })` keeps the lists when a background read fails. The docs line in `docs/help/agent.md` matches. The smoke test now waits for "Nothing is running." No stray files.
+    - **Not rerun:** `npm run test:changed`, the smoke file and the full suites.
+  job: job-20261222T224020.755Z-841
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c1d8934c5f07ce15616e7ea93b3f7f0d8110e37e68e924c4812d5316c0c48df
 - attachment: agents-error-after-dark-1440.15a9f57770448006e3ff6fd9d52ad9ba.png
@@ -76,6 +101,7 @@ references:
 - attachment: agents-loading-before-light-1440.9f69aa55dca859ac6a92829adf7048c9.png
 - attachment: agents-loading-before-light-1920.77686508857da6bc4afa0a21d57fbfea.png
 - attachment: agents-loading-before-light-390.6f2e3f3ebdcdcbbc7c6574bd24e6d294.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e8d8cb0f50ec6b7222eab6b258943e1481b69f55cebf8abbe1de1fd577fa285
 description: |-
   ## Problem
   On first load of the Agents page (Core hub, under load) the Queue section shows "0 waiting / Nothing waits" while `/api/jobs` is still loading (it took about 6 s); 80 jobs were queued. "Last 24 hours", "Hosts" and "History" correctly say "Loading…" for the same 8 s. A confident empty state before the data arrives is misleading.
@@ -86,6 +112,7 @@ description: |-
 tags:
 - web-ui
 - ui
+- review-returned
 history:
 - at: 2026-12-22T20:43:09.502578+00:00
   actor: claude
@@ -244,4 +271,34 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-23T02:01:57.463816+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1611"]}'
+- at: 2026-12-23T02:02:15.525636+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1613"]}'
+- at: 2026-12-23T02:30:55.206472+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e8d8cb0f50ec6b7222eab6b258943e1481b69f55cebf8abbe1de1fd577fa285
+- at: 2026-12-23T02:37:15.815950+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, review-blocked
+- at: 2026-12-23T02:37:28.391225+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-blocked
+    new: web-ui, ui, review-returned
 fix_provider: claude

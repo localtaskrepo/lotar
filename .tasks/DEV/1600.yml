@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-23T00:26:51.984008+00:00
+modified: 2026-12-23T03:32:12.995164+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -51,8 +51,64 @@ comments:
       reason: needs the release on the standards server
     next: 'After the release: 50 requests to the live standards server over 10 minutes with agent jobs running; note how many took over 1 s and over 5 s'
   job: job-20261222T230950.419Z-906
+- date: 2026-12-23T02:28:34.704652+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-lib/tests/dev881_status_feed_test.rs:299-302` gives the event listener 10 seconds while polling the full feed. Nextest shows `@global`, so parallel load can exhaust that budget. `AGENTS.md:46-48` requires serial scheduling in this change. Add `test(=dev881_status_feed_test::another_folders_feed_leaves_the_kept_logs_and_tickets)` to `.config/nextest.toml:49` under `wall-clock`.
+    - Reviewed `d75fe8557`, main history, the status route, both caches, DEV-1386 and DEV-1423. Confirmed the pre-fix failure at line 294. No production defect found.
+    - Setup succeeded. All 43 targeted Rust tests and 76 changed smoke tests passed. No separate findings filed.
+    - The copy's p95 fell from 523 to 197 ms with warm files. After release, count live requests over 1 s and 5 s with jobs writing tickets.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (43 targeted)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest show-config test-groups --show-default -E 'test(another_folders_feed)'
+      result: failed
+      reason: test runs in @global
+    - command: 50 live requests over 10 minutes
+      result: not_run
+      reason: requires release
+    next: Add the regression to the wall-clock filter and verify its group before re-review.
+  job: job-20261223T002652.962Z-994
+- date: 2026-12-23T03:31:52.533908+00:00
+  author: claude
+  text: |-
+    The review's finding is fixed: the new feed test now runs in the serial `wall-clock` group.
+
+    - The review read `d75fe8557`, this branch's HEAD at the time. That commit is amended to `609b7878d`; only `.config/nextest.toml` changed.
+    - Added `dev881_status_feed_test::another_folders_feed_leaves_the_kept_logs_and_tickets`, as asked.
+    - Also added the older test in that file, `the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on`: it waits for events the same way, with only 5 s.
+    - `cargo nextest show-config test-groups` lists both in the group. Both passed without retries, and so did the 76 smoke tests of `test:changed`.
+    - Still open: the live measurements, which need the release.
+  report:
+    commits:
+    - hash: 609b7878d
+      what: feed caches kept per folder, with both feed tests in the serial wall-clock group
+    checks:
+    - command: cargo nextest run --retries 0 -E 'test(/^dev881_status_feed_test::/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: 50 requests to the live standards server
+      result: not_run
+      reason: needs the release
+    next: Review 609b7878d; after the release, count live requests over 1 s and 5 s with agent jobs running
+  job: job-20261223T022848.609Z-1029
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A761327f562477bd72627b3aed9935600a2fb82f7ee547e22cd046f3b917d6cdc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac715ed998872b7ccffe433705b8f43ea740aece7a93dc39f7bfd4ebb5197d958
 description: |-
   `GET /api/status` on the standards server often takes 5 to 33 s while other requests to the same process answer in under 2 s. staff's stall alarm (STAF-191) gave a feed 5 s and so missed 52 looks at the queues; it now waits 45 s, but the status page still gives up after 5 s and shows no feed.
 
@@ -81,6 +137,7 @@ description: |-
 tags:
 - backend
 - spare
+- review-returned
 history:
 - at: 2026-12-22T23:08:43.703217+00:00
   actor: claude
@@ -120,6 +177,46 @@ history:
   - field: description
     new: +2 -2 lines
 - at: 2026-12-23T00:26:51.984008+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-23T02:26:35.019928+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A761327f562477bd72627b3aed9935600a2fb82f7ee547e22cd046f3b917d6cdc
+- at: 2026-12-23T02:28:35.380409+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-blocked
+- at: 2026-12-23T02:28:48.308560+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: backend, spare, review-blocked
+    new: backend, spare, review-returned
+- at: 2026-12-23T03:30:27.612605+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T03:30:34.612311+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac715ed998872b7ccffe433705b8f43ea740aece7a93dc39f7bfd4ebb5197d958
+- at: 2026-12-23T03:32:12.995164+00:00
   actor: mallox
   changes:
   - field: status

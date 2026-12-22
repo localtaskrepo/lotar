@@ -81,6 +81,10 @@ const hasHeader = computed(() => showId.value || showTitle.value)
 const attachments = computed(() => (isFieldVisible('attachments') ? taskAttachments(props.task) : []))
 const preview = computed(() => (attachments.value.length ? firstPreviewImage(props.task) : null))
 const otherFiles = computed(() => attachments.value.filter((attachment) => attachment.url !== preview.value?.url))
+// The card can't be scrolled, so it shows the first files; the task panel lists them all.
+const MAX_FILES = 6
+const listedFiles = computed(() => otherFiles.value.slice(0, MAX_FILES))
+const hiddenFileCount = computed(() => otherFiles.value.length - listedFiles.value.length)
 
 const customFieldEntries = computed(() => {
   const enabled = Object.entries(props.fields ?? {})
@@ -201,8 +205,11 @@ const dueInfo = computed(() => {
     <div v-if="otherFiles.length" class="task-hover-card__row">
       <dt>Files</dt>
       <dd class="task-hover-card__files">
-        <span v-for="file in otherFiles" :key="file.path" class="task-hover-card__file">
+        <span v-for="file in listedFiles" :key="file.path" class="task-hover-card__file">
           <AttachmentTile :attachment="file" :size="18" />{{ file.name }}
+        </span>
+        <span v-if="hiddenFileCount" class="task-hover-card__files-more">
+          +{{ hiddenFileCount }} more {{ hiddenFileCount === 1 ? 'file' : 'files' }}
         </span>
       </dd>
     </div>
@@ -234,6 +241,11 @@ const dueInfo = computed(() => {
   gap: 6px;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.task-hover-card__files-more {
+  font-weight: 400;
+  color: var(--color-muted);
 }
 
 .task-hover-card__header {

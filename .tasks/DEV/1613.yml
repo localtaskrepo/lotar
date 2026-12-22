@@ -1,0 +1,64 @@
+title: 'Agents page on desktop: running, issues and performance first; queue, hosts and history collapsed'
+status: Todo
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T02:02:14.202854+00:00
+modified: 2026-12-23T02:02:17.065478+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1577
+description: |-
+  Owner 2026-12-22: "on desktop it feels like we're wasting a lot of space and the info could maybe be put into some dialogs or collapsable sections depending on how important they are to see. I think first priority is always, what's running right now, what issues do we have, what's our performance."
+
+  ## Today (0.18.0-next.2, standards.pyxzl.net/agents, 1600×1000, 2026-12-22)
+
+  The page is 12,400 px tall, and every section is a full-width card stacked in this order:
+  1. Usage: 9 rows, about 380 px, the whole first screen.
+  2. Needs attention.
+  3. Last 24 hours.
+  4. Running now: below the fold.
+  5. Queue: about 150 entries, each fully expanded with its "waits for" text, about 5,000 px.
+  6. Hosts.
+  7. Queue state.
+  8. History.
+
+  On a wide screen each row runs the full width, with a lot of empty space inside it.
+
+  ## Wanted (owner's choice 2026-12-22: all four stay visible above the fold)
+
+  The first screen at 1440–1600 px wide shows, in this order:
+  - **Running now**: every running job.
+  - **Issues**: Needs attention, recent failures, and queue holds, pauses and stalls (what Queue state and Hosts flag today).
+  - **Performance**: last 24 hours, machine load and memory, and usage per provider shrunk to a compact row (the full usage table opens on demand).
+  - **Queue summary**: the count and the next few entries. The full queue opens in a dialog or expands.
+
+  Below the fold, or collapsed with their counts in the header: the full queue, waiting-for-prerequisites, hosts and queue-state details, and History. On wide screens, sections can sit side by side.
+
+  Phone widths keep working; this ticket changes the desktop layout.
+
+  ## Done when
+
+  - [ ] Explore two or three layouts and show them before building (skill ui-review). Record the chosen one here.
+  - [ ] At 1440×900 and 1600×1000, Running now, Issues, Performance and the queue summary fit in the first screen with realistic data (seed: about 10 running, 150 queued), shown in before/after screenshots in the ticket.
+  - [ ] Collapsed sections show their counts in the header and keep their open/closed state across reloads.
+  - [ ] Smoke and UI tests updated; phone width checked in a screenshot.
+  - [ ] Loading states follow DEV-1577 (no "nothing" before the data arrives).
+history:
+- at: 2026-12-23T02:02:15.526302+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1577"]}'
+- at: 2026-12-23T02:02:16.114519+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-23T02:02:17.065478+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt

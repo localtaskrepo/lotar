@@ -1,0 +1,40 @@
+title: A job log line cut inside a character makes the job's events and status unreadable
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-23T03:51:59.541552+00:00
+modified: 2026-12-23T03:52:37.125381+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1602
+description: |-
+  Found while fixing DEV-1602, from reading the code (not reproduced). In `crates/lotar-agent/src/services/agent_log_service.rs`, `load_events`, `load_status` and `load_run_inputs` read lotar's own `job-<id>.jsonl` with `lines()` and `line?`: a line that isn't valid UTF-8 (a write cut by a full disk or power loss) fails the whole read. `read_log` there and `record_from_log` in `agent_usage_history.rs` stop at that line, so a later status is missed. The appends (`append_event`, `write_status_with_usage`, usage history `append`) also don't start a new line after a cut one, so the next entry is glued to it and lost.
+
+  ## Done when
+
+  - [ ] A line that isn't valid UTF-8 is skipped; the lines after it are read. A real read error is still reported (`read_log` returns `whole = false`).
+  - [ ] An append after a cut line starts on its own line.
+  - [ ] Tests with a log cut inside an `é` fail first.
+tags:
+- health
+custom_fields:
+  finding: job-log-utf8:agent_log_service.rs
+history:
+- at: 2026-12-23T03:52:18.792049+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1602"]}'
+- at: 2026-12-23T03:52:33.730028+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-23T03:52:37.125381+00:00
+  actor: claude
+  changes:
+  - field: task_type
+    old: Feature
+    new: Bug

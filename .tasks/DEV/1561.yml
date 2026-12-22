@@ -1,11 +1,10 @@
 title: 'Next prerelease: the hourly run reruns a failed tag''s Release run even when it tags a newer commit in the same run'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T18:27:16.944296+00:00
-modified: 2026-12-23T00:22:45.203544+00:00
+modified: 2026-12-23T01:17:32.079144+00:00
 effort: 2.19pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1555
   - DEV-1592
+  - DEV-1523
 comments:
 - date: 2026-12-22T20:08:45.318109+00:00
   author: claude
@@ -57,9 +57,50 @@ comments:
     - Not run: a live `next.yml` run. Nothing in this change touches the UI.
     - No findings, no tickets filed.
   job: job-20261222T200859.519Z-652
+- date: 2026-12-23T01:14:49.696444+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1561` is in `main`.
+
+    - Rebased `agent/DEV-1561` onto `main` (`189c2117fd89`): `f5632f5901cb`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `f5632f5901cb`: https://github.com/localtaskrepo/lotar/actions/runs/51214302761
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1561` onto `main` (`6d9e9ec13190`): `e138674222ee`
+    - The CI run passed on `f5632f5901cb`, and the rebase onto `main` was clean: `e138674222ee` landed without a new run
+    - Fast-forwarded `main` to `e138674222ee`
+    - Amended the pending `.tasks` changes into the merged commit: `df3025a4acce`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 6d9e9ec13
+      what: 'DEV-1581 Calendar: the "N more tickets" row is squashed to 4 px (desktop) or cut off (phone), so hidden tickets look missing'
+    - hash: df3025a4a
+      what: 'DEV-1561 Next prerelease: the hourly run reruns a failed tag''s Release run even when it tags a newer commit in the same run'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51214302761, on `f5632f5901cb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51214302761, on `f5632f5901cb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51214302761, on `f5632f5901cb` before a clean rebase'
+- date: 2026-12-23T01:17:08.866052+00:00
+  author: automation
+  text: DEV-1561 is on main (`@localtaskrepo/lotar` at `df3025a4a`, `step lotar` at `df3025a4a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: df3025a4acce845eb4f1d850454b3bdb30ef0258
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a5b5b331d23c3d141693f5330ecf5e8796bea3509189dc6969baf8225e6497
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37e0b550a80b1a2e34e53353ba159ef544f1e7e4382d82171f3af8b57255c275
+releases:
+- 34
 description: |-
   Found in the DEV-1555 review. In `.github/scripts/next-prerelease.mjs` (`planNext`, lines 48-57), `rerun` is set from the newest existing next tag before `target` is known. So when a new green commit gets `vX.Y.Z-next.N+1`, the same run also reruns the failed jobs of `next.N`, which the new build already contains. That rerun spends macOS runners (scarce, the usual cause of the failure) on a superseded build, in parallel with the new one.
 
@@ -152,4 +193,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1592"]}'
+- at: 2026-12-23T01:14:50.964129+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T01:17:08.409771+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T01:17:09.338367+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T01:17:10.581333+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T01:17:11.784999+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T01:17:31.015357+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T01:17:32.079144+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

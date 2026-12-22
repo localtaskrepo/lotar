@@ -1,0 +1,29 @@
+title: Use native path separators in the cloned binary stale test on Windows
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+created: 2026-12-23T01:55:39.614537+00:00
+modified: 2026-12-23T01:55:50.212258+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-1582
+  related:
+  - DEV-1582
+description: Found reviewing DEV-1582 at cfe83e59f. crates/lotar-lib/tests/workspace_bin_test.rs:70 expects job/src dir/main.rs literally. Path::join builds the displayed path with backslashes on Windows. Windows CI targets windows_regressions and the wrapper, outside this integration module. Check cargo nextest run -E "test(a_cloned_binary_older_than_this_checkout_is_stale)" on Windows. Done when the assertion uses a native joined path and still verifies the job source and reason on both platforms.
+tags:
+- health
+custom_fields:
+  finding: review:workspace-bin-windows-separators
+history:
+- at: 2026-12-23T01:55:43.565006+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-23T01:55:50.212258+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1582"]}'

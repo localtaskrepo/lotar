@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-22T20:41:44.138470+00:00
-modified: 2026-12-22T22:52:53.837289+00:00
+modified: 2026-12-23T03:28:30.637659+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -60,6 +60,26 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261222T225217.918Z-881
+- date: 2026-12-23T03:28:17.502273+00:00
+  author: claude
+  text: |-
+    Review: blocking. The page still doesn't mark the ticket's own example readings as stale.
+
+    - **Stale usage (Done when 5):** `view/features/agents/providerUsage.ts:128` sets `staleSince`, but `isStale` in `view/features/agents/AgentUsagePanel.vue:82` and the `resetText` branch in `providerUsage.ts:179` leave out rows that show "not read". The ticket names exactly those rows: Claude's 5-hour window (read 2026-12-03) and Antigravity 3P (read Dec 4 and Dec 10). On this branch they still show only "not read · last reading before Wed, Dec 2, 10:30 PM reset", with no "stale" marker and no age. That's the UI the ticket says gives "no sign that the readings are stale". Only rows whose reset is still ahead get the marker. **Fix:** give a "not read" row older than 6 h its age too (for example "read 19 days ago · last reading before …"), and add a spec with a reading whose reset has passed.
+    - I checked this against live data. I served this branch's build with the machine's real `usage.json` and took screenshots at 1920, 1440 and 390 px, light and dark (in my scratchpad).
+    - **The rest holds up.**
+      - "N running" now comes from `jobs_in_slots()`, which leaves out jobs queued in memory. The old `folder_active_jobs` counted them, which caused the "13 running".
+      - On a hub, each folder's stats count only its own jobs. `/api/status` covers every folder, and `held` ignores provider holds.
+      - `merge_holds` keeps one hold per provider, and the hub reason is summarised.
+      - The docs and `openapi.json` agree with the code.
+    - **Fix agent's screenshots:** all 12 read; I saw no visual problem.
+    - **Reran:**
+      - `npm run lint` passed.
+      - `cargo nextest run -E 'test(/queue|status|hub|stall|jobs/)'`: 584 passed.
+      - vitest AgentQueueState, AgentUsagePanel, providerUsage, AgentJobs (`--config view/vitest.config.ts`): 91 passed.
+      - `worktree.ts create` ran OK.
+    - **Not checked:** the live hub with 15 folders.
+  job: job-20261222T225256.777Z-882
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1da772adc15507f2629fd2f556e4f77c25c02e36629568ab82fbdf4b8de2cec4
 - attachment: agents-after-dark-1440.354d8d015aa3ef8079dfed90f8e8ee85.png
@@ -74,6 +94,7 @@ references:
 - attachment: agents-before-light-1440.27c002511b60492429a4836dd4fe20b8.png
 - attachment: agents-before-light-1920.ef8b47e43cbd56a0abd062babb60ad75.png
 - attachment: agents-before-light-390.bf7a7b1ce40fd2bc7da8084ff5f6938d.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87c4c3e4463eaba9b6826500a505a4694fe96764e456330a9d1103661f52f66d
 description: |-
   ## Problem
   The Agents page on the Core hub (standards, 15 served folders) shows numbers that disagree with each other and with what runs. Measured 2026-12-22:
@@ -93,6 +114,7 @@ description: |-
 tags:
 - web-ui
 - ui
+- review-returned
 history:
 - at: 2026-12-22T20:42:49.635147+00:00
   actor: claude
@@ -196,4 +218,24 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-23T03:19:47.825311+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87c4c3e4463eaba9b6826500a505a4694fe96764e456330a9d1103661f52f66d
+- at: 2026-12-23T03:28:18.072344+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, review-blocked
+- at: 2026-12-23T03:28:30.637659+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-blocked
+    new: web-ui, ui, review-returned
 fix_provider: claude

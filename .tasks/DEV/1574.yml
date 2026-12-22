@@ -1,11 +1,11 @@
 title: Waiting-for-you badge counts only the server's own repo, while its board link lists every registered repo
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T20:22:29.461083+00:00
-modified: 2026-12-22T22:55:17.274538+00:00
+modified: 2026-12-23T03:06:53.994701+00:00
 effort: 2.19pt
 relationships:
   blocks:
@@ -70,6 +70,20 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261222T212416.630Z-749
+- date: 2026-12-23T03:06:38.192157+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** the diff of `648a1d97a`, the ticket, DEV-1573, DEV-1579, DEV-1582, DEV-1480 and the recent `main` commits to the touched files. `main` has 7 newer commits; none touch `status_feed.rs`, `sse.rs`, `status.rs` or `hub.rs`, and `git merge-tree` merges cleanly.
+    - **Done when 1:** with `main`'s versions of the 4 source files, `hub_counts_the_tickets_waiting_for_you_in_every_served_folder` fails (count 1, statuses `[NeedsAnswer]`, expected 2). With the branch it passes. It checks both `/api/waiting-for-you` and the `waiting_for_you` event.
+    - **Done when 2:** the count adds up every hub root. Each root uses its own `@me` and waiting statuses, and `Hub::owns_task` counts each ticket once (`routes/hub.rs:97`). The test compares the count with `/api/tasks/list?assignee=@me&has=waiting` (2, then 3 after another process changes the second repo). The full read for each folder is `storage.search` with cached configs. It has none of the per-ticket location lookups that slow `has:waiting` (DEV-1573).
+    - **Done when 3 (real hub):** not checkable until this build is live. The fix agent's `next` step covers it, and DEV-1579 waits on this ticket.
+    - **Reran:** `cargo nextest run -p lotar-lib --test integration -E 'test(waiting) | test(hub_drops) | test(hub_announces)'` (19 passed), `cargo nextest run -p lotar-agent -E 'test(status_feed) | test(waiting)'` (12 passed), `npm run lint` (passed), `npm run test:changed` (passed). `node ~/Development/standards/scripts/worktree.ts create` ran fine.
+    - **UI:** read the fix agent's before and after screenshots (badge 1, then 2, board 2). My own run: a two-repo hub on this build, `/boards?assignee=@me&has=waiting` in light and dark at 1920, 1440 and 390 px. The badge showed 2 and the board 2; after a change in the second repo, both showed 3. No visual problems.
+    - **Docs and contract:** `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `sse.md` and `api-quick-reference.md` agree.
+    - No stray files, no second branch. No minor findings filed.
+  job: job-20261222T225514.358Z-888
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59001f5558f4cd962228c6bec8431b79edde96cac788a46caa0cd46643df929c
 - attachment: boards-after-dark-1440.5546840b6dafb5fdc61597314e1352f4.png
@@ -84,6 +98,7 @@ references:
 - attachment: boards-before-light-1440.6afa5df256111b597a3e0d70e8051f11.png
 - attachment: boards-before-light-1920.f6365e1d09ed1bce1523085207d22235.png
 - attachment: boards-before-light-390.69ad639249d0f87f16e12ae6d23421e1.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1fbf77ea252c1036ee66bc36e46b00747c71d848408a67fdf4777c83f54e705
 description: |-
   Found 2026-12-22 by the owner: the badge showed 1, while many more HelpNeeded tickets wait for him.
 
@@ -206,4 +221,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1579"]}'
+- at: 2026-12-23T02:59:27.120513+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1fbf77ea252c1036ee66bc36e46b00747c71d848408a67fdf4777c83f54e705
+- at: 2026-12-23T03:06:52.042003+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, backend
+    new: ui, backend, review-passed
+- at: 2026-12-23T03:06:53.994701+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, backend, review-passed
+    new: ui, backend
 fix_provider: claude

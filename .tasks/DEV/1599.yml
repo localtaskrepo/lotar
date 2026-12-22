@@ -1,12 +1,41 @@
 title: 'Spare pass (2026-12-22, round 3): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T22:36:31.731583+00:00
-modified: 2026-12-23T00:46:50.484365+00:00
+modified: 2026-12-23T02:14:21.639642+00:00
 effort: 1.28pt
+relationships:
+  related:
+  - DEV-1614
+  - DEV-1615
+  - DEV-1441
+  - DEV-1542
+  - DEV-1544
+  - DEV-1553
+comments:
+- date: 2026-12-23T02:14:11.206452+00:00
+  author: claude
+  text: |-
+    Two lotar tickets filed from commands that failed in agent sessions. No code changed, nothing to commit.
+
+    - Read `session-corrections.md`, `communication.md` and `scorecard.ts`, then counted failed commands in this Mac's Claude and Codex sessions since 2026-12-19 (lock failures since 2026-12-10). Counts come from text patterns, so they are approximate.
+    - [DEV-1614](https://lotar.pyxzl.net/task/DEV-1614) (Medium): a comment or new ticket is refused when another process holds the lock for over 2 seconds. About 7 sessions hit it and had to retry by hand; a script that carries on loses the write. The ticket lets the command line wait up to 30 seconds, as automation commands already do.
+    - [DEV-1615](https://lotar.pyxzl.net/task/DEV-1615) (Low): agents working on lotar pick a Rust test file in a way that can't work (47 of 302 sessions that ran Rust tests). The right command is only in a skill most of them never open.
+    - Already fixed or filed: the other frequent failures (another repo's ticket, empty assignee, `list --search`, editing a description) are DEV-1441, DEV-1542 to DEV-1544 and DEV-1553.
+    - Not filed: `--next` given twice in a comment (8 sessions), judged too rare in earlier passes.
+    - Not covered: Antigravity sessions and outside sources.
+
+    Filed: DEV-1614, DEV-1615
+  report:
+    checks:
+    - command: code checks
+      result: not_run
+      reason: no code changed
+  job: job-20261222T223636.983Z-833
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f2c2cc52862be549d5004dcd6f6b288ca4e2e55556822d25eb509ea91c85b4c
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -61,3 +90,50 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-23T01:48:32.699461+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass, spare
+    new: spare-pass
+- at: 2026-12-23T01:48:35.894958+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-23T02:11:03.349922+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T02:11:08.088974+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f2c2cc52862be549d5004dcd6f6b288ca4e2e55556822d25eb509ea91c85b4c
+- at: 2026-12-23T02:13:57.502605+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1614"]}'
+- at: 2026-12-23T02:13:59.104790+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1615"]}'
+- at: 2026-12-23T02:14:11.809080+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1441","DEV-1542","DEV-1544","DEV-1553"]}'
+- at: 2026-12-23T02:14:21.639642+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude
