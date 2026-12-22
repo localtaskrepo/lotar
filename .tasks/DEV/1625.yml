@@ -1,0 +1,23 @@
+title: 'Check DEV-1615: fewer nextest sessions fail on --test or binary()'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-23T09:14:53.082851+00:00
+due_date: 2027-01-06
+relationships:
+  depends_on:
+  - DEV-1615
+  related:
+  - DEV-1599
+description: |-
+  DEV-1615 put the command for one Rust test file in `AGENTS.md` and `backend.instructions.md`. Check that agents now use it.
+
+  Baseline (DEV-1599, sessions 2026-12-19 to 2026-12-23): 47 of 302 Claude and Codex sessions with a nextest command failed with `no test target named` or `operator didn't match any binary names`.
+
+  ## Done when
+
+  - [ ] Count the same two errors in the Claude and Codex sessions on this Mac that ran nextest in lotar and started after DEV-1615 was merged; comment both numbers.
+  - [ ] The share is clearly below 47 of 302 (16 %): close as Done. If not, comment which command the failing sessions used and what they had read, and file a ticket for the next fix.
+tags:
+- waits

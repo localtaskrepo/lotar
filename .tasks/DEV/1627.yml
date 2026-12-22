@@ -1,0 +1,44 @@
+title: 'lotar list ''id:A,B'' finds nothing: take several ticket IDs, for one status line per ticket'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+created: 2026-12-23T09:16:18.031771+00:00
+modified: 2026-12-23T09:16:30.383965+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1554
+  - DEV-1622
+description: |-
+  `lotar list 'id:DEV-1596,DEV-1597'` says `No tasks found`, though both tickets exist. `status:` and other list filters take a comma list, and `id:DEV-1596` alone works. The empty result reads as if the tickets were gone.
+
+  One line per ticket with status and assignee is what agents often need. Without it they print each ticket and cut off the rest.
+
+  Evidence (spare pass DEV-1622, Claude and Codex sessions on this Mac, 2026-12-19 to 12-23, counted by command pattern, so approximate):
+
+  - About 670 sessions cut `lotar show` down to its first lines (`| head -8`, `| sed -n 3,6p`) or searched it for the status. About 125 of them also had a shell loop in that command, mostly over several tickets.
+  - Only 2 sessions tried `id:` with several IDs, and at least one got the empty result. The need is common but the attempt is rare, so the help has to name it.
+  - `lotar show A B --brief` (DEV-1554) prints full descriptions, so it doesn't replace this. `lotar list 'id:/DEV-159[67]$/'` works but needs a regular expression.
+
+  Where: `read_value` and `ID_SCOPE` in `crates/lotar-core/src/utils/text_search.rs`. The web UI search, REST `q`, MCP `search` and `lotar automation run --select` follow the same rules.
+
+  ## Done when
+
+  - [ ] `lotar list 'id:A,B,C'` lists exactly those tickets, each matched as a single `id:A` is today (`id:STD-12` doesn't find STD-120; a moved ticket is found by its old ID). An ID given twice is listed once.
+  - [ ] `-id:A,B` leaves those tickets out. Other filters combine with the list as they do with a single `id:`.
+  - [ ] A listed ID that doesn't exist doesn't hide the others. `lotar list` names the missing IDs on stderr and still exits 0. An ID that exists but is excluded by another filter isn't called missing.
+  - [ ] The web UI search, REST `q`, MCP `search` and `automation run --select` find the same tickets. A test covers each.
+  - [ ] A single ID, a partial ID (`id:STD`), a quoted value and a regular expression after `id:` work as today.
+  - [ ] `docs/help/list.md` and the `show` section of `docs/help/task.md` give the example `lotar list 'id:A,B'` for the status of several tickets.
+history:
+- at: 2026-12-23T09:16:20.654845+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1554","DEV-1622"]}'
+- at: 2026-12-23T09:16:30.383965+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt

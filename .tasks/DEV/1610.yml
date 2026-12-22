@@ -1,21 +1,50 @@
 title: Use native path separators in the cloned binary stale test on Windows
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
 created: 2026-12-23T01:55:39.614537+00:00
-modified: 2026-12-23T08:39:17.161066+00:00
+modified: 2026-12-23T09:13:10.903580+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1582
   related:
   - DEV-1582
+comments:
+- date: 2026-12-23T09:12:57.629456+00:00
+  author: claude
+  text: |-
+    The stale-binary test now expects the path with the platform's own separators; passed on macOS, not run on Windows.
+
+    - `crates/lotar-lib/tests/workspace_bin_test.rs`: the expected path is built with `Path::join`, the same way the checked code builds it, instead of the literal `job/src dir/main.rs`.
+    - The test now compares the whole reason (job source path and "changed after it was built"), so it is stricter than before.
+    - No overlap with `main`: nothing newer touches the file, and a trial merge is clean.
+  report:
+    commits:
+    - hash: 851fff6f4
+      what: compare the stale reason with a native joined path
+    checks:
+    - command: cargo nextest run -E "test(workspace_bin_test)"
+      result: passed
+      reason: 6 tests, macOS
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: cargo nextest run -E "test(a_cloned_binary_older_than_this_checkout_is_stale)" on Windows
+      result: not_run
+      reason: no Windows machine here, and Windows CI does not run this test module
+    next: Review, then merge
+  job: job-20261223T063516.068Z-1170
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa34bfdbef8c6da67cf194be3b0090bb7e7dd8e4fb3ef80aad018ef5e7cfe2350
 description: Found reviewing DEV-1582 at cfe83e59f. crates/lotar-lib/tests/workspace_bin_test.rs:70 expects job/src dir/main.rs literally. Path::join builds the displayed path with backslashes on Windows. Windows CI targets windows_regressions and the wrapper, outside this integration module. Check cargo nextest run -E "test(a_cloned_binary_older_than_this_checkout_is_stale)" on Windows. Done when the assertion uses a native joined path and still verifies the job source and reason on both platforms.
 tags:
 - health
 - spare
+- small-diff
 custom_fields:
   finding: review:workspace-bin-windows-separators
 history:
@@ -64,3 +93,32 @@ history:
   - field: tags
     old: health
     new: health, spare
+- at: 2026-12-23T09:10:07.641624+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T09:10:11.171592+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa34bfdbef8c6da67cf194be3b0090bb7e7dd8e4fb3ef80aad018ef5e7cfe2350
+- at: 2026-12-23T09:12:56.050947+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, small-diff
+- at: 2026-12-23T09:13:10.532019+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T09:13:10.903580+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

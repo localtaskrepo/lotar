@@ -284,7 +284,8 @@ fn the_prompt_carries_the_question_and_the_newest_fix_and_review_comments() {
     let prompt = build_prompt(&task, "merge it", None, BRIEF, PromptParts::default()).text;
     assert!(prompt.contains("Comments (7 on the ticket;"), "{prompt}");
     assert!(
-        prompt.contains("`lotar show TEST-1 --brief`; one in full: `lotar show TEST-1 --comment <N>`") && prompt.contains("`lotar task timeline TEST-1`"),
+        prompt.contains("`lotar show TEST-1 --brief`; in full: `lotar show TEST-1 --comment 3,5-7` or `--last <N>`")
+            && prompt.contains("`lotar task timeline TEST-1`"),
         "{prompt}"
     );
     assert!(prompt.contains("- Question, by claude, 2026-11-16T02:00:00Z:\nQuestion: A or B?"), "{prompt}");
@@ -331,7 +332,7 @@ fn no_comment_picked_leaves_one_comments_line() {
     assert!(prompt_comments(&task).is_empty());
 
     let prompt = build_prompt(&task, "go", None, BRIEF, PromptParts::default()).text;
-    assert!(prompt.contains("\nComments (2 on the ticket. All of them, each cut to one line: `lotar show TEST-1 --brief`; one in full: `lotar show TEST-1 --comment <N>`; the history: `lotar task timeline TEST-1`)\n"), "{prompt}");
+    assert!(prompt.contains("\nComments (2 on the ticket. All of them, each cut to one line: `lotar show TEST-1 --brief`; in full: `lotar show TEST-1 --comment 3,5-7` or `--last <N>`; the history: `lotar task timeline TEST-1`)\n"), "{prompt}");
     assert!(!prompt.contains("below the") && !prompt.contains("Note before any job"), "{prompt}");
 
     // Automation's comment is never a fix comment, but before a hand-back it is the open question.
@@ -768,7 +769,7 @@ fn instructions_expand_to_literal_ticket_values() {
 
     let builtin = template.expand(DEFAULT_AGENT_INSTRUCTIONS);
     assert!(!builtin.contains("${{"), "{builtin}");
-    assert!(builtin.contains("show TPL-1 --brief   # one comment in full: --comment <N>"), "{builtin}");
+    assert!(builtin.contains("show TPL-1 --brief   # takes several IDs; comments in full: --comment 3,5-7, --last <N>;"), "{builtin}");
     assert!(builtin.contains("--project TPL"), "{builtin}");
     assert!(builtin.contains("to its reporter (Sam Example)"), "{builtin}");
 

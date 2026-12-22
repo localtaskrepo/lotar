@@ -1,0 +1,40 @@
+title: 'lotar comment: a second --next or a check result like ''not run'' or ''pass'' refuses the whole hand-off comment'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+created: 2026-12-23T09:16:13.115906+00:00
+modified: 2026-12-23T09:16:19.649937+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - DEV-1622
+description: |-
+  `lotar comment` refuses a whole hand-off comment when `--next` is given twice or a `--check` result is worded slightly differently. The agent has to send the comment again, and a status command in the same script still runs, so the ticket can move on before its hand-off is there.
+
+  Evidence (spare pass DEV-1622, Claude and Codex sessions on this Mac, 2026-12-19 to 12-23, counted by text pattern, so approximate): 19 of about 1,200 sessions that wrote such a comment were refused this way. All of them got a comment through later.
+
+  - 10 gave `--next` twice (`the argument '--next <NEXT>' cannot be used multiple times`), though `--commit`, `--dropped` and `--check` repeat. Earlier passes counted only these and found them too rare for a ticket.
+  - 9 gave a result that isn't exactly `passed`, `failed` or `not_run`: `=pass`, `=not run: no code changed`, `=failed as expected: both fail`, `=passed (ran; ...)`, `=passed; the old validator ...`.
+
+  Where: `CommentReportArgs` and `parse_report_check` in `crates/lotar-lib/src/cli/args/task.rs`. The stored values stay `passed`, `failed` and `not_run`, and `next` stays one text, so ticket files, REST and MCP don't change.
+
+  ## Done when
+
+  - [ ] `--next` can be repeated. The steps are saved in the order given as one text, joined with `; `. One `--next` is saved as today.
+  - [ ] `--check` also takes `pass`, `fail` and `not run` (any case) and saves them as `passed`, `failed` and `not_run`.
+  - [ ] Text after the result word without a colon becomes the reason: `x=failed as expected: both fail` saves `failed` with the reason `as expected: both fail`, and `x=passed; old one fails` saves `passed` with `old one fails`. `x=passed: reason` is saved as today.
+  - [ ] The result must be a whole word: `x=passing` and `x=maybe` are still refused with today's message, and nothing is saved.
+  - [ ] A command that contains `=` itself still works (`FOO=1 npm test=passed`). The last `=` followed by a known result wins, as today.
+  - [ ] Tests cover each case, and `docs/help/comment.md` describes them.
+history:
+- at: 2026-12-23T09:16:16.752845+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1622"]}'
+- at: 2026-12-23T09:16:19.649937+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt

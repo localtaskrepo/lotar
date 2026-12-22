@@ -17,15 +17,15 @@ harness memory. Read-only requests and tiny fixes do not require a new ticket.
 
 ```bash
 lotar --tasks-dir .tasks list -p DEV "guidance" --limit 10
-lotar --tasks-dir .tasks show DEV-14 --brief   # one comment in full: --comment <N>
+lotar --tasks-dir .tasks show DEV-14 --brief   # takes several IDs; comments in full, one ID: --comment 3,5-7 or --last <N>
 lotar --tasks-dir .tasks config show --project DEV
 lotar --tasks-dir .tasks add "<outcome>" -p DEV --type chore --description "<scope and acceptance criteria>"
 ```
 
 The list query is positional, not `--search`. Read one ticket with `show`, not
 `list`: a list also finds tickets that mention the ID. `--brief` cuts each comment to its
-first line; read the ones you need with `show DEV-N --comment <N>` when resuming; use relationships when
-dependencies matter.
+first line; read the ones you need with `show DEV-N --comment 3,5-7` or `--last <N>` when resuming; use
+relationships when dependencies matter.
 
 ## CLI or MCP, not both for every operation
 

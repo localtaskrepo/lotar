@@ -28,8 +28,8 @@ and report without task mutations. Do not turn small one-off answers into ticket
 ```bash
 lotar --tasks-dir "$TASKS_DIR" config show --project "$PROJECT"
 lotar --tasks-dir "$TASKS_DIR" list -p "$PROJECT" '/word|other|third/' --limit 10   # any of the words
-lotar --tasks-dir "$TASKS_DIR" show "$TASK_ID" --brief          # comments cut to one line
-lotar --tasks-dir "$TASKS_DIR" show "$TASK_ID" --comment <N>    # one comment in full
+lotar --tasks-dir "$TASKS_DIR" show "$TASK_ID" --brief          # comments cut to one line; takes several IDs
+lotar --tasks-dir "$TASKS_DIR" show "$TASK_ID" --comment 3,5-7  # these comments in full; --last <N>: the newest
 lotar --tasks-dir "$TASKS_DIR" task relationships "$TASK_ID"
 ```
 
@@ -43,7 +43,7 @@ Do not call both transports for each operation or repeatedly dump every schema.
 | Operation | MCP tool | CLI (include `--tasks-dir "$TASKS_DIR"`) |
 | --- | --- | --- |
 | Search | `task_list` with `project`, `search`, `limit` | `list -p "$PROJECT" "search words" --limit 10` (all of the words; any of them: the example above) |
-| Read | `task_get` with `id` | `show "$TASK_ID" --brief`; `show "$TASK_ID" --comment <N>` |
+| Read | `task_get` with `id` | `show "$TASK_ID" --brief`; `show "$TASK_ID" --comment 3,5-7` or `--last <N>` |
 | Create | `task_create` | `add "Outcome" -p "$PROJECT" --description "Scope and acceptance criteria"` |
 | Create one that waits for another | `task_create` with `relationships.depends_on` | `add "Outcome" -p "$PROJECT" --status "$WAITING" --depends-on "$OTHER_ID"` |
 | Report a found problem once | `task_create` with `finding` | `add "Problem" -p "$PROJECT" --finding "<stable key>" -D "What you saw"` |

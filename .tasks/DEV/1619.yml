@@ -1,11 +1,10 @@
 title: A finished job fails when git status takes over 20 s at its end, though the agent's work is done
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T04:10:16.014661+00:00
-modified: 2026-12-23T08:50:48.514016+00:00
+modified: 2026-12-23T09:08:17.326559+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -20,6 +19,34 @@ comments:
 
     - `job-20261223T023144.030Z-199` (review): `git status --porcelain: git did not finish within 20s`, after "Review: passed".
     - `job-20261223T033840.571Z-248` (review): `Worktree setup failed: IO error: git did not finish within 20s`, so the setup's git calls need the same retry.
+- date: 2026-12-23T09:08:01.089338+00:00
+  author: claude
+  text: |-
+    One slow git call no longer fails a finished job: read-only git gets a second try of up to 60 s after the first 20 s.
+
+    - **Where:** job end, lotar's own merge (all its read-only git calls, `git status` included) and worktree setup, the case comment 1 added. Commands that change something, such as `commit` or `merge`, still run once.
+    - **Still too slow:** the job fails with "The agent finished, but LoTaR could not check `<worktree>` for changes it left uncommitted", then the git command and both limits.
+    - **Also fixed:** when `git status` itself failed (not slow, an error), the job end treated the worktree as clean and skipped any leftover work silently. Now the job fails with the message above.
+    - **Tests:** a repository whose git is slow through a hook. The three retry tests fail with the retry switched off and pass with it.
+    - **Trade-off:** a git that truly hangs now holds a job call for up to 80 s instead of 20 s. File viewer and history requests outside the job code keep 20 s.
+    - **Not confirmed:** why git was slow that night; machine load is still only the likely cause. `lotar agent logs` for the job in the ticket shows no events any more.
+    - **Overlap with main:** none; the 3 newer commits touch other files and `git merge-tree` is clean.
+  report:
+    commits:
+    - hash: 7beebbb39
+      what: a second, longer try for read-only git in agent jobs, and a clearer failure message
+    checks:
+    - command: npm run lint (each part on its own)
+      result: passed
+    - command: cargo nextest run --workspace, core, agent, t3 and job/merge/git tests (1791)
+      result: passed
+    - command: npm run test:changed (76 smoke tests)
+      result: passed
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model, then merge
+  job: job-20261223T063129.308Z-1154
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef930598d009859639e2bad17be50ebb88f81d252f6b09a5496588fb8dad66c
 description: |-
@@ -101,3 +128,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef930598d009859639e2bad17be50ebb88f81d252f6b09a5496588fb8dad66c
+- at: 2026-12-23T09:08:16.769820+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T09:08:17.326559+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

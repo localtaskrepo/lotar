@@ -457,7 +457,7 @@ pub(super) fn build_prompt(
         out.push('\n');
         out.section("Comments");
         out.push_str(&format!(
-            "Comments ({} on the ticket{shown}All of them, each cut to one line: `lotar show {id} --brief`; one in full: `lotar show {id} --comment <N>`; the history: `lotar task timeline {id}`){}\n",
+            "Comments ({} on the ticket{shown}All of them, each cut to one line: `lotar show {id} --brief`; in full: `lotar show {id} --comment 3,5-7` or `--last <N>`; the history: `lotar task timeline {id}`){}\n",
             live_count,
             if picked.is_empty() { "" } else { ":" },
             id = task.id

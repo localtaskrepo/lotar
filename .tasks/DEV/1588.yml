@@ -1,11 +1,10 @@
 title: config normalize --write drops an explicit server.port 8080 and reports unchanged files as updated
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T21:39:36.353040+00:00
-modified: 2026-12-23T07:49:11.735737+00:00
+modified: 2026-12-23T09:06:23.152976+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1583
   - DEV-1595
   - DEV-1624
+  - DEV-1523
 comments:
 - date: 2026-12-22T23:26:54.453954+00:00
   author: claude
@@ -62,9 +62,63 @@ comments:
     - **Reran:** `cargo nextest run --workspace -E 'test(/normalize|config/)'` 466 passed; `cargo clippy -p lotar-lib --all-targets -- -D warnings` clean; `rustfmt --check` and `prettier --check` on the changed files clean. `worktree.ts create` ran fine. UI review skipped: no UI changed.
     - **Minor, filed:** [DEV-1624](https://lotar.pyxzl.net/task/DEV-1624): the new skip for project folders with an invalid prefix has no test (depends on DEV-1588).
   job: job-20261223T073148.100Z-349
+- date: 2026-12-23T09:04:53.143783+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1588` is in `main`.
+
+    - Rebased `agent/DEV-1588` onto `main` (`92dfa8bb3381`): `b40c06cc474b`
+    - Waited 63 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `b40c06cc474b`: https://github.com/localtaskrepo/lotar/actions/runs/51279874082
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1588` onto `main` (`3d9694294b5c`): `7e247eb6f708`
+    - The CI run passed on `b40c06cc474b`, and the rebase onto `main` was clean: `7e247eb6f708` landed without a new run
+    - Fast-forwarded `main` to `7e247eb6f708`
+    - Amended the pending `.tasks` changes into the merged commit: `f27a83b1d753`
+    - Pushed 8 commits to `origin/main`
+  report:
+    commits:
+    - hash: e3a71ecf2
+      what: 'DEV-1583 lotar list: one search over every registered repo, instead of a shell loop over folders'
+    - hash: b20d54b43
+      what: 'DEV-1597 task relationships add: several links and kinds in one call'
+    - hash: e1744ee46
+      what: DEV-1577 Agents page says Nothing waits while the queue is still loading
+    - hash: 3cd5484b9
+      what: 'DEV-1606 Board: hovering a stacked lane''s count shows the count per status'
+    - hash: 09d5a5694
+      what: 'DEV-1607 Board: status sections in a stacked lane collapse and expand'
+    - hash: 949885fdd
+      what: 'DEV-1584 lotar list: show how to search for any of several words, in the help and after an empty result'
+    - hash: 3d9694294
+      what: 'DEV-1591 Sprint calendar and velocity make up dates: a sprint without dates shows today and ''starts overdue by 0m'''
+    - hash: f27a83b1d
+      what: DEV-1588 config normalize --write drops an explicit server.port 8080 and reports unchanged files as updated
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51279874082, on `b40c06cc474b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51279874082, on `b40c06cc474b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51279874082, on `b40c06cc474b` before a clean rebase'
+- date: 2026-12-23T09:06:08.177249+00:00
+  author: automation
+  text: DEV-1588 is on main (`@localtaskrepo/lotar` at `f27a83b1d`, `step lotar` at `f27a83b1d`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f27a83b1d7536363e9ed14724f90f7d412caabb2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44d65b9c505dd533770f5e38e7f41ff58879374bad0c64809c138cec953d6a2b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f58ea3aedd77e2998065a25c9dea2aadda033c9ddb4f08c93b3c456c5c2c689
+releases:
+- 34
 description: |-
   Found by the spare pass DEV-1570 (binary 0.18.0-next.2, scratch workspace).
 
@@ -200,5 +254,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-23T09:04:56.320078+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T09:06:07.367156+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T09:06:09.007415+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T09:06:11.972323+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T09:06:12.870001+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T09:06:22.656680+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T09:06:23.152976+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

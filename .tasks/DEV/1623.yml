@@ -1,12 +1,14 @@
 title: 'Spare pass (2026-12-22, round 5): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T06:37:57.478039+00:00
-modified: 2026-12-23T08:41:10.885265+00:00
+modified: 2026-12-23T09:14:24.824005+00:00
 effort: 1.39pt
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6cbd2adeac9687d06e24da8db1f61fb59a9a41bb08a371b3e22de4a1c6e15d0
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -62,3 +64,14 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-23T09:13:57.523265+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T09:14:24.824005+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6cbd2adeac9687d06e24da8db1f61fb59a9a41bb08a371b3e22de4a1c6e15d0
