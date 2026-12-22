@@ -1,15 +1,49 @@
 title: config normalize --write drops an explicit server.port 8080 and reports unchanged files as updated
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T21:39:36.353040+00:00
-modified: 2026-12-22T22:54:10.651880+00:00
+modified: 2026-12-22T23:27:10.176081+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1570
+  - DEV-1583
+  - DEV-1595
+comments:
+- date: 2026-12-22T23:26:54.453954+00:00
+  author: claude
+  text: |-
+    `lotar config normalize --write` now keeps an explicit `server.port`, also 8080, and leaves canonical files alone.
+
+    - **Port:** it stays in the file and shows in the preview. A file without a port doesn't gain one.
+    - **Second run:** says `Unchanged global`, `Unchanged project:DEMO` and `0 file(s) updated`; the files' modification times stay the same.
+    - **Write path:** `normalize.rs` uses `overwrite_global_config` and `overwrite_project_config`; the plain `std::fs::write` is gone.
+    - **Added beyond the ticket:** all files are parsed before the first write, so one invalid file changes nothing (before, the global file was already rewritten).
+    - **Also new, without a test:** a folder whose name is not a valid project prefix (such as one with a space) is skipped with a warning, because the shared write refuses it.
+    - **Tests:** 6 new. Three failed before the fix (port, second run, invalid file). The single project, missing project and "no port added" tests cover what already worked.
+    - **Docs:** `docs/help/config.md` describes this.
+    - No overlap with main or with the running DEV-1595 and DEV-1583.
+  report:
+    commits:
+    - hash: 8ec2651eb
+      what: normalize keeps an explicit port and writes only changed files
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (config_*, cli_serve_port_pin, dev102_config: 159 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: --list maps no UI or smoke spec to this change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T215224.247Z-783
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44d65b9c505dd533770f5e38e7f41ff58879374bad0c64809c138cec953d6a2b
 description: |-
   Found by the spare pass DEV-1570 (binary 0.18.0-next.2, scratch workspace).
 
@@ -21,11 +55,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests first for the port and for the second run.
-  - [ ] An explicit `server.port`, also 8080, survives `--write` and shows in the preview.
-  - [ ] `--write` goes through the shared config write; the plain `std::fs::write` in `normalize.rs` is gone.
-  - [ ] A file that is already canonical is not written and is reported as unchanged; the count covers only changed files.
-  - [ ] Tests cover a single project (`--project`) and a project that doesn't exist, which no test reaches today.
+  - [x] Failing tests first for the port and for the second run.
+  - [x] An explicit `server.port`, also 8080, survives `--write` and shows in the preview.
+  - [x] `--write` goes through the shared config write; the plain `std::fs::write` in `normalize.rs` is gone.
+  - [x] A file that is already canonical is not written and is reported as unchanged; the count covers only changed files.
+  - [x] Tests cover a single project (`--project`) and a project that doesn't exist, which no test reaches today.
 tags:
 - spare
 history:
@@ -57,3 +91,36 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-22T23:23:01.329677+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T23:23:04.332+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44d65b9c505dd533770f5e38e7f41ff58879374bad0c64809c138cec953d6a2b
+- at: 2026-12-22T23:26:44.527674+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-22T23:26:54.945194+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1583","DEV-1595"]}'
+- at: 2026-12-22T23:27:09.778491+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-22T23:27:10.176081+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

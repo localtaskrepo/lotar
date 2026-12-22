@@ -740,8 +740,35 @@ fn a_permission_request_is_a_question_in_the_job_until_it_is_answered() {
     let question = AgentJobService::get_job(&job).unwrap().question.unwrap();
     assert_eq!(question.title, "Edit notes.md");
     assert_eq!(question.options.iter().map(|option| option.id.as_str()).collect::<Vec<_>>(), ["allow", "reject"]);
-    assert!(AgentJobService::answer_question(&job, &question.request, "maybe").is_err());
-    AgentJobService::answer_question(&job, &question.request, "reject").unwrap();
+
+    let mut api = lotar::api_server::ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let answer = |id: &str, request: &str, option: &str| {
+        let body = serde_json::json!({"id": id, "request": request, "option": option});
+        let response = api.handle_request(&lotar::api_server::HttpRequest {
+            method: "POST".into(),
+            path: "/api/jobs/answer".into(),
+            query: Default::default(),
+            headers: Default::default(),
+            body: serde_json::to_vec(&body).unwrap(),
+        });
+        (response.status, serde_json::from_slice::<serde_json::Value>(&response.body).unwrap())
+    };
+    for (id, request, option, reason) in [
+        ("no-such-job", question.request.as_str(), "reject", "Job not found"),
+        (job.as_str(), "no-such-request", "reject", "no open question with this request id"),
+        (job.as_str(), question.request.as_str(), "maybe", "Unknown option 'maybe'; use one of: allow, reject"),
+    ] {
+        let (code, body) = answer(id, request, option);
+        assert_eq!(code, 400, "{body}");
+        assert!(body.to_string().contains(reason), "{body}");
+        let open = AgentJobService::get_job(&job).unwrap().question.expect("the question stays open");
+        assert_eq!(open.request, question.request);
+        assert!(!harness.log().contains("optionId"), "the agent got no answer: {}", harness.log());
+    }
+    let (code, body) = answer(&job, &question.request, "reject");
+    assert_eq!(code, 200, "{body}");
+    assert_eq!((&body["data"]["accepted"], &body["data"]["job"]["id"]), (&true.into(), &job.as_str().into()), "{body}");
     wait_for("the job's end", || status(&job) == "completed");
     assert!(harness.log().contains("\"optionId\":\"reject\""), "{}", harness.log());
     assert!(AgentJobService::get_job(&job).unwrap().question.is_none());

@@ -1,14 +1,15 @@
 title: 'Config page: a Queue section to edit the queue''s limits, with current readings'
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-22T22:19:10.550763+00:00
-modified: 2026-12-22T22:21:05.122307+00:00
+modified: 2026-12-22T23:26:54.945459+00:00
 relationships:
   related:
   - DEV-1578
+  - DEV-1588
 comments:
 - date: 2026-12-22T22:19:22.906163+00:00
   author: claude
@@ -35,30 +36,46 @@ comments:
     - key: change
       label: Change it first (say what)
     recommended: own
+- date: 2026-12-22T23:21:00.854564+00:00
+  author: mallox
+  text: 'Answer: agents (Yes, but inside the Agents section)'
+  answer:
+    to: 2026-12-22T22:19:23.155158+00:00
+    choice:
+    - agents
 references:
 - attachment: queue-limits-mockup-light-1440.ca8e9b08b545fc6fd11d36890365ad39.png
 - attachment: queue-limits-mockup-dark-1440.0332ccc3fef214c2e096b087cd6e6a1f.png
 - attachment: queue-limits-mockup-light-390.81591f5b9913facd0cd4fa7a973d75a5.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A591ac906741e0f173078d7f466d3d3355bd63dcea19653d42ff725f9a309cbd4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40cd0b5af1de645f75f881c24c59142eb2e951babc5df83b17f4959bdaf8bc0f
 description: |-
   The queue's limits can be set with `lotar config set` and the config API since DEV-1578. This ticket adds the page to edit them. The owner asked for a way to configure the queue's parameters (2026-12-22).
 
+  ## Decision
+  - Owner, 2026-12-22, on the attached mockup: "agents (Yes, but inside the Agents section)". So: the mockup's groups go at the end of the Config page's Agents section, with no menu entry of their own.
+
   ## Plan
-  - A new section "Queue" on the Config page, global scope only, as in the attached mockup: providers, failing providers, memory and load, disk space, budget planner.
+  - A second card "Queue limits" at the end of Config > Agents, global scope only: providers, failing providers, memory and load, disk space, budget planner.
   - Each limit shows its meaning, its default and the current reading.
   - The Agents page links to it from its Queue and Hosts areas.
-  - Saving uses `POST /api/config/set` with the flat names (`agent_memory_gate_max_swap_percent`, ...); `agent_planner` is saved as a whole map. TypeScript types are in `view/api/agentTypes.ts`.
-  - Readings come from what the Agents page already loads (`AgentHostsCard.vue`, `AgentUsagePanel.vue`).
+  - Saving uses `POST /api/config/set` with the flat names (`agent_memory_gate_max_swap_percent`, ...); `agent_planner` is saved as a whole map.
+  - Readings come from `GET /api/status` and the provider usage the Agents page already loads. The feed gains (version 5) `providers` (running, recent failures, hold) and `machine.swap_percent`, `machine.load_per_core`: it had no number for these.
+  - Stacked on DEV-1578, which makes these keys writable: merge that one first.
 
   ## Done when
-  - [ ] The owner approved the mockup.
-  - [ ] The section edits every limit, grouped by gate, each with default, one-line meaning and current reading (provider usage %, swap %, load per core, free disk GB, running per provider).
-  - [ ] The Agents page links to it.
-  - [ ] Tests for the form; screenshots in light and dark at 1920, 1440 and 390.
+  - [x] The owner approved the mockup (inside the Agents section).
+  - [ ] Config > Agents, global scope: "Queue limits" is its last card, grouped as in the mockup. In a project's scope the card isn't there.
+  - [ ] Every limit of the five gates can be edited; each has a one-line meaning and its default. Emptying a field restores the default. A value set in the config shows where it comes from.
+  - [ ] Current readings beside their limits: running jobs, usage % and next reset per provider, recent failures per provider, swap %, free memory %, load per core, free disk GB. They are read only while the section is open. When a reading fails, the card says so with Retry, and the limits stay editable.
+  - [ ] Refused before saving, with a message at the field: text, negative numbers and fractions in number fields; percentages over 100; a planner entry without provider, tickets or a start (tag or assign), with a reserve outside 0 to under 100, or a provider listed twice.
+  - [ ] Budget planner: add, edit and remove a provider's entry; `first` and `dollars_per_percent`, which the page doesn't show, are kept on save.
+  - [ ] The Agents page links to the card from Hosts and from the queue's state.
+  - [ ] `GET /api/status` has the new fields, in `docs/openapi.json`, the TypeScript types and `docs/help/serve.md`.
+  - [ ] Tests for the form, the feed and one browser run (edit, save, reload); screenshots in light and dark at 1920, 1440 and 390; no sideways scrolling at 390.
 tags:
 - web-ui
 - ui
-- triaged
 history:
 - at: 2026-12-22T22:19:12.329535+00:00
   actor: claude
@@ -133,3 +150,36 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2026-12-22T23:21:01.482615+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-22T23:21:09.104136+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-22T23:21:09.641106+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui, triaged
+    new: web-ui, ui
+- at: 2026-12-22T23:21:12.955746+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40cd0b5af1de645f75f881c24c59142eb2e951babc5df83b17f4959bdaf8bc0f
+- at: 2026-12-22T23:25:03.732599+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +16 -7 lines
+- at: 2026-12-22T23:26:54.945459+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1588"]}'

@@ -1,17 +1,18 @@
 title: 'lotar list: one search over every registered repo, instead of a shell loop over folders'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-22T21:30:42.935830+00:00
-modified: 2026-12-22T23:15:49.697751+00:00
+modified: 2026-12-22T23:26:54.944631+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1566
   - DEV-1542
   - DEV-1584
+  - DEV-1582
+  - DEV-1588
 comments:
 - date: 2026-12-22T23:15:49.697751+00:00
   author: claude
@@ -19,6 +20,37 @@ comments:
     DEV-1584 (`65ce93306`, in review) changes `search.rs` and `docs/help/list.md` too.
 
     - It adds `any_word_command`, which rebuilds the filter flags for a hint after an empty search. Whoever lands second adds `--all-repos` there, so the hinted command searches the same repos.
+- date: 2026-12-22T23:25:17.203391+00:00
+  author: claude
+  text: |-
+    `lotar list --all-repos '<query>'` lists this folder and every registered repo as one result.
+
+    - **Output:** text lines end their common columns with `repo: <name>`; JSON has `repo` per task and a `warnings` list. Without the flag nothing changes. An unregistered current folder is called `.`.
+    - **Tried on the real registry:** all 8,800 or so tickets listed in about 2 seconds, without the server.
+    - **Left-out repos:** missing, unreadable or broken-config repos are named and the rest is listed. A registered path without `.tasks` or `config.yml` gets a warning too.
+    - **Code:** new `crates/lotar-lib/src/cli/handlers/task/all_repos.rs`. The CLI and the web hub now share `run_in_folders` in `task_list.rs`.
+    - **Hub behaviour changes with it:** `status=A,B` no longer drops a served folder that knows only one of the values. A search where each value is known somewhere but no folder matches is now empty instead of a 400.
+    - **With `--project`,** only repos holding that project are asked, so a status only another repo knows is an error.
+    - **Sprint and release numbers** belong to each repo: `sprint:4` finds sprint 4 of every repo.
+    - **Tests:** `dev1583_list_all_repos_test.rs` and one hub test in `cli_serve_features_test.rs`.
+    - **Overlap:** merges cleanly with `main`. Conflicts with DEV-1584 (`65ce93306`) in `search.rs` and `tests/integration.rs`; its `any_word_command` hint then also needs `--all-repos`.
+    - **Seen on the way:** the first test run hit the false "stale binary" error of DEV-1582; `cargo build` cleared it.
+  report:
+    commits:
+    - hash: f8dbc7c68
+      what: lotar list --all-repos
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:rust -- -E '<list, query, project, hub, search, sort, sprint, docs, output, dev1583>' (808 tests)
+      result: passed
+    - command: npm run test:changed (perf budgets smoke)
+      result: passed
+    - command: full test:agent and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review f8dbc7c68; whichever of DEV-1583 and DEV-1584 lands second rebases
+  job: job-20261222T213205.501Z-755
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3a7c3a1dd96935b99a2d30ffa0b7b56f896314ad9baf8b9de283f34357ec71
 description: |-
@@ -36,14 +68,14 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar list --all-repos '<query>'` lists the matches of this folder and every registered repo in one result, with one order, one total and one page size. Each folder counts once, also when it is registered under two names or is the current one.
-  - [ ] Text output shows which repo a ticket is in; JSON has it as a field on each task. Without the flag, text and JSON output stay as they are.
-  - [ ] A status, type or priority that one repo doesn't configure gives no matches there. One that no repo configures is an error, as today.
-  - [ ] A registered folder that is missing or unreadable is named in a warning on stderr (a field in JSON); the other repos are still listed.
-  - [ ] `--all-repos` with `--tasks-dir`: that folder counts as the current one, and its registry applies. With `--project`, only that project's tickets are listed, whichever repo holds them.
-  - [ ] It works without a running server and changes no file.
-  - [ ] Without any registered repo it lists the current folder only and says so.
-  - [ ] `docs/help/list.md` describes it, and tests cover the cases above in temporary workspaces.
+  - [x] `lotar list --all-repos '<query>'` lists the matches of this folder and every registered repo in one result, with one order, one total and one page size. Each folder counts once, also when it is registered under two names or is the current one.
+  - [x] Text output shows which repo a ticket is in; JSON has it as a field on each task. Without the flag, text and JSON output stay as they are.
+  - [x] A status, type or priority that one repo doesn't configure gives no matches there. One that no repo configures is an error, as today.
+  - [x] A registered folder that is missing or unreadable is named in a warning on stderr (a field in JSON); the other repos are still listed.
+  - [x] `--all-repos` with `--tasks-dir`: that folder counts as the current one, and its registry applies. With `--project`, only that project's tickets are listed, whichever repo holds them.
+  - [x] It works without a running server and changes no file.
+  - [x] Without any registered repo it lists the current folder only and says so.
+  - [x] `docs/help/list.md` describes it, and tests cover the cases above in temporary workspaces.
 tags:
 - backend
 - spare
@@ -92,3 +124,30 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1584"]}'
+- at: 2026-12-22T23:25:17.911727+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1582"]}'
+- at: 2026-12-22T23:25:22.925339+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-22T23:25:45.415365+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-22T23:25:45.884471+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-22T23:26:54.944631+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1588"]}'
+fix_provider: claude

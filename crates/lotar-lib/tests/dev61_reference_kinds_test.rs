@@ -249,6 +249,93 @@ fn rest_file_reference_add_and_remove_roundtrip() {
     assert!(_fx.workspace.join("src/example.rs").exists());
 }
 
+/// POST a reference change and return its status and body.
+fn post_reference(api: &ApiServer, route: &str, body: Value) -> (u16, Value) {
+    let resp = api.handle_request(&mk_req("POST", &format!("/api/tasks/references/{route}"), body));
+    (resp.status, body_of(&resp))
+}
+
+fn stored_references(api: &ApiServer, id: &str) -> Value {
+    let resp = api.handle_request(&mk_req_query("GET", "/api/tasks/get", &[("id", id)], json!({})));
+    assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
+    body_of(&resp)["data"].get("references").cloned().unwrap_or_else(|| json!([]))
+}
+
+#[test]
+fn rest_code_reference_add_and_remove_roundtrip() {
+    let fx = isolated_workspace();
+    if !fx.repo_root_available {
+        eprintln!("skipping: no repo root discoverable by ancestry from CARGO_TARGET_TMPDIR");
+        return;
+    }
+    let api = server();
+    let id = rest_create(&api, "TP", "Code ref target");
+    let code = format!("{}#1", fx.rel("src/example.rs"));
+
+    for (route, flag, changed, stored) in [
+        ("code/add", "added", true, json!([{"code": code}])),
+        ("code/add", "added", false, json!([{"code": code}])),
+        ("code/remove", "removed", true, json!([])),
+        ("code/remove", "removed", false, json!([])),
+    ] {
+        let (status, body) = post_reference(&api, route, json!({"id": id, "code": code}));
+        assert_eq!(status, 200, "{route}: {body}");
+        assert_eq!(body["data"][flag], changed, "{route}: {body}");
+        assert_eq!(body["data"]["task"]["id"], id.as_str(), "{route}: {body}");
+        assert_eq!(stored_references(&api, &id), stored, "after {route} with {flag}={changed}");
+    }
+
+    for route in ["code/add", "code/remove"] {
+        let (status, body) = post_reference(&api, route, json!({"id": " ", "code": code}));
+        assert_eq!(status, 400, "{route}: {body}");
+        assert!(body.to_string().contains("Missing task id"), "{route}: {body}");
+        let (status, body) = post_reference(&api, route, json!({"id": id, "code": " "}));
+        assert_eq!(status, 400, "{route}: {body}");
+        assert!(body.to_string().contains("Missing code reference"), "{route}: {body}");
+    }
+}
+
+#[test]
+fn rest_code_reference_add_needs_a_git_repository() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    std::fs::write(tmp.path().join("example.rs"), "fn main() {}\n").unwrap();
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+    let api = server();
+    let id = rest_create(&api, "TP", "No repository");
+
+    let (status, body) = post_reference(&api, "code/add", json!({"id": id, "code": "example.rs#1"}));
+    assert_eq!(status, 400, "{body}");
+    assert!(body.to_string().contains("Unable to locate git repository"), "{body}");
+    assert_eq!(stored_references(&api, &id), json!([]));
+}
+
+#[test]
+fn rest_platform_reference_remove_covers_jira_and_github_only() {
+    let _fx = isolated_workspace();
+    let api = server();
+    let id = rest_create(&api, "TP", "Platform ref target");
+    for (kind, value) in [("jira", "ABC-9"), ("github", "org/repo#7")] {
+        let (status, body) = post_reference(&api, "add", json!({"id": id, "kind": kind, "value": value}));
+        assert_eq!(status, 200, "{body}");
+    }
+
+    let (status, body) = post_reference(&api, "remove", json!({"id": id, "kind": "link", "value": "ABC-9"}));
+    assert_eq!(status, 400, "{body}");
+    assert!(body.to_string().contains("Reference kind must be jira or github"), "{body}");
+    assert_eq!(stored_references(&api, &id), json!([{"jira": "ABC-9"}, {"github": "org/repo#7"}]));
+
+    for (kind, value, left) in [("jira", "ABC-9", json!([{"github": "org/repo#7"}])), ("github", "org/repo#7", json!([]))] {
+        for removed in [true, false] {
+            let (status, body) = post_reference(&api, "remove", json!({"id": id, "kind": kind, "value": value}));
+            assert_eq!(status, 200, "{kind}: {body}");
+            assert_eq!(body["data"]["removed"], removed, "{kind}: {body}");
+            assert_eq!(stored_references(&api, &id), left, "{kind}");
+        }
+    }
+}
+
 #[test]
 fn rest_file_reference_rejects_attachment_store_paths() {
     let fx = isolated_workspace();

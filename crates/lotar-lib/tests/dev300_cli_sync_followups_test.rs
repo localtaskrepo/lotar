@@ -1,12 +1,16 @@
 //! DEV-300: `config show` prints reviewers and the sync/agent settings, an
 //! unset variable name is not sent as a token, and a sync with failed items
-//! exits non-zero with status `partial`.
+//! exits non-zero with status `partial`. DEV-1569: a pull whose local writes
+//! fail reports them and never imports an issue twice.
 #![cfg(unix)]
 
 use crate::common;
 use common::TestFixtures;
 use common::cli::{Run, lotar_in};
+use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 fn lotar(dir: &std::path::Path, home: &std::path::Path) -> assert_cmd::Command {
     let mut cmd = lotar_in(dir);
@@ -16,6 +20,11 @@ fn lotar(dir: &std::path::Path, home: &std::path::Path) -> assert_cmd::Command {
 
 /// Answers every HTTP request with 500 until the test ends.
 fn failing_server() -> String {
+    server(|| ("500 Internal Server Error", "{\"message\":\"stub failure\"}".into()))
+}
+
+/// Answers every HTTP request with the status and body `reply` gives, until the test ends.
+fn server(reply: impl Fn() -> (&'static str, String) + Send + 'static) -> String {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     std::thread::spawn(move || {
@@ -33,14 +42,10 @@ fn failing_server() -> String {
             }
             let mut body = vec![0; length];
             let _ = reader.read_exact(&mut body);
-            let reply = "{\"message\":\"stub failure\"}";
+            let (status, reply) = reply();
             let mut stream = reader.into_inner();
-            let _ = write!(
-                stream,
-                "HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                reply.len(),
-                reply
-            );
+            let _ =
+                write!(stream, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", reply.len(), reply);
         }
     });
     url
@@ -114,4 +119,96 @@ fn a_sync_with_failed_items_exits_non_zero() {
     let text = lotar(root, root).output_of(&["push", "origin"]);
     assert_eq!(text.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&text.stderr).contains("1 failed item"), "{}", String::from_utf8_lossy(&text.stderr));
+}
+
+/// A workspace that pulls the served issues, with the milestone as the version field `fixed_in`: a milestone that is
+/// no version makes saving that ticket fail.
+fn pull_workspace(issues: &Arc<Mutex<Value>>) -> TestFixtures {
+    let served = issues.clone();
+    let url = server(move || ("200 OK", served.lock().unwrap().to_string()));
+    let fixtures = sync_workspace("dev1569-fake-token", &url);
+    let config = fixtures.get_temp_path().join(".tasks/config.yml");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str("      fixed_in: milestone\nsync:\n  write_reports: true\ncustom:\n  fields:\n    - { name: fixed_in, type: version }\n");
+    std::fs::write(config, text).unwrap();
+    fixtures
+}
+
+fn issue(number: u32, title: &str, milestone: &str) -> Value {
+    json!({"number": number, "title": title, "state": "open", "milestone": {"number": 1, "title": milestone}})
+}
+
+/// Pull, and return whether it succeeded, its JSON response and the report it stored.
+fn pull(root: &Path) -> (bool, Value, Value) {
+    let out = lotar(root, root).output_of(&["pull", "origin", "--format", "json"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let line = stdout.lines().find(|line| line.contains("\"summary\"")).unwrap_or_else(|| panic!("{stdout}{}", String::from_utf8_lossy(&out.stderr)));
+    let response: Value = serde_json::from_str(line).unwrap();
+    let stored = response["report"]["stored_path"].as_str().unwrap_or_else(|| panic!("no stored report: {response}"));
+    let report = std::fs::read_to_string(root.join(".tasks/@reports").join(stored)).unwrap_or_else(|err| panic!("{stored}: {err}"));
+    (out.status.success(), response, serde_yaml_ng::from_str(&report).unwrap())
+}
+
+/// The report's entries with this status.
+fn entries<'a>(report: &'a Value, status: &str) -> Vec<&'a Value> {
+    report["entries"].as_array().unwrap().iter().filter(|entry| entry["status"] == status).collect()
+}
+
+/// The titles of the project's tickets, sorted.
+fn titles(root: &Path) -> Vec<String> {
+    let storage = lotar::storage::manager::Storage::new(&root.join(".tasks"));
+    let tasks = lotar::services::task_service::TaskService::list(&storage, &Default::default());
+    let mut titles: Vec<_> = tasks.into_iter().map(|(_, task)| task.title).collect();
+    titles.sort();
+    titles
+}
+
+#[test]
+fn a_pull_that_cannot_update_one_ticket_still_updates_the_others() {
+    let issues = Arc::new(Mutex::new(json!([issue(1, "one", "v1.0.0"), issue(2, "two", "v1.0.0"), issue(3, "three", "v1.0.0")])));
+    let fixtures = pull_workspace(&issues);
+    let root = fixtures.get_temp_path();
+    let (ok, response, _) = pull(root);
+    assert!(ok && response["summary"]["created"] == 3, "{response}");
+
+    // The failing issue sits between two good ones, so the pull has to go on after it.
+    *issues.lock().unwrap() = json!([issue(1, "one new", "v1.1.0"), issue(2, "two new", "someday"), issue(3, "three new", "v1.1.0")]);
+    let (ok, response, report) = pull(root);
+    assert!(!ok, "a partial pull exits non-zero: {response}");
+    assert_eq!((&response["status"], &response["summary"]["updated"], &response["summary"]["failed"]), (&"partial".into(), &2.into(), &1.into()));
+    let failed = entries(&report, "failed");
+    assert_eq!(failed.len(), 1, "{report}");
+    assert_eq!(failed[0]["reference"], "acme/demo#2");
+    let reason = failed[0]["message"].as_str().unwrap();
+    assert!(reason.contains("Failed to update local task") && reason.contains("someday"), "{reason}");
+    assert_eq!(titles(root), ["one new", "push me", "three new", "two"], "the failed ticket keeps its old title");
+}
+
+#[test]
+fn a_pull_that_cannot_create_a_ticket_keeps_the_intent_and_blocks_the_next_pull() {
+    let issues = Arc::new(Mutex::new(json!([issue(1, "one", "someday"), issue(2, "two", "v1.0.0")])));
+    let fixtures = pull_workspace(&issues);
+    let root = fixtures.get_temp_path();
+    let (ok, response, report) = pull(root);
+    assert!(!ok, "a partial pull exits non-zero: {response}");
+    let failed = entries(&report, "failed");
+    assert_eq!(failed.len(), 1, "{report}");
+    assert_eq!(failed[0]["reference"], "acme/demo#1");
+    let reason = failed[0]["message"].as_str().unwrap();
+    assert!(reason.contains("Failed to create local task") && reason.contains("someday"), "{reason}");
+    assert_eq!(titles(root), ["push me", "two"]);
+
+    let journal = || std::fs::read_to_string(root.join(".tasks/.sync-pending.json")).unwrap();
+    let kept = journal();
+    let links: Value = serde_json::from_str(&kept).unwrap();
+    assert_eq!(links.as_array().map(Vec::len), Some(1), "only the failed creation stays: {links}");
+    assert_eq!((&links[0]["reference"], &links[0]["task_id"]), (&"acme/demo#1".into(), &Value::Null), "{links}");
+
+    // Also when the issue could be saved now: whether the first try created a ticket is for a person to check.
+    *issues.lock().unwrap() = json!([issue(1, "one", "v1.0.0"), issue(2, "two", "v1.0.0")]);
+    let out = lotar(root, root).output_of(&["pull", "origin"]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && stderr.contains("Indeterminate sync creation"), "{stderr}");
+    assert_eq!(titles(root), ["push me", "two"], "no ticket is created twice");
+    assert_eq!(journal(), kept);
 }

@@ -1,16 +1,18 @@
 title: 'Automation: a misspelled event or action key passes config validate, and the rule silently does nothing'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-22T21:37:27.568294+00:00
-modified: 2026-12-22T22:54:18.937794+00:00
+modified: 2026-12-22T23:30:54.651060+00:00
 relationships:
   related:
   - DEV-1570
   - DEV-1165
   - DEV-993
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02aca79c2b972cca0748dc8740ff8958387ef51eacb0b9a8aef1b8d4f90464d9
 description: |-
   Found by the spare pass DEV-1570 (binary 0.18.0-next.2, scratch workspace).
 
@@ -63,3 +65,14 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-22T23:30:50.346676+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T23:30:54.651060+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02aca79c2b972cca0748dc8740ff8958387ef51eacb0b9a8aef1b8d4f90464d9

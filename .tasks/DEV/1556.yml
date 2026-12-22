@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-22T16:30:24.117583+00:00
-modified: 2026-12-22T22:22:09.659929+00:00
+modified: 2026-12-22T23:23:24.853057+00:00
 effort: 1.69pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1558
   - DEV-1568
   - DEV-1523
+  - DEV-1569
 comments:
 - date: 2026-12-22T19:15:26.841397+00:00
   author: claude
@@ -239,4 +240,9 @@ history:
   - field: tags
     old: spare, live-closing
     new: spare
+- at: 2026-12-22T23:23:24.853057+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1569"]}'
 fix_provider: claude

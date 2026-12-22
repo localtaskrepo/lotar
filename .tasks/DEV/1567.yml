@@ -1,11 +1,10 @@
 title: Docs miss five LOTAR_ISSUE_* variables and POST /api/jobs/answer, and nothing checks them against the code
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T19:45:27.183202+00:00
-modified: 2026-12-22T23:16:54.065767+00:00
+modified: 2026-12-22T23:31:55.580500+00:00
 effort: 1.27pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1550
   - DEV-1589
   - DEV-1580
+  - DEV-1523
 comments:
 - date: 2026-12-22T21:32:04.545483+00:00
   author: claude
@@ -98,10 +98,47 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51185278763'
     next: The merge agent takes over in a new session
+- date: 2026-12-22T23:17:28.069823+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `f07bb62c5`
+
+    - LoTaR had rebased, run CI (passed) and fast-forwarded `main`; it stopped only because `.tasks` had uncommitted changes.
+    - Amended the pending `.tasks` changes (other tickets, attachments) into the merged commit: `269e2439a` → `f07bb62c5`. Main checkout is clean.
+    - Pushed `main` (`6e34400d5..f07bb62c5`); hooks passed.
+    - No rules or agent profiles changed: no `lotar trust` needed.
+    - No follow-up work left by the fix or review comments.
+  report:
+    commits:
+    - hash: f07bb62c5
+      what: DEV-1567 docs for five LOTAR_ISSUE_* variables, POST /api/jobs/answer, ADR links, env var docs test
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on 6c690a4a6, https://github.com/localtaskrepo/lotar/actions/runs/51185278763
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI on 6c690a4a6, https://github.com/localtaskrepo/lotar/actions/runs/51185278763
+    - command: npm run -s smoke
+      result: passed
+      reason: CI on 6c690a4a6, https://github.com/localtaskrepo/lotar/actions/runs/51185278763
+  job: job-20261222T222109.334Z-102
+- date: 2026-12-22T23:31:44.902726+00:00
+  author: automation
+  text: DEV-1567 is on main (`@localtaskrepo/lotar` at `f07bb62c5`, `step lotar` at `f07bb62c5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f07bb62c59dfdf89ca8ef5af38e5c98161d2608b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec54ec323fbff882fb4c49e4a3ddc650b38ebbd43f5410b0073e1926ca1d8c79
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58bd5c4693b1c09b74d7725ea13555caa1f12dfe6a39a5e89290dec77b05c7b2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a651b86f98a21a360f9c1598fe22ec26f238253a010c33cc7f236c0872a3b27
+releases:
+- 34
 description: |-
   The help docs lag behind the code in three places. Both earlier spare passes (DEV-1537, DEV-1550) saw part of this and filed nothing.
 
@@ -227,4 +264,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a651b86f98a21a360f9c1598fe22ec26f238253a010c33cc7f236c0872a3b27
+- at: 2026-12-22T23:17:40.228281+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-22T23:31:43.805337+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T23:31:45.366571+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T23:31:46.149019+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-22T23:31:47.744679+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T23:31:55.131331+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T23:31:55.580500+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude
