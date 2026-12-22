@@ -1,0 +1,45 @@
+title: A finished job fails when git status takes over 20 s at its end, though the agent's work is done
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-23T04:10:16.014661+00:00
+modified: 2026-12-23T04:10:18.516844+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - staff:STAF-191
+  - DEV-1511
+  - DEV-1581
+description: |-
+  One slow `git status --porcelain` at the end of a job marks the whole job failed, and the ticket goes to the owner with a question although nothing is wrong with the work.
+
+  ## Found
+  - staff STAF-191, 2026-12-23 00:56 UTC: review job `job-20261223T005425.435Z-158` ended with "Review: passed" and its thread settled as completed at 00:56:04. At 00:56:43 the job failed: `git status --porcelain: git did not finish within 20s`. The rule "Review failed: hand to mallox" then asked the owner, and the review has to run again.
+  - The same command in the same worktree took 0.014 s at about 04:10 UTC, so the 20 s were probably machine load (not confirmed).
+  - The same error stopped lotar's own merge on DEV-1511 (2026-12-20) and DEV-1581 (2026-12-23 00:53 UTC, three minutes before this one).
+  - Likely source: `commit_leftover_work` in `crates/lotar-agent/src/services/agent_job_service/finalize.rs` returns the error with `?`; the limit is `GIT_TIMEOUT` in `crates/lotar-core/src/utils/git.rs`.
+
+  ## Check
+  `lotar agent logs job-20261223T005425.435Z-158`: the last `agent_job_failed` line.
+
+  ## Done when
+  - [ ] A read-only git command that runs out of time at a job's end is tried again (or gets longer) before the job counts as failed; uncommitted work is still never skipped silently.
+  - [ ] When it still fails, the message says the agent had finished and only the check for leftover changes failed.
+  - [ ] The merge's `git status` calls (`merge.rs`) get the same treatment.
+  - [ ] A test with a slow git covers it, failing first.
+tags:
+- health
+custom_fields:
+  finding: job-end:git-status-timeout
+history:
+- at: 2026-12-23T04:10:17.791731+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1511","DEV-1581"]}'
+- at: 2026-12-23T04:10:18.516844+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

@@ -1,15 +1,15 @@
 title: Calendar hover card runs off the screen when a ticket has many attachments
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T20:18:39.891273+00:00
-modified: 2026-12-23T04:04:35.413648+00:00
+modified: 2026-12-23T04:06:39.183115+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1606
+  - DEV-1523
 comments:
 - date: 2026-12-22T20:26:50.423908+00:00
   author: claude
@@ -116,6 +116,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51241748695'
+- date: 2026-12-23T04:06:30.055064+00:00
+  author: automation
+  text: DEV-1571 is on main (`@localtaskrepo/lotar` at `011460e52`, `step lotar` at `da3a16310`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 011460e520f3eb623d808f877cd0b4d052d3bb17
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe3260f38408b3ebc303fe8ef0fd7e006e1bfafbb295e4fe856dd2918517ea51
 - attachment: calendar-hover-after-dark-1440.4b5ed08b4301ef28b0f32e0a473aabbe.png
@@ -143,6 +153,8 @@ references:
 - attachment: reference-hover-before-light-1920.5038f46d652d69a0b4a5112241ba3cfa.png
 - attachment: reference-hover-before-light-390.6caab4353930f9e2f77733744f194738.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4143461d2ceada6253bef27b46b3fc20c9362245116fd2e8aea7986356e5032
+releases:
+- 34
 description: |-
   ## What happens
 
@@ -164,7 +176,6 @@ description: |-
 tags:
 - web-ui
 - ui
-- live-pending
 history:
 - at: 2026-12-22T20:18:47.332160+00:00
   actor: claude
@@ -362,4 +373,37 @@ history:
   - field: tags
     old: web-ui, ui
     new: web-ui, ui, live-pending
+- at: 2026-12-23T04:06:29.782530+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T04:06:30.252537+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T04:06:30.729592+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-closing
+- at: 2026-12-23T04:06:31.613463+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T04:06:38.927320+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T04:06:39.183115+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-closing
+    new: web-ui, ui
 fix_provider: claude

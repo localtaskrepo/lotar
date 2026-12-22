@@ -2,13 +2,18 @@
 //! out of lotar-core's: what `config set` writes, the dotted spellings,
 //! and the `config inspect` labels of the `agent:` keys and `agents`.
 
+use std::collections::BTreeMap;
+
 use lotar_core::config::field_kinds::ValueCheck::{Parse, With};
 use lotar_core::config::field_kinds::*;
 use lotar_core::config::fields::{ConfigFieldMeta, field};
 use lotar_core::config::types::{ConfigError, ProjectConfig};
 
 use super::AgentConfigExt;
-use super::types::{AgentInstructionsConfig, AgentProfileConfig, AgentRunnerKind, AgentWorktreeConfigOverride, validate_cleanup_path};
+use super::types::{
+    AgentDiskGateConfig, AgentInstructionsConfig, AgentMemoryGateConfig, AgentPlannerConfig, AgentProfileConfig, AgentProviderGateConfig,
+    AgentProviderHealthConfig, AgentRunnerKind, AgentWorktreeConfigOverride, validate_agent_planner, validate_cleanup_path,
+};
 
 /// The rows, each group after the core field it follows in listings.
 pub(super) const FIELDS: &[(&str, &[ConfigFieldMeta])] = &[("sync_write_reports", AGENT_FIELDS), ("remotes", PROFILE_FIELDS)];
@@ -39,6 +44,42 @@ fn set_worktree_key<P>(config: &mut ProjectConfig, slot: fn(&mut AgentWorktreeCo
 /// An `agent.worktree` flag.
 const fn worktree_flag(global: fn(&mut lotar_core::config::types::GlobalConfig) -> &mut bool, project: Slot<bool>) -> Setter<bool, bool> {
     Setter::new(bool_flag).global(global).project(Unset::BlankOrInherit, Some, project)
+}
+
+/// A whole-number limit of a queue gate (`agent.memory_gate.<key>`, DEV-1578);
+/// blank is the default.
+macro_rules! limit {
+    ($section:ident $path:literal: $config:ty, $key:ident) => {
+        field(concat!(stringify!($section), "_", stringify!($key)))
+            .global()
+            .aliases(&[concat!($path, ".", stringify!($key))])
+            .set(&Setter::global_only(|field, value| whole_number(field, value, <$config>::default().$key), |g| &mut g.agent_mut().$section.$key))
+            .check(Parse)
+    };
+}
+
+fn whole_number<T: std::str::FromStr>(field: &str, value: &str, default: T) -> Result<T, ConfigError> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Ok(default);
+    }
+    trimmed.parse().map_err(|_| ConfigError::ParseError(format!("{field} must be a whole number in range, got '{trimmed}'")))
+}
+
+/// `agent.memory_gate.enabled`; blank follows the system (on on macOS).
+fn optional_flag(field: &str, value: &str) -> Result<Option<bool>, ConfigError> {
+    if value.trim().is_empty() { Ok(None) } else { bool_flag(field, value).map(Some) }
+}
+
+/// The planner entries as a YAML/JSON mapping of provider to entry, checked
+/// as at load; blank removes them all.
+fn planner(_field: &str, value: &str) -> Result<BTreeMap<String, AgentPlannerConfig>, ConfigError> {
+    if value.trim().is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let entries = serde_yaml_ng::from_str(value).map_err(|err| ConfigError::ParseError(format!("Invalid planner value: {err}")))?;
+    validate_agent_planner(&entries).map_err(ConfigError::ParseError)?;
+    Ok(entries)
 }
 
 fn inline_instructions(field: &str, value: &str) -> Result<Option<AgentInstructionsConfig>, ConfigError> {
@@ -206,12 +247,36 @@ const AGENT_FIELDS: &[ConfigFieldMeta] = &[
     field("agent_worktree").aliases(&["agent.worktree"]),
     field("agent_merge").aliases(&["agent.merge"]),
     field("agent_memory_gate").aliases(&["agent.memory_gate"]).source("agent.memory_gate").by_file(),
+    field("agent_memory_gate_enabled")
+        .global()
+        .aliases(&["agent.memory_gate.enabled"])
+        .set(&Setter::global_only(optional_flag, |g| &mut g.agent_mut().agent_memory_gate.enabled))
+        .check(Parse),
+    limit!(agent_memory_gate "agent.memory_gate": AgentMemoryGateConfig, max_swap_percent),
+    limit!(agent_memory_gate "agent.memory_gate": AgentMemoryGateConfig, warn_min_free_percent),
+    limit!(agent_memory_gate "agent.memory_gate": AgentMemoryGateConfig, max_load_per_core),
+    limit!(agent_memory_gate "agent.memory_gate": AgentMemoryGateConfig, settle_seconds),
     field("agent_disk_gate").aliases(&["agent.disk_gate"]).source("agent.disk_gate").by_file(),
+    limit!(agent_disk_gate "agent.disk_gate": AgentDiskGateConfig, min_free_gb),
+    limit!(agent_disk_gate "agent.disk_gate": AgentDiskGateConfig, idle_hours),
+    limit!(agent_disk_gate "agent.disk_gate": AgentDiskGateConfig, clean_below_gb),
     field("agent_stall").aliases(&["agent.stall"]).source("agent.stall").by_file(),
     field("agent_provider_gate").aliases(&["agent.provider_gate"]).source("agent.provider_gate").by_file(),
+    limit!(agent_provider_gate "agent.provider_gate": AgentProviderGateConfig, max_parallel_jobs),
+    limit!(agent_provider_gate "agent.provider_gate": AgentProviderGateConfig, max_used_percent),
+    limit!(agent_provider_gate "agent.provider_gate": AgentProviderGateConfig, reserve_window_hours),
     field("agent_provider_health").aliases(&["agent.provider_health"]).source("agent.provider_health").by_file(),
+    limit!(agent_provider_health "agent.provider_health": AgentProviderHealthConfig, failures),
+    limit!(agent_provider_health "agent.provider_health": AgentProviderHealthConfig, window),
+    limit!(agent_provider_health "agent.provider_health": AgentProviderHealthConfig, hold),
     field("agent_anomaly").aliases(&["agent.anomaly"]).source("agent.anomaly").by_file(),
-    field("agent_planner").aliases(&["agent.planner"]).source("agent.planner").by_file(),
+    field("agent_planner")
+        .global()
+        .aliases(&["agent.planner"])
+        .source("agent.planner")
+        .by_file()
+        .set(&Setter::global_only(planner, |g| &mut g.agent_mut().agent_planner))
+        .check(Parse),
     field("agent_job_history").aliases(&["agent.job_history"]).source("agent.job_history").by_file(),
     field("agent_model_prices").aliases(&["agent.model_prices"]),
     field("agent_providers").aliases(&["agent.providers"]),

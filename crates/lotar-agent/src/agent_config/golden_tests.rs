@@ -40,7 +40,8 @@ impl GoldenExtras for AgentExtras {
     }
 
     fn nested_field(&self, flat: &str) -> bool {
-        flat.starts_with("agent_worktree_") || flat == "agent_instructions_file"
+        const SECTIONS: [&str; 5] = ["agent_worktree_", "agent_memory_gate_", "agent_disk_gate_", "agent_provider_gate_", "agent_provider_health_"];
+        SECTIONS.iter().any(|section| flat.starts_with(section)) || flat == "agent_instructions_file"
     }
 
     fn blank_project_values(&self) -> Map<String, Value> {

@@ -946,7 +946,7 @@ ui.custom-fields-from: default
 agent.anomaly: global
 agent.context-enabled: global
 agent.context-extension: home
-agent.disk_gate: global
+agent.disk_gate: home
 agent.instructions: home
 agent.job_history: global
 agent.memory_gate: home
@@ -954,7 +954,7 @@ agent.models.big1: global
 agent.models.big2: home
 agent.models.shared: home
 agent.planner: home
-agent.provider_gate: global
+agent.provider_gate: home
 agent.provider_health: home
 agent.stall: home
 agent.worktree.branch_prefix: default
@@ -1030,7 +1030,7 @@ ui.custom-fields-from: home
 agent.anomaly: instance
 agent.context-enabled: global
 agent.context-extension: global
-agent.disk_gate: instance
+agent.disk_gate: global
 agent.instructions: global
 agent.job_history: instance
 agent.memory_gate: global
@@ -1039,7 +1039,7 @@ agent.models.big2: home
 agent.models.big3: instance
 agent.models.shared: global
 agent.planner: global
-agent.provider_gate: instance
+agent.provider_gate: global
 agent.provider_health: global
 agent.stall: global
 agent.worktree.branch_prefix: global
@@ -1116,7 +1116,7 @@ ui.custom-fields-from: global
 agent.anomaly: home
 agent.context-enabled: instance
 agent.context-extension: instance
-agent.disk_gate: home
+agent.disk_gate: instance
 agent.instructions: instance
 agent.job_history: home
 agent.memory_gate: instance
@@ -1124,7 +1124,7 @@ agent.models.big2: home
 agent.models.big3: instance
 agent.models.shared: instance
 agent.planner: instance
-agent.provider_gate: home
+agent.provider_gate: instance
 agent.provider_health: instance
 agent.stall: instance
 agent.worktree.branch_prefix: instance

@@ -1,11 +1,11 @@
 title: 'Board: hovering a stacked lane''s count shows the count per status'
-status: InProgress
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-23T01:00:18.774801+00:00
-modified: 2026-12-23T04:04:12.890328+00:00
+modified: 2026-12-23T04:07:15.660316+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -16,6 +16,7 @@ relationships:
   - DEV-1608
   - DEV-1609
   - DEV-1607
+  - DEV-1557
 comments:
 - date: 2026-12-23T04:04:12.890328+00:00
   author: claude
@@ -64,6 +65,34 @@ comments:
     - command: npm run test:changed -- --no-build (fresh build; 771 UI, 76 smoke tests)
       result: passed
     - command: lighthouse agentic-browsing on /boards
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T010047.177Z-1005
+- date: 2026-12-23T04:07:05.077947+00:00
+  author: claude
+  text: |-
+    Rebased onto main, which now contains DEV-1571 (`011460e52`). The commit is now `08fbd8708` and replaces `66477be03` from the comment above.
+
+    - **Conflict resolved:** `TaskHoverCard.vue` keeps this ticket's script and DEV-1571's CSS; DEV-1571's smoke spec passes with it.
+    - **Overlap:** none with main's newest commit (DEV-1557, `da3a16310`), and a trial merge is clean. The overlap line in the comment above is settled.
+    - **Not repeated after the rebase:** the screenshots and the Lighthouse audit. `agent-browser snapshot` was never run.
+  report:
+    commits:
+    - hash: 08fbd8708
+      what: count card on stacked lanes, shared hover card
+    dropped:
+    - hash: 66477be03
+      what: rebased, now 08fbd8708
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: fresh build, 772 UI and 76 smoke tests
+    - command: npm run test:smoke:quick -- ui.calendar-hover-card ui.board-lane-count
       result: passed
     - command: npm test and npm run smoke in full
       result: not_run
@@ -312,3 +341,18 @@ history:
   changes:
   - field: description
     new: +11 -4 lines
+- at: 2026-12-23T04:07:05.292032+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1557"]}'
+- at: 2026-12-23T04:07:15.660316+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

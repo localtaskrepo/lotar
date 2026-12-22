@@ -60,6 +60,30 @@ export interface AgentProviderGateConfig {
     reserve_window_hours: number
 }
 
+/** `agent.provider_health` (DEV-1382): when failing jobs hold a provider. */
+export interface AgentProviderHealthConfig {
+    /** Failures within `window` that hold the provider; 0: off. */
+    failures: number
+    /** Minutes a failure counts. */
+    window: number
+    /** Minutes the first hold lasts. */
+    hold: number
+}
+
+/** `agent.planner.<provider>` (DEV-1457): the budget planner's entry. */
+export interface AgentPlannerConfig {
+    /** The tickets it may start, as a search. */
+    eligible: string
+    /** How it starts a ticket; at least one is set. */
+    start: { tag?: string; assign?: string }
+    /** Percent of the window kept unspent. */
+    reserve: number
+    window: string
+    /** Searches whose tickets start first. */
+    first?: string[]
+    dollars_per_percent?: number
+}
+
 /** `agent.hosts.<name>` (DEV-901, the user's home config only): a second machine T3 jobs run on over ssh. */
 export interface AgentHostConfig {
     ssh: string

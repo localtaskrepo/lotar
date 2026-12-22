@@ -55,13 +55,27 @@ macro_rules! set_or_changed {
     )+};
 }
 
+macro_rules! merge_keys {
+    ($target:ident <- $layer:ident, $keys:ident, $defaults:ident: $section:ident { $($key:ident),+ }) => {$(
+        if $keys.has(concat!(stringify!($section), "_", stringify!($key))) || $layer.$section.$key != $defaults.$section.$key {
+            $target.$section.$key = $layer.$section.$key;
+        }
+    )+};
+}
+
 macro_rules! merge_layer {
     ($target:ident <- $layer:ident, $keys:ident) => {
         let defaults = AgentGlobal::default();
         set_or_changed!($target <- $layer, $keys, defaults:
-            agent_context_enabled, agent_context_extension, agent_memory_gate, agent_disk_gate, agent_stall,
-            agent_provider_gate, agent_provider_health, agent_anomaly, agent_planner, agent_job_history
+            agent_context_enabled, agent_context_extension, agent_stall, agent_anomaly, agent_planner, agent_job_history
         );
+        // The queue gates merge key by key, as `config set` writes them (DEV-1578).
+        merge_keys!($target <- $layer, $keys, defaults: agent_memory_gate {
+            enabled, max_swap_percent, warn_min_free_percent, max_load_per_core, settle_seconds
+        });
+        merge_keys!($target <- $layer, $keys, defaults: agent_disk_gate { min_free_gb, idle_hours, clean_below_gb });
+        merge_keys!($target <- $layer, $keys, defaults: agent_provider_gate { max_parallel_jobs, max_used_percent, reserve_window_hours });
+        merge_keys!($target <- $layer, $keys, defaults: agent_provider_health { failures, window, hold });
         if $layer.agent_logs_dir.is_some() {
             $target.agent_logs_dir = $layer.agent_logs_dir;
         }
@@ -289,7 +303,13 @@ impl ConfigSection for AgentSection {
     }
 
     fn keyed_fields(&self) -> &'static [(&'static str, &'static str)] {
-        &[("agent_worktree", "agent.worktree")]
+        &[
+            ("agent_worktree", "agent.worktree"),
+            ("agent_memory_gate", "agent.memory_gate"),
+            ("agent_disk_gate", "agent.disk_gate"),
+            ("agent_provider_gate", "agent.provider_gate"),
+            ("agent_provider_health", "agent.provider_health"),
+        ]
     }
 
     fn user_only_fields(&self) -> &'static [&'static str] {

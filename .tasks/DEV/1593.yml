@@ -1,11 +1,11 @@
 title: T3 Code and Amp jobs pass bans harnessmux can't enforce; the next harnessmux refuses to start them
-status: Reviewing
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T22:13:41.092646+00:00
-modified: 2026-12-23T01:08:31.143242+00:00
+modified: 2026-12-23T04:12:23.000319+00:00
 effort: 1.28pt
 relationships:
   related:
@@ -48,8 +48,52 @@ comments:
 - date: 2026-12-23T01:08:31.143242+00:00
   author: claude
   text: 'Stalled since 2026-12-23T00:33Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T04:11:58.347703+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `840e6137a` does what "Done when" asks, and nothing else. It agrees with HARN-124's refusal list (`--deny-command`, `--deny-tool`, `--confine-writes`, `--on-permission deny`).
+
+    - **New sessions:** `session_rules` (`crates/lotar-agent/src/services/agent_runner.rs:755`) gives `t3` no `deny_commands`, `confine_writes` or `deny_tools`. `amp` gets no defaults but keeps `tools.disallowed`. ACP agents are unchanged.
+    - **Resume:** all paths in `open_session` take the job's rules for `t3`/`amp`: a record with a thread, without one and its lookup, and `Follow`. The in-process fast path only reuses a session this lotar started.
+    - **DEV-618 still holds:** the T3 Claude settings (`lotar-agent-t3/src/lib.rs:59`) and other-host settings (`host_placement.rs:149`) read `tools.disallowed` from the profile, not the session rules.
+    - **Fail first:** with the fix hunks reverted and the tests kept, both new tests fail. File restored afterwards.
+    - **Docs:** `agent.md` (Permissions) and `config-reference.md` match the code. `main` hasn't touched these files since the branch base, and the branch merges cleanly.
+    - **Owner decision:** follows HARN-124 #3: "refuse (Refuse to start, after lotar is adapted)". No new decision.
+    - No stray files, no second branch. No UI change, so no screenshots needed.
+    - No minor findings filed.
+  job: job-20261223T040718.383Z-264
+- date: 2026-12-23T04:12:06.946088+00:00
+  author: claude
+  text: |-
+    Review: passed (checks rerun)
+
+    - All targeted checks the fix agent named pass here; the worktree is unchanged.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent -p lotar-agent-t3 --lib
+      result: passed
+      reason: 794 tests
+    - command: cargo nextest run -E dev503_harness_jobs_test + dev510_t3_session_test + docs|help_
+      result: passed
+      reason: 146 tests, harnessmux 0.6.3
+    - command: new tests with fix reverted
+      result: failed
+      reason: both, as expected
+    - command: cargo clippy -p lotar-agent --all-targets -D warnings
+      result: passed
+    - command: rustfmt --check and prettier --check on changed files
+      result: passed
+    - command: worktree.ts create
+      result: passed
+    - command: full suites, smoke, live T3/Amp job, HARN-124 build
+      result: not_run
+      reason: merge runs suites; review scope
+  job: job-20261223T040718.383Z-264
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa00d13aede9b6cd89b9620b78862ccc2463d49ed16f32da8f4ab6fe2d0a99545
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fd5382415d72c8bc3f732fb0ea6b64495d3d0ce10fb193ac9b9ca1a7e664ed5
 description: |-
   harnessmux will refuse to start Amp and T3 Code sessions that carry a ban it can't enforce (HARN-124, owner 2026-12-22: "refuse (Refuse to start, after lotar is adapted)"). lotar puts such bans on every T3 Code and Amp job, so its jobs would stop starting with that harnessmux. This ticket adapts lotar first. HARN-124 is built and waits for it.
 
@@ -166,4 +210,27 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T04:07:27.431757+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fd5382415d72c8bc3f732fb0ea6b64495d3d0ce10fb193ac9b9ca1a7e664ed5
+- at: 2026-12-23T04:12:07.445259+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-23T04:12:23.000319+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
 fix_provider: claude

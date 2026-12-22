@@ -88,8 +88,9 @@ fn a_queued_worktree_job_waits_while_the_disk_is_under_the_floor() {
     let text = lotar(&root, "500").args(["agent", "list-jobs"]).output().unwrap();
     assert!(String::from_utf8_lossy(&text.stdout).contains("new jobs wait for disk space: 41.5 GB free"), "{}", String::from_utf8_lossy(&text.stdout));
 
-    // Under the new floor of 40 GB the gate reads again at once and the job starts.
-    config(40);
+    // The running worker takes `config set` without a restart (DEV-1578): under
+    // the new floor of 40 GB it reads again at once and the job starts.
+    assert!(lotar(&root, "500").args(["config", "set", "agent.disk_gate.min_free_gb", "40"]).status().unwrap().success());
     let deadline = Instant::now() + Duration::from_secs(30);
     while !marker.exists() {
         assert!(Instant::now() < deadline, "the held job did not start: {}", json(&root, &["agent", "queue"]));

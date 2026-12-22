@@ -10,7 +10,9 @@ import type {
     AgentMemoryGateConfig,
     AgentMergeConfig,
     AgentModelName,
+    AgentPlannerConfig,
     AgentProviderGateConfig,
+    AgentProviderHealthConfig,
     AgentStallConfig,
     AgentWorktreeConfig,
 } from './agentTypes'
@@ -1642,6 +1644,8 @@ export interface ResolvedConfigDTO {
     agent_disk_gate?: AgentDiskGateConfig
     agent_stall?: AgentStallConfig
     agent_provider_gate?: AgentProviderGateConfig
+    agent_provider_health?: AgentProviderHealthConfig
+    agent_planner?: Record<string, AgentPlannerConfig>
     agent_job_history?: AgentJobHistoryConfig
     agent_model_prices?: Record<string, { input?: number; cache_read?: number; cache_write?: number; output?: number }>
     /** `agent.providers` (DEV-1208): changes to and additions of the built-in providers. */

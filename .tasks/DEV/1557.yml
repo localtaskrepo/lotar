@@ -1,16 +1,17 @@
 title: sprint normalize --write skips the sprints lock and can overwrite a change made at the same time
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T16:30:29.714920+00:00
-modified: 2026-12-23T00:33:41.596919+00:00
+modified: 2026-12-23T04:07:05.291581+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1550
   - DEV-1590
+  - DEV-1523
+  - DEV-1606
 comments:
 - date: 2026-12-22T19:25:57.312622+00:00
   author: claude
@@ -101,11 +102,53 @@ comments:
     - **Setup:** `worktree.ts create` ran without errors.
     - **Findings:** none. No tickets filed.
   job: job-20261222T221533.490Z-813
+- date: 2026-12-23T04:04:52.886743+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1557` is in `main`.
+
+    - Rebased `agent/DEV-1557` onto `main` (`df3025a4acce`): `e1e6bc68069b`
+    - Waited 6 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `e1e6bc68069b`: https://github.com/localtaskrepo/lotar/actions/runs/51241617998
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1557` onto `main` (`011460e520f3`): `ae40e6202d61`
+    - The CI run passed on `e1e6bc68069b`, and the rebase onto `main` was clean: `ae40e6202d61` landed without a new run
+    - Fast-forwarded `main` to `ae40e6202d61`
+    - Amended the pending `.tasks` changes into the merged commit: `da3a16310760`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: '011460e52'
+      what: DEV-1571 Calendar hover card runs off the screen when a ticket has many attachments
+    - hash: da3a16310
+      what: DEV-1557 sprint normalize --write skips the sprints lock and can overwrite a change made at the same time
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51241617998, on `e1e6bc68069b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51241617998, on `e1e6bc68069b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51241617998, on `e1e6bc68069b` before a clean rebase'
+- date: 2026-12-23T04:06:19.154633+00:00
+  author: automation
+  text: DEV-1557 is on main (`@localtaskrepo/lotar` at `da3a16310`, `step lotar` at `da3a16310`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: da3a163107600069bc0105fbd9c2defb0acbd189
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21bb7ae6e28f7e9986f743e11ccb0bb7e36bbda9904d1e017194cb3fbcb7cc0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26319cf775eb66652958277c21ea735377430df122c75f66337fbdef0dc7c823
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9f6f240b5c44c3374cc0a7a3918d1bf2d90fb946e22fa26adf89c9a1aa22c9f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f8cd469433c0262df5346399863b0cd94a760d5dc0e6d3db2c5f269e63ad9f6
+releases:
+- 34
 description: |-
   `lotar sprint normalize --write` reads each sprint file, rewrites it in canonical form and saves it with plain `fs::write` (`crates/lotar-lib/src/cli/handlers/sprint/operations/normalize.rs`, the `SprintNormalizeMode::Write` branch). The sprint writes in `crates/lotar-tasks/src/services/sprint_service.rs` hold the sprints lock (`with_storage_lock` with `sprint_lock_name()`) and save with `atomic_write_file`.
 
@@ -122,7 +165,6 @@ description: |-
   - [x] Output and exit codes stay as `docs/help/sprints.md` describes.
 tags:
 - spare
-- review-returned
 history:
 - at: 2026-12-22T16:30:40.772537+00:00
   actor: claude
@@ -233,4 +275,48 @@ history:
   - field: tags
     old: spare, review-returned, review-passed
     new: spare, review-returned
+- at: 2026-12-23T04:04:55.743388+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, live-pending
+- at: 2026-12-23T04:06:18.828106+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T04:06:19.446702+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T04:06:19.912574+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T04:06:20.959477+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T04:06:28.628444+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T04:06:28.929439+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-23T04:07:05.291581+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1606"]}'
 fix_provider: claude
