@@ -1,16 +1,72 @@
 title: 'Next prerelease: a Release run that failed is never rerun, so an empty prerelease stays public'
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-22T16:30:18.968256+00:00
-modified: 2026-12-22T16:30:30.013064+00:00
+modified: 2026-12-22T18:27:41.496144+00:00
 effort: 2.19pt
 relationships:
+  blocks:
+  - DEV-1561
   related:
   - DEV-1550
   - DEV-1412
   - DEV-1414
+  - DEV-1553
+  - DEV-1554
+  - DEV-1561
+comments:
+- date: 2026-12-22T18:24:51.392491+00:00
+  author: claude
+  text: |-
+    The hourly `next.yml` run now reruns the failed jobs of the newest next tag's Release run, at most twice.
+
+    - `v0.18.0-next.4` failed today too (run `51116857066`, no macOS runner, 0 files). If it is still the newest tag after the merge, the next hourly run retries it.
+    - Running, successful, cancelled and older runs are left alone. A new green commit still gets its tag, now before any retry, so a refused rerun can't hold it back.
+    - The Release run is now found by tag name, not commit.
+    - Without the fix the failed-run test fails. A dry run on live GitHub data with writes stubbed chose `gh run rerun 51019698465 --failed` for `next.3` (this clone didn't have `next.4` yet).
+    - Rerun safety is noted in the description. A failure in the middle of publishing was checked by reading `release.yml`, not by a real run.
+    - A release that stays empty is left public; `docs/release-guide.md`, "Failed next builds", says why it is harmless and how to complete it by hand.
+    - Two reruns would not always do: `v0.16.6` and `v0.16.19` needed three. I kept your ticket's limit.
+    - No overlap with `main` or the running threads (DEV-1553, DEV-1554).
+  report:
+    commits:
+    - hash: 14b6a7ec1
+      what: rerun the newest next tag's failed Release run
+    checks:
+    - command: npm run test:release
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec maps to these files
+    - command: actionlint .github/workflows/next.yml
+      result: passed
+    - command: cargo nextest run -p lotar-lib -E 'test(/dev291/)'
+      result: passed
+    - command: a real rerun started by next.yml
+      result: not_run
+      reason: needs the merge on GitHub
+    next: Review, then merge. The next failed Release run of the newest next tag shows attempt 2 within the hour.
+  job: job-20261222T181807.599Z-499
+- date: 2026-12-22T18:27:29.299690+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `14b6a7ec1` diff, the ticket and its Done when, `release.yml` (no concurrency group), recent `main` commits to the touched files (none conflict).
+    - `planNext` now finds the Release run by tag (`headBranch`) and reruns `--failed` only for the newest tag, on `failure`/`timed_out`, while `attempt < 3`. Running, successful, cancelled and older runs are left alone; the new tag is made first.
+    - Live `gh run list ... --json databaseId,headBranch,status,conclusion,attempt` returns these fields, with `v0.18.0-next.4` failed at attempt 1: the first hourly run after merge reruns it.
+    - Reran: `node --test scripts/tests/next-prerelease.test.mjs scripts/tests/release-page.test.mjs` (32 pass), `oxlint` on the changed scripts, `actionlint .github/workflows/next.yml`: all clean. The new tests fail against `main`'s script.
+    - `worktree.ts create` ran without output or error.
+    - Minor, filed: [DEV-1561](https://lotar.pyxzl.net/task/DEV-1561). When a run tags a newer commit, it still reruns the superseded tag, which spends scarce macOS runners. DEV-1561 depends on DEV-1555.
+  job: job-20261222T182503.974Z-512
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50c78c68f7cff49e1a6d4b89eb4598568ca66637a3fd3fed0100354401b8a0f3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33a9328f509e589122b40645e5d2ce1b3d7d59beb3b7f9ed0650ebc023accb7d
 description: |-
   Two of the three `v0.18.0-next` releases have no files. GitHub gave their macOS jobs no runner ("The job was not acquired by Runner of type hosted even after multiple attempts"), and nothing ran those jobs again.
 
@@ -28,14 +84,100 @@ description: |-
 
   ## Done when
 
-  - [ ] The newest next tag's failed Release run gets its failed jobs rerun, up to the limit; a running, successful or older run does not.
-  - [ ] After the limit, the next green commit still gets a new tag as today.
-  - [ ] A run that failed after some publish steps had finished can be rerun safely: checked in `release.yml` and noted here.
-  - [ ] `scripts/tests/next-prerelease.test.mjs` covers failed, failed at the limit, running and successful; the failed case fails without the fix.
-  - [ ] `docs/release-guide.md` describes the new behaviour, and what happens to a release that stays empty.
+  - [x] The newest next tag's failed Release run gets its failed jobs rerun, up to the limit; a running, successful or older run does not.
+  - [x] After the limit, the next green commit still gets a new tag as today.
+  - [x] A run that failed after some publish steps had finished can be rerun safely: checked in `release.yml` and noted here.
+  - [x] `scripts/tests/next-prerelease.test.mjs` covers failed, failed at the limit, running and successful; the failed case fails without the fix.
+  - [x] `docs/release-guide.md` describes the new behaviour, and what happens to a release that stays empty.
+
+  ## Rerun safety (checked in `release.yml`)
+
+  - `gh run rerun --failed` repeats only jobs that did not succeed, and their dependents. It includes jobs marked `cancelled` (no runner): 6 stable releases, such as `v0.16.19` (run 49592476719), finished that way, using artifacts from earlier attempts.
+  - Archives: `build-and-release` reruns only if it failed itself, so nothing was published from it yet. Assets are overwritten.
+  - npm: versions already published are skipped. crates.io and Scoop: skipped for prereleases.
+  - Docker: the version tag is pushed again. Homebrew: an unchanged formula makes no commit.
+  - `next` pointers: `next-channel.mjs` stops an older build from moving them back.
+  - Limit: build artifacts are kept 3 days; the hourly reruns come well before that.
+tags:
+- spare
 history:
 - at: 2026-12-22T16:30:30.013064+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.19pt
+- at: 2026-12-22T18:18:07.198675+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T18:18:07.368953+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T18:18:30.188517+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T18:18:31.572778+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50c78c68f7cff49e1a6d4b89eb4598568ca66637a3fd3fed0100354401b8a0f3
+- at: 2026-12-22T18:24:51.177106+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +14 -5 lines
+- at: 2026-12-22T18:24:51.893410+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1553","DEV-1554"]}'
+- at: 2026-12-22T18:25:03.445193+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-22T18:26:30.398168+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33a9328f509e589122b40645e5d2ce1b3d7d59beb3b7f9ed0650ebc023accb7d
+- at: 2026-12-22T18:27:17.767472+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1561"]}'
+- at: 2026-12-22T18:27:27.487995+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1561"]}'
+- at: 2026-12-22T18:27:40.996682+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-22T18:27:41.496144+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

@@ -3,14 +3,14 @@ import test from 'node:test';
 import { cargoVersion, planNext } from '../../.github/scripts/next-prerelease.mjs';
 
 const commit = (sha, version = '0.17.0', tagged = false) => ({ sha, version, tagged });
+const releaseRun = (overrides) => ({ id: 7, status: 'completed', conclusion: 'success', attempt: 1, ...overrides });
 const plan = (overrides) =>
     planNext({
         version: '0.17.0',
         commits: [],
         green: new Set(),
         tags: [],
-        releaseRuns: () => true,
-        tagCommit: (tag) => `sha-of-${tag}`,
+        releaseRun: () => releaseRun(),
         ...overrides,
     });
 
@@ -24,7 +24,7 @@ test('tags the newest green commit with the next number', () => {
         green: new Set(['c2', 'c1']),
         tags: ['v0.16.19', 'v0.17.0-next.9', 'v0.17.0-next.10'],
     });
-    assert.deepEqual(result, { retry: null, target: 'c2', tag: 'v0.17.0-next.11' });
+    assert.deepEqual(result, { retry: null, rerun: null, target: 'c2', tag: 'v0.17.0-next.11' });
 });
 
 test('never tags a green commit that carries an older version', () => {
@@ -34,7 +34,7 @@ test('never tags a green commit that carries an older version', () => {
         green: new Set(['old']),
         tags: ['v0.16.19'],
     });
-    assert.deepEqual(result, { retry: null, target: null, tag: null });
+    assert.deepEqual(result, { retry: null, rerun: null, target: null, tag: null });
 });
 
 test('stops at a tagged commit', () => {
@@ -52,12 +52,52 @@ test('dispatches the newest next tag again when its Release run never started', 
     const result = plan({
         commits: [commit('c2'), commit('c1', '0.17.0', true)],
         tags: ['v0.17.0-next.1', 'v0.17.0-next.2'],
-        releaseRuns: (sha) => sha !== 'sha-of-v0.17.0-next.2',
+        releaseRun: (tag) => (tag === 'v0.17.0-next.2' ? undefined : releaseRun()),
     });
-    assert.deepEqual(result, { retry: 'v0.17.0-next.2', target: null, tag: null });
+    assert.deepEqual(result, { retry: 'v0.17.0-next.2', rerun: null, target: null, tag: null });
 });
 
-test('a started Release run is not dispatched again', () => {
-    const result = plan({ tags: ['v0.17.0-next.1'] });
-    assert.equal(result.retry, null);
+test('a running or successful Release run is neither dispatched nor rerun', () => {
+    for (const run of [
+        releaseRun(),
+        releaseRun({ status: 'queued', conclusion: '' }),
+        releaseRun({ status: 'in_progress', conclusion: '' }),
+        releaseRun({ status: 'in_progress', conclusion: '', attempt: 2 }),
+        // Someone stopped it: not a failure.
+        releaseRun({ conclusion: 'cancelled' }),
+    ]) {
+        const result = plan({ tags: ['v0.17.0-next.1'], releaseRun: () => run });
+        assert.deepEqual(result, { retry: null, rerun: null, target: null, tag: null }, JSON.stringify(run));
+    }
+});
+
+test("reruns the newest next tag's failed Release run, at most twice (DEV-1555)", () => {
+    const rerun = (overrides) =>
+        plan({ tags: ['v0.17.0-next.1'], releaseRun: () => releaseRun({ conclusion: 'failure', ...overrides }) }).rerun;
+    assert.deepEqual(rerun({ attempt: 1 }), { tag: 'v0.17.0-next.1', id: 7, attempt: 2 });
+    assert.deepEqual(rerun({ attempt: 2 }), { tag: 'v0.17.0-next.1', id: 7, attempt: 3 });
+    assert.deepEqual(rerun({ conclusion: 'timed_out' }), { tag: 'v0.17.0-next.1', id: 7, attempt: 2 });
+    assert.equal(rerun({ attempt: 3 }), null);
+});
+
+test('leaves the failed Release run of an older next tag alone', () => {
+    const result = plan({
+        tags: ['v0.17.0-next.9', 'v0.17.0-next.10'],
+        releaseRun: (tag) => releaseRun(tag === 'v0.17.0-next.9' ? { conclusion: 'failure' } : {}),
+    });
+    assert.equal(result.rerun, null);
+});
+
+test('a failed Release run never holds back the next green commit, before or at the limit', () => {
+    for (const attempt of [1, 3]) {
+        const result = plan({
+            commits: [commit('c2'), commit('c1', '0.17.0', true)],
+            green: new Set(['c2', 'c1']),
+            tags: ['v0.17.0-next.1'],
+            releaseRun: () => releaseRun({ conclusion: 'failure', attempt }),
+        });
+        assert.equal(result.target, 'c2');
+        assert.equal(result.tag, 'v0.17.0-next.2');
+        assert.equal(result.rerun === null, attempt === 3);
+    }
 });

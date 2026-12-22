@@ -1,0 +1,62 @@
+title: Loop guard counts jobs without a model (runner command), so screenshot checks use up max_iterations
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T17:17:49.655701+00:00
+modified: 2026-12-22T18:26:43.182199+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1421
+  - DEV-1480
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fd2e1e08ccb2230277926fe8df03bdff56fec5bb2a6641498251176697f6c56
+description: |-
+  Found by STD-1298 (standards). loop_guard_count in crates/lotar-agent/src/services/automation_service.rs counts every ended job on the ticket, also those of command profiles (@review-shots, @review-shots-retry, @review-docs: scripts, no model, no cost). DEV-1480 was refused its review on 2026-12-20 at 10 jobs, some of them screenshot checks (4 on the ticket in all), and stood still until 2026-12-21; OPGA-10 was refused too, with 3 screenshot checks among its jobs.
+
+  ## Done when
+
+  - [ ] Ended jobs whose runner is command don't count toward max_iterations while agent jobs run between them; jobs of every other runner count as now, failed and cancelled ones too.
+  - [ ] A loop made only of command jobs is still stopped: such jobs keep a limit of their own (the same number is enough), and the refusal comment says which limit was reached.
+  - [ ] A job log that names no runner counts as an agent job.
+  - [ ] The next possible start in the refusal comment follows from the counted jobs only.
+  - [ ] max_iterations 0 and the reset by an answer work as now; the merge job is never refused (DEV-1421).
+  - [ ] Tests for each case, one failing before; docs/help/automation.md says what counts.
+tags:
+- agents
+- spare
+history:
+- at: 2026-12-22T17:17:55.280389+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1421","DEV-1480"]}'
+- at: 2026-12-22T17:18:00.590676+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T18:25:33.858832+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents
+    new: agents, spare
+- at: 2026-12-22T18:25:34.166911+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T18:26:40.813217+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T18:26:43.182199+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fd2e1e08ccb2230277926fe8df03bdff56fec5bb2a6641498251176697f6c56

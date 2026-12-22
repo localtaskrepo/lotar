@@ -1,15 +1,19 @@
 title: lotar show takes several tickets and several comments in one call
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-22T16:29:29.372901+00:00
-modified: 2026-12-22T16:30:03.139795+00:00
+modified: 2026-12-22T18:24:51.893149+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1551
   - DEV-1542
+  - DEV-1555
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A150da4830563d9a1a3252954d8ea6cbaed9395187dad90ffa2cc020e394688a6
 description: |-
   Agents read several tickets, or several comments of one ticket, by calling `lotar show` in a shell loop with their own separators, because it takes one ID and one comment number.
 
@@ -31,6 +35,8 @@ description: |-
   - [ ] `--comment` or `--last` with more than one ticket is refused, and so is any two of `--brief`, `--comment` and `--last` together.
   - [ ] `--format json` with one ID, or one `--comment` number, keeps today's shape. Several give one valid JSON document, described in the help, that also names the IDs or numbers not found.
   - [ ] `lotar view` and `lotar task show` do the same. Tests cover each case, and `docs/help/task.md` describes it.
+tags:
+- spare
 history:
 - at: 2026-12-22T16:29:40.469801+00:00
   actor: claude
@@ -42,3 +48,30 @@ history:
   changes:
   - field: effort
     new: 3.96pt
+- at: 2026-12-22T18:18:05.988003+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T18:18:06.146563+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T18:18:23.526084+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T18:18:28.901499+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A150da4830563d9a1a3252954d8ea6cbaed9395187dad90ffa2cc020e394688a6
+- at: 2026-12-22T18:24:51.893149+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1555"]}'

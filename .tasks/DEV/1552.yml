@@ -1,17 +1,17 @@
 title: 'A job that reuses a ticket''s session seconds after the last job there ended fails: the session still has an owner'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T16:18:35.836754+00:00
-modified: 2026-12-22T16:57:51.085523+00:00
+modified: 2026-12-22T17:23:11.404738+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1230
   - DEV-1350
   - DEV-1551
+  - DEV-1523
 comments:
 - date: 2026-12-22T16:43:54.734709+00:00
   author: claude
@@ -66,9 +66,49 @@ comments:
     - **Docs:** `docs/help/agent.md` matches the new behaviour. No UI changes, so no screenshots were needed.
     - **Tickets filed:** none.
   job: job-20261222T164418.235Z-442
+- date: 2026-12-22T17:11:45.157572+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1552` is in `main`.
+
+    - Rebase onto `main` changed nothing (`4163b2e6b8d1`)
+    - Waited 44 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `4163b2e6b8d1`: https://github.com/localtaskrepo/lotar/actions/runs/51116718588
+    - Fast-forwarded `main` to `4163b2e6b8d1`
+    - Amended the pending `.tasks` changes into the merged commit: `a1b837f6f59e`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[fresh-credits:session-owner-race]`
+  report:
+    commits:
+    - hash: a1b837f6f
+      what: 'DEV-1552 A job that reuses a ticket''s session seconds after the last job there ended fails: the session still has an owner'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51116718588'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51116718588'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51116718588'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-22T17:23:00.014903+00:00
+  author: automation
+  text: DEV-1552 is on main (`@localtaskrepo/lotar` at `a1b837f6f`, `step lotar` at `a1b837f6f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a1b837f6f59e0666329019b863f29f8156064428
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60163dc74a7d1de08f4acecf1ddcc92a9ab808e3412e093af66c2fdc21f4543d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcf2e0fc8c115a2d6790d2ca294c88984131eebd6a595bfdb88715e8ad86389a
+releases:
+- 34
 description: |-
   Found in the fresh-credits session (STD-404) on 2026-12-22. Three of about 950 jobs since 2026-12-21 failed to start because the previous job of the same session had not let it go yet:
 
@@ -157,5 +197,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-22T17:11:46.522330+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-22T17:22:59.256841+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T17:23:00.262684+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T17:23:01.875272+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-22T17:23:03.606632+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T17:23:11.021349+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T17:23:11.404738+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude

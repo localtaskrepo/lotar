@@ -370,6 +370,9 @@ test('next.yml dispatches the release on its tag, which only a tag ref publishes
     assert.match(run, /node \.github\/scripts\/next-prerelease\.mjs/);
     const script = readFileSync(new URL('../../.github/scripts/next-prerelease.mjs', import.meta.url), 'utf8');
     assert.match(script, /gh\('workflow', 'run', 'release\.yml', '--repo', repo, '--ref', plan\.tag\)/);
+    // Only the failed jobs: a full rerun would build and sign archives again that npm may already carry (DEV-1555).
+    assert.match(script, /gh\('run', 'rerun', String\(id\), '--repo', repo, '--failed'\)/);
+    assert.equal(next.jobs['tag-next'].permissions.actions, 'write');
     assert.ok('workflow_dispatch' in workflow.on);
     assert.equal(workflow.jobs['require-qa-green'].if, "${{ github.ref_type == 'tag' }}");
 });

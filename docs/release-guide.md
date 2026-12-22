@@ -67,10 +67,9 @@ Two channels, so a fix reaches this Mac within the hour and users once a week (o
   (`.github/scripts/next-prerelease.mjs`) takes the newest commit on `main` whose Quality
   Assurance run succeeded, that carries main's `Cargo.toml` version X.Y.Z and that no `v*` tag
   holds yet, tags it `vX.Y.Z-next.N` (N one more than the last), and dispatches `release.yml` on
-  the tag. The tag is created with the workflow token, which starts no workflow by itself. A next
-  tag whose Release run never started (a failed dispatch) is dispatched again by the next hourly
-  run. The build is a [prerelease](#prereleases): `brew install lotar-next`, npm and Docker
-  `next`. It reports its tag: `lotar --version` prints `lotar X.Y.Z-next.N (prerelease from
+  the tag. The tag is created with the workflow token, which starts no workflow by itself. The
+  same hourly run retries the newest next tag ([Failed next builds](#failed-next-builds)). The
+  build is a [prerelease](#prereleases): `brew install lotar-next`, npm and Docker `next`. It reports its tag: `lotar --version` prints `lotar X.Y.Z-next.N (prerelease from
   main, not a release)` and the web UI `LoTaR vX.Y.Z-next.N · prerelease` (the build sets
   `LOTAR_BUILD_VERSION`; DEV-1469), and each start of `lotar serve` logs it with the time it started
   serving (`Build: lotar X.Y.Z-next.N, serving since <UTC>`, once the socket is bound), which
@@ -108,6 +107,33 @@ switching is `brew uninstall lotar && brew install lotar-next`. The lotar servic
 formula is installed, not `/opt/homebrew/opt/lotar/bin/lotar`, which the uninstall removes. The
 standards repo upgrades `lotar-next` within the hour, and its live check waits for the first next
 build that holds a ticket's commit ([STD-1002](https://standards.pyxzl.net/task/STD-1002)).
+
+### Failed next builds
+
+Each hourly `next.yml` run looks at the newest next tag's Release run (DEV-1555):
+
+| Release run | What happens |
+| --- | --- |
+| never started (a failed dispatch) | dispatched again |
+| failed or timed out | its failed jobs are rerun, `gh run rerun <id> --failed`, at most twice (three attempts in all) |
+| running, successful, or cancelled by someone | nothing |
+
+The usual failure is GitHub having no macOS runner ("The job was not acquired by Runner of type
+hosted"). Only the newest tag is retried, and a failed one holds nothing back: a newer green commit
+gets its own tag in the same hour, and from then on only that tag is retried. The new tag is made
+first, so a retry that GitHub refuses fails the `next.yml` run without stopping the new build.
+
+A rerun is safe after some publish steps have finished. It repeats only the jobs that did not
+succeed and those that depend on them, so archives are never rebuilt once a later job has published
+them. npm versions already published are skipped, GitHub assets and the Docker version tag are
+overwritten, an unchanged Homebrew formula makes no commit, and `next-channel.mjs` keeps an older
+build from moving a `next` pointer back.
+
+A next build that still fails stays as it is: a public prerelease without files if it failed before
+the upload. Nothing installs it, because the `next` pointers move only after the upload, and the next
+build contains its commits. Leave its tag, which the numbering and the commit search read. To
+complete it anyway, run `gh run rerun <id> --failed` by hand, within 30 days of the run and, as the
+build output is kept that long, 3 days of its builds.
 
 ## Tickets waiting for a release
 

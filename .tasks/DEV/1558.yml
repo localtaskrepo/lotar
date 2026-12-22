@@ -1,14 +1,17 @@
 title: Test serve_streams_the_count_of_tickets_waiting_for_you hangs at random and leaves its lotar serve running
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-22T17:03:52.279238+00:00
-modified: 2026-12-22T17:03:54.079519+00:00
+modified: 2026-12-22T18:25:46.882792+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1480
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64bda815bb62dd39b72fef42a6cf436bb2d733896752fa32a4e9e34613cf52aa
 description: |-
   Found in the fresh-credits checks (STD-404) on 2026-12-22, main at 7d2585f8e (GitHub CI green on it).
 
@@ -25,6 +28,7 @@ description: |-
   - [ ] 20 runs alone pass, or the wait no longer depends on one file-watcher event.
 tags:
 - health
+- spare
 custom_fields:
   finding: fresh-credits:waiting-count-test-hang
 history:
@@ -38,3 +42,25 @@ history:
   changes:
   - field: effort
     new: 2.19pt
+- at: 2026-12-22T18:24:02.379827+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-22T18:24:02.546513+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T18:25:35.382518+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T18:25:46.882792+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64bda815bb62dd39b72fef42a6cf436bb2d733896752fa32a4e9e34613cf52aa

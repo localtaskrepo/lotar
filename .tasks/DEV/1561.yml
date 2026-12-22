@@ -1,0 +1,36 @@
+title: 'Next prerelease: the hourly run reruns a failed tag''s Release run even when it tags a newer commit in the same run'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-22T18:27:16.944296+00:00
+modified: 2026-12-22T18:27:27.488685+00:00
+effort: 2.19pt
+relationships:
+  depends_on:
+  - DEV-1555
+  related:
+  - DEV-1555
+description: |-
+  Found in the DEV-1555 review. In `.github/scripts/next-prerelease.mjs` (`planNext`, lines 48-57), `rerun` is set from the newest existing next tag before `target` is known. So when a new green commit gets `vX.Y.Z-next.N+1`, the same run also reruns the failed jobs of `next.N`, which the new build already contains. That rerun spends macOS runners (scarce, the usual cause of the failure) on a superseded build, in parallel with the new one.
+
+  ## Done when
+
+  - [ ] `planNext` sets no `rerun` when it returns a `target`; a test in `scripts/tests/next-prerelease.test.mjs` covers it.
+  - [ ] `docs/release-guide.md`, Failed next builds, says so.
+history:
+- at: 2026-12-22T18:27:17.767668+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1555"]}'
+- at: 2026-12-22T18:27:18.458156+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T18:27:27.488685+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1555"]}'
