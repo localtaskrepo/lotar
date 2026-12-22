@@ -1282,6 +1282,51 @@ fn sse_streams_job_log_lines_another_process_appends() {
     server.stop();
 }
 
+/// DEV-1546: the system can lose a file event (a busy `fseventsd` does). A line whose append nobody reports still
+/// goes out: here the log is a link, so the watched folder never hears of what its target gains.
+#[cfg(unix)]
+#[test]
+fn sse_streams_job_log_lines_no_file_event_reports() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join(".tasks");
+    let logs = tasks_dir.join("@agent-logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let target = elsewhere.path().join("target.jsonl");
+    std::fs::write(
+        &target,
+        concat!(
+            r#"{"type":"header","job_id":"job-unreported","ticket_id":"FOL-1","runner":"claude","created_at":"2026-11-21T10:00:00Z"}"#,
+            "\n",
+            r#"{"type":"event","kind":"agent_job_started","at":"2026-11-21T10:00:00Z","sequence":1}"#,
+            "\n"
+        ),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(&target, logs.join("job-unreported.jsonl")).unwrap();
+    let _guard_tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+    let _guard_ready = EnvVarGuard::set("LOTAR_SSE_READY", "1");
+    // The timer check of all files the tests turn on would hide the loss.
+    let _guard_poll = EnvVarGuard::set("LOTAR_ENABLE_POLL_WATCH", "0");
+
+    let mut server = start_server();
+    let (mut sse, leftover) = open_sse(server.port(), "debounce_ms=10&kinds=agent_job_started,agent_job_message&project=FOL&ready=1");
+    let _ = read_sse_events(&mut sse, 1, Duration::from_secs(5), leftover);
+
+    let mut log = std::fs::OpenOptions::new().append(true).open(&target).unwrap();
+    // Two lines: a late report of the link's own creation can still deliver the first.
+    let mut seen = Vec::new();
+    for sequence in [2, 3] {
+        writeln!(log, r#"{{"type":"event","kind":"agent_job_message","at":"2026-11-21T10:00:01Z","message":"unreported","sequence":{sequence}}}"#).unwrap();
+        for (kind, data) in read_sse_events(&mut sse, 1, Duration::from_secs(15), Vec::new()) {
+            let data: Value = serde_json::from_str(&data).expect("event JSON");
+            seen.push((kind, data["sequence"].as_u64().unwrap()));
+        }
+    }
+    server.stop();
+    assert_eq!(seen, [("agent_job_message".to_string(), 2), ("agent_job_message".to_string(), 3)]);
+}
+
 #[test]
 fn sse_includes_triggered_by_identity() {
     // Guard flags and tasks dir

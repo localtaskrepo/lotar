@@ -1,15 +1,15 @@
 title: Work in another repository that landed amended still counts as not on main, so Done is refused
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T06:27:51.221481+00:00
-modified: 2026-12-22T06:48:19.298932+00:00
+modified: 2026-12-22T07:22:36.379752+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1546
+  - DEV-1523
 comments:
 - date: 2026-12-22T06:39:16.414790+00:00
   author: claude
@@ -70,9 +70,49 @@ comments:
       result: not_run
       reason: backend-only change; single smoke failure already verified on main and tracked in DEV-1546
   job: job-20261222T064321.957Z-250
+- date: 2026-12-22T07:18:30.774075+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1545` is in `main`.
+
+    - Rebase onto `main` changed nothing (`1b5153fc3104`)
+    - Waited 9 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `1b5153fc3104`: https://github.com/localtaskrepo/lotar/actions/runs/50995360575
+    - Fast-forwarded `main` to `1b5153fc3104`
+    - Amended the pending `.tasks` changes into the merged commit: `800bed511cc2`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[landed-elsewhere:amended-merge]`
+  report:
+    commits:
+    - hash: 800bed511
+      what: DEV-1545 Work in another repository that landed amended still counts as not on main, so Done is refused
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50995360575'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50995360575'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50995360575'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-22T07:22:09.381482+00:00
+  author: automation
+  text: DEV-1545 is on main (`@localtaskrepo/lotar` at `800bed511`, `step lotar` at `800bed511`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 800bed511cc26a844b4f5af3c8699a44c1f6d413
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1130cff2b44aa432e2d62021bbfa6e7b34fe56716cd222272714c392334fca75
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace400427e20373fbcb05940762f57ff15c6513b4b81e9b6146183f31e8ff64fb
+releases:
+- 34
 description: |-
   A ticket whose work landed in another repository can't be set to Done when the merge agent amended the landed commit. The merge flow does that itself: it folds the main checkout's `.tasks` changes into it.
 
@@ -156,5 +196,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-22T07:18:32.471924+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-22T07:22:07.910915+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T07:22:09.591760+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T07:22:19.206432+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-22T07:22:27.262673+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T07:22:35.191214+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T07:22:36.379752+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude

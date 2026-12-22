@@ -134,7 +134,14 @@ fn start_tasks_watcher(tasks_dir: PathBuf, settled: Arc<WatcherSettled>, hub: Op
         let mut sprint_members: HashMap<Option<u32>, HashSet<String>> =
             order_snapshots.iter().map(|(id, tasks)| (*id, tasks.iter().cloned().collect())).collect();
         drop(settled);
+        let mut next_log_check = std::time::Instant::now() + LOG_CHECK_INTERVAL;
         loop {
+            if std::time::Instant::now() >= next_log_check {
+                for event in follower.unreported() {
+                    emit_followed_event(&event, &tasks_dir, hub.as_deref());
+                }
+                next_log_check = std::time::Instant::now() + LOG_CHECK_INTERVAL;
+            }
             // External log directories can be created by their worker after
             // startup. Attach the watcher as soon as they appear.
             for dir in outside.iter().filter(|dir| !outside_watched.contains(*dir)).cloned().collect::<Vec<_>>() {
@@ -152,17 +159,14 @@ fn start_tasks_watcher(tasks_dir: PathBuf, settled: Arc<WatcherSettled>, hub: Op
                     outside_watched.insert(dir);
                 }
             }
-            let first = if outside_watched.len() == outside.len() {
-                match rx.recv() {
-                    Ok(event) => event,
-                    Err(_) => break,
-                }
-            } else {
-                match rx.recv_timeout(Duration::from_millis(500)) {
-                    Ok(event) => event,
-                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
-                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
-                }
+            let mut wait = next_log_check.saturating_duration_since(std::time::Instant::now());
+            if outside_watched.len() < outside.len() {
+                wait = wait.min(Duration::from_millis(500));
+            }
+            let first = match rx.recv_timeout(wait) {
+                Ok(event) => event,
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
             };
             let mut paths: Vec<PathBuf> = Vec::new();
             let mut collect = |res: notify::Result<notify::Event>| {
@@ -208,6 +212,9 @@ fn start_tasks_watcher(tasks_dir: PathBuf, settled: Arc<WatcherSettled>, hub: Op
         drop(poll_watcher);
     });
 }
+
+/// How often the job logs' sizes are checked for lines the watcher did not report (DEV-1546).
+const LOG_CHECK_INTERVAL: Duration = Duration::from_secs(2);
 
 /// A watcher batch ends after this much quiet, or after `WATCH_BATCH_MAX`.
 const WATCH_BATCH_QUIET: Duration = Duration::from_millis(40);

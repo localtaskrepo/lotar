@@ -1,0 +1,90 @@
+title: 'Sprints page: a failed load shows an empty page and a toast instead of an inline error with retry'
+status: Blocked
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T07:18:01.059990+00:00
+modified: 2026-12-22T07:20:33.948521+00:00
+effort: 2.19pt
+relationships:
+  depends_on:
+  - DEV-1217
+  related:
+  - DEV-1217
+  parent: DEV-1489
+comments:
+- date: 2026-12-22T07:20:26.995129+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1217 (the Sprints page split); nothing changed yet.
+
+    - The code to fix moves in DEV-1217: `useSprintTasks.ts` and `useSprintTaskLists.ts` exist only on `agent/DEV-1217` (`15d01198a`, one finished commit, not on main yet). It also rewrites nearly all of `view/pages/SprintsList.vue`.
+    - A fix on main now would conflict with that rewrite and have to be done twice.
+    - Not run yet: the 503 check, tests and screenshots.
+    - Next, once DEV-1217 is on main: rebase, show an inline error with retry for each of the three loads (sprints, tasks, backlog order), add tests and before/after screenshots.
+  job: job-20261222T071925.855Z-271
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0b6cacaa5d2e83deba3a6edb69d96f940ffe5bf2df8a3dfc478bed08e3c8945a
+description: |-
+  Found while splitting the Sprints page (DEV-1217, left as it was because it changes what the user sees).
+
+  - When loading the sprints, their tasks or the backlog order fails, the page shows a toast that disappears and then looks like it has no sprints or tasks. Other pages show load failures inline.
+  - Places: `view/pages/SprintsList.vue:402`, `view/composables/sprints/useSprintTasks.ts:140`, `view/composables/sprints/useSprintTaskLists.ts:228` (line numbers of the DEV-1217 commit).
+
+  Check: make `/api/sprints/list` or `/api/tasks/list` answer 503 and open `/sprints`.
+
+  Done when: each failed load shows an inline error with a retry, never the empty view; the other loads still show their data; a test covers it.
+tags:
+- health
+- ui
+- spare
+- waits
+custom_fields:
+  finding: ui-errors:sprints-load
+history:
+- at: 2026-12-22T07:18:02.155494+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T07:19:21.497536+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui
+    new: health, ui, spare
+- at: 2026-12-22T07:19:22.755707+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T07:19:59.233554+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T07:20:06.045769+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0b6cacaa5d2e83deba3a6edb69d96f940ffe5bf2df8a3dfc478bed08e3c8945a
+- at: 2026-12-22T07:20:26.072761+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1217"]}'
+- at: 2026-12-22T07:20:26.618241+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, waits
+- at: 2026-12-22T07:20:33.948521+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

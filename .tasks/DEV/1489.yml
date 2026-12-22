@@ -5,7 +5,7 @@ type: Epic
 reporter: claude
 assignee: mallox
 created: 2026-12-20T02:12:55.238488+00:00
-modified: 2026-12-22T03:11:53.041970+00:00
+modified: 2026-12-22T07:18:01.461080+00:00
 due_date: 2027-02-15
 relationships:
   related:
@@ -58,6 +58,7 @@ relationships:
   - DEV-1515
   - DEV-1516
   - DEV-1529
+  - DEV-1547
 comments:
 - date: 2026-12-21T18:26:53.726910+00:00
   author: claude
@@ -267,3 +268,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1536"]}'
+- at: 2026-12-22T07:18:01.461080+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1547"]}'

@@ -355,6 +355,7 @@ Read [exposing the server](#notes) before using `--host` with anything but `loca
 
 - `notify` watches `.tasks` recursively when the server starts. Any create/modify/remove event under a project directory emits a `project_changed` SSE payload with `{ "name": "<PREFIX>" }` so browsers refresh caches or task lists.
 - The server debounces each SSE connection; the client chooses the window with the `debounce_ms` parameter, or `LOTAR_SSE_DEBOUNCE_MS` sets the fallback.
+- The logs of agent jobs other processes run are also checked every 2 seconds, so their live lines arrive when the system reports a file change late or not at all.
 - Some setups do not report file changes, for example Docker bind mounts on macOS or Windows and network drives. Set `LOTAR_ENABLE_POLL_WATCH=1` there so the server also checks for changes on a timer.
 
 ## Data safety

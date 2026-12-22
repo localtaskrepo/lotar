@@ -16,6 +16,8 @@ use std::path::{Path, PathBuf};
 struct Followed {
     /// Bytes read up to the end of the last complete line.
     offset: u64,
+    /// The log's size when it was last looked at; another size now means `changed` has something to read.
+    size: u64,
     /// Lines that end at or before this offset were in the log when the server started: they set the job's fields
     /// but are not sent.
     sent_from: u64,
@@ -48,7 +50,7 @@ impl LogFollower {
             let Ok(entries) = std::fs::read_dir(dir) else { continue };
             for path in entries.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| is_job_log(path)) {
                 let size = std::fs::metadata(&path).map_or(0, |metadata| metadata.len());
-                logs.insert(path, Followed { sent_from: size, ..Followed::default() });
+                logs.insert(path, Followed { size, sent_from: size, ..Followed::default() });
             }
         }
         Self { dirs, logs }
@@ -95,6 +97,7 @@ impl LogFollower {
         if file.seek(SeekFrom::Start(followed.offset)).is_err() || file.read_to_end(&mut appended).is_err() {
             return Vec::new();
         }
+        followed.size = followed.offset + appended.len() as u64;
         let Some(complete) = appended.iter().rposition(|byte| *byte == b'\n').map(|last| last + 1) else {
             return Vec::new();
         };
@@ -112,6 +115,22 @@ impl LogFollower {
         }
         followed.offset += complete as u64;
         events
+    }
+
+    /// The events of every followed log whose size changed without a call of `changed`: the system can report a
+    /// file change late or never (a busy `fseventsd`, DEV-1546).
+    pub fn unreported(&mut self) -> Vec<ApiEvent> {
+        let mut grown = Vec::new();
+        for dir in &self.dirs {
+            let Ok(entries) = std::fs::read_dir(dir) else { continue };
+            for path in entries.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| is_job_log(path)) {
+                let known = self.logs.get(&path).map(|followed| followed.size);
+                if std::fs::metadata(&path).is_ok_and(|metadata| known != Some(metadata.len())) {
+                    grown.push(path);
+                }
+            }
+        }
+        grown.iter().flat_map(|path| self.changed(path)).collect()
     }
 }
 
@@ -235,6 +254,29 @@ mod tests {
         assert_eq!(ended[0].data["finished_at"], "2026-11-21T10:01:00Z");
         assert_eq!(ended[0].data["exit_code"], 0);
         assert!(follower.changed(&log).is_empty(), "nothing is sent twice");
+    }
+
+    /// DEV-1546: lines of logs no file event named go out once, also in a new log and one from before the start.
+    #[test]
+    fn unreported_lines_go_out_once() {
+        let (_dir, tasks) = tasks_dir();
+        let logs = tasks.join("@agent-logs");
+        let (old, new) = (logs.join("job-follow-old.jsonl"), logs.join("job-follow-new.jsonl"));
+        append(&old, &format!("{}\n{}\n", HEADER.replace("JOB", "job-follow-old"), event("agent_job_started", 1, "")));
+        let mut follower = LogFollower::new(&tasks);
+        assert!(follower.unreported().is_empty(), "a log from before the start is not replayed");
+
+        let sent = |events: Vec<crate::api_events::ApiEvent>| events.iter().map(|event| event.data["sequence"].as_u64().unwrap()).collect::<Vec<_>>();
+        append(&old, &format!("{}\n", event("agent_job_message", 2, "later")));
+        assert_eq!(sent(follower.unreported()), [2]);
+        append(&new, &format!("{}\n{}\n", HEADER.replace("JOB", "job-follow-new"), event("agent_job_started", 1, "")));
+        assert_eq!(sent(follower.unreported()), [1]);
+        assert!(follower.unreported().is_empty());
+        assert!(follower.changed(&new).is_empty(), "a late file event sends nothing twice");
+
+        append(&new, &format!("{}\n", event("agent_job_message", 2, "reported")));
+        assert_eq!(sent(follower.changed(&new)), [2]);
+        assert!(follower.unreported().is_empty(), "nor does the check after a file event");
     }
 
     /// Logs from before the server started are not replayed, but their header still names the job.

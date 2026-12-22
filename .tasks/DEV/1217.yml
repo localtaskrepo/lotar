@@ -1,16 +1,17 @@
 title: 'Refactor 14: split the oversized web UI components and load data the same way everywhere'
-status: InProgress
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:27:08.240241+00:00
-modified: 2026-12-22T05:47:52.785521+00:00
+modified: 2026-12-22T07:30:00.912440+00:00
 relationships:
   depends_on:
   - DEV-1215
   blocks:
   - DEV-1218
+  - DEV-1547
   related:
   - DEV-1174
   - DEV-1191
@@ -25,6 +26,8 @@ relationships:
   - DEV-1489
   - DEV-1541
   - DEV-1537
+  - DEV-1547
+  - DEV-1546
   parent: DEV-1489
 comments:
 - date: 2026-12-08T16:29:31.632788+00:00
@@ -79,9 +82,547 @@ comments:
 - date: 2026-12-20T02:15:38.418952+00:00
   author: claude
   text: 'Triage 2026-12-19, owner approved ("Apply all"): set up like DEV-1214. Blocked on `@fix`, tags `spare` and `waits`, depends on DEV-1215, child of epic DEV-1489; continues by itself once those are Done. Due date dropped (the chain orders the steps); description refreshed (stale `agent_job_service.rs` line refs, "waits for go-ahead" removed).'
+- date: 2026-12-22T07:21:38.097804+00:00
+  author: claude
+  text: |-
+    The seven oversized UI components are split and share one sprint dialog and one way to read live events; nothing is meant to change for users except the small fixes below.
+
+    **Size (lines before → after)**
+    - `TaskPanel.vue` 3,801 → 1,275
+    - `TasksList.vue` about 2,500 → 1,104
+    - `SprintsList.vue` 3,466 → 525
+    - `FilterBar.vue` 2,334 → 886
+    - `SyncHub.vue` 2,423 → 160
+    - `AutomationRuleDialog.vue` 1,601 → 492 (now in `components/automation/`)
+    - `Board.vue` 2,347 → 450
+    - The parts are in `view/components/` and `view/composables/`, one folder per page or component.
+
+    **Shared now**
+    - `SprintAssignDialog.vue` serves the tasks page and the task panel.
+    - `utils/sseJson.ts` (`onJson`, `eventJson`) replaces the repeated event parsing; event types are in `api/types.ts`.
+    - Panel styles that used to leak onto other pages are scoped.
+
+    **Data loading and errors**
+    - Sprints still loads directly, not through the task store: its rows combine several queries under one limit for done tickets, and the store would send extra requests.
+    - Releases, Dependencies and Agent jobs are unchanged: they use other endpoints than the store.
+    - Sprints still shows load failures as a toast and an empty page. Changing that is visible, so it is [DEV-1547](https://lotar.pyxzl.net/task/DEV-1547).
+
+    **Old flaws fixed on the way**
+    - Sprints: `due:Today` or `due:Overdue` typed with capitals showed nothing (test added).
+    - Tasks: the bulk menu ran off the right edge and made the page scroll sideways.
+    - Sync: the mapping box stuck out of the remote dialog, and its example showed `\n` as text.
+    - Board: the Columns button had no name for screen readers at 390 px.
+    - API types and `docs/openapi.json`: a sync report's `entries` is optional, as the server already sends it.
+
+    **Small differences to know**
+    - Panel sprint dialog: takes the shared look (heading 16 px, was 20) and wording for "no sprints".
+    - Tasks: the sprint dialog can't be closed while it saves; the integrity toast uses the shared wording.
+    - Filter bar: text in a custom field's find box is lost if all custom fields disappear while it is open.
+    - Board: phone swipe state resets when the phone layout closes.
+
+    **Screenshots**
+    - All 216 are attached: 18 views, before and after, light and dark, 1920/1440/390.
+    - Visible changes only in `panel-sprint-dialog`, `tasks-bulk-menu` and `sync-remote-dialog` (linked below).
+    - Every other before/after pair is byte-identical or differs only by edge smoothing (at most 2 of 255 per colour), in some `panel`, `panel-large`, `panel-sync-dialog`, `tasks-delete-dialog`, `tasks-field-dialog` and `tasks-sprint-dialog` shots. lotar kept both names of identical files.
+    - Not compared: the bulk "Add to release…" dialog, disabled in the demo data.
+
+    **Live-event smoke tests on this Mac**
+    - `test:changed` without polling failed twice, 1-2 tests each, in `ui.releases`, `ui.relationships` and `ui.agent-jobs`.
+    - Not from this change: those three specs also fail with the old UI (3 of 8 runs) as with the new one (2 of 8).
+    - Cause: macOS drops file events here (DEV-1546, [STD-1270](https://standards.pyxzl.net/task/STD-1270)). With `LOTAR_ENABLE_POLL_WATCH=1` everything passes.
+
+    No conflict with main and no overlap in the changed files.
+
+    - [panel-sprint-dialog-after-dark-1440](attachment:panel-sprint-dialog-after-dark-1440.1a1da16adcea75cefb4c4046d9770905.png)
+    - [panel-sprint-dialog-after-dark-1920](attachment:panel-sprint-dialog-after-dark-1920.1ad7b367c73e976dbc302e9e08098c75.png)
+    - [panel-sprint-dialog-after-dark-390](attachment:panel-sprint-dialog-after-dark-390.5ab4ff10edfbbc47168101383e0db045.png)
+    - [panel-sprint-dialog-after-light-1440](attachment:panel-sprint-dialog-after-light-1440.e681f3a1d640c30973d0c08d5e04111d.png)
+    - [panel-sprint-dialog-after-light-1920](attachment:panel-sprint-dialog-after-light-1920.b79f242eb8a8c793a0a8c87b0e1a2558.png)
+    - [panel-sprint-dialog-after-light-390](attachment:panel-sprint-dialog-after-light-390.315b93fd181ceb51092078b1b755544d.png)
+    - [panel-sprint-dialog-before-dark-1440](attachment:panel-sprint-dialog-before-dark-1440.13096e8615664b0c586db2dc1ac1f089.png)
+    - [panel-sprint-dialog-before-dark-1920](attachment:panel-sprint-dialog-before-dark-1920.331c8707fe18e7833e6565bc4834149b.png)
+    - [panel-sprint-dialog-before-dark-390](attachment:panel-sprint-dialog-before-dark-390.9a8abba01a480f2c0d24934ac89739ba.png)
+    - [panel-sprint-dialog-before-light-1440](attachment:panel-sprint-dialog-before-light-1440.5013241944b2e293eaa0015c9162130c.png)
+    - [panel-sprint-dialog-before-light-1920](attachment:panel-sprint-dialog-before-light-1920.1c2dd7a0f36f86ab92b02ae87330d89d.png)
+    - [panel-sprint-dialog-before-light-390](attachment:panel-sprint-dialog-before-light-390.b2ef60bc8020e0facf26bcd413df6f2a.png)
+    - [sync-remote-dialog-after-dark-1440](attachment:sync-remote-dialog-after-dark-1440.345af032284630d8178f170668c13349.png)
+    - [sync-remote-dialog-after-dark-1920](attachment:sync-remote-dialog-after-dark-1920.d061c420cea781e2377fb023a0b60392.png)
+    - [sync-remote-dialog-after-dark-390](attachment:sync-remote-dialog-after-dark-390.f2cd8e49ca09f8ce688a52203e7da7af.png)
+    - [sync-remote-dialog-after-light-1440](attachment:sync-remote-dialog-after-light-1440.3743e790a8cdc4802ba4e9f7c91557b9.png)
+    - [sync-remote-dialog-after-light-1920](attachment:sync-remote-dialog-after-light-1920.f465b1108a201b95622431bfad5f48b9.png)
+    - [sync-remote-dialog-after-light-390](attachment:sync-remote-dialog-after-light-390.482a04997642a8d269ddc40330179dc9.png)
+    - [sync-remote-dialog-before-dark-1440](attachment:sync-remote-dialog-before-dark-1440.ebb48e50d9744ef544cbe2a8fc0e962b.png)
+    - [sync-remote-dialog-before-dark-1920](attachment:sync-remote-dialog-before-dark-1920.49181fb093864f7f9aec1d196ed2dfee.png)
+    - [sync-remote-dialog-before-dark-390](attachment:sync-remote-dialog-before-dark-390.57226268fc88a283fa8b4ab98b0d3853.png)
+    - [sync-remote-dialog-before-light-1440](attachment:sync-remote-dialog-before-light-1440.dd0337f9aa35fffce969d65c95946628.png)
+    - [sync-remote-dialog-before-light-1920](attachment:sync-remote-dialog-before-light-1920.537f1dacc85628a72a0ab6a50bb86a65.png)
+    - [sync-remote-dialog-before-light-390](attachment:sync-remote-dialog-before-light-390.913422dee951831024d9a53895f87917.png)
+    - [tasks-bulk-menu-after-dark-1440](attachment:tasks-bulk-menu-after-dark-1440.52bd52505afce85f9b1734275252e6dc.png)
+    - [tasks-bulk-menu-after-dark-1920](attachment:tasks-bulk-menu-after-dark-1920.72ccdbb4b35ff28111db553ccefd4b10.png)
+    - [tasks-bulk-menu-after-dark-390](attachment:tasks-bulk-menu-after-dark-390.b64a392081f109103bac7c9f66ae7e4d.png)
+    - [tasks-bulk-menu-after-light-1440](attachment:tasks-bulk-menu-after-light-1440.1f8a1675753bf6abb3a35962461a4658.png)
+    - [tasks-bulk-menu-after-light-1920](attachment:tasks-bulk-menu-after-light-1920.cf8ac29b7c2caac138b022060e0dd472.png)
+    - [tasks-bulk-menu-after-light-390](attachment:tasks-bulk-menu-after-light-390.4e8af031a39711e8ba132cbcc8f00923.png)
+    - [tasks-bulk-menu-before-dark-1440](attachment:tasks-bulk-menu-before-dark-1440.705c918336e1e7d88f842523f2194d51.png)
+    - [tasks-bulk-menu-before-dark-1920](attachment:tasks-bulk-menu-before-dark-1920.83840d2674a945a7eaef9195af10987a.png)
+    - [tasks-bulk-menu-before-dark-390](attachment:tasks-bulk-menu-before-dark-390.a44caabec7d6f3236166b754130d2895.png)
+    - [tasks-bulk-menu-before-light-1440](attachment:tasks-bulk-menu-before-light-1440.628285f91f0e2211f3aba5088c19c32e.png)
+    - [tasks-bulk-menu-before-light-1920](attachment:tasks-bulk-menu-before-light-1920.46c336706addc89ba4550119cdf2328b.png)
+    - [tasks-bulk-menu-before-light-390](attachment:tasks-bulk-menu-before-light-390.ebbdb9dbee7c972a4073b675f92af23b.png)
+
+    **All other shots**
+
+    - [automation-after-dark-1440](attachment:automation-after-dark-1440.965187c5a408169141acd447bb061234.png)
+    - [automation-after-dark-1920](attachment:automation-after-dark-1920.311aeffd94e5b0d2b6a7ae75271d8fe1.png)
+    - [automation-after-dark-390](attachment:automation-after-dark-390.0913c2ad0743d103006184534fd2565e.png)
+    - [automation-after-light-1440](attachment:automation-after-light-1440.3af84fafcb6178e2fad7d9660646e8b3.png)
+    - [automation-after-light-1920](attachment:automation-after-light-1920.7f4fc0393e6f2839463de020b7a11830.png)
+    - [automation-after-light-390](attachment:automation-after-light-390.8ea9a4dcef1d0e4488f10982e4ae7b93.png)
+    - [automation-before-dark-1440](attachment:automation-before-dark-1440.965187c5a408169141acd447bb061234.png)
+    - [automation-before-dark-1920](attachment:automation-before-dark-1920.311aeffd94e5b0d2b6a7ae75271d8fe1.png)
+    - [automation-before-dark-390](attachment:automation-before-dark-390.0913c2ad0743d103006184534fd2565e.png)
+    - [automation-before-light-1440](attachment:automation-before-light-1440.3af84fafcb6178e2fad7d9660646e8b3.png)
+    - [automation-before-light-1920](attachment:automation-before-light-1920.7f4fc0393e6f2839463de020b7a11830.png)
+    - [automation-before-light-390](attachment:automation-before-light-390.8ea9a4dcef1d0e4488f10982e4ae7b93.png)
+    - [automation-rule-dialog-after-dark-1440](attachment:automation-rule-dialog-after-dark-1440.36dff13be6ff3d9630b42493c52cead1.png)
+    - [automation-rule-dialog-after-dark-1920](attachment:automation-rule-dialog-after-dark-1920.7e51d95f63a16b7db153bc7ca74ff31c.png)
+    - [automation-rule-dialog-after-dark-390](attachment:automation-rule-dialog-after-dark-390.87eb74a283a1bf06cb90241b1abbaaf1.png)
+    - [automation-rule-dialog-after-light-1440](attachment:automation-rule-dialog-after-light-1440.8321fc3a2e0427bcea57bf1084261bdc.png)
+    - [automation-rule-dialog-after-light-1920](attachment:automation-rule-dialog-after-light-1920.1dddf75ded3f7cb8ff0b96ec869fa407.png)
+    - [automation-rule-dialog-after-light-390](attachment:automation-rule-dialog-after-light-390.65a476d428e71e1b4f21aecec731e524.png)
+    - [automation-rule-dialog-before-dark-1440](attachment:automation-rule-dialog-before-dark-1440.36dff13be6ff3d9630b42493c52cead1.png)
+    - [automation-rule-dialog-before-dark-1920](attachment:automation-rule-dialog-before-dark-1920.7e51d95f63a16b7db153bc7ca74ff31c.png)
+    - [automation-rule-dialog-before-dark-390](attachment:automation-rule-dialog-before-dark-390.87eb74a283a1bf06cb90241b1abbaaf1.png)
+    - [automation-rule-dialog-before-light-1440](attachment:automation-rule-dialog-before-light-1440.8321fc3a2e0427bcea57bf1084261bdc.png)
+    - [automation-rule-dialog-before-light-1920](attachment:automation-rule-dialog-before-light-1920.1dddf75ded3f7cb8ff0b96ec869fa407.png)
+    - [automation-rule-dialog-before-light-390](attachment:automation-rule-dialog-before-light-390.65a476d428e71e1b4f21aecec731e524.png)
+    - [board-after-dark-1440](attachment:board-after-dark-1440.522c0be5d99550de3110bc70855eb91b.png)
+    - [board-after-dark-1920](attachment:board-after-dark-1920.3a744a3a6a6d76f70e6a05f6b1a4eec3.png)
+    - [board-after-dark-390](attachment:board-after-dark-390.e9a4e50b61437b247ba2c80448da19e6.png)
+    - [board-after-light-1440](attachment:board-after-light-1440.e3f9a310c554fc60cad4fdd0f75fbee5.png)
+    - [board-after-light-1920](attachment:board-after-light-1920.ce68487925043dbae93b4847613b58f2.png)
+    - [board-after-light-390](attachment:board-after-light-390.eda8c65e864910f9b6a50fe92fd209a5.png)
+    - [board-before-dark-1440](attachment:board-before-dark-1440.522c0be5d99550de3110bc70855eb91b.png)
+    - [board-before-dark-1920](attachment:board-before-dark-1920.3a744a3a6a6d76f70e6a05f6b1a4eec3.png)
+    - [board-before-dark-390](attachment:board-before-dark-390.e9a4e50b61437b247ba2c80448da19e6.png)
+    - [board-before-light-1440](attachment:board-before-light-1440.e3f9a310c554fc60cad4fdd0f75fbee5.png)
+    - [board-before-light-1920](attachment:board-before-light-1920.ce68487925043dbae93b4847613b58f2.png)
+    - [board-before-light-390](attachment:board-before-light-390.eda8c65e864910f9b6a50fe92fd209a5.png)
+    - [board-swimlanes-after-dark-1440](attachment:board-swimlanes-after-dark-1440.4e2c768b100ea4c2293edf3aea1b9185.png)
+    - [board-swimlanes-after-dark-1920](attachment:board-swimlanes-after-dark-1920.e86b4a61f318d7eb5ba32e25e3292db7.png)
+    - [board-swimlanes-after-dark-390](attachment:board-swimlanes-after-dark-390.3780bb4e6c7d0b305eaf17cf359d4d62.png)
+    - [board-swimlanes-after-light-1440](attachment:board-swimlanes-after-light-1440.ef0ea7083a95decab26d1287ab669ec1.png)
+    - [board-swimlanes-after-light-1920](attachment:board-swimlanes-after-light-1920.758da52cbcf4e42f813a5688b1d36ea7.png)
+    - [board-swimlanes-after-light-390](attachment:board-swimlanes-after-light-390.899c1ce27130af4e8be8a259a4b1a7a1.png)
+    - [board-swimlanes-before-dark-1440](attachment:board-swimlanes-before-dark-1440.4e2c768b100ea4c2293edf3aea1b9185.png)
+    - [board-swimlanes-before-dark-1920](attachment:board-swimlanes-before-dark-1920.e86b4a61f318d7eb5ba32e25e3292db7.png)
+    - [board-swimlanes-before-dark-390](attachment:board-swimlanes-before-dark-390.3780bb4e6c7d0b305eaf17cf359d4d62.png)
+    - [board-swimlanes-before-light-1440](attachment:board-swimlanes-before-light-1440.ef0ea7083a95decab26d1287ab669ec1.png)
+    - [board-swimlanes-before-light-1920](attachment:board-swimlanes-before-light-1920.758da52cbcf4e42f813a5688b1d36ea7.png)
+    - [board-swimlanes-before-light-390](attachment:board-swimlanes-before-light-390.899c1ce27130af4e8be8a259a4b1a7a1.png)
+    - [panel-after-dark-1440](attachment:panel-after-dark-1440.e9ae858da3aa05358b50b25333f4e885.png)
+    - [panel-after-dark-1920](attachment:panel-after-dark-1920.b98614fe69be8eb9d7bb1d7fcc9fc679.png)
+    - [panel-after-dark-390](attachment:panel-after-dark-390.873e855c35251b752fa98d5ca20ede93.png)
+    - [panel-after-light-1440](attachment:panel-after-light-1440.4650e45d992d8d0d87fa47594369d2ff.png)
+    - [panel-after-light-1920](attachment:panel-after-light-1920.22e895e00c733f053557fd0bd9bdce3a.png)
+    - [panel-after-light-390](attachment:panel-after-light-390.a054df686f278239e85aaf02eea134fa.png)
+    - [panel-before-dark-1440](attachment:panel-before-dark-1440.3b2f187688d047d7663d31252bf2ae97.png)
+    - [panel-before-dark-1920](attachment:panel-before-dark-1920.16bc60fa5b02405c68313326106e1403.png)
+    - [panel-before-dark-390](attachment:panel-before-dark-390.384908dca93310c77547f4982da23a6d.png)
+    - [panel-before-light-1440](attachment:panel-before-light-1440.4650e45d992d8d0d87fa47594369d2ff.png)
+    - [panel-before-light-1920](attachment:panel-before-light-1920.22e895e00c733f053557fd0bd9bdce3a.png)
+    - [panel-before-light-390](attachment:panel-before-light-390.a054df686f278239e85aaf02eea134fa.png)
+    - [panel-large-after-dark-1440](attachment:panel-large-after-dark-1440.83fe7e37e473b6cfe29ef03e127343d0.png)
+    - [panel-large-after-dark-1920](attachment:panel-large-after-dark-1920.805752c3e9a9a337fd001ed1580eec9e.png)
+    - [panel-large-after-dark-390](attachment:panel-large-after-dark-390.a2211c266c8a0ad5b474fae7cb31b9fa.png)
+    - [panel-large-after-light-1440](attachment:panel-large-after-light-1440.9e862865db778989316a57cbb6be3517.png)
+    - [panel-large-after-light-1920](attachment:panel-large-after-light-1920.084c9a35418b514432c0faca9663fb83.png)
+    - [panel-large-after-light-390](attachment:panel-large-after-light-390.405967d5521f7263429cba8e303f35f3.png)
+    - [panel-large-before-dark-1440](attachment:panel-large-before-dark-1440.6ae8d7a0928f5cfb40ac171b43d84219.png)
+    - [panel-large-before-dark-1920](attachment:panel-large-before-dark-1920.21eb5cb06f8ef9f40e13ab8b0653d98a.png)
+    - [panel-large-before-dark-390](attachment:panel-large-before-dark-390.6246e511b5d8fb4b3ec7f3ad91996860.png)
+    - [panel-large-before-light-1440](attachment:panel-large-before-light-1440.c5918fcc4f26f1b7314e0a3f80c11f4c.png)
+    - [panel-large-before-light-1920](attachment:panel-large-before-light-1920.084c9a35418b514432c0faca9663fb83.png)
+    - [panel-large-before-light-390](attachment:panel-large-before-light-390.fc48020fae2317e34e23a759c56f9f1d.png)
+    - [panel-sync-dialog-after-dark-1440](attachment:panel-sync-dialog-after-dark-1440.23b5228e944983f63feb5ee1985efe71.png)
+    - [panel-sync-dialog-after-dark-1920](attachment:panel-sync-dialog-after-dark-1920.5ede8a6bf6da97ec92f67dd1bc357488.png)
+    - [panel-sync-dialog-after-dark-390](attachment:panel-sync-dialog-after-dark-390.274f774c02951bf365a6ba038647f467.png)
+    - [panel-sync-dialog-after-light-1440](attachment:panel-sync-dialog-after-light-1440.01f67e32e26c339f12983cbd5dfe8846.png)
+    - [panel-sync-dialog-after-light-1920](attachment:panel-sync-dialog-after-light-1920.5452c1eec3acbcbc6fe1788f063f7ebb.png)
+    - [panel-sync-dialog-after-light-390](attachment:panel-sync-dialog-after-light-390.8062ce6e19bba3f073ed131b57b21271.png)
+    - [panel-sync-dialog-before-dark-1440](attachment:panel-sync-dialog-before-dark-1440.696805fbb3fc2d58eb5b399d9fc19f90.png)
+    - [panel-sync-dialog-before-dark-1920](attachment:panel-sync-dialog-before-dark-1920.5ede8a6bf6da97ec92f67dd1bc357488.png)
+    - [panel-sync-dialog-before-dark-390](attachment:panel-sync-dialog-before-dark-390.274f774c02951bf365a6ba038647f467.png)
+    - [panel-sync-dialog-before-light-1440](attachment:panel-sync-dialog-before-light-1440.01f67e32e26c339f12983cbd5dfe8846.png)
+    - [panel-sync-dialog-before-light-1920](attachment:panel-sync-dialog-before-light-1920.5452c1eec3acbcbc6fe1788f063f7ebb.png)
+    - [panel-sync-dialog-before-light-390](attachment:panel-sync-dialog-before-light-390.569c1590e4d408b348952d6fa8de0bb5.png)
+    - [sprints-after-dark-1440](attachment:sprints-after-dark-1440.879f24855b55382beb2216d394b4daa8.png)
+    - [sprints-after-dark-1920](attachment:sprints-after-dark-1920.8866a9bb6f0df95d92aa2c85b43a56f6.png)
+    - [sprints-after-dark-390](attachment:sprints-after-dark-390.d5a547e3bf11639b48ffc597241d1689.png)
+    - [sprints-after-light-1440](attachment:sprints-after-light-1440.0369c6124add7b0fc338597a7b1a5693.png)
+    - [sprints-after-light-1920](attachment:sprints-after-light-1920.1c0124ee6058a9e0b10d5c65ffa04c1f.png)
+    - [sprints-after-light-390](attachment:sprints-after-light-390.cf7a7d47beedfa26c1d1faef9710a6ff.png)
+    - [sprints-before-dark-1440](attachment:sprints-before-dark-1440.879f24855b55382beb2216d394b4daa8.png)
+    - [sprints-before-dark-1920](attachment:sprints-before-dark-1920.8866a9bb6f0df95d92aa2c85b43a56f6.png)
+    - [sprints-before-dark-390](attachment:sprints-before-dark-390.d5a547e3bf11639b48ffc597241d1689.png)
+    - [sprints-before-light-1440](attachment:sprints-before-light-1440.0369c6124add7b0fc338597a7b1a5693.png)
+    - [sprints-before-light-1920](attachment:sprints-before-light-1920.1c0124ee6058a9e0b10d5c65ffa04c1f.png)
+    - [sprints-before-light-390](attachment:sprints-before-light-390.cf7a7d47beedfa26c1d1faef9710a6ff.png)
+    - [sync-after-dark-1440](attachment:sync-after-dark-1440.711f3ca4458071759889024bc18d4b91.png)
+    - [sync-after-dark-1920](attachment:sync-after-dark-1920.588532eb985adaf506e2ad75759f37b9.png)
+    - [sync-after-dark-390](attachment:sync-after-dark-390.7ced4f188e20b3e0a1c34ec4e38ac750.png)
+    - [sync-after-light-1440](attachment:sync-after-light-1440.c98e3f57f42259e670c15e3e3eb37e01.png)
+    - [sync-after-light-1920](attachment:sync-after-light-1920.e33ebfe115ccfec8271bf11e3885a78b.png)
+    - [sync-after-light-390](attachment:sync-after-light-390.dff8279d309f0bf87af8a75ff361d406.png)
+    - [sync-before-dark-1440](attachment:sync-before-dark-1440.711f3ca4458071759889024bc18d4b91.png)
+    - [sync-before-dark-1920](attachment:sync-before-dark-1920.588532eb985adaf506e2ad75759f37b9.png)
+    - [sync-before-dark-390](attachment:sync-before-dark-390.7ced4f188e20b3e0a1c34ec4e38ac750.png)
+    - [sync-before-light-1440](attachment:sync-before-light-1440.c98e3f57f42259e670c15e3e3eb37e01.png)
+    - [sync-before-light-1920](attachment:sync-before-light-1920.e33ebfe115ccfec8271bf11e3885a78b.png)
+    - [sync-before-light-390](attachment:sync-before-light-390.dff8279d309f0bf87af8a75ff361d406.png)
+    - [tasks-after-dark-1440](attachment:tasks-after-dark-1440.2a05f53e7c34b7acbcf91477646666e3.png)
+    - [tasks-after-dark-1920](attachment:tasks-after-dark-1920.fbb6b3d1da16a4cba8d8972723a589e0.png)
+    - [tasks-after-dark-390](attachment:tasks-after-dark-390.0d4c489ad1d466030c204684eaafcb81.png)
+    - [tasks-after-light-1440](attachment:tasks-after-light-1440.94307d2a4dddfc768f39f531a54c5ae2.png)
+    - [tasks-after-light-1920](attachment:tasks-after-light-1920.4f5141c1d91f69c1ae177e3b3444e07b.png)
+    - [tasks-after-light-390](attachment:tasks-after-light-390.88f737b2c57435258e4ce6825ce673de.png)
+    - [tasks-assign-dialog-after-dark-1440](attachment:tasks-assign-dialog-after-dark-1440.4a1753e4592bab631eeaa87d2bb352bd.png)
+    - [tasks-assign-dialog-after-dark-1920](attachment:tasks-assign-dialog-after-dark-1920.807f726b3b1eec59a9f344c152790886.png)
+    - [tasks-assign-dialog-after-dark-390](attachment:tasks-assign-dialog-after-dark-390.908ff43af16eb7a68e912f01d3e8f815.png)
+    - [tasks-assign-dialog-after-light-1440](attachment:tasks-assign-dialog-after-light-1440.7267536ea80594392891cf6e24c77918.png)
+    - [tasks-assign-dialog-after-light-1920](attachment:tasks-assign-dialog-after-light-1920.2579c966443197ab677b34f392e7138d.png)
+    - [tasks-assign-dialog-after-light-390](attachment:tasks-assign-dialog-after-light-390.0409f4a7ded52b659e5b1bfd422f1f7e.png)
+    - [tasks-assign-dialog-before-dark-1440](attachment:tasks-assign-dialog-before-dark-1440.4a1753e4592bab631eeaa87d2bb352bd.png)
+    - [tasks-assign-dialog-before-dark-1920](attachment:tasks-assign-dialog-before-dark-1920.807f726b3b1eec59a9f344c152790886.png)
+    - [tasks-assign-dialog-before-dark-390](attachment:tasks-assign-dialog-before-dark-390.908ff43af16eb7a68e912f01d3e8f815.png)
+    - [tasks-assign-dialog-before-light-1440](attachment:tasks-assign-dialog-before-light-1440.7267536ea80594392891cf6e24c77918.png)
+    - [tasks-assign-dialog-before-light-1920](attachment:tasks-assign-dialog-before-light-1920.2579c966443197ab677b34f392e7138d.png)
+    - [tasks-assign-dialog-before-light-390](attachment:tasks-assign-dialog-before-light-390.0409f4a7ded52b659e5b1bfd422f1f7e.png)
+    - [tasks-before-dark-1440](attachment:tasks-before-dark-1440.2a05f53e7c34b7acbcf91477646666e3.png)
+    - [tasks-before-dark-1920](attachment:tasks-before-dark-1920.fbb6b3d1da16a4cba8d8972723a589e0.png)
+    - [tasks-before-dark-390](attachment:tasks-before-dark-390.0d4c489ad1d466030c204684eaafcb81.png)
+    - [tasks-before-light-1440](attachment:tasks-before-light-1440.94307d2a4dddfc768f39f531a54c5ae2.png)
+    - [tasks-before-light-1920](attachment:tasks-before-light-1920.4f5141c1d91f69c1ae177e3b3444e07b.png)
+    - [tasks-before-light-390](attachment:tasks-before-light-390.88f737b2c57435258e4ce6825ce673de.png)
+    - [tasks-delete-dialog-after-dark-1440](attachment:tasks-delete-dialog-after-dark-1440.7add59997754d2765c3de25ae42e0998.png)
+    - [tasks-delete-dialog-after-dark-1920](attachment:tasks-delete-dialog-after-dark-1920.6320288a07f02e78970df4b75a59d80c.png)
+    - [tasks-delete-dialog-after-dark-390](attachment:tasks-delete-dialog-after-dark-390.3ef7f883002bc3cb89aa5b8a1a49de7c.png)
+    - [tasks-delete-dialog-after-light-1440](attachment:tasks-delete-dialog-after-light-1440.8d9496d85ba5206a07468ebb4de1ac26.png)
+    - [tasks-delete-dialog-after-light-1920](attachment:tasks-delete-dialog-after-light-1920.463475d02a8b2ecb05468f7473904ec1.png)
+    - [tasks-delete-dialog-after-light-390](attachment:tasks-delete-dialog-after-light-390.8e08ee8153c8dbf181935bb3f41a1e88.png)
+    - [tasks-delete-dialog-before-dark-1440](attachment:tasks-delete-dialog-before-dark-1440.7add59997754d2765c3de25ae42e0998.png)
+    - [tasks-delete-dialog-before-dark-1920](attachment:tasks-delete-dialog-before-dark-1920.4cce16cb8df7b96c4c3899ad30c5d997.png)
+    - [tasks-delete-dialog-before-dark-390](attachment:tasks-delete-dialog-before-dark-390.3ef7f883002bc3cb89aa5b8a1a49de7c.png)
+    - [tasks-delete-dialog-before-light-1440](attachment:tasks-delete-dialog-before-light-1440.04cb53d902ff12ad79652540feb8aad5.png)
+    - [tasks-delete-dialog-before-light-1920](attachment:tasks-delete-dialog-before-light-1920.463475d02a8b2ecb05468f7473904ec1.png)
+    - [tasks-delete-dialog-before-light-390](attachment:tasks-delete-dialog-before-light-390.8e08ee8153c8dbf181935bb3f41a1e88.png)
+    - [tasks-field-dialog-after-dark-1440](attachment:tasks-field-dialog-after-dark-1440.147d77073f549ee656d5bd91123a7ca3.png)
+    - [tasks-field-dialog-after-dark-1920](attachment:tasks-field-dialog-after-dark-1920.675dd60320d5ffe62579a62fd693c334.png)
+    - [tasks-field-dialog-after-dark-390](attachment:tasks-field-dialog-after-dark-390.3af0d795cf3a088f43b47fd5557830f0.png)
+    - [tasks-field-dialog-after-light-1440](attachment:tasks-field-dialog-after-light-1440.0a9ce9dc73f8150b56837f36a0c88f0b.png)
+    - [tasks-field-dialog-after-light-1920](attachment:tasks-field-dialog-after-light-1920.4ecbd5bbd2c428b814159b8a8862c609.png)
+    - [tasks-field-dialog-after-light-390](attachment:tasks-field-dialog-after-light-390.d1de134d29b9ec08b25e3b111f240145.png)
+    - [tasks-field-dialog-before-dark-1440](attachment:tasks-field-dialog-before-dark-1440.147d77073f549ee656d5bd91123a7ca3.png)
+    - [tasks-field-dialog-before-dark-1920](attachment:tasks-field-dialog-before-dark-1920.8f1a4871ae903a6e5e20689587657f94.png)
+    - [tasks-field-dialog-before-dark-390](attachment:tasks-field-dialog-before-dark-390.3af0d795cf3a088f43b47fd5557830f0.png)
+    - [tasks-field-dialog-before-light-1440](attachment:tasks-field-dialog-before-light-1440.feaf672d1aa7727224bd2a7a2749ef03.png)
+    - [tasks-field-dialog-before-light-1920](attachment:tasks-field-dialog-before-light-1920.4ecbd5bbd2c428b814159b8a8862c609.png)
+    - [tasks-field-dialog-before-light-390](attachment:tasks-field-dialog-before-light-390.d1de134d29b9ec08b25e3b111f240145.png)
+    - [tasks-filter-help-after-dark-1440](attachment:tasks-filter-help-after-dark-1440.f1a8e235924b2f741d364611f471f4a2.png)
+    - [tasks-filter-help-after-dark-1920](attachment:tasks-filter-help-after-dark-1920.e7478058a15917b5244aa055a4125402.png)
+    - [tasks-filter-help-after-dark-390](attachment:tasks-filter-help-after-dark-390.70740eb70ee616809549774a5217b076.png)
+    - [tasks-filter-help-after-light-1440](attachment:tasks-filter-help-after-light-1440.a50dcb6fcd1f19eb0aae062e968b79f4.png)
+    - [tasks-filter-help-after-light-1920](attachment:tasks-filter-help-after-light-1920.b259ef331948cb01ce479cabb6af1339.png)
+    - [tasks-filter-help-after-light-390](attachment:tasks-filter-help-after-light-390.2a7bfcccdef819fd4c0594546a3fee41.png)
+    - [tasks-filter-help-before-dark-1440](attachment:tasks-filter-help-before-dark-1440.f1a8e235924b2f741d364611f471f4a2.png)
+    - [tasks-filter-help-before-dark-1920](attachment:tasks-filter-help-before-dark-1920.e7478058a15917b5244aa055a4125402.png)
+    - [tasks-filter-help-before-dark-390](attachment:tasks-filter-help-before-dark-390.70740eb70ee616809549774a5217b076.png)
+    - [tasks-filter-help-before-light-1440](attachment:tasks-filter-help-before-light-1440.a50dcb6fcd1f19eb0aae062e968b79f4.png)
+    - [tasks-filter-help-before-light-1920](attachment:tasks-filter-help-before-light-1920.b259ef331948cb01ce479cabb6af1339.png)
+    - [tasks-filter-help-before-light-390](attachment:tasks-filter-help-before-light-390.2a7bfcccdef819fd4c0594546a3fee41.png)
+    - [tasks-sprint-dialog-after-dark-1440](attachment:tasks-sprint-dialog-after-dark-1440.58e7fa5194bfe7c3cdc438b2ba628abc.png)
+    - [tasks-sprint-dialog-after-dark-1920](attachment:tasks-sprint-dialog-after-dark-1920.d54db900af4efb2dcf2264e91caf09e4.png)
+    - [tasks-sprint-dialog-after-dark-390](attachment:tasks-sprint-dialog-after-dark-390.3e1870456245fbc791028eec541cc49d.png)
+    - [tasks-sprint-dialog-after-light-1440](attachment:tasks-sprint-dialog-after-light-1440.2f10d40d1c914a6ad7fafcf5ab2e4b07.png)
+    - [tasks-sprint-dialog-after-light-1920](attachment:tasks-sprint-dialog-after-light-1920.42321d3490322228a500cfd30dca8db6.png)
+    - [tasks-sprint-dialog-after-light-390](attachment:tasks-sprint-dialog-after-light-390.a31d35ce956e88cf628fc83bb15d60c7.png)
+    - [tasks-sprint-dialog-before-dark-1440](attachment:tasks-sprint-dialog-before-dark-1440.58e7fa5194bfe7c3cdc438b2ba628abc.png)
+    - [tasks-sprint-dialog-before-dark-1920](attachment:tasks-sprint-dialog-before-dark-1920.ff984f95f0c8ad94691e79e1f5e16eb8.png)
+    - [tasks-sprint-dialog-before-dark-390](attachment:tasks-sprint-dialog-before-dark-390.3e1870456245fbc791028eec541cc49d.png)
+    - [tasks-sprint-dialog-before-light-1440](attachment:tasks-sprint-dialog-before-light-1440.2f10d40d1c914a6ad7fafcf5ab2e4b07.png)
+    - [tasks-sprint-dialog-before-light-1920](attachment:tasks-sprint-dialog-before-light-1920.ae0435992af6789aaa700626260fa33a.png)
+    - [tasks-sprint-dialog-before-light-390](attachment:tasks-sprint-dialog-before-light-390.a31d35ce956e88cf628fc83bb15d60c7.png)
+  report:
+    commits:
+    - hash: 15d01198a
+      what: split the oversized UI components, shared sprint dialog and live-event parsing
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: LOTAR_ENABLE_POLL_WATCH=1 npm run test:changed
+      result: passed
+    - command: npm run test:changed
+      result: failed
+      reason: live-event tests time out because this Mac drops file events; the old UI fails the same way
+    - command: npm test, npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    - command: before/after screenshots and accessibility trees compared
+      result: passed
+    - command: agent-browser snapshot, Lighthouse agentic audit
+      result: not_run
+      reason: compared Playwright accessibility trees instead
+    next: Review, then merge
+  job: job-20261222T054741.269Z-75
+- date: 2026-12-22T07:22:05.350526+00:00
+  author: automation
+  text: 'Screenshot check passed: 216 shots, 18 views; the review starts (STD-1041)'
+  job: job-20261222T072158.501Z-95
+- date: 2026-12-22T07:29:35.248604+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `15d01198a` on `agent/DEV-1217` (126 files, +16,935 / -14,439) against `main` (`800bed511`, no overlap), DEV-1217 scope, related tickets (`DEV-1546`, `DEV-1547`), and recent `main` commits on the touched files.
+    - All seven oversized components (`TaskPanel.vue`, `TasksList.vue`, `SprintsList.vue`, `FilterBar.vue`, `SyncHub.vue`, `Board.vue`, `AutomationRuleDialog.vue`) are split into focused subcomponents and composables; `SprintAssignDialog.vue` is shared; `TaskPanel.vue` styles are scoped or `.task-panel`-prefixed in `view/components/task-panel/task-panel.css`.
+    - Verified all SSE `JSON.parse` call sites in `view/` now go through `view/utils/sseJson.ts`, shared event types live in `view/api/types.ts`, and making `SyncReport.entries` optional in `view/api/types.ts` and `docs/openapi.json` matches `#[serde(skip_serializing_if = "Vec::is_empty", default)]` in `crates/lotar-core/src/api_types/sync.rs`.
+    - Verified the rationale for keeping direct loading in `view/composables/sprints/useSprintTasks.ts` (multi-query union with shared `recentLimit`), the new case-insensitive `due:Today` test in `view/__tests__/SprintsList.smartFilters.spec.ts`, and follow-up `DEV-1547` for Sprints load-error UI.
+    - Reruns: `npm run lint:agent` passed; `LOTAR_ENABLE_POLL_WATCH=1 npm run test:changed` passed (149 UI unit specs, 60 smoke files / 190 tests; macOS file-watcher flake without polling is tracked in `DEV-1546` / `STD-1270`).
+    - UI review: inspected the attached before/after screenshots (including the 3 visibly changed views: `panel-sprint-dialog`, `tasks-bulk-menu`, `sync-remote-dialog`) and captured 12 live `after` screenshots against `target/debug/lotar serve` on a freshly seeded demo workspace (1440 and 390 px, light and dark). All 390 px views have `scrollWidth === 390`, no visual regressions, and no page errors.
+    - No blocking or minor findings to file.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: LOTAR_ENABLE_POLL_WATCH=1 npm run test:changed
+      result: passed
+      reason: 149 UI unit specs, 60 smoke files (190 tests)
+    - command: live browser review screenshots (12 views, 1440/390, light/dark)
+      result: passed
+      reason: scrollWidth 390 on all mobile views, no page errors
+  job: job-20261222T072207.343Z-96
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01f15049ee7bd6ba1f8fcafb8cc42d4555e8e9a011d386043254fdbb5fe5afb7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abe540ac87ecae64e8236d361accc3951e9a2863bb5ea8d63822b8212f5578827
+- attachment: tasks-before-light-1920.4f5141c1d91f69c1ae177e3b3444e07b.png
+- attachment: tasks-after-light-1920.4f5141c1d91f69c1ae177e3b3444e07b.png
+- attachment: automation-after-dark-1440.965187c5a408169141acd447bb061234.png
+- attachment: automation-after-dark-1920.311aeffd94e5b0d2b6a7ae75271d8fe1.png
+- attachment: automation-after-dark-390.0913c2ad0743d103006184534fd2565e.png
+- attachment: automation-after-light-1440.3af84fafcb6178e2fad7d9660646e8b3.png
+- attachment: automation-after-light-1920.7f4fc0393e6f2839463de020b7a11830.png
+- attachment: automation-after-light-390.8ea9a4dcef1d0e4488f10982e4ae7b93.png
+- attachment: automation-before-dark-1440.965187c5a408169141acd447bb061234.png
+- attachment: automation-before-dark-1920.311aeffd94e5b0d2b6a7ae75271d8fe1.png
+- attachment: automation-before-dark-390.0913c2ad0743d103006184534fd2565e.png
+- attachment: automation-before-light-1440.3af84fafcb6178e2fad7d9660646e8b3.png
+- attachment: automation-before-light-1920.7f4fc0393e6f2839463de020b7a11830.png
+- attachment: automation-before-light-390.8ea9a4dcef1d0e4488f10982e4ae7b93.png
+- attachment: automation-rule-dialog-after-dark-1440.36dff13be6ff3d9630b42493c52cead1.png
+- attachment: automation-rule-dialog-after-dark-1920.7e51d95f63a16b7db153bc7ca74ff31c.png
+- attachment: automation-rule-dialog-after-dark-390.87eb74a283a1bf06cb90241b1abbaaf1.png
+- attachment: automation-rule-dialog-after-light-1440.8321fc3a2e0427bcea57bf1084261bdc.png
+- attachment: automation-rule-dialog-after-light-1920.1dddf75ded3f7cb8ff0b96ec869fa407.png
+- attachment: automation-rule-dialog-after-light-390.65a476d428e71e1b4f21aecec731e524.png
+- attachment: automation-rule-dialog-before-dark-1440.36dff13be6ff3d9630b42493c52cead1.png
+- attachment: automation-rule-dialog-before-dark-1920.7e51d95f63a16b7db153bc7ca74ff31c.png
+- attachment: automation-rule-dialog-before-dark-390.87eb74a283a1bf06cb90241b1abbaaf1.png
+- attachment: automation-rule-dialog-before-light-1440.8321fc3a2e0427bcea57bf1084261bdc.png
+- attachment: automation-rule-dialog-before-light-1920.1dddf75ded3f7cb8ff0b96ec869fa407.png
+- attachment: automation-rule-dialog-before-light-390.65a476d428e71e1b4f21aecec731e524.png
+- attachment: board-after-dark-1440.522c0be5d99550de3110bc70855eb91b.png
+- attachment: board-after-dark-1920.3a744a3a6a6d76f70e6a05f6b1a4eec3.png
+- attachment: board-after-dark-390.e9a4e50b61437b247ba2c80448da19e6.png
+- attachment: board-after-light-1440.e3f9a310c554fc60cad4fdd0f75fbee5.png
+- attachment: board-after-light-1920.ce68487925043dbae93b4847613b58f2.png
+- attachment: board-after-light-390.eda8c65e864910f9b6a50fe92fd209a5.png
+- attachment: board-before-dark-1440.522c0be5d99550de3110bc70855eb91b.png
+- attachment: board-before-dark-1920.3a744a3a6a6d76f70e6a05f6b1a4eec3.png
+- attachment: board-before-dark-390.e9a4e50b61437b247ba2c80448da19e6.png
+- attachment: board-before-light-1440.e3f9a310c554fc60cad4fdd0f75fbee5.png
+- attachment: board-before-light-1920.ce68487925043dbae93b4847613b58f2.png
+- attachment: board-before-light-390.eda8c65e864910f9b6a50fe92fd209a5.png
+- attachment: board-swimlanes-after-dark-1440.4e2c768b100ea4c2293edf3aea1b9185.png
+- attachment: board-swimlanes-after-dark-1920.e86b4a61f318d7eb5ba32e25e3292db7.png
+- attachment: board-swimlanes-after-dark-390.3780bb4e6c7d0b305eaf17cf359d4d62.png
+- attachment: board-swimlanes-after-light-1440.ef0ea7083a95decab26d1287ab669ec1.png
+- attachment: board-swimlanes-after-light-1920.758da52cbcf4e42f813a5688b1d36ea7.png
+- attachment: board-swimlanes-after-light-390.899c1ce27130af4e8be8a259a4b1a7a1.png
+- attachment: board-swimlanes-before-dark-1440.4e2c768b100ea4c2293edf3aea1b9185.png
+- attachment: board-swimlanes-before-dark-1920.e86b4a61f318d7eb5ba32e25e3292db7.png
+- attachment: board-swimlanes-before-dark-390.3780bb4e6c7d0b305eaf17cf359d4d62.png
+- attachment: board-swimlanes-before-light-1440.ef0ea7083a95decab26d1287ab669ec1.png
+- attachment: board-swimlanes-before-light-1920.758da52cbcf4e42f813a5688b1d36ea7.png
+- attachment: board-swimlanes-before-light-390.899c1ce27130af4e8be8a259a4b1a7a1.png
+- attachment: panel-after-dark-1440.e9ae858da3aa05358b50b25333f4e885.png
+- attachment: panel-after-dark-1920.b98614fe69be8eb9d7bb1d7fcc9fc679.png
+- attachment: panel-after-dark-390.873e855c35251b752fa98d5ca20ede93.png
+- attachment: panel-after-light-1440.4650e45d992d8d0d87fa47594369d2ff.png
+- attachment: panel-after-light-1920.22e895e00c733f053557fd0bd9bdce3a.png
+- attachment: panel-after-light-390.a054df686f278239e85aaf02eea134fa.png
+- attachment: panel-before-dark-1440.3b2f187688d047d7663d31252bf2ae97.png
+- attachment: panel-before-dark-1920.16bc60fa5b02405c68313326106e1403.png
+- attachment: panel-before-dark-390.384908dca93310c77547f4982da23a6d.png
+- attachment: panel-before-light-1440.4650e45d992d8d0d87fa47594369d2ff.png
+- attachment: panel-before-light-1920.22e895e00c733f053557fd0bd9bdce3a.png
+- attachment: panel-before-light-390.a054df686f278239e85aaf02eea134fa.png
+- attachment: panel-large-after-dark-1440.83fe7e37e473b6cfe29ef03e127343d0.png
+- attachment: panel-large-after-dark-1920.805752c3e9a9a337fd001ed1580eec9e.png
+- attachment: panel-large-after-dark-390.a2211c266c8a0ad5b474fae7cb31b9fa.png
+- attachment: panel-large-after-light-1440.9e862865db778989316a57cbb6be3517.png
+- attachment: panel-large-after-light-1920.084c9a35418b514432c0faca9663fb83.png
+- attachment: panel-large-after-light-390.405967d5521f7263429cba8e303f35f3.png
+- attachment: panel-large-before-dark-1440.6ae8d7a0928f5cfb40ac171b43d84219.png
+- attachment: panel-large-before-dark-1920.21eb5cb06f8ef9f40e13ab8b0653d98a.png
+- attachment: panel-large-before-dark-390.6246e511b5d8fb4b3ec7f3ad91996860.png
+- attachment: panel-large-before-light-1440.c5918fcc4f26f1b7314e0a3f80c11f4c.png
+- attachment: panel-large-before-light-1920.084c9a35418b514432c0faca9663fb83.png
+- attachment: panel-large-before-light-390.fc48020fae2317e34e23a759c56f9f1d.png
+- attachment: panel-sprint-dialog-after-dark-1440.1a1da16adcea75cefb4c4046d9770905.png
+- attachment: panel-sprint-dialog-after-dark-1920.1ad7b367c73e976dbc302e9e08098c75.png
+- attachment: panel-sprint-dialog-after-dark-390.5ab4ff10edfbbc47168101383e0db045.png
+- attachment: panel-sprint-dialog-after-light-1440.e681f3a1d640c30973d0c08d5e04111d.png
+- attachment: panel-sprint-dialog-after-light-1920.b79f242eb8a8c793a0a8c87b0e1a2558.png
+- attachment: panel-sprint-dialog-after-light-390.315b93fd181ceb51092078b1b755544d.png
+- attachment: panel-sprint-dialog-before-dark-1440.13096e8615664b0c586db2dc1ac1f089.png
+- attachment: panel-sprint-dialog-before-dark-1920.331c8707fe18e7833e6565bc4834149b.png
+- attachment: panel-sprint-dialog-before-dark-390.9a8abba01a480f2c0d24934ac89739ba.png
+- attachment: panel-sprint-dialog-before-light-1440.5013241944b2e293eaa0015c9162130c.png
+- attachment: panel-sprint-dialog-before-light-1920.1c2dd7a0f36f86ab92b02ae87330d89d.png
+- attachment: panel-sprint-dialog-before-light-390.b2ef60bc8020e0facf26bcd413df6f2a.png
+- attachment: panel-sync-dialog-after-dark-1440.23b5228e944983f63feb5ee1985efe71.png
+- attachment: panel-sync-dialog-after-dark-1920.5ede8a6bf6da97ec92f67dd1bc357488.png
+- attachment: panel-sync-dialog-after-dark-390.274f774c02951bf365a6ba038647f467.png
+- attachment: panel-sync-dialog-after-light-1440.01f67e32e26c339f12983cbd5dfe8846.png
+- attachment: panel-sync-dialog-after-light-1920.5452c1eec3acbcbc6fe1788f063f7ebb.png
+- attachment: panel-sync-dialog-after-light-390.8062ce6e19bba3f073ed131b57b21271.png
+- attachment: panel-sync-dialog-before-dark-1440.696805fbb3fc2d58eb5b399d9fc19f90.png
+- attachment: panel-sync-dialog-before-dark-1920.5ede8a6bf6da97ec92f67dd1bc357488.png
+- attachment: panel-sync-dialog-before-dark-390.274f774c02951bf365a6ba038647f467.png
+- attachment: panel-sync-dialog-before-light-1440.01f67e32e26c339f12983cbd5dfe8846.png
+- attachment: panel-sync-dialog-before-light-1920.5452c1eec3acbcbc6fe1788f063f7ebb.png
+- attachment: panel-sync-dialog-before-light-390.569c1590e4d408b348952d6fa8de0bb5.png
+- attachment: sprints-after-dark-1440.879f24855b55382beb2216d394b4daa8.png
+- attachment: sprints-after-dark-1920.8866a9bb6f0df95d92aa2c85b43a56f6.png
+- attachment: sprints-after-dark-390.d5a547e3bf11639b48ffc597241d1689.png
+- attachment: sprints-after-light-1440.0369c6124add7b0fc338597a7b1a5693.png
+- attachment: sprints-after-light-1920.1c0124ee6058a9e0b10d5c65ffa04c1f.png
+- attachment: sprints-after-light-390.cf7a7d47beedfa26c1d1faef9710a6ff.png
+- attachment: sprints-before-dark-1440.879f24855b55382beb2216d394b4daa8.png
+- attachment: sprints-before-dark-1920.8866a9bb6f0df95d92aa2c85b43a56f6.png
+- attachment: sprints-before-dark-390.d5a547e3bf11639b48ffc597241d1689.png
+- attachment: sprints-before-light-1440.0369c6124add7b0fc338597a7b1a5693.png
+- attachment: sprints-before-light-1920.1c0124ee6058a9e0b10d5c65ffa04c1f.png
+- attachment: sprints-before-light-390.cf7a7d47beedfa26c1d1faef9710a6ff.png
+- attachment: sync-after-dark-1440.711f3ca4458071759889024bc18d4b91.png
+- attachment: sync-after-dark-1920.588532eb985adaf506e2ad75759f37b9.png
+- attachment: sync-after-dark-390.7ced4f188e20b3e0a1c34ec4e38ac750.png
+- attachment: sync-after-light-1440.c98e3f57f42259e670c15e3e3eb37e01.png
+- attachment: sync-after-light-1920.e33ebfe115ccfec8271bf11e3885a78b.png
+- attachment: sync-after-light-390.dff8279d309f0bf87af8a75ff361d406.png
+- attachment: sync-before-dark-1440.711f3ca4458071759889024bc18d4b91.png
+- attachment: sync-before-dark-1920.588532eb985adaf506e2ad75759f37b9.png
+- attachment: sync-before-dark-390.7ced4f188e20b3e0a1c34ec4e38ac750.png
+- attachment: sync-before-light-1440.c98e3f57f42259e670c15e3e3eb37e01.png
+- attachment: sync-before-light-1920.e33ebfe115ccfec8271bf11e3885a78b.png
+- attachment: sync-before-light-390.dff8279d309f0bf87af8a75ff361d406.png
+- attachment: sync-remote-dialog-after-dark-1440.345af032284630d8178f170668c13349.png
+- attachment: sync-remote-dialog-after-dark-1920.d061c420cea781e2377fb023a0b60392.png
+- attachment: sync-remote-dialog-after-dark-390.f2cd8e49ca09f8ce688a52203e7da7af.png
+- attachment: sync-remote-dialog-after-light-1440.3743e790a8cdc4802ba4e9f7c91557b9.png
+- attachment: sync-remote-dialog-after-light-1920.f465b1108a201b95622431bfad5f48b9.png
+- attachment: sync-remote-dialog-after-light-390.482a04997642a8d269ddc40330179dc9.png
+- attachment: sync-remote-dialog-before-dark-1440.ebb48e50d9744ef544cbe2a8fc0e962b.png
+- attachment: sync-remote-dialog-before-dark-1920.49181fb093864f7f9aec1d196ed2dfee.png
+- attachment: sync-remote-dialog-before-dark-390.57226268fc88a283fa8b4ab98b0d3853.png
+- attachment: sync-remote-dialog-before-light-1440.dd0337f9aa35fffce969d65c95946628.png
+- attachment: sync-remote-dialog-before-light-1920.537f1dacc85628a72a0ab6a50bb86a65.png
+- attachment: sync-remote-dialog-before-light-390.913422dee951831024d9a53895f87917.png
+- attachment: tasks-after-dark-1440.2a05f53e7c34b7acbcf91477646666e3.png
+- attachment: tasks-after-dark-1920.fbb6b3d1da16a4cba8d8972723a589e0.png
+- attachment: tasks-after-dark-390.0d4c489ad1d466030c204684eaafcb81.png
+- attachment: tasks-after-light-1440.94307d2a4dddfc768f39f531a54c5ae2.png
+- attachment: tasks-after-light-390.88f737b2c57435258e4ce6825ce673de.png
+- attachment: tasks-assign-dialog-after-dark-1440.4a1753e4592bab631eeaa87d2bb352bd.png
+- attachment: tasks-assign-dialog-after-dark-1920.807f726b3b1eec59a9f344c152790886.png
+- attachment: tasks-assign-dialog-after-dark-390.908ff43af16eb7a68e912f01d3e8f815.png
+- attachment: tasks-assign-dialog-after-light-1440.7267536ea80594392891cf6e24c77918.png
+- attachment: tasks-assign-dialog-after-light-1920.2579c966443197ab677b34f392e7138d.png
+- attachment: tasks-assign-dialog-after-light-390.0409f4a7ded52b659e5b1bfd422f1f7e.png
+- attachment: tasks-assign-dialog-before-dark-1440.4a1753e4592bab631eeaa87d2bb352bd.png
+- attachment: tasks-assign-dialog-before-dark-1920.807f726b3b1eec59a9f344c152790886.png
+- attachment: tasks-assign-dialog-before-dark-390.908ff43af16eb7a68e912f01d3e8f815.png
+- attachment: tasks-assign-dialog-before-light-1440.7267536ea80594392891cf6e24c77918.png
+- attachment: tasks-assign-dialog-before-light-1920.2579c966443197ab677b34f392e7138d.png
+- attachment: tasks-assign-dialog-before-light-390.0409f4a7ded52b659e5b1bfd422f1f7e.png
+- attachment: tasks-before-dark-1440.2a05f53e7c34b7acbcf91477646666e3.png
+- attachment: tasks-before-dark-1920.fbb6b3d1da16a4cba8d8972723a589e0.png
+- attachment: tasks-before-dark-390.0d4c489ad1d466030c204684eaafcb81.png
+- attachment: tasks-before-light-1440.94307d2a4dddfc768f39f531a54c5ae2.png
+- attachment: tasks-before-light-390.88f737b2c57435258e4ce6825ce673de.png
+- attachment: tasks-bulk-menu-after-dark-1440.52bd52505afce85f9b1734275252e6dc.png
+- attachment: tasks-bulk-menu-after-dark-1920.72ccdbb4b35ff28111db553ccefd4b10.png
+- attachment: tasks-bulk-menu-after-dark-390.b64a392081f109103bac7c9f66ae7e4d.png
+- attachment: tasks-bulk-menu-after-light-1440.1f8a1675753bf6abb3a35962461a4658.png
+- attachment: tasks-bulk-menu-after-light-1920.cf8ac29b7c2caac138b022060e0dd472.png
+- attachment: tasks-bulk-menu-after-light-390.4e8af031a39711e8ba132cbcc8f00923.png
+- attachment: tasks-bulk-menu-before-dark-1440.705c918336e1e7d88f842523f2194d51.png
+- attachment: tasks-bulk-menu-before-dark-1920.83840d2674a945a7eaef9195af10987a.png
+- attachment: tasks-bulk-menu-before-dark-390.a44caabec7d6f3236166b754130d2895.png
+- attachment: tasks-bulk-menu-before-light-1440.628285f91f0e2211f3aba5088c19c32e.png
+- attachment: tasks-bulk-menu-before-light-1920.46c336706addc89ba4550119cdf2328b.png
+- attachment: tasks-bulk-menu-before-light-390.ebbdb9dbee7c972a4073b675f92af23b.png
+- attachment: tasks-delete-dialog-after-dark-1440.7add59997754d2765c3de25ae42e0998.png
+- attachment: tasks-delete-dialog-after-dark-1920.6320288a07f02e78970df4b75a59d80c.png
+- attachment: tasks-delete-dialog-after-dark-390.3ef7f883002bc3cb89aa5b8a1a49de7c.png
+- attachment: tasks-delete-dialog-after-light-1440.8d9496d85ba5206a07468ebb4de1ac26.png
+- attachment: tasks-delete-dialog-after-light-1920.463475d02a8b2ecb05468f7473904ec1.png
+- attachment: tasks-delete-dialog-after-light-390.8e08ee8153c8dbf181935bb3f41a1e88.png
+- attachment: tasks-delete-dialog-before-dark-1440.7add59997754d2765c3de25ae42e0998.png
+- attachment: tasks-delete-dialog-before-dark-1920.4cce16cb8df7b96c4c3899ad30c5d997.png
+- attachment: tasks-delete-dialog-before-dark-390.3ef7f883002bc3cb89aa5b8a1a49de7c.png
+- attachment: tasks-delete-dialog-before-light-1440.04cb53d902ff12ad79652540feb8aad5.png
+- attachment: tasks-delete-dialog-before-light-1920.463475d02a8b2ecb05468f7473904ec1.png
+- attachment: tasks-delete-dialog-before-light-390.8e08ee8153c8dbf181935bb3f41a1e88.png
+- attachment: tasks-field-dialog-after-dark-1440.147d77073f549ee656d5bd91123a7ca3.png
+- attachment: tasks-field-dialog-after-dark-1920.675dd60320d5ffe62579a62fd693c334.png
+- attachment: tasks-field-dialog-after-dark-390.3af0d795cf3a088f43b47fd5557830f0.png
+- attachment: tasks-field-dialog-after-light-1440.0a9ce9dc73f8150b56837f36a0c88f0b.png
+- attachment: tasks-field-dialog-after-light-1920.4ecbd5bbd2c428b814159b8a8862c609.png
+- attachment: tasks-field-dialog-after-light-390.d1de134d29b9ec08b25e3b111f240145.png
+- attachment: tasks-field-dialog-before-dark-1440.147d77073f549ee656d5bd91123a7ca3.png
+- attachment: tasks-field-dialog-before-dark-1920.8f1a4871ae903a6e5e20689587657f94.png
+- attachment: tasks-field-dialog-before-dark-390.3af0d795cf3a088f43b47fd5557830f0.png
+- attachment: tasks-field-dialog-before-light-1440.feaf672d1aa7727224bd2a7a2749ef03.png
+- attachment: tasks-field-dialog-before-light-1920.4ecbd5bbd2c428b814159b8a8862c609.png
+- attachment: tasks-field-dialog-before-light-390.d1de134d29b9ec08b25e3b111f240145.png
+- attachment: tasks-filter-help-after-dark-1440.f1a8e235924b2f741d364611f471f4a2.png
+- attachment: tasks-filter-help-after-dark-1920.e7478058a15917b5244aa055a4125402.png
+- attachment: tasks-filter-help-after-dark-390.70740eb70ee616809549774a5217b076.png
+- attachment: tasks-filter-help-after-light-1440.a50dcb6fcd1f19eb0aae062e968b79f4.png
+- attachment: tasks-filter-help-after-light-1920.b259ef331948cb01ce479cabb6af1339.png
+- attachment: tasks-filter-help-after-light-390.2a7bfcccdef819fd4c0594546a3fee41.png
+- attachment: tasks-filter-help-before-dark-1440.f1a8e235924b2f741d364611f471f4a2.png
+- attachment: tasks-filter-help-before-dark-1920.e7478058a15917b5244aa055a4125402.png
+- attachment: tasks-filter-help-before-dark-390.70740eb70ee616809549774a5217b076.png
+- attachment: tasks-filter-help-before-light-1440.a50dcb6fcd1f19eb0aae062e968b79f4.png
+- attachment: tasks-filter-help-before-light-1920.b259ef331948cb01ce479cabb6af1339.png
+- attachment: tasks-filter-help-before-light-390.2a7bfcccdef819fd4c0594546a3fee41.png
+- attachment: tasks-sprint-dialog-after-dark-1440.58e7fa5194bfe7c3cdc438b2ba628abc.png
+- attachment: tasks-sprint-dialog-after-dark-1920.d54db900af4efb2dcf2264e91caf09e4.png
+- attachment: tasks-sprint-dialog-after-dark-390.3e1870456245fbc791028eec541cc49d.png
+- attachment: tasks-sprint-dialog-after-light-1440.2f10d40d1c914a6ad7fafcf5ab2e4b07.png
+- attachment: tasks-sprint-dialog-after-light-1920.42321d3490322228a500cfd30dca8db6.png
+- attachment: tasks-sprint-dialog-after-light-390.a31d35ce956e88cf628fc83bb15d60c7.png
+- attachment: tasks-sprint-dialog-before-dark-1440.58e7fa5194bfe7c3cdc438b2ba628abc.png
+- attachment: tasks-sprint-dialog-before-dark-1920.ff984f95f0c8ad94691e79e1f5e16eb8.png
+- attachment: tasks-sprint-dialog-before-dark-390.3e1870456245fbc791028eec541cc49d.png
+- attachment: tasks-sprint-dialog-before-light-1440.2f10d40d1c914a6ad7fafcf5ab2e4b07.png
+- attachment: tasks-sprint-dialog-before-light-1920.ae0435992af6789aaa700626260fa33a.png
+- attachment: tasks-sprint-dialog-before-light-390.a31d35ce956e88cf628fc83bb15d60c7.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46236d7b5e1b7ba5b56c2ddcd42c9a4921d54151d0ea3334f875909d4fb6c0b0
 description: |-
   Step 14 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 12 (DEV-1215). Approved by the owner 2026-12-08/09 ("later: start after the earlier steps"); the order is kept by depends-on links and epic DEV-1489.
 
@@ -99,7 +640,6 @@ description: |-
 tags:
 - ui
 - spare
-- waits
 history:
 - at: 2026-12-08T16:29:32.104123+00:00
   actor: claude
@@ -227,3 +767,1143 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abe540ac87ecae64e8236d361accc3951e9a2863bb5ea8d63822b8212f5578827
+- at: 2026-12-22T07:18:01.460561+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1547"]}'
+- at: 2026-12-22T07:18:01.928169+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.4f5141c1d91f69c1ae177e3b3444e07b.png
+- at: 2026-12-22T07:18:02.063495+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.4f5141c1d91f69c1ae177e3b3444e07b.png
+- at: 2026-12-22T07:18:09.809165+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-dark-1440.965187c5a408169141acd447bb061234.png
+- at: 2026-12-22T07:18:09.931357+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-dark-1920.311aeffd94e5b0d2b6a7ae75271d8fe1.png
+- at: 2026-12-22T07:18:10.075108+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-dark-390.0913c2ad0743d103006184534fd2565e.png
+- at: 2026-12-22T07:18:10.215876+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-light-1440.3af84fafcb6178e2fad7d9660646e8b3.png
+- at: 2026-12-22T07:18:10.345291+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-light-1920.7f4fc0393e6f2839463de020b7a11830.png
+- at: 2026-12-22T07:18:10.461450+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-light-390.8ea9a4dcef1d0e4488f10982e4ae7b93.png
+- at: 2026-12-22T07:18:10.588019+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-before-dark-1440.965187c5a408169141acd447bb061234.png
+- at: 2026-12-22T07:18:10.705981+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-before-dark-1920.311aeffd94e5b0d2b6a7ae75271d8fe1.png
+- at: 2026-12-22T07:18:10.825600+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-before-dark-390.0913c2ad0743d103006184534fd2565e.png
+- at: 2026-12-22T07:18:10.943328+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-before-light-1440.3af84fafcb6178e2fad7d9660646e8b3.png
+- at: 2026-12-22T07:18:11.064935+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-before-light-1920.7f4fc0393e6f2839463de020b7a11830.png
+- at: 2026-12-22T07:18:11.182920+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-before-light-390.8ea9a4dcef1d0e4488f10982e4ae7b93.png
+- at: 2026-12-22T07:18:11.310757+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-dark-1440.36dff13be6ff3d9630b42493c52cead1.png
+- at: 2026-12-22T07:18:11.436577+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-dark-1920.7e51d95f63a16b7db153bc7ca74ff31c.png
+- at: 2026-12-22T07:18:11.557819+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-dark-390.87eb74a283a1bf06cb90241b1abbaaf1.png
+- at: 2026-12-22T07:18:11.684899+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-light-1440.8321fc3a2e0427bcea57bf1084261bdc.png
+- at: 2026-12-22T07:18:11.818967+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-light-1920.1dddf75ded3f7cb8ff0b96ec869fa407.png
+- at: 2026-12-22T07:18:11.955629+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-light-390.65a476d428e71e1b4f21aecec731e524.png
+- at: 2026-12-22T07:18:12.084045+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-dark-1440.36dff13be6ff3d9630b42493c52cead1.png
+- at: 2026-12-22T07:18:12.217654+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-dark-1920.7e51d95f63a16b7db153bc7ca74ff31c.png
+- at: 2026-12-22T07:18:12.333451+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-dark-390.87eb74a283a1bf06cb90241b1abbaaf1.png
+- at: 2026-12-22T07:18:12.457284+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-light-1440.8321fc3a2e0427bcea57bf1084261bdc.png
+- at: 2026-12-22T07:18:12.577177+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-light-1920.1dddf75ded3f7cb8ff0b96ec869fa407.png
+- at: 2026-12-22T07:18:12.699348+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-light-390.65a476d428e71e1b4f21aecec731e524.png
+- at: 2026-12-22T07:18:12.827551+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.522c0be5d99550de3110bc70855eb91b.png
+- at: 2026-12-22T07:18:12.950930+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1920.3a744a3a6a6d76f70e6a05f6b1a4eec3.png
+- at: 2026-12-22T07:18:13.091735+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-390.e9a4e50b61437b247ba2c80448da19e6.png
+- at: 2026-12-22T07:18:13.246308+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1440.e3f9a310c554fc60cad4fdd0f75fbee5.png
+- at: 2026-12-22T07:18:13.391644+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1920.ce68487925043dbae93b4847613b58f2.png
+- at: 2026-12-22T07:18:13.521109+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-390.eda8c65e864910f9b6a50fe92fd209a5.png
+- at: 2026-12-22T07:18:13.640919+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1440.522c0be5d99550de3110bc70855eb91b.png
+- at: 2026-12-22T07:18:13.765850+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1920.3a744a3a6a6d76f70e6a05f6b1a4eec3.png
+- at: 2026-12-22T07:18:13.883986+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-390.e9a4e50b61437b247ba2c80448da19e6.png
+- at: 2026-12-22T07:18:14.008682+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1440.e3f9a310c554fc60cad4fdd0f75fbee5.png
+- at: 2026-12-22T07:18:14.128621+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1920.ce68487925043dbae93b4847613b58f2.png
+- at: 2026-12-22T07:18:14.247644+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-390.eda8c65e864910f9b6a50fe92fd209a5.png
+- at: 2026-12-22T07:18:14.379934+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-dark-1440.4e2c768b100ea4c2293edf3aea1b9185.png
+- at: 2026-12-22T07:18:14.511993+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-dark-1920.e86b4a61f318d7eb5ba32e25e3292db7.png
+- at: 2026-12-22T07:18:14.637633+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-dark-390.3780bb4e6c7d0b305eaf17cf359d4d62.png
+- at: 2026-12-22T07:18:14.769152+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-light-1440.ef0ea7083a95decab26d1287ab669ec1.png
+- at: 2026-12-22T07:18:14.900938+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-light-1920.758da52cbcf4e42f813a5688b1d36ea7.png
+- at: 2026-12-22T07:18:15.035611+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-light-390.899c1ce27130af4e8be8a259a4b1a7a1.png
+- at: 2026-12-22T07:18:15.181492+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-dark-1440.4e2c768b100ea4c2293edf3aea1b9185.png
+- at: 2026-12-22T07:18:15.322127+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-dark-1920.e86b4a61f318d7eb5ba32e25e3292db7.png
+- at: 2026-12-22T07:18:15.460135+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-dark-390.3780bb4e6c7d0b305eaf17cf359d4d62.png
+- at: 2026-12-22T07:18:15.582201+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-light-1440.ef0ea7083a95decab26d1287ab669ec1.png
+- at: 2026-12-22T07:18:15.704917+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-light-1920.758da52cbcf4e42f813a5688b1d36ea7.png
+- at: 2026-12-22T07:18:15.833474+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-light-390.899c1ce27130af4e8be8a259a4b1a7a1.png
+- at: 2026-12-22T07:18:15.965377+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1440.e9ae858da3aa05358b50b25333f4e885.png
+- at: 2026-12-22T07:18:16.090077+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1920.b98614fe69be8eb9d7bb1d7fcc9fc679.png
+- at: 2026-12-22T07:18:16.218341+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-390.873e855c35251b752fa98d5ca20ede93.png
+- at: 2026-12-22T07:18:16.345191+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-1440.4650e45d992d8d0d87fa47594369d2ff.png
+- at: 2026-12-22T07:18:16.472643+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-1920.22e895e00c733f053557fd0bd9bdce3a.png
+- at: 2026-12-22T07:18:16.599867+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-390.a054df686f278239e85aaf02eea134fa.png
+- at: 2026-12-22T07:18:16.731284+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-1440.3b2f187688d047d7663d31252bf2ae97.png
+- at: 2026-12-22T07:18:16.859136+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-1920.16bc60fa5b02405c68313326106e1403.png
+- at: 2026-12-22T07:18:16.991590+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-390.384908dca93310c77547f4982da23a6d.png
+- at: 2026-12-22T07:18:17.132359+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-1440.4650e45d992d8d0d87fa47594369d2ff.png
+- at: 2026-12-22T07:18:17.284911+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-1920.22e895e00c733f053557fd0bd9bdce3a.png
+- at: 2026-12-22T07:18:17.417776+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-390.a054df686f278239e85aaf02eea134fa.png
+- at: 2026-12-22T07:18:17.550064+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-dark-1440.83fe7e37e473b6cfe29ef03e127343d0.png
+- at: 2026-12-22T07:18:17.678307+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-dark-1920.805752c3e9a9a337fd001ed1580eec9e.png
+- at: 2026-12-22T07:18:17.812622+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-dark-390.a2211c266c8a0ad5b474fae7cb31b9fa.png
+- at: 2026-12-22T07:18:17.948553+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-light-1440.9e862865db778989316a57cbb6be3517.png
+- at: 2026-12-22T07:18:18.081299+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-light-1920.084c9a35418b514432c0faca9663fb83.png
+- at: 2026-12-22T07:18:18.221711+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-light-390.405967d5521f7263429cba8e303f35f3.png
+- at: 2026-12-22T07:18:18.361270+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-dark-1440.6ae8d7a0928f5cfb40ac171b43d84219.png
+- at: 2026-12-22T07:18:18.500471+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-dark-1920.21eb5cb06f8ef9f40e13ab8b0653d98a.png
+- at: 2026-12-22T07:18:18.635159+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-dark-390.6246e511b5d8fb4b3ec7f3ad91996860.png
+- at: 2026-12-22T07:18:18.771456+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-light-1440.c5918fcc4f26f1b7314e0a3f80c11f4c.png
+- at: 2026-12-22T07:18:18.898205+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-light-1920.084c9a35418b514432c0faca9663fb83.png
+- at: 2026-12-22T07:18:19.026546+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-light-390.fc48020fae2317e34e23a759c56f9f1d.png
+- at: 2026-12-22T07:18:19.157759+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sprint-dialog-after-dark-1440.1a1da16adcea75cefb4c4046d9770905.png
+- at: 2026-12-22T07:18:19.286580+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sprint-dialog-after-dark-1920.1ad7b367c73e976dbc302e9e08098c75.png
+- at: 2026-12-22T07:18:19.417930+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sprint-dialog-after-dark-390.5ab4ff10edfbbc47168101383e0db045.png
+- at: 2026-12-22T07:18:19.545048+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sprint-dialog-after-light-1440.e681f3a1d640c30973d0c08d5e04111d.png
+- at: 2026-12-22T07:18:19.680015+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sprint-dialog-after-light-1920.b79f242eb8a8c793a0a8c87b0e1a2558.png
+- at: 2026-12-22T07:18:19.814222+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sprint-dialog-after-light-390.315b93fd181ceb51092078b1b755544d.png
+- at: 2026-12-22T07:18:19.948866+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sprint-dialog-before-dark-1440.13096e8615664b0c586db2dc1ac1f089.png
+- at: 2026-12-22T07:18:20.095298+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sprint-dialog-before-dark-1920.331c8707fe18e7833e6565bc4834149b.png
+- at: 2026-12-22T07:18:20.218861+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sprint-dialog-before-dark-390.9a8abba01a480f2c0d24934ac89739ba.png
+- at: 2026-12-22T07:18:20.348721+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sprint-dialog-before-light-1440.5013241944b2e293eaa0015c9162130c.png
+- at: 2026-12-22T07:18:20.478464+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sprint-dialog-before-light-1920.1c2dd7a0f36f86ab92b02ae87330d89d.png
+- at: 2026-12-22T07:18:20.618741+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sprint-dialog-before-light-390.b2ef60bc8020e0facf26bcd413df6f2a.png
+- at: 2026-12-22T07:18:20.757943+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-dialog-after-dark-1440.23b5228e944983f63feb5ee1985efe71.png
+- at: 2026-12-22T07:18:20.891898+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-dialog-after-dark-1920.5ede8a6bf6da97ec92f67dd1bc357488.png
+- at: 2026-12-22T07:18:21.021671+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-dialog-after-dark-390.274f774c02951bf365a6ba038647f467.png
+- at: 2026-12-22T07:18:21.147785+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-dialog-after-light-1440.01f67e32e26c339f12983cbd5dfe8846.png
+- at: 2026-12-22T07:18:21.271719+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-dialog-after-light-1920.5452c1eec3acbcbc6fe1788f063f7ebb.png
+- at: 2026-12-22T07:18:21.395647+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-dialog-after-light-390.8062ce6e19bba3f073ed131b57b21271.png
+- at: 2026-12-22T07:18:21.521651+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-dialog-before-dark-1440.696805fbb3fc2d58eb5b399d9fc19f90.png
+- at: 2026-12-22T07:18:21.644607+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-dialog-before-dark-1920.5ede8a6bf6da97ec92f67dd1bc357488.png
+- at: 2026-12-22T07:18:21.768805+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-dialog-before-dark-390.274f774c02951bf365a6ba038647f467.png
+- at: 2026-12-22T07:18:21.898418+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-dialog-before-light-1440.01f67e32e26c339f12983cbd5dfe8846.png
+- at: 2026-12-22T07:18:22.051997+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-dialog-before-light-1920.5452c1eec3acbcbc6fe1788f063f7ebb.png
+- at: 2026-12-22T07:18:22.192452+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-dialog-before-light-390.569c1590e4d408b348952d6fa8de0bb5.png
+- at: 2026-12-22T07:18:22.325560+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1440.879f24855b55382beb2216d394b4daa8.png
+- at: 2026-12-22T07:18:22.455477+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1920.8866a9bb6f0df95d92aa2c85b43a56f6.png
+- at: 2026-12-22T07:18:22.583933+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-390.d5a547e3bf11639b48ffc597241d1689.png
+- at: 2026-12-22T07:18:22.711586+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1440.0369c6124add7b0fc338597a7b1a5693.png
+- at: 2026-12-22T07:18:22.841789+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1920.1c0124ee6058a9e0b10d5c65ffa04c1f.png
+- at: 2026-12-22T07:18:22.973335+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-390.cf7a7d47beedfa26c1d1faef9710a6ff.png
+- at: 2026-12-22T07:18:23.098876+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1440.879f24855b55382beb2216d394b4daa8.png
+- at: 2026-12-22T07:18:23.225136+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1920.8866a9bb6f0df95d92aa2c85b43a56f6.png
+- at: 2026-12-22T07:18:23.346145+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-390.d5a547e3bf11639b48ffc597241d1689.png
+- at: 2026-12-22T07:18:23.464121+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1440.0369c6124add7b0fc338597a7b1a5693.png
+- at: 2026-12-22T07:18:23.591335+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1920.1c0124ee6058a9e0b10d5c65ffa04c1f.png
+- at: 2026-12-22T07:18:23.717173+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-390.cf7a7d47beedfa26c1d1faef9710a6ff.png
+- at: 2026-12-22T07:18:23.853722+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-dark-1440.711f3ca4458071759889024bc18d4b91.png
+- at: 2026-12-22T07:18:23.991329+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-dark-1920.588532eb985adaf506e2ad75759f37b9.png
+- at: 2026-12-22T07:18:24.146947+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-dark-390.7ced4f188e20b3e0a1c34ec4e38ac750.png
+- at: 2026-12-22T07:18:24.284310+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-light-1440.c98e3f57f42259e670c15e3e3eb37e01.png
+- at: 2026-12-22T07:18:24.414050+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-light-1920.e33ebfe115ccfec8271bf11e3885a78b.png
+- at: 2026-12-22T07:18:24.541492+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-light-390.dff8279d309f0bf87af8a75ff361d406.png
+- at: 2026-12-22T07:18:24.658936+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-dark-1440.711f3ca4458071759889024bc18d4b91.png
+- at: 2026-12-22T07:18:24.783989+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-dark-1920.588532eb985adaf506e2ad75759f37b9.png
+- at: 2026-12-22T07:18:24.921748+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-dark-390.7ced4f188e20b3e0a1c34ec4e38ac750.png
+- at: 2026-12-22T07:18:25.054773+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-light-1440.c98e3f57f42259e670c15e3e3eb37e01.png
+- at: 2026-12-22T07:18:25.179543+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-light-1920.e33ebfe115ccfec8271bf11e3885a78b.png
+- at: 2026-12-22T07:18:25.311784+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-light-390.dff8279d309f0bf87af8a75ff361d406.png
+- at: 2026-12-22T07:18:25.442725+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-remote-dialog-after-dark-1440.345af032284630d8178f170668c13349.png
+- at: 2026-12-22T07:18:25.569424+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-remote-dialog-after-dark-1920.d061c420cea781e2377fb023a0b60392.png
+- at: 2026-12-22T07:18:25.696740+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-remote-dialog-after-dark-390.f2cd8e49ca09f8ce688a52203e7da7af.png
+- at: 2026-12-22T07:18:25.824556+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-remote-dialog-after-light-1440.3743e790a8cdc4802ba4e9f7c91557b9.png
+- at: 2026-12-22T07:18:25.948987+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-remote-dialog-after-light-1920.f465b1108a201b95622431bfad5f48b9.png
+- at: 2026-12-22T07:18:26.080481+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-remote-dialog-after-light-390.482a04997642a8d269ddc40330179dc9.png
+- at: 2026-12-22T07:18:26.238449+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-remote-dialog-before-dark-1440.ebb48e50d9744ef544cbe2a8fc0e962b.png
+- at: 2026-12-22T07:18:26.375614+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-remote-dialog-before-dark-1920.49181fb093864f7f9aec1d196ed2dfee.png
+- at: 2026-12-22T07:18:26.500481+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-remote-dialog-before-dark-390.57226268fc88a283fa8b4ab98b0d3853.png
+- at: 2026-12-22T07:18:26.622149+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-remote-dialog-before-light-1440.dd0337f9aa35fffce969d65c95946628.png
+- at: 2026-12-22T07:18:26.743717+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-remote-dialog-before-light-1920.537f1dacc85628a72a0ab6a50bb86a65.png
+- at: 2026-12-22T07:18:26.866454+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-remote-dialog-before-light-390.913422dee951831024d9a53895f87917.png
+- at: 2026-12-22T07:18:26.998463+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.2a05f53e7c34b7acbcf91477646666e3.png
+- at: 2026-12-22T07:18:27.120068+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.fbb6b3d1da16a4cba8d8972723a589e0.png
+- at: 2026-12-22T07:18:27.244135+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.0d4c489ad1d466030c204684eaafcb81.png
+- at: 2026-12-22T07:18:27.368807+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.94307d2a4dddfc768f39f531a54c5ae2.png
+- at: 2026-12-22T07:18:27.493764+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.88f737b2c57435258e4ce6825ce673de.png
+- at: 2026-12-22T07:18:27.616329+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-assign-dialog-after-dark-1440.4a1753e4592bab631eeaa87d2bb352bd.png
+- at: 2026-12-22T07:18:27.740893+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-assign-dialog-after-dark-1920.807f726b3b1eec59a9f344c152790886.png
+- at: 2026-12-22T07:18:27.869599+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-assign-dialog-after-dark-390.908ff43af16eb7a68e912f01d3e8f815.png
+- at: 2026-12-22T07:18:28.008519+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-assign-dialog-after-light-1440.7267536ea80594392891cf6e24c77918.png
+- at: 2026-12-22T07:18:28.158523+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-assign-dialog-after-light-1920.2579c966443197ab677b34f392e7138d.png
+- at: 2026-12-22T07:18:28.300308+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-assign-dialog-after-light-390.0409f4a7ded52b659e5b1bfd422f1f7e.png
+- at: 2026-12-22T07:18:28.422182+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-assign-dialog-before-dark-1440.4a1753e4592bab631eeaa87d2bb352bd.png
+- at: 2026-12-22T07:18:28.539893+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-assign-dialog-before-dark-1920.807f726b3b1eec59a9f344c152790886.png
+- at: 2026-12-22T07:18:28.654035+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-assign-dialog-before-dark-390.908ff43af16eb7a68e912f01d3e8f815.png
+- at: 2026-12-22T07:18:28.769653+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-assign-dialog-before-light-1440.7267536ea80594392891cf6e24c77918.png
+- at: 2026-12-22T07:18:28.900105+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-assign-dialog-before-light-1920.2579c966443197ab677b34f392e7138d.png
+- at: 2026-12-22T07:18:29.025518+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-assign-dialog-before-light-390.0409f4a7ded52b659e5b1bfd422f1f7e.png
+- at: 2026-12-22T07:18:29.147335+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.2a05f53e7c34b7acbcf91477646666e3.png
+- at: 2026-12-22T07:18:29.269492+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.fbb6b3d1da16a4cba8d8972723a589e0.png
+- at: 2026-12-22T07:18:29.388814+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.0d4c489ad1d466030c204684eaafcb81.png
+- at: 2026-12-22T07:18:29.506547+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.94307d2a4dddfc768f39f531a54c5ae2.png
+- at: 2026-12-22T07:18:29.624610+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.88f737b2c57435258e4ce6825ce673de.png
+- at: 2026-12-22T07:18:29.748818+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-bulk-menu-after-dark-1440.52bd52505afce85f9b1734275252e6dc.png
+- at: 2026-12-22T07:18:29.872740+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-bulk-menu-after-dark-1920.72ccdbb4b35ff28111db553ccefd4b10.png
+- at: 2026-12-22T07:18:30.012844+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-bulk-menu-after-dark-390.b64a392081f109103bac7c9f66ae7e4d.png
+- at: 2026-12-22T07:18:30.176088+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-bulk-menu-after-light-1440.1f8a1675753bf6abb3a35962461a4658.png
+- at: 2026-12-22T07:18:30.310774+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-bulk-menu-after-light-1920.cf8ac29b7c2caac138b022060e0dd472.png
+- at: 2026-12-22T07:18:30.443790+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-bulk-menu-after-light-390.4e8af031a39711e8ba132cbcc8f00923.png
+- at: 2026-12-22T07:18:30.574153+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-bulk-menu-before-dark-1440.705c918336e1e7d88f842523f2194d51.png
+- at: 2026-12-22T07:18:30.697517+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-bulk-menu-before-dark-1920.83840d2674a945a7eaef9195af10987a.png
+- at: 2026-12-22T07:18:30.822813+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-bulk-menu-before-dark-390.a44caabec7d6f3236166b754130d2895.png
+- at: 2026-12-22T07:18:30.949335+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-bulk-menu-before-light-1440.628285f91f0e2211f3aba5088c19c32e.png
+- at: 2026-12-22T07:18:31.083026+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-bulk-menu-before-light-1920.46c336706addc89ba4550119cdf2328b.png
+- at: 2026-12-22T07:18:31.233771+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-bulk-menu-before-light-390.ebbdb9dbee7c972a4073b675f92af23b.png
+- at: 2026-12-22T07:18:31.388915+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-delete-dialog-after-dark-1440.7add59997754d2765c3de25ae42e0998.png
+- at: 2026-12-22T07:18:31.530896+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-delete-dialog-after-dark-1920.6320288a07f02e78970df4b75a59d80c.png
+- at: 2026-12-22T07:18:31.680415+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-delete-dialog-after-dark-390.3ef7f883002bc3cb89aa5b8a1a49de7c.png
+- at: 2026-12-22T07:18:31.826615+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-delete-dialog-after-light-1440.8d9496d85ba5206a07468ebb4de1ac26.png
+- at: 2026-12-22T07:18:31.965329+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-delete-dialog-after-light-1920.463475d02a8b2ecb05468f7473904ec1.png
+- at: 2026-12-22T07:18:32.097532+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-delete-dialog-after-light-390.8e08ee8153c8dbf181935bb3f41a1e88.png
+- at: 2026-12-22T07:18:32.220849+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-delete-dialog-before-dark-1440.7add59997754d2765c3de25ae42e0998.png
+- at: 2026-12-22T07:18:32.354573+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-delete-dialog-before-dark-1920.4cce16cb8df7b96c4c3899ad30c5d997.png
+- at: 2026-12-22T07:18:32.512382+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-delete-dialog-before-dark-390.3ef7f883002bc3cb89aa5b8a1a49de7c.png
+- at: 2026-12-22T07:18:32.640893+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-delete-dialog-before-light-1440.04cb53d902ff12ad79652540feb8aad5.png
+- at: 2026-12-22T07:18:32.771304+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-delete-dialog-before-light-1920.463475d02a8b2ecb05468f7473904ec1.png
+- at: 2026-12-22T07:18:32.904950+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-delete-dialog-before-light-390.8e08ee8153c8dbf181935bb3f41a1e88.png
+- at: 2026-12-22T07:18:33.042382+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-after-dark-1440.147d77073f549ee656d5bd91123a7ca3.png
+- at: 2026-12-22T07:18:33.204754+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-after-dark-1920.675dd60320d5ffe62579a62fd693c334.png
+- at: 2026-12-22T07:18:33.361182+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-after-dark-390.3af0d795cf3a088f43b47fd5557830f0.png
+- at: 2026-12-22T07:18:33.506386+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-after-light-1440.0a9ce9dc73f8150b56837f36a0c88f0b.png
+- at: 2026-12-22T07:18:33.640730+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-after-light-1920.4ecbd5bbd2c428b814159b8a8862c609.png
+- at: 2026-12-22T07:18:33.772896+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-after-light-390.d1de134d29b9ec08b25e3b111f240145.png
+- at: 2026-12-22T07:18:33.903890+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-before-dark-1440.147d77073f549ee656d5bd91123a7ca3.png
+- at: 2026-12-22T07:18:34.038923+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-before-dark-1920.8f1a4871ae903a6e5e20689587657f94.png
+- at: 2026-12-22T07:18:34.160297+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-before-dark-390.3af0d795cf3a088f43b47fd5557830f0.png
+- at: 2026-12-22T07:18:34.286800+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-before-light-1440.feaf672d1aa7727224bd2a7a2749ef03.png
+- at: 2026-12-22T07:18:34.425973+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-before-light-1920.4ecbd5bbd2c428b814159b8a8862c609.png
+- at: 2026-12-22T07:18:34.571783+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-before-light-390.d1de134d29b9ec08b25e3b111f240145.png
+- at: 2026-12-22T07:18:34.716192+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-filter-help-after-dark-1440.f1a8e235924b2f741d364611f471f4a2.png
+- at: 2026-12-22T07:18:34.861156+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-filter-help-after-dark-1920.e7478058a15917b5244aa055a4125402.png
+- at: 2026-12-22T07:18:35.006439+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-filter-help-after-dark-390.70740eb70ee616809549774a5217b076.png
+- at: 2026-12-22T07:18:35.154756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-filter-help-after-light-1440.a50dcb6fcd1f19eb0aae062e968b79f4.png
+- at: 2026-12-22T07:18:35.324733+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-filter-help-after-light-1920.b259ef331948cb01ce479cabb6af1339.png
+- at: 2026-12-22T07:18:35.471691+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-filter-help-after-light-390.2a7bfcccdef819fd4c0594546a3fee41.png
+- at: 2026-12-22T07:18:35.628580+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-filter-help-before-dark-1440.f1a8e235924b2f741d364611f471f4a2.png
+- at: 2026-12-22T07:18:35.763742+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-filter-help-before-dark-1920.e7478058a15917b5244aa055a4125402.png
+- at: 2026-12-22T07:18:35.910656+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-filter-help-before-dark-390.70740eb70ee616809549774a5217b076.png
+- at: 2026-12-22T07:18:36.054544+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-filter-help-before-light-1440.a50dcb6fcd1f19eb0aae062e968b79f4.png
+- at: 2026-12-22T07:18:36.185497+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-filter-help-before-light-1920.b259ef331948cb01ce479cabb6af1339.png
+- at: 2026-12-22T07:18:36.314156+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-filter-help-before-light-390.2a7bfcccdef819fd4c0594546a3fee41.png
+- at: 2026-12-22T07:18:36.451657+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-sprint-dialog-after-dark-1440.58e7fa5194bfe7c3cdc438b2ba628abc.png
+- at: 2026-12-22T07:18:36.590674+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-sprint-dialog-after-dark-1920.d54db900af4efb2dcf2264e91caf09e4.png
+- at: 2026-12-22T07:18:36.724632+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-sprint-dialog-after-dark-390.3e1870456245fbc791028eec541cc49d.png
+- at: 2026-12-22T07:18:36.874394+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-sprint-dialog-after-light-1440.2f10d40d1c914a6ad7fafcf5ab2e4b07.png
+- at: 2026-12-22T07:18:37.039802+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-sprint-dialog-after-light-1920.42321d3490322228a500cfd30dca8db6.png
+- at: 2026-12-22T07:18:37.195374+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-sprint-dialog-after-light-390.a31d35ce956e88cf628fc83bb15d60c7.png
+- at: 2026-12-22T07:18:37.337605+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-sprint-dialog-before-dark-1440.58e7fa5194bfe7c3cdc438b2ba628abc.png
+- at: 2026-12-22T07:18:37.491212+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-sprint-dialog-before-dark-1920.ff984f95f0c8ad94691e79e1f5e16eb8.png
+- at: 2026-12-22T07:18:37.625882+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-sprint-dialog-before-dark-390.3e1870456245fbc791028eec541cc49d.png
+- at: 2026-12-22T07:18:37.784721+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-sprint-dialog-before-light-1440.2f10d40d1c914a6ad7fafcf5ab2e4b07.png
+- at: 2026-12-22T07:18:37.931442+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-sprint-dialog-before-light-1920.ae0435992af6789aaa700626260fa33a.png
+- at: 2026-12-22T07:18:38.072520+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-sprint-dialog-before-light-390.a31d35ce956e88cf628fc83bb15d60c7.png
+- at: 2026-12-22T07:20:26.070333+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1547"]}'
+- at: 2026-12-22T07:21:44.424493+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1546"]}'
+- at: 2026-12-22T07:21:45.278638+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare, waits
+    new: ui, spare
+- at: 2026-12-22T07:21:56.365276+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-22T07:22:06.479719+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-22T07:22:12.241901+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46236d7b5e1b7ba5b56c2ddcd42c9a4921d54151d0ea3334f875909d4fb6c0b0
+- at: 2026-12-22T07:29:35.868203+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-22T07:30:00.912440+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude
