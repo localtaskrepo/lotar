@@ -224,6 +224,18 @@
       </div>
     </div>
   </ConfigGroup>
+
+  <ConfigQueueLimits
+    v-if="isGlobal"
+    :form="form"
+    :active="active"
+    :errors="errors"
+    :global-effective="globalEffective"
+    :source-for="sourceFor"
+    :provenance-label="provenanceLabel"
+    :provenance-class="provenanceClass"
+    @validate="emit('validate', $event)"
+  />
 </template>
 
 <script setup lang="ts">
@@ -234,9 +246,19 @@ import ConfigGroup from '../../components/ConfigGroup.vue'
 import ConfigToggleField from '../../components/ConfigToggleField.vue'
 import UiInput from '../../components/UiInput.vue'
 import UiSelect from '../../components/UiSelect.vue'
+import ConfigQueueLimits from './ConfigQueueLimits.vue'
 
-const { form, isGlobal, errors, globalEffective, sourceFor, toggleSelectOptions, provenanceLabel, provenanceClass } =
-  defineProps<ConfigSectionProps>()
+const {
+  form,
+  active,
+  isGlobal,
+  errors,
+  globalEffective,
+  sourceFor,
+  toggleSelectOptions,
+  provenanceLabel,
+  provenanceClass,
+} = defineProps<ConfigSectionProps>()
 
 const {
   agentContextEnabled: contextEnabled,

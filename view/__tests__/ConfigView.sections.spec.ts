@@ -18,6 +18,8 @@ vi.mock('../api/client', () => ({
         setAutomation: vi.fn(),
         listProjects: vi.fn(),
         createProject: vi.fn(),
+        status: vi.fn().mockRejectedValue(new Error('no readings')),
+        providerUsage: vi.fn().mockResolvedValue({ readings: [] }),
     },
 }))
 

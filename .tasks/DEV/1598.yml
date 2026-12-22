@@ -1,17 +1,18 @@
 title: 'task reference add upload: attach several files in one call'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T22:35:03.897444+00:00
-modified: 2026-12-23T07:19:30.404689+00:00
+modified: 2026-12-23T07:27:03.169377+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1585
   - DEV-1597
   - DEV-1596
+  - DEV-1614
+  - DEV-1523
 comments:
 - date: 2026-12-23T02:02:57.754425+00:00
   author: claude
@@ -108,10 +109,48 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51266916516, on `df4e78d34b87` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T07:24:20.367043+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `dc247cb5a`, on GitHub.
+
+    - LoTaR's merge had fast-forwarded `main` and amended `.tasks` (`a511b3d55`). Other sessions' ticket edits came in after; I amended them in too: `dc247cb5a`.
+    - Checks: not rerun. CI passed on `df4e78d34b87` (lint, test:agent, smoke) and the rebase to `b292e48d5` was clean.
+    - Trust: not needed, the merge changes no rules or config.
+    - Follow-up: [STD-1347](https://standards.pyxzl.net/task/STD-1347) names the several-file form in the `ui-review`, `lotar-workflow` and `gui-tasks` skills.
+    - Side note: `lotar add` in standards failed 3 times with `.sprints.lock is still busy after 2 seconds` (DEV-1614), and one run that got killed still created a ticket. I deleted the duplicate, `STD-1348`.
+  report:
+    commits:
+    - hash: dc247cb5a
+      what: DEV-1598 several files in one upload call (with pending .tasks edits amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on df4e78d34b87, https://github.com/localtaskrepo/lotar/actions/runs/51266916516; clean rebase to b292e48d5
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+    next: 'STD-1347: name the several-file form in the skills once this version is installed'
+  job: job-20261223T063253.863Z-331
+- date: 2026-12-23T07:26:55.790635+00:00
+  author: automation
+  text: DEV-1598 is on main (`@localtaskrepo/lotar` at `dc247cb5a`, `step lotar` at `dc247cb5a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: dc247cb5aa181ccc7a9284b87bc0f563ccd9be58
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67f436cf0622894bcb06199ebaed04e4768a8907178831e5affb00629b9a0dfd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A561b0ffec27b638dc1647ff1e5827bb3205b6e4992cc8e43050b5c1f469a5832
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e6ba01697c88cdc86c389877a541ecb4d3b7442921ab0edb010b5ac230133bd
+releases:
+- 34
 description: |-
   `lotar task reference add upload <ID> <FILE>` takes one file, so attaching a set of screenshots is a shell loop.
 
@@ -258,4 +297,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e6ba01697c88cdc86c389877a541ecb4d3b7442921ab0edb010b5ac230133bd
+- at: 2026-12-23T07:24:21.391900+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1614"]}'
+- at: 2026-12-23T07:24:51.321429+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T07:26:55.478934+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T07:26:55.969124+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T07:26:56.387179+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T07:26:57.270851+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T07:27:02.905956+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T07:27:03.169377+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

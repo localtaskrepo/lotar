@@ -11,12 +11,13 @@ import {
 } from '../../utils/configFieldRules'
 import type { FeatureConfigSection } from '../registry'
 import ConfigAgentSection from './ConfigAgentSection.vue'
+import { initialQueueLimits, queueLimitChecks, queueLimitRules, type LimitField, type PlannerRow } from './queueLimits'
 
 /** Where agent instructions come from; `inherit` is project scope only. */
 export type AgentInstructionsMode = 'inherit' | 'builtin' | 'inline' | 'file'
 
 declare module '../../composables/useConfigForm' {
-    interface ConfigFormState {
+    interface ConfigFormState extends Record<LimitField, string> {
         agentContextEnabled: ToggleValue
         agentContextExtension: string
         agentLogsDir: string
@@ -34,6 +35,9 @@ declare module '../../composables/useConfigForm' {
         agentWorktreeCleanupDeleteBranches: ToggleValue
         agentWorktreeCleanupIgnoredFiles: ToggleValue
         agentWorktreeCleanupPaths: string[]
+        /** DEV-1595: whether the queue watches memory and load. */
+        queueMemoryEnabled: ToggleValue
+        queuePlanner: PlannerRow[]
     }
 }
 
@@ -82,7 +86,7 @@ function worktree(ctx: PopulateContext) {
 export const agentConfigSection: FeatureConfigSection = {
     id: 'agents',
     label: 'Agents',
-    summary: 'Agent job context, instructions and worktrees.',
+    summary: 'Agent job context, instructions, worktrees and queue limits.',
     before: 'sprints',
     component: ConfigAgentSection,
     initial: () => ({
@@ -102,6 +106,7 @@ export const agentConfigSection: FeatureConfigSection = {
         agentWorktreeCleanupDeleteBranches: 'false',
         agentWorktreeCleanupIgnoredFiles: 'true',
         agentWorktreeCleanupPaths: [],
+        ...initialQueueLimits(),
     }),
     globalToggle: (field, global) => {
         switch (field) {
@@ -195,6 +200,7 @@ export const agentConfigSection: FeatureConfigSection = {
             (r) => r.agent_worktree?.cleanup_ignored_files,
         ),
         list('agentWorktreeCleanupPaths', 'agent_worktree_cleanup_paths', (c) => worktree(c)?.cleanup_paths ?? []),
+        ...queueLimitRules,
     ],
     checks: {
         agent_context_extension: { run: requiredTextError('agentContextExtension', 'Context file extension') },
@@ -218,5 +224,6 @@ export const agentConfigSection: FeatureConfigSection = {
                     'Enter a whole number (0 pauses new jobs), or leave it empty for no limit.',
                 ),
         },
+        ...queueLimitChecks,
     },
 }

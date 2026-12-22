@@ -1,11 +1,10 @@
 title: 'Sprint dates: ''tomorrow'' is saved as text, so the sprint moves every day; unreadable or reversed dates are saved too'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T22:09:30.920547+00:00
-modified: 2026-12-23T07:18:10.402118+00:00
+modified: 2026-12-23T07:26:54.533189+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -16,6 +15,8 @@ relationships:
   - DEV-1574
   - DEV-1578
   - DEV-1602
+  - DEV-1614
+  - DEV-1523
 comments:
 - date: 2026-12-23T00:32:30.238657+00:00
   author: claude
@@ -155,10 +156,22 @@ comments:
       result: passed
       reason: same CI run
   job: job-20261223T060246.273Z-317
+- date: 2026-12-23T07:26:46.201679+00:00
+  author: automation
+  text: DEV-1590 is on main (`@localtaskrepo/lotar` at `c64f3323c`, `step lotar` at `dc247cb5a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c64f3323c759ca1c458d6b2dae9a00f4d554b577
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14aac05939891c670d175dd1140d5738f2acde24a6455b7c134f0487b44b47bd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c572e9918aef92d0dac3adbf6c227d48ff329c609b09cbe259e80d05404899e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac3bcf87e2c63c382e0fa7037a47c1e7c4382e00915f143b04be9a8e5531d0208
+releases:
+- 34
 description: |-
   Found by the spare pass DEV-1589 (binary 0.18.0-next.2, scratch workspace).
 
@@ -186,7 +199,6 @@ description: |-
   - [ ] `docs/help/sprints.md` says which date forms are accepted and that relative ones are saved as timestamps.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-22T22:09:38.404598+00:00
   actor: claude
@@ -318,4 +330,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1602"]}'
+- at: 2026-12-23T07:25:59.787920+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1614"]}'
+- at: 2026-12-23T07:26:45.944689+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T07:26:46.419258+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T07:26:46.823073+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T07:26:47.791995+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T07:26:54.321110+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T07:26:54.533189+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

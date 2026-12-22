@@ -1,11 +1,10 @@
 title: Job transcript stops at the first event line that isn't valid UTF-8
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T23:44:07.696231+00:00
-modified: 2026-12-23T07:18:30.377794+00:00
+modified: 2026-12-23T07:27:12.334323+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1618
   - DEV-1590
   - DEV-1607
+  - DEV-1523
 comments:
 - date: 2026-12-23T03:52:33.861005+00:00
   author: claude
@@ -119,10 +119,22 @@ comments:
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51271207842 on 12497abea, clean rebase to d31ae42ba
   job: job-20261223T065736.354Z-336
+- date: 2026-12-23T07:27:04.323725+00:00
+  author: automation
+  text: DEV-1602 is on main (`@localtaskrepo/lotar` at `724f871e0`, `step lotar` at `dc247cb5a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 724f871e04d52be90e470fa2ff9449bc96b50e55
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1f6e5e695dda4ef6beb74158c8a83568b531739e9795fe1ac5d3e884be0ae37
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac818df955beb64523dc09df5b22140c2aca8920babd69ee7d964d443516e81e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc716f510313462f79c460fc4456225adf0432f877ac69e16e0a925d19dcfdeb
+releases:
+- 34
 description: |-
   Found while fixing harnessmux HARN-131, from reading the code (not reproduced): `scan` in `crates/lotar-agent/src/services/agent_job_service/transcript.rs` reads a session's event log with `BufReader::lines().map_while(Result::ok)`. A line cut inside a character (full disk, power loss) ends the read there, so every later turn is missing from the job's transcript. harnessmux now appends the next event on its own line after such a cut, so those events are there to be read.
 
@@ -134,7 +146,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: transcript-utf8:agent_job_service/transcript.rs
 history:
@@ -270,4 +281,37 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-23T07:27:04.065623+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T07:27:04.509268+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T07:27:04.880385+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-23T07:27:05.678609+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T07:27:12.029553+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T07:27:12.334323+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

@@ -32,7 +32,7 @@ export interface UsagePanel {
     readAt: number | null
 }
 
-const PROVIDER_ORDER = ['claude', 'codex', 'antigravity', 'antigravity-3p']
+export const PROVIDER_ORDER = ['claude', 'codex', 'antigravity', 'antigravity-3p']
 const PROVIDER_NAMES: Record<string, string> = {
     claude: 'Claude',
     codex: 'Codex',

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T21:30:42.935830+00:00
-modified: 2026-12-23T07:10:48.074266+00:00
+modified: 2026-12-23T07:29:11.621404+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -106,11 +106,18 @@ comments:
     - **For the merge:** `main` moved on, and `git merge-tree` reports conflicts in `crates/lotar-lib/src/routes/tasks/mod.rs` and `tests/integration.rs`. DEV-1575 (`4152d34e1`) split the hub loop into `query_folders`, which uses `order_results`, a function this branch removes. The rebase must move `query_folders` onto `run_in_folders` and keep DEV-1575's callers working. The overlap with DEV-1584 from comment #1 still applies.
     - No new tickets filed.
   job: job-20261223T070620.742Z-343
+- date: 2026-12-23T07:29:09.311736+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1583` onto `main` conflicts in `crates/lotar-lib/src/routes/tasks/mod.rs`, `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1583` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3a7c3a1dd96935b99a2d30ffa0b7b56f896314ad9baf8b9de283f34357ec71
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af38f968a1b3c31c83f19cf8f99c2de73a026b8f520bc7b1a6b2d3507179d52a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95c60949670b2708634968b0015445cb5751350251de4843e58b4084c00d69ac
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9dd662e5767bc313e2127ad1d27110cb1be65ce63f0042a48303e0163342729
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A435238cffab9643b6a0a0c9e9c8d216fc51285ebf9d0b1c28ef59706e17d2bee
 description: |-
   `lotar list` reads one tasks folder. An agent that asks "is this filed in any repo?" or "what is open everywhere?" writes a shell loop over a hand-typed list of repo folders. From 2026-12-18 to 2026-12-22, about 39 Claude and Codex sessions on this Mac did that (64 calls), and up to 39 more listed several folders one after another in one command (counted by command pattern, so approximate). The typed lists differ, so a repo is easily left out.
 
@@ -296,4 +303,9 @@ history:
   - field: tags
     old: backend, spare, review-returned, review-passed
     new: backend, spare, review-returned
+- at: 2026-12-23T07:29:11.621404+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A435238cffab9643b6a0a0c9e9c8d216fc51285ebf9d0b1c28ef59706e17d2bee
 fix_provider: claude

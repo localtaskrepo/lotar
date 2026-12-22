@@ -1,10 +1,12 @@
-import { mount, type DOMWrapper } from '@vue/test-utils'
+import { config, mount, RouterLinkStub, type DOMWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentQueueOverview, StatusMachine } from '../api/agentTypes'
 import AgentQueueState from '../features/agents/AgentQueueState.vue'
 import { registerAgentsFeature } from './agentsFeature'
 
 registerAgentsFeature()
+
+config.global.stubs.RouterLink = RouterLinkStub
 
 // DEV-1326: the Agents page says why work waits, per folder, as `lotar agent queue` does.
 

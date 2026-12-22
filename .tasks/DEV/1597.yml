@@ -1,11 +1,11 @@
 title: 'task relationships add: several links and kinds in one call'
-status: Reviewing
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T22:34:59.939826+00:00
-modified: 2026-12-23T05:32:38.322970+00:00
+modified: 2026-12-23T07:39:40.465128+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -47,8 +47,22 @@ comments:
 - date: 2026-12-23T02:57:59.272545+00:00
   author: claude
   text: 'Stalled since 2026-12-23T02:24Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T07:39:13.733833+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `5a36c55ef` (13 files), the ticket's "Done when", the fix comment, related DEV-1585/1596/1598/1611, AGENTS.md.
+    - **Done when:** each point is met. The link flags reuse `lotar add`'s `AddRelationshipArgs`. `<TARGET>... --kind` takes several targets. Mixing the two forms, and `--expected-current` with several links, are refused. Nothing is stored when any link is refused, and the error lists every refused link (`add_links` in `crates/lotar-tasks/src/services/relationships/mutate.rs`). Existing links are reported as `exists already`. A single link still takes the old `mutate` path, so its output is unchanged.
+    - **REST contract:** `api_types/relationship.rs`, `view/api/types.ts`, `docs/openapi.json` and `api-quick-reference.md` agree. `docs/help/task.md` shows the new form.
+    - **Main:** has moved on (DEV-1598 and others). `git merge-tree main HEAD` merges cleanly.
+    - **Reran:** `cargo nextest run -p lotar-lib --test integration -E 'test(/dev1597|dev1543/)'` passed 12/12, including the hub run. `cargo nextest ... -E 'test(/relationship/)'` passed 134/134. `npm run lint` passed.
+    - **Not rerun:** `npm run test:changed`. There are no UI changes beyond a type and client method.
+    - **Findings:** none blocking and none minor. No tickets filed.
+  job: job-20261223T073358.837Z-352
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A229fbf8ad37dbabeba44591f8916ee9fab9eed030580101c71d8d5d96fc4aaac
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff82583552c6b6c26f08d78c66bd9eec95770685f5f7cb2d9234f68c79eff8be
 description: |-
   `lotar task relationships add` takes one target and one `--kind` per call, while `lotar add` takes `--depends-on`, `--blocks`, `--related` and more, repeated. So agents run it once per link.
 
@@ -172,4 +186,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1611"]}'
+- at: 2026-12-23T07:34:41.843302+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff82583552c6b6c26f08d78c66bd9eec95770685f5f7cb2d9234f68c79eff8be
+- at: 2026-12-23T07:39:14.928444+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T07:39:40.465128+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

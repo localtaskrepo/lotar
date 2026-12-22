@@ -1092,6 +1092,10 @@ pub struct StatusFeed {
     pub hosts: Vec<StatusAgentHost>,
     /// This machine's gates that hold new jobs (DEV-1477).
     pub machine: StatusMachine,
+    /// Each provider with running jobs, recent failures or a failure hold on this machine, in every tasks folder,
+    /// by name (DEV-1595, version 5).
+    #[serde(default)]
+    pub providers: Vec<StatusProvider>,
     /// Structured question comments by ticket in the last 24 hours.
     pub questions_24h: std::collections::BTreeMap<String, usize>,
     /// The agent queue's stall once it lasted `agent.stall.minutes` (DEV-1479, version 3); null while it moves.
@@ -1214,6 +1218,25 @@ pub struct StatusMachine {
     /// How many jobs the load supervisor lets this machine run now; unset while it doesn't read the load.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allowance: Option<AgentLoadAllowance>,
+    /// Swap in use in percent, against `max_swap_percent`; unset without swap, or with the memory gate off (DEV-1595).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub swap_percent: Option<f64>,
+    /// The 5-minute load average per core, against `max_load_per_core`; unset while the load isn't read (DEV-1595).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub load_per_core: Option<f64>,
+}
+
+/// One provider on this machine against `agent.provider_gate` and `agent.provider_health` (DEV-1595).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct StatusProvider {
+    pub provider: String,
+    /// Its jobs that count toward `max_parallel_jobs`: not those on an agent host.
+    pub running: usize,
+    /// Its failures within `agent.provider_health.window`, not yet counted into a hold.
+    pub failures: usize,
+    /// When its failure hold ends (RFC 3339); unset while it isn't held for failures.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_until: Option<String>,
 }
 
 /// One gate's reading (DEV-1477).

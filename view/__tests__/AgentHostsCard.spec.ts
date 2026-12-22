@@ -1,14 +1,16 @@
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { config, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StatusFeed, StatusGate, StatusMachine } from '../api/agentTypes'
 import AgentHostsCard from '../features/agents/AgentHostsCard.vue'
+
+config.global.stubs.RouterLink = RouterLinkStub
 
 // DEV-1477: the Agents page's Hosts card, this machine's gates and each agent host from `/api/status`.
 
 const off: StatusGate = { enabled: false, holds: false }
 
 const feed = (extra: Partial<StatusFeed> = {}, machine: Partial<StatusMachine> = {}): StatusFeed => ({
-    version: 4,
+    version: 5,
     instance: { name: 'lotar', url: 'http://127.0.0.1:8080' },
     generated_at: '2026-12-19T10:00:00Z',
     running: [],
@@ -18,6 +20,7 @@ const feed = (extra: Partial<StatusFeed> = {}, machine: Partial<StatusMachine> =
     jobs_24h: { profiles: {}, runs_by_ticket: {}, failed_jobs: [] },
     hosts: [],
     machine: { load: off, memory: off, disk: off, ...machine },
+    providers: [],
     questions_24h: {},
     stall: null,
     odd: [],

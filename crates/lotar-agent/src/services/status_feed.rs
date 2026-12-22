@@ -7,8 +7,9 @@ use crate::api_types::{
 };
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
+use crate::services::agent_job_service::AgentJobService;
 use crate::services::agent_queue_service::{AgentQueueService, QueuedEntry};
-use crate::services::{agent_hosts, agent_job_service, disk_gate, load_supervisor, memory_gate};
+use crate::services::{agent_hosts, agent_job_service, disk_gate, load_supervisor, memory_gate, provider_gate};
 use crate::storage::TaskFilter;
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::locator::StorageLocator;
@@ -22,7 +23,7 @@ use std::sync::{LazyLock, Mutex, Once};
 use std::time::{Duration, Instant};
 
 /// The format's version: it grows when fields are added.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 
 const FULL_READ_EVERY: Duration = Duration::from_secs(15 * 60);
 
@@ -85,6 +86,7 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
         jobs_24h,
         hosts,
         machine: machine(tasks_dir),
+        providers: provider_gate::providers(tasks_dir, &AgentJobService::active_job_providers()),
         questions_24h,
         stall: crate::services::queue_stall::current(tasks_dir),
         odd,
@@ -109,8 +111,11 @@ fn hosts(config: Option<&ResolvedConfig>, running: &[(StatusRunningJob, Option<S
 
 /// This machine's gates and the load supervisor's allowance (DEV-1477).
 fn machine(tasks_dir: &Path) -> StatusMachine {
-    let (load, memory) = memory_gate::machine(tasks_dir);
-    StatusMachine { load, memory, disk: disk_gate::machine(tasks_dir), allowance: load_supervisor::current().map(|allowance| allowance.to_api()) }
+    StatusMachine {
+        disk: disk_gate::machine(tasks_dir),
+        allowance: load_supervisor::current().map(|allowance| allowance.to_api()),
+        ..memory_gate::machine(tasks_dir)
+    }
 }
 
 /// The jobs of this process and those the other processes' records name,

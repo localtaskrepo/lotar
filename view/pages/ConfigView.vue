@@ -528,6 +528,7 @@
             <component
               :is="section.component"
               :form="form"
+              :active="activeSection === section.id"
               :is-global="isGlobal"
               :errors="errors"
               :global-effective="inspectData.global_effective"

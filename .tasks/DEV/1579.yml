@@ -1,17 +1,19 @@
 title: Waiting for you on a hub counts only the hub folder's tickets (2 of 23)
-status: InProgress
+status: Blocked
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-22T21:01:53.026261+00:00
-modified: 2026-12-23T05:26:10.670494+00:00
+modified: 2026-12-23T07:24:25.897874+00:00
 effort: 2.19pt
 relationships:
   depends_on:
   - DEV-1574
+  - DEV-1523
   related:
   - DEV-1574
+  - DEV-1573
 comments:
 - date: 2026-12-22T21:24:04.200225+00:00
   author: claude
@@ -38,8 +40,28 @@ comments:
       reason: no code changed here
     next: 'When DEV-1574 is done and live: compare the badge with the board on the hub, then close this ticket'
   job: job-20261222T210154.472Z-711
+- date: 2026-12-23T07:23:57.992558+00:00
+  author: claude
+  text: |-
+    **The fix is on `main` but not on the hub yet. This ticket waits for v0.18.0 (DEV-1523) for one live check. No code changed here.**
+
+    - `39a89f2a9` (DEV-1574) counts every served folder, each with its own waiting statuses and `@me`. A single-folder server counts as before. Lint, tests and smoke passed on CI at its merge.
+    - The hub still runs `0.18.0-next.2`; no build up to `next.6` has the fix. Today it counts 5, all STD tickets, while 25 HelpNeeded tickets are assigned to mallox.
+    - The badge opens the board, which lists and links the tickets; the endpoint itself returns only the count.
+    - That board query (`assignee=@me&has=waiting`) gave no answer in 55 s on the hub, with this Mac under heavy load. DEV-1573 covers this.
+  report:
+    checks:
+    - command: npm run -s lint:agent, test:agent, smoke for DEV-1574
+      result: passed
+      reason: on CI at its merge, not rerun here
+    - command: badge count against the board on the real hub
+      result: not_run
+      reason: the hub runs 0.18.0-next.2, without the fix
+    next: 'Once v0.18.0 serves the hub: /api/waiting-for-you must equal the total of /api/tasks/list?assignee=@me&has=waiting, and the badge''s board must load; then close'
+  job: job-20261223T052610.920Z-1086
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9007e1841c572bc79a966eaafc2096f9f4d5c8eb019c4a34ae9e480f6d707047
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabf90f1f62038b94ca861de57d4943f6cee85e3438678c1b0ed2421791b211ca
 description: |-
   ## Problem
   The header's "Waiting for you" on a hub counts only the hub root's tickets. On https://standards.pyxzl.net (2026-12-22) `/api/waiting-for-you` returns `count: 2` (STD-1270, STD-609), while `/api/tasks/list?status=HelpNeeded&assignee=mallox` on the same hub returns 23 across QIS, GLIT, MGP, OPGA, LOCA, FND, HARN, G and STD. The route (`crates/lotar-lib/src/routes/status.rs`) calls `status_feed::waiting_for_you(&resolver.path)` with the primary folder only; the owner's main pointer to tickets waiting on him misses 21 of them.
@@ -50,6 +72,7 @@ description: |-
   - [ ] A single-folder server behaves as before.
 tags:
 - web-ui
+- waits
 history:
 - at: 2026-12-22T21:01:56.850760+00:00
   actor: claude
@@ -98,4 +121,31 @@ history:
   - field: tags
     old: web-ui, waits
     new: web-ui
+- at: 2026-12-23T07:19:56.441045+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabf90f1f62038b94ca861de57d4943f6cee85e3438678c1b0ed2421791b211ca
+- at: 2026-12-23T07:23:53.700878+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1523"]}'
+- at: 2026-12-23T07:23:56.447984+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, waits
+- at: 2026-12-23T07:24:00.786897+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1573"]}'
+- at: 2026-12-23T07:24:25.897874+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
 fix_provider: claude

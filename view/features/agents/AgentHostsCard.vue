@@ -6,6 +6,9 @@
         >{{ remote.length + 1
         }}<template v-if="attention"> · {{ attention }} need{{ attention === 1 ? 's' : '' }} a look</template></span
       >
+      <RouterLink :to="QUEUE_LIMITS_LINK" class="hosts__limits" data-testid="agent-hosts-limits"
+        >Queue limits</RouterLink
+      >
     </div>
 
     <div v-if="error" class="hosts__error" role="alert" data-testid="agent-hosts-error">
@@ -133,6 +136,7 @@ import { computed } from 'vue'
 import type { StatusAgentHost, StatusFeed, StatusGate, StatusRunningJob } from '../../api/agentTypes'
 import { formatDuration } from './agentJobs'
 import { formatRelativeTime } from '../../utils/date'
+import { QUEUE_LIMITS_LINK } from './queueLimits'
 import IconGlyph from '../../components/IconGlyph.vue'
 import UiButton from '../../components/UiButton.vue'
 import UiCard from '../../components/UiCard.vue'
@@ -268,6 +272,11 @@ function jobMeta(job: StatusRunningJob) {
   margin: 0;
   font-size: 13px;
   color: var(--color-muted);
+}
+
+.hosts__limits {
+  margin-left: auto;
+  font-size: 13px;
 }
 
 .hosts__error {

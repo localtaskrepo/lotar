@@ -63,6 +63,9 @@
           </ul>
           <p v-else class="queue-state__clear">Nothing holds work back.</p>
         </section>
+        <RouterLink :to="QUEUE_LIMITS_LINK" class="queue-state__limits" data-testid="agent-queue-state-limits"
+          >Change the queue limits</RouterLink
+        >
       </div>
     </details>
   </UiCard>
@@ -82,6 +85,7 @@ import type {
 import { NARROW_QUERY } from '../../composables/useCompactLayout'
 import { formatDateTime, formatRelativeTime } from '../../utils/date'
 import MarkdownContent from '../../components/MarkdownContent.vue'
+import { QUEUE_LIMITS_LINK } from './queueLimits'
 import UiCard from '../../components/UiCard.vue'
 
 // What `lotar agent queue` says about why work waits, one row per served

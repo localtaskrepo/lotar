@@ -12,6 +12,7 @@
         type="checkbox"
         role="switch"
         :checked="model === 'true'"
+        :disabled="disabled"
         :aria-labelledby="labelId"
         :aria-describedby="descriptionText ? descriptionId : undefined"
         @change="onSwitchChange"
@@ -54,6 +55,8 @@ const props = withDefaults(
     hint?: string
     sourceLabel?: string
     sourceClass?: string
+    /** The switch can't be set yet. */
+    disabled?: boolean
   }>(),
   {
     options: () => [],

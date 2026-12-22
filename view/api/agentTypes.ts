@@ -445,6 +445,8 @@ export interface StatusFeed {
     hosts: StatusAgentHost[]
     /** This machine's gates that hold new jobs (DEV-1477). */
     machine: StatusMachine
+    /** Each provider with running jobs, recent failures or a failure hold on this machine (version 5, DEV-1595). */
+    providers: StatusProvider[]
     questions_24h: Record<string, number>
     /** The agent queues' stall, once it lasted `agent.stall.minutes` (version 3, DEV-1479). */
     stall: QueueStall | null
@@ -520,6 +522,21 @@ export interface StatusMachine {
     disk: StatusGate
     /** How many jobs the load supervisor lets this machine run now; absent while it doesn't read the load. */
     allowance?: AgentLoadAllowance
+    /** Swap in use in percent against `max_swap_percent`; absent without swap or with the gate off (DEV-1595). */
+    swap_percent?: number
+    /** The 5-minute load average per core against `max_load_per_core`; absent while the load isn't read (DEV-1595). */
+    load_per_core?: number
+}
+
+/** One provider on this machine (DEV-1595). */
+export interface StatusProvider {
+    provider: string
+    /** Its jobs that count toward `max_parallel_jobs`: not those on an agent host. */
+    running: number
+    /** Its failures within `agent.provider_health.window`, not yet counted into a hold. */
+    failures: number
+    /** When its failure hold ends; absent while it isn't held for failures. */
+    held_until?: string
 }
 
 export interface StatusGate {

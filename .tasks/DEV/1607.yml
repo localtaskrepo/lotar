@@ -1,11 +1,11 @@
 title: 'Board: status sections in a stacked lane collapse and expand'
-status: Reviewing
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T01:02:07.518957+00:00
-modified: 2026-12-23T07:19:42.428774+00:00
+modified: 2026-12-23T07:19:56.295108+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -338,4 +338,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1217"]}'
+- at: 2026-12-23T07:19:55.798786+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-23T07:19:56.295108+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui
 fix_provider: claude

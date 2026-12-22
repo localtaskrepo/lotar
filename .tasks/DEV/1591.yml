@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-22T22:09:36.384960+00:00
-modified: 2026-12-23T01:09:03.088318+00:00
+modified: 2026-12-23T07:32:58.273612+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -57,6 +57,7 @@ comments:
   text: 'Stalled since 2026-12-23T00:32Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f3d9908e7ada2d1dad0d3de2bd38d4cd601762c7f10c7813f0ce65f82b3aba6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41f6118812a05c2524c456fc717c9bf110ae4a4aa8ccb0906126cfa2e5417bb7
 description: |-
   Found by the spare pass DEV-1589 (binary 0.18.0-next.2, scratch workspace).
 
@@ -156,4 +157,9 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T07:32:58.273612+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41f6118812a05c2524c456fc717c9bf110ae4a4aa8ccb0906126cfa2e5417bb7
 fix_provider: claude

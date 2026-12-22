@@ -53,6 +53,8 @@ export interface FeatureInsightsLens {
 /** What the Config page gives a feature's section; it edits `form` in place. */
 export interface ConfigSectionProps {
     form: ConfigFormState
+    /** The section is the one shown; the others stay mounted. */
+    active: boolean
     isGlobal: boolean
     errors: Record<string, string | null>
     globalEffective: ConfigInspectResult['global_effective']

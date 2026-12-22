@@ -1,17 +1,58 @@
 title: CLI writes give up on a busy storage lock after 2 s, so agents lose comments and tickets and retry by hand
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T02:13:56.005254+00:00
-modified: 2026-12-23T07:11:47.303548+00:00
+modified: 2026-12-23T07:26:14.387617+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1599
   - DEV-1265
   - DEV-815
+  - DEV-1598
+  - DEV-1590
+comments:
+- date: 2026-12-23T07:25:59.457894+00:00
+  author: claude
+  text: |-
+    **`lotar` commands now wait up to 30 s for a busy storage lock, with or without a running instance.**
+
+    - **Checked:** with the lock held for 3 s, `comment`, `add` and `delete` get through on both paths, each written once. The installed version gives up after 2 s.
+    - **Lock never frees:** the command fails with exit code 1 and names the lock and the time it waited: 30 s on the files, 31 s through the instance, where a last 2 s try can overrun.
+    - **Unchanged:** the web UI, REST and MCP keep 2 s, as does the queue worker. An automation `run` keeps 30 s. A set `LOTAR_STORAGE_LOCK_WAIT_MS` wins on both paths.
+    - **Other writers aren't held up:** a waiting command lets go of the sprints lock after 2 s. The exception is an attachment change, which keeps the attachment lock while it waits for the ticket's.
+    - **Edits of many tickets:** after one write has waited 30 s in vain, the command's later writes wait 2 s each.
+    - **Delete and archive:** their rules used to run before the lock was checked, so a second try could have run them twice. The lock is now checked first.
+    - **Left as is:** a bundled finding that is sent again may message the running job twice. That is a message, not a ticket change.
+    - **Docs:** `docs/help/environment.md` and `docs/help/automation.md` state the new wait.
+    - **Timing tests:** the three `dev1614_busy_lock_cli_test` tests and `a_command_waits_for_a_task_lock_without_the_sprints_lock` are in the serial `wall-clock` group.
+    - **Overlap:** none in code. I rebased onto main, because the branch started from an older DEV-1590 commit; its code was the same as main's.
+  report:
+    commits:
+    - hash: 730be765e
+      what: commands wait up to 30 s for a busy storage lock
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (533 tests on locks, writes, automation, sprints, attachments, relationships)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261223T062254.678Z-1138
+- date: 2026-12-23T07:26:04.494472+00:00
+  author: claude
+  text: '**Correction on `npm run test:changed`: on the final commit it ran no specs.** It found no UI or smoke spec that reaches these files. Before the rebase and commit, the same command ran 56 tests, all passed.'
+  job: job-20261223T062254.678Z-1138
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e13a865aa01def2ee673048462dbbba968e96bc999df595c19837f66c14a4d1
 description: |-
@@ -62,3 +103,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e13a865aa01def2ee673048462dbbba968e96bc999df595c19837f66c14a4d1
+- at: 2026-12-23T07:24:21.392288+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1598"]}'
+- at: 2026-12-23T07:25:59.788557+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1590"]}'
+- at: 2026-12-23T07:26:14.387617+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -18,6 +18,7 @@
 //!   of it one job tries it as the probe, whose success ends the hold and
 //!   whose failure doubles it (DEV-1177, DEV-1382).
 
+use crate::api_types::StatusProvider;
 use crate::config::AgentConfigExt;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
@@ -136,6 +137,47 @@ fn health_file(dir: &Path, provider: &str) -> PathBuf {
     dir.join(format!("{name}.json"))
 }
 
+/// Each provider with counted jobs, recent failures or a failure hold on this
+/// machine, by name, for the status feed (DEV-1595). Counted as
+/// [`ProviderSlots::read`] does, also while `max_parallel_jobs` is off.
+pub fn providers(tasks_dir: &Path, own: &[OwnJob]) -> Vec<StatusProvider> {
+    let health = health_config(tasks_dir);
+    let records = if health.failures > 0 { health_records(&health_dir()) } else { Vec::new() };
+    provider_list(count(counted_jobs(own, read_ledger().reservations, Timestamp::now())), records, health.window, Timestamp::now())
+}
+
+fn provider_list(running: HashMap<String, usize>, records: Vec<Health>, window: u64, now: Timestamp) -> Vec<StatusProvider> {
+    let named = |provider: &str| StatusProvider { provider: provider.to_string(), ..StatusProvider::default() };
+    let mut list: BTreeMap<String, StatusProvider> = BTreeMap::new();
+    for (provider, jobs) in running {
+        list.entry(provider.clone()).or_insert_with(|| named(&provider)).running = jobs;
+    }
+    for health in records {
+        let failures = recent(&health.failures, window, now).count();
+        let held_until = health.hold.map(|hold| hold.until).filter(|until| until.parse::<Timestamp>().is_ok_and(|until| until > now));
+        if failures > 0 || held_until.is_some() {
+            let entry = list.entry(health.provider.clone()).or_insert_with(|| named(&health.provider));
+            entry.failures = failures;
+            entry.held_until = held_until;
+        }
+    }
+    list.into_values().collect()
+}
+
+/// The failures within the last `window` minutes.
+fn recent(failures: &[String], window: u64, now: Timestamp) -> impl Iterator<Item = &String> {
+    let since = now.checked_sub(SignedDuration::from_mins(i64::try_from(window).unwrap_or(i64::MAX))).unwrap_or(Timestamp::MIN);
+    failures.iter().filter(move |at| at.parse::<Timestamp>().is_ok_and(|at| at > since))
+}
+
+/// The records of every provider in `dir`; an unreadable one is left out.
+fn health_records(dir: &Path) -> Vec<Health> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries.filter_map(|entry| std::fs::read(entry.ok()?.path()).ok()).filter_map(|json| serde_json::from_slice(&json).ok()).collect()
+}
+
 /// Changes `provider`'s record under the folder's lock; `None` when it
 /// can't be locked or written.
 fn with_health<R>(provider: &str, change: impl FnOnce(Option<Health>) -> (Option<Health>, R)) -> Option<R> {
@@ -186,8 +228,7 @@ fn fail(
     if health.hold.as_ref().is_some_and(|hold| hold.until.parse::<Timestamp>().is_ok_and(|until| until > now)) {
         return (Some(health), None);
     }
-    let since = now.checked_sub(SignedDuration::from_mins(i64::try_from(config.window).unwrap_or(i64::MAX))).unwrap_or(Timestamp::MIN);
-    health.failures.retain(|at| at.parse::<Timestamp>().is_ok_and(|at| at > since));
+    health.failures = recent(&health.failures, config.window, now).cloned().collect();
     health.failures.push(now.to_rfc3339());
     if health.failures.len() < config.failures {
         return (Some(health), None);
@@ -250,12 +291,8 @@ pub fn claim_probe(tasks_dir: &Path, provider: &str, ticket_id: &str, seen: Opti
 /// the hold's try (`trying`), due at the hold's `probe_at`; another
 /// folder's keeps the try for itself.
 fn health_holds(dir: &Path, folder: &str, now: Timestamp) -> Vec<QueuePause> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut holds: Vec<QueuePause> = entries
-        .filter_map(|entry| std::fs::read(entry.ok()?.path()).ok())
-        .filter_map(|json| serde_json::from_slice::<Health>(&json).ok())
+    let mut holds: Vec<QueuePause> = health_records(dir)
+        .into_iter()
         .filter_map(|health| {
             let hold = health.hold?;
             hold.until.parse::<Timestamp>().ok().filter(|until| *until > now)?;
@@ -427,6 +464,15 @@ fn running_jobs(own: &[OwnJob]) -> (HashMap<String, String>, HashSet<String>) {
     (jobs, recorded)
 }
 
+/// The running jobs and those that took a slot without recording themselves yet.
+fn counted_jobs(own: &[OwnJob], reservations: Vec<Reservation>, now: Timestamp) -> HashMap<String, String> {
+    let (mut jobs, _) = running_jobs(own);
+    for reservation in live(reservations, &HashSet::new(), now) {
+        jobs.entry(reservation.key).or_insert(reservation.provider);
+    }
+    jobs
+}
+
 /// The per-provider limit and the jobs it counts, for one queue pass.
 /// [`ProviderSlots::admit`] holds the machine's ledger until it is dropped:
 /// the slots it takes are saved, so the other tasks folders' workers count
@@ -450,13 +496,9 @@ impl ProviderSlots {
         if limit == 0 {
             return Self::new(0, HashMap::new());
         }
-        let (mut jobs, _) = running_jobs(own);
         let ledger = read_ledger();
         let now = Timestamp::now();
-        for reservation in live(ledger.reservations, &HashSet::new(), now) {
-            jobs.entry(reservation.key).or_insert(reservation.provider);
-        }
-        let mut slots = Self::new(limit, count(jobs));
+        let mut slots = Self::new(limit, count(counted_jobs(own, ledger.reservations, now)));
         slots.claims = claims_of(&live_claims(ledger.first, now));
         slots
     }
@@ -744,6 +786,24 @@ mod tests {
             minutes.push(hold.minutes);
         }
         assert_eq!(minutes, [120, 240, 360, 360]);
+    }
+
+    #[test]
+    fn the_status_feed_lists_running_failing_and_held_providers() {
+        let now = at("2026-12-13T10:00:00Z");
+        let failures = vec!["2026-12-13T09:10:00Z".to_string(), "2026-12-13T09:50:00Z".to_string()];
+        let failing = Health { provider: "codex".into(), failures, ..Health::default() };
+        let held = Health { provider: "claude".into(), hold: Some(new_hold(now, 60)), ..Health::default() };
+        let ended = Health { provider: "cursor".into(), hold: Some(new_hold(at("2026-12-13T08:00:00Z"), 60)), ..Health::default() };
+        let list = provider_list(HashMap::from([("claude".to_string(), 2)]), vec![failing, held, ended], 30, now);
+        assert_eq!(
+            list,
+            [
+                StatusProvider { provider: "claude".into(), running: 2, failures: 0, held_until: Some(plus(now, 60).to_rfc3339()) },
+                StatusProvider { provider: "codex".into(), running: 0, failures: 1, held_until: None },
+            ],
+            "a failure outside the window and an ended hold don't show"
+        );
     }
 
     /// DEV-1382: a hold whose probe belongs to another tasks folder offers

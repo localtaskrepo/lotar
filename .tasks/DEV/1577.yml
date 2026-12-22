@@ -1,11 +1,11 @@
 title: Agents page says Nothing waits while the queue is still loading
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T20:42:46.356996+00:00
-modified: 2026-12-23T07:19:07.772812+00:00
+modified: 2026-12-23T07:25:57.974907+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -111,6 +111,21 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261223T050531.295Z-1082
+- date: 2026-12-23T07:25:45.081864+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `41a4df45a` fixes all three places from comment #3: Running now, Queue and the History tabs. Each says "Loading…" or shows the error with **Retry** until a reply comes, and shows `0` / "Nothing waits" only after an empty reply.
+
+    - **Read:** the ticket, comments #3–#5, DEV-1611 and DEV-1613, AGENTS.md, and the diff to `view/features/agents/AgentJobs.vue`, `view/__tests__/AgentJobs.spec.ts`, `smoke/tests/ui.agent-jobs.smoke.spec.ts` and `docs/help/agent.md`. Commit `0a676adc0` is the latest on main that touches the component.
+    - **Logic:** a background read that fails (`refreshActive({ silent: true })` from the poll, the queue events or the SSE reconnect) keeps the lists on screen. A reload that fails shows the error over them. `statusCounts` is `null` before the first reply and after a failed read, and `recount` won't start a count from `null`. The trace note and the "N of M" line wait for a count too.
+    - **Test fails before the fix:** with main's `AgentJobs.vue` in place, all 4 new `DEV-1577` tests fail. On the branch, all 68 tests in `AgentJobs.spec.ts` pass.
+    - **Checks rerun, all passed:** `npm run lint:frontend` (vue-tsc and the smoke tsc), `oxlint` and `eslint` on the changed files, `prettier --check` on the changed files, `npm run lint:gates:js`, and `npm run test:changed` (8 files, 33 tests). The Rust lints did not run because no Rust changed. The full suites did not run; the merge runs them.
+    - **Browser:** I ran the branch's UI (`vite build`, then `lotar serve --web-ui-path`) on a scratch workspace with one profile. I took 18 screenshots in light and dark at 1920, 1440 and 390 px, with every `/api/jobs` read held open, answered with 503, or answered normally. The tabs read `All Failed Completed` while loading and on error, and `All 0 Failed 0 Completed 0` once loaded. No page scrolls sideways. I looked at error dark 1440 and loading light 390, and they look right.
+    - **Fix agent's screenshots:** all 24 are attached. I looked at loading-after light 1440, error-after dark 390 and loading-before dark 1920, which shows the old `0`s. They match what I saw.
+    - **Minor findings:** none filed. **Guidance:** no durable finding.
+  job: job-20261223T050559.764Z-1083
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c1d8934c5f07ce15616e7ea93b3f7f0d8110e37e68e924c4812d5316c0c48df
 - attachment: agents-error-after-dark-1440.f8cf66af08c2c9373625e221a867a28b.png
@@ -644,4 +659,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee66e368d9dd4eb6bf0d47416ad825d89476e282b552c072414fce4b4e231938
+- at: 2026-12-23T07:25:46.669646+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned
+    new: web-ui, ui, review-returned, review-passed
+- at: 2026-12-23T07:25:57.974907+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, ui, review-returned, review-passed
+    new: web-ui, ui, review-returned
 fix_provider: claude

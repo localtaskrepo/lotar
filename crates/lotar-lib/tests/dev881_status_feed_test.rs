@@ -142,7 +142,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     let feed = status(&api);
 
     common::openapi_semantics::SpecValidator::load_published().validate_component("StatusFeed", &feed).unwrap();
-    assert_eq!(feed["version"], 4, "{feed}");
+    assert_eq!(feed["version"], 5, "{feed}");
     assert_eq!(feed["stall"], serde_json::Value::Null, "no look yet: no stall");
     assert_eq!(feed["instance"], serde_json::json!({"name": "Scenario", "url": "http://127.0.0.1:4242"}), "{feed}");
 
@@ -164,6 +164,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     assert!(machine["memory"]["detail"].as_str().is_some_and(|detail| detail.starts_with("macOS reports memory pressure warn; swap 9.4")), "{machine}");
     assert!(machine["memory"].get("value").is_none(), "{machine}");
     assert_eq!(machine["load"]["error"], "the load can't be read on this system", "{machine}");
+    assert_eq!((machine["swap_percent"].as_f64(), machine.get("load_per_core")), (Some(94.0), None), "{machine}");
     assert_eq!(machine["disk"], json!({"enabled": false, "holds": false}), "{machine}");
     let jobs = &feed["jobs_24h"];
     let profile = &jobs["profiles"]["quick"];

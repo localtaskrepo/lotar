@@ -53,6 +53,8 @@ macro_rules! limit {
         field(concat!(stringify!($section), "_", stringify!($key)))
             .global()
             .aliases(&[concat!($path, ".", stringify!($key))])
+            .source(concat!($path, ".", stringify!($key)))
+            .by_file()
             .set(&Setter::global_only(|field, value| whole_number(field, value, <$config>::default().$key), |g| &mut g.agent_mut().$section.$key))
             .check(Parse)
     };
@@ -250,6 +252,8 @@ const AGENT_FIELDS: &[ConfigFieldMeta] = &[
     field("agent_memory_gate_enabled")
         .global()
         .aliases(&["agent.memory_gate.enabled"])
+        .source("agent.memory_gate.enabled")
+        .by_file()
         .set(&Setter::global_only(optional_flag, |g| &mut g.agent_mut().agent_memory_gate.enabled))
         .check(Parse),
     limit!(agent_memory_gate "agent.memory_gate": AgentMemoryGateConfig, max_swap_percent),

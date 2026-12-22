@@ -12536,7 +12536,7 @@
         "type": "object",
         "description": "GET /api/status. Fields are only added, never change meaning; `version` grows with them.",
         "properties": {
-          "version": {"type": "integer", "description": "Format version, 4."},
+          "version": {"type": "integer", "description": "Format version, 5."},
           "instance": {"$ref": "#/components/schemas/StatusInstance"},
           "generated_at": {"type": "string", "format": "date-time"},
           "running": {"type": "array", "description": "Jobs running now, oldest first.", "items": {"$ref": "#/components/schemas/StatusRunningJob"}},
@@ -12546,6 +12546,7 @@
           "jobs_24h": {"$ref": "#/components/schemas/StatusJobActivity"},
           "hosts": {"type": "array", "items": {"$ref": "#/components/schemas/StatusAgentHost"}},
           "machine": {"$ref": "#/components/schemas/StatusMachine"},
+          "providers": {"type": "array", "description": "Each provider with running jobs, recent failures or a failure hold on this machine, in every tasks folder, by name (version 5).", "items": {"$ref": "#/components/schemas/StatusProvider"}},
           "questions_24h": {
             "type": "object",
             "description": "Open and answered structured question comments by ticket in the last 24 hours, excluding deleted questions and tickets.",
@@ -12557,7 +12558,7 @@
           },
           "odd": {"type": "array", "description": "Runaway agent work (DEV-1478): looping profiles, most runs first, then tickets with many jobs in 24 hours, most jobs first.", "items": {"$ref": "#/components/schemas/StatusOdd"}}
         },
-        "required": ["version", "instance", "generated_at", "running", "queue", "waiting", "waiting_count", "jobs_24h", "hosts", "machine", "questions_24h", "stall", "odd"]
+        "required": ["version", "instance", "generated_at", "running", "queue", "waiting", "waiting_count", "jobs_24h", "hosts", "machine", "providers", "questions_24h", "stall", "odd"]
       },
       "QueueStall": {
         "type": "object",
@@ -12658,9 +12659,22 @@
           "load": {"$ref": "#/components/schemas/StatusGate", "description": "The 1-minute load average against `max_load_per_core` times the cores."},
           "memory": {"$ref": "#/components/schemas/StatusGate", "description": "Free memory in percent of RAM against `warn_min_free_percent`."},
           "disk": {"$ref": "#/components/schemas/StatusGate", "description": "Free GB on the fullest job worktree or build root volume against `min_free_gb`."},
-          "allowance": {"$ref": "#/components/schemas/AgentLoadAllowance"}
+          "allowance": {"$ref": "#/components/schemas/AgentLoadAllowance"},
+          "swap_percent": {"type": "number", "description": "Swap in use in percent, against `max_swap_percent`; absent without swap or with the memory gate off (version 5)."},
+          "load_per_core": {"type": "number", "description": "The 5-minute load average per core, against `max_load_per_core`; absent while the load isn't read (version 5)."}
         },
         "required": ["load", "memory", "disk"]
+      },
+      "StatusProvider": {
+        "type": "object",
+        "description": "One provider on this machine, against `agent.provider_gate` and `agent.provider_health` (DEV-1595).",
+        "properties": {
+          "provider": {"type": "string"},
+          "running": {"type": "integer", "minimum": 0, "description": "Its jobs that count toward `max_parallel_jobs`: not those on an agent host."},
+          "failures": {"type": "integer", "minimum": 0, "description": "Its failures within `agent.provider_health.window`, not yet counted into a hold."},
+          "held_until": {"type": "string", "format": "date-time", "description": "When its failure hold ends; absent while it isn't held for failures."}
+        },
+        "required": ["provider", "running", "failures"]
       },
       "StatusGate": {
         "type": "object",

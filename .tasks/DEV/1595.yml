@@ -1,11 +1,11 @@
 title: 'Config page: a Queue section to edit the queue''s limits, with current readings'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T22:19:10.550763+00:00
-modified: 2026-12-23T07:00:23.788874+00:00
+modified: 2026-12-23T07:30:44.570317+00:00
 relationships:
   depends_on:
   - DEV-1578
@@ -99,6 +99,25 @@ comments:
   author: automation
   text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
   job: job-20261223T044224.421Z-287
+- date: 2026-12-23T07:20:53.139780+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `2fc1a333d` (the branch's own work), the ticket, the mockup decision ("inside the Agents section"), DEV-1578, DEV-1588, DEV-1611. Every "Done when" item is covered. The card is the last one in Config > Agents, shown only for all projects.
+    - **Feed:** `GET /api/status` v5 adds `providers`, `machine.swap_percent` and `load_per_core`. It counts running jobs with the code the provider gate already uses (`counted_jobs` in `provider_gate.rs`), so the reading matches what the gate holds on. OpenAPI, `agentTypes.ts` and `serve.md` agree.
+    - **Reran, all passed:** `npm run lint`; vitest on the 5 changed specs (126 tests); `cargo nextest run --cargo-profile dev --workspace` on the provider/memory gate, config fields, golden, status feed, dev1578, dev837, openapi and docs tests (59 + 104); smoke `ui.config-queue-limits` after `npm run build:smoke`. Setup with `worktree.ts create` passed.
+    - **Screenshots:** I read the fix agent's before and after shots. In my own (light and dark at 1920, 1440 and 390, scratch workspace) nothing scrolls sideways, sources and defaults show, and `-2` is refused at its field. The floating Save bar over the card at 390 is the page's sticky bar and was in the before shots too.
+    - **Merge note:** DEV-1578 is on main as `e5e6b3e94`, but this branch still carries the older copy `f0e7f6438`. Its code is the same, but its `.tasks` edits differ, so a plain `git rebase main` conflicts (in `integration.rs`, `fields.rs`, the golden file and `config-reference.md`). `git rebase --onto main f0e7f6438` applies cleanly. The fix comment's "merges cleanly" is out of date.
+    - **Not checked:** a build without the `machine` feature. The full suites are left to the merge.
+    - **Tickets filed:** none.
+  job: job-20261223T070004.471Z-338
+- date: 2026-12-23T07:30:42.369677+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1595` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1595` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - attachment: queue-limits-mockup-light-1440.ca8e9b08b545fc6fd11d36890365ad39.png
 - attachment: queue-limits-mockup-dark-1440.0332ccc3fef214c2e096b087cd6e6a1f.png
@@ -142,6 +161,7 @@ references:
 - attachment: config-agents-before-light-1920.9d45b8a3a90b16e77c627f866ce6580b.webp
 - attachment: config-agents-before-light-390.92428e49d7153856c9c56ffe509b6093.webp
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa58893537e64d888115f460b228410b55bcf69788964506cb8a48001d61acbd9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84d319eebba524ef6bbaf28cdfd3ebbe7c60c8bc630b4dc58ee06efe6ab231f5
 description: |-
   The queue's limits can be set with `lotar config set` and the config API since DEV-1578. This ticket adds the page to edit them. The owner asked for a way to configure the queue's parameters (2026-12-22).
 
@@ -504,4 +524,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa58893537e64d888115f460b228410b55bcf69788964506cb8a48001d61acbd9
+- at: 2026-12-23T07:22:46.340497+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, review-passed
+- at: 2026-12-23T07:24:40.398125+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, ui, review-passed
+    new: web-ui, ui
+- at: 2026-12-23T07:30:44.570317+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84d319eebba524ef6bbaf28cdfd3ebbe7c60c8bc630b4dc58ee06efe6ab231f5
 fix_provider: claude

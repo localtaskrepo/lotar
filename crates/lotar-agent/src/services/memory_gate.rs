@@ -15,7 +15,7 @@
 //! lock. Each hold that ended is added to a history file beside it, so the
 //! hours the gate held can be counted (DEV-882).
 
-use crate::api_types::{AgentMemoryHold, StatusGate};
+use crate::api_types::{AgentMemoryHold, StatusGate, StatusMachine};
 use crate::config::AgentConfigExt;
 use crate::config::manager::ConfigManager;
 use crate::config::types::AgentMemoryGateConfig;
@@ -658,16 +658,27 @@ pub(crate) fn load_now(tasks_dir: &Path) -> Option<LoadNow> {
 }
 
 /// This machine's load and memory gates against their limits, for the status
-/// feed (DEV-1477): reads memory and the load now; saves nothing. A gate
+/// feed (DEV-1477), without its disk and allowance: reads memory and the load now; saves nothing. A gate
 /// holds when the last reading's hold does, or when the reading now would
 /// hold the next job (DEV-1491): the queue reads only when it starts one.
-pub fn machine(tasks_dir: &Path) -> (StatusGate, StatusGate) {
+pub fn machine(tasks_dir: &Path) -> StatusMachine {
     let config = gate_config(tasks_dir);
     if !config.is_enabled() {
-        return (StatusGate::default(), StatusGate::default());
+        return StatusMachine::default();
     }
     let status = status(tasks_dir);
-    machine_of(&config, read_memory(&config), status.hold.as_ref(), &load(&state_path()).cpu_samples, Timestamp::now())
+    let reading = read_memory(&config);
+    let (swap_percent, load_per_core) = reading.as_ref().map_or((None, None), levels);
+    let (load, memory) = machine_of(&config, reading, status.hold.as_ref(), &load(&state_path()).cpu_samples, Timestamp::now());
+    StatusMachine { load, memory, swap_percent, load_per_core, ..StatusMachine::default() }
+}
+
+/// The swap in use in percent and the 5-minute load average per core, as
+/// `max_swap_percent` and `max_load_per_core` limit them (DEV-1595); the swap to a tenth of a percent.
+fn levels(reading: &MemoryReading) -> (Option<f64>, Option<f64>) {
+    let swap = (reading.swap_total > 0).then(|| (reading.swap_used as f64 * 1000.0 / reading.swap_total as f64).round() / 10.0);
+    let load = reading.load.filter(|load| load.cores > 0).map(|load| load.five_minutes / load.cores as f64);
+    (swap, load)
 }
 
 fn machine_of(
@@ -1019,6 +1030,12 @@ mod tests {
         let (load, _) = machine_of(&config, reading("load=4/8,load1=6,cpu=40"), None, &[], at(0));
         assert_eq!(load.detail.as_deref(), Some("4.0 over 5 minutes on 8 cores, CPU 40% busy over 1 min"));
         assert!(!load.holds);
+    }
+
+    #[test]
+    fn the_levels_are_what_the_swap_and_load_limits_compare() {
+        assert_eq!(levels(&reading("swap=2/8,load=20/8,load1=24").unwrap()), (Some(25.0), Some(2.5)));
+        assert_eq!(levels(&reading("free=62").unwrap()), (None, None), "no swap, no load");
     }
 
     #[test]
