@@ -1,0 +1,37 @@
+title: Calendar days show open tickets first; done ones go last and dim, overdue ones stand out
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T20:19:09.348048+00:00
+modified: 2026-12-22T20:19:18.279285+00:00
+effort: 3.88pt
+description: |-
+  ## Why
+
+  A calendar day shows about 4 tickets and hides the rest behind "N more tickets". Done tickets take those slots the same way open ones do, and nothing on a chip shows whether a ticket is done or overdue. On the standards server's December calendar (2026-12-22): 134 tickets, 51 of them Done or WontDo, and 25 days hide 3 to 27 tickets each. Whatever is still open on a busy day is often among the hidden ones.
+
+  ## Change
+
+  In `view/pages/Calendar.vue`:
+
+  - Within each day, sort open tickets before done ones, keeping the current order inside each group. The day dialog ("N more tickets") uses the same order.
+  - Done chips are dimmed (lower opacity, muted title).
+  - Open chips past their due date use the danger color (as the hover card's Due row already does).
+  - Use the server's `task.task_state` (`is_done`, `due_bucket === 'overdue'`; `view/api/types.ts` `TaskRuntimeState`), never status names: the done states come from config (`issue.done_states`).
+  - Give the done and overdue states text for screen readers too, not color alone (for example in the chip's accessible name).
+
+  ## Done when
+
+  - [ ] A failing unit test first in `view/__tests__/Calendar.spec.ts`: a day with done and open tickets lists the open ones first, and done/overdue chips carry their classes.
+  - [ ] The same order in the day dialog.
+  - [ ] Before/after screenshots of a busy month, light and dark theme.
+tags:
+- web-ui
+history:
+- at: 2026-12-22T20:19:18.279285+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt

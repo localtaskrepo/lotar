@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-22T19:45:27.183202+00:00
-modified: 2026-12-22T19:45:42.442632+00:00
+modified: 2026-12-22T19:48:59.667070+00:00
 effort: 1.27pt
 relationships:
   related:
@@ -26,6 +27,8 @@ description: |-
   - [ ] `api-quick-reference.md` lists `POST /api/jobs/answer` with its request and response types.
   - [ ] The three links in `architecture-decisions.md` open existing files; the historical text stays.
   - [ ] A Rust test fails, naming the variable, when an env var of `env_override_definitions()` (core and agent sections) is missing from `environment.md`. It fails before the docs fix and passes after.
+tags:
+- spare
 history:
 - at: 2026-12-22T19:45:30.921892+00:00
   actor: claude
@@ -37,3 +40,14 @@ history:
   changes:
   - field: effort
     new: 1.27pt
+- at: 2026-12-22T19:48:57.823295+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T19:48:59.667070+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

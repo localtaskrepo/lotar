@@ -1,11 +1,10 @@
 title: lotar show takes several tickets and several comments in one call
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T16:29:29.372901+00:00
-modified: 2026-12-22T19:23:56.482361+00:00
+modified: 2026-12-22T20:15:46.361448+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -17,6 +16,8 @@ relationships:
   - DEV-1553
   - DEV-1562
   - DEV-1218
+  - DEV-1558
+  - DEV-1523
 comments:
 - date: 2026-12-22T18:45:10.245849+00:00
   author: claude
@@ -85,11 +86,49 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51142375835'
     next: The merge agent takes over in a new session
+- date: 2026-12-22T19:48:31.988761+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `2bf9ee305`.
+
+    - Rebase conflicts with DEV-1553 (`3ed6f65da`) were in neighbouring lines, and I kept both sides. In `crates/lotar-lib/tests/integration.rs`, both `mod` lines stay. In `docs/help/main.md`, the "Read tasks" row comes from DEV-1554, and the "Change task fields" row keeps DEV-1553's `--append`/`--check`.
+    - CI passed on `2c2aff7ba`: https://github.com/localtaskrepo/lotar/actions/runs/51148337057
+    - Then `main` moved on (`b60c7f5a2`, DEV-1558, test files). The rebase was clean, and CI passed again on `f7a9d229c`: https://github.com/localtaskrepo/lotar/actions/runs/51151171845
+    - Fast-forwarded the main checkout, then amended its `.tasks` changes into the commit. These were ticket edits, new tickets and the DEV archive move to `.tasks/DEV/@archive/`. That gives `2bf9ee305`, which is pushed.
+    - No rule or config files changed, so `lotar trust` wasn't needed.
+    - Left for later: DEV-1562 (the job prompt and skill should name the new forms), already filed.
+  report:
+    commits:
+    - hash: 2bf9ee305
+      what: lotar show takes several tickets and several comments (rebased onto main, with the main checkout's .tasks changes)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51151171845 on f7a9d229c
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51151171845 on f7a9d229c
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51151171845 on f7a9d229c
+  job: job-20261222T185605.296Z-13
+- date: 2026-12-22T20:15:31.005260+00:00
+  author: automation
+  text: DEV-1554 is on main (`@localtaskrepo/lotar` at `2bf9ee305`, `step lotar` at `2bf9ee305`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2bf9ee305c69ed635448ccc784e2c7a0d3fa1678
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A150da4830563d9a1a3252954d8ea6cbaed9395187dad90ffa2cc020e394688a6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab88eabf4bbaec0d8672f82699e01f7e4f838a7ceda52926c9c582cc521a93f2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c331005cc20e1eb01b674bc4cd29a82d79975a4ab47d8d9190208cf194ac347
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7917af351f27f1c96227685baf73e11d2a7f435a82156f576cfd393ecf4f4941
+releases:
+- 34
 description: |-
   Agents read several tickets, or several comments of one ticket, by calling `lotar show` in a shell loop with their own separators, because it takes one ID and one comment number.
 
@@ -113,7 +152,6 @@ description: |-
   - [ ] `lotar view` and `lotar task show` do the same. Tests cover each case, and `docs/help/task.md` describes it.
 tags:
 - spare
-- job-paused
 history:
 - at: 2026-12-22T16:29:40.469801+00:00
   actor: claude
@@ -220,4 +258,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7917af351f27f1c96227685baf73e11d2a7f435a82156f576cfd393ecf4f4941
+- at: 2026-12-22T19:48:32.619806+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1558"]}'
+- at: 2026-12-22T19:49:43.615318+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
+- at: 2026-12-22T20:15:28.706281+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-22T20:15:31.735557+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-22T20:15:34.035121+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-22T20:15:36.790122+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-22T20:15:45.479739+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-22T20:15:46.361448+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

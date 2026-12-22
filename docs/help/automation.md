@@ -769,7 +769,21 @@ automation:
 
 ## Cooldown
 
-Actions that resolve to the same event can trigger further automation. To prevent infinite loops, rules support a cooldown window and a maximum iteration count (`max_iterations`, default 10: once a ticket has had that many completed, failed or cancelled agent jobs in the last 24 hours, in any process of the tasks directory (their job logs count, so the queue worker and a restarted `lotar serve` see them too), further automatic agent starts on it are refused, the ticket is tagged `automation-limit-reached` and gets a comment with the count, the limit and when the next start is possible; jobs that ended before the last answer to a question on the ticket don't count, so a start the owner's answer asks for gets through while the limit is above 0; at `max_iterations: 0` the guard refuses all its starts, also after an answer, until the effective limit is raised, and the comment says so; the `merge` profile's start is never refused, at 0 too, since a failed merge goes back through fix and review). Set `cooldown` to a nonnegative integer followed by `s`, `m`, `h`, or `d`, such as `30s` or `5m`; `0s` permits immediate firing. Invalid or overflowing durations are rejected when saving through LoTaR. If malformed cooldowns are introduced by hand-editing YAML, those rules are skipped rather than disabling loop protection. If a rule has already fired for the same task within the cooldown period, subsequent matches are skipped. The last firing is remembered across processes (in `automation-cooldowns.json` in your user cache directory, or in `LOTAR_AUTOMATION_STATE_DIR`), so cron runs of `lotar automation run` and CLI edits honour cooldowns too. Rules are identified by name (or position when unnamed).
+Actions that resolve to the same event can trigger further automation. To prevent infinite loops, rules support a cooldown window and a maximum iteration count.
+
+### Iteration limit
+
+Once `max_iterations` agent jobs (default 10) ended on a ticket in the last 24 hours, further automatic agent starts on it are refused. The ticket is tagged `automation-limit-reached` and gets a comment with the count, the limit it reached and when the next start is possible.
+
+- Completed, failed and cancelled jobs count, in any process of the tasks directory: their job logs count, so the queue worker and a restarted `lotar serve` see them too. A job whose log names no runner counts as an agent job.
+- Jobs of profiles with `runner: command` (a script, such as a screenshot check) don't count toward that limit. Command jobs in a row, with no other agent's job ended between them, have a limit of their own, the same number. It refuses only the next command job: another agent's job still starts and ends the row.
+- Jobs that ended before the last answer to a question on the ticket count toward neither limit, so a start the owner's answer asks for gets through while the limit is above 0.
+- At `max_iterations: 0` the guard refuses all its starts, also after an answer, until the effective limit is raised, and the comment says so.
+- The `merge` profile's start is never refused, at 0 too, since a failed merge goes back through fix and review.
+
+### Cooldown window
+
+Set `cooldown` to a nonnegative integer followed by `s`, `m`, `h`, or `d`, such as `30s` or `5m`; `0s` permits immediate firing. Invalid or overflowing durations are rejected when saving through LoTaR. If malformed cooldowns are introduced by hand-editing YAML, those rules are skipped rather than disabling loop protection. If a rule has already fired for the same task within the cooldown period, subsequent matches are skipped. The last firing is remembered across processes (in `automation-cooldowns.json` in your user cache directory, or in `LOTAR_AUTOMATION_STATE_DIR`), so cron runs of `lotar automation run` and CLI edits honour cooldowns too. Rules are identified by name (or position when unnamed).
 
 ## Simulating rules
 

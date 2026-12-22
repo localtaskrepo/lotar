@@ -1,14 +1,51 @@
 title: 'Lint is at its unused-code limit: remove the dead smoke and web code knip lists, and lower the limit'
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@review'
 created: 2026-12-22T19:45:32.512189+00:00
-modified: 2026-12-22T19:45:42.165484+00:00
+modified: 2026-12-22T20:04:58.979174+00:00
 effort: 1.27pt
 relationships:
   related:
   - DEV-1564
+  - DEV-1556
+  - DEV-1559
+comments:
+- date: 2026-12-22T20:04:51.601987+00:00
+  author: claude
+  text: |-
+    The dead code is gone and the knip limit is 8, down from 22
+
+    - Removed after a fresh search found no users: `type-fest`, `smoke/helpers/index.ts`, `withFramedMcpClient`, and the two option lists in `view/utils/automationRules.ts` with the two types only they used. Nothing had to be skipped.
+    - Also removed: the `@smoke` alias next to `@smoke/helpers`. Nothing imports it either.
+    - `timed-out.fixture.ts` stays, is a knip entry now, and its harness spec passes.
+    - The 7 smoke specs import from `@playwright/test`; `initializeFramedMcp` is now `initializeMcp`.
+    - Knip counts each of the 8 REST types, so the limit is 8. A new unused export still fails lint: there is no slack on purpose.
+    - **Two flaky specs moved to the serial `wall-clock` group** (AGENTS.md rule). The first `test:changed` run failed at load 64 with `fseventsd` at 118 % CPU; both specs passed alone, and the rerun passed:
+      - `ui.soft-delete`: a file change didn't arrive within 15 s.
+      - `mcp.agent-tools`: left a workspace in the temp folder. Likely cause, not proven: its `agent_run` tests don't wait for the job to end before deleting the workspace.
+    - After that move I reran the frontend, JS, format and gates parts of lint, not Clippy: no Rust changed.
+    - No overlap: `main` has no newer commits, and the running DEV-1556 and DEV-1559 only change Rust files.
+  report:
+    commits:
+    - hash: 6cabd47c2
+      what: dead smoke and web code removed, knip limit 22 to 8, two flaky specs moved to wall-clock
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed -- --no-build (after npm run build:smoke; 122 UI files, 22 smoke files)
+      result: passed
+    - command: npm run test:smoke:quick:agent -- tests/harness.failed-test-cleanup.smoke.spec.ts
+      result: passed
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261222T194927.822Z-634
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae1685e7f353d18db4c5f3eb40bb9c1c005fa21b773a9ce30467d58eb99ad0d5
 description: |-
   `npm run lint:gates:js` allows 22 knip issues and the repo has exactly 22 (`knip --max-issues 21` fails). The next unused export or file in any branch fails lint, although that branch only added one. Run `npx knip --no-progress --reporter compact` for the list.
 
@@ -33,9 +70,48 @@ description: |-
   - [ ] The smoke specs import Playwright from `@playwright/test`, and `initializeFramedMcp` is replaced by `initializeMcp`.
   - [ ] `--max-issues` in `package.json` equals the count that is left (the 8 REST types count as 2 to 8, as knip counts them).
   - [ ] No behaviour changes: `npm run lint` and `npm run test:changed` pass, and so do the changed smoke specs.
+tags:
+- spare
 history:
 - at: 2026-12-22T19:45:42.165484+00:00
   actor: claude
   changes:
   - field: effort
     new: 1.27pt
+- at: 2026-12-22T19:49:25.522720+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T19:49:26.056122+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-22T19:49:49.998235+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T19:50:08.668996+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae1685e7f353d18db4c5f3eb40bb9c1c005fa21b773a9ce30467d58eb99ad0d5
+- at: 2026-12-22T20:04:52.044147+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1556","DEV-1559"]}'
+- at: 2026-12-22T20:04:58.979174+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

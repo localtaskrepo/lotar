@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-22T19:45:34.309366+00:00
-modified: 2026-12-22T19:45:42.316574+00:00
+modified: 2026-12-22T19:49:39.691421+00:00
 effort: 1.27pt
 relationships:
   related:
@@ -26,9 +27,22 @@ description: |-
   - [ ] A pull of several issues where updating one ticket fails: the others are still applied, and the report has one failed entry with the reason.
   - [ ] A pull where creating a ticket fails: the report has a failed entry, `.sync-pending.json` keeps the intent, and the next pull stops with "Indeterminate sync creation" and creates no duplicate.
   - [ ] A bug these tests show is fixed here when small, otherwise it gets its own ticket.
+tags:
+- spare
 history:
 - at: 2026-12-22T19:45:42.316574+00:00
   actor: claude
   changes:
   - field: effort
     new: 1.27pt
+- at: 2026-12-22T19:49:39.427138+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-22T19:49:39.691421+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

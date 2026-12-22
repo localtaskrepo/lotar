@@ -1,0 +1,33 @@
+title: 'Board: has:waiting never loads on the all-projects board, the list looks up each ticket''s folder on disk'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T20:22:17.291802+00:00
+modified: 2026-12-22T20:22:21.070131+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1488
+description: |-
+  Found 2026-12-22 by the owner: filtering the board with `has:waiting` (the waiting-for-you button's link, `/boards?assignee=@me&has=waiting`) never shows tickets.
+
+  - On the hub (standards.pyxzl.net, every registered repo), `GET /api/tasks/list?has=waiting` and `?has=waiting&assignee=@me` gave no answer within 30 s; the same list with `status=HelpNeeded` answers at once (39 tickets).
+  - In one repo (local, ~1,300 tickets): `lotar list --has waiting` 5.5 s (4.8 s system time), `lotar list --status HelpNeeded` 0.07 s.
+  - Cause: `apply_waiting_filter` (crates/lotar-tasks/src/services/task_list.rs, about line 604) calls `storage.resolve_task_location(id)` for every ticket before any other filter narrows the list; the config is cached per (root, project), the location lookup isn't. It also runs before `task_query::apply`, so assignee and other cheap filters don't shrink the set first.
+
+  ## Done when
+
+  - [ ] A test fails first: `has:waiting` over many tickets in several roots does not look up each ticket's location (or stays within a budget).
+  - [ ] The filter takes the root from where the list already read the ticket, or looks up each project's root once, and runs after the cheap filters.
+  - [ ] `lotar list --has waiting` in a ~1,300-ticket repo takes about as long as `--status HelpNeeded`; the hub's board with `assignee:@me has:waiting` loads.
+tags:
+- ui
+- backend
+history:
+- at: 2026-12-22T20:22:21.070131+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt

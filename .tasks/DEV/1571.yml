@@ -1,0 +1,48 @@
+title: Calendar hover card runs off the screen when a ticket has many attachments
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T20:18:39.891273+00:00
+modified: 2026-12-22T20:19:23.879797+00:00
+effort: 2.19pt
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe3260f38408b3ebc303fe8ef0fd7e006e1bfafbb295e4fe856dd2918517ea51
+description: |-
+  ## What happens
+
+  The calendar's hover card lists every attachment under **Files**. A ticket with many attachments makes the card taller than the window. `updateTeleportPosition` then clamps `top` to `innerHeight - margin - height`, which is negative, so the card starts above the window and only the end of the file list shows. The card has `pointer-events: none`, so it can't be scrolled either.
+
+  Measured 2026-12-22 on the standards server's calendar (1280×800): hovering G-180 (186 attachments) gives a card 6,327 px tall at `top: -5535`.
+
+  ## Fix
+
+  - `view/components/TaskHoverCardBody.vue`: show the first few files (about 6), then a muted "+N more files" line. The full list stays in the task panel.
+  - `view/components/TaskHoverCard.vue`: keep the teleported card within the window (`max-height` with the overflow clipped), and never place it above `margin`, as a safety net for long custom fields or titles.
+  - The card itself is shared with the dependency graph and markdown links, so check those still look right.
+
+  ## Done when
+
+  - [ ] A failing unit test first: a task with 50 attachments renders 6 file rows and "+44 more files" (`view/__tests__/TaskHoverCard.spec.ts` or `attachmentPreviews.spec.ts`).
+  - [ ] The teleported card's top is never above the window and its height never exceeds it (unit test or smoke).
+  - [ ] Before/after screenshots of a calendar hover on a ticket with many attachments.
+tags:
+- web-ui
+history:
+- at: 2026-12-22T20:18:47.332160+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-22T20:19:15.047256+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T20:19:23.879797+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe3260f38408b3ebc303fe8ef0fd7e006e1bfafbb295e4fe856dd2918517ea51

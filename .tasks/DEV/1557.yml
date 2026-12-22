@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-22T16:30:29.714920+00:00
-modified: 2026-12-22T19:26:05.859351+00:00
+modified: 2026-12-22T20:18:50.084407+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -39,8 +39,32 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261222T190624.536Z-546
+- date: 2026-12-22T20:18:16.312128+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-lib/tests/cli_sprint_basic_test.rs:1264` sleeps one second before checking the child. If startup takes longer, even a command that reads before locking can first see the replacement and pass. The test is missing from the required serial group for fixed sleeps (`.config/nextest.toml:25–36`). Add `cli_sprint_basic_test::sprint_normalize_write_waits_for_the_sprints_lock_and_keeps_the_change_saved_meanwhile` to that filter or replace the sleep with synchronization on lock contention. The 120-second hang guard is separate.
+    - The production fix in `13aa36b64` looks correct. `sprint_service.rs` rereads under the lock and writes atomically. Check mode stays read-only. JSON and exit behavior agree with `docs/help/sprints.md`.
+    - Read DEV-1550, the fix log and main history. Both lock tests failed before the fix and passed here. No separate follow-up per `AGENTS.md`.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:rust:agent -- sprint
+      result: passed
+      reason: 142 passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke specs selected
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Synchronize the lock regression or register it in the serial wall-clock group and rerun the targeted checks.
+  job: job-20261222T192606.429Z-572
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21bb7ae6e28f7e9986f743e11ccb0bb7e36bbda9904d1e017194cb3fbcb7cc0f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26319cf775eb66652958277c21ea735377430df122c75f66337fbdef0dc7c823
 description: |-
   `lotar sprint normalize --write` reads each sprint file, rewrites it in canonical form and saves it with plain `fs::write` (`crates/lotar-lib/src/cli/handlers/sprint/operations/normalize.rs`, the `SprintNormalizeMode::Write` branch). The sprint writes in `crates/lotar-tasks/src/services/sprint_service.rs` hold the sprints lock (`with_storage_lock` with `sprint_lock_name()`) and save with `atomic_write_file`.
 
@@ -57,6 +81,7 @@ description: |-
   - [x] Output and exit codes stay as `docs/help/sprints.md` describes.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-22T16:30:40.772537+00:00
   actor: claude
@@ -99,4 +124,24 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-22T20:16:25.658591+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26319cf775eb66652958277c21ea735377430df122c75f66337fbdef0dc7c823
+- at: 2026-12-22T20:18:39.698884+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-22T20:18:50.084407+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
 fix_provider: claude

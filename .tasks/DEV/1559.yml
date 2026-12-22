@@ -1,15 +1,16 @@
 title: Test hub_drops_buffered_events_when_a_collision_appears fails under load, and test:agent runs it without its retries
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-light'
 created: 2026-12-22T17:03:53.833386+00:00
-modified: 2026-12-22T19:47:38.188945+00:00
+modified: 2026-12-22T20:04:52.043969+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1558
+  - DEV-1568
 comments:
 - date: 2026-12-22T19:01:13.709055+00:00
   author: claude
@@ -19,6 +20,36 @@ comments:
     - On branch `agent/DEV-1558` (this test unchanged there) it failed 1 of 5 runs alone and in 2 full runs of its file: `the collision never reached the hub`.
     - `wait_for_watcher_settled` in `web_server/sse.rs` gives up after 5 s and `ready` goes out anyway. In a two-folder hub that wait took 0.06 to 2.4 s, and up to 4.7 s with `LOTAR_ENABLE_POLL_WATCH=1` (12 starts each, 3 at a time). A folder created before the watcher's first snapshot is never announced.
     - Tried and dropped: `LOTAR_ENABLE_POLL_WATCH=1` for this test. 20 runs alone passed, each about 12.1 s, then it failed at 20.2 s (5 s + the 15 s limit) in a run of its file.
+- date: 2026-12-22T19:58:00.625304+00:00
+  author: claude
+  text: |-
+    Fixed: the test no longer waits for a file event, so it passes under load without retries.
+
+    - Cause: it created the colliding folder, then waited for the file watcher to report it. That event came late or never.
+    - Fix, in `crates/lotar-lib/tests/cli_serve_features_test.rs`: every write makes the hub rescan its folders, so the test now sends one and expects `409`. Only the test changed.
+    - It first waits 0.5 s, so the event is buffered before the collision.
+    - Load: 12 of 12 runs passed with `--retries 0` at load 111 to 279.
+    - It still catches the bug: with `buffer.clear()` removed from `web_server/sse.rs` it fails with `buffered event flushed during a collision`.
+    - The watcher noticing a collision is still tested by `hub_serves_external_jobs_queues_and_live_changes`.
+    - Not changed: `test:agent` keeps `--retries 0`; `ready` can still go out before the watcher watches (comment 1), which this test no longer depends on.
+    - No overlap with main.
+  report:
+    commits:
+    - hash: 109dd9dd6
+      what: the test makes the hub see the collision through a refused write, not a file event
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches this file
+    - command: cargo nextest run --retries 0 -E 'test(/^cli_serve_features_test::hub_/)'
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261222T191436.573Z-559
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2de60266a08dfc084b2122a7d28597e2d8848772b359e02ede748efd38d37899
 description: |-
@@ -35,6 +66,7 @@ description: |-
 tags:
 - health
 - spare
+- small-diff
 custom_fields:
   finding: fresh-credits:hub-collision-test-load
 history:
@@ -70,3 +102,24 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2de60266a08dfc084b2122a7d28597e2d8848772b359e02ede748efd38d37899
+- at: 2026-12-22T19:58:00.869163+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, small-diff
+- at: 2026-12-22T19:58:15.091943+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-22T20:04:52.043969+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1568"]}'
+fix_provider: claude

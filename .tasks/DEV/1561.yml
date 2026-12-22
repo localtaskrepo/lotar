@@ -1,24 +1,59 @@
 title: 'Next prerelease: the hourly run reruns a failed tag''s Release run even when it tags a newer commit in the same run'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T18:27:16.944296+00:00
-modified: 2026-12-22T19:17:32.221192+00:00
+modified: 2026-12-22T20:08:58.872382+00:00
 effort: 2.19pt
 relationships:
   depends_on:
   - DEV-1555
   related:
   - DEV-1555
+comments:
+- date: 2026-12-22T20:08:45.318109+00:00
+  author: claude
+  text: |-
+    When the hourly run tags a new next build, it no longer retries the last one.
+
+    - `planNext` in `.github/scripts/next-prerelease.mjs` looks for the new commit first, and only checks the last tag's Release run if there is none.
+    - Beyond the ticket: the same now holds when the last tag's Release run never started. Dispatching it would have built a whole superseded version next to the new one.
+    - With no new commit, retries work as before (at most two reruns).
+    - The new test failed before the fix. It covers a failed run, one at the limit and one that never started, and replaces the DEV-1555 test that expected the parallel rerun.
+    - `docs/release-guide.md` and the comments in `.github/workflows/next.yml` say so.
+    - After the full lint I only rewrapped comments, then reran the workflow, JS and format lint and `test:release`.
+    - No overlap with `main` or other `agent/*` branches.
+  report:
+    commits:
+    - hash: 449344c6b
+      what: planNext retries the last next tag only when it makes no new one
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:release
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches these files
+    - command: live next.yml run
+      result: not_run
+      reason: needs a failed next build and a newer green commit on GitHub
+    next: Review, then merge
+  job: job-20261222T191732.703Z-564
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a5b5b331d23c3d141693f5330ecf5e8796bea3509189dc6969baf8225e6497
 description: |-
   Found in the DEV-1555 review. In `.github/scripts/next-prerelease.mjs` (`planNext`, lines 48-57), `rerun` is set from the newest existing next tag before `target` is known. So when a new green commit gets `vX.Y.Z-next.N+1`, the same run also reruns the failed jobs of `next.N`, which the new build already contains. That rerun spends macOS runners (scarce, the usual cause of the failure) on a superseded build, in parallel with the new one.
 
+  `retry` (the last tag's Release run never started) has the same flaw: it dispatches a whole superseded build next to the new one.
+
   ## Done when
 
-  - [ ] `planNext` sets no `rerun` when it returns a `target`; a test in `scripts/tests/next-prerelease.test.mjs` covers it.
-  - [ ] `docs/release-guide.md`, Failed next builds, says so.
+  - [x] `planNext` sets no `rerun` when it returns a `target`; a test in `scripts/tests/next-prerelease.test.mjs` covers it.
+  - [x] The same for `retry` (added while fixing): a new tag wins over both.
+  - [x] `docs/release-guide.md`, Failed next builds, says so.
 tags:
 - spare
 history:
@@ -48,3 +83,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T20:06:32.756202+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T20:06:35.621668+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a5b5b331d23c3d141693f5330ecf5e8796bea3509189dc6969baf8225e6497
+- at: 2026-12-22T20:08:45.152335+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -2 lines
+- at: 2026-12-22T20:08:58.872382+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

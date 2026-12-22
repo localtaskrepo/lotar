@@ -42,6 +42,8 @@ pub struct JobLogEntry {
 pub struct JobLogHeader {
     pub job_id: String,
     pub ticket_id: String,
+    /// Empty when the log names none: the job still counts (DEV-1560).
+    #[serde(default)]
     pub runner: String,
     pub created_at: String,
     /// When the job was queued, for a job that waited in the queue (DEV-882).

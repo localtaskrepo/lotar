@@ -1,15 +1,55 @@
 title: 'Archiving many tickets is slow: automation run with archive: true takes 1 to 3 s per ticket'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T19:29:16.335968+00:00
-modified: 2026-12-22T19:40:16.651759+00:00
+modified: 2026-12-22T20:18:44.147+00:00
 effort: 3.96pt
 relationships:
   related:
   - standards:STD-988
+comments:
+- date: 2026-12-22T20:18:12.515350+00:00
+  author: claude
+  text: |-
+    Archiving a ticket now costs about the same in a small and a large project.
+
+    **Cost of each further ticket** (300 vs 50 archived, new code in a debug build):
+    - 500 tickets: 7.2 ms
+    - 4,000 tickets: 8.4 ms
+
+    **Copy of the INBOX project** (about 3,900 files): 264 ms per ticket with the installed lotar, about 15 ms with the new code (1,934 archived in 30 s, when I stopped it).
+
+    **What each ticket repeated**
+    - About ten ID lookups, each listing the whole project folder. A run now lists it once and keeps track of the files it moves.
+    - Up to two full reads of the ticket with its epic progress, which reads every ticket's summary and rewrites the index. The run now skips that where nothing uses it.
+
+    `lotar task archive` with several tickets shares the single listing too; I didn't time that command.
+
+    **Limit:** if another process adds a second file with the same ticket number during a run, that run doesn't notice the duplicate.
+
+    A new test, `dev1565_archive_run_cost_test`, compares archiving 1 and 20 tickets. It fails if either fix is taken out. No overlap: `main` has no newer commits.
+  report:
+    commits:
+    - hash: e54d5770a4b630f35b8de5956b66676f5c98821f
+      what: archive runs no longer read the whole project per ticket
+    checks:
+    - command: nextest archive, automation, epic, layout, relationship tests (445, whole workspace)
+      result: passed
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full test and smoke suites
+      result: not_run
+      reason: left to the merge
+    next: Review and merge e54d5770a
+  job: job-20261222T194016.960Z-609
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad47d9373570d946fe30ea8c1abc741b3ad9015a83c6a99df34c8c9273b9d8cd0
 description: |-
   Found 2026-12-22 (STD-988): `lotar automation run "Archive finished tickets"` archived 358 tickets in 300 s in local, and about 81 in 200 s in standards' INBOX (about 3,900 ticket files), on a Mac at load 22.
 
@@ -38,3 +78,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-22T19:50:56.822472+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-22T19:51:02.846572+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad47d9373570d946fe30ea8c1abc741b3ad9015a83c6a99df34c8c9273b9d8cd0
+- at: 2026-12-22T20:18:44.147+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

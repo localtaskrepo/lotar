@@ -1,0 +1,33 @@
+title: Waiting-for-you badge counts only the server's own repo, while its board link lists every registered repo
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-22T20:22:29.461083+00:00
+modified: 2026-12-22T20:22:33.445424+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1480
+description: |-
+  Found 2026-12-22 by the owner: the badge showed 1, while many more HelpNeeded tickets wait for him.
+
+  - The hub (standards.pyxzl.net) answers `GET /api/waiting-for-you` with `{assignee: mallox, count: 2, statuses: [HelpNeeded]}`: the 2 STD tickets in its own folder.
+  - The board the badge opens lists every registered repo: 23 HelpNeeded tickets assigned to mallox (CUR, FND, G, GLIT, LOCA, OPGA, QIS, STD), plus 16 assigned to `@fix` that the owner already answered (those rightly don't count).
+  - Cause: `status_feed::waiting_for_you(tasks_dir)` (crates/lotar-agent/src/services/status_feed.rs, about line 388) and its cached `ticket_activity` read only the server's own tasks directory; the SSE event (web_server/sse.rs) does the same. The list API spans every root the storage knows.
+
+  ## Done when
+
+  - [ ] A test fails first: a server with two registered repos, a waiting ticket for the user in each, reports count 2 in `/api/waiting-for-you` and the `waiting_for_you` event.
+  - [ ] The count covers the same tickets as `/boards?assignee=@me&has=waiting` (each project's own waiting statuses), and a change in another repo updates it.
+  - [ ] On the hub the badge matches the board's count.
+tags:
+- ui
+- backend
+history:
+- at: 2026-12-22T20:22:33.445424+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
