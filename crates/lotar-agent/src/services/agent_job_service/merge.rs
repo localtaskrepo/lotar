@@ -1042,6 +1042,8 @@ impl Merge<'_> {
     /// Amend the main checkout's pending ticket changes into the commit
     /// just merged while it is still main's tip and unpushed: they belong to
     /// no ticket (owner 2026-11-12, the merge prompt's step 4; DEV-1393).
+    /// The work is landed and checked by then, so an amend that fails, such
+    /// as on the repository's commit hook, doesn't stop the merge (DEV-1660).
     fn amend_tasks(&mut self, merged: &str) -> Result<(), Stop> {
         let Some(tasks) = self.tasks_in_repo() else {
             return Ok(());
@@ -1054,9 +1056,31 @@ impl Merge<'_> {
             self.done.push(format!("Left pending `{tasks}` changes in the working tree: `{}` is already pushed", short(merged)));
             return Ok(());
         }
-        git(&root, &["add", "--all", "--", &tasks]).map_err(|err| hand_off(format!("`git add {tasks}` in the main checkout failed: {err}")))?;
-        git(&root, &["commit", "--quiet", "--amend", "--no-edit", "--", &tasks])
-            .map_err(|err| hand_off(format!("amending the pending `{tasks}` changes into `{}` failed: {err}", short(merged))))?;
+        // The index before the amend: what someone else staged stays staged
+        // when it fails.
+        let mut staged = None;
+        let mut amend = || -> AgentResult<()> {
+            staged = Some(git(&root, &["write-tree"])?);
+            git(&root, &["add", "--all", "--", &tasks])?;
+            git(&root, &["commit", "--quiet", "--amend", "--no-edit", "--", &tasks])?;
+            Ok(())
+        };
+        if let Err(err) = amend() {
+            let err = err.to_string();
+            let failed = format!("amending the pending `{tasks}` changes into `{}` failed", short(merged));
+            // Broken signing or a full disk stops the next commit too, and a
+            // moved tip isn't the commit the checks passed on.
+            if super::pause_cause_in([err.as_str()]).is_some() || rev_parse(&root, "HEAD").as_deref() != Some(merged) {
+                return Err(hand_off(format!("{failed}: {err}")));
+            }
+            let unstaged = staged.map_or(Ok(String::new()), |tree| git(&root, &["reset", "--quiet", &tree, "--", &tasks]));
+            let still_staged = unstaged.err().map(|err| format!(" Unstaging them failed, so they are still staged: {err}.")).unwrap_or_default();
+            self.done.push(format!(
+                "Kept the merged commit as it was: {failed}, so they stay in the working tree.{still_staged} The end of the output:\n```\n{}\n```",
+                last_lines(&err, OUTPUT_TAIL_LINES)
+            ));
+            return Ok(());
+        }
         self.done.push(format!("Amended the pending `{tasks}` changes into the merged commit: `{}`", short(&rev_parse(&root, "HEAD").unwrap_or_default())));
         Ok(())
     }

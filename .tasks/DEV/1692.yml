@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T22:28:35.990452+00:00
-modified: 2026-12-23T22:28:37.554461+00:00
+modified: 2026-12-23T23:03:56.782683+00:00
 effort: 2.34pt
 relationships:
   related:
@@ -14,6 +15,8 @@ description: |-
 
   ## Done when
   - [ ] A test forces a separate worker to drop the job first, and the command's output still names the dropped job.
+tags:
+- spare
 history:
 - at: 2026-12-23T22:28:37.038281+00:00
   actor: claude
@@ -25,3 +28,14 @@ history:
   changes:
   - field: effort
     new: 2.34pt
+- at: 2026-12-23T23:03:56.634773+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T23:03:56.782683+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

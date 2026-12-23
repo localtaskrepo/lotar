@@ -1,11 +1,10 @@
 title: list --sum with a misspelled field totals 0, and stats effort ignores --since and --until without --transitions
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T15:44:48.819356+00:00
-modified: 2026-12-23T22:30:14.459314+00:00
+modified: 2026-12-23T23:01:59.418503+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +12,10 @@ relationships:
   - DEV-1654
   - DEV-1636
   - DEV-1656
+  - DEV-1693
+  - DEV-1648
+  - DEV-1672
+  - DEV-1523
 comments:
 - date: 2026-12-23T16:41:34.173446+00:00
   author: claude
@@ -121,10 +124,48 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-23T22:57:55.378983+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1658 is on main as `5208be28c`.
+
+    - **Rebase**: main had moved twice (DEV-1654/DEV-1648, then DEV-1672). Both rebases were clean, and DEV-1654's identical shared helpers merged into one copy.
+    - **Checks on GitHub Actions**: run `51453816332` on `1a6a58187` passed, then run `51456068838` passed on the final `88cd92528`. The `merge/DEV-1658` branch was deleted after each run.
+    - **Local `test:agent` failure**: `agent_queue_service::a_full_queue_is_looked_at_once_per_change_not_each_poll` is not in this branch's code and passed on CI. It looks load-dependent, so it is filed as [DEV-1693](https://lotar.pyxzl.net/task/DEV-1693) (wall-clock group).
+    - **Main checkout**: the `.tasks` changes were amended into the merge commit, and the checkout is clean. `git push` sent `f235a4051..5208be28c`.
+    - **Trust**: not needed, because no rule or config files changed.
+  report:
+    commits:
+    - hash: 5208be28c
+      what: list --sum / stats effort window checks, rebased onto main and pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51456068838 on 88cd92528 (same tree as 5208be28c minus .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51456068838 on 88cd92528
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51456068838 on 88cd92528
+    next: Delivery per repos.json (release)
+  job: job-20261223T201000.197Z-726
+- date: 2026-12-23T23:01:51.352522+00:00
+  author: automation
+  text: DEV-1658 is on main (`@localtaskrepo/lotar` at `5208be28c`, `step lotar` at `5208be28c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 5208be28c14e3447cdea80988465f8e698870d09
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad6257a6361e3b746b625a4c2446e704a129188ce436b5f65c1205458c7544007
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4ce5fac3ff65f1215cc81f356fd83a62d302d837f96b7326fd8238caa58ad34
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fc59d8d7663e7717875c9b9f04184e11d2ab44ad8d829a7f5b2844f2840e3a8
+releases:
+- 34
 description: |-
   Two commands print a total that looks right although they didn't use the input.
 
@@ -254,4 +295,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fc59d8d7663e7717875c9b9f04184e11d2ab44ad8d829a7f5b2844f2840e3a8
+- at: 2026-12-23T22:57:44.970824+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1693"]}'
+- at: 2026-12-23T22:57:55.580020+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1648","DEV-1672"]}'
+- at: 2026-12-23T22:59:07.408394+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T23:01:51.039022+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T23:01:51.771305+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T23:01:52.164109+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T23:01:52.875999+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T23:01:59.156765+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T23:01:59.418503+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

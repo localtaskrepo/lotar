@@ -1511,3 +1511,122 @@ fn pending_tasks_after_push_are_not_amended_into_pushed_commit() {
     assert!(!merged.text.contains("Amended the pending"), "must not amend into pushed commit: {}", merged.text);
     assert!(merged.text.contains("already pushed"), "{}", merged.text);
 }
+
+/// A pre-commit hook in the main checkout that prints 40 lines and fails.
+fn failing_commit_hook(repo: &Repo) {
+    let hook = repo.root().join(".git/hooks/pre-commit");
+    fs::create_dir_all(hook.parent().expect("hooks")).expect("hooks dir");
+    fs::write(&hook, "#!/bin/sh\ni=1\nwhile [ $i -le 40 ]; do echo \"gate line $i.\"; i=$((i + 1)); done\necho 'browser test timed out' >&2\nexit 1\n")
+        .expect("write hook");
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).expect("chmod");
+}
+
+/// DEV-1660: the amend of pending ticket files is housekeeping: a commit hook
+/// that fails on it starts no merge agent, and the push and the finding check
+/// still run.
+#[test]
+fn a_commit_hook_that_fails_the_amend_doesnt_stop_the_merge() {
+    let marker = tempfile::tempdir().expect("tempdir");
+    let ran = marker.path().join("ran");
+    let repo = Repo::new(&format!("{}    push: true\n", finding_check_config(&ran, "[c:z] another finding")));
+    set_findings(&repo, &["a:x"]);
+    repo.commit_fix("feature.txt", "feature\n");
+    let fix = git(repo.fix_worktree(), &["rev-parse", "HEAD"]);
+    failing_commit_hook(&repo);
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(status, "completed");
+    assert_eq!(git(repo.root(), &["rev-parse", "HEAD"]), fix, "the merged commit is unchanged");
+    assert_eq!(repo.remote_head(), fix, "main is pushed");
+    assert_eq!(fs::read_to_string(&ran).expect("the finding check ran"), "a:x\n");
+    assert_eq!(git(repo.root(), &["diff", "--cached", "--name-only"]), "", "nothing stays staged");
+    assert!(repo.fixtures.tasks_root.join("MRG/1.yml").exists(), "the ticket is still in the working tree");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("amending the pending `.tasks` changes into") && merged.text.contains("browser test timed out"), "{}", merged.text);
+    assert!(merged.text.contains("gate line 40.") && !merged.text.contains("gate line 5."), "only the output's end: {}", merged.text);
+}
+
+/// DEV-1660: tracked ticket files that a failed amend leaves pending don't
+/// stop the push either (DEV-1659), and the comment names both.
+#[test]
+fn tracked_tickets_a_failed_amend_leaves_pending_dont_stop_the_push() {
+    let repo = Repo::new(CHECKS);
+    let ticket = ticket_changed_after_the_amend(&repo, ".tasks");
+    let fix = git(repo.fix_worktree(), &["rev-parse", "HEAD"]);
+    failing_commit_hook(&repo);
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(status, "completed");
+    assert_eq!(git(repo.root(), &["rev-parse", "HEAD"]), fix, "the merged commit is unchanged");
+    assert_eq!(repo.remote_head(), fix, "main is pushed");
+    assert_eq!(git(repo.root(), &["diff", "--cached", "--name-only"]), "", "nothing stays staged");
+    assert!(git(repo.root(), &["diff", "--name-only"]).contains(&ticket), "the ticket change is still pending");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("Kept the merged commit as it was: amending the pending `.tasks` changes into"), "{}", merged.text);
+    assert!(merged.text.contains("browser test timed out"), "{}", merged.text);
+    assert!(merged.text.contains("Left pending `.tasks` changes in the working tree for the next commit") && merged.text.contains(&ticket), "{}", merged.text);
+}
+
+/// DEV-1660: a failed amend unstages what lotar staged for it, and leaves
+/// what someone else had staged, in the tasks directory too.
+#[test]
+fn a_failed_amend_leaves_what_others_staged() {
+    let repo = Repo::new("  merge:\n    checks: ['test -f feature.txt']\n");
+    let tasks = repo.fixtures.tasks_root.clone();
+    for ticket in ["2.yml", "3.yml"] {
+        fs::write(tasks.join("MRG").join(ticket), "title: Before\n").expect("write ticket");
+    }
+    git(repo.root(), &["add", ".tasks"]);
+    git(repo.root(), &["commit", "-qm", "Track tasks"]);
+    git(repo.fix_worktree(), &["merge", "-q", "--ff-only", &repo.main]);
+    repo.commit_fix("feature.txt", "feature\n");
+    let fix = git(repo.fix_worktree(), &["rev-parse", "HEAD"]);
+    failing_commit_hook(&repo);
+    fs::write(repo.root().join("README.md"), "staged by someone\n").expect("write");
+    fs::write(tasks.join("MRG/2.yml"), "title: Staged\n").expect("write ticket");
+    git(repo.root(), &["add", "README.md", ".tasks/MRG/2.yml"]);
+    fs::write(tasks.join("MRG/2.yml"), "title: Edited after\n").expect("write ticket");
+    fs::write(tasks.join("MRG/3.yml"), "title: Pending\n").expect("write ticket");
+    fs::write(tasks.join("MRG/4.yml"), "title: New\n").expect("write ticket");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(status, "completed");
+    assert_eq!(git(repo.root(), &["rev-parse", "HEAD"]), fix, "the merged commit is unchanged");
+    assert_eq!(git(repo.root(), &["diff", "--cached", "--name-only"]), ".tasks/MRG/2.yml\nREADME.md", "only what someone else staged");
+    assert_eq!(git(repo.root(), &["show", ":.tasks/MRG/2.yml"]), "title: Staged");
+    assert_eq!(fs::read_to_string(tasks.join("MRG/2.yml")).expect("read"), "title: Edited after\n");
+    assert_eq!(fs::read_to_string(tasks.join("MRG/3.yml")).expect("read"), "title: Pending\n");
+    let untracked = git(repo.root(), &["ls-files", "--others", "--exclude-standard", "--", ".tasks/MRG"]);
+    assert!(untracked.contains(".tasks/MRG/4.yml"), "{untracked}");
+}
+
+/// DEV-1660: a signing failure or a full disk isn't the hook's verdict on the
+/// amend: the merge agent still takes over.
+#[test]
+fn an_amend_that_cant_be_signed_or_finds_the_disk_full_still_hands_off() {
+    let signing = Repo::new(CHECKS);
+    signing.commit_fix("feature.txt", "feature\n");
+    git(signing.root(), &["config", "commit.gpgsign", "true"]);
+    git(signing.root(), &["config", "gpg.format", "openpgp"]);
+    git(signing.root(), &["config", "gpg.program", "false"]);
+    let (_, prompt) = signing.merge();
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("amending the pending `.tasks` changes into") && prompt.contains("gpg failed to sign"), "{prompt}");
+
+    let disk = Repo::new(CHECKS);
+    disk.commit_fix("feature.txt", "feature\n");
+    failing_commit_hook(&disk);
+    let hook = disk.root().join(".git/hooks/pre-commit");
+    fs::write(&hook, "#!/bin/sh\necho 'write failed: No space left on device' >&2\nexit 1\n").expect("write hook");
+    let (_, prompt) = disk.merge();
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("amending the pending `.tasks` changes into") && prompt.contains("No space left on device"), "{prompt}");
+}
