@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T12:53:40.645432+00:00
-modified: 2026-12-23T16:24:00.592255+00:00
+modified: 2026-12-23T18:30:08.474863+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -70,6 +70,42 @@ comments:
     - **Nit, not filed:** the docs dropped the sentence that the `reason` line counts in-memory jobs when the queue file is empty; `held_in_memory` still does that. Harmless now that they're listed.
     - **Not run:** full suites and smoke (the merge runs them). No UI change.
   job: job-20261223T161851.558Z-586
+- date: 2026-12-23T18:30:04.283922+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1649` is in `main`.
+
+    - Rebased `agent/DEV-1649` onto `main` (`e8c79a0c8482`): `a91ebd481086`
+    - Waited 112 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `a91ebd481086`: https://github.com/localtaskrepo/lotar/actions/runs/51381240384
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1649` onto `main` (`9df0e2045a2c`): `78c94dea1548`
+    - The CI run passed on `a91ebd481086`, and the rebase onto `main` was clean: `78c94dea1548` landed without a new run
+    - Fast-forwarded `main` to `78c94dea1548`
+    - Amended the pending `.tasks` changes into the merged commit: `15ae64dcfa72`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 641dc01aa
+      what: 'DEV-1634 Every job worktree checks out a full copy of .tasks: 0.2 to 0.5 GB each, about 25 GB on the Builds volume'
+    - hash: 46b4614e0
+      what: DEV-1652 lotar comment with an empty text lists the comments and exits 0, so a lost comment looks saved
+    - hash: ef05ff279
+      what: Copy configs/lotar/automation.yml from standards (repo health)
+    - hash: 9df0e2045
+      what: DEV-1653 REST and MCP save any text as assignee or reporter, and add it to the project's members
+    - hash: 15ae64dcf
+      what: DEV-1649 lotar agent queue --format json leaves out jobs queued in lotar serve, so scripts think those tickets have no job
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51381240384, on `a91ebd481086` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51381240384, on `a91ebd481086` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51381240384, on `a91ebd481086` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40db70b5ad9985d5cfa4681333c0254f4adfd6fb304948c41fd1761d91ade24c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cdffe525628f9372db1e491881be342850337651aa0ecee5dba45f0a653d0e0
@@ -91,6 +127,7 @@ description: |-
   - [x] `docs/help/agent.md` names the new field, and says that `lotar list agent:queued` finds the tickets.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-23T12:53:41.132831+00:00
   actor: claude
@@ -221,4 +258,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1652"]}'
+- at: 2026-12-23T18:30:08.474863+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

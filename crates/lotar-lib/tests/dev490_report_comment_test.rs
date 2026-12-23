@@ -210,3 +210,51 @@ fn cli_review_keeps_its_commit_and_refuses_report_checks() {
     let refused = lotar(dir).output_of(&["comment", id, "Mixed", "--review", "pass", "--check", "npm test=passed"]);
     assert!(!refused.status.success());
 }
+
+/// DEV-1626: several next steps and loosely worded results are saved, not refused.
+#[test]
+fn cli_takes_repeated_next_steps_and_loosely_worded_results() {
+    let tf = TestFixtures::new();
+    let dir = tf.get_temp_path();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Loose"])).unwrap();
+    let id = created["task"]["id"].as_str().expect("created id").to_string();
+
+    let cases = [
+        ("x=pass", "x", "passed", None),
+        ("x=FAIL", "x", "failed", None),
+        ("x=Not Run", "x", "not_run", None),
+        ("x=Passed", "x", "passed", None),
+        ("x=not run: no code changed", "x", "not_run", Some("no code changed")),
+        ("x=pass: .env is read", "x", "passed", Some(".env is read")),
+        ("x=failed as expected: both fail", "x", "failed", Some("as expected: both fail")),
+        ("x=passed; old one fails", "x", "passed", Some("old one fails")),
+        ("x=passed (ran; 3 tests)", "x", "passed", Some("(ran; 3 tests)")),
+        ("x=passed.", "x", "passed", None),
+        ("x=passed: reason", "x", "passed", Some("reason")),
+        ("FOO=1 npm test=passed", "FOO=1 npm test", "passed", None),
+        ("FOO=1 npm test=pass on retry", "FOO=1 npm test", "passed", Some("on retry")),
+        ("run --on=fail x=not run", "run --on=fail x", "not_run", None),
+        // Read as before: a reason that holds a loosely worded result stays the reason.
+        ("x=passed: with --on=fail set", "x", "passed", Some("with --on=fail set")),
+    ];
+    let mut args = vec!["--format", "json", "comment", &id, "Done", "--next", "first", "--next", "- second", "--next", "third"];
+    for (check, ..) in &cases {
+        args.extend(["--check", check]);
+    }
+    let added: Value = serde_json::from_str(&lotar(dir).stdout_ok(&args)).unwrap();
+    let report = &added["added_comment"]["report"];
+    assert_eq!(report["next"], "first; - second; third", "{added}");
+    for (index, (check, command, result, reason)) in cases.iter().enumerate() {
+        let saved = &report["checks"][index];
+        assert_eq!((saved["command"].as_str(), saved["result"].as_str(), saved["reason"].as_str()), (Some(*command), Some(*result), *reason), "{check}");
+    }
+
+    for refused in ["x=passing", "x=maybe", "x=pass-through", "x=failed_twice", "x=not running", "--on=pass=maybe", "=passed"] {
+        let output = lotar(dir).output_of(&["comment", &id, "note", &format!("--check={refused}")]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{refused}");
+        assert!(stderr.contains(&format!("'{refused}' needs \"<command>=passed|failed|not_run[: reason]\"")), "{stderr}");
+    }
+    let listed: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "comment", &id])).unwrap();
+    assert_eq!(listed["comments"], 1, "a refused comment is not saved: {listed}");
+}

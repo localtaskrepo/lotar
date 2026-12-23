@@ -8,7 +8,7 @@ Add, list, edit, delete or restore comments for a task. Supports positional text
 lotar comment <TASK_ID> [TEXT]
 lotar comment <TASK_ID> -m|--message <TEXT>
 lotar comment <TASK_ID> -F|--file <PATH>
-lotar comment <TASK_ID> <TEXT> [--commit "<SHA>[: WHAT]"]... [--dropped "<SHA>[: WHY]"]... [--check "<CMD>=<RESULT>[: REASON]"]... [--next <STEP>]
+lotar comment <TASK_ID> <TEXT> [--commit "<SHA>[: WHAT]"]... [--dropped "<SHA>[: WHY]"]... [--check "<CMD>=<RESULT>[: REASON]"]... [--next <STEP>]...
 
 # Alias
 lotar c <TASK_ID> [TEXT]
@@ -217,8 +217,11 @@ An agent ending its work adds the parts of its hand-off as a `report` on the com
 
 - `--commit "<sha>: <what>"`: a commit and what it is (repeatable). The hash is 4 to 64 hex digits.
 - `--dropped "<sha>: <why>"`: a commit dropped on purpose, such as one a review blocked (repeatable). Whether the ticket's work is on main ([`work: { landed }`](automation.md#work-conditions)) skips it, so a refusal of Done such as "Work on main first" doesn't wait for it. The other commits of the newest hand-off with `--commit` still count, and so do the agent branch's other commits.
-- `--check "<command>=<result>[: reason]"`: a check and its result, `passed`, `failed` or `not_run` (`not-run` works too), with why it failed or did not run (repeatable). The command may contain `=` itself (`FOO=1 npm test=passed`).
-- `--next "<step>"`: the next step.
+- `--check "<command>=<result>[: reason]"`: a check and its result, `passed`, `failed` or `not_run`, with why it failed or did not run (repeatable). The command may contain `=` itself (`FOO=1 npm test=passed`): the last `=` followed by a result counts.
+  - `pass`, `fail`, `not run` and `not-run` work too, in any case, and are saved as `passed`, `failed` and `not_run`.
+  - The colon may be left out: text after the result becomes the reason, so `npm test=failed as expected: both fail` saves `failed` with the reason `as expected: both fail`, and `npm test=passed; old one fails` saves `passed` with `old one fails`.
+  - Any other result, such as `passing` or `maybe`, refuses the whole comment.
+- `--next "<step>"`: the next step (repeatable). Several steps are saved in the order given as one text, joined with `; `.
 
 Every part is optional; the text stays required and is the prose summary, so tools that don't know reports lose nothing. The comment stores the report under its text:
 

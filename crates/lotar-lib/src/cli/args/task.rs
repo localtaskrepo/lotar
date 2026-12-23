@@ -433,18 +433,20 @@ pub struct CommentReportArgs {
     /// Whether the ticket's work is on main skips it.
     #[arg(long = "dropped", value_name = "SHA[: WHY]", value_parser = parse_report_commit)]
     pub dropped: Vec<crate::types::ReportCommit>,
-    /// A check and its result: "<command>=passed|failed|not_run[: reason]" (repeatable)
+    /// A check and its result: "<command>=passed|failed|not_run[: reason]" (repeatable).
+    /// `pass`, `fail` and `not run` work too.
     #[arg(long = "check", value_name = "CMD=RESULT[: REASON]", value_parser = parse_report_check)]
     pub checks: Vec<crate::types::ReportCheck>,
-    /// The next step
-    #[arg(long = "next", allow_hyphen_values = true)]
-    pub next: Option<String>,
+    /// The next step (repeatable; several are saved as one text, joined with "; ")
+    #[arg(long = "next", value_name = "STEP", allow_hyphen_values = true)]
+    pub next: Vec<String>,
 }
 
 impl CommentReportArgs {
     pub fn into_report(self) -> Option<crate::types::CommentReport> {
-        let report =
-            crate::types::CommentReport { commits: self.commits, dropped: self.dropped, checks: self.checks, next: self.next, extra: Default::default() };
+        let steps: Vec<&str> = self.next.iter().map(|step| step.trim()).filter(|step| !step.is_empty()).collect();
+        let next = Some(steps.join("; ")).filter(|next| !next.is_empty());
+        let report = crate::types::CommentReport { commits: self.commits, dropped: self.dropped, checks: self.checks, next, extra: Default::default() };
         if report.is_empty() { None } else { Some(report) }
     }
 }
@@ -462,21 +464,52 @@ fn parse_report_commit(s: &str) -> Result<crate::types::ReportCommit, String> {
 }
 
 /// The command may hold `=` itself (`FOO=1 npm test=passed`), so the
-/// result is the last `=` followed by a known result.
+/// result is the last `=` followed by a known result. The exact form
+/// `<result>[: reason]` goes first, so a reason that holds a loosely worded
+/// result (`x=passed: with --on=fail set`) stays a reason.
 fn parse_report_check(s: &str) -> Result<crate::types::ReportCheck, String> {
-    for (index, _) in s.rmatch_indices('=') {
-        let rest = &s[index + 1..];
-        let (result, reason) = match rest.split_once(':') {
-            Some((result, reason)) => (result, Some(reason.trim().to_string()).filter(|r| !r.is_empty())),
-            None => (rest, None),
-        };
-        let result = result.trim().to_ascii_lowercase().replace('-', "_");
-        let command = s[..index].trim();
-        if crate::types::REPORT_CHECK_RESULTS.contains(&result.as_str()) && !command.is_empty() {
-            return Ok(crate::types::ReportCheck { command: command.to_string(), result, reason, extra: Default::default() });
+    for parse_result in [exact_check_result, loose_check_result] {
+        for (index, _) in s.rmatch_indices('=') {
+            let command = s[..index].trim();
+            if let Some((result, reason)) = parse_result(&s[index + 1..])
+                && !command.is_empty()
+            {
+                let reason = Some(reason.trim().to_string()).filter(|r| !r.is_empty());
+                return Ok(crate::types::ReportCheck { command: command.to_string(), result: result.to_string(), reason, extra: Default::default() });
+            }
         }
     }
     Err(format!("'{s}' needs \"<command>=passed|failed|not_run[: reason]\""))
+}
+
+/// `<result>[: reason]`, split into the stored result and the reason.
+fn exact_check_result(text: &str) -> Option<(&'static str, &str)> {
+    let (word, reason) = text.split_once(':').unwrap_or((text, ""));
+    let word = word.trim().to_ascii_lowercase().replace('-', "_");
+    crate::types::REPORT_CHECK_RESULTS.into_iter().find(|result| *result == word).map(|result| (result, reason))
+}
+
+/// A result as agents word it, `pass`, `fail` or `not run` too, with any text
+/// after the whole word as the reason (DEV-1626).
+fn loose_check_result(text: &str) -> Option<(&'static str, &str)> {
+    const WORDS: [(&str, &str); 7] = [
+        ("passed", "passed"),
+        ("pass", "passed"),
+        ("failed", "failed"),
+        ("fail", "failed"),
+        ("not_run", "not_run"),
+        ("not-run", "not_run"),
+        ("not run", "not_run"),
+    ];
+    let text = text.trim_start();
+    WORDS.into_iter().find_map(|(word, result)| {
+        let rest = text.get(word.len()..).filter(|_| text[..word.len()].eq_ignore_ascii_case(word))?;
+        if rest.starts_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '-' | '=')) {
+            return None;
+        }
+        let rest = rest.strip_prefix('.').unwrap_or(rest).trim_start();
+        Some((result, rest.strip_prefix([':', ';', ',']).unwrap_or(rest)))
+    })
 }
 
 #[derive(Args, Deserialize, Debug)]
