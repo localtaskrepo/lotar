@@ -242,27 +242,21 @@ fn create_default_global_config(tasks_dir: Option<&Path>) -> Result<(), ConfigEr
     Ok(())
 }
 
-/// The first existing project, alphabetically: a folder with a `config.yml`
-/// or task files (DEV-312: a project holding only tickets counts too).
+/// The first existing project, alphabetically.
 pub fn auto_detect_prefix(tasks_dir: &Path) -> Option<String> {
-    let mut project_prefixes = Vec::new();
+    existing_projects(tasks_dir).into_iter().next()
+}
 
-    for (prefix, path) in crate::utils::filesystem::list_visible_subdirs(tasks_dir) {
-        if path.join("config.yml").exists() || crate::storage::layout::max_number(&path) > 0 {
-            project_prefixes.push(prefix);
-        }
-    }
-
-    if !project_prefixes.is_empty() {
-        // If we have existing projects, sort them and return the first one alphabetically
-        // This provides deterministic behavior
-        project_prefixes.sort();
-        return Some(project_prefixes[0].clone());
-    }
-
-    // No existing project directories found
-    // Return None so default_project remains empty until first project is created
-    None
+/// The projects in the tasks directory, sorted: folders with a `config.yml`
+/// or task files (DEV-312: a project holding only tickets counts too).
+pub fn existing_projects(tasks_dir: &Path) -> Vec<String> {
+    let mut projects: Vec<String> = crate::utils::filesystem::list_visible_subdirs(tasks_dir)
+        .into_iter()
+        .filter(|(_, path)| path.join("config.yml").exists() || crate::storage::layout::max_number(path) > 0)
+        .map(|(prefix, _)| prefix)
+        .collect();
+    projects.sort();
+    projects
 }
 
 fn warn_insecure_home_config_permissions(path: &Path) {

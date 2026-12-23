@@ -1,20 +1,33 @@
-use crate::utils::project::generate_project_prefix;
+use crate::utils::project::{generate_project_prefix, resolve_project_input};
 use crate::workspace::TasksDirectoryResolver;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Get the effective project name by checking global config first, then falling back to auto-detection
+/// The project a command without `--project` works on: the configured one, else the first project in the tasks
+/// directory, else a prefix from the detected name.
 pub fn get_effective_project_name(resolver: &TasksDirectoryResolver) -> String {
-    // Try to read from global config first
-    if let Ok(config) = crate::config::persistence::load_global_config(Some(&resolver.path)) {
-        // If default_project is set (not empty), use it
-        if !config.default_project.is_empty() {
-            return config.default_project;
-        }
-    }
+    configured_project(resolver)
+        .or_else(|| crate::config::persistence::auto_detect_prefix(&resolver.path))
+        .or_else(|| get_project_name().map(|name| generate_project_prefix(&name)))
+        .unwrap_or_else(|| "DEFAULT".to_string())
+}
 
-    // Fall back to auto-detection (but generate prefix from detected name)
-    if let Some(project_name) = get_project_name() { generate_project_prefix(&project_name) } else { "DEFAULT".to_string() }
+/// The project a report without `--project` covers: the configured one, else the only project in the tasks directory.
+/// `None` covers every project. The current folder has no say: the tasks directory may be elsewhere (DEV-1682).
+pub fn default_project_scope(resolver: &TasksDirectoryResolver) -> Option<String> {
+    configured_project(resolver).or_else(|| match crate::config::persistence::existing_projects(&resolver.path).as_slice() {
+        [only] => Some(only.clone()),
+        _ => None,
+    })
+}
+
+/// `default.project` of the tasks directory, else the project the environment names.
+fn configured_project(resolver: &TasksDirectoryResolver) -> Option<String> {
+    let configured = crate::config::persistence::load_global_config(Some(&resolver.path)).ok().map(|config| config.default_project);
+    configured.filter(|project| !project.is_empty()).or_else(|| {
+        let named = ["LOTAR_PROJECT", "LOTAR_DEFAULT_PROJECT"].into_iter().filter_map(|var| std::env::var(var).ok());
+        named.map(|name| name.trim().to_string()).find(|name| !name.is_empty()).map(|name| resolve_project_input(&name, &resolver.path))
+    })
 }
 
 pub fn get_project_name() -> Option<String> {

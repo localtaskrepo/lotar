@@ -3,7 +3,7 @@
 Read-only task analytics. History-window commands derive data from git history; snapshot commands inspect current tasks (no git writes).
 
 
-Project scope defaults to the current project; use `--global` to span all projects.
+The project covered is `--project`, else `default.project` of the tasks directory, else `LOTAR_PROJECT`, else the only project in the tasks directory. When it holds several projects and none of these names one, all of them are covered. The folder you are in doesn't matter. Use `--global` to span all projects.
 
 Performance note: some aggregations apply a safety cap to the number of tasks processed. Override via `LOTAR_STATS_EFFORT_CAP` when needed.
 
@@ -15,8 +15,8 @@ lotar stats <SUBCOMMAND> [OPTIONS]
 
 Global flags available on all subcommands:
 
-- Standard CLI flags apply everywhere: `--project` (override auto-detected project), `--tasks-dir` (custom `.tasks` path), `--format` (text/table/json/markdown), and `--log-level` / `--verbose`.
-- Unless otherwise noted, `--global` is the stats-scoped flag that spans every project under `.tasks`. Without it the active project (auto-detected or supplied via `--project`) scopes the query.
+- Standard CLI flags apply everywhere: `--project` (the project to cover), `--tasks-dir` (custom `.tasks` path), `--format` (text/table/json/markdown), and `--log-level` / `--verbose`.
+- Unless otherwise noted, `--global` is the stats-scoped flag that spans every project under `.tasks`. Without it the project named at the top of this page scopes the query.
 - `--filter '<query>'` (every command that counts or lists tasks: changed, churn, stale, tags, distribution, due, time-in-status, age, effort, comments, custom fields) keeps only tasks matching a query in the [web search syntax](./list.md#filters-in-the-query), e.g. `lotar stats tags --filter 'status:todo prio:high'`. It runs the same query as `lotar list`, so a stat and a list with the same filter always describe the same tasks. `authors` and `activity` count commits rather than tasks and take no filter.
 - Time windows (`--since`, `--until`, `--threshold`, etc.) accept RFC3339 timestamps (`2025-08-01T10:00Z`), ISO dates, or relative tokens like `14d`, `yesterday`, and weekday names. When both flags are omitted the commands default to `since = now - 30d` and `until = now`.
 
@@ -70,7 +70,7 @@ Defaults: `--group-by day`, `--limit 20`.
 
 Examples:
 ```bash
-# Group by day in the last 60 days (current project)
+# Group by day in the last 60 days
 lotar stats activity --since 60d --group-by day
 
 # Group by project across all projects
@@ -180,7 +180,7 @@ Overdue-only example:
 ```
 
 ### time-in-status
-Compute time spent in each status for tasks within a window (derived from git history; read-only). Defaults to current project; use `--global` to include all projects. Output includes per-status seconds/hours/percent and per-task totals.
+Compute time spent in each status for tasks within a window (derived from git history; read-only). Output includes per-status seconds/hours/percent and per-task totals.
 
 ```bash
 lotar stats time-in-status [--since <when>] [--until <when>] [--limit N] [--global]

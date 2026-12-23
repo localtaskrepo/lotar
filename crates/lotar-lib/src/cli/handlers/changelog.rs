@@ -33,11 +33,7 @@ impl CommandHandler for ChangelogHandler {
                 let project_filter: Option<String> = if global {
                     None
                 } else {
-                    Some(if let Some(p) = project {
-                        resolve_project_input(p, resolver.path.as_path())
-                    } else {
-                        crate::project::get_effective_project_name(resolver)
-                    })
+                    project.map(|p| resolve_project_input(p, resolver.path.as_path())).or_else(|| crate::project::default_project_scope(resolver))
                 };
 
                 // Gather changed task files. `-z`: git quotes paths with

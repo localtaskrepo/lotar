@@ -17,13 +17,13 @@ use crate::storage::manager::Storage;
 use crate::utils::filesystem::list_visible_subdirs;
 use crate::workspace::TasksDirectoryResolver;
 
-/// Project a stats query covers: `None` with `--global`, otherwise the
-/// explicit project or the workspace's effective project.
+/// Project a stats query covers: `None` (every project) with `--global`,
+/// otherwise the explicit project or the workspace's default scope.
 pub(crate) fn scope_project(global: bool, project: Option<&str>, resolver: &TasksDirectoryResolver) -> Option<String> {
     if global {
         return None;
     }
-    project.map(|p| crate::utils::resolve_project_input(p, resolver.path.as_path())).or_else(|| Some(crate::project::get_effective_project_name(resolver)))
+    project.map(|p| crate::utils::resolve_project_input(p, resolver.path.as_path())).or_else(|| crate::project::default_project_scope(resolver))
 }
 
 /// The configurations of the projects a stats query covers. With `--global`

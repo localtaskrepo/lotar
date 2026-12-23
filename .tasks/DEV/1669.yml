@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T18:51:01.236133+00:00
-modified: 2026-12-24T09:12:26.195348+00:00
+modified: 2026-12-24T09:27:48.073991+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -70,6 +70,31 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1669` onto `main` conflicts in `crates/lotar-tasks/src/services/sprint_assignment.rs`; lotar aborted the rebase, `agent/DEV-1669` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-24T09:27:24.809451+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `bd7bc01f6`.
+
+    - **Conflict:** only the `use` lines of `crates/lotar-tasks/src/services/sprint_assignment.rs`; kept DEV-1668's `ConfigManager` import and this branch's `LoTaRError`. `cargo check -p lotar-tasks` clean.
+    - **Checks:** GitHub Actions run https://github.com/localtaskrepo/lotar/actions/runs/51553117724 passed on the rebased commit `289ed9755` (lint, Rust tests, UI unit, smoke, Windows). `merge/DEV-1669` deleted.
+    - **Main checkout:** fast-forwarded, then the pending `.tasks` changes were amended in (`289ed9755` → `bd7bc01f6`). Pushed.
+    - **Trust:** not needed; no rule or config files changed.
+    - **Follow-ups:** none left by the fix or review comments.
+  report:
+    commits:
+    - hash: bd7bc01f6
+      what: sprint add/move refuse soft-deleted and archived tickets
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51553117724 on 289ed9755
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51553117724 on 289ed9755
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51553117724 on 289ed9755
+  job: job-20261224T091119.297Z-96
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c62745129a03ceeb21c22f1e5e789c57f6278fd1693b31df7318f4498baa262
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c0d31277d5d533839ef90bf1e0015c9f5fc4bcd134f038698a7dc9057aa582a
@@ -94,6 +119,7 @@ description: |-
   - [ ] `docs/help/sprints.md` says which tickets are refused.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-23T18:51:04.278052+00:00
   actor: claude
@@ -214,4 +240,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6dc8fe1eb544bb6081011d7b995e2fc0436408cbd5d3f77bb5bf29aeba15ffd2
+- at: 2026-12-24T09:27:48.073991+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude
