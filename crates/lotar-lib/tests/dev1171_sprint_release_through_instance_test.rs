@@ -162,6 +162,27 @@ fn sprint_and_release_writes_go_through_the_running_instance() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("Sprint not found: 7"), "{}", String::from_utf8_lossy(&out.stderr));
 }
 
+/// DEV-1669: the instance refuses an archived ticket like the CLI alone, and
+/// `--force-archived` reaches it.
+#[test]
+fn force_archived_goes_through_the_running_instance() {
+    let ws = workspace();
+    let _server = serve(&ws);
+    for args in [&["sprint", "create", "--label", "Alpha"][..], &["task", "archive", "TEST-1"]] {
+        lotar(&ws).succeeds(args);
+    }
+    let change = ["sprint", "add", "--sprint", "1", "TEST-1"];
+    let out = lotar(&ws).args(change).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("Task 'TEST-1' is archived and read-only"), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(sprint_tasks(&ws).is_empty());
+
+    let out = lotar(&ws).args(["--verbose", "--force-archived"]).succeeds(&change);
+    assert!(String::from_utf8_lossy(&out.stderr).contains(NOTE), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(sprint_tasks(&ws), ["TEST-1"]);
+    lotar(&ws).arg("--force-archived").succeeds(&["comment", "TEST-1", "-m", "forced"]);
+}
+
 #[test]
 fn mcp_sprint_and_release_writes_go_through_the_running_instance() {
     let ws = workspace();

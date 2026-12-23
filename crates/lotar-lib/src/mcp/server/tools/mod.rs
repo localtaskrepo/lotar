@@ -126,7 +126,7 @@ fn describe_enum_hints(tool: &mut Value, enum_hints: Option<&EnumHints>, lists: 
     }
 }
 
-/// Tools that write task files; they accept `force_archived` (DEV-4).
+/// Tools that write task files or put tasks into a sprint; they accept `force_archived` (DEV-4).
 pub(crate) const FORCE_ARCHIVED_TOOLS: &[&str] = &[
     "task_update",
     "task_comment_add",
@@ -144,6 +144,7 @@ pub(crate) const FORCE_ARCHIVED_TOOLS: &[&str] = &[
     "task_move",
     "relationship_mutate",
     "relationship_repair",
+    "sprint_add",
     "sync_pull",
 ];
 

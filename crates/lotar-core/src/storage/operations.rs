@@ -55,6 +55,11 @@ pub fn allow_archived_writes(force: bool) -> ArchivedWriteGuard {
     ArchivedWriteGuard { previous }
 }
 
+/// Whether this thread's operation is forced to change archived tasks.
+pub fn archived_writes_allowed() -> bool {
+    ARCHIVED_WRITES_ALLOWED.with(std::cell::Cell::get)
+}
+
 /// Fail closed when `file` is an archived task and no force guard is open.
 pub fn ensure_writable(project_path: &Path, file: &Path, id: &str) -> LoTaRResult<()> {
     archived_refusal(project_path, file, id).map_or(Ok(()), |message| Err(LoTaRError::ValidationError(message)))
@@ -62,7 +67,7 @@ pub fn ensure_writable(project_path: &Path, file: &Path, id: &str) -> LoTaRResul
 
 /// The refusal message for writing an archived task, if it applies.
 fn archived_refusal(project_path: &Path, file: &Path, id: &str) -> Option<String> {
-    (crate::storage::layout::is_archived(project_path, file) && !ARCHIVED_WRITES_ALLOWED.with(|cell| cell.get())).then(|| {
+    (crate::storage::layout::is_archived(project_path, file) && !archived_writes_allowed()).then(|| {
         format!("Task '{id}' is archived and read-only; unarchive it first, or force the change (--force-archived, or force_archived: true over REST/MCP)")
     })
 }

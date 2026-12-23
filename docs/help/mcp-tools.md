@@ -187,7 +187,8 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Response:** Same payload as the CLI sprint velocity report.
 
 ### `sprint_add`
-- **Params:** `tasks` (string or array; may be omitted when `query` is given), `query` (also act on the tasks this search selects, in the web search-box syntax, e.g. `status:todo tag:ui`), optional `sprint` (reference like `#1`, numeric id, or keyword), optional `sprint_id` (numeric id), `allow_closed` (default `false`), `force_single`/`force` (advertised aliases — force reassignments), and `cleanup_missing` (remove dangling references first).
+- **Params:** `tasks` (string or array; may be omitted when `query` is given), `query` (also act on the tasks this search selects, in the web search-box syntax, e.g. `status:todo tag:ui`), optional `sprint` (reference like `#1`, numeric id, or keyword), optional `sprint_id` (numeric id), `allow_closed` (default `false`), `force_single`/`force` (advertised aliases — force reassignments), `cleanup_missing` (remove dangling references first), and `force_archived` (default `false`).
+- **Refused:** soft-deleted tasks, and archived ones without `force_archived: true`. Nothing is written when one of several tasks is refused.
 - **Aliases:** `force_single: null` permits the `force` alias; a boolean `force_single` takes precedence, including explicit `false`.
 - **Response:** JSON with `status`, `action` (`created|updated|moved`), `sprint_id`, `sprint_label`, lists of `modified`, `unchanged`, `replaced`, `missing_sprints`, and optional `integrity` metrics. If reassignments occur, an additional text content item lists the human-readable warnings.
 

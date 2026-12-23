@@ -117,10 +117,15 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
         let body: SprintAssignmentRequest = try_response!(parse_body(req));
 
+        let tasks = try_response!(assignment_tasks(&body, &storage, &resolver));
+        if body.cleanup_missing
+            && let Err(error) = sprint_assignment::ensure_assignable(&storage, &tasks)
+        {
+            return map_lotar_error(error);
+        }
         let integrity = try_response!(sprint_integrity_check(&mut storage, &mut records, body.cleanup_missing, None));
 
         let sprint_reference = body.sprint.as_ref().map(|selector| selector.as_reference());
-        let tasks = try_response!(assignment_tasks(&body, &storage, &resolver));
         let outcome =
             match sprint_assignment::assign_tasks(&mut storage, &mut records, &tasks, sprint_reference.as_deref(), body.allow_closed, body.force_single) {
                 Ok(outcome) => outcome,

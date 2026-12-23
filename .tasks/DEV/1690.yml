@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T21:51:06.719331+00:00
-modified: 2026-12-23T22:07:37.647397+00:00
+modified: 2026-12-24T09:12:54.959638+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -43,6 +43,7 @@ comments:
   job: job-20261223T220029.883Z-1849
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35424f6c583d23bbb20c05a8523bd3bf21e1f93ccb4ad014747fe08285a7a330
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab13f51cd1aab2f0ba8e0e288265195e95d06c1531ee4ae107d265e184cd90de4
 description: |-
   `lotar agent list-jobs` shows a job that is still running as `unknown`, in the table and in `--format json`. `lotar agent status <job>` and the web UI show the same job as `running`.
 
@@ -107,4 +108,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T09:12:54.959638+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab13f51cd1aab2f0ba8e0e288265195e95d06c1531ee4ae107d265e184cd90de4
 fix_provider: claude

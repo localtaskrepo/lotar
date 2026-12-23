@@ -348,7 +348,7 @@ on:
 ### Action fields
 
 - `set`: any task field (status, assignee, reporter, priority, type, title, description, due_date, effort, tags, custom_fields)
-- `add/remove`: tags/labels, sprint membership (`sprint: <sprint reference or @active>`), release membership (`release: <release ID, version or label, or @next>`; adding keeps the ticket's other releases, an unknown release, or a label that several releases share, is skipped), and relationships (`depends_on`, `blocks`, `related`)
+- `add/remove`: tags/labels, sprint membership (`sprint: <sprint reference or @active>`; adding skips a deleted or archived ticket), release membership (`release: <release ID, version or label, or @next>`; adding keeps the ticket's other releases, an unknown release, or a label that several releases share, is skipped), and relationships (`depends_on`, `blocks`, `related`)
 - `run`: execute a command when the action fires
 - `comment`: add a comment to the task, or ask a question with options (see [Asking a question](#asking-a-question))
   A plain comment that repeats one `automation` wrote on the ticket in the last 24 hours (same text, not deleted) is left out: a rule or loop that fires every few minutes adds each text once a day. Put what differs in the text (`${{agent.job_id}}`, `${{ticket.status}}`) when every event needs its own comment. Questions are always written, and so are comments `lotar comment` writes with `automation` as reporter.

@@ -3372,7 +3372,7 @@
     "/api/sprints/add": {
       "post": {
         "summary": "Assign tasks to a sprint",
-        "description": "Assigns the provided task IDs, plus any tasks `query` selects, to the selected sprint. Enforces single-sprint membership unless force_single is set. Returns reassignment details including explanatory messages for replaced memberships.",
+        "description": "Assigns the provided task IDs, plus any tasks `query` selects, to the selected sprint. Enforces single-sprint membership unless force_single is set. A soft-deleted task, or an archived one without force_archived=true, is refused with 400 and nothing is written. Returns reassignment details including explanatory messages for replaced memberships.",
         "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,

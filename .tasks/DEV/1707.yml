@@ -1,0 +1,51 @@
+title: stats and changelog take default.project from the file before LOTAR_PROJECT, so they cover another project than lotar add
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-24T08:56:54.717489+00:00
+modified: 2026-12-24T08:57:08.488184+00:00
+effort: 2.36pt
+relationships:
+  depends_on:
+  - DEV-1682
+  related:
+  - DEV-1682
+description: |-
+  Found reviewing DEV-1682.
+
+  `configured_project` in `crates/lotar-core/src/project.rs` reads `default.project` from `.tasks/config.yml` only, then `LOTAR_PROJECT`. `docs/help/precedence.md` says env overrides the global config, and `lotar add` follows that. Seen: with `default.project: PL` and `LOTAR_PROJECT=QA`, `lotar stats distribution --field project` covers PL, `lotar add --dry-run` uses QA. `--config default.project=...` and home `default.project` are skipped the same way. The file-first order was there before DEV-1682; DEV-1682 adds the env step after it and writes that order into `docs/help/stats.md` and `changelog.md`.
+
+  ## Done when
+  - [ ] A failing test: `default.project: PL` in the file, `LOTAR_PROJECT=QA`: stats and changelog cover QA, as `lotar add` does.
+  - [ ] The default scope comes from the resolved config (CLI `--config` → env → home → global), as precedence.md says; without one it stays the only project, else all.
+  - [ ] `docs/help/stats.md` and `changelog.md` state that order.
+tags:
+- cli
+- history
+history:
+- at: 2026-12-24T08:56:55.102097+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1682"]}'
+- at: 2026-12-24T08:56:55.648146+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-24T08:57:02.121386+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1682"]}'
+- at: 2026-12-24T08:57:08.081998+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"blocks":["DEV-1682"]}'
+- at: 2026-12-24T08:57:08.488184+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1682"]}'

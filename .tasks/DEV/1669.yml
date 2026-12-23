@@ -1,17 +1,22 @@
 title: sprint add and move accept soft-deleted and archived tickets and report success
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T18:51:01.236133+00:00
-modified: 2026-12-23T21:51:25.136958+00:00
+modified: 2026-12-24T09:12:26.195348+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1663
   - DEV-1670
   - DEV-1673
+  - DEV-1648
+  - DEV-1668
+  - DEV-1671
+  - DEV-1686
+  - DEV-1695
 comments:
 - date: 2026-12-23T21:19:44.677236+00:00
   author: claude
@@ -46,8 +51,29 @@ comments:
 - date: 2026-12-23T21:51:25.136958+00:00
   author: claude
   text: 'Stalled since 2026-12-23T21:19Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-24T09:10:28.062127+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `c9ad65af5` (the only commit on `agent/DEV-1669`), the ticket's Done when, the fix comment, DEV-1663/1670/1673, and the main commits to the touched files since the base (DEV-1668, DEV-1648, DEV-1695, DEV-1686, DEV-1671).
+    - **Done when:** every point is met. `ensure_task_assignable` in `crates/lotar-tasks/src/services/sprint_assignment.rs` runs inside the Add loop, before anything is staged, so one refused ticket writes nothing. The CLI, REST and MCP callers also check before `--cleanup-missing` writes. Remove is untouched. The `--force-archived` forwarding in `instance_writes.rs` is needed so that a forced change works through a running `lotar serve`. Docs and `openapi.json` agree.
+    - **Failing test first:** I put back the pre-fix service and ran the new tests. 3 of the 4 tests in `dev1669_sprint_refuses_deleted_archived_test` failed. The 4th covers behaviour that didn't change, so it passed. I then restored the file, and the worktree is clean.
+    - **Reran:** `cargo nextest run --cargo-profile dev --workspace -E 'test(/sprint/) | test(/archiv/) | test(/instance/) | test(/automation/)'`: 497 passed. `cargo clippy --workspace --all-targets --all-features -D warnings`: clean. `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - **Not run:** `npm run test:changed`, full suites, smoke. The merge runs them.
+    - **Merge note:** rebasing on `main` conflicts only in the `use` lines of `sprint_assignment.rs`. DEV-1668 added `ConfigManager` and this branch added `LoTaRError`. Keeping both resolves it.
+    - **No new tickets filed.** Guidance: no durable finding.
+  job: job-20261224T084854.621Z-85
+- date: 2026-12-24T09:12:19.245499+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1669` onto `main` conflicts in `crates/lotar-tasks/src/services/sprint_assignment.rs`; lotar aborted the rebase, `agent/DEV-1669` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c62745129a03ceeb21c22f1e5e789c57f6278fd1693b31df7318f4498baa262
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c0d31277d5d533839ef90bf1e0015c9f5fc4bcd134f038698a7dc9057aa582a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6dc8fe1eb544bb6081011d7b995e2fc0436408cbd5d3f77bb5bf29aeba15ffd2
 description: |-
   Found by the spare pass DEV-1663 (build of `eb39dc1e0`, scratch workspace).
 
@@ -155,4 +181,37 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-24T08:49:18.344211+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c0d31277d5d533839ef90bf1e0015c9f5fc4bcd134f038698a7dc9057aa582a
+- at: 2026-12-24T09:10:28.394139+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1648","DEV-1668","DEV-1671","DEV-1686","DEV-1695"]}'
+- at: 2026-12-24T09:10:28.755507+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-24T09:10:48.983982+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-24T09:12:26.195348+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6dc8fe1eb544bb6081011d7b995e2fc0436408cbd5d3f77bb5bf29aeba15ffd2
 fix_provider: claude

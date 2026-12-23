@@ -1,11 +1,10 @@
 title: config show prints sprints as invalid YAML and never prints ui.*, web_ui_path, remotes and some agent keys
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T07:26:17.875443+00:00
-modified: 2026-12-24T08:14:42.240075+00:00
+modified: 2026-12-24T08:46:10.044876+00:00
 effort: 2.34pt
 relationships:
   depends_on:
@@ -18,6 +17,7 @@ relationships:
   - DEV-1695
   - DEV-1703
   - DEV-1706
+  - DEV-1523
 comments:
 - date: 2026-12-24T07:57:13.417675+00:00
   author: claude
@@ -69,9 +69,54 @@ comments:
     - **No UI change.** No stray files.
     - **Minor, filed:** [DEV-1706](https://lotar.pyxzl.net/task/DEV-1706). `config show` now lists `server.serve` from `--config` or env, but `served_folders` (`crates/lotar-core/src/config/instance.rs:326`) reads only the folder's file and home. Seen in the code, not run. It depends on DEV-1704 and is like DEV-1705.
   job: job-20261224T081048.220Z-73
+- date: 2026-12-24T08:43:05.830376+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1704` is in `main`.
+
+    - Rebased `agent/DEV-1704` onto `main` (`e60ea73e95c4`): `40d0b9107807`
+    - Waited 6 min after CI for the merge of DEV-1695 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `40d0b9107807`: https://github.com/localtaskrepo/lotar/actions/runs/51543487572
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1704` onto `main` (`f4c004bee558`): `dc6cc3b57627`
+    - The CI run passed on `40d0b9107807`, and the rebase onto `main` was clean: `dc6cc3b57627` landed without a new run
+    - Fast-forwarded `main` to `dc6cc3b57627`
+    - Amended the pending `.tasks` changes into the merged commit: `825f99e7e91a`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[cli:config-show-incomplete-yaml]`
+  report:
+    commits:
+    - hash: f4c004bee
+      what: DEV-1695 MCP and REST config set create a project that doesn't exist, the CLI refuses
+    - hash: 825f99e7e
+      what: DEV-1704 config show prints sprints as invalid YAML and never prints ui.*, web_ui_path, remotes and some agent keys
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51543487572, on `40d0b9107807` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51543487572, on `40d0b9107807` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51543487572, on `40d0b9107807` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-24T08:46:02.395969+00:00
+  author: automation
+  text: DEV-1704 is on main (`@localtaskrepo/lotar` at `825f99e7e`, `step lotar` at `825f99e7e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 825f99e7e91a8f50d35d024258cb006f355f22cc
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab91c993e9827575f6b947ae0270031198a753632eae6a0782adbd2584807c9ce
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2f7fe389b4e06dad96581575b1cd23b25763abbf7614a5e61c33ec9bd5be9007
+releases:
+- 34
 description: |-
   Found while fixing DEV-1702, whichever source sets the value (file, env or `--config`), also with `--full`:
 
@@ -182,5 +227,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-24T08:43:10.614683+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-24T08:46:02.153821+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T08:46:02.580249+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T08:46:02.937365+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-24T08:46:04.046512+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T08:46:09.833810+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T08:46:10.044876+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude

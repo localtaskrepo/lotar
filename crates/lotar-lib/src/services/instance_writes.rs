@@ -114,6 +114,10 @@ impl Instance {
         if let Some(actor) = &self.actor {
             request = request.header(crate::api_server::CALLER_HEADER, actor);
         }
+        // `--force-archived` and MCP `force_archived` hold in the instance too (DEV-1669).
+        if crate::storage::operations::archived_writes_allowed() {
+            request = request.query("force_archived", "true");
+        }
         // The rules the write fires run in the instance, as part of this
         // process's agent job, if any (DEV-320, DEV-525).
         for var in crate::job_env::JOB_VARS {

@@ -1,6 +1,6 @@
 use crate::api_types::TaskDTO;
 use crate::config::manager::ConfigManager;
-use crate::errors::LoTaRResult;
+use crate::errors::{LoTaRError, LoTaRResult};
 use jiff::Timestamp;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -56,6 +56,26 @@ impl SprintReassignmentInfo {
 
         Some(format!("{} moved from sprint(s) {}", self.task_id, formatted))
     }
+}
+
+/// Refuse a change that would put a soft-deleted task, or an archived one
+/// without the force guard, into a sprint (DEV-1669). [`assign_tasks`] checks
+/// this itself; a caller that writes something before it, such as the cleanup
+/// of missing sprints, asks first, so that a refused call writes nothing.
+pub fn ensure_assignable(storage: &Storage, tasks: &[String]) -> LoTaRResult<()> {
+    tasks.iter().try_for_each(|raw| ensure_task_assignable(storage, &resolve_task_identifier(storage, raw)?))
+}
+
+fn ensure_task_assignable(storage: &Storage, task_id: &str) -> LoTaRResult<()> {
+    let location = storage.resolve_task_location(task_id).map_err(|err| err.to_string())?;
+    if storage.get(task_id, &location.id.project).is_some_and(|task| task.deleted_at.is_some()) {
+        return Err(format!("Task '{task_id}' is soft-deleted; restore it before adding it to a sprint").into());
+    }
+    crate::storage::operations::ensure_writable(&location.root.join(&location.id.project), &location.file, task_id).map_err(|err| match err {
+        // Every surface shows the refusal as written, like the others here.
+        LoTaRError::ValidationError(message) => LoTaRError::Message(message),
+        err => err,
+    })
 }
 
 /// Assign tasks to a sprint. The caller-provided records are refreshed under
@@ -149,6 +169,7 @@ fn apply_assignment(
 
         match action {
             SprintAssignmentAction::Add => {
+                ensure_task_assignable(storage, &task_id)?;
                 let current_membership = membership.get(&task_id).map(|set| set.iter().copied().collect::<Vec<_>>()).unwrap_or_default();
 
                 let mut removed_from: Vec<u32> = Vec::new();

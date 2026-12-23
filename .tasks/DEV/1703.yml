@@ -1,16 +1,67 @@
 title: One sprints key from --config or the environment resets the other sprint settings
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T07:26:16.906943+00:00
-modified: 2026-12-24T07:57:13.601051+00:00
+modified: 2026-12-24T08:47:28.218707+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1702
   - DEV-1704
+comments:
+- date: 2026-12-24T08:46:08.770760+00:00
+  author: claude
+  text: |-
+    Setting one sprints key in `--config`, `LOTAR_SPRINTS_*` or the home config now leaves the other sprint settings alone.
+
+    - **Fix:** both merges in `crates/lotar-core/src/config/resolution.rs` take the five sprints keys one by one instead of the whole section.
+    - **Test:** `dev1703_a_layer_replaces_only_the_sprint_keys_it_sets` sets different keys in the global file, home config, environment and `--config`, and checks the global and `--project` views. It failed before the fix: only `length: 2w` was left.
+    - **Docs:** one line in `docs/help/config.md`.
+    - **Overlap:** DEV-1702 (`1dc2c6a50`, not merged yet) also changes `resolution.rs` and `config.md`; a trial merge has no conflicts, nor does one with `main`.
+  report:
+    commits:
+    - hash: 9c837625b
+      what: sprints merges key by key, with test and help line
+    checks:
+    - command: 'cargo nextest run --cargo-profile dev (config, golden, sprint, help, docs tests: 649)'
+      result: passed
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the changed files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T072752.467Z-69
+- date: 2026-12-24T08:47:20.686374+00:00
+  author: claude
+  text: |-
+    Rebased onto `main`: the commit is now `34b38faab` (it replaces `9c837625b` above, same change).
+
+    - **Correction:** DEV-1702 has landed (`e60ea73e9`), unlike my comment above says.
+    - **Overlap:** DEV-1704 (`825f99e7e`) changed how `config show` prints sprints, which the new test reads. No conflicts, and the test passes on the combined code.
+  report:
+    commits:
+    - hash: 34b38faab
+      what: sprints merges key by key, with test and help line
+    checks:
+    - command: 'cargo nextest run --cargo-profile dev (config, golden, sprint, help, docs tests: 657)'
+      result: passed
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the changed files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T072752.467Z-69
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8d734f80e5216d4cd07982ed8c916b97437bbd2b57655a1a8090cb70a7edb7d
 description: |-
@@ -57,3 +108,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1704"]}'
+- at: 2026-12-24T08:47:28.218707+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

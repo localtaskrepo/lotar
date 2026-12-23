@@ -489,6 +489,9 @@ impl MembershipRequest {
         if let Some(answer) = crate::services::instance_writes::send(&self.storage.root_path, None, &|_| {}, path, &body) {
             return answer.and_then(crate::services::instance_writes::data).map_err(MembershipError::from);
         }
+        if self.cleanup_missing && !remove {
+            sprint_assignment::ensure_assignable(&self.storage, &self.tasks)?;
+        }
         let integrity = sprint_integrity::check_missing_sprints(&mut self.storage, &mut self.records, self.cleanup_missing, None)
             .map_err(|error| MembershipError::Internal(format!("Failed to clean up sprint references: {}", error)))?;
         let outcome = if remove {

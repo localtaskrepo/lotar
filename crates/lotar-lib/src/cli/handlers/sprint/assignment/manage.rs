@@ -253,6 +253,9 @@ impl Change<'_> {
             });
         }
 
+        if self.cleanup_missing && !self.remove {
+            sprint_assignment::ensure_assignable(&context.storage, &tasks)?;
+        }
         let cleanup_summary = context.reconcile_missing(self.cleanup_missing, renderer, self.context_label)?;
         let outcome = if self.remove {
             sprint_assignment::remove_tasks(&mut context.storage, &mut context.records, &tasks, explicit.as_deref())?
