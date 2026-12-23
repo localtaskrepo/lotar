@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T18:51:53.221939+00:00
-modified: 2026-12-23T23:57:59.926233+00:00
+modified: 2026-12-24T06:12:05.460370+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -111,6 +111,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e4d68c66a5a0da6752113917a26d76ddd0956fd68a84582d6adf951773f5ecf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04b0e72a59307eda557bfcedf26396915417e7b971b2ee10d885323eab4093ec
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58f85741a2e320b26f8784df8e9f250f2d156b125c4ab9c69003fa106c8c05b3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e3aae4c53fe9989efc44f2b4c591745dfe2f4645271240dca7a9cb69fd7972c
 description: |-
   lotar stops a merge's `git push` after 10 minutes and starts the merge agent, although the work is already on the local `main` and its checks passed. The agent then pushes the same commit in under a minute. This happened 8 times from 2026-12-19 to 2026-12-23: GLIT-239, STD-1298, QIS-503, STD-1310, STD-1322, STAF-190, STD-1318 and DEV-1590. Found in the friction pass DEV-1662.
 
@@ -335,4 +336,9 @@ history:
   - field: assignee
     old: '@merge'
     new: '@fix'
+- at: 2026-12-24T06:12:05.460370+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e3aae4c53fe9989efc44f2b4c591745dfe2f4645271240dca7a9cb69fd7972c
 fix_provider: claude

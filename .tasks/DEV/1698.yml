@@ -1,15 +1,66 @@
 title: config set default.project with a full name stores another project's prefix
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-23T23:47:10.548514+00:00
-modified: 2026-12-23T23:51:37.732620+00:00
+modified: 2026-12-24T06:24:37.478518+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1694
+  - DEV-1701
+  - DEV-1695
+comments:
+- date: 2026-12-24T06:13:35.673402+00:00
+  author: claude
+  text: |-
+    `config set default.project` now finds the project as `--project` does, over the CLI and REST.
+
+    - Next to a project `AUTH`, setting `AUTHOR` stores the free prefix `AUTH2`; the next `lotar add` creates `AUTH2-1`, and `--project AUTHOR` finds it again.
+    - A configured name with a space (`Pay Desk`) works too; it was refused before. A name no project has must still be a valid prefix.
+    - Fix: `crates/lotar-core/src/config/candidate.rs`, shared by CLI, REST and MCP. Help: `docs/help/config.md`.
+    - Two new tests (CLI, REST) in `dev1694_unknown_project_prefix_test.rs`; both failed before the fix.
+    - Overlap: DEV-1695 (`6a903f514`) changes the same function in `config_service.rs`; it merges without conflict, noted there. None with main.
+    - Same flaw found in `--config default.project=AUTHOR`: filed as DEV-1701.
+  report:
+    commits:
+    - hash: 05ef172e8
+      what: resolve default.project as --project does
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: cargo nextest run -E 'test(/^dev1694/)'
+      result: passed
+      reason: 10 tests
+    - command: cargo nextest run -E 'test(/config|default_project|dev1049|dev269/)'
+      result: passed
+      reason: 467 tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T060849.436Z-24
+- date: 2026-12-24T06:24:13.396878+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `05ef172e8` (only commit on `main..HEAD`), the ticket, DEV-1694, DEV-1701, DEV-1695, AGENTS.md.
+    - `apply_config_set` now stores `resolve_project_input(value)`, the resolver `--project` uses. `validate_raw_entries` accepts any existing project's name. CLI, REST and MCP share this code in `crates/lotar-core/src/config/candidate.rs`.
+    - Tests that failed before: I put main's `candidate.rs` and `config_service.rs` back and both new tests in `dev1694_unknown_project_prefix_test.rs` failed (lines 199 and 226). With the fix they pass. Files restored, tree clean.
+    - Reran: `cargo nextest run --cargo-profile dev --workspace -E 'test(/dev1694_unknown_project_prefix_test::/) | test(/config_set/) | test(/default_project/)'`: 81 passed. `cargo clippy --workspace --all-targets`: no warnings. `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - By hand in a scratch workspace with a project AUTH named AUTH: `config set default.project AUTHOR --global` stores `AUTH2`, and the next `lotar add` creates `AUTH2-1` (the installed build stores `AUTH`). An empty value and `con` behave as on main.
+    - Not a bug: next to an AUTH folder with no configured name, `AUTHOR` still stores `AUTH`, the same as `--project AUTHOR` (DEV-1694's rule).
+    - The `--config` override is filed as DEV-1701. No UI change. No new findings, no tickets filed.
+  job: job-20261224T061941.708Z-27
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15d27203d3d6b856ec84062de6d9f862013f209179deefd29157cbaefd7415de
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72dfeefa26a4884fba47235e15e0829eb3d705afccdb0791f1ec21540cd9f0a1
 description: |-
   Found while fixing DEV-1694: next to a project AUTH named AUTH, `lotar config set default.project AUTHOR --global` reports success and stores `AUTH`, so later creates without `--project` go into AUTH.
 
@@ -43,3 +94,79 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T06:09:53.875126+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T06:10:02.832886+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15d27203d3d6b856ec84062de6d9f862013f209179deefd29157cbaefd7415de
+- at: 2026-12-24T06:13:34.014242+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1701"]}'
+- at: 2026-12-24T06:13:35.019369+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1695"]}'
+- at: 2026-12-24T06:13:43.482050+00:00
+  actor: claude
+  changes:
+  - field: comment#1
+    old: |-
+      `config set default.project` now finds the project as `--project` does, over the CLI and REST.
+
+      - Next to a project `AUTH`, setting `AUTHOR` stores the free prefix `AUTH2`; the next `lotar add` creates `AUTH2-1`, and `--project AUTHOR` finds it again.
+      - A configured name with a space (`Pay Desk`) works too; it was refused before. A name no project has must still be a valid prefix.
+      - Fix: `crates/lotar-core/src/config/candidate.rs`, shared by CLI, REST and MCP. Help: `docs/help/config.md`.
+      - Two new tests (CLI, REST) in `dev1694_unknown_project_prefix_test.rs`; both failed before the fix.
+      - Overlap: DEV-1695 (`6a903f514`) changes the same function in `config_service.rs`; it merges without conflict, noted there. None with main.
+      - Same flaw found in `--config default.project=AUTHOR`: filed as DEV-1698.
+    new: |-
+      `config set default.project` now finds the project as `--project` does, over the CLI and REST.
+
+      - Next to a project `AUTH`, setting `AUTHOR` stores the free prefix `AUTH2`; the next `lotar add` creates `AUTH2-1`, and `--project AUTHOR` finds it again.
+      - A configured name with a space (`Pay Desk`) works too; it was refused before. A name no project has must still be a valid prefix.
+      - Fix: `crates/lotar-core/src/config/candidate.rs`, shared by CLI, REST and MCP. Help: `docs/help/config.md`.
+      - Two new tests (CLI, REST) in `dev1694_unknown_project_prefix_test.rs`; both failed before the fix.
+      - Overlap: DEV-1695 (`6a903f514`) changes the same function in `config_service.rs`; it merges without conflict, noted there. None with main.
+      - Same flaw found in `--config default.project=AUTHOR`: filed as DEV-1701.
+- at: 2026-12-24T06:14:02.387076+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T06:20:04.876486+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72dfeefa26a4884fba47235e15e0829eb3d705afccdb0791f1ec21540cd9f0a1
+- at: 2026-12-24T06:24:30.449829+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-24T06:24:37.478518+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

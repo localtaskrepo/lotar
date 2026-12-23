@@ -56,7 +56,7 @@ Reports add optional `report: {commits?, checks?, next?}` to plain comments only
 
 ### `task_comment_update`
 - **Params:** `id` (required), `index` (0-based, required), `text` (required).
-- **Behavior:** updates the comment at the specified index and records a history entry. A deleted comment is refused; restore it first.
+- **Behavior:** updates the comment at the specified index and records a history entry. A question keeps its options, an answer its choice, a review its verdict and findings ([lotar comment](./comment.md#edit-delete-and-restore)). A deleted comment is refused; restore it first.
 - **Response:** Updated `TaskDTO`.
 
 ### `task_comment_delete` and `task_comment_restore`

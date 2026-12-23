@@ -419,6 +419,71 @@ pub fn question_text(prompt: &str, question: &CommentQuestion) -> String {
     text
 }
 
+/// Put `text` in place of the prose of the comment at `index`, keeping what
+/// the text says of the data stored with it: a question's options, the chosen
+/// options and source of an answer, a review's verdict and findings (DEV-1686).
+/// The stored data wins over a copy of it in `text`.
+pub(crate) fn apply_comment_edit(comments: &mut [TaskComment], index: usize, text: &str) -> LoTaRResult<()> {
+    let comment = &comments[index];
+    if let Some(spec) = comment.question.as_ref() {
+        let prompt = without_options(text, spec).trim();
+        if prompt.is_empty() {
+            return Err(LoTaRError::ValidationError("the question needs its text".to_string()));
+        }
+        comments[index].text = question_text(prompt, spec);
+    } else if let Some(answer) = comment.answer.as_ref() {
+        let asked = comments.iter().find(|other| other.date == answer.to).and_then(|other| other.question.clone());
+        let spec = asked.unwrap_or_else(|| CommentQuestion { options: Vec::new(), recommended: None, multiple: false, other: true, extra: Default::default() });
+        let mut answer = answer.clone();
+        let mut note = text.trim();
+        if let Some(relay) = answer.relay_label() {
+            note = note.strip_suffix(format!("({relay})").as_str()).unwrap_or(note).trim_end();
+        }
+        if !answer.choice.is_empty() {
+            let chosen = answer_text(&spec, &CommentAnswer { note: None, via: None, relayed_by: None, ..answer.clone() });
+            note = match note.strip_prefix(chosen.as_str()) {
+                Some(rest) if rest.is_empty() || rest.starts_with(['\n', '\r']) => rest.trim_start(),
+                _ => note,
+            };
+        } else if note.is_empty() {
+            return Err(LoTaRError::ValidationError("the answer needs its text".to_string()));
+        }
+        answer.note = Some(note.to_string()).filter(|note| !note.is_empty());
+        comments[index].text = answer_text(&spec, &answer);
+        comments[index].answer = Some(answer);
+    } else if let Some(review) = comment.review.as_ref() {
+        comments[index].text = super::task_reviews::edited_review_text(text, review);
+    } else {
+        comments[index].text = text.to_string();
+    }
+    Ok(())
+}
+
+/// `text` without the options list at its end, also one whose labels or
+/// marks differ from the stored options'. A list with another key is not
+/// the question's and stays.
+fn without_options<'a>(text: &'a str, spec: &CommentQuestion) -> &'a str {
+    let text = text.trim_end();
+    if let Some(prompt) = text.strip_suffix(question_text("", spec).trim_start()) {
+        return prompt;
+    }
+    let is_option = |line: &str| {
+        line.strip_prefix("- ").and_then(|line| line.split_once(':')).is_some_and(|(key, _)| spec.options.iter().any(|option| option.key == key.trim()))
+    };
+    let mut end = text.len();
+    let mut listed = false;
+    for line in text.split_inclusive('\n').rev() {
+        end -= line.len();
+        match line.trim() {
+            "Options:" if listed => return &text[..end],
+            "" | "Several options may be chosen." => {}
+            line if is_option(line) => listed = true,
+            _ => break,
+        }
+    }
+    text
+}
+
 /// The answer in prose: the chosen options with their labels, the
 /// answerer's note, then where a relayed answer came from (DEV-1444).
 pub fn answer_text(question: &CommentQuestion, answer: &CommentAnswer) -> String {
@@ -510,6 +575,55 @@ mod tests {
         let mut spec = question(vec![option("a", "Keep it"), option("b", "Drop it")]);
         spec.recommended = Some("b".into());
         assert_eq!(question_text("Which one?", &spec), "Which one?\n\nOptions:\n- a: Keep it\n- b: Drop it (recommended)");
+    }
+
+    #[test]
+    fn an_edited_question_keeps_its_stored_options_once() {
+        let mut spec = question(vec![option("a", "Red"), option("b", "Blue")]);
+        spec.recommended = Some("b".into());
+        spec.multiple = true;
+        let expected = question_text("Which colour?", &spec);
+        let mut comment = TaskComment::new("2026-12-23T10:00:00Z".into(), None, question_text("Which color?", &spec));
+        comment.question = Some(spec);
+        let mut comments = vec![comment];
+        for text in [
+            "Which colour?",
+            expected.as_str(),
+            "Which colour?\n\nOptions:\n- a: Crimson\n- b: Blue",
+            "Which colour?\r\n\r\nOptions:\r\n- a: Red\r\n- b: Blue (recommended)\r\n",
+        ] {
+            apply_comment_edit(&mut comments, 0, text).unwrap();
+            assert_eq!(comments[0].text, expected, "{text:?}");
+        }
+        assert!(apply_comment_edit(&mut comments, 0, "Options:\n- a: Red\n- b: Blue").is_err(), "a question needs its text");
+
+        let other = "Which colour?\n\nOptions:\n- a: Red\n- c: Green";
+        apply_comment_edit(&mut comments, 0, other).unwrap();
+        assert!(comments[0].text.starts_with(&format!("{other}\n\nOptions:\n- a: Red\n- b: Blue")), "{}", comments[0].text);
+    }
+
+    #[test]
+    fn an_edited_answer_keeps_its_choice_and_source() {
+        let spec = question(vec![option("a", "Red"), option("b", "Blue")]);
+        let mut asked = TaskComment::new("2026-12-23T10:00:00Z".into(), None, question_text("Which color?", &spec));
+        asked.question = Some(spec.clone());
+        let input = AnswerInput { choice: vec!["a".into()], note: Some("teh dark one".into()), via: Some("INBOX-1".into()), ..Default::default() };
+        let stored = resolve_answer(&asked, &spec, &input).unwrap();
+        let mut answer = TaskComment::new("2026-12-23T11:00:00Z".into(), None, answer_text(&spec, &stored));
+        answer.answer = Some(stored);
+        let mut comments = vec![asked, answer];
+        let expected = "Answer: a (Red)\n\nthe dark one\n\n(Relayed from INBOX-1)";
+        for text in ["the dark one", expected] {
+            apply_comment_edit(&mut comments, 1, text).unwrap();
+            assert_eq!(comments[1].text, expected);
+            assert_eq!(comments[1].answer.as_ref().unwrap().note.as_deref(), Some("the dark one"));
+        }
+        apply_comment_edit(&mut comments, 1, "Answer: a (Red)").unwrap();
+        assert_eq!(comments[1].text, "Answer: a (Red)\n\n(Relayed from INBOX-1)");
+        assert_eq!(comments[1].answer.as_ref().unwrap().note, None);
+
+        comments[1].answer.as_mut().unwrap().choice.clear();
+        assert!(apply_comment_edit(&mut comments, 1, "(Relayed from INBOX-1)").is_err(), "an answer in words needs them");
     }
 
     #[test]

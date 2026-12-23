@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-23T23:55:48.069007+00:00
+modified: 2026-12-24T06:11:19.248146+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -223,6 +223,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25b22c2ad1d5455858c9c5df275e552eb81484197c978bdf049cec2a845627d2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad3fa7d24f0f8ca039ecab68d746f1b55f01c41a4ffbdacfc36e0dc34bc9bce54
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A699146df3b2d9086ef12900c20476b13407db4eaf71178b3a774f1f6a7b2c1c8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab16c68f7d72e21c4113cc8f2f273255235e892db1453d5b2d2c398d6fc443359
 description: |-
   `GET /api/status` on the standards server often takes 5 to 33 s while other requests to the same process answer in under 2 s. staff's stall alarm (STAF-191) gave a feed 5 s and so missed 52 looks at the queues; it now waits 45 s, but the status page still gives up after 5 s and shows no feed.
 
@@ -427,4 +428,9 @@ history:
   - field: assignee
     old: '@merge'
     new: '@fix'
+- at: 2026-12-24T06:11:19.248146+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab16c68f7d72e21c4113cc8f2f273255235e892db1453d5b2d2c398d6fc443359
 fix_provider: claude

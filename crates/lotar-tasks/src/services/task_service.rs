@@ -1160,10 +1160,11 @@ impl TaskService {
             }
 
             let previous = task.comments[index].text.clone();
-            if previous == text {
+            super::task_questions::apply_comment_edit(&mut task.comments, index, text)?;
+            let stored = task.comments[index].text.clone();
+            if previous == stored {
                 return Ok(false);
             }
-            task.comments[index].text = text.to_string();
             // The text is the job's only while the job itself edits it: an
             // edit by anyone else leaves the comment no job's (DEV-1356).
             if task.comments[index].job.is_some() && task.comments[index].job != editing {
@@ -1174,7 +1175,7 @@ impl TaskService {
                 extra: Default::default(),
                 at: now.clone(),
                 actor: resolve_current_user_for_project(Some(root_path.as_path()), Some(&identity_project)),
-                changes: vec![TaskChange { field: format!("comment#{}", index + 1), old: Some(previous), new: Some(text.to_string()) }],
+                changes: vec![TaskChange { field: format!("comment#{}", index + 1), old: Some(previous), new: Some(stored) }],
             });
             task.modified = now;
             Ok(true)

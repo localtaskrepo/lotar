@@ -1,0 +1,46 @@
+title: A default.project override (--config) with a full name uses another project
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T06:13:33.338388+00:00
+modified: 2026-12-24T06:19:13.288131+00:00
+effort: 2.36pt
+relationships:
+  related:
+  - DEV-1694
+  - DEV-1698
+description: |-
+  Found while fixing DEV-1698: next to a project AUTH named AUTH, `lotar --config default.project=AUTHOR add one` creates AUTH-1.
+
+  Cause: `configure_cli_overrides` in `crates/lotar-core/src/config/resolution.rs` stores the prefix shortened by `project_prefix`, without looking at the existing projects. It has no tasks directory; `capture_env_override_snapshot_in` (DEV-1694) resolves LOTAR_PROJECT where the directory is known.
+
+  Done when: the override resolves as `--project` does (an existing prefix or configured name, never a project that only shares the generated prefix), with a test that failed before.
+tags:
+- health
+- spare
+custom_fields:
+  finding: cli:config-override-default-project-shortens-name
+history:
+- at: 2026-12-24T06:13:34.014343+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1694","DEV-1698"]}'
+- at: 2026-12-24T06:13:34.609820+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-24T06:19:13.163200+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-24T06:19:13.288131+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,11 +1,11 @@
 title: MCP and REST config set create a project that doesn't exist, the CLI refuses
-status: Merging
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-23T23:28:47.069976+00:00
-modified: 2026-12-24T05:30:01.938909+00:00
+modified: 2026-12-24T06:13:35.018942+00:00
 effort: 2.36pt
 relationships:
   blocks:
@@ -16,6 +16,9 @@ relationships:
   - DEV-1688
   - DEV-1694
   - DEV-1700
+  - DEV-1577
+  - DEV-1666
+  - DEV-1698
 comments:
 - date: 2026-12-23T23:47:25.805853+00:00
   author: claude
@@ -71,9 +74,54 @@ comments:
     - `POST /api/automation/set` gap is already [DEV-1700](https://lotar.pyxzl.net/task/DEV-1700).
     - `worktree.ts create` ran fine; no files changed by this review.
   job: job-20261224T052651.656Z-7
+- date: 2026-12-24T05:54:13.987325+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/51518976739 failed on `6a903f514fbe`, and again when its failed jobs reran. Failed: `Smoke Tests`. Its failed jobs' log (`gh run view 51518976739 --log-failed`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1006747Z     \"page\": \"sprints\",\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1007035Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1007255Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1007594Z       \"/api/tasks/list?order=desc&project=LSUL&ids=LSUL-1%2CLSUL-3\",\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1008061Z       \"/api/tasks/list?order=desc&project=LSUL&ids=LSUL-5%2CLSUL-7%2CLSUL-9%2CLSUL-11\"\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1008416Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1008650Z   },\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1008845Z   {\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1009273Z     \"page\": \"releases\",\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1009543Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1009772Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1010088Z       \"/api/releases/backlog?ids=LSUL-1%2CLSUL-3%2CLSUL-12%2CLSUL-2\",\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1010582Z       \"/api/releases/backlog?ids=LSUL-5%2CLSUL-7%2CLSUL-9%2CLSUL-11%2CLSUL-3%2CLSUL-2\"\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1010997Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1011278Z   },\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1011516Z   {\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1011830Z     \"page\": \"insights\",\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1012107Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1012437Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1012822Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\",\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1013569Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\"\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1014055Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1014293Z   }\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1014568Z ]\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.1014719Z \nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.2040970Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.live-update-requests.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 7753^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.2042418Z    ^[[32m✓^[[39m live task updates on open pages (DEV-1365) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:30.2043433Z      ^[[33m^[[2m✓^[[22m^[[39m costs each open page at most one small request per task update^[[33m 7752^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4806307Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.waiting-for-you.smoke.spec.ts ^[[2m(^[[22m^[[2m2 tests^[[22m^[[2m)^[[22m^[[33m 951^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4807168Z    ^[[32m✓^[[39m UI waiting for you (DEV-1480) ^[[2m(2)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4807772Z      ^[[33m^[[2m✓^[[22m^[[39m counts my waiting tickets in every project, opens their board and follows changes^[[33m 936^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4808498Z      ^[[33m^[[2m✓^[[22m^[[39m marks a status blocked only where its project waits in it^[[33m 949^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4865002Z \nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4865975Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4866395Z \nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4869552Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.agent-jobs.smoke.spec.ts^[[2m > ^[[22mUI Agent Jobs page smoke tests^[[2m > ^[[22mguides setting up the first agent when none is configured\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4874494Z ^[[31m^[[1mTimeoutError^[[22m: locator.waitFor: Timeout 10000ms exceeded.\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4875176Z Call log:\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4875744Z   - waiting for locator('[data-testid=\"agent-profile-row\"][data-profile=\"helper\"]') to be visible\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4876413Z ^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4876991Z ^[[36m ^[[2m❯^[[22m tests/ui.agent-jobs.smoke.spec.ts:^[[2m1069:26^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4885979Z     ^[[90m1067|^[[39m                     await page\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4886875Z     ^[[90m1068|^[[39m                         .locator('[data-testid=\"agent-profile-row\"][da…\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4887515Z     ^[[90m1069|^[[39m                         .waitFor({ timeout: 10_000 });\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4888136Z     ^[[90m   |^[[39m                          ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4888747Z     ^[[90m1070|^[[39m                     expect(await panel.count()).toBe(0);\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4889363Z     ^[[90m1071|^[[39m                 });\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4889969Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4890675Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4891335Z ^[[90m ^[[2m❯^[[22m tests/ui.agent-jobs.smoke.spec.ts:^[[2m1061:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4891639Z \nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4898555Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4898987Z \nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4900384Z \nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4906503Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m139 passed^[[39m^[[22m^[[90m (140)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4908978Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m462 passed^[[39m^[[22m^[[90m (463)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4909623Z ^[[2m   Start at ^[[22m 05:49:49\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4913622Z ^[[2m   Duration ^[[22m 222.26s^[[2m (tests 87%, import 11%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.4923914Z \nSmoke Tests\tRun smoke suite\t2026-12-24T05:53:31.5419878Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebase onto `main` changed nothing (`6a903f514fbe`)"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51518976739'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51518976739'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51518976739'
+    next: The merge agent takes over in a new session
+- date: 2026-12-24T05:54:55.891294+00:00
+  author: claude
+  text: |-
+    Not merged: smoke fails because of this branch, back to fix.
+
+    - Failing: `smoke/tests/ui.agent-jobs.smoke.spec.ts` "guides setting up the first agent when none is configured" (DEV-1577): the `helper` profile row never appears.
+    - Cause: the workspace has `default.project: UIAG` and no `.tasks/UIAG` folder. `POST /api/agents/profiles` now goes through `ConfigService::existing_project`, which refuses the missing default project. Before, it created `UIAG`.
+    - Main passed the same suite on the branch base `e1f6010a5` (run `51499882874`), so the failure is the branch's.
+    - To decide in the fix: the first-agent setup on an empty workspace should still work (for example, save globally when no project exists), or the spec should create the project first if refusing is intended.
+    - Main moved on to `8999dceee` (DEV-1666): rebase before the next merge.
+  report:
+    checks:
+    - command: npm run -s smoke
+      result: failed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51518976739 on 6a903f514, also on rerun; main passed on e1f6010a5 (run 51499882874)
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: back to fix first
+    - command: npm run -s test:agent
+      result: not_run
+      reason: back to fix first
+    next: 'Fix: let the Agents page''s first-agent setup work when the default project has no folder (save globally, or another way), or change the smoke spec if refusing is intended; then rebase onto main (8999dceee)'
+  job: job-20261224T053350.255Z-9
+- date: 2026-12-24T06:13:34.701450+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1698 (`05ef172e8`, branch `agent/DEV-1698`): no merge conflict today.
+
+    - Both change `ConfigService::set` in `crates/lotar-lib/src/services/config_service.rs`: `validate_raw_entries` now takes `tasks_dir` as its first argument. Whichever lands second keeps that argument.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa23609223123b2aa1476376e9c2ee0e914e0ce65f5e0987ead89d0f29b200b0d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7adf645c9209353a328db027c9288f723345304f3308c535ffd1647c29a9cf7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68d72a462c37bd5bdecc6b3dcfc438adb38d4934fd138bbff843ba45a79c80b5
 description: |-
   Over MCP and REST, setting config for a project that doesn't exist creates it. The CLI refuses since DEV-1049.
 
@@ -92,6 +140,7 @@ description: |-
   - [ ] Tests that failed before the fix cover MCP and REST, and `docs/openapi.json` and the help pages match.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-23T23:28:47.637961+00:00
   actor: claude
@@ -177,4 +226,34 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-24T05:54:18.558192+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68d72a462c37bd5bdecc6b3dcfc438adb38d4934fd138bbff843ba45a79c80b5
+- at: 2026-12-24T05:54:56.161778+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1577","DEV-1666"]}'
+- at: 2026-12-24T05:55:12.296467+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-24T05:55:13.222160+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-24T06:13:35.018942+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1698"]}'
 fix_provider: claude

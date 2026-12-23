@@ -106,6 +106,21 @@ pub fn review_text(summary: Option<&str>, review: &CommentReview) -> String {
     text
 }
 
+/// The review in prose with `text` as its new summary; the verdict line and
+/// findings `text` may repeat from the stored review are not doubled.
+pub(crate) fn edited_review_text(text: &str, review: &CommentReview) -> String {
+    let head = review_text(None, &CommentReview { findings: Vec::new(), ..review.clone() });
+    let full = review_text(None, review);
+    let findings = full[head.len()..].trim_start();
+    let summary = text.trim();
+    let summary = summary.strip_suffix(findings).unwrap_or(summary).trim_end();
+    let summary = match summary.strip_prefix(head.as_str()) {
+        Some(rest) if rest.is_empty() || rest.starts_with(['\n', '\r']) => rest.trim_start(),
+        _ => summary,
+    };
+    review_text(Some(summary).filter(|summary| !summary.is_empty()), review)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -147,5 +162,16 @@ mod tests {
             "Review blocked at abc1234.\n\nTwo problems.\n\nFindings:\n- [blocking] src/a.rs:7: data loss\n- a nit"
         );
         assert_eq!(review_text(None, &review("pass", Vec::new())), "Review passed at abc1234.");
+    }
+
+    #[test]
+    fn an_edited_review_keeps_its_verdict_and_findings() {
+        let spec = review("block", vec![parse_finding("a nit", false), parse_finding("src/a.rs:7: data loss", true)]);
+        let expected = review_text(Some("Two problems."), &spec);
+        assert_eq!(edited_review_text("Two problems.", &spec), expected);
+        assert_eq!(edited_review_text(&expected, &spec), expected);
+        assert_eq!(edited_review_text(&review_text(None, &spec), &spec), review_text(None, &spec));
+        let passed = review("pass", Vec::new());
+        assert_eq!(edited_review_text("Fine now.", &passed), "Review passed at abc1234.\n\nFine now.");
     }
 }

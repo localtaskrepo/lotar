@@ -134,6 +134,38 @@ fn withdrawn_question_is_closed_and_deleted_answer_reopens_it() {
     assert!(lotar(dir, "claude").stdout_ok(&["show", &id]).contains("[open question]"));
 }
 
+/// DEV-1686: the options are part of a question's text; an edit keeps them.
+#[test]
+fn cli_edit_of_a_question_keeps_its_options() {
+    let tf = TestFixtures::new();
+    let dir = tf.get_temp_path();
+    let id = add_task(dir);
+    lotar(dir, "claude").stdout_ok(&[
+        "comment",
+        &id,
+        "--question",
+        "Which color?",
+        "--option",
+        "a: Red",
+        "--option",
+        "b: Blue",
+        "--recommend",
+        "b",
+        "--multiple",
+        "--no-other",
+    ]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--edit", "1", "Which colour?"]);
+    for command in ["show", "comment"] {
+        let shown = lotar(dir, "claude").stdout_ok(&[command, &id]);
+        for part in ["Which colour?", "- a: Red", "- b: Blue (recommended)", "Several options may be chosen."] {
+            assert_eq!(shown.matches(part).count(), 1, "{command}, {part}: {shown}");
+        }
+    }
+    let edit = ["--format", "json", "comment", &id, "--edit", "1", "Which colour?"];
+    let again = json_of(&lotar(dir, "claude").stdout_ok(&edit));
+    assert_eq!(again["status"], "unchanged", "{again}");
+}
+
 struct ServerFixture {
     _temp: tempfile::TempDir,
     _env: Vec<EnvVarGuard>,
@@ -227,4 +259,26 @@ fn mcp_deletes_and_restores() {
     let restored = mcp_result(&tool_call(6, "task_comment_restore", &json!({"id": id, "index": 0})));
     assert_eq!(restored["changed"], true, "{restored}");
     assert!(restored["task"]["comments"][0].get("deleted_at").is_none());
+}
+
+/// DEV-1686: REST (also the web UI's editor, which sends the whole text) and
+/// MCP keep a question's options once.
+#[test]
+fn rest_and_mcp_edits_of_a_question_keep_its_options() {
+    let _fixture = ServerFixture::new();
+    let mut api = ApiServer::new();
+    routes::initialize(&mut api);
+    let (_, task) = post(&api, "/api/tasks/add", &json!({"project": "QA", "title": "Edit a question"}));
+    let id = task["data"]["id"].as_str().unwrap().to_string();
+    let question = json!({"options": [{"key": "a", "label": "Red"}, {"key": "b", "label": "Blue"}], "recommended": "b"});
+    post(&api, "/api/tasks/comment", &json!({"id": id, "text": "Which color?", "question": question}));
+
+    let options = "\n\nOptions:\n- a: Red\n- b: Blue (recommended)";
+    for (prompt, sent) in [("Which colour?", "Which colour?".to_string()), ("What colour?", format!("What colour?{options}"))] {
+        let (status, edited) = post(&api, "/api/tasks/comment/update", &json!({"id": id, "index": 0, "text": sent}));
+        assert_eq!(status, 200, "{edited}");
+        assert_eq!(edited["data"]["comments"][0]["text"], format!("{prompt}{options}"), "{edited}");
+    }
+    let edited = mcp_result(&tool_call(1, "task_comment_update", &json!({"id": id, "index": 0, "text": "Which one?"})));
+    assert_eq!(edited["task"]["comments"][0]["text"], format!("Which one?{options}"), "{edited}");
 }

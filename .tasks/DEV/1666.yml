@@ -1,11 +1,10 @@
 title: lotar changelog says 'No task changes' for a deleted or restored ticket
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T18:45:10.506719+00:00
-modified: 2026-12-24T02:28:10.655143+00:00
+modified: 2026-12-24T06:01:15.585842+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -14,6 +13,8 @@ relationships:
   - DEV-1657
   - DEV-1654
   - DEV-1682
+  - DEV-1695
+  - DEV-1523
 comments:
 - date: 2026-12-23T21:41:10.852042+00:00
   author: claude
@@ -63,9 +64,54 @@ comments:
     - **Scope:** `lotar task diff --fields` gets the same `deleted`/`restored` entries through the shared function, and `history.md` documents it. That is consistent and small. The side effect for moved tickets (the old ID shows `deleted`) is correct, because the move leaves a soft-deleted stub. No stray files.
     - No findings and no tickets filed.
   job: job-20261224T022358.969Z-89
+- date: 2026-12-24T05:55:27.131860+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1666` is in `main`.
+
+    - Rebased `agent/DEV-1666` onto `main` (`470dbdd6a664`): `9465dbcc9100`
+    - Waited 3 h 4 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `9465dbcc9100`: https://github.com/localtaskrepo/lotar/actions/runs/51492308783
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1666` onto `main` (`e1f6010a58db`): `848f6d391495`
+    - The CI run passed on `9465dbcc9100`, and the rebase onto `main` was clean: `848f6d391495` landed without a new run
+    - Fast-forwarded `main` to `848f6d391495`
+    - Amended the pending `.tasks` changes into the merged commit: `8999dceee355`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[changelog:deleted_at]`
+  report:
+    commits:
+    - hash: e1f6010a5
+      what: 'DEV-1676 lotar list ''-assignee:mallox merge'' says no tasks found: a quoted query that starts with an excluded filter is read as a short flag'
+    - hash: 8999dceee
+      what: DEV-1666 lotar changelog says 'No task changes' for a deleted or restored ticket
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51492308783, on `9465dbcc9100` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51492308783, on `9465dbcc9100` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51492308783, on `9465dbcc9100` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-24T06:01:05.473313+00:00
+  author: automation
+  text: DEV-1666 is on main (`@localtaskrepo/lotar` at `8999dceee`, `step lotar` at `8999dceee`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8999dceee355969ce4e711a16c9ac0e5c2cbfcc1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2ae302146d2fad97db2e985a427c26ca599f81af1d9b43c0c4659e68932f36a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa255f4751a50e9426a6003ac6f88cf86bfd1f47da5d70c849a0f899fe6e960dc
+releases:
+- 34
 description: |-
   `lotar task delete` only sets `deleted_at` (soft delete), and `lotar changelog` does not compare that field.
 
@@ -170,5 +216,49 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-24T05:54:56.161590+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1695"]}'
+- at: 2026-12-24T05:55:31.004091+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-24T06:01:05.181629+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T06:01:05.746641+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T06:01:06.396034+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-24T06:01:07.496497+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T06:01:15.248779+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T06:01:15.585842+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude

@@ -206,6 +206,7 @@ lotar comment AUTH-1 --deleted
 - A deleted answer no longer answers its question, which is open again. The fields its option set stay as they are.
 - Deleting a deleted comment, or restoring one that isn't deleted, changes nothing. A deleted comment can't be edited; restore it first. Comments of a task in the trash can't be changed.
 - `--edit` takes the new text as a new comment does (TEXT, `-m`, `-F`). Editing doesn't fire `on.commented` rules.
+- An edit changes the words, not the data stored with them: a question keeps its options, an answer its chosen options and source (the new text becomes its `note`), a review its verdict and findings, and the text still lists them. Give only the new words, or the whole text; what it repeats isn't listed twice. A question's stored options win over a changed list in the text; to change them, withdraw the question and ask again.
 - The web UI's Comments tab has Delete (Withdraw on an open question) on each comment and answer; "Show N deleted" lists the deleted ones with Restore.
 - REST: `POST /api/tasks/comment/update`, `/comment/delete` and `/comment/restore` take `{ id, index }` (plus `text` for update), `index` counted from 0 including deleted comments. MCP: `task_comment_update`, `task_comment_delete`, `task_comment_restore`.
 
