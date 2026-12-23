@@ -117,6 +117,7 @@ button.stat-tile:focus-visible {
   font-weight: 600;
   line-height: 1.1;
   color: var(--color-fg);
+  overflow-wrap: anywhere;
 }
 
 .stat-tile__hint {

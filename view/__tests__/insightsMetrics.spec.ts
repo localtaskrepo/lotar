@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TaskDTO } from '../api/types'
-import { median } from '../components/insights/insightsContext'
+import { effortText, median } from '../components/insights/insightsContext'
 import {
     bucketLabel,
     changeRatio,
@@ -10,6 +10,7 @@ import {
     formatDays,
     isBugType,
     orderByConfigured,
+    roundTenth,
     unitsIn,
 } from '../utils/insightsMetrics'
 
@@ -82,6 +83,21 @@ describe('aggregates', () => {
         expect(totals.estimated).toBe(2)
         expect(totals.points).toBe(3)
         expect(totals.hours).toBeGreaterThan(0)
+    })
+
+    it.each([
+        ['points', '1e308pt', 'pt'],
+        ['hours', '1e308h', 'h'],
+    ] as const)('caps %s that add up past the largest number (DEV-1664)', (unit, effort, suffix) => {
+        const huge = [task('A-1', { effort }), task('A-2', { effort })]
+        expect(effortTotals(huge)[unit]).toBe(Number.MAX_VALUE)
+        expect(effortText(huge)).toBe(`${Number.MAX_VALUE}${suffix}`)
+    })
+
+    it('rounds to one decimal without overflowing', () => {
+        expect(roundTenth(2.34)).toBe(2.3)
+        expect(roundTenth(5)).toBe(5)
+        expect(roundTenth(Number.MAX_VALUE)).toBe(Number.MAX_VALUE)
     })
 
     it('recognises bug-like types and formats durations', () => {

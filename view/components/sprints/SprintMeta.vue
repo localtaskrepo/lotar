@@ -149,7 +149,7 @@ import { useRecordProjects } from '../../composables/useRecordProjects'
 import { featureSprintMeta } from '../../features/registry'
 import type { BreakdownRow } from '../../utils/breakdown'
 import { formatRelativeTime } from '../../utils/date'
-import { effortTotals } from '../../utils/insightsMetrics'
+import { effortTotals, roundTenth } from '../../utils/insightsMetrics'
 import { recordId } from '../../utils/recordFolders'
 import UiBreakdown from '../UiBreakdown.vue'
 import UiHoverButton from '../UiHoverButton.vue'
@@ -169,10 +169,9 @@ const projects = computed(() => projectsLabel(props.sprint.id))
 const effortRows = computed<BreakdownRow[]>(() => {
   const tasks = props.tasks ?? []
   const totals = effortTotals(tasks)
-  const round = (value: number) => Math.round(value * 10) / 10
   const units = [
-    { unit: 'pts', sum: round(totals.points), capacity: props.sprint.capacity_points },
-    { unit: 'h', sum: round(totals.hours), capacity: props.sprint.capacity_hours },
+    { unit: 'pts', sum: roundTenth(totals.points), capacity: props.sprint.capacity_points },
+    { unit: 'h', sum: roundTenth(totals.hours), capacity: props.sprint.capacity_hours },
   ]
   const rows: BreakdownRow[] = []
   for (const { unit, sum, capacity } of units) {
