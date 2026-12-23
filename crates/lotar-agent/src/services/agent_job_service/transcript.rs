@@ -203,8 +203,9 @@ fn scan(path: &Path, wanted: &BTreeSet<u64>, window: &Window) -> Scan {
     let Ok(file) = std::fs::File::open(path) else { return Scan::NoTurn };
     let mut result = Turns::default();
     let mut builder = Builder::default();
-    for line in BufReader::new(file).lines().map_while(Result::ok) {
-        let Ok(value) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+    // Bytes, not `lines()`: a line cut inside a character is skipped, only a read error ends the read (DEV-1602).
+    for line in BufReader::new(file).split(b'\n').map_while(Result::ok) {
+        let Ok(value) = serde_json::from_slice::<serde_json::Value>(&line) else { continue };
         let version = value.get("v").and_then(serde_json::Value::as_u64).unwrap_or(0);
         if version != u64::from(harnessmux::event::EVENT_VERSION) {
             return Scan::Version(version);
@@ -455,6 +456,27 @@ mod tests {
         let tool = first.events[2].tool.as_ref().unwrap();
         assert_eq!((tool.status.as_str(), tool.output.as_deref(), tool.paths.clone()), ("completed", Some("fn main() {}"), vec!["/w/a.rs".to_string()]));
         assert_eq!(first.events[3].message.as_deref(), Some("Looks good."));
+    }
+
+    #[test]
+    fn a_line_cut_inside_a_character_hides_only_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        two_turns(dir.path(), "s1");
+        let path = dir.path().join("s1.events.jsonl");
+        let mut log = std::fs::read(&path).unwrap();
+        let cut = line(15, Some(3), "2026-11-26T12:00:00Z", &json!({"type": "message", "text": "caf\u{e9}"}));
+        log.extend_from_slice(&cut.as_bytes()[..=cut.find('\u{e9}').unwrap()]);
+        for event in [
+            line(16, Some(3), "2026-11-26T12:00:01Z", &json!({"type": "turn.started", "prompt": "Go on"})),
+            line(17, Some(3), "2026-11-26T12:00:02Z", &json!({"type": "message", "text": "Done."})),
+        ] {
+            log.push(b'\n');
+            log.extend_from_slice(event.as_bytes());
+        }
+        std::fs::write(&path, log).unwrap();
+        let window = Window::new("2026-11-26T12:00:00Z", Some("2026-11-26T12:01:00Z"));
+        let third = read(dir.path(), &[reference("s1", 3)], &window, 0, 100).unwrap();
+        assert_eq!(texts(&third), vec![("agent_job_input".into(), "Go on".into()), ("agent_job_message".into(), "Done.".into())]);
     }
 
     #[test]

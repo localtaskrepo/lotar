@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T22:09:30.920547+00:00
-modified: 2026-12-23T07:14:55.420231+00:00
+modified: 2026-12-23T07:16:48.574219+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -129,9 +129,35 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51261928375, on `2a119b096871` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T07:16:10.799970+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `c64f3323c` on GitHub.
+
+    - LoTaR's merge had fast-forwarded `main` and amended `.tasks`; only its `git push` timed out after 600 s.
+    - Amended the newer `.tasks` changes into the commit again (`c64f3323c`), then `git push` ran: `c0c4b2b6f..c64f3323c`, pre-push lint passed.
+    - Checks: not rerun. CI passed on `2a119b096871`, and the second rebase onto `c0c4b2b6f` was clean (run 51261928375).
+    - Trust: not needed. The commit doesn't change rules or agent profiles.
+    - Left for later: the fix comment's note about DEV-1591's calendar test belongs to DEV-1591, which is still open. No new ticket.
+  report:
+    commits:
+    - hash: c64f3323c
+      what: DEV-1590 sprint dates saved as timestamps, bad values refused (merged and pushed)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51261928375 on 2a119b096871; rebase onto c0c4b2b6f was clean
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+  job: job-20261223T060246.273Z-317
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14aac05939891c670d175dd1140d5738f2acde24a6455b7c134f0487b44b47bd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c572e9918aef92d0dac3adbf6c227d48ff329c609b09cbe259e80d05404899e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac3bcf87e2c63c382e0fa7037a47c1e7c4382e00915f143b04be9a8e5531d0208
 description: |-
   Found by the spare pass DEV-1589 (binary 0.18.0-next.2, scratch workspace).
 
@@ -159,6 +185,7 @@ description: |-
   - [ ] `docs/help/sprints.md` says which date forms are accepted and that relative ones are saved as timestamps.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-22T22:09:38.404598+00:00
   actor: claude
@@ -274,4 +301,15 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T07:15:18.829071+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac3bcf87e2c63c382e0fa7037a47c1e7c4382e00915f143b04be9a8e5531d0208
+- at: 2026-12-23T07:16:48.574219+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

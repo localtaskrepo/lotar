@@ -229,8 +229,8 @@ pub fn load(dir: &Path) -> Vec<UsageRecord> {
     };
     let mut by_job: HashMap<String, usize> = HashMap::new();
     let mut records: Vec<UsageRecord> = Vec::new();
-    for line in BufReader::new(file).lines().map_while(Result::ok) {
-        let Ok(record) = serde_json::from_str::<UsageRecord>(&line) else { continue };
+    for line in BufReader::new(file).split(b'\n').map_while(Result::ok) {
+        let Ok(record) = serde_json::from_slice::<UsageRecord>(&line) else { continue };
         let record = corrected(record);
         match by_job.get(&record.job_id) {
             Some(&index) => records[index] = record,
@@ -804,6 +804,19 @@ mod tests {
         // The running job ends: one more line.
         AgentLogService::write_status_with_usage(root, Some("logs"), "job-running", ended("cancelled", "2026-11-21T10:00:00Z", None)).unwrap();
         assert_eq!(load(&logs).len(), 2);
+    }
+
+    #[test]
+    fn a_line_cut_inside_a_character_hides_only_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        run_job(root, "job-a", "DEV-1", "fix", ended("completed", "2026-12-01T10:00:00Z", None));
+        run_job(root, "job-b", "DEV-2", "fix", ended("completed", "2026-12-02T10:00:00Z", None));
+        let logs = root.join("logs");
+        let mut history = b"{\"job_id\":\"caf\xc3\n".to_vec();
+        history.extend(fs::read(logs.join(HISTORY_FILE)).unwrap());
+        fs::write(logs.join(HISTORY_FILE), history).unwrap();
+        assert_eq!(load(&logs).iter().map(|record| record.job_id.as_str()).collect::<Vec<_>>(), ["job-a", "job-b"]);
     }
 
     #[test]

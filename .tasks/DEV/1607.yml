@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T01:02:07.518957+00:00
-modified: 2026-12-23T04:50:31.197191+00:00
+modified: 2026-12-23T07:17:17.274715+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -102,6 +102,7 @@ references:
 - attachment: board-swimlanes-before-light-1440.ebf229e57d550fca11f98f7721018224.png
 - attachment: board-swimlanes-before-light-1920.3a99fe37c30d0c9835df51f3e12bdbf8.png
 - attachment: board-swimlanes-before-light-390.1bc3d70e40f62a84435ec9d3f78ebdf3.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af52d719b4a3a396e7f8a178d360a3db30016aea4d6e10be4ddeaa49382aa582e
 description: |-
   Inside a board lane that groups several statuses, each status's section should collapse and expand, so a long section doesn't push the others out of view.
 
@@ -308,4 +309,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-23T07:17:17.274715+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af52d719b4a3a396e7f8a178d360a3db30016aea4d6e10be4ddeaa49382aa582e
 fix_provider: claude
