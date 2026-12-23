@@ -79,8 +79,8 @@ export function useBoardSwimlanes(options: {
     function collapsedKey() {
         return `lotar.boardCollapsed::${project.value}::${groupBy.value}`
     }
-    function loadCollapsed(): Set<string> {
-        const saved = storageGetJson(collapsedKey())
+    function loadCollapsed(key = collapsedKey()): Set<string> {
+        const saved = storageGetJson(key)
         return new Set(Array.isArray(saved) ? saved.filter((label): label is string => typeof label === 'string') : [])
     }
     const collapsedGroups = ref<Set<string>>(loadCollapsed())
@@ -93,6 +93,23 @@ export function useBoardSwimlanes(options: {
         if (next.has(label)) next.delete(label)
         else next.add(label)
         setCollapsed(next)
+    }
+
+    // -- Collapsible status sections of stacked lanes, by column key (DEV-1607) --
+    // Saved like the swimlanes, per project and grouping; a status folds in every swimlane.
+    function collapsedSectionsKey() {
+        return `lotar.boardCollapsedSections::${project.value}::${groupBy.value}`
+    }
+    const collapsedSections = ref<Set<string>>(loadCollapsed(collapsedSectionsKey()))
+    /** A lane with a single status has no section header to expand it again, so it never collapses. */
+    function sectionCollapsed(lane: BoardLane, col: BoardColumnDescriptor): boolean {
+        return lane.stacked && collapsedSections.value.has(col.key)
+    }
+    function toggleSection(col: BoardColumnDescriptor) {
+        const next = new Set(collapsedSections.value)
+        if (!next.delete(col.key)) next.add(col.key)
+        collapsedSections.value = next
+        storageSetJson(collapsedSectionsKey(), [...next])
     }
 
     // -- Aligned swimlane group-by ---------------------------------------------
@@ -242,6 +259,7 @@ export function useBoardSwimlanes(options: {
     watch(groupBy, () => {
         saveGroupBy()
         collapsedGroups.value = loadCollapsed()
+        collapsedSections.value = loadCollapsed(collapsedSectionsKey())
     })
 
     /** Drop the grouping, with the toolbar's "Clear filters". */
@@ -255,6 +273,7 @@ export function useBoardSwimlanes(options: {
     function reloadGrouping() {
         groupBy.value = loadGroupBy()
         collapsedGroups.value = loadCollapsed()
+        collapsedSections.value = loadCollapsed(collapsedSectionsKey())
     }
 
     return {
@@ -265,6 +284,8 @@ export function useBoardSwimlanes(options: {
         reloadGrouping,
         collapsedGroups,
         toggleGroup,
+        sectionCollapsed,
+        toggleSection,
         allGroupLabels,
         groupLabel,
         groupedColumnTasks,

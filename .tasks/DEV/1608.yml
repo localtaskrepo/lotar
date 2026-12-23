@@ -1,10 +1,11 @@
 title: 'UI instructions: show the details behind totals and short labels in a hover card'
-status: Blocked
+status: Todo
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T01:02:20.461821+00:00
-modified: 2026-12-23T01:02:40.390110+00:00
+modified: 2026-12-23T08:35:17.324662+00:00
 relationships:
   depends_on:
   - DEV-1606
@@ -25,6 +26,8 @@ description: |-
   ## Done when
 
   - [ ] The rule is in `frontend.instructions.md`, names the component, and its links work.
+tags:
+- spare
 history:
 - at: 2026-12-23T01:02:24.588656+00:00
   actor: claude
@@ -41,3 +44,20 @@ history:
   changes:
   - field: reference_added
     new: file:.github/instructions/frontend.instructions.md
+- at: 2026-12-23T08:32:37.472191+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-23T08:35:17.115313+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T08:35:17.324662+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

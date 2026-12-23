@@ -1,10 +1,11 @@
 title: 'Web UI: hover cards for totals and short labels whose details are already loaded'
-status: Blocked
+status: Todo
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T01:02:25.421287+00:00
-modified: 2026-12-23T01:02:32.093922+00:00
+modified: 2026-12-23T08:35:19.024900+00:00
 relationships:
   depends_on:
   - DEV-1606
@@ -35,6 +36,7 @@ description: |-
   - [ ] Before and after screenshots attached (skill ui-review).
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-23T01:02:26.942660+00:00
   actor: claude
@@ -46,3 +48,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1606"]}'
+- at: 2026-12-23T08:32:38.696973+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-23T08:35:18.815809+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-23T08:35:19.024900+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

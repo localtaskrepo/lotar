@@ -1,11 +1,11 @@
 title: 'Sprint calendar and velocity make up dates: a sprint without dates shows today and ''starts overdue by 0m'''
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T22:09:36.384960+00:00
-modified: 2026-12-23T08:12:36.659991+00:00
+modified: 2026-12-23T08:29:06.669205+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -93,10 +93,24 @@ comments:
       reason: the merge runs them
     next: Review again
   job: job-20261223T075514.213Z-361
+- date: 2026-12-23T08:28:50.148573+00:00
+  author: claude
+  text: |-
+    Review: passed — HEAD `104cac0d9` does what "Done when" asks; the earlier blocking test now passes on main.
+
+    - **Read:** `git diff main...HEAD` (7 files), ticket comments #1–#5, DEV-1590's overlap note, `sprint_status.rs:106` (`computed_end` holds `planned_end` or start + length, so dropping `planned_end` from `resolve_calendar_end` loses nothing).
+    - **Done when:** the file timestamp fallbacks are gone (`sprint_timing.rs:87-94`). The calendar sorts undated sprints last, by ID (`sprint_reports.rs:607`). One `format_calendar_window` is left (`sprint_timing.rs:133`). Burndown is untouched. JSON fields were already `skip_serializing_if`. The velocity sort change for undated active sprints is named in comment #1.
+    - **Help claim:** no REST calendar route exists, so dropping "matches the REST calendar response" from `docs/help/sprints.md` is right.
+    - **Reran:** `cargo nextest run -p lotar-lib --test integration -E 'test(/sprint/)'` 131 passed; `-p lotar-tasks` sprint tests 9 passed; `cargo clippy -p lotar-tasks -p lotar-lib --all-targets -- -D warnings` clean; `rustfmt --check` on the changed files clean.
+    - **Merge:** main has moved 3 commits to `3cd5484b9`; `git merge-tree` is still clean, and none of those commits touch these files.
+    - **Not run:** full `test:agent` and smoke (the merge runs them). No UI change, so no screenshots needed. `worktree.ts create` ran with no errors.
+    - **Findings:** none; no tickets filed.
+  job: job-20261223T082709.067Z-371
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f3d9908e7ada2d1dad0d3de2bd38d4cd601762c7f10c7813f0ce65f82b3aba6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41f6118812a05c2524c456fc717c9bf110ae4a4aa8ccb0906126cfa2e5417bb7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A101490a4c2e60b44cebc767fe61955de6aa047c423f1de3a116f8d5ba3ddbb74
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0119a8b9dfb654656225d45d177ffcb89adf632bf28c4a43b5b79c861e9242d4
 description: |-
   Found by the spare pass DEV-1589 (binary 0.18.0-next.2, scratch workspace).
 
@@ -237,4 +251,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-23T08:27:30.994611+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0119a8b9dfb654656225d45d177ffcb89adf632bf28c4a43b5b79c861e9242d4
+- at: 2026-12-23T08:29:03.896080+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, review-passed
+- at: 2026-12-23T08:29:06.669205+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, review-passed
+    new: spare, review-returned
 fix_provider: claude

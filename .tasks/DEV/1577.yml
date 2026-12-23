@@ -1,16 +1,16 @@
 title: Agents page says Nothing waits while the queue is still loading
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T20:42:46.356996+00:00
-modified: 2026-12-23T08:26:42.621690+00:00
+modified: 2026-12-23T08:33:08.504599+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1611
   - DEV-1613
+  - DEV-1523
 comments:
 - date: 2026-12-22T21:17:26.069805+00:00
   author: claude
@@ -156,6 +156,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51284013217, on `902c76d31274` before a clean rebase'
+- date: 2026-12-23T08:32:49.385067+00:00
+  author: automation
+  text: DEV-1577 is on main (`@localtaskrepo/lotar` at `e1744ee46`, `step lotar` at `3cd5484b9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e1744ee46efd3fd1d24e7286c42382922981c246
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c1d8934c5f07ce15616e7ea93b3f7f0d8110e37e68e924c4812d5316c0c48df
 - attachment: agents-error-after-dark-1440.f8cf66af08c2c9373625e221a867a28b.png
@@ -185,6 +195,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e8d8cb0f50ec6b7222eab6b258943e1481b69f55cebf8abbe1de1fd577fa285
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02a2e635d220211dc02235e5f7ee72d00a63e4cf509402e5d71b19fcfe2907f2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee66e368d9dd4eb6bf0d47416ad825d89476e282b552c072414fce4b4e231938
+releases:
+- 34
 description: |-
   ## Problem
   On first load of the Agents page (Core hub, under load) the Queue section shows "0 waiting / Nothing waits" while `/api/jobs` is still loading (it took about 6 s); 80 jobs were queued. "Last 24 hours", "Hosts" and "History" correctly say "Loading…" for the same 8 s. A confident empty state before the data arrives is misleading.
@@ -195,7 +207,6 @@ description: |-
 tags:
 - web-ui
 - ui
-- live-pending
 history:
 - at: 2026-12-22T20:43:09.502578+00:00
   actor: claude
@@ -713,4 +724,37 @@ history:
   - field: tags
     old: web-ui, ui, review-returned
     new: web-ui, ui, live-pending
+- at: 2026-12-23T08:32:48.786256+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T08:32:49.772468+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T08:32:51.003887+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-closing
+- at: 2026-12-23T08:32:53.056989+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T08:33:07.919040+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T08:33:08.504599+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-closing
+    new: web-ui, ui
 fix_provider: claude

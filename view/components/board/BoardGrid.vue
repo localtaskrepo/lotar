@@ -38,41 +38,51 @@
               :data-status="lane.stacked ? statusAttr(col) : undefined"
               :data-column-kind="lane.stacked ? kindAttr(col) : undefined"
             >
-              <div v-if="lane.stacked" class="column-section__label muted">{{ col.label }}</div>
-              <TransitionGroup name="task-list" tag="div" class="col-cards">
-                <BoardCard
-                  v-for="task in visibleGroupedTasks(col, group)"
-                  :key="task.id"
-                  :task="task"
-                  :selected="selectedTaskId === task.id"
-                  :cover="cardCover(task)"
-                  :due-info="taskDueInfo(task)"
-                  :modified-info="taskModifiedInfo(task)"
-                  :project-name="cardProjectName(task)"
-                  :sprint="boardSprintHelpers"
-                  @drag-start="onDragStart"
-                  @open="emit('open', $event)"
-                  @select="selectTask"
+              <div v-if="lane.stacked" class="row column-section__head">
+                <BoardSectionToggle
+                  :label="col.label"
+                  :collapsed="sectionCollapsed(lane, col)"
+                  :swimlane="groupLabel(group)"
+                  @click="toggleSection(col)"
                 />
-                <div
-                  v-if="!groupedColumnTasks(col, group).length"
-                  key="__group-empty__"
-                  class="muted"
-                  style="padding: 4px 0; font-size: var(--text-xs, 0.75rem)"
+                <span class="muted column-section__count">{{ groupedColumnTasks(col, group).length }}</span>
+              </div>
+              <template v-if="!sectionCollapsed(lane, col)">
+                <TransitionGroup name="task-list" tag="div" class="col-cards">
+                  <BoardCard
+                    v-for="task in visibleGroupedTasks(col, group)"
+                    :key="task.id"
+                    :task="task"
+                    :selected="selectedTaskId === task.id"
+                    :cover="cardCover(task)"
+                    :due-info="taskDueInfo(task)"
+                    :modified-info="taskModifiedInfo(task)"
+                    :project-name="cardProjectName(task)"
+                    :sprint="boardSprintHelpers"
+                    @drag-start="onDragStart"
+                    @open="emit('open', $event)"
+                    @select="selectTask"
+                  />
+                  <div
+                    v-if="!groupedColumnTasks(col, group).length"
+                    key="__group-empty__"
+                    class="muted"
+                    style="padding: 4px 0; font-size: var(--text-xs, 0.75rem)"
+                  >
+                    —
+                  </div>
+                </TransitionGroup>
+                <button
+                  v-if="hiddenGroupedCount(col, group) > 0"
+                  type="button"
+                  class="show-more-btn"
+                  data-testid="board-cell-more"
+                  :data-hidden="hiddenGroupedCount(col, group)"
+                  @click="showMoreInGroup(col, group)"
                 >
-                  —
-                </div>
-              </TransitionGroup>
-              <button
-                v-if="hiddenGroupedCount(col, group) > 0"
-                type="button"
-                class="show-more-btn"
-                data-testid="board-cell-more"
-                :data-hidden="hiddenGroupedCount(col, group)"
-                @click="showMoreInGroup(col, group)"
-              >
-                Show {{ hiddenGroupedCount(col, group) }} more…
-              </button>
+                  Show {{ hiddenGroupedCount(col, group) }} more…
+                </button>
+              </template>
             </div>
           </div>
         </template>
@@ -82,7 +92,7 @@
         <div v-for="lane in boardLanes" :key="`more-${lane.key}`" class="col column-group-cell board-load-more-cell">
           <template v-for="col in lane.columns" :key="col.key">
             <button
-              v-if="unloadedCount(col) > 0"
+              v-if="unloadedCount(col) > 0 && !sectionCollapsed(lane, col)"
               type="button"
               class="show-more-btn"
               data-testid="board-load-more"
@@ -147,7 +157,11 @@
           @keydown.enter.self.prevent="lane.stacked && onDrop(col)"
         >
           <div v-if="lane.stacked" class="row column-section__head">
-            <span class="column-section__label muted">{{ col.label }}</span>
+            <BoardSectionToggle
+              :label="col.label"
+              :collapsed="sectionCollapsed(lane, col)"
+              @click="toggleSection(col)"
+            />
             <span class="row" style="gap: 4px; align-items: center">
               <UiButton
                 icon-only
@@ -163,26 +177,28 @@
               <span class="muted column-section__count">{{ countOf(col) }}</span>
             </span>
           </div>
-          <TransitionGroup name="task-list" tag="div" class="col-cards">
-            <BoardCard
-              v-for="task in visibleFlatTasks(col)"
-              :key="task.id"
-              :task="task"
-              :selected="selectedTaskId === task.id"
-              :cover="cardCover(task)"
-              :due-info="taskDueInfo(task)"
-              :modified-info="taskModifiedInfo(task)"
-              :project-name="cardProjectName(task)"
-              :sprint="boardSprintHelpers"
-              @drag-start="onDragStart"
-              @open="emit('open', $event)"
-              @select="selectTask"
-            />
-            <div v-if="!columnTasks(col).length" key="__empty__" class="muted" style="padding: 8px">No tasks</div>
-          </TransitionGroup>
-          <button v-if="hiddenFlatCount(col) > 0" type="button" class="show-more-btn" @click="showMore(col.key)">
-            Show {{ hiddenFlatCount(col) }} more…
-          </button>
+          <template v-if="!sectionCollapsed(lane, col)">
+            <TransitionGroup name="task-list" tag="div" class="col-cards">
+              <BoardCard
+                v-for="task in visibleFlatTasks(col)"
+                :key="task.id"
+                :task="task"
+                :selected="selectedTaskId === task.id"
+                :cover="cardCover(task)"
+                :due-info="taskDueInfo(task)"
+                :modified-info="taskModifiedInfo(task)"
+                :project-name="cardProjectName(task)"
+                :sprint="boardSprintHelpers"
+                @drag-start="onDragStart"
+                @open="emit('open', $event)"
+                @select="selectTask"
+              />
+              <div v-if="!columnTasks(col).length" key="__empty__" class="muted" style="padding: 8px">No tasks</div>
+            </TransitionGroup>
+            <button v-if="hiddenFlatCount(col) > 0" type="button" class="show-more-btn" @click="showMore(col.key)">
+              Show {{ hiddenFlatCount(col) }} more…
+            </button>
+          </template>
         </div>
       </div>
     </template>
@@ -200,6 +216,7 @@ import BoardCard from '../BoardCard.vue'
 import IconGlyph from '../IconGlyph.vue'
 import UiButton from '../UiButton.vue'
 import BoardLaneHeader from './BoardLaneHeader.vue'
+import BoardSectionToggle from './BoardSectionToggle.vue'
 import BoardSwimlaneHeader from './BoardSwimlaneHeader.vue'
 
 /** The board's lanes side by side, with cards to drag; in swimlanes when grouped. */
@@ -238,6 +255,7 @@ const {
   groupedColumnTasks,
   laneBreakdown,
 } = props.swimlanes
+const { sectionCollapsed, toggleSection } = props.swimlanes
 const { visibleGroupedTasks, hiddenGroupedCount, showMoreInGroup, visibleFlatTasks, hiddenFlatCount, showMore } =
   props.paging
 const { selectedTaskId, selectTask, cardCover, taskDueInfo, taskModifiedInfo, cardProjectName, boardSprintHelpers } =
@@ -330,10 +348,6 @@ const gridStyle = computed(() => ({
 }
 .column-section__head:hover .board-col-add {
   opacity: 1;
-}
-.column-group-cell .column-section__label {
-  display: block;
-  padding: 6px 8px 0;
 }
 .column-group-cell .column-section--stacked + .column-section--stacked {
   border-top: 1px dashed var(--border);

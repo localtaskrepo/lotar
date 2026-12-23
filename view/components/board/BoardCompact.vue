@@ -67,40 +67,50 @@
           />
           <template v-if="!collapsedGroups.has(group)">
             <div v-for="col in activeLane.columns" :key="col.key" class="column-section" :data-section-key="col.key">
-              <div v-if="activeLane.stacked" class="column-section__label muted">{{ col.label }}</div>
-              <div class="col-cards">
-                <BoardCard
-                  v-for="task in visibleGroupedTasks(col, group)"
-                  :key="task.id"
-                  compact
-                  :task="task"
-                  :selected="selectedTaskId === task.id"
-                  :cover="cardCover(task)"
-                  :due-info="taskDueInfo(task)"
-                  :modified-info="taskModifiedInfo(task)"
-                  :project-name="cardProjectName(task)"
-                  :sprint="boardSprintHelpers"
-                  @open="emit('open', $event)"
-                  @actions="emit('actions', $event)"
+              <div v-if="activeLane.stacked" class="row column-section__head">
+                <BoardSectionToggle
+                  :label="col.label"
+                  :collapsed="sectionCollapsed(activeLane, col)"
+                  :swimlane="groupLabel(group)"
+                  @click="toggleSection(col)"
                 />
+                <span class="muted column-section__count">{{ groupedColumnTasks(col, group).length }}</span>
               </div>
-              <button
-                v-if="hiddenGroupedCount(col, group) > 0"
-                type="button"
-                class="show-more-btn"
-                data-testid="board-cell-more"
-                :data-hidden="hiddenGroupedCount(col, group)"
-                @click="showMoreInGroup(col, group)"
-              >
-                Show {{ hiddenGroupedCount(col, group) }} more…
-              </button>
+              <template v-if="!sectionCollapsed(activeLane, col)">
+                <div class="col-cards">
+                  <BoardCard
+                    v-for="task in visibleGroupedTasks(col, group)"
+                    :key="task.id"
+                    compact
+                    :task="task"
+                    :selected="selectedTaskId === task.id"
+                    :cover="cardCover(task)"
+                    :due-info="taskDueInfo(task)"
+                    :modified-info="taskModifiedInfo(task)"
+                    :project-name="cardProjectName(task)"
+                    :sprint="boardSprintHelpers"
+                    @open="emit('open', $event)"
+                    @actions="emit('actions', $event)"
+                  />
+                </div>
+                <button
+                  v-if="hiddenGroupedCount(col, group) > 0"
+                  type="button"
+                  class="show-more-btn"
+                  data-testid="board-cell-more"
+                  :data-hidden="hiddenGroupedCount(col, group)"
+                  @click="showMoreInGroup(col, group)"
+                >
+                  Show {{ hiddenGroupedCount(col, group) }} more…
+                </button>
+              </template>
             </div>
           </template>
         </section>
         <p v-if="!compactGroups.length" class="muted board-compact__empty">No tasks</p>
         <template v-for="col in activeLane.columns" :key="`more-${col.key}`">
           <button
-            v-if="unloadedCount(col) > 0"
+            v-if="unloadedCount(col) > 0 && !sectionCollapsed(activeLane, col)"
             type="button"
             class="show-more-btn"
             data-testid="board-load-more"
@@ -113,29 +123,35 @@
       <template v-else>
         <div v-for="col in activeLane.columns" :key="col.key" class="column-section" :data-section-key="col.key">
           <div v-if="activeLane.stacked" class="row column-section__head">
-            <span class="column-section__label muted">{{ col.label }}</span>
+            <BoardSectionToggle
+              :label="col.label"
+              :collapsed="sectionCollapsed(activeLane, col)"
+              @click="toggleSection(col)"
+            />
             <span class="muted column-section__count">{{ countOf(col) }}</span>
           </div>
-          <div class="col-cards">
-            <BoardCard
-              v-for="task in visibleFlatTasks(col)"
-              :key="task.id"
-              compact
-              :task="task"
-              :selected="selectedTaskId === task.id"
-              :cover="cardCover(task)"
-              :due-info="taskDueInfo(task)"
-              :modified-info="taskModifiedInfo(task)"
-              :project-name="cardProjectName(task)"
-              :sprint="boardSprintHelpers"
-              @open="emit('open', $event)"
-              @actions="emit('actions', $event)"
-            />
-            <p v-if="!columnTasks(col).length" class="muted board-compact__empty">No tasks</p>
-          </div>
-          <button v-if="hiddenFlatCount(col) > 0" type="button" class="show-more-btn" @click="showMore(col.key)">
-            Show {{ hiddenFlatCount(col) }} more…
-          </button>
+          <template v-if="!sectionCollapsed(activeLane, col)">
+            <div class="col-cards">
+              <BoardCard
+                v-for="task in visibleFlatTasks(col)"
+                :key="task.id"
+                compact
+                :task="task"
+                :selected="selectedTaskId === task.id"
+                :cover="cardCover(task)"
+                :due-info="taskDueInfo(task)"
+                :modified-info="taskModifiedInfo(task)"
+                :project-name="cardProjectName(task)"
+                :sprint="boardSprintHelpers"
+                @open="emit('open', $event)"
+                @actions="emit('actions', $event)"
+              />
+              <p v-if="!columnTasks(col).length" class="muted board-compact__empty">No tasks</p>
+            </div>
+            <button v-if="hiddenFlatCount(col) > 0" type="button" class="show-more-btn" @click="showMore(col.key)">
+              Show {{ hiddenFlatCount(col) }} more…
+            </button>
+          </template>
         </div>
       </template>
     </div>
@@ -154,6 +170,7 @@ import BoardCard from '../BoardCard.vue'
 import IconGlyph from '../IconGlyph.vue'
 import UiButton from '../UiButton.vue'
 import BoardLaneCount from './BoardLaneCount.vue'
+import BoardSectionToggle from './BoardSectionToggle.vue'
 import BoardSwimlaneHeader from './BoardSwimlaneHeader.vue'
 
 /** Compact phone board (DEV-419): one lane at a time, picked by tab or a sideways swipe. */
@@ -182,8 +199,17 @@ const {
   nextDonePageSize,
   loadNextDonePage,
 } = props.columns
-const { groupBy, allGroupLabels, collapsedGroups, toggleGroup, groupLabel, laneGroupCount, laneBreakdown } =
-  props.swimlanes
+const {
+  groupBy,
+  allGroupLabels,
+  collapsedGroups,
+  toggleGroup,
+  groupLabel,
+  groupedColumnTasks,
+  laneGroupCount,
+  laneBreakdown,
+} = props.swimlanes
+const { sectionCollapsed, toggleSection } = props.swimlanes
 const { visibleGroupedTasks, hiddenGroupedCount, showMoreInGroup, visibleFlatTasks, hiddenFlatCount, showMore } =
   props.paging
 const { selectedTaskId, cardCover, taskDueInfo, taskModifiedInfo, cardProjectName, boardSprintHelpers } = props.cards

@@ -1,15 +1,17 @@
 title: Rust test runner exits 1 after dev1188 passes because .lotar-test-scratch remains
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: codex
 assignee: '@fix'
 created: 2026-12-23T02:20:28.906469+00:00
-modified: 2026-12-23T08:25:09.956612+00:00
+modified: 2026-12-23T08:44:33.016345+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1587
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ecdecd91d5d70c61093d004f789a47bcc7bcf06a0e40cb043245c6ed7ad79e6
 description: |-
   Found reviewing DEV-1587 at eb85c1b5b. The unrelated process tests in `crates/lotar-lib/tests/dev1188_orphaned_processes_test.rs` reproduce this alone.
 
@@ -63,3 +65,14 @@ history:
   - field: tags
     old: health
     new: health, spare
+- at: 2026-12-23T08:44:29.512333+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T08:44:33.016345+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ecdecd91d5d70c61093d004f789a47bcc7bcf06a0e40cb043245c6ed7ad79e6

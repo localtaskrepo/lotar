@@ -1,15 +1,46 @@
 title: stats effort --transitions shows other projects' tickets and ignores --filter when nothing matches
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T00:22:31.468411+00:00
-modified: 2026-12-23T08:19:43.135422+00:00
+modified: 2026-12-23T08:43:55.251442+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1592
+comments:
+- date: 2026-12-23T08:43:46.794638+00:00
+  author: claude
+  text: |-
+    `stats effort --transitions` now stays empty when no ticket in the chosen project or filter matches.
+
+    - **Fix**: removed the fallback in `crates/lotar-lib/src/cli/handlers/stats/effort.rs` that scanned every project again without the project or filter (about 100 lines).
+    - **Tests** in `crates/lotar-lib/tests/stats_git_test.rs`, text and JSON:
+      - no match: `--project DEMO`, `--global --filter assignee:nobody`, and `--project OTH` with that filter. Failed before the fix, stopping at the first case (`--project DEMO`).
+      - match still counted: `--project`, `--global`, and each with `--filter`. Passed before and after.
+    - **Listing needs no change**: in a scratch repo, tickets with upper or lower case status, no priority, an unknown priority, in a nested folder or in a lower-case project folder were all counted without the fallback.
+    - **Unchanged**: `--transitions` compares the status exactly as the file writes it, so `done` does not match `Done`.
+    - **Overlap**: none. `main` has no newer commits, and no running thread works on these files.
+  report:
+    commits:
+    - hash: dd9d594d8
+      what: remove the fallback scan, add tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/stats/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the changed files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T061628.621Z-1120
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ed2b23e9e1bfafc36666b9caacaf4013b68d7c559c7b0f0a07422208b0e2e67
 description: |-
   `lotar stats effort --transitions <STATUS>` shows other projects' tickets when none in the chosen project match, and it then also ignores `--filter`.
 
@@ -73,3 +104,26 @@ history:
   - field: tags
     old: cli
     new: cli, spare
+- at: 2026-12-23T08:41:11.030382+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T08:41:17.185948+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ed2b23e9e1bfafc36666b9caacaf4013b68d7c559c7b0f0a07422208b0e2e67
+- at: 2026-12-23T08:43:54.985950+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T08:43:55.251442+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

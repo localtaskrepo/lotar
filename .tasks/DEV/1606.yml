@@ -1,11 +1,10 @@
 title: 'Board: hovering a stacked lane''s count shows the count per status'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T01:00:18.774801+00:00
-modified: 2026-12-23T06:14:16.499775+00:00
+modified: 2026-12-23T08:32:45.791267+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -18,6 +17,7 @@ relationships:
   - DEV-1607
   - DEV-1557
   - DEV-1568
+  - DEV-1523
 comments:
 - date: 2026-12-23T04:04:12.890328+00:00
   author: claude
@@ -125,6 +125,48 @@ comments:
     - **Not run:** the full `npm test` and `npm run smoke` (the merge runs them).
     - **No new findings, no tickets filed.** DEV-1607 still needs the rebase noted in comment 4.
   job: job-20261223T044052.200Z-1078
+- date: 2026-12-23T08:27:39.618458+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1606` is in `main`.
+
+    - Rebased `agent/DEV-1606` onto `main` (`e3a71ecf218a`): `1f78ecdb4223`
+    - Waited 4 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `1f78ecdb4223`: https://github.com/localtaskrepo/lotar/actions/runs/51283273702
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1606` onto `main` (`e1744ee46efd`): `a22db5965692`
+    - The CI run passed on `1f78ecdb4223`, and the rebase onto `main` was clean: `a22db5965692` landed without a new run
+    - Fast-forwarded `main` to `a22db5965692`
+    - Amended the pending `.tasks` changes into the merged commit: `3cd5484b9024`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: b20d54b43
+      what: 'DEV-1597 task relationships add: several links and kinds in one call'
+    - hash: e1744ee46
+      what: DEV-1577 Agents page says Nothing waits while the queue is still loading
+    - hash: 3cd5484b9
+      what: 'DEV-1606 Board: hovering a stacked lane''s count shows the count per status'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51283273702, on `1f78ecdb4223` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51283273702, on `1f78ecdb4223` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51283273702, on `1f78ecdb4223` before a clean rebase'
+- date: 2026-12-23T08:31:41.219597+00:00
+  author: automation
+  text: DEV-1606 is on main (`@localtaskrepo/lotar` at `3cd5484b9`, `step lotar` at `3cd5484b9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3cd5484b902413e47836689e8cbef0d65f662602
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - file: view/components/board/BoardLaneHeader.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f782804fb97f8629f569a423e7836ad7bed0643a533e4528db4defe6cd22fd7
@@ -153,6 +195,8 @@ references:
 - attachment: board-swimlanes-before-light-1920.d580451a15850f1a294aac76fb44209e.png
 - attachment: board-swimlanes-before-light-390.a1e3563b3a6169483e3ecd56f85038f2.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a3e91d869de7213d2897100ed91ba7e6ea4a2c365d7e0d658dd0a093b6ee414
+releases:
+- 34
 description: |-
   On a board lane that groups several statuses, the header at the top shows only the combined count. To see how many tickets each status holds, you have to scroll down to that status's section, which takes a while when the sections are long. Hovering or focusing the count should show the breakdown.
 
@@ -415,5 +459,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, review-passed
+    new: ui
+- at: 2026-12-23T08:27:42.433413+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending
+- at: 2026-12-23T08:31:40.862135+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T08:31:43.211706+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T08:31:45.405847+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui, live-closing
+- at: 2026-12-23T08:32:16.744768+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T08:32:40.732056+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T08:32:45.791267+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-closing
     new: ui
 fix_provider: claude
