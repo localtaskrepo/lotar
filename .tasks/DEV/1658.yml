@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-23T15:44:48.819356+00:00
-modified: 2026-12-23T23:01:59.418503+00:00
+modified: 2026-12-23T23:37:00.911405+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -16,6 +16,7 @@ relationships:
   - DEV-1648
   - DEV-1672
   - DEV-1523
+  - DEV-1668
 comments:
 - date: 2026-12-23T16:41:34.173446+00:00
   author: claude
@@ -344,4 +345,9 @@ history:
   - field: tags
     old: spare, live-closing
     new: spare
+- at: 2026-12-23T23:37:00.911405+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1668"]}'
 fix_provider: claude

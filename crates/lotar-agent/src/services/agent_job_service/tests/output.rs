@@ -812,8 +812,8 @@ fn a_runs_thread_name_wins_over_the_profiles() {
 
 /// DEV-1079: a merge job that waits for its CI run frees the merge slot,
 /// so the next merge starts and checks at once; after its run it takes
-/// the slot back only while no other merge job holds it, so merges land
-/// one at a time.
+/// the slot back only while no other merge job of its repository holds it, so
+/// they land one at a time. This tasks folder's repository can't be determined.
 #[test]
 fn a_merge_waiting_on_ci_frees_the_merge_slot_and_lands_after_the_other() {
     let merge = |id: &str| {
@@ -821,18 +821,68 @@ fn a_merge_waiting_on_ci_frees_the_merge_slot_and_lands_after_the_other() {
         state.record.is_merge_job = true;
         JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
     };
-    let busy = || has_active_merge_job(&JOB_REGISTRY.lock().unwrap());
+    let tasks_dir = unit_job_state("dev1079-first").record.tasks_dir;
+    let busy = || has_active_merge_job(&JOB_REGISTRY.lock().unwrap(), &tasks_dir);
 
     merge("dev1079-first");
     assert!(busy(), "a merge holds the slot while it rebases");
     free_merge_slot("dev1079-first");
     assert!(!busy(), "the next merge starts while the first waits on CI");
     merge("dev1079-second");
-    assert!(!take_merge_slot_back("dev1079-first"), "the second rebases and pushes: the first waits to land");
+    assert!(take_merge_slot_back("dev1079-first").is_err(), "the second rebases and pushes: the first waits to land");
     free_merge_slot("dev1079-second");
-    assert!(take_merge_slot_back("dev1079-first"), "both wait on CI: the first takes the slot back");
+    assert!(take_merge_slot_back("dev1079-first").is_ok(), "both wait on CI: the first takes the slot back");
     assert!(busy());
-    assert!(!take_merge_slot_back("dev1079-second"), "the first lands or hands off first");
+    assert!(take_merge_slot_back("dev1079-second").is_err(), "the first lands or hands off first");
     JOB_REGISTRY.lock().unwrap().jobs.get_mut("dev1079-first").unwrap().record.status = AgentJobStatus::Completed;
-    assert!(take_merge_slot_back("dev1079-second"));
+    assert!(take_merge_slot_back("dev1079-second").is_ok());
+}
+
+/// DEV-1671: each repository has a merge slot of its own. Its tasks folders
+/// and linked worktrees share it, and a tasks folder whose repository can't
+/// be determined shares every slot.
+#[test]
+fn merges_of_different_repositories_hold_separate_slots() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = |path: &str| {
+        let dir = temp.path().join(path);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    };
+    let one_git = folder("one/.git/worktrees/linked");
+    std::fs::write(one_git.join("commondir"), "../..\n").unwrap();
+    folder("two/.git");
+    let (one, nested, two) = (folder("one/.tasks"), folder("one/packages/app/.tasks"), folder("two/.tasks"));
+    let (linked, unknown) = (folder("linked/.tasks"), folder("plain/.tasks"));
+    std::fs::write(temp.path().join("linked/.git"), format!("gitdir: {}\n", one_git.display())).unwrap();
+    let merge = |id: &str, ticket: &str, tasks_dir: &std::path::Path| {
+        let mut state = unit_job_state(id);
+        state.record.is_merge_job = true;
+        state.record.ticket_id = ticket.to_string();
+        state.record.tasks_dir = tasks_dir.to_path_buf();
+        state.waits_on_ci = true;
+        JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
+    };
+    let held_for = |tasks_dir: &std::path::Path| dispatched_merge(&JOB_REGISTRY.lock().unwrap(), tasks_dir).map(|record| record.ticket_id.clone());
+
+    merge("dev1671-one", "ONE-1", &one);
+    merge("dev1671-nested", "APP-1", &nested);
+    merge("dev1671-linked", "ONE-2", &linked);
+    merge("dev1671-two", "TWO-1", &two);
+    merge("dev1671-unknown", "ANY-1", &unknown);
+
+    assert_eq!(take_merge_slot_back("dev1671-one"), Ok(()));
+    for same in [&one, &nested, &linked, &unknown] {
+        assert_eq!(held_for(same).as_deref(), Some("ONE-1"), "{}", same.display());
+    }
+    assert_eq!(held_for(&two), None, "another repository's merge starts");
+    assert_eq!(take_merge_slot_back("dev1671-nested"), Err("ONE-1".to_string()), "another tasks folder of the repository");
+    assert_eq!(take_merge_slot_back("dev1671-linked"), Err("ONE-1".to_string()), "a linked worktree of the repository");
+    assert_eq!(take_merge_slot_back("dev1671-two"), Ok(()), "another repository's merge lands");
+
+    JOB_REGISTRY.lock().unwrap().jobs.get_mut("dev1671-one").unwrap().record.status = AgentJobStatus::Completed;
+    assert_eq!(take_merge_slot_back("dev1671-unknown"), Err("TWO-1".to_string()), "an undetermined repository waits for every merge");
+    JOB_REGISTRY.lock().unwrap().jobs.get_mut("dev1671-two").unwrap().record.status = AgentJobStatus::Completed;
+    assert_eq!(take_merge_slot_back("dev1671-unknown"), Ok(()));
+    assert_eq!(take_merge_slot_back("dev1671-linked"), Err("ANY-1".to_string()), "and every merge waits for it");
 }

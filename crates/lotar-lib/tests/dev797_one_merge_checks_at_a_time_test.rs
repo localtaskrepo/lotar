@@ -1,6 +1,6 @@
 //! DEV-797: one merge runs its checks on the machine at a time, under the
-//! machine's check lock (DEV-784). Merges in one process already run one
-//! after the other; these tests hold the lock the way another process's
+//! machine's check lock (DEV-784). Merges of one repository in one process
+//! already run one after the other (DEV-1671); these tests hold the lock the way another process's
 //! merge would, on a port of their own, and the merge waits for it, says
 //! whose checks it waits for, and runs once the lock is free. A merge agent
 //! takes it only while a check runs, through `lotar agent check-lock`, and

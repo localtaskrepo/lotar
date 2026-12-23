@@ -5,13 +5,22 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T23:28:47.069976+00:00
-modified: 2026-12-23T23:35:20.400239+00:00
+modified: 2026-12-23T23:47:25.980409+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1049
   - DEV-1100
   - DEV-1688
+  - DEV-1694
+comments:
+- date: 2026-12-23T23:47:25.805853+00:00
+  author: claude
+  text: |-
+    DEV-1694 (`67f37011e`, branch `agent/DEV-1694`) changes the same check in `crates/lotar-lib/src/cli/handlers/config/set.rs`.
+
+    - An unknown name next to a project with the same prefix is now "not found", and the hint adds a free `--prefix`.
+    - `resolve_project_input` no longer returns a project with a different name, so a shared check in the service can rely on it.
 description: |-
   Over MCP and REST, setting config for a project that doesn't exist creates it. The CLI refuses since DEV-1049.
 
@@ -57,3 +66,8 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-23T23:47:25.980409+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1694"]}'

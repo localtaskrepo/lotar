@@ -726,7 +726,7 @@ impl Merge<'_> {
             limit: Duration::from_secs(ci.timeout_minutes.unwrap_or(CI_DEFAULT_TIMEOUT_MINUTES).saturating_mul(60)),
             started,
         };
-        // Other merges start and check while this one waits on CI.
+        // The repository's other merges start and check while this one waits on CI.
         super::free_merge_slot(self.job_id);
         let result = self.ci_wait(&target, checks);
         // The temporary branch goes, pass or fail, also when cancelled: the
@@ -746,20 +746,25 @@ impl Merge<'_> {
         result
     }
 
-    /// Wait until no other merge job holds the merge slot, then take it:
-    /// merges land, check locally and hand off one at a time (DEV-1079).
+    /// Wait until no other merge job holds the repository's merge slot, then
+    /// take it: its merges land, check locally and hand off one at a time
+    /// (DEV-1079, DEV-1671).
     fn take_merge_slot_back(&mut self) -> Result<(), Stop> {
         let waited = std::time::Instant::now();
-        let mut told = false;
-        while !super::take_merge_slot_back(self.job_id) {
-            if !told {
-                self.progress("CI is done: waiting for the other merge job to land or hand off");
-                told = true;
+        let mut behind: Vec<String> = Vec::new();
+        while let Err(ticket) = super::take_merge_slot_back(self.job_id) {
+            if !behind.contains(&ticket) {
+                self.progress(&format!("CI is done: waiting for the merge of {ticket} to land or hand off"));
+                behind.push(ticket);
             }
             self.pause(Duration::from_secs(2))?;
         }
-        if told {
-            self.done.push(format!("Waited {} after CI for the other merge job to land or hand off", crate::services::text::duration_text(waited.elapsed())));
+        if !behind.is_empty() {
+            self.done.push(format!(
+                "Waited {} after CI for the merge of {} to land or hand off",
+                crate::services::text::duration_text(waited.elapsed()),
+                behind.join(", then ")
+            ));
         }
         Ok(())
     }

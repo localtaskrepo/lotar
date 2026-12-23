@@ -26,10 +26,18 @@ struct Repo {
     /// Holds the worktrees, the remote and the agent outside the checkout.
     outside: tempfile::TempDir,
     main: String,
+    /// `<project>-1`; `MRG-1` except in a second repository.
+    ticket: String,
 }
 
 impl Repo {
     fn new(merge_config: &str) -> Self {
+        Self::of_project("MRG", merge_config)
+    }
+
+    /// [`Self::new`] with a project of its own: jobs of two repositories in
+    /// one process need different ticket IDs.
+    fn of_project(project: &str, merge_config: &str) -> Self {
         crate::common::require_git();
         AgentJobService::set_orchestrator_mode(AgentOrchestratorMode::Server);
         let fixtures = TestFixtures::new();
@@ -54,7 +62,7 @@ impl Repo {
         fs::write(
             fixtures.tasks_root.join("config.yml"),
             format!(
-                "default:\n  project: MRG\nissue:\n  states: [Todo, Merging, Done]\n  priorities: [Low]\n  types: [Feature]\nagent:\n  worktree:\n    enabled: true\n    dir: '{}'\n{merge_config}agents:\n  merge:\n    runner: command\n    command: '{agent}'\n  fix:\n    runner: command\n    command: '{agent}'\n",
+                "default:\n  project: {project}\nissue:\n  states: [Todo, Merging, Done]\n  priorities: [Low]\n  types: [Feature]\nagent:\n  worktree:\n    enabled: true\n    dir: '{}'\n{merge_config}agents:\n  merge:\n    runner: command\n    command: '{agent}'\n  fix:\n    runner: command\n    command: '{agent}'\n",
                 outside.path().join("worktrees").display(),
                 agent = agent.display()
             ),
@@ -63,13 +71,13 @@ impl Repo {
         let mut storage = fixtures.create_storage();
         let task = TaskService::create(
             &mut storage,
-            TaskCreate { title: "Merge me".to_string(), project: Some("MRG".to_string()), reporter: Some("Agent Tests".to_string()), ..Default::default() },
+            TaskCreate { title: "Merge me".to_string(), project: Some(project.to_string()), reporter: Some("Agent Tests".to_string()), ..Default::default() },
         )
         .expect("create task");
-        assert_eq!(task.id, TICKET);
-        let repo = Repo { fixtures, outside, main };
-        git(repo.root(), &["branch", BRANCH]);
-        git(repo.root(), &["worktree", "add", "-q", &repo.fix_worktree().to_string_lossy(), BRANCH]);
+        let branch = format!("agent/{}", task.id);
+        let repo = Repo { fixtures, outside, main, ticket: task.id };
+        git(repo.root(), &["branch", &branch]);
+        git(repo.root(), &["worktree", "add", "-q", &repo.fix_worktree().to_string_lossy(), &branch]);
         repo
     }
 
@@ -89,7 +97,7 @@ impl Repo {
     fn commit_fix(&self, file: &str, content: &str) {
         fs::write(self.fix_worktree().join(file), content).expect("write fix");
         git(self.fix_worktree(), &["add", file]);
-        git(self.fix_worktree(), &["commit", "-qm", "MRG-1 Merge me"]);
+        git(self.fix_worktree(), &["commit", "-qm", &format!("{} Merge me", self.ticket)]);
     }
 
     /// Main moves on while the ticket waits for its merge.
@@ -122,7 +130,7 @@ impl Repo {
     fn start(&self, profile: &str) -> String {
         AgentJobService::start_job_with_tasks_dir(
             AgentJobCreateRequest {
-                ticket_id: TICKET.to_string(),
+                ticket_id: self.ticket.clone(),
                 prompt: "Merge the ticket".to_string(),
                 agent: Some(profile.to_string()),
                 ..Default::default()
@@ -150,7 +158,7 @@ impl Repo {
     }
 
     fn comments(&self) -> Vec<lotar::types::TaskComment> {
-        TaskService::get(&self.fixtures.create_storage(), TICKET, None).expect("ticket").comments
+        TaskService::get(&self.fixtures.create_storage(), &self.ticket, None).expect("ticket").comments
     }
 
     fn on_main(&self, file: &str) -> bool {
@@ -1629,4 +1637,152 @@ fn an_amend_that_cant_be_signed_or_finds_the_disk_full_still_hands_off() {
     let (_, prompt) = disk.merge();
     let prompt = prompt.expect("the merge agent ran");
     assert!(prompt.contains("amending the pending `.tasks` changes into") && prompt.contains("No space left on device"), "{prompt}");
+}
+
+/// Wait until `done`, 30 s at most.
+fn wait_until(what: &str, done: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !done() {
+        assert!(Instant::now() < deadline, "{what}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// A shell command that touches `started` in `dir`, then waits for the file
+/// `release` there, 40 s at most.
+fn held_command(dir: &Path) -> String {
+    format!("touch {dir}/started; i=0; while [ ! -e {dir}/release ] && [ $i -lt 800 ]; do sleep 0.05; i=$((i+1)); done", dir = dir.display())
+}
+
+/// Replace the repository's merge agent with one that runs `command`.
+fn set_agent(repo: &Repo, command: &str) {
+    fs::write(repo.outside.path().join("merge-agent.sh"), format!("#!/bin/sh\n{command}\n")).expect("write agent");
+}
+
+/// A second ticket, `MRG-2`, in the repository; its merge job once started.
+fn start_second_merge(repo: &Repo) -> String {
+    AgentJobService::start_job_with_tasks_dir(
+        AgentJobCreateRequest {
+            ticket_id: "MRG-2".to_string(),
+            prompt: "Merge the ticket".to_string(),
+            agent: Some("merge".to_string()),
+            ..Default::default()
+        },
+        &repo.fixtures.tasks_root,
+    )
+    .expect("start the second merge")
+    .id
+}
+
+fn add_second_ticket(repo: &Repo) {
+    let mut storage = repo.fixtures.create_storage();
+    let task = TaskService::create(
+        &mut storage,
+        TaskCreate { title: "Merge me too".to_string(), project: Some("MRG".to_string()), reporter: Some("Agent Tests".to_string()), ..Default::default() },
+    )
+    .expect("create task");
+    assert_eq!(task.id, "MRG-2");
+}
+
+fn status_of(job: &str) -> String {
+    AgentJobService::get_job(job).map(|job| job.status).unwrap_or_default()
+}
+
+/// DEV-1671: a merge whose checks passed on CI lands while a merge of
+/// another repository still runs its checks.
+#[test]
+fn a_merge_passed_on_ci_lands_while_another_repositorys_merge_checks() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    fs::write(state.path().join("in_progress"), "").expect("write in_progress");
+    let repo = Repo::new(&ci_config(&gh, "['false']", "[]"));
+    repo.commit_fix("feature.txt", "feature\n");
+    let held = tempfile::tempdir().expect("tempdir");
+    let other = Repo::of_project("OTH", &format!("  merge:\n    checks: ['{}']\n", held_command(held.path())));
+    other.commit_fix("feature.txt", "feature\n");
+
+    let job = repo.start("merge");
+    wait_until("the merge never waited for its CI run", || fs::read_to_string(state.path().join("gh.log")).unwrap_or_default().contains("run list"));
+    let other_job = other.start("merge");
+    wait_until("the other repository's checks never started", || held.path().join("started").exists());
+    fs::remove_file(state.path().join("in_progress")).expect("the run ends");
+    let (progress, status, _) = repo.wait(&job);
+
+    assert_eq!(status_of(&other_job), "running", "the other merge still checks: {progress:?}");
+    assert_eq!(status, "completed", "{progress:?}");
+    assert!(repo.on_main("feature.txt"));
+    assert!(!repo.comments().iter().any(|comment| comment.text.contains("after CI for the merge of")), "it waited for no merge");
+    fs::write(held.path().join("release"), "").expect("release");
+    assert_eq!(other.wait(&other_job).1, "completed");
+}
+
+/// DEV-1671: while a merge agent works in one repository, a merge of the
+/// same repository stays queued and names the ticket it waits for, and a
+/// merge of another repository starts and lands.
+#[test]
+fn a_merge_starts_while_another_repositorys_merge_agent_works() {
+    // Checks on CI, so the queued merge waits for the slot, not for the check lock.
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["failure", "failure"]);
+    let repo = Repo::new(&ci_config(&gh, "['false']", "[]"));
+    let held = tempfile::tempdir().expect("tempdir");
+    set_agent(&repo, &held_command(held.path()));
+    repo.commit_fix("feature.txt", "feature\n");
+    add_second_ticket(&repo);
+    let other = Repo::of_project("OTH", CHECKS);
+    other.commit_fix("feature.txt", "feature\n");
+
+    let job = repo.start("merge");
+    wait_until("the merge agent never started", || held.path().join("started").exists());
+    let second = start_second_merge(&repo);
+    let other_job = other.start("merge");
+    let (progress, status, _) = other.wait(&other_job);
+
+    assert_eq!(status_of(&job), "running", "the merge agent still works: {progress:?}");
+    assert_eq!(status, "completed", "{progress:?}");
+    assert!(other.on_main("feature.txt"));
+    assert_eq!(status_of(&second), "queued", "merges of one repository run one at a time");
+    assert_eq!(AgentJobService::waiting_reason(&second).as_deref(), Some("it waits for the merge of MRG-1 to end"));
+    fs::write(held.path().join("release"), "").expect("release");
+    repo.wait(&job);
+    repo.wait(&second);
+}
+
+/// DEV-1671: a merge that passed on CI waits for its repository's other
+/// merge to land or hand off, and its comment names that ticket.
+#[test]
+fn a_merge_passed_on_ci_names_the_merge_of_its_repository_it_waited_for() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    fs::write(state.path().join("in_progress"), "").expect("write in_progress");
+    let repo = Repo::new(&ci_config(&gh, "['false']", "[]"));
+    let held = tempfile::tempdir().expect("tempdir");
+    set_agent(&repo, &held_command(held.path()));
+    repo.commit_fix("feature.txt", "feature\n");
+    // The second ticket's branch conflicts with main, so its merge agent runs.
+    add_second_ticket(&repo);
+    let second_fix = repo.outside.path().join("second");
+    git(repo.root(), &["worktree", "add", "-q", "-b", "agent/MRG-2", &second_fix.to_string_lossy()]);
+    fs::write(second_fix.join("README.md"), "the second fix\n").expect("write");
+    git(&second_fix, &["commit", "-qam", "MRG-2 Merge me too"]);
+    repo.commit_main("README.md", "main moved on\n");
+
+    let job = repo.start("merge");
+    wait_until("the merge never waited for its CI run", || fs::read_to_string(state.path().join("gh.log")).unwrap_or_default().contains("run list"));
+    let second = start_second_merge(&repo);
+    wait_until("the second merge's agent never started", || held.path().join("started").exists());
+    fs::remove_file(state.path().join("in_progress")).expect("the run ends");
+    let waits = "CI is done: waiting for the merge of MRG-2 to land or hand off";
+    wait_until("the merge didn't wait for its repository's other merge", || {
+        AgentJobService::events_for(&job).iter().any(|event| event.message.as_deref() == Some(waits))
+    });
+    assert!(!repo.on_main("feature.txt"), "it doesn't land while the other merge's agent works");
+    fs::write(held.path().join("release"), "").expect("release");
+    repo.wait(&second);
+    let (progress, status, _) = repo.wait(&job);
+
+    assert_eq!(status, "completed", "{progress:?}");
+    assert!(repo.on_main("feature.txt"));
+    let comments = repo.comments();
+    assert!(comments.iter().any(|comment| comment.text.contains("after CI for the merge of MRG-2 to land or hand off")), "{comments:?}");
 }

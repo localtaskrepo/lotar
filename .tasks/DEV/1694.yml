@@ -1,16 +1,56 @@
 title: An unknown --project silently uses another project with the same first four letters
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T23:28:44.739254+00:00
-modified: 2026-12-23T23:35:42.014745+00:00
+modified: 2026-12-23T23:47:36.403071+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1049
   - DEV-1688
+  - DEV-1698
+  - DEV-1680
+  - DEV-1695
+  - DEV-1668
+  - DEV-1677
+  - DEV-1679
+  - DEV-1681
+  - DEV-1686
+comments:
+- date: 2026-12-23T23:47:26.308236+00:00
+  author: claude
+  text: |-
+    An unknown `--project` no longer picks another project that shares its first four letters.
+
+    - With only AUTH: `config set --project AUTHOR` fails with "not found" and changes nothing, `list --project AUTHOR` shows nothing, and `add --project AUTHOR` starts `AUTH2`, named AUTHOR. The next `add` finds it again.
+    - `LOTAR_PROJECT=AUTHOR` had the same bug, over the CLI and MCP. Fixed too.
+    - Exact prefixes, other case and configured names work as before. A project without a `project.name` still answers to any name that gives its prefix, as an existing test requires.
+    - Scan, sync pull and MCP creates also record the full name of a project they start.
+    - Tests: `dev1694_unknown_project_prefix_test.rs`, plus one for sync pull. Docs: `config.md`, `add.md`.
+    - Still open: `config set default.project AUTHOR` stores `AUTH`. Filed as DEV-1698.
+    - Overlap: rebased onto DEV-1668. DEV-1680 conflicts in the `use` lines of `env_overrides.rs` (keep both); DEV-1677, DEV-1679, DEV-1681 and DEV-1686 share files but merge cleanly. DEV-1695 will change the same check in `config set`. DEV-1680 and DEV-1695 have a comment.
+  report:
+    commits:
+    - hash: 67f37011e
+      what: an unknown project name no longer selects a project that shares its prefix
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its steps run separately, in parallel
+    - command: cargo nextest run (project, config, scan, sync, mcp, add, env and related filters)
+      result: passed
+      reason: 1581 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches these files, so it ran none
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review
+  job: job-20261223T233519.390Z-1876
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0655db94e3710e4cb2ce3783aa16b218c555a1952e6be0fbc0307eae92a4d02
 description: |-
@@ -72,3 +112,33 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0655db94e3710e4cb2ce3783aa16b218c555a1952e6be0fbc0307eae92a4d02
+- at: 2026-12-23T23:47:11.531014+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1698"]}'
+- at: 2026-12-23T23:47:25.518773+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1680"]}'
+- at: 2026-12-23T23:47:25.980262+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1695"]}'
+- at: 2026-12-23T23:47:26.550306+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1668","DEV-1677","DEV-1679","DEV-1681","DEV-1686"]}'
+- at: 2026-12-23T23:47:36.403071+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

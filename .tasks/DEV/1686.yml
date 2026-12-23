@@ -3,13 +3,15 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-23T19:58:33.711698+00:00
-modified: 2026-12-23T23:11:38.735983+00:00
+modified: 2026-12-23T23:47:26.550086+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1683
   - DEV-1685
+  - DEV-1694
 comments:
 - date: 2026-12-23T23:11:25.938516+00:00
   author: claude
@@ -42,6 +44,9 @@ comments:
       reason: no UI file changed; its editor saves through the REST route the tests cover
     next: review agent checks the branch
   job: job-20261223T195904.662Z-1775
+- date: 2026-12-23T23:46:43.918558+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T23:11Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - file: crates/lotar-tasks/src/services/task_service.rs
 - file: crates/lotar-tasks/src/services/task_questions.rs
@@ -169,4 +174,23 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T23:46:42.427258+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T23:46:42.713374+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-23T23:47:26.550086+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1694"]}'
 fix_provider: claude

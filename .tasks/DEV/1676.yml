@@ -1,16 +1,19 @@
 title: 'lotar list ''-assignee:mallox merge'' says no tasks found: a quoted query that starts with an excluded filter is read as a short flag'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T19:25:47.275830+00:00
-modified: 2026-12-23T22:21:50.962825+00:00
+modified: 2026-12-23T23:54:25.661153+00:00
 effort: 2.30pt
 relationships:
+  blocks:
+  - DEV-1699
   related:
   - DEV-1674
   - DEV-1627
+  - DEV-1699
 comments:
 - date: 2026-12-23T21:50:57.651735+00:00
   author: claude
@@ -44,8 +47,23 @@ comments:
 - date: 2026-12-23T22:21:50.962825+00:00
   author: claude
   text: 'Stalled since 2026-12-23T21:51Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T23:53:42.056267+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Commit `e633a0476` meets every "Done when" point. It changes `preprocess.rs`, adds one test file and one help line. There are no stray files and no second branch.
+
+    - **Ticket commands:** I ran all 7 on the real backlog with the branch build. Each gives the same JSON as the query with the search word in front. The main build (`/opt/homebrew/bin/lotar`) still shows every error from the ticket. So the new `dev1676_leading_exclusion_test.rs` tests fail before the fix.
+    - **Other commands:** `ls`, `task list`, `sprint backlog` and `release backlog` work too. The test covers them, and I ran them by hand.
+    - **Short flags:** `-s Todo`, `-s=Todo`, `-sTodo`, `-t Bug`, `-amallox` and arguments after `--` work as before. `--status '-status:Done x'` still says the value is missing, so another option's value never becomes the query.
+    - **Reran:** `cargo nextest` for the `dev1676_`, `dev1627_`, `dev281_` and preprocess tests: 49 passed. `cargo clippy -p lotar-lib --all-targets -D warnings`, `rustfmt --check` and `prettier --check` on the changed files are clean. I didn't rerun `npm run test:changed`: the fix agent found no UI or smoke spec for this change.
+    - **Main:** the last change to `preprocess.rs` on main is DEV-1627 (`898cb3de0`), and the fix builds on it.
+    - **Minor, filed:** [DEV-1699](https://lotar.pyxzl.net/task/DEV-1699). `'-quarter=Q1 merge'` (an excluded custom field starting with `q`, with text after it) is still read as `-q`. It depends on this ticket.
+  job: job-20261223T235020.283Z-808
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57bdf7a512da994e3ef3611079446b1003b42b7cddeee2794a351cb934b19be3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ab679cd34509b050480b8249c4b2fec4ec9fa7ca802eda3bb6eb114f3e6754b
 description: |-
   When a quoted `lotar list` query starts with an excluded filter and more text follows, the leading `-s`, `-t`, `-a`… is read as a short flag. Most cases fail with a confusing error. `-assignee:` finds nothing and exits 0, which looks as if no such ticket exists.
 
@@ -153,4 +171,37 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T23:50:45.653482+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ab679cd34509b050480b8249c4b2fec4ec9fa7ca802eda3bb6eb114f3e6754b
+- at: 2026-12-23T23:53:23.209210+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1699"]}'
+- at: 2026-12-23T23:53:33.771942+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1699"]}'
+- at: 2026-12-23T23:54:06.737424+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T23:54:25.661153+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

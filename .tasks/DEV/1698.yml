@@ -1,0 +1,45 @@
+title: config set default.project with a full name stores another project's prefix
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T23:47:10.548514+00:00
+modified: 2026-12-23T23:51:37.732620+00:00
+effort: 2.36pt
+relationships:
+  related:
+  - DEV-1694
+description: |-
+  Found while fixing DEV-1694: next to a project AUTH named AUTH, `lotar config set default.project AUTHOR --global` reports success and stores `AUTH`, so later creates without `--project` go into AUTH.
+
+  Cause: `project_prefix` in `crates/lotar-core/src/config/field_kinds.rs` shortens the value without looking at the existing projects. DEV-1694 fixed `--project` and `LOTAR_PROJECT`, not this setter.
+
+  Done when: the value resolves as `--project` does (an existing prefix or configured name, never a project that only shares the generated prefix), over the CLI and REST, with a test that failed before.
+tags:
+- health
+- spare
+custom_fields:
+  finding: cli:default-project-set-shortens-name
+history:
+- at: 2026-12-23T23:47:11.531137+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1694"]}'
+- at: 2026-12-23T23:47:12.021038+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-23T23:51:37.571170+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-23T23:51:37.732620+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

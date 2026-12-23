@@ -1,10 +1,11 @@
 title: agent usage, agent queue, agent worktree run and sprint order don't accept a bare ticket number
-status: Blocked
+status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T21:05:09.559765+00:00
-modified: 2026-12-23T22:47:50.601336+00:00
+modified: 2026-12-23T23:51:39.441563+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -43,7 +44,6 @@ description: |-
   - [ ] The help pages of these commands say so
 tags:
 - spare
-- waits
 history:
 - at: 2026-12-23T21:05:11.378655+00:00
   actor: claude
@@ -106,4 +106,30 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T23:42:09.030649+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+  - field: tags
+    old: spare, waits
+    new: spare
+- at: 2026-12-23T23:51:39.014127+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: ''
+- at: 2026-12-23T23:51:39.251848+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T23:51:39.441563+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
 fix_provider: claude

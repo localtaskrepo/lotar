@@ -283,7 +283,7 @@ fn absolute_from_cwd(path: PathBuf) -> Result<PathBuf, String> {
 /// The canonical git directory shared by all worktrees of the repository
 /// that holds `start`: `.git` itself, or for a worktree (a `.git` file) the
 /// directory its `commondir` names. `None` outside a repository.
-fn git_common_dir(start: &Path) -> Option<PathBuf> {
+pub fn git_common_dir(start: &Path) -> Option<PathBuf> {
     let dot_git = start.ancestors().map(|dir| dir.join(".git")).find(|candidate| candidate.exists())?;
     if dot_git.is_dir() {
         return dot_git.canonicalize().ok();

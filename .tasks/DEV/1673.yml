@@ -1,11 +1,11 @@
 title: lotar's merge gives up on git push after 10 minutes and starts the merge agent for work that already landed
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T18:51:53.221939+00:00
-modified: 2026-12-23T22:21:40.478292+00:00
+modified: 2026-12-23T23:44:59.474625+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -60,10 +60,30 @@ comments:
 - date: 2026-12-23T22:21:40.478292+00:00
   author: claude
   text: 'Stalled since 2026-12-23T21:51Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T23:41:02.013787+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `150be835c` (6 files), the ticket's Done when, the fix comment, `check_lock.rs` `Entry::join`/`acquire_in` and `scripts/check-lock.mjs` `joinQueue` (both name the waiter's pid in its queue file and remove it once the lock is taken, so only real waiting is left out of the limit).
+    - **Done when:** all 9 items hold in the code. The limit stays `GIT_LONG_TIMEOUT` (10 min) and counts only polls where no process below the push waits in the line. A timeout stops the push's process group. Then a `git fetch` (60 s) checks for the commit, there is one more try, and the second timeout hands off with the last 30 output lines or "it printed nothing". A refused push hands off at once, `--no-verify` is never used, and cancelling returns `Stop::Cancelled`. The docs cover it in `docs/help/agent.md` step 7.
+    - **Reran:** `cargo nextest run -p lotar-agent -E '…merge::tests::(a_push|a_refused_push|a_hooks_wait|cancelling_the_job_ends_the_push) | …check_lock::tests::a_waiting_run'`: 7 passed. `npm run lint`: passed. `cargo check -p lotar-agent --no-default-features --tests`: passed. I didn't rerun `npm run test:changed` (no UI files changed).
+    - **Test before fix:** I took the fix agent's word for it. By construction, the old code makes one try and hands off on the first timeout, so the retry, remote-has-it and lock-wait tests can't pass on it.
+    - **Merge note:** `git merge-tree main HEAD` shows a text conflict in `docs/help/agent.md` with DEV-1660's `ba687c29f`, as the fix comment expected. `merge.rs` merges cleanly with main's DEV-1660 and DEV-1672 changes.
+    - **Findings:** none, and no tickets filed.
+  job: job-20261223T233647.624Z-806
+- date: 2026-12-23T23:44:50.197229+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1673` onto `main` conflicts in `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-1673` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e4d68c66a5a0da6752113917a26d76ddd0956fd68a84582d6adf951773f5ecf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04b0e72a59307eda557bfcedf26396915417e7b971b2ee10d885323eab4093ec
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58f85741a2e320b26f8784df8e9f250f2d156b125c4ab9c69003fa106c8c05b3
 description: |-
   lotar stops a merge's `git push` after 10 minutes and starts the merge agent, although the work is already on the local `main` and its checks passed. The agent then pushes the same commit in under a minute. This happened 8 times from 2026-12-19 to 2026-12-23: GLIT-239, STD-1298, QIS-503, STD-1310, STD-1322, STAF-190, STD-1318 and DEV-1590. Found in the friction pass DEV-1662.
 
@@ -244,4 +264,32 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T23:38:03.578370+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04b0e72a59307eda557bfcedf26396915417e7b971b2ee10d885323eab4093ec
+- at: 2026-12-23T23:41:20.991610+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-23T23:41:25.962556+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
+- at: 2026-12-23T23:44:59.474625+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58f85741a2e320b26f8784df8e9f250f2d156b125c4ab9c69003fa106c8c05b3
 fix_provider: claude

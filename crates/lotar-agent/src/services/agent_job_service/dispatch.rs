@@ -24,7 +24,6 @@ pub(super) fn process_pending_queue() {
         };
         let mut started = Vec::new();
         loop {
-            let merge_busy = has_dispatched_merge_job(&registry);
             // A config that can't be read keeps the job waiting.
             // Short of memory or disk, the job waits too (a merge job passes
             // the disk gate); the queue watch reads them again every 30 s
@@ -34,6 +33,8 @@ pub(super) fn process_pending_queue() {
             // try when no queue entry waits for it (DEV-604).
             // Whether a merge would wait for the check lock, asked once a
             // pass: the first merge asked keeps its place in the lock's line.
+            // A running merge of its own tasks folder is asked per merge: it
+            // doesn't hold another repository's.
             let lock_looked = std::cell::Cell::new(None::<bool>);
             // The profile, runner and fallbacks as the config says now, not
             // as when the job was queued (DEV-1381).
@@ -61,15 +62,18 @@ pub(super) fn process_pending_queue() {
                 // checks here first (DEV-1137). Asked once it is placed,
                 // so only a merge nothing else holds keeps its place in
                 // the lock's line (DEV-1192).
-                if pending.is_merge_job && merge_busy {
+                if pending.is_merge_job && dispatched_merge(&registry, &pending.tasks_dir).is_some() {
                     return None;
                 }
                 let lock_gated = pending.is_merge_job && AgentJobService::merge_takes_check_lock(&pending.tasks_dir, &pending.ticket_id);
                 let checks_here_first = lock_gated && AgentJobService::merge_checks_here_first(&pending.tasks_dir, &pending.ticket_id);
                 let lock_waits = || {
+                    if AgentJobService::waits_for_folders_merge(&pending.tasks_dir).is_some() {
+                        return true;
+                    }
                     let waits = lock_looked
                         .get()
-                        .unwrap_or_else(|| AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, &pending.ticket_id, false, true).is_some());
+                        .unwrap_or_else(|| AgentJobService::waits_in_check_lock_line(&pending.tasks_dir, &pending.ticket_id, false, true).is_some());
                     lock_looked.set(Some(waits));
                     waits
                 };
@@ -285,15 +289,45 @@ pub(super) fn watch_pending_queue() {
     });
 }
 
-/// A merge job holds the merge slot from its dispatch on, also while it
-/// still sets up its worktree (status queued), except while it waits for
-/// its CI run (DEV-1079).
-pub(super) fn has_dispatched_merge_job(registry: &JobRegistry) -> bool {
-    registry.jobs.iter().any(|(id, state)| holds_merge_slot(state) && !registry.pending_queue.iter().any(|pending| &pending.job_id == id))
+/// Whether merges of the two tasks folders share a merge slot: they land in
+/// the same repository, also from two tasks folders or linked worktrees of
+/// it (DEV-1671). A folder whose repository can't be determined shares
+/// every slot.
+fn shares_merge_slot(tasks_dir: &std::path::Path, other: &std::path::Path) -> bool {
+    let repository = |dir: &std::path::Path| resolve_repo_root(dir).and_then(|root| crate::workspace::git_common_dir(&root));
+    tasks_dir == other || repository(tasks_dir).zip(repository(other)).is_none_or(|(one, two)| one == two)
 }
 
-pub(super) fn has_active_merge_job(registry: &JobRegistry) -> bool {
-    registry.jobs.values().any(holds_merge_slot)
+/// The merge job that holds the merge slot a merge of `tasks_dir` needs. It
+/// holds it from its dispatch on, also while it still sets up its worktree
+/// (status queued), except while it waits for its CI run (DEV-1079).
+pub(super) fn dispatched_merge<'a>(registry: &'a JobRegistry, tasks_dir: &std::path::Path) -> Option<&'a AgentJobRecord> {
+    registry
+        .jobs
+        .values()
+        .filter(|state| holds_merge_slot(state) && !registry.pending_queue.iter().any(|pending| pending.job_id == state.record.id))
+        .map(|state| &state.record)
+        .filter(|record| shares_merge_slot(tasks_dir, &record.tasks_dir))
+        .min_by(|one, two| one.created_at.cmp(&two.created_at))
+}
+
+/// Whether a merge job that shares the slot of `tasks_dir` holds it or waits for it.
+pub(super) fn has_active_merge_job(registry: &JobRegistry, tasks_dir: &std::path::Path) -> bool {
+    registry.jobs.values().any(|state| holds_merge_slot(state) && shares_merge_slot(tasks_dir, &state.record.tasks_dir))
+}
+
+/// Which merge a queued merge job waits for: the one that holds its slot,
+/// else the first one queued before it for the same slot.
+pub(super) fn merge_wait_reason(registry: &JobRegistry, pending: &PendingJob) -> Option<String> {
+    if let Some(holder) = dispatched_merge(registry, &pending.tasks_dir) {
+        return Some(format!("it waits for the merge of {} to end", holder.ticket_id));
+    }
+    registry
+        .pending_queue
+        .iter()
+        .take_while(|queued| queued.job_id != pending.job_id)
+        .find(|queued| queued.is_merge_job && shares_merge_slot(&pending.tasks_dir, &queued.tasks_dir))
+        .map(|first| format!("it waits in the job queue: the merge of {} starts before it", first.ticket_id))
 }
 
 /// A queued or running merge job, unless it waits for its CI run.
@@ -309,19 +343,21 @@ pub(in crate::services) fn free_merge_slot(job_id: &str) {
 }
 
 /// The merge job `job_id` takes the merge slot back after its CI run, so
-/// merges land one at a time: `false` while another merge job holds it.
-pub(in crate::services) fn take_merge_slot_back(job_id: &str) -> bool {
+/// merges of one repository land one at a time: the ticket of the merge that
+/// holds it while another does.
+pub(in crate::services) fn take_merge_slot_back(job_id: &str) -> Result<(), String> {
     let Ok(mut registry) = JOB_REGISTRY.lock() else {
-        return true;
+        return Ok(());
     };
     // Its own job doesn't count: it waits on CI.
-    if has_dispatched_merge_job(&registry) {
-        return false;
+    let holder = registry.jobs.get(job_id).and_then(|state| dispatched_merge(&registry, &state.record.tasks_dir));
+    if let Some(holder) = holder {
+        return Err(holder.ticket_id.clone());
     }
     if let Some(state) = registry.jobs.get_mut(job_id) {
         state.waits_on_ci = false;
     }
-    true
+    Ok(())
 }
 
 /// A job of profile `merge`, or one without a profile on a ticket in one of

@@ -1,0 +1,38 @@
+title: 'lotar list ''-quarter=Q1 merge'': an excluded custom field whose name starts with q is read as the -q flag when text follows'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-23T23:53:22.676134+00:00
+modified: 2026-12-23T23:53:33.772168+00:00
+effort: 2.36pt
+relationships:
+  depends_on:
+  - DEV-1676
+  related:
+  - DEV-1676
+description: |-
+  Found in the DEV-1676 review. After DEV-1676, `crates/lotar-lib/src/cli/preprocess.rs` `starts_with_exclusion` returns false for any argument that starts with `-q` and holds a space, so `lotar list '-quarter=Q1 merge'` reaches clap as `-q 'uarter=Q1 merge'` and finds nothing. `'-field:quarter=Q1 merge'` and `'merge -quarter=Q1'` work.
+
+  ## Done when
+
+  - [ ] A test that fails first: `lotar list '-<field starting with q>=X merge'` finds the same tickets as `'merge -<field>=X'` when the field is a declared custom field.
+  - [ ] `-qstatus:Todo merge`, `-q'team=a login'` and `-qiteration=one merge` stay the `-q` flag with its query, as the DEV-1676 tests check.
+tags:
+- cli
+history:
+- at: 2026-12-23T23:53:23.209441+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1676"]}'
+- at: 2026-12-23T23:53:23.706678+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-23T23:53:33.772168+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1676"]}'

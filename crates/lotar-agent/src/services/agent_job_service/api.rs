@@ -390,7 +390,7 @@ impl AgentJobService {
                     None
                 }
             };
-            let merge_slot_busy = is_merge_job && has_active_merge_job(&registry);
+            let merge_slot_busy = is_merge_job && has_active_merge_job(&registry, tasks_dir);
             // Asked only when nothing else queues the job, as asking keeps
             // its place in the lock's line (DEV-1192).
             let held_otherwise = slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy;
@@ -822,11 +822,10 @@ impl AgentJobService {
             return Some(with_skipped(&registry, format!("it is {reason}")));
         }
         let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job_id)?;
-        let merge_busy = registry.jobs.iter().any(|(id, state)| id != job_id && holds_merge_slot(state));
+        let merge_wait = pending.is_merge_job.then(|| merge_wait_reason(&registry, pending)).flatten();
         Some(match slot_wait_reason(&registry, &pending.tasks_dir, &pending.ticket_id, light) {
             Ok(Some(reason)) => format!("it is {reason}"),
-            _ if pending.is_merge_job && merge_busy => "it waits for the other merge job to end".to_string(),
-            _ => "it waits in the job queue".to_string(),
+            _ => merge_wait.unwrap_or_else(|| "it waits in the job queue".to_string()),
         })
     }
 
@@ -1307,14 +1306,27 @@ impl AgentJobService {
     /// its job takes it over (DEV-1192). A merge whose checks run on GitHub Actions doesn't ask:
     /// see [`Self::merge_takes_check_lock`].
     pub fn merge_waits_for_check_lock(tasks_dir: &std::path::Path, ticket_id: &str, named: bool, join: bool) -> Option<String> {
-        if !crate::services::check_gate::gate().gates_merges() {
-            return None;
-        }
         // Before it joins the line: a queued merge's file kept fresh while
         // the running merge rebases and installs would go ahead of that
         // merge's own checks (DEV-1192).
-        if let Some(job) = crate::services::agent_active_jobs::list(tasks_dir).into_iter().find(|job| takes_over_as_merge_job(job) && job.host.is_none()) {
-            return Some(format!("waiting for the merge job {} of {} to end: one merge at a time takes the machine's check lock", job.job_id, job.ticket_id));
+        Self::waits_for_folders_merge(tasks_dir).or_else(|| Self::waits_in_check_lock_line(tasks_dir, ticket_id, named, join))
+    }
+
+    /// [`Self::merge_waits_for_check_lock`]'s wait for a merge job of the
+    /// tasks folder that runs on this machine.
+    pub(super) fn waits_for_folders_merge(tasks_dir: &std::path::Path) -> Option<String> {
+        if !crate::services::check_gate::gate().gates_merges() {
+            return None;
+        }
+        let job = crate::services::agent_active_jobs::list(tasks_dir).into_iter().find(|job| takes_over_as_merge_job(job) && job.host.is_none())?;
+        Some(format!("waiting for the merge job {} of {} to end: one merge at a time takes the machine's check lock", job.job_id, job.ticket_id))
+    }
+
+    /// [`Self::merge_waits_for_check_lock`]'s wait for the lock's holder and
+    /// the runs ahead in its line, whatever their repository.
+    pub(super) fn waits_in_check_lock_line(tasks_dir: &std::path::Path, ticket_id: &str, named: bool, join: bool) -> Option<String> {
+        if !crate::services::check_gate::gate().gates_merges() {
+            return None;
         }
         let cores = merge_settings(tasks_dir, ticket_id).and_then(|merge| merge.check_cores);
         crate::services::check_gate::gate().waits(ticket_id, cores, named, join)
