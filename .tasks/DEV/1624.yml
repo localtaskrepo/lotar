@@ -1,17 +1,17 @@
 title: 'config normalize: skipping a project folder with an invalid prefix has no test'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T07:48:17.228099+00:00
-modified: 2026-12-23T11:53:53.027106+00:00
+modified: 2026-12-23T11:57:29.888344+00:00
 effort: 1.39pt
 relationships:
   depends_on:
   - DEV-1588
   related:
   - DEV-1588
+  - DEV-1523
 comments:
 - date: 2026-12-23T10:24:19.722400+00:00
   author: claude
@@ -85,9 +85,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51315604930, on `e44216f38a1e` before a clean rebase'
+- date: 2026-12-23T11:57:14.088868+00:00
+  author: automation
+  text: DEV-1624 is on main (`@localtaskrepo/lotar` at `fb65f3b02`, `step lotar` at `81b927a07`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: fb65f3b02d8564085fa33f7aea1811220c0fad27
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade5ac89372d84dd320d7167dd404a4f39ed9028453feffdfb5630da1da8dc1cc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A217cf1f6929d95ae3c21b5c305d149ffc81b836a8f862278dca8baacf81e641d
+releases:
+- 34
 description: |-
   Found in the review of DEV-1588.
 
@@ -99,7 +111,6 @@ description: |-
 tags:
 - spare
 - small-diff
-- live-pending
 history:
 - at: 2026-12-23T07:48:19.062655+00:00
   actor: claude
@@ -228,4 +239,37 @@ history:
   - field: tags
     old: spare, small-diff
     new: spare, small-diff, live-pending
+- at: 2026-12-23T11:57:12.880422+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T11:57:15.507083+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T11:57:16.968960+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-pending
+    new: spare, small-diff, live-closing
+- at: 2026-12-23T11:57:19.423878+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T11:57:29.492089+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T11:57:29.888344+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-closing
+    new: spare, small-diff
 fix_provider: claude

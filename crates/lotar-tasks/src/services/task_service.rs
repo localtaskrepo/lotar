@@ -285,14 +285,16 @@ struct BeforeLocks<'a> {
     update_check: Option<&'a dyn crate::hooks::UpdateCheck>,
 }
 
-/// An update's enum and custom-field values, checked against the task's
-/// project config and canonicalized before anything changes.
+/// An update's enum, due date and custom-field values, checked against the
+/// task's project config and canonicalized before anything changes.
 struct ParsedFields {
     status: Option<TaskStatus>,
     priority: Option<Priority>,
     task_type: Option<TaskType>,
     /// `Some(None)` clears it.
     effort: Option<Option<String>>,
+    /// `Some(None)` clears the due date.
+    due_date: Option<Option<String>>,
     custom_fields: Option<crate::types::CustomFields>,
 }
 
@@ -303,6 +305,7 @@ impl ParsedFields {
             priority: patch.priority.as_deref().map(|raw| validation::parse_priority(raw, config)).transpose()?,
             task_type: patch.task_type.as_deref().map(|raw| validation::parse_task_type(raw, config)).transpose()?,
             effort: patch.effort.as_deref().map(|raw| validation::parse_effort(raw, existing.effort.as_deref())).transpose()?,
+            due_date: patch.due_date.as_deref().map(|raw| validation::resolve_due_date(raw, existing.due_date.as_deref())).transpose()?,
             custom_fields: patch
                 .custom_fields
                 .as_ref()
@@ -660,6 +663,10 @@ impl TaskService {
             None => None,
         };
         let effort = effort.as_deref().map(|raw| validation::parse_effort(raw, None)).transpose()?.flatten();
+        let due_date = match due_date.as_deref() {
+            Some(raw) => validation::resolve_due_date(raw, None)?,
+            None => None,
+        };
         let custom_fields = match custom_fields.as_ref() {
             Some(cf) => Some(validation::resolve_custom_fields(cf, &config, None)?),
             None => None,
@@ -723,7 +730,7 @@ impl TaskService {
                     if trimmed.is_empty() { None } else { resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(&project)) }
                 })
             });
-        t.due_date = due_date.filter(|v| !v.trim().is_empty());
+        t.due_date = due_date;
 
         // Normalize member values: strip @ from non-directive usernames.
         let is_agent = |name: &str| config.is_agent(name);
@@ -1791,9 +1798,7 @@ impl TaskService {
                 t.assignee = new_value;
             }
         }
-        if let Some(v) = patch.due_date {
-            let trimmed = v.trim();
-            let new_value = if trimmed.is_empty() { None } else { Some(v.clone()) };
+        if let Some(new_value) = parsed.due_date {
             let previous = t.due_date.clone();
             if previous != new_value {
                 record_change(&mut changes, "due_date", previous, new_value.clone());

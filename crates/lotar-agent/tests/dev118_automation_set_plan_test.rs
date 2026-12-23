@@ -6,7 +6,7 @@ use lotar_agent::api_types::{TaskCreate, TaskDTO, TaskUpdate};
 use lotar_agent::services::automation_service::{AutomationEvent, AutomationService};
 use lotar_agent::services::task_service::TaskService;
 use lotar_agent::storage::manager::Storage;
-use lotar_agent::utils::paths;
+use lotar_agent::utils::{paths, time};
 use std::path::{Path, PathBuf};
 
 fn workspace() -> (tempfile::TempDir, PathBuf) {
@@ -205,5 +205,74 @@ fn validation_warns_for_each_unknown_set_enum() {
         ["Automation action sets unknown status 'Nope'.", "Automation action sets unknown priority 'urgent'.", "Automation action sets unknown type 'epic'."]
     {
         assert!(warnings.iter().any(|w| w.contains(expected)), "missing warning {expected:?} in {warnings:?}");
+    }
+}
+
+fn due_rule(due_date: &str) -> String {
+    format!(
+        "    - name: dates\n      when: {{status: InProgress}}\n      on:\n        updated:\n          set:\n            due_date: \"{due_date}\"\n            priority: High\n"
+    )
+}
+
+/// DEV-1629: a rule's `due_date` is read as every other due date is.
+#[test]
+fn set_due_date_saves_the_date_a_relative_value_means() {
+    let (_tmp, tasks_dir) = workspace();
+    let mut storage = Storage::new(&tasks_dir);
+    let task = create_task(&mut storage, "Relative");
+    set_automation(&tasks_dir, &due_rule("+3d"));
+    let expected = (time::local_today() + time::days(3)).to_string();
+
+    start_in_progress(&mut storage, &task.id);
+    let preview = AutomationService::simulate(&tasks_dir, &task.id, AutomationEvent::Updated).expect("simulate");
+
+    let after = TaskService::get(&storage, &task.id, None).unwrap();
+    assert_eq!(after.due_date.as_deref(), Some(expected.as_str()));
+    assert_eq!(preview.task_after.unwrap().due_date.as_deref(), Some(expected.as_str()));
+
+    // An empty value clears it.
+    set_automation(&tasks_dir, &due_rule(""));
+    TaskService::update(&mut storage, &task.id, TaskUpdate { status: Some("Todo".to_string()), ..TaskUpdate::default() }).unwrap();
+    start_in_progress(&mut storage, &task.id);
+    assert_eq!(TaskService::get(&storage, &task.id, None).unwrap().due_date, None);
+}
+
+#[test]
+fn set_due_date_skips_an_unreadable_value_and_says_so() {
+    for bad in ["garbage", "2026-02-30", "${{ticket.title}}"] {
+        let value = if bad.starts_with("${{") { "Unreadable" } else { bad };
+        let (_tmp, tasks_dir) = workspace();
+        let mut storage = Storage::new(&tasks_dir);
+        let task = create_task(&mut storage, "Unreadable");
+        TaskService::update(&mut storage, &task.id, TaskUpdate { due_date: Some("2026-12-01".to_string()), ..TaskUpdate::default() }).unwrap();
+        set_automation(&tasks_dir, &due_rule(bad));
+
+        start_in_progress(&mut storage, &task.id);
+        let preview = AutomationService::simulate(&tasks_dir, &task.id, AutomationEvent::Updated).expect("simulate");
+        assert!(preview.warnings.iter().any(|w| w.contains(&format!("due_date '{value}'"))), "{:?}", preview.warnings);
+        assert_eq!(preview.task_after.unwrap().due_date.as_deref(), Some("2026-12-01"));
+
+        let after = TaskService::get(&storage, &task.id, None).unwrap();
+        assert_eq!(after.due_date.as_deref(), Some("2026-12-01"), "{bad}");
+        assert_eq!(after.priority.to_string(), "High", "the rule's other fields still apply");
+        let comments: Vec<&str> = after.comments.iter().map(|c| c.text.as_str()).collect();
+        assert!(
+            comments.iter().any(|c| c.contains("'dates'") && c.contains(&format!("didn't set due_date '{value}'")) && c.contains("Invalid date format")),
+            "{bad}: {comments:?}"
+        );
+    }
+}
+
+#[test]
+fn validation_warns_about_an_unreadable_due_date_but_not_a_template() {
+    let (_tmp, tasks_dir) = workspace();
+    let warnings = |due_date: &str| {
+        let yaml = format!("automation:\n  rules:\n{}", due_rule(due_date));
+        let result = AutomationService::set(&tasks_dir, Some("TEST"), &yaml).expect("a bad date is a warning, not an error");
+        result.validation.warnings.iter().filter(|w| w.message.contains("due_date")).count()
+    };
+    assert_eq!(warnings("garbage"), 1);
+    for fine in ["", "+3d", "2026-12-01", "${{comment.text}}"] {
+        assert_eq!(warnings(fine), 0, "{fine:?}");
     }
 }

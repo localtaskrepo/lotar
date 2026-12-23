@@ -17,6 +17,7 @@ use crate::services::automation_matching::{
 use crate::services::automation_validation::{parse_cooldown, validate_rules};
 use crate::services::sprint_service::SprintService;
 use crate::services::task_service::{CommentContext, TaskService, TaskUpdateContext};
+use crate::services::task_validation as validation;
 use crate::storage::manager::Storage;
 use crate::trust::{SkippedRun, TrustService};
 use crate::types::{Priority, TaskStatus, TaskType};
@@ -1696,10 +1697,13 @@ fn simulate_action(
         let plan = SetPlan::parse(set, config, |value| preview.expand(value));
         for (field, value) in &plan.rejected {
             if field.is_left_to_run(value) {
-                simulated.effort = Some(value.clone());
+                if *field == CheckedField::Effort {
+                    simulated.effort = Some(value.clone());
+                }
                 continue;
             }
-            preview.warn(format!("Unknown {} '{}' would be skipped", field.label(), value));
+            let problem = if *field == CheckedField::DueDate { "Unreadable" } else { "Unknown" };
+            preview.warn(format!("{problem} {} '{}' would be skipped", field.label(), value));
         }
         if let Some(status) = plan.status {
             simulated.status = status;
@@ -3257,10 +3261,11 @@ fn apply_action_steps(
         ));
     }
 
-    // A value the ticket can't take changes nothing: the ticket
-    // says so before the rule's comment reads as if it had (DEV-1452).
+    // A value the ticket can't take, or a date nobody can read, changes
+    // nothing: the ticket says so before the rule's comment reads as if it
+    // had (DEV-1452).
     for (field, value) in rejected {
-        let text = format!("Automation rule '{}' didn't set {} '{value}' on {}: {}.", action_context.rule, field.label(), current.id, field.refusal());
+        let text = format!("Automation rule '{}' didn't set {} '{value}' on {}: {}", action_context.rule, field.label(), current.id, field.refusal(&value));
         note_run(text.clone());
         append_automation_comment(storage, &current.id, &text)?;
     }
@@ -3434,6 +3439,7 @@ pub(crate) enum CheckedField {
     Priority,
     Type,
     Effort,
+    DueDate,
 }
 
 impl CheckedField {
@@ -3443,20 +3449,22 @@ impl CheckedField {
             Self::Priority => "priority",
             Self::Type => "type",
             Self::Effort => "effort",
+            Self::DueDate => "due_date",
         }
     }
 
-    /// An effort whose template only the run can expand: neither the check on
-    /// save nor the preview can judge it.
+    /// An effort or due date whose template only the run can expand: neither
+    /// the check on save nor the preview can judge it.
     pub(crate) fn is_left_to_run(self, value: &str) -> bool {
-        self == Self::Effort && value.contains("${{")
+        matches!(self, Self::Effort | Self::DueDate) && value.contains("${{")
     }
 
     /// Why a value was skipped, for the ticket's comment.
-    fn refusal(self) -> &'static str {
+    fn refusal(self, value: &str) -> String {
         match self {
-            Self::Status | Self::Priority | Self::Type => "the project doesn't configure it. `lotar config validate` lists the rule",
-            Self::Effort => "it is not a valid effort such as 2h or 5pt",
+            Self::Status | Self::Priority | Self::Type => "the project doesn't configure it. `lotar config validate` lists the rule.".to_string(),
+            Self::Effort => "it is not a valid effort such as 2h or 5pt.".to_string(),
+            Self::DueDate => validation::normalize_due_date(value).err().unwrap_or_default(),
         }
     }
 }
@@ -3467,7 +3475,8 @@ impl CheckedField {
 ///
 /// Text values are passed through `expand` (template expansion on apply,
 /// identity elsewhere). Enum values that do not parse against the project
-/// config, and efforts that are none, are skipped and reported in `rejected`.
+/// config, efforts that are none and due dates nobody can read are skipped
+/// and reported in `rejected`; a relative due date becomes the date it means.
 /// Assignee and reporter stay raw: resolving aliases such as `@me` or agent
 /// profiles is the caller's job.
 #[derive(Debug, Default)]
@@ -3516,7 +3525,13 @@ impl<'a> SetPlan<'a> {
         }
         plan.title = set.title.as_deref().map(&mut expand);
         plan.description = set.description.as_deref().map(&mut expand);
-        plan.due_date = set.due_date.as_deref().map(&mut expand);
+        if let Some(value) = set.due_date.as_deref() {
+            let value = expand(value);
+            match validation::resolve_due_date(&value, None) {
+                Ok(due_date) => plan.due_date = Some(due_date.unwrap_or_default()),
+                Err(_) => plan.rejected.push((CheckedField::DueDate, value)),
+            }
+        }
         if let Some(value) = set.effort.as_deref() {
             let value = expand(value);
             // An empty value clears the effort.
@@ -5278,6 +5293,29 @@ mod run_note_tests {
         result.unwrap();
         assert!(!marker.exists());
         assert_eq!(notes, vec!["Automation rule 'Set up' skipped its run on PX-1: this workspace isn't trusted (`lotar trust`).".to_string()]);
+    }
+
+    /// DEV-1629: a due date nobody can read is in the run's notes, so a
+    /// job's log says why the rule didn't set it.
+    #[test]
+    fn an_unreadable_due_date_leaves_a_note() {
+        let temp = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override; nextest runs each test in its own process.
+        unsafe { std::env::set_var("LOTAR_IGNORE_HOME_CONFIG", "1") };
+        let tasks_dir = temp.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("PX")).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "default.project: PX\n").unwrap();
+        std::fs::write(tasks_dir.join("PX/1.yml"), "title: One\nstatus: Todo\npriority: Medium\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\n").unwrap();
+        std::fs::write(
+            tasks_dir.join("automation.yml"),
+            "automation:\n  rules:\n    - name: Dates\n      on:\n        job_started:\n          set: {due_date: 2026-02-30}\n",
+        )
+        .unwrap();
+
+        let (result, notes) = with_run_notes(|| AutomationService::apply_job_event(&tasks_dir, "PX-1", AutomationEvent::JobStarted, None));
+        result.unwrap();
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert!(notes[0].starts_with("Automation rule 'Dates' didn't set due_date '2026-02-30' on PX-1: Invalid date format: '2026-02-30'."), "{notes:?}");
     }
 
     /// DEV-1027: `note:` writes to the ticket's event log, not its file; a

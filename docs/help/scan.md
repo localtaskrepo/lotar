@@ -67,7 +67,7 @@ Sample text output (`--dry-run`):
 
 ## Inline metadata and anchor hygiene
 
-- Inline `[key=value]` attributes on the comment are parsed when no ticket ID exists. Recognized keys: `assignee`, `priority`, `type`, `effort`, `due`/`due_date`, `tag`/`tags`. Unknown keys become custom fields.
+- Inline `[key=value]` attributes on the comment are parsed when no ticket ID exists. Recognized keys: `assignee`, `priority`, `type`, `effort`, `due`/`due_date`, `tag`/`tags`. Unknown keys become custom fields. `due` takes the [due date formats](./due-date.md#supported-date-formats); `lotar scan` stops with an error at a comment whose `due` can't be read, as at a priority the project doesn't have, and creates no ticket for it.
 - Mixed time/point effort values are rejected. Supported units include minutes/hours/days/weeks (`1h 30m`, `90m`) or points (`3pt`).
 - `--strip-attributes <true|false>` overrides `scan.strip_attributes` to decide whether parsed `[key=value]` blocks stay in the matched comment after LoTaR injects the new ID. Brackets in surrounding source syntax are not metadata and are preserved.
 - Each task receives a bidirectional reference entry: `code` anchors look like `path/to/file.rs#118`. Existing anchors are refreshed whenever scan spots a known ID, even if no new TODOs are added.

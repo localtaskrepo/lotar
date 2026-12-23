@@ -1,11 +1,11 @@
 title: Tickets created by scan keep [priority=high] and other attribute blocks in their title
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T09:19:01.694901+00:00
-modified: 2026-12-23T11:26:12.285189+00:00
+modified: 2026-12-23T12:18:18.650380+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -44,8 +44,22 @@ comments:
 - date: 2026-12-23T11:26:12.285189+00:00
   author: claude
   text: 'Stalled since 2026-12-23T10:53Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T12:18:05.582516+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read**: commit `bc65ad38e` (`git diff main...HEAD`: 6 files), the ticket's Done when, the fix comment, DEV-1623 and DEV-1628, and `strip_bracket_attributes` / `is_metadata_block` in `crates/lotar-core/src/utils/scan.rs`.
+    - **Done when**: all points are covered. `coerce_entry_title` (`crates/lotar-lib/src/services/scan_service.rs:489`) strips the attribute blocks for both the CLI and REST, with `strip_attributes` on or off. `[not metadata]` and `arr[0]` stay. A TODO with only attributes gets `TODO in <file>:<line>`. `--include` and `--exclude` accept `.rs` (`scanner.rs:331`). `docs/help/scan.md` names `/api/scan/run` and says what goes into the title. Existing tickets aren't touched.
+    - **Removed annotation fallback**: it held the whole comment body, including `TODO:` and the blocks. Dropping it is what makes the REST title for an attribute-only TODO usable.
+    - **Failing tests first**: with the old `scanner.rs`, `scan_handler.rs` and `scan_service.rs` checked out, both new tests failed: `ticket_titles::scan_titles_leave_out_attribute_blocks` and `extension_filters_accept_a_leading_dot`. The files were restored afterwards; the tree is clean.
+    - **Reran**: `cargo nextest run --cargo-profile dev --workspace -E 'test(/scan/)'` passed (114 tests). `npm run lint` passed.
+    - **Main**: none of the touched files changed on `main` since the merge base `a0d07f09b`. DEV-1628 (Merging) also works on scan, so the merge may need a small rebase.
+    - Not UI work; no stray files. No minor findings filed.
+  job: job-20261223T121509.090Z-480
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a3b36193f5e27647538fcb53146bd8b6f28c6aa3f5d59414c8c298bd4c21c68
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa04ec883327a3ada3c9705452ca42352012c71a67b5b204c1f537eff740bddf3
 description: |-
   `lotar scan` reads `[key=value]` blocks from a TODO, applies them to the ticket and removes them from the source line, but leaves them in the ticket's title.
 
@@ -136,4 +150,27 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T12:15:18.884998+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa04ec883327a3ada3c9705452ca42352012c71a67b5b204c1f537eff740bddf3
+- at: 2026-12-23T12:18:06.158534+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T12:18:18.650380+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

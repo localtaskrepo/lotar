@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// What a due date may be, for the tool descriptions.
+pub(super) const DUE_DATE_VALUES: &str = "A date (2026-12-24), a date with a time (2026-12-24T18:00:00+01:00, or 2026-12-24 18:00 in local time), or a relative date saved as the date it means (tomorrow, +3d, in 2 weeks, next monday, +1bd). Anything else is refused.";
+
 pub(super) fn make_task_create_tool(enum_hints: Option<&EnumHints>) -> Value {
     let description = "Create and persist a task. Enum values (status/priority/type) are validated against the target project's configuration. Any missing priority/type/status fall back to project defaults; an explicit status is stored atomically with creation. reporter/assignee accept '@me'. relationships should follow the TaskRelationships shape (e.g. blocks/relates). Returns the saved task JSON with defaults applied.".to_string();
 
@@ -27,7 +30,7 @@ pub(super) fn make_task_create_tool(enum_hints: Option<&EnumHints>) -> Value {
     );
     properties.insert("reporter".into(), json!({"type": ["string", "null"]}));
     properties.insert("assignee".into(), json!({"type": ["string", "null"]}));
-    properties.insert("due_date".into(), json!({"type": ["string", "null"]}));
+    properties.insert("due_date".into(), json!({"type": ["string", "null"], "description": DUE_DATE_VALUES}));
     properties.insert("due".into(), json!({"type": ["string", "null"], "description": "Alias for 'due_date'; 'due_date' wins when both are provided."}));
     properties.insert(
         "fields".into(),
@@ -217,7 +220,7 @@ pub(super) fn make_task_update_tool(enum_hints: Option<&EnumHints>) -> Value {
     );
     patch_properties.insert("reporter".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
     patch_properties.insert("assignee".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
-    patch_properties.insert("due_date".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
+    patch_properties.insert("due_date".into(), json!({"type": ["string", "null"], "description": format!("{DUE_DATE_VALUES} null or empty string clears.")}));
     patch_properties.insert("due".into(), json!({"type": ["string", "null"], "description": "Alias for 'due_date'; 'due_date' wins when both are provided."}));
     patch_properties.insert(
         "fields".into(),
@@ -626,7 +629,7 @@ pub(super) fn make_task_bulk_update_tool(enum_hints: Option<&EnumHints>) -> Valu
     );
     patch_properties.insert("reporter".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
     patch_properties.insert("assignee".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
-    patch_properties.insert("due_date".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
+    patch_properties.insert("due_date".into(), json!({"type": ["string", "null"], "description": format!("{DUE_DATE_VALUES} null or empty string clears.")}));
     patch_properties.insert("due".into(), json!({"type": ["string", "null"], "description": "Alias for 'due_date'; 'due_date' wins when both are provided."}));
     patch_properties.insert(
         "fields".into(),

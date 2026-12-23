@@ -3,8 +3,6 @@ use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::storage::task::Task;
 use crate::types::{Priority, TaskStatus, TaskType};
-use crate::utils::time;
-use crate::utils::time::Rfc3339;
 
 /// Configuration-aware validation for CLI inputs
 pub struct CliValidator<'a> {
@@ -92,35 +90,9 @@ impl<'a> CliValidator<'a> {
         self.validate_member_value("Reporter", reporter, true)
     }
 
-    /// Parse and validate due date/time. Normalizes to RFC3339 (UTC) string.
-    ///
-    /// Supported:
-    /// - Absolute date: YYYY-MM-DD (interpreted as local midnight, converted to UTC)
-    /// - RFC3339 datetime: 2025-12-31T15:04:05Z or with offset
-    /// - Local naive datetime: "YYYY-MM-DD HH:MM[:SS]" or "YYYY-MM-DDTHH:MM[:SS]" (assumed local tz)
-    /// - Keywords: today, tomorrow, next week, next <weekday>
-    /// - Shortcuts: in Nd/Nw, +/-Nd/+/-Nw, +Nbd (business days), next business day,
-    ///   this/by <weekday>, <weekday>, next week <weekday>
-    ///
-    /// Date-like inputs normalize to a local YYYY-MM-DD string; datetime-like
-    /// inputs normalize to RFC3339. Parsing itself is delegated to
-    /// [`crate::utils::time::parse_human_datetime_to_utc`].
+    /// Parse and validate a due date, returning the form it is saved in.
     pub fn parse_due_date(&self, due_date: &str) -> LoTaRResult<String> {
-        let s_raw = due_date.trim();
-
-        let invalid = || {
-            format!(
-                "Invalid date format: '{}'. Try one of: YYYY-MM-DD, RFC3339 (2025-12-31T15:04:05Z), 'in 3 days', '+3d', '+2w', '+1bd', 'next business day', 'next monday', 'this friday', 'by fri', 'next week monday'",
-                due_date
-            )
-        };
-
-        // Datetime-like forms normalize to RFC3339 (UTC)
-        let datetime_like = time::parse_rfc3339(s_raw).is_ok() || crate::utils::time::parse_naive_local_datetime_to_utc(s_raw).is_some();
-
-        crate::utils::time::parse_human_datetime_to_utc(s_raw)
-            .map(|dt| if datetime_like { dt.to_rfc3339() } else { time::local_date(dt).strftime("%Y-%m-%d").to_string() })
-            .map_err(|_| invalid().into())
+        crate::services::task_validation::normalize_due_date(due_date).map_err(Into::into)
     }
 
     /// Validate an effort estimate and return its canonical form

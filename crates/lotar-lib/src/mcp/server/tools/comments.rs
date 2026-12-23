@@ -32,7 +32,7 @@ pub(super) fn make_task_comment_add_tool(_enum_hints: Option<&EnumHints>) -> Val
                                             "reporter": {"type": "string"},
                                             "priority": {"type": "string"},
                                             "type": {"type": "string"},
-                                            "due_date": {"type": "string"},
+                                            "due_date": {"type": "string", "description": format!("{} A relative date counts from the day of the answer.", super::tasks::DUE_DATE_VALUES)},
                                             "effort": {"type": "string"},
                                             "tags": {"type": "array", "items": {"type": "string"}}
                                         },

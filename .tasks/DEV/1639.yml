@@ -1,16 +1,49 @@
 title: 'Automation: a huge time span passes config validate, then crashes lotar serve on every ticket change; 12h is refused though documented'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T10:41:33.741751+00:00
-modified: 2026-12-23T11:56:10.387671+00:00
+modified: 2026-12-23T12:05:04.004646+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1632
   - DEV-1590
+  - DEV-1600
+comments:
+- date: 2026-12-23T12:04:48.289028+00:00
+  author: claude
+  text: |-
+    A huge time span no longer crashes lotar, and `12h` works as documented.
+
+    - **Validation:** `lotar config validate` and saving over REST refuse it, for example: "condition on 'created' has older_than '99999999999d', which is too large to compute with".
+    - **Rule files that already hold one:** the condition doesn't match, the ticket change is saved and the other rules run. Also checked on a real `lotar serve`: `POST /api/tasks/update` answered 200 and the server stayed up.
+    - **`lotar stats … --since 99999999999d`:** a normal error, exit code 1.
+    - **Hours:** `12h` works in `older_than` and `within` for `created`, `modified` and `status_changed`. `due_date` is compared by day, so validation refuses hours there and says to use days or weeks. An existing `due_date` rule with hours still never matches, as before. `docs/help/automation.md` says all this.
+    - **Sprint lengths:** unchanged. Hours are read by a new `parse_time_span`; sprints keep `parse_duration_like`.
+    - **Also fixed, same crash:** `lotar list recent:4000000000d` panicked, and `due_within` had the same unchecked sum. A window that large now matches every date in its direction.
+    - **Limit:** a count too long for a 64-bit number of hours (`9223372036854775807w`) is refused as "unreadable", not "too large".
+    - **Tests:** `dev1639_huge_time_spans_test.rs`; all its tests failed before the fix.
+    - **Overlap with `main`:** none in these files; `git merge-tree` is clean against `81b927a07` (DEV-1600).
+    - No guidance correction needed.
+  report:
+    commits:
+    - hash: 171beee6a
+      what: huge time spans are refused or never match, 12h works
+    checks:
+    - command: npm run lint (its parts)
+      result: passed
+    - command: 'nextest: dev1639, dev241, dev1590, stats, agent_automation, sprint, time and query tests (293)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T104359.719Z-1459
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ab6aa6c1ce4a26b84a003a72520168cbd953a33bc756449422f04162a6b61a8
 description: |-
@@ -81,3 +114,20 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ab6aa6c1ce4a26b84a003a72520168cbd953a33bc756449422f04162a6b61a8
+- at: 2026-12-23T12:04:48.687443+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1600"]}'
+- at: 2026-12-23T12:05:03.786214+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T12:05:04.004646+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

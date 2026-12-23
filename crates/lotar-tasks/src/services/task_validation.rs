@@ -8,6 +8,7 @@
 use crate::config::types::{CustomFieldType, ResolvedConfig};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::types::{CustomFieldValue, CustomFields, Priority, TaskStatus, TaskType};
+use crate::utils::time::{self, Rfc3339};
 
 pub fn parse_status(raw: &str, config: &ResolvedConfig) -> LoTaRResult<TaskStatus> {
     TaskStatus::parse_with_config(raw, config).map_err(LoTaRError::ValidationError)
@@ -127,6 +128,41 @@ pub fn normalize_custom_field_value(name: &str, value: &CustomFieldValue, config
     match config.custom_field_type(name) {
         CustomFieldType::Version => crate::utils::version::normalize_value(name, value),
         CustomFieldType::Text => Ok(value.clone()),
+    }
+}
+
+/// Read a due date as every surface takes it and return the form it is saved
+/// in: `YYYY-MM-DD` for a date and for every relative form (`tomorrow`,
+/// `+3d`, `next monday`, `+1bd`), RFC3339 in UTC for a date with a time (local
+/// time when it names no zone).
+pub fn normalize_due_date(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    let has_time = time::parse_rfc3339(trimmed).is_ok() || time::parse_naive_local_datetime_to_utc(trimmed).is_some();
+    time::parse_human_datetime_to_utc(trimmed)
+        .map(|instant| if has_time { instant.to_rfc3339() } else { time::local_date(instant).strftime("%Y-%m-%d").to_string() })
+        .map_err(|_| {
+            format!(
+                "Invalid date format: '{raw}'. Try one of: YYYY-MM-DD, RFC3339 (2025-12-31T15:04:05Z), 'in 3 days', '+3d', '+2w', '+1bd', 'next business day', 'next monday', 'this friday', 'by fri', 'next week monday'"
+            )
+        })
+}
+
+/// The due date to save for `raw`, `None` when it is blank and so clears the
+/// field. `stored` is the ticket's present value: sent back unchanged it
+/// passes as is, so a hand-written value nobody can read never blocks other
+/// edits (as in [`resolve_custom_fields`]).
+pub fn resolve_due_date(raw: &str, stored: Option<&str>) -> LoTaRResult<Option<String>> {
+    if raw.trim().is_empty() {
+        return Ok(None);
+    }
+    let unchanged = stored == Some(raw);
+    if unchanged && time::parse_stored_due(raw).is_some() {
+        return Ok(Some(raw.to_string()));
+    }
+    match normalize_due_date(raw) {
+        Ok(due_date) => Ok(Some(due_date)),
+        Err(_) if unchanged => Ok(Some(raw.to_string())),
+        Err(message) => Err(LoTaRError::ValidationError(format!("Due date validation failed: {message}"))),
     }
 }
 

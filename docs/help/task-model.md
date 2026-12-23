@@ -33,7 +33,7 @@ Field | Type | Notes
 `deleted_at` | `RFC3339 string?` | Soft-deletion timestamp. Omitted for active tasks; persisted in YAML and exposed when deleted tasks are explicitly requested.
 `archived` | `boolean?` | `true` while the task file is in the project's `@archive` folder (read-only). Omitted otherwise; never stored in YAML, since the location decides.
 `moved_from` | `string[]?` | Earlier IDs of a task moved to another project, oldest first (`lotar task move`). Requests may use them; they resolve to this task. Omitted when empty.
-`due_date` | `string?` | ISO8601 date/time or natural-language token parsed by CLI validators.
+`due_date` | `string?` | `YYYY-MM-DD`, or an RFC3339 UTC timestamp when it has a time. CLI, REST, MCP, automation and answers accept the same values ([due-date](./due-date.md#supported-date-formats)): an ISO date, a date with a time, or a relative date such as `tomorrow` or `+3d`, saved as the date it means. Any other text and impossible dates such as `2026-02-30` are refused. An unreadable value already in a task file still loads, is ignored by the due filters, and doesn't block edits of other fields.
 `effort` | `string?` | CLI/service writes normalize time to hours with two decimal places (e.g., `90m` becomes `1.50h`) and points to `pt` (e.g., `5pts` becomes `5pt`). Direct YAML reads retain the stored string.
 `subtitle` | `string?` | Short secondary label; omitted unless explicitly set.
 `description` | `string?` | Markdown-friendly long description.
@@ -111,7 +111,7 @@ These extensions are separate from `custom_fields`. Top-level ones are not added
 
 ## Create/update payloads
 
-- `TaskCreate` accepts `title`, optional `project`, and optional metadata for `status`, `priority`, `task_type`, `reporter`, `assignee`, `due_date`, `effort`, `description`, `tags`, `acceptance_criteria`, `relationships`, `custom_fields`, `sprints`, and `releases`. Missing properties are defaulted downstream; enum strings are validated against the target project's configuration and an explicit `status` is stored atomically with creation.
+- `TaskCreate` accepts `title`, optional `project`, and optional metadata for `status`, `priority`, `task_type`, `reporter`, `assignee`, `due_date`, `effort`, `description`, `tags`, `acceptance_criteria`, `relationships`, `custom_fields`, `sprints`, and `releases`. Missing properties are defaulted downstream; enum strings are validated against the target project's configuration and an explicit `status` is stored atomically with creation. A `due_date` nobody can read is refused (REST: 400, MCP: `-32602`) and nothing is written, in `TaskUpdate` too.
 - `TaskUpdate` treats every field as optional with explicit null semantics: omitted = no-op, `null` = clear (where clearing is allowed), value = set. Empty string clears the clearable scalars (`reporter`, `assignee`, `due_date`, `effort`, `description`); empty array/object clears `tags`, `acceptance_criteria`, `relationships`, `custom_fields`, `sprints`, and `releases` (release IDs must exist). `title`, `status`, `priority`, and `task_type` treat `null` as omitted. List and map patches replace the whole value, and enum strings are validated against the task's project configuration.
 - Both structs share the same schema in `docs/openapi.json`.
 

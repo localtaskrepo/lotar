@@ -2,7 +2,7 @@ use crate::automation::types::{AutomationAction, AutomationComment, AutomationCo
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
-use crate::services::automation_service::SetPlan;
+use crate::services::automation_service::{CheckedField, SetPlan};
 use crate::types::{Priority, TaskStatus, TaskType};
 use std::time::Duration;
 
@@ -211,8 +211,9 @@ fn validate_action(action: Option<&AutomationAction>, (rule, event): (&str, &str
             if field.is_left_to_run(&value) {
                 continue;
             }
+            let problem = if field == CheckedField::DueDate { "unreadable" } else { "unknown" };
             result
-                .add_error(ValidationError::warning(Some("automation".to_string()), format!("Automation action sets unknown {} '{}'.", field.label(), value)));
+                .add_error(ValidationError::warning(Some("automation".to_string()), format!("Automation action sets {problem} {} '{value}'.", field.label())));
         }
         // An abstract profile runs no job (DEV-1369); templates and
         // directives are left to the run.

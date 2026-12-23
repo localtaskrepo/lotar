@@ -276,6 +276,9 @@ fn validate_option_set(key: &str, set: &OptionSet, config: &ResolvedConfig) -> L
     if let Some(task_type) = set.task_type.as_deref() {
         validation::parse_task_type(task_type, config).map_err(reason)?;
     }
+    if let Some(due_date) = set.due_date.as_deref() {
+        validation::resolve_due_date(due_date, None).map_err(reason)?;
+    }
     if let Some(effort) = set.effort.as_deref().filter(|effort| !effort.trim().is_empty()) {
         crate::utils::effort::parse_effort(effort).map_err(|err| invalid(format!("effort: {err}")))?;
     }

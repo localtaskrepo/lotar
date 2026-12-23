@@ -1,11 +1,10 @@
 title: Leftover build of a removed worktree stays when a killed test leaves a mode-000 folder in it
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T10:00:10.016505+00:00
-modified: 2026-12-23T11:01:12.350326+00:00
+modified: 2026-12-23T12:02:59.949699+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -13,6 +12,37 @@ relationships:
   - DEV-1583
   - local:LOCA-1429
   - DEV-1619
+comments:
+- date: 2026-12-23T12:02:43.539394+00:00
+  author: claude
+  text: |-
+    The sweep now deletes a leftover build that holds a folder without owner permissions, and its warning names the path that failed.
+
+    - **Fix:** when a delete fails, `remove_tree` (`build_root.rs`) opens folders the owner can't use and deletes once more. It only runs on builds that are being deleted anyway, and doesn't follow links.
+    - **Also:** removing a worktree deletes its build the same way, so it no longer reports a failure for such a folder.
+    - **Tests:** both failed before the fix. `leftover_builds_in_the_build_root_go_with_the_next_removal_or_cleanup` now uses a mode-000 folder; a new test checks the path in the warning (macOS only: it needs an undeletable file).
+    - **Changed expectation:** that first test used a read-only folder to make a build outlive its worktree. Such a build is now deleted, so the test expects that.
+    - **Not changed:** the renamed worktree folder (`.<ticket>.lotar-removed`) still stops at such a folder. This matters only for builds kept inside the worktree, without `build_root`.
+    - **Docs:** `docs/help/agent.md` describes the new behaviour.
+    - **Overlap with main:** none; `git merge-tree` is clean.
+  report:
+    commits:
+    - hash: 58b1930d5
+      what: leftover builds with closed folders are deleted; errors name the path
+    checks:
+    - command: npm run lint (its 7 parts, run side by side)
+      result: passed
+    - command: 'cargo nextest run: agent_safety_test, disk_gate, worktree (105 tests)'
+      result: passed
+    - command: npm run test:changed (9 smoke specs, 76 tests)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T100051.850Z-1407
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c548fb49be52b6f06f8d659d79de20d793cb3bea8af65562df8dd0d2ca1c60b
 description: |-
   Found by LOCA-1429 (2026-12-23): `/Volumes/Builds/jobs/lotar/DEV-1583` (8 GB, 5.3 GB of it unshared) outlived its worktree while the disk gate held jobs. The standards server logged `Could not delete the leftover build …: Permission denied (os error 13)` 22 times, without naming the path inside.
 
@@ -63,3 +93,26 @@ history:
   - field: tags
     old: health
     new: health, spare
+- at: 2026-12-23T11:57:42.337043+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T11:57:47.159219+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c548fb49be52b6f06f8d659d79de20d793cb3bea8af65562df8dd0d2ca1c60b
+- at: 2026-12-23T12:02:59.714475+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T12:02:59.949699+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -1,11 +1,10 @@
 title: 'UI instructions: show the details behind totals and short labels in a hover card'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T01:02:20.461821+00:00
-modified: 2026-12-23T11:51:39.790219+00:00
+modified: 2026-12-23T11:57:44.228609+00:00
 relationships:
   depends_on:
   - DEV-1606
@@ -95,6 +94,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51312586124, on `315d7c5958cb` before a clean rebase'
+- date: 2026-12-23T11:57:30.826530+00:00
+  author: automation
+  text: DEV-1608 is on main (`@localtaskrepo/lotar` at `9c8923b51`) and live for the applicable delivery steps.
 references:
 - file: .github/instructions/frontend.instructions.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31ae52de70e96aabf2f9b6cd65a815c1bc7d0cb92df2a7f989263f25c4e9301a
@@ -115,7 +117,6 @@ description: |-
 tags:
 - spare
 - small-diff
-- live-pending
 history:
 - at: 2026-12-23T01:02:24.588656+00:00
   actor: claude
@@ -244,4 +245,27 @@ history:
   - field: tags
     old: spare, small-diff
     new: spare, small-diff, live-pending
+- at: 2026-12-23T11:57:31.771794+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-pending
+    new: spare, small-diff, live-closing
+- at: 2026-12-23T11:57:33.525103+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T11:57:43.103628+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T11:57:44.228609+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-closing
+    new: spare, small-diff
 fix_provider: claude
