@@ -37,9 +37,9 @@ pub fn normalize_args(raw_args: &[String]) -> Result<Vec<String>, String> {
 
 /// `-status:done` after `lotar list` would reach Clap as `-s tatus:done`.
 /// Pass such excluded filters (DEV-5) to the query through the hidden
-/// `--query-term` option. Only terms that parse as an excluded filter with
-/// a key of two or more characters are moved, so short flags such as
-/// `-s Todo` or `-s=Todo` keep working.
+/// `--query-term` option. Only terms that parse as an excluded filter or
+/// field term (`-id:DEV-1`) with a key of two or more characters are moved,
+/// so short flags such as `-s Todo` or `-s=Todo` keep working.
 fn route_query_exclusions(args: &[String]) -> Vec<String> {
     let takes_query = |idx: usize| {
         args[..idx]
@@ -68,6 +68,10 @@ fn is_excluded_filter(arg: &str) -> bool {
         return false;
     }
     let parsed = crate::utils::search_syntax::parse(arg);
+    // `-id:DEV-1` and `-title:draft` are search text, not filters (DEV-1627).
+    if parsed.filters.is_empty() && parsed.errors.is_empty() {
+        return crate::utils::text_search::SearchQuery::parse(&parsed.text).is_excluded_field_term();
+    }
     parsed.text.is_empty() && parsed.errors.is_empty() && parsed.filters.keys().any(|key| key.strip_prefix('-').is_some_and(|k| k.chars().count() >= 2))
 }
 
@@ -584,6 +588,12 @@ mod tests {
         assert_eq!(
             crate::cli::preprocess::normalize_args(&args).unwrap(),
             to_vec(&["lotar", "list", "--query-term", "-status:done", "-s", "Todo", "-s=Todo", "-oauth"])
+        );
+        // Excluded field terms are search text; `-i` and `-t` are flags (DEV-1627).
+        let args = to_vec(&["lotar", "list", "-id:AB-1,AB-2", "-title:draft", "-i", "ui", "-tBug"]);
+        assert_eq!(
+            crate::cli::preprocess::normalize_args(&args).unwrap(),
+            to_vec(&["lotar", "list", "--query-term", "-id:AB-1,AB-2", "--query-term", "-title:draft", "-i", "ui", "-tBug"])
         );
         // Not a list command: left alone.
         let args = to_vec(&["lotar", "add", "-status:done"]);

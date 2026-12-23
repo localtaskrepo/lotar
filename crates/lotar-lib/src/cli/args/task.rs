@@ -872,7 +872,8 @@ pub struct TaskStatusArgs {
 #[derive(Args, Deserialize, Debug)]
 pub struct TaskSearchArgs {
     /// Search text and filters in the web search-box syntax, e.g.
-    /// `status:todo,done priority:high has:tag owner:alice "login redirect"`
+    /// `status:todo,done priority:high has:tag owner:alice "login redirect"`;
+    /// `id:DEV-1,DEV-2` prints one line with status and assignee per ticket
     #[arg(num_args = 0..)]
     #[serde(default, deserialize_with = "crate::api_types::deserialize_string_or_vec")]
     pub query: Vec<String>,

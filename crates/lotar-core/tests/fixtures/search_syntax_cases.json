@@ -645,5 +645,12 @@
     "filters": {
       "-parent": "DEV-1"
     }
+  },
+  {
+    "input": "id:DEV-1,DEV-2 -id:DEV-3,DEV-4 status:todo",
+    "text": "id:DEV-1,DEV-2 -id:DEV-3,DEV-4",
+    "filters": {
+      "status": "todo"
+    }
   }
 ]

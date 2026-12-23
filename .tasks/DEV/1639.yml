@@ -1,11 +1,10 @@
 title: 'Automation: a huge time span passes config validate, then crashes lotar serve on every ticket change; 12h is refused though documented'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T10:41:33.741751+00:00
-modified: 2026-12-23T12:43:20.744397+00:00
+modified: 2026-12-23T13:42:30.372295+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -13,6 +12,8 @@ relationships:
   - DEV-1590
   - DEV-1600
   - DEV-1629
+  - DEV-1523
+  - DEV-1641
 comments:
 - date: 2026-12-23T12:04:48.289028+00:00
   author: claude
@@ -67,10 +68,48 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1639` onto `main` conflicts in `crates/lotar-agent/src/services/automation_validation.rs`; lotar aborted the rebase, `agent/DEV-1639` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T13:06:01.328398+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `3f952d39c`.
+
+    - **Rebase:** conflict only in the `use` lines of `crates/lotar-agent/src/services/automation_validation.rs`; kept both imports (`CheckedField` from DEV-1629, `automation_matching` from this fix). `cargo check -p lotar-agent --all-targets` clean.
+    - **Setup:** `node ~/Development/standards/scripts/worktree.ts create` passed.
+    - **CI** on `8e42b7ab9`, run https://github.com/localtaskrepo/lotar/actions/runs/51335221439: attempt 1 failed only in `tests/perf.budgets.smoke.spec.ts` (already in the `wall-clock` group): "board, all projects, swimlanes page, first data: 2020 > 2000", 1% over on a page this Rust-only change doesn't touch. I reran the failed job and it passed, so all jobs are green.
+    - **Main:** fast-forwarded; ticket files in `.tasks` amended into the commit, giving `3f952d39c`; pushed `74eb07f0e..3f952d39c`. `merge/DEV-1639` deleted.
+    - **Trust:** no rule or config files changed, so not needed.
+    - **Follow-ups:** none left by the fix or review comments.
+  report:
+    commits:
+    - hash: 3f952d39c
+      what: huge time spans refused and safe, 12h accepted (rebased from 171beee6a)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51335221439
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51335221439
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51335221439 (attempt 2)
+  job: job-20261223T124304.195Z-497
+- date: 2026-12-23T13:11:07.208917+00:00
+  author: automation
+  text: DEV-1639 is on main (`@localtaskrepo/lotar` at `3f952d39c`, `step lotar` at `3f952d39c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3f952d39ccf1c855fe1b82b45ffa7266fbfeacfa
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ab6aa6c1ce4a26b84a003a72520168cbd953a33bc756449422f04162a6b61a8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1fec3325104e7c412e38ba0c18710ef2ebd34b11910e7aeb08b1d16dd16f4af8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A508623585d77127e102a38f8f25f0eb3fd49b4cd4d6d3c9a6d50c6d882e16723
+releases:
+- 34
 description: |-
   An automation rule with a very large time span passes `lotar config validate`, then crashes lotar on every ticket change it is checked against. In a release build that ends `lotar serve`. The same validator refuses `12h`, which the docs and its own error message recommend.
 
@@ -202,4 +241,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A508623585d77127e102a38f8f25f0eb3fd49b4cd4d6d3c9a6d50c6d882e16723
+- at: 2026-12-23T13:06:18.393247+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T13:11:06.905223+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T13:11:07.524086+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T13:11:07.922617+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T13:11:09.008153+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T13:11:14.686245+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T13:11:14.974398+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-23T13:42:30.372295+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1641"]}'
 fix_provider: claude

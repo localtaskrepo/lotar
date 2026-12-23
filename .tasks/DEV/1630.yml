@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T09:19:01.694901+00:00
-modified: 2026-12-23T12:18:18.650380+00:00
+modified: 2026-12-23T13:43:40.077921+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -57,9 +57,31 @@ comments:
     - **Main**: none of the touched files changed on `main` since the merge base `a0d07f09b`. DEV-1628 (Merging) also works on scan, so the merge may need a small rebase.
     - Not UI work; no stray files. No minor findings filed.
   job: job-20261223T121509.090Z-480
+- date: 2026-12-23T13:43:37.745850+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1630` onto `main` conflicts in `docs/help/scan.md`; lotar aborted the rebase, `agent/DEV-1630` is unchanged.
+
+    - Rebased `agent/DEV-1630` onto `main` (`81b927a07aaf`): `0b3e3bff700a`
+    - Waited 70 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `0b3e3bff700a`: https://github.com/localtaskrepo/lotar/actions/runs/51330445838
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51330445838'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51330445838'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51330445838'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a3b36193f5e27647538fcb53146bd8b6f28c6aa3f5d59414c8c298bd4c21c68
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa04ec883327a3ada3c9705452ca42352012c71a67b5b204c1f537eff740bddf3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9f329b9aa9755bb671591faa60fd90377c6833a52e085f0e83498d63a65e609
 description: |-
   `lotar scan` reads `[key=value]` blocks from a TODO, applies them to the ticket and removes them from the source line, but leaves them in the ticket's title.
 
@@ -173,4 +195,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T13:43:40.077921+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9f329b9aa9755bb671591faa60fd90377c6833a52e085f0e83498d63a65e609
 fix_provider: claude

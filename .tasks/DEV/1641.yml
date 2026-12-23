@@ -1,11 +1,10 @@
 title: 'Next prereleases have no files since next.2: a build GitHub gave no macOS runner is not retried when main has a newer commit'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T10:41:37.118466+00:00
-modified: 2026-12-23T12:46:07.776346+00:00
+modified: 2026-12-23T13:42:39.659188+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -13,6 +12,67 @@ relationships:
   - DEV-1523
   - DEV-1555
   - DEV-1561
+  - DEV-1639
+comments:
+- date: 2026-12-23T13:42:17.493245+00:00
+  author: claude
+  text: |-
+    A next build that got no macOS runner is now retried right after it fails, before `main`'s newer commits get a tag.
+
+    - **How it starts:** a new last job in `release.yml`, `retry-next`, dispatches `next.yml` when a next build fails. `next.yml` waits for that run to end, then reruns its failed jobs, up to 3 attempts per tag.
+    - **Not `workflow_run`, as the ticket suggested:** GitHub doesn't seem to fire it for runs its own token started, and ours are. In two public repos with such a setup, 0 of 21 and 0 of 30 of these runs triggered one. GitHub's docs say a dispatch by the token always works.
+    - **One build at a time:** no newer tag while the newest one is building or due a runner retry. After attempt 3 the next tag goes ahead.
+    - **Real build failures:** a newer commit still replaces them, as in DEV-1561.
+    - **Refused rerun:** if GitHub refuses the rerun, the newer commit gets its tag at once.
+    - **Never retried:** stable releases and runs someone cancelled. No paid or self-hosted runner added.
+    - **`next.7` failed too:** no runner for macOS x64, no files.
+    - **Tests:** the new ones failed before the fix. `docs/release-guide.md` has a table of all cases.
+    - **Overlap:** none with `main`; no other thread was running.
+
+    **Still needs a live run on GitHub**
+    - `retry-next` starts after a missing runner, and attempt 2 begins within minutes. This works only for tags made after the merge: `next.7` doesn't have the job, so its retries wait for the schedule or a start by hand.
+    - A stopped next build is not rerun.
+    - Whether three attempts are enough to get a free macOS runner. If not, paid runners are a question for the owner.
+  report:
+    commits:
+    - hash: 42e7ecfb8
+      what: retry a next build without a runner before tagging a newer commit
+    checks:
+    - command: npm run test:release
+      result: passed
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches these files
+    - command: cargo nextest run -p lotar-lib -E 'test(/^dev291/)'
+      result: passed
+    - command: dry run of next-prerelease.mjs on live GitHub data, writes stubbed
+      result: passed
+      reason: chose to rerun v0.18.0-next.7
+    - command: live retry on GitHub
+      result: not_run
+      reason: needs the merge and a failed next build
+    next: Review, then merge. Then start next.yml once by hand (gh workflow run next.yml) to retry the newest build without waiting for the schedule
+  job: job-20261223T104402.515Z-1460
+- date: 2026-12-23T13:42:30.189005+00:00
+  author: claude
+  text: |-
+    The commit to review is `8dd507afa`, not `42e7ecfb8` from the comment above.
+
+    - My amend had folded `main`'s DEV-1639 commit into mine. I rebuilt it on `main` (`3f952d39c`): 7 files, no conflict.
+    - The files are the same in both, so the checks above still hold.
+  report:
+    commits:
+    - hash: 8dd507afa
+      what: retry a next build without a runner before tagging a newer commit
+    dropped:
+    - hash: 42e7ecfb8
+      what: replaced by 8dd507afa, it had absorbed main's DEV-1639 commit by mistake
+    next: Review 8dd507afa, then merge. Then start next.yml once by hand (gh workflow run next.yml)
+  job: job-20261223T104402.515Z-1460
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af36ddc900bfac80fbf89b04043bbb940935d1f26e1bad11e9c79bc41ec3a4061
 description: |-
   The last four finished prereleases (`v0.18.0-next.3` to `next.6`) are public without a single file. The newest usable build is `next.2` from 2026-12-22 01:40 UTC. The release ticket DEV-1523 (due 2026-12-28) needs a next build that has served for 24 hours.
 
@@ -27,13 +87,13 @@ description: |-
   Possible fix, not tested: also start the retry when a Release run completes (`workflow_run`), not only on the schedule.
 
   ## Done when
-  - [ ] Failing tests come first, in `scripts/tests/next-prerelease.test.mjs`.
-  - [ ] A next build's Release run that failed because GitHub gave no runner is retried without waiting for the schedule, at most 3 attempts per tag, also when `main` has newer commits.
-  - [ ] Two Release runs don't compete for macOS runners: while a retry is running or due, no newer tag is made. After the last attempt the next new tag goes ahead.
-  - [ ] A run someone cancelled, and a stable release's run, are never retried by this.
-  - [ ] No paid or self-hosted runner is added; if free runners turn out not to be enough, that is a question for the owner.
-  - [ ] `docs/release-guide.md` (Failed next builds) and the comments in `next.yml` match.
-  - [ ] The hand-off says what still needs a live run on GitHub to prove it.
+  - [x] Failing tests come first, in `scripts/tests/next-prerelease.test.mjs`.
+  - [x] A next build's Release run that failed because GitHub gave no runner is retried without waiting for the schedule, at most 3 attempts per tag, also when `main` has newer commits.
+  - [x] Two Release runs don't compete for macOS runners: while a retry is running or due, no newer tag is made. After the last attempt the next new tag goes ahead.
+  - [x] A run someone cancelled, and a stable release's run, are never retried by this.
+  - [x] No paid or self-hosted runner is added; if free runners turn out not to be enough, that is a question for the owner.
+  - [x] `docs/release-guide.md` (Failed next builds) and the comments in `next.yml` match.
+  - [x] The hand-off says what still needs a live run on GitHub to prove it.
 tags:
 - spare
 history:
@@ -82,3 +142,36 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T13:34:56.368344+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T13:35:00.466642+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af36ddc900bfac80fbf89b04043bbb940935d1f26e1bad11e9c79bc41ec3a4061
+- at: 2026-12-23T13:42:17.249018+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-23T13:42:30.372667+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1639"]}'
+- at: 2026-12-23T13:42:39.399148+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T13:42:39.659188+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

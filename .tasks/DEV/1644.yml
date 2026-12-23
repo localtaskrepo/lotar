@@ -1,16 +1,54 @@
 title: 'lotar list: a misspelled filter such as asignee:bob is searched as text without a hint, so it finds nothing'
-status: Todo
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T10:45:21.606873+00:00
-modified: 2026-12-23T12:50:08.805445+00:00
+modified: 2026-12-23T14:00:05.077649+00:00
 effort: 3.88pt
 relationships:
   related:
   - DEV-1584
   - DEV-1642
+  - DEV-1627
+comments:
+- date: 2026-12-23T13:59:53.094292+00:00
+  author: claude
+  text: |-
+    `lotar list` now says when a word such as `asignee:bob` is no filter, and names the closest one.
+
+    - **Nothing found:** `"asignee:" is no filter, so it was searched as text. Did you mean "assignee:"?` For `created:` it ends with `See the filters: lotar help list`.
+    - **Excluded words** (`lotar list -- '-asignee:bob'`): the same hint also when tickets are found, but only if a real filter is close.
+    - **Written with `=`:** custom fields, `finding` and settings such as `archived` are proposed as `iteration=`, because `iteration:w2` is never a filter. An exact field name with a colon gets the hint too.
+    - **"Close"** means one typo, or two from eight letters, as in the text search.
+    - **No hint** for URLs, phrases, regular expressions, text prefixes, times and file positions (`12:30`, `main.rs:42`), or in JSON. It replaces the DEV-1584 hint. Matches and exit codes are unchanged.
+    - **Tests first:** `dev1644_unknown_filter_hint_test.rs` had 3 of 5 tests failing before the change.
+
+    **Overlap with DEV-1627** (`0c940ea61`, merging now): no text conflict, but the build breaks when both are in. It turns `Term.matcher` into the list `matchers`. In `SearchQuery::unscoped_words` (`text_search.rs`) replace
+    `.filter_map(|term| match &term.matcher {` with
+    `.flat_map(|term| &term.matchers).filter_map(|matcher| match matcher {`.
+    I tried both together with that change: 67 tests passed, DEV-1627's included.
+
+    **Not covered:** `lotar list -asignee:bob` without `--` is read as the flag `-a signee:bob`, as before, so it gets no hint.
+  report:
+    commits:
+    - hash: 55b768175
+      what: hint for unknown filter keys in lotar list
+    checks:
+    - command: npm run lint (its seven parts run separately)
+      result: passed
+    - command: 'cargo nextest: dev1644, dev1584, dev1583, dev75_cli_list, search_syntax, text_search (62 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: maps no UI or smoke spec to these files
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge; if DEV-1627 landed first, apply the one-line change to unscoped_words named above
+  job: job-20261223T104612.458Z-1464
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae27d972fbf348913ae07e068808ba7a5076cedf494979a533f231bf03d2ab002
 description: |-
   A misspelled filter in `lotar list` is silently read as search text, so the answer looks like a real "nothing found". Excluding with a misspelled key is worse: the filter does nothing and every ticket is listed.
 
@@ -82,3 +120,43 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T13:50:15.375737+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: ''
+- at: 2026-12-23T13:50:17.959208+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T13:55:25.911244+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T13:55:29.867537+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae27d972fbf348913ae07e068808ba7a5076cedf494979a533f231bf03d2ab002
+- at: 2026-12-23T13:59:53.287565+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1627"]}'
+- at: 2026-12-23T14:00:04.682181+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T14:00:05.077649+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

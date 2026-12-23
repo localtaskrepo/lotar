@@ -5,12 +5,13 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T09:16:18.031771+00:00
-modified: 2026-12-23T10:44:05.824048+00:00
+modified: 2026-12-23T13:59:54.869788+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1554
   - DEV-1622
+  - DEV-1644
 comments:
 - date: 2026-12-23T09:27:03.154915+00:00
   author: claude
@@ -56,9 +57,23 @@ comments:
     - **Minor, not filed:** `id:A, B` with a space reads `B` as a search word. This is documented as a limit, so I left it.
     - No UI pages changed, so no screenshots were needed. No owner decisions are involved and there are no stray files.
   job: job-20261223T092712.508Z-1371
+- date: 2026-12-23T13:43:21.788784+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1627` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1627` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-23T13:59:54.869788+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1644 (`55b768175`, going to review): both change `text_search.rs`.
+
+    - Nothing to do here if this ticket lands first.
+    - If DEV-1644 lands first, its `SearchQuery::unscoped_words` must read `matchers` instead of `matcher`; the exact line is in DEV-1644's hand-off comment.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b72996f2c1cb64006bc18da1cf5ddc65239f35cb8adb43c44b05feee3ca0b43
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abba2e083dc94b67b6e516dddbcb4e6d7bf2ca935a61dccaf0b7e223ca29d9cf7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d27fdaa18802a39861703f16b5a537e2617fad2cf5dca715fe06ed58f5778b5
 description: |-
   `lotar list 'id:DEV-1596,DEV-1597'` says `No tasks found`, though both tickets exist. `status:` and other list filters take a comma list, and `id:DEV-1596` alone works. The empty result reads as if the tickets were gone.
 
@@ -147,4 +162,14 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T13:43:24.150004+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d27fdaa18802a39861703f16b5a537e2617fad2cf5dca715fe06ed58f5778b5
+- at: 2026-12-23T13:59:53.287324+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1644"]}'
 fix_provider: claude

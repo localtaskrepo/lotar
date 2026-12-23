@@ -8,6 +8,8 @@ use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::services::task_list::{FieldSum, TaskQueryInput, sum_field};
 use crate::storage::DeletionFilter;
+use crate::storage::layout::ArchiveFilter;
+use crate::utils::text_search::{SearchQuery, Searchable};
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 use jiff::Timestamp;
 
@@ -34,7 +36,12 @@ impl CommandHandler for SearchHandler {
 
         renderer.log_debug("list: executing search");
         let tasks = crate::services::task_list::run(&ctx.storage, &query, Timestamp::now());
-        let rows = tasks.into_iter().map(|(id, task)| ListRow { repo: None, id, task }).collect();
+        let rows: Vec<ListRow> = tasks.into_iter().map(|(id, task)| ListRow { repo: None, id, task }).collect();
+        Self::warn_missing_ids(query.options.search.as_ref(), &rows, renderer, |input| {
+            let query = input.resolve(&ctx.config, resolver.path.as_path()).map_err(|e| e.cli_message())?;
+            let tasks = crate::services::task_list::run(&ctx.storage, &query, Timestamp::now());
+            Ok(tasks.into_iter().map(|(id, task)| ListRow { repo: None, id, task }).collect())
+        });
         Self::print_page(&args, project, resolver, renderer, rows, &[&query.config], None)
     }
 }
@@ -77,9 +84,52 @@ impl SearchHandler {
             }
         }
         Self::sort_by_flag(args, &mut input, &repos.configs())?;
-        let rows = repos.run(&input)?.into_iter().map(|found| ListRow { repo: Some(found.repo), id: found.id, task: found.task }).collect();
+        let rows_of = |repos: &AllRepos, input: &TaskQueryInput| -> LoTaRResult<Vec<ListRow>> {
+            Ok(repos.run(input)?.into_iter().map(|found| ListRow { repo: Some(found.repo), id: found.id, task: found.task }).collect())
+        };
+        let rows = rows_of(&repos, &input)?;
+        let search = input.text.as_deref().map(SearchQuery::parse);
+        // Every repo again, also those a `project` filter left out.
+        Self::warn_missing_ids(search.as_ref(), &rows, renderer, |input| rows_of(&AllRepos::open(resolver, None)?, &input));
         let warnings = std::mem::take(&mut repos.warnings);
         Self::print_page(args, project, resolver, renderer, rows, &repos.configs(), Some(warnings))
+    }
+
+    /// Name the IDs of an `id:A,B` list that no task has (DEV-1627). `find`
+    /// answers a query over every task, so one that another filter leaves
+    /// out, also a deleted or archived one, isn't called missing. When it
+    /// fails, as on a broken config of another repo, the listing still stands.
+    fn warn_missing_ids(
+        search: Option<&SearchQuery>,
+        rows: &[ListRow],
+        renderer: &crate::output::OutputRenderer,
+        find: impl FnOnce(TaskQueryInput) -> LoTaRResult<Vec<ListRow>>,
+    ) {
+        let not_in = |ids: &[String], rows: &[ListRow]| -> Vec<String> {
+            let has = |id: &String| {
+                let query = SearchQuery::parse(id);
+                rows.iter().any(|row| query.is_exact_id(&row.task.search_document(&row.id)))
+            };
+            ids.iter().filter(|id| !has(id)).cloned().collect()
+        };
+        let unlisted = not_in(search.map_or(&[], SearchQuery::listed_ids), rows);
+        if unlisted.is_empty() {
+            return;
+        }
+        let anywhere = TaskQueryInput {
+            text: Some(format!("id:{}", unlisted.join(","))),
+            deletion: DeletionFilter::All,
+            archived: ArchiveFilter::All,
+            ..TaskQueryInput::default()
+        };
+        let found = match find(anywhere) {
+            Ok(found) => found,
+            Err(err) => return renderer.log_debug(format_args!("list: could not check the listed IDs: {err}")),
+        };
+        let missing = not_in(&unlisted, &found);
+        if !missing.is_empty() {
+            renderer.emit_warning(format_args!("No task with this ID: {}", missing.join(", ")));
+        }
     }
 
     fn print_page(

@@ -16,7 +16,8 @@
 //!   to one field (id, title, subtitle, desc/description, criteria/acceptance,
 //!   tag(s), ref(s)/reference(s), comment(s)); `-title:draft` excludes.
 //!   A full task ID after `id:` (`id:STD-12`) matches that ID only, not
-//!   STD-120; partial IDs (`id:STD`) still match as text.
+//!   STD-120; partial IDs (`id:STD`) still match as text. A comma list
+//!   (`id:STD-12,STD-14`) matches any of its IDs (DEV-1627).
 //!
 //! Matching ignores case and common Latin accents (`uber` finds `über`), and
 //! keeps the old substring behaviour (`redir` finds `redirect`, `ATLS-2` finds
@@ -93,7 +94,8 @@ enum Matcher {
 
 #[derive(Clone, Debug)]
 struct Term {
-    matcher: Matcher,
+    /// Any of these must match: several for a comma list after `id:`, else one.
+    matchers: Vec<Matcher>,
     negated: bool,
     /// Limits the term to these fields (`title:`, `comment:` and so on).
     scope: Option<&'static [Field]>,
@@ -105,6 +107,8 @@ pub struct SearchQuery {
     terms: Vec<Term>,
     /// The whole query, folded, for the exact-ID bonus.
     whole: String,
+    /// Full task IDs of `id:A,B` lists that are not excluded, as typed.
+    listed_ids: Vec<String>,
 }
 
 /// The searchable text of one task. Borrowed, so stored tasks and API task
@@ -181,6 +185,7 @@ impl SearchQuery {
     fn parse_with(raw: &str, strict: bool) -> Result<Self, String> {
         let chars: Vec<char> = raw.chars().collect();
         let mut terms = Vec::new();
+        let mut listed_ids: Vec<String> = Vec::new();
         let mut i = 0;
         while i < chars.len() {
             if chars[i].is_whitespace() {
@@ -197,19 +202,35 @@ impl SearchQuery {
                 i += len;
                 fields
             });
-            let (mut matcher, next) = read_value(&chars, i, strict)?;
+            let (matcher, next) = read_value(&chars, i, strict)?;
+            let value = i..next;
             i = next;
-            if scope == Some(ID_SCOPE)
-                && let Some(Matcher::Word(text) | Matcher::Phrase(text)) = &matcher
-                && is_full_id(text)
-            {
-                matcher = Some(Matcher::Exact(text.clone()));
-            }
-            if let Some(matcher) = matcher {
-                terms.push(Term { matcher, negated, scope });
-            }
+            let Some(matcher) = matcher else {
+                continue;
+            };
+            let matchers = match matcher {
+                Matcher::Word(word) if scope == Some(ID_SCOPE) => {
+                    let typed: String = chars[value].iter().collect();
+                    let parts: Vec<&str> = typed.split(',').filter(|part| !part.is_empty()).collect();
+                    if !typed.contains(',') || parts.is_empty() {
+                        // Only commas: text that no ID contains, not an empty
+                        // term, which would match every task.
+                        vec![id_matcher(word)]
+                    } else {
+                        for part in parts.iter().filter(|part| !negated && is_full_id(&fold(part))) {
+                            if !listed_ids.iter().any(|known| fold(known) == fold(part)) {
+                                listed_ids.push((*part).to_string());
+                            }
+                        }
+                        parts.into_iter().map(|part| id_matcher(fold(part))).collect()
+                    }
+                }
+                Matcher::Phrase(text) if scope == Some(ID_SCOPE) && is_full_id(&text) => vec![Matcher::Exact(text)],
+                other => vec![other],
+            };
+            terms.push(Term { matchers, negated, scope });
         }
-        Ok(Self { terms, whole: fold(raw.trim()) })
+        Ok(Self { terms, whole: fold(raw.trim()), listed_ids })
     }
 
     /// True when the query has nothing to match (blank or only quotes).
@@ -219,13 +240,25 @@ impl SearchQuery {
 
     /// Whether a term is a quoted phrase or a regular expression.
     pub fn has_phrase_or_pattern(&self) -> bool {
-        self.terms.iter().any(|term| matches!(term.matcher, Matcher::Phrase(_) | Matcher::Regex(_)))
+        self.terms.iter().flat_map(|term| &term.matchers).any(|matcher| matches!(matcher, Matcher::Phrase(_) | Matcher::Regex(_)))
+    }
+
+    /// The full task IDs asked for in `id:A,B` lists, as typed and each once,
+    /// so a caller can name those that don't exist (DEV-1627).
+    pub fn listed_ids(&self) -> &[String] {
+        &self.listed_ids
     }
 
     /// Whether the query is one word that may match in any field: not
     /// excluded, not limited to a field.
     pub fn is_plain_word(&self) -> bool {
-        matches!(self.terms.as_slice(), [Term { matcher: Matcher::Word(_), negated: false, scope: None }])
+        matches!(self.terms.as_slice(), [Term { matchers, negated: false, scope: None }] if matches!(matchers.as_slice(), [Matcher::Word(_)]))
+    }
+
+    /// Whether the query is one excluded term limited to a field, such as
+    /// `-title:draft`.
+    pub fn is_excluded_field_term(&self) -> bool {
+        matches!(self.terms.as_slice(), [Term { negated: true, scope: Some(_), .. }])
     }
 
     /// Whether the task matches every term and none of the exclusions.
@@ -279,6 +312,11 @@ fn is_full_id(text: &str) -> bool {
     text.split_once('-').is_some_and(|(prefix, number)| {
         !prefix.is_empty() && prefix.chars().all(char::is_alphanumeric) && !number.is_empty() && number.chars().all(|c| c.is_ascii_digit())
     })
+}
+
+/// The matcher of one folded value after `id:`: a full ID matches only itself.
+fn id_matcher(text: String) -> Matcher {
+    if is_full_id(&text) { Matcher::Exact(text) } else { Matcher::Word(text) }
 }
 
 /// A field prefix such as `title:` at `start`, with its length including the
@@ -456,14 +494,19 @@ fn folded_fields<'a>(doc: &SearchDocument<'a>) -> Vec<FoldedField<'a>> {
     fields
 }
 
-/// The best score a term earns in any field it may search, or `None` when
-/// it matches none. Exact and substring matches are checked in every field
-/// before falling back to typo tolerance, which is the expensive part.
+/// The best score any of a term's matchers earns, or `None` when none matches.
 fn best_match(term: &Term, fields: &[FoldedField<'_>]) -> Option<u32> {
+    term.matchers.iter().filter_map(|matcher| best_matcher_score(matcher, term, fields)).max()
+}
+
+/// The best score a matcher earns in any field its term may search, or `None`
+/// when it matches none. Exact and substring matches are checked in every field
+/// before falling back to typo tolerance, which is the expensive part.
+fn best_matcher_score(matcher: &Matcher, term: &Term, fields: &[FoldedField<'_>]) -> Option<u32> {
     let in_scope = |field: &&FoldedField<'_>| term.scope.is_none_or(|scope| scope.contains(&field.field));
     let mut best = None;
     for field in fields.iter().filter(in_scope) {
-        let strength = match &term.matcher {
+        let strength = match matcher {
             Matcher::Word(text) => substring_strength(&field.text, text),
             Matcher::Phrase(text) => collapse_whitespace(&field.text).contains(text.as_str()).then_some(Strength::Word),
             Matcher::Regex(regex) => regex.is_match(field.raw).then_some(Strength::Word),
@@ -474,7 +517,7 @@ fn best_match(term: &Term, fields: &[FoldedField<'_>]) -> Option<u32> {
             best = Some(best.map_or(points, |current: u32| current.max(points)));
         }
     }
-    let Matcher::Word(text) = &term.matcher else {
+    let Matcher::Word(text) = matcher else {
         return best;
     };
     if best.is_some() || term.negated {
@@ -725,7 +768,7 @@ mod tests {
         assert!(matches("/api/tasks", &task));
         let lone = SearchQuery::parse("/ //");
         assert_eq!(lone.terms.len(), 2);
-        assert!(lone.terms.iter().all(|term| matches!(term.matcher, Matcher::Word(_))));
+        assert!(lone.terms.iter().flat_map(|term| &term.matchers).all(|matcher| matches!(matcher, Matcher::Word(_))));
     }
 
     #[test]
@@ -771,6 +814,34 @@ mod tests {
         // space (a literal word that this task does not contain).
         assert!(!matches("status:todo", &task));
         assert!(!matches("title: login", &task));
+    }
+
+    #[test]
+    fn id_scope_takes_a_comma_list() {
+        // DEV-1627: `id:A,B` found nothing.
+        let twelve = doc("STD-12", "Twelve", None, &[]);
+        let longer = doc("STD-120", "Mentions STD-12", None, &[]);
+        let moved = SearchDocument { moved_from: &["STD-14".to_string()], ..doc("WEB-3", "Moved", None, &[]) };
+        for query in ["id:STD-12,STD-14", "id:std-14,std-12", "id:STD-12,,STD-14,", "id:STD-12,STD-14,STD-12,NO-1"] {
+            assert!(matches(query, &twelve), "{query}");
+            assert!(matches(query, &moved), "{query}");
+            assert!(!matches(query, &longer), "{query}");
+        }
+        assert!(!matches("-id:STD-12,STD-14", &twelve));
+        assert!(!matches("-id:STD-12,STD-14", &moved));
+        assert!(matches("-id:STD-12,STD-14", &longer));
+        assert!(matches("id:STD-12,STD-14 title:twelve", &twelve));
+        assert!(!matches("id:STD-12,STD-14 title:twelve", &moved));
+        // Each entry matches as it does alone: a partial ID as text.
+        assert!(matches("id:WEB,STD-12", &moved));
+        assert!(!matches("id:WEB,STD-12", &longer));
+        // Only commas is no empty term, which would match every task.
+        assert!(!matches("id:,", &twelve));
+        // Quoted values and other fields keep their commas.
+        assert!(!matches("id:\"STD-12,STD-14\"", &twelve));
+        assert!(!matches("title:twelve,moved", &twelve));
+
+        assert_eq!(SearchQuery::parse("id:std-12,STD-12,WEB,NO-1 -id:STD-3,STD-4 id:STD-5").listed_ids(), ["std-12", "NO-1"]);
     }
 
     #[test]

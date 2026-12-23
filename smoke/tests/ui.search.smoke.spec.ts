@@ -86,6 +86,11 @@ describe('Task search (DEV-167)', () => {
                 await expect.poll(ids).toEqual(['3', '2']);
                 await searchFor('desc:oauth');
                 await expect.poll(ids).toEqual(['1']);
+                // DEV-1627: several IDs, listed or left out.
+                await searchFor('id:SRC-1,SRC-3,SRC-99');
+                await expect.poll(ids).toEqual(['3', '1']);
+                await searchFor('-id:SRC-1,SRC-3');
+                await expect.poll(ids).toEqual(['4', '2']);
                 await searchFor('/fix(/');
                 const searchError = page.getByTestId('tasks-search-error');
                 await searchError.waitFor({ state: 'visible' });

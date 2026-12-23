@@ -1,15 +1,46 @@
 title: config validate says 'All configurations are valid' while a project config can't be read
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T10:45:20.531724+00:00
-modified: 2026-12-23T12:50:08.085883+00:00
+modified: 2026-12-23T13:55:08.016415+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1642
+comments:
+- date: 2026-12-23T13:54:58.197155+00:00
+  author: claude
+  text: |-
+    `lotar config validate` now says what it checked and names the projects it left out.
+
+    - **Closing line:** `No errors in the global configuration`, `... the configuration of project 'Good One (GOOD)'`, or both joined with "and". "All" is gone.
+    - **Hint:** `Not checked: XYZ. Check one project with lotar config validate --project=<PREFIX>, or every project with lotar verify`. It also shows in JSON (an `info` line) and when the checked part has errors. It is missing when nothing was left out. If the global config can't be parsed, the run still stops at that error, before any hint.
+    - **Unchanged:** which scopes each flag checks, and the exit codes. A global-only run beside a broken project still exits 0, now with the hint.
+    - **Also fixed:** with `--format json`, warnings and errors were printed as plain text between the JSON lines. Each is now a JSON line.
+    - **Tests:** `test_config_validate_names_what_it_checked` and `test_config_validate_json_findings_are_json`, both seen failing before the fix. Old expectations updated in three test files.
+    - **Docs:** `docs/help/config.md`.
+    - **Overlap:** none. Rebased onto `b13153b6f`, which touches none of these files.
+  report:
+    commits:
+    - hash: e11b047a605ed587fd6f74e633e62521a1dfc94d
+      what: closing line names what was checked, hint for projects left out
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (336 config, init, automation and docs tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review
+  job: job-20261223T104605.999Z-1463
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7da40b755c2b1a59c35a1afc391a904fb3b0aa42da5fa4cabcd62121de3dd64f
 description: |-
   `lotar config validate` without flags checks only the global config, yet ends with "All configurations are valid!" and exit code 0. A project config that lotar can't read goes unnoticed, so a person or a CI step that runs the command gets a false all-clear.
 
@@ -22,11 +53,11 @@ description: |-
   **Plan**: keep the documented scope, make the message true.
 
   ## Done when
-  - [ ] A failing test comes first: a broken project config next to a valid global one.
-  - [ ] The closing line names only what was checked, for global, one project and both, in text and JSON. It never says "All" when a project was left out.
-  - [ ] When projects exist that the run didn't check, a hint points to `--project=<PREFIX>` and `lotar verify` (which checks every project). With no project left out, there is no hint.
-  - [ ] Which scopes each flag checks and the exit codes stay as they are; JSON output stays parseable.
-  - [ ] Existing tests that expect the old line are updated, and `docs/help/config.md` matches.
+  - [x] A failing test comes first: a broken project config next to a valid global one.
+  - [x] The closing line names only what was checked, for global, one project and both, in text and JSON. It never says "All" when a project was left out.
+  - [x] When projects exist that the run didn't check, a hint points to `--project=<PREFIX>` and `lotar verify` (which checks every project). With no project left out, there is no hint.
+  - [x] Which scopes each flag checks and the exit codes stay as they are; JSON output stays parseable.
+  - [x] Existing tests that expect the old line are updated, and `docs/help/config.md` matches.
 tags:
 - spare
 history:
@@ -75,3 +106,31 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T13:50:08.524557+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T13:50:11.215189+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7da40b755c2b1a59c35a1afc391a904fb3b0aa42da5fa4cabcd62121de3dd64f
+- at: 2026-12-23T13:54:58.621583+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-23T13:55:07.758009+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T13:55:08.016415+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

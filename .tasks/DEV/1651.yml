@@ -1,0 +1,43 @@
+title: lotar help relationships, reference and timeline say "No help available"; lotar task help edit skips the full-page line
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+created: 2026-12-23T14:03:12.464287+00:00
+modified: 2026-12-23T14:03:24.855567+00:00
+effort: 3.96pt
+relationships:
+  depends_on:
+  - DEV-1637
+  related:
+  - DEV-1637
+description: |-
+  Found in the review of DEV-1637 (its evidence, left out of its Done when).
+
+  - `lotar help relationships`, `lotar help reference` and `lotar help timeline` fail with "No help available", though `lotar help task relationships` now works.
+  - `lotar task help edit` prints clap's built-in help, without the `Full page:` line that `lotar task edit --help` adds.
+
+  ## Done when
+
+  - [ ] `lotar help relationships|reference|timeline` print the help of `lotar task relationships|reference|timeline` (or the task page).
+  - [ ] `lotar <group> help <subcommand>` prints the same as `lotar <group> <subcommand> --help`.
+  - [ ] Tests cover both.
+tags:
+- help
+- cli
+history:
+- at: 2026-12-23T14:03:13.304136+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1637"]}'
+- at: 2026-12-23T14:03:13.840574+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-23T14:03:24.855567+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1637"]}'

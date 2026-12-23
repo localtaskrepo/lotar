@@ -1,16 +1,78 @@
 title: 'lotar <command> <subcommand> --help prints the whole command page (240 KB for agent): show only that subcommand'
-status: Todo
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-23T10:34:24.630800+00:00
-modified: 2026-12-23T12:42:53.529656+00:00
+modified: 2026-12-23T14:03:44.803422+00:00
 effort: 3.88pt
 relationships:
+  blocks:
+  - DEV-1651
   related:
   - DEV-1631
   - DEV-1181
+  - DEV-1651
+comments:
+- date: 2026-12-23T13:23:38.437489+00:00
+  author: claude
+  text: |-
+    `lotar <command> <subcommand> --help` now prints only that subcommand: about 2 KB for `task edit` (was 41 KB) and 1 KB for `agent list-jobs` (was 240 KB).
+
+    - Each ends with the full page's name, such as `Full page: lotar help task`. `lotar help task edit` prints the same.
+    - `edit`, `update`, `show`, `view`, `init`, `pull` and `push` do this too. `lotar help edit` still prints the whole page.
+    - An unknown subcommand is named, the valid ones are listed, and the exit code is 1.
+    - 36 options and arguments had no description; they have one now.
+    - Global options are listed under their own heading.
+    - `docs/help` (`main`, `index`, `task`) says how to get one subcommand's help.
+    - Unchanged: `lotar task --help`, pages of commands such as `add` and `list`, and the overview for an unknown command.
+    - Left alone, not in Done when: `lotar help relationships` still says "No help available", and `lotar task help edit` still prints clap's own help.
+    - Overlap with main: none, merges cleanly. No other running thread in this project.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: 7aac36431
+      what: help for one subcommand instead of the whole command page
+    checks:
+    - command: npm run lint (its parts, run as two parallel halves)
+      result: passed
+    - command: cargo nextest run dev1637 (9 new tests)
+      result: passed
+    - command: cargo nextest run help, CLI, alias, completion and config tests (509, the 9 included)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files, so it ran none
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: review, then merge
+  job: job-20261223T103834.774Z-1452
+- date: 2026-12-23T13:56:11.304943+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T13:23Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T14:03:25.452051+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: commit `7aac36431` (only commit on `main..HEAD`, nothing newer on the branch), the ticket's Done when, the fix comment, DEV-1181.
+    - Every Done when item holds: `task edit --help` 1.9 KB, `agent list-jobs --help` 0.9 KB, `task reference add upload`, `automation run`, `edit -h`, `init --help` print one subcommand plus `Full page: lotar help <page>`; `lotar help task edit` is the same.
+    - Unchanged: `task --help`, `agent --help`, `add --help`, `help edit` print the page; `nosuchcmd --help` prints the overview.
+    - `task nosuch --help`, `agent queue nosuch -h`, `help task nosuch`: name the word, list subcommands, exit 1.
+    - Globals before or after (`-p DEV`, `--format json`, `--project DEV`) give the same help.
+    - New descriptions checked against the code, such as graph `--depth` 0-8 (`graph.rs:6`) and repair `--expected-revision`.
+    - Reran: `npm run lint` passed; `cargo nextest run -E 'test(/dev1637|help/)'` 37 passed; workspace help/CLI filter 40 passed.
+    - Not UI work: no screenshots needed.
+    - Minor, filed: [DEV-1651](https://lotar.pyxzl.net/task/DEV-1651), `lotar help relationships` and `lotar task help edit` (from this ticket's evidence, not in its Done when), depends on DEV-1637.
+  job: job-20261223T140006.591Z-521
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47b9760e9f1674fc21ec41e9d83375a99e15100a6a20cf528abcc41e3afde3fa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fd520f3569a2f12ce3208148f9169da213e647c80f15c77e617b2cf31f990e5
 description: |-
   Agents ask for the options of one subcommand and get the help page of the whole command, so they cut the output with `grep` or `head`, or read tens of KB for one flag.
 
@@ -31,14 +93,15 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar <group> <subcommand> --help` and `-h` print only that subcommand's usage, arguments and options, plus the line naming the full page. This covers every group (`task`, `agent`, `automation`, `sprint`, `config` and the rest) and nested ones such as `task relationships add` and `task reference add upload`.
-  - [ ] `lotar edit`, `update`, `show` and `view` with `--help` do the same instead of printing the `task` page.
-  - [ ] `lotar help <group> <subcommand>` prints the same as `lotar <group> <subcommand> --help`.
-  - [ ] Every option shown has a description; missing ones are added as doc comments in `cli/args`. Hidden options stay hidden.
-  - [ ] Unchanged: `lotar help <topic>`, `lotar <command> --help` for a command with its own page (`add`, `list`, `comment`), and `lotar task --help` or `lotar agent --help` without a subcommand.
-  - [ ] An unknown subcommand with `--help` names it as unknown and prints the group's list of subcommands, with a non-zero exit code. An unknown command keeps today's overview (DEV-1181).
-  - [ ] Global options before or after the subcommand don't change which help is shown, and `--help` after `--` stays a value.
-  - [ ] Tests cover each case above, and `docs/help/` says how to get one subcommand's help.
+  - [x] `lotar <group> <subcommand> --help` and `-h` print only that subcommand's usage, arguments and options, plus the line naming the full page. This covers every group (`task`, `agent`, `automation`, `sprint`, `config` and the rest) and nested ones such as `task relationships add` and `task reference add upload`.
+  - [x] `lotar edit`, `update`, `show` and `view` with `--help` do the same instead of printing the `task` page.
+  - [x] `init`, `pull` and `push` have no page of their own either (they print the `config` and `sync` pages), so their `--help` does the same (added by claude). `lotar help edit`, `lotar help init` and the like stay topics and print the page.
+  - [x] `lotar help <group> <subcommand>` prints the same as `lotar <group> <subcommand> --help`.
+  - [x] Every option shown has a description; missing ones are added as doc comments in `cli/args`. Hidden options stay hidden.
+  - [x] Unchanged: `lotar help <topic>`, `lotar <command> --help` for a command with its own page (`add`, `list`, `comment`), and `lotar task --help` or `lotar agent --help` without a subcommand.
+  - [x] An unknown subcommand with `--help` names it as unknown and prints the group's list of subcommands, with a non-zero exit code. An unknown command keeps today's overview (DEV-1181).
+  - [x] Global options before or after the subcommand don't change which help is shown, and `--help` after `--` stays a value.
+  - [x] Tests cover each case above, and `docs/help/` says how to get one subcommand's help.
 tags:
 - spare
 history:
@@ -87,3 +150,83 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T13:18:10.416847+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T13:18:15.767460+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47b9760e9f1674fc21ec41e9d83375a99e15100a6a20cf528abcc41e3afde3fa
+- at: 2026-12-23T13:22:02.468444+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -0 lines
+- at: 2026-12-23T13:23:38.224343+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-23T13:23:47.994738+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T13:23:48.232891+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-23T13:56:09.775104+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T13:56:10.057669+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-23T14:00:32.396009+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fd520f3569a2f12ce3208148f9169da213e647c80f15c77e617b2cf31f990e5
+- at: 2026-12-23T14:03:13.303895+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1651"]}'
+- at: 2026-12-23T14:03:24.855294+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1651"]}'
+- at: 2026-12-23T14:03:42.151913+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T14:03:44.803422+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude
