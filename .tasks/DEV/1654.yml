@@ -1,17 +1,19 @@
 title: lotar stats effort --by with a misspelled field prints one total without a name instead of an error
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T14:30:42.343434+00:00
-modified: 2026-12-23T16:41:41.567625+00:00
+modified: 2026-12-23T19:14:31.964052+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1636
   - DEV-1646
   - DEV-1658
+  - DEV-1661
+  - DEV-1656
 comments:
 - date: 2026-12-23T14:54:29.616155+00:00
   author: claude
@@ -49,8 +51,53 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261223T143135.469Z-1570
+- date: 2026-12-23T18:46:03.265704+00:00
+  author: claude
+  text: |-
+    DEV-1661 (`e29837076`, in review) removes the `mod` list your branch adds a line to
+
+    - When it lands first, your rebase conflicts once in `crates/lotar-lib/tests/integration.rs`: keep main's version and drop your `mod` line. The test file runs without it.
+- date: 2026-12-23T18:46:31.669862+00:00
+  author: claude
+  text: 'Overlap with DEV-1656 (`174542a7c` on `agent/DEV-1656`, not merged yet): only the `mod` lines in `crates/lotar-lib/tests/integration.rs` conflict; keep both. `stats/effort.rs`, `stats/common.rs` and `docs/help/stats.md` merge without a conflict (not built together).'
+- date: 2026-12-23T18:49:06.720202+00:00
+  author: claude
+  text: |-
+    DEV-1658 (`e0c9ceb73` on `agent/DEV-1658`) contains this ticket's shared check, copied unchanged from `8f2841be8`.
+
+    - Copied: `declared_name`, `custom_field_key`, `scope_configs` and the `--sort-by` change. The `--by` change and its tests are only here.
+    - Either branch can land first. If the review changes one of these functions, the second to land needs the same change.
+    - `agent/DEV-1654` conflicts with main in `crates/lotar-lib/tests/integration.rs` (the list of test files).
+- date: 2026-12-23T19:14:12.087499+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed** `8f2841be8` (only commit in `main..HEAD`), against the Done when, comments #1–#5, DEV-1658's copy of the shared check, and main's newer commits to the touched files.
+    - **Done when**: each point holds. `custom_field_key` in `cli/handlers/mod.rs` is shared with `--sort-by`. `scope_configs` covers `--project`, `--global` and nested workspaces. `field:<name>` (also `FIELD:`) always works. Built-in keys work in any case. Text shows `(none)`, JSON keeps `"key": ""`. `docs/help/stats.md` says both.
+    - **Refactor**: `resolve_filter_name` in `lotar-core/src/utils/custom_fields.rs` still behaves as before. Only the new `declared_name` leaves out the `*` wildcard, so `--where` and REST filters are unchanged.
+    - **Failing first**: with main's code and the branch's test file, 4 of the 6 `dev1654_effort_by_test` tests fail. The 2 that pass there are the regression guards (built-in keys, `field:`).
+    - **Manual check** (scratch workspace, branch build): `--by asignee` exits 1, also with `--format json`. `--by ASSIGNEE`, `tag` and `field:sprint` work. `--by due` is refused (it grouped into one unnamed row before). `--project NOPE` behaves as on main.
+    - **Merge note**: `crates/lotar-lib/tests/integration.rs` conflicts with main (`dev1653_member_names_test` is on the line next to it). Keep both lines. No minor findings were filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E dev1654 + sort/where/effort/stats/custom_fields specs (407 tests)
+      result: passed
+    - command: dev1654_effort_by_test on main's code
+      result: passed
+      reason: 4 of 6 fail there, as expected
+    - command: npm test
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change, the merge runs it
+  job: job-20261223T164141.893Z-1638
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49bd6e5369e8f39819f1e86973dfa33a89048a1a799e561da80c682a8db788a6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad40359a498fcc5744beef35034448eb184acd74b547c42d2279190a9bce15e7e
 description: "`lotar stats effort --by asignee` exits 0 and prints the effort of all tickets as one row without a name, so a typo looks like a result.\n\n**Seen** (scratch workspace, built from `e490a8723`, one ticket with 3h, default config):\n\n```text\n$ lotar stats effort --by asignee\n    3.00h  \n$ lotar list --sort-by asignee\nInvalid --sort-by 'asignee': not a builtin key or declared custom field (use field:asignee for any custom field)\n```\n\n`docs/help/stats.md` says `--by` takes the built-in keys, declared custom fields, or `field:<name>`.\n\nTickets without a value are also an unnamed row (`    0.00h  `) in text output, for example with `--by assignee`. `stats comments-by-author` prints `(no author)` there.\n\n**Cause**: `crates/lotar-lib/src/cli/handlers/stats/effort.rs` turns a key it can't resolve into an empty group (`unwrap_or_else(|| vec![String::new()])`). The check `--sort-by` uses is `sort_key` in `crates/lotar-lib/src/cli/handlers/task/search.rs`.\n\n## Done when\n- [ ] Failing tests come first.\n- [ ] `--by` with a name that is neither a built-in key nor a declared custom field exits 1 with a message like the one of `--sort-by`, which names `field:<name>` as the way to use an undeclared field. Share the check with `--sort-by` where it fits.\n- [ ] With `--global`, a field declared in any of the counted projects is accepted.\n- [ ] `field:<name>` is always accepted, also when no ticket has the field. Every built-in key in the docs still works, in any letter case that works today.\n- [ ] In text output the row of tickets without a value says so, such as `(none)`. JSON keeps `\"key\": \"\"`, so scripts don't break.\n- [ ] `docs/help/stats.md` says both."
 tags:
 - spare
@@ -106,4 +153,37 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-23T18:46:03.653242+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1661"]}'
+- at: 2026-12-23T18:46:32.452808+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1656"]}'
+- at: 2026-12-23T19:09:33.174515+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad40359a498fcc5744beef35034448eb184acd74b547c42d2279190a9bce15e7e
+- at: 2026-12-23T19:14:31.346363+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T19:14:31.964052+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

@@ -3,7 +3,7 @@
 
 use crate::common::cli::{Run, lotar_in};
 use clap::Command;
-use lotar::cli::subcommand_help::{HelpRequest, for_flag, for_topic};
+use lotar::cli::subcommand_help::{HelpRequest, for_flag, for_help_word, for_topic};
 
 fn words(line: &str) -> Vec<String> {
     line.split_whitespace().map(String::from).collect()
@@ -159,4 +159,68 @@ fn help_after_the_separator_is_a_value() {
     let out = lotar_in(dir.path()).stdout_ok(&["add", "-p", "SEP", "--", "--help"]);
     assert!(out.contains("Created task"), "{out}");
     assert!(lotar_in(dir.path()).stdout_ok(&["show", "SEP-1"]).contains("--help"));
+}
+
+/// DEV-1651: a word that is neither a command nor a page is looked up below `task`.
+#[test]
+fn a_topic_without_a_page_shows_the_task_subcommand() {
+    for topic in ["relationships", "reference", "timeline", "relationships add", "reference add upload", "delete"] {
+        let help = text_of(by_topic(topic));
+        assert!(help.contains(&format!("Usage: lotar task {topic}")), "{topic}: {help}");
+        assert_eq!(help, text_of(by_flag(&format!("task {topic}"))), "{topic}");
+    }
+    // `history` is a task subcommand too, but has a page.
+    assert_eq!(by_topic("history"), HelpRequest::Page("history".into()));
+    assert_eq!(by_topic("topics"), HelpRequest::Page("topics".into()));
+    assert_eq!(by_topic("nosuchcmd"), HelpRequest::Page("nosuchcmd".into()));
+    assert!(matches!(by_topic("reference nope"), HelpRequest::UnknownSubcommand(_)));
+}
+
+fn by_help_word(line: &str) -> Option<HelpRequest> {
+    let words = words(line);
+    for_help_word(&words[0], &words[1..])
+}
+
+/// DEV-1651: `lotar task help edit` is `lotar task edit --help`, at every level of every group.
+#[test]
+fn the_help_word_of_a_group_shows_the_same_as_the_flag() {
+    walk(&lotar::cli::base_command(), "", &mut |path, _| {
+        let names = words(path);
+        for at in 1..names.len() {
+            let line = format!("{} help {}", names[..at].join(" "), names[at..].join(" "));
+            assert_eq!(by_help_word(&line), Some(by_flag(path)), "lotar {line}");
+            assert_eq!(by_flag(&line), by_flag(path), "lotar {line} --help");
+        }
+    });
+    assert_eq!(by_help_word("task reference help"), Some(by_flag("task reference")));
+    assert_eq!(by_help_word("task -p help help edit"), Some(by_flag("task edit")));
+    assert!(matches!(by_help_word("task help nope"), Some(HelpRequest::UnknownSubcommand(_))));
+    // Not a request for one subcommand's help, or not a request at all.
+    for line in ["task help", "task edit", "task nope help", "task edit help", "task add help", "add help", "task -- help edit", "nosuchcmd help edit"] {
+        assert_eq!(by_help_word(line), None, "{line}");
+    }
+}
+
+#[test]
+fn the_binary_answers_help_words_and_task_topics() {
+    let dir = tempfile::tempdir().unwrap();
+    for (args, same) in [
+        (&["help", "relationships"][..], &["task", "relationships", "--help"][..]),
+        (&["help", "reference"], &["task", "reference", "--help"]),
+        (&["help", "timeline"], &["task", "timeline", "--help"]),
+        (&["task", "help", "edit"], &["task", "edit", "--help"]),
+        (&["agent", "help", "queue", "move"], &["agent", "queue", "move", "--help"]),
+        (&["-p", "X", "task", "reference", "help", "add"], &["task", "reference", "add", "--help"]),
+    ] {
+        let help = lotar_in(dir.path()).stdout_ok(args);
+        assert!(help.contains("\nFull page: lotar help "), "{args:?}: {help}");
+        assert_eq!(help, lotar_in(dir.path()).stdout_ok(same), "{args:?}");
+    }
+    let out = lotar_in(dir.path()).output_of(&["task", "help", "nope"]);
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{err}");
+    assert!(err.contains("Unknown subcommand 'nope' for 'lotar task'"), "{err}");
+    // A title stays a title.
+    let added = lotar_in(dir.path()).stdout_ok(&["task", "add", "-p", "HLP", "help"]);
+    assert!(added.contains("Created task"), "{added}");
 }

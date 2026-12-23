@@ -1,11 +1,10 @@
 title: 'lotar comment: a second --next or a check result like ''not run'' or ''pass'' refuses the whole hand-off comment'
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T09:16:13.115906+00:00
-modified: 2026-12-23T12:01:07.953112+00:00
+modified: 2026-12-23T18:37:16.716244+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1609
   - DEV-1629
   - DEV-1631
+  - DEV-1523
 comments:
 - date: 2026-12-23T10:29:41.479448+00:00
   author: claude
@@ -62,9 +62,91 @@ comments:
     - `worktree.ts create` ran without error. No UI change, so no screenshots needed.
     - Note, not filed: a check with no result word whose command ends in an option like `--grep=pass` is now read as `passed` instead of refused. An agent always writes a result, so this is unlikely in practice.
   job: job-20261223T115744.303Z-472
+- date: 2026-12-23T18:30:40.103108+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1626` is in `main`.
+
+    - Rebased `agent/DEV-1626` onto `main` (`81b927a07aaf`): `bfd6df1151fe`
+    - Waited 6 h 3 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `bfd6df1151fe`: https://github.com/localtaskrepo/lotar/actions/runs/51329750935
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1626` onto `main` (`15ae64dcfa72`): `ac04105d5e26`
+    - The CI run passed on `bfd6df1151fe`, and the rebase onto `main` was clean: `ac04105d5e26` landed without a new run
+    - Fast-forwarded `main` to `ac04105d5e26`
+    - Amended the pending `.tasks` changes into the merged commit: `eb39dc1e06a7`
+    - Pushed 22 commits to `origin/main`
+  report:
+    commits:
+    - hash: f6a7adc86
+      what: DEV-1629 REST and MCP save any text as a ticket's due date, so the ticket drops out of the due filters
+    - hash: 74eb07f0e
+      what: DEV-1603 task diff --fields --commit compares with the wrong commit, so it shows wrong changes for all but the newest
+    - hash: 3f952d39c
+      what: 'DEV-1639 Automation: a huge time span passes config validate, then crashes lotar serve on every ticket change; 12h is refused though documented'
+    - hash: b13153b6f
+      what: Copy configs/lotar/automation.yml from standards (repo health, STD-1218)
+    - hash: 898cb3de0
+      what: 'DEV-1627 lotar list ''id:A,B'' finds nothing: take several ticket IDs, for one status line per ticket'
+    - hash: b4d060068
+      what: DEV-1630 Tickets created by scan keep [priority=high] and other attribute blocks in their title
+    - hash: f9c50deb5
+      what: 'DEV-1609 Web UI: hover cards for totals and short labels whose details are already loaded'
+    - hash: 9460529b9
+      what: DEV-1628 lotar scan stops at the first TODO with an invalid attribute, after it already created tickets for earlier ones
+    - hash: d19071a11
+      what: 'DEV-1637 lotar <command> <subcommand> --help prints the whole command page (240 KB for agent): show only that subcommand'
+    - hash: 40195ef7a
+      what: DEV-1643 config validate says 'All configurations are valid' while a project config can't be read
+    - hash: 6ce6346d4
+      what: 'DEV-1640 Releases: two can share a label, so lotar release delete <label> can delete the wrong one'
+    - hash: 2a4a63d46
+      what: 'DEV-1644 lotar list: a misspelled filter such as asignee:bob is searched as text without a hint, so it finds nothing'
+    - hash: 95b2f1e31
+      what: DEV-1633 Leftover build of a removed worktree stays when a killed test leaves a mode-000 folder in it
+    - hash: '220750747'
+      what: DEV-1645 Titles accept line breaks, so lotar list prints one ticket over several lines
+    - hash: d01efa5a2
+      what: DEV-1636 Effort totals of several huge valid efforts overflow to null in stats effort
+    - hash: e8c79a0c8
+      what: 'DEV-1641 Next prereleases have no files since next.2: a build GitHub gave no macOS runner is not retried when main has a newer commit'
+    - hash: 641dc01aa
+      what: 'DEV-1634 Every job worktree checks out a full copy of .tasks: 0.2 to 0.5 GB each, about 25 GB on the Builds volume'
+    - hash: 46b4614e0
+      what: DEV-1652 lotar comment with an empty text lists the comments and exits 0, so a lost comment looks saved
+    - hash: ef05ff279
+      what: Copy configs/lotar/automation.yml from standards (repo health)
+    - hash: 9df0e2045
+      what: DEV-1653 REST and MCP save any text as assignee or reporter, and add it to the project's members
+    - hash: 15ae64dcf
+      what: DEV-1649 lotar agent queue --format json leaves out jobs queued in lotar serve, so scripts think those tickets have no job
+    - hash: eb39dc1e0
+      what: 'DEV-1626 lotar comment: a second --next or a check result like ''not run'' or ''pass'' refuses the whole hand-off comment'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51329750935, on `bfd6df1151fe` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51329750935, on `bfd6df1151fe` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51329750935, on `bfd6df1151fe` before a clean rebase'
+- date: 2026-12-23T18:36:59.702955+00:00
+  author: automation
+  text: DEV-1626 is on main (`@localtaskrepo/lotar` at `eb39dc1e0`, `step lotar` at `eb39dc1e0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: eb39dc1e06a728e5fb9a1144cb82834d61377390
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add1b10aa1b94d4b7454375124108344852f46ca5251a1a27751cee89bb7de72c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cb0400a4116e9ddd16749a16f77578c38a38f95a150295cd5bf454445ca1002
+releases:
+- 34
 description: |-
   `lotar comment` refuses a whole hand-off comment when `--next` is given twice or a `--check` result is worded slightly differently. The agent has to send the comment again, and a status command in the same script still runs, so the ticket can move on before its hand-off is there.
 
@@ -187,5 +269,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-23T18:30:44.018378+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T18:36:58.749487+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T18:37:01.325440+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T18:37:02.513740+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T18:37:04.162778+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T18:37:16.282289+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T18:37:16.716244+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

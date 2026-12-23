@@ -63,6 +63,10 @@ fn main() {
         show_help(command_idx.map_or(HelpRequest::Overview, |idx| subcommand_help::for_flag(&args[idx], &args[idx + 1..])));
         return;
     }
+    if let Some(request) = command_idx.and_then(|idx| subcommand_help::for_help_word(&args[idx], &args[idx + 1..])) {
+        show_help(request);
+        return;
+    }
     // Group commands without a subcommand show their overview page.
     if let Some(idx) = command_idx
         && idx + 1 == args.len()

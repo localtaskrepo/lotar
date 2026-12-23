@@ -1,0 +1,59 @@
+title: 'A bare ticket number finds different tickets per command: due-date 3 works, due-date 3 --clear says not found, sprint add ignores --project'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T18:50:59.037204+00:00
+modified: 2026-12-23T18:53:57.107033+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1663
+  - DEV-1221
+description: |-
+  Found by the spare pass DEV-1663 (build of `eb39dc1e0`, scratch workspace with projects `AAA` (default, `AAA-1` only) and `BBB` (`BBB-1` to `BBB-3`)).
+
+  A bare number such as `3` names a different ticket depending on the command.
+
+  **Finds BBB-3** (default project first, else the only ticket with that number): `show`, `status`, `priority`, `effort`, `due-date 3 friday`, `assignee 3 bob`, `comment`, `edit`, `task delete`, `task relationships 3`, `task reference add`.
+
+  **Looks only for AAA-3 and says "not found"**: `due-date 3 --clear`, `assignee 3 --clear`, `task archive`, `task relationships add`, `task timeline`, `task history`, `task diff`, `task at`, `stats status --time-in-status`, `task move`. So `due-date 3 friday` works and `due-date 3 --clear` right after it fails.
+
+  **Ignores the default project and `--project`**: `sprint add --sprint 1 1` and `sprint add --sprint 1 1 -p AAA` both fail with "Task '1' matches multiple storage locations", while `effort 1` reads `AAA-1`.
+
+  Cause: only `load_task` and `load_task_including_deleted` (`crates/lotar-lib/src/cli/handlers/task/mutation.rs`) fall back to `Storage::resolve_numeric_id`. The others call `resolve_full_task_id`/`get_full_task_id` alone, `resolve_task_file` in `task/history.rs` builds the ID itself, and `resolve_task_identifier` in `crates/lotar-tasks/src/services/sprint_assignment.rs` calls only `resolve_numeric_id`.
+
+  ## Done when
+
+  - [ ] Failing tests first, for one command of each failing group.
+  - [ ] One shared lookup decides what a bare number means: with `--project`, that project only; otherwise the current or default project's ticket, else the only ticket with that number, else an error (not found, or a list of the matching IDs). It replaces the separate versions named above.
+  - [ ] All commands listed above use it, also `task unarchive`, `sprint move`, `sprint remove` and `agent run`. Check the remaining callers of `get_full_task_id`, `resolve_full_task_id` and `resolve_numeric_id`, and name in the hand-off any left out and why.
+  - [ ] `sprint add 3 7` still reads `3` as the sprint when sprint #3 exists (DEV-1221).
+  - [ ] Full IDs, old IDs of moved tickets, and tickets of other repos resolve as today.
+  - [ ] A number that fits several tickets, none in the current project, changes nothing and exits 1.
+  - [ ] The help pages that explain numeric IDs (`docs/help/cli-tour.md`, `status.md`, `assignee.md`, `due-date.md`, `effort.md`, `priority.md`, `comment.md`, `stats.md`) state the same rule.
+tags:
+- spare
+history:
+- at: 2026-12-23T18:51:00.622099+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1221"]}'
+- at: 2026-12-23T18:51:02.247954+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T18:53:54.304185+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T18:53:57.107033+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

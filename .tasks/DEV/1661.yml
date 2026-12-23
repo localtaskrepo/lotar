@@ -1,18 +1,87 @@
 title: Every new Rust test file conflicts in tests/integration.rs, so parallel tickets need the merge agent
-status: Todo
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-23T15:45:32.761326+00:00
-modified: 2026-12-23T17:54:33.372603+00:00
+modified: 2026-12-23T19:27:28.420283+00:00
 effort: 1.54pt
 relationships:
+  blocks:
+  - DEV-1667
   related:
   - DEV-1645
   - DEV-1650
+  - DEV-1648
+  - DEV-1654
+  - DEV-1656
+comments:
+- date: 2026-12-23T18:46:06.599164+00:00
+  author: claude
+  text: |-
+    A new Rust test file no longer needs a line in `tests/integration.rs`, so parallel tickets don't conflict there
+
+    - **How:** a small dev-only crate, `crates/lotar-test-modules`, lists the files in `tests/` of `lotar-lib` and `lotar-agent` at build time. It leaves out the separate binaries and the tests `windows_regressions.rs` declares.
+    - **Rebase:** two branches that each added a neighbouring test file rebased without a conflict.
+    - **Test names:** `cargo nextest list` is identical before and after.
+    - **Rebuilds:** adding, renaming and deleting a file each rebuilt the list; an unchanged tree compiles nothing.
+    - **Build time:** a test edit took 4.3 to 5.2 s to rebuild, before 3.0 to 4.2 s. In `lotar-lib`'s own `build.rs` it would also rebuild the library.
+    - **Clippy** still checks these files (tried with a bad file in each crate).
+    - **Formatting differs from the ticket:** plain `cargo fmt --check` no longer finds these files. `npm run lint:fmt`, `npm run fmt`, `lint:agent`, the pre-push hook and CI now pass them by name, and that caught a badly formatted file in each crate.
+    - **Publishing:** the packaged `lotar-agent` doesn't mention the new crate.
+    - **Overlap:** nothing new on main. DEV-1648, DEV-1654 and DEV-1656 still add a `mod` line, so they may conflict once more; each was told to drop it.
+
+    Predicts: merge hand-offs that name `tests/integration.rs` stop (16 of 33 in the four days before).
+    Must not change: which tests run in which binary, their names, and the Windows CI selection.
+    Check on: 2026-12-30, in the follow-up ticket that depends on this one.
+  report:
+    commits:
+    - hash: e29837076
+      what: generated module lists for the integration tests
+    checks:
+    - command: npm run lint (its six parts, run separately)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev, 42 targeted tests
+      result: passed
+    - command: node --test git-hooks and stage-crates tests
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: rust-analyzer on the generated modules
+      result: not_run
+      reason: not installed in the pinned toolchain
+    next: Review e29837076
+  job: job-20261223T155237.454Z-1610
+- date: 2026-12-23T18:46:33.427564+00:00
+  author: claude
+  text: 'Overlap with DEV-1656 (`174542a7c` on `agent/DEV-1656`, not merged yet): it adds `mod dev1656_history_repository_test;` to `crates/lotar-lib/tests/integration.rs`. With the generated list, drop that line and keep this ticket''s version.'
+- date: 2026-12-23T19:17:06.454392+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T18:46Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T19:27:14.148163+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The one commit `e29837076` does what "Done when" asks. I found nothing that blocks the merge and filed no tickets.
+
+    - **Same tests:** the generated list holds the same files that main's hand-written list did. `cargo nextest list --cargo-profile dev` gives the same 3810 lines on main (`eb39dc1e0`, in a scratch worktree that is now removed) and on the branch.
+    - **Separate binaries:** `nextest_guard_test`, `performance_test` and both `windows_regressions` are left out of the list, and so are the modules they declare. `ci_windows_reporting_contract_test` passed 7/7.
+    - **No conflict:** two commits that each add a test file (`dev9001_a_test`, `dev9002_b_test`, made without branch refs) merged cleanly with `git merge-tree`.
+    - **Rebuilds:** adding a probe file rebuilt the list and its test ran. Deleting it rebuilt the list again. A second run on an unchanged tree compiled nothing. Touching an agent test rebuilds both crates' test binaries in 3.4 s, which is a small cost.
+    - **Formatting:** `npm run lint:fmt` caught a badly formatted probe file and plain `cargo fmt --all --check` missed it, as the fix comment says. CI (`ci.yml`, a Linux job with npm), the pre-push hook, `lint:agent` and the pre-commit hook (which runs `rustfmt` on the staged files) all cover the test files. The plain `cargo fmt` gap is written down in `testing-strategy`, `docs/developers/testing.md` and `tests/README.md`.
+    - **Must not change** (which binary holds which test, the test names, the Windows selection): all three hold.
+    - **Reran, all passed:** `npm run lint:fmt`, `cargo clippy -p lotar-test-modules -p lotar-agent --all-targets --all-features -D warnings`, `cargo machete`, `npm run test:hooks` (10), the stage-crates tests (3).
+    - **Not run:** rust-analyzer, which isn't installed here, and the full suites, which the merge runs.
+  job: job-20261223T192210.709Z-696
 references:
 - file: crates/lotar-lib/tests/integration.rs
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A27c48f4c62641f91ee18ba3362dca8899663270d5131ab5cac91e620b43c74ee
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4204c2497cd91b8d38e7248bd8ff3cc4cbca18ef2a57083b90717e7e3eb21fe
 description: |-
   Two tickets that each add a Rust test file conflict in `crates/lotar-lib/tests/integration.rs`, because both add a `mod <file>;` line at the same place in one sorted list. The second merge then needs the merge agent. In the four days to 2026-12-23, 16 of this repository's 33 merge hand-offs for a rebase conflict named this file, and in 13 it was the only file (for example DEV-1645). No other file comes near: the next one has 4.
 
@@ -90,3 +159,83 @@ history:
   - field: tags
     old: backend
     new: backend, spare
+- at: 2026-12-23T18:38:22.783871+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T18:38:37.120030+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A27c48f4c62641f91ee18ba3362dca8899663270d5131ab5cac91e620b43c74ee
+- at: 2026-12-23T18:46:02.531433+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1648"]}'
+- at: 2026-12-23T18:46:03.653457+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1654"]}'
+- at: 2026-12-23T18:46:05.362932+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1667"]}'
+- at: 2026-12-23T18:46:07.308331+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1656"]}'
+- at: 2026-12-23T18:46:20.050167+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T18:46:20.615576+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-23T19:17:02.491568+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T19:17:03.083591+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-23T19:22:47.234294+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4204c2497cd91b8d38e7248bd8ff3cc4cbca18ef2a57083b90717e7e3eb21fe
+- at: 2026-12-23T19:27:27.679978+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-23T19:27:28.420283+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+fix_provider: claude

@@ -1,0 +1,101 @@
+title: 'Spare pass (2026-12-22, round 9): lotar improvements from agent friction'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-23T18:53:23.886292+00:00
+modified: 2026-12-23T19:26:25.199943+00:00
+effort: 1.55pt
+relationships:
+  related:
+  - DEV-1676
+  - DEV-1677
+  - DEV-1621
+  - DEV-1648
+comments:
+- date: 2026-12-23T19:26:05.393108+00:00
+  author: claude
+  text: |-
+    Two lotar bugs that cost agents failed commands are filed. Nothing to commit: this pass changes no code.
+
+    - **DEV-1676** (Medium): `lotar list '-assignee:mallox merge'` says no tasks found, and similar queries fail with confusing errors. Agents hit the errors 4 times in 2 sessions while searching for existing tickets.
+    - **DEV-1677** (Low): `lotar add` and `lotar comment` refuse text that starts with a dash, such as a title that begins with an option name. Seen in 2 sessions.
+    - **Checked:** both reproduced on a build of `main` (`eb39dc1e0`). No open ticket covers them.
+    - **Read:** the standards evidence files, the scorecard, recent Claude and Codex sessions, and ticket comments since 2026-12-21. Not read: Antigravity sessions and outside sources.
+    - **Most frequent friction, already ticketed:** reviews that never start (DEV-1648, DEV-1621).
+    - **Seen but not filed, too rare:** `lotar edit` has no `--depends-on` or `--related`, though `lotar add` does.
+
+    Filed: DEV-1676, DEV-1677
+  report:
+    checks:
+    - command: npm run lint and tests
+      result: not_run
+      reason: no code changed
+  job: job-20261223T185326.072Z-1700
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe1fa35dc31bcf72a6fbf10936a65630d2a4a9966f3fd0286de49b77e878f6e4
+description: |-
+  Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Read `~/Development/standards/docs/evidence/session-corrections.md`, `~/Development/standards/docs/evidence/communication.md` and `node ~/Development/standards/scripts/scorecard.ts`.
+  - Find recurring agent friction that lotar can fix at the source and file up to 3 normal DEV tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-22:lotar-friction:@localtaskrepo_lotar:9
+history:
+- at: 2026-12-23T18:53:24.973378+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.55pt
+- at: 2026-12-23T18:53:25.580445+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-23T18:53:25.783925+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-23T19:21:09.193107+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T19:21:12.406626+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe1fa35dc31bcf72a6fbf10936a65630d2a4a9966f3fd0286de49b77e878f6e4
+- at: 2026-12-23T19:25:51.243720+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1676"]}'
+- at: 2026-12-23T19:25:56.074643+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1677"]}'
+- at: 2026-12-23T19:26:06.767635+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1621","DEV-1648"]}'
+- at: 2026-12-23T19:26:25.199943+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

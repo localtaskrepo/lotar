@@ -1,0 +1,18 @@
+title: 'Check on DEV-1661: no more merge hand-offs name tests/integration.rs'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-23T18:46:04.246764+00:00
+due_date: 2026-12-30
+relationships:
+  depends_on:
+  - DEV-1661
+description: |-
+  DEV-1661 generates the module lists of the Rust integration tests (`crates/lotar-test-modules`). Before it, 16 of 33 merge hand-offs for a rebase conflict in four days named `crates/lotar-lib/tests/integration.rs`.
+
+  ## Done when
+  - [ ] The merge hand-offs since DEV-1661 landed are counted, and none names `tests/integration.rs`, apart from branches started before it landed
+  - [ ] A test file added since then ran in CI without a `mod` line, and its formatting was checked by `npm run lint:fmt`
+tags:
+- waits

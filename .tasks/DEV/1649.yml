@@ -1,11 +1,10 @@
 title: lotar agent queue --format json leaves out jobs queued in lotar serve, so scripts think those tickets have no job
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T12:53:40.645432+00:00
-modified: 2026-12-23T18:30:08.474863+00:00
+modified: 2026-12-23T18:51:47.401046+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -15,6 +14,8 @@ relationships:
   - DEV-1576
   - DEV-1633
   - DEV-1652
+  - DEV-1523
+  - DEV-1671
 comments:
 - date: 2026-12-23T15:33:54.839267+00:00
   author: claude
@@ -106,9 +107,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51381240384, on `a91ebd481086` before a clean rebase'
+- date: 2026-12-23T18:31:14.177581+00:00
+  author: automation
+  text: DEV-1649 is on main (`@localtaskrepo/lotar` at `15ae64dcf`, `step lotar` at `eb39dc1e0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 15ae64dcfa723fc1e13bd0df9b7bcdf828ac9757
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40db70b5ad9985d5cfa4681333c0254f4adfd6fb304948c41fd1761d91ade24c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cdffe525628f9372db1e491881be342850337651aa0ecee5dba45f0a653d0e0
+releases:
+- 34
 description: |-
   `lotar agent queue --format json` counts the jobs `lotar serve` holds in memory but never names them. A script that reads `pending` concludes those tickets have no job.
 
@@ -127,7 +140,6 @@ description: |-
   - [x] `docs/help/agent.md` names the new field, and says that `lotar list agent:queued` finds the tickets.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-23T12:53:41.132831+00:00
   actor: claude
@@ -264,4 +276,42 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-23T18:31:13.886693+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T18:31:14.429705+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T18:31:15.030149+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T18:31:15.971389+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T18:31:22.729969+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T18:31:23.064399+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-23T18:51:47.401046+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1671"]}'
 fix_provider: claude

@@ -1,0 +1,60 @@
+title: 'lotar list ''-assignee:mallox merge'' says no tasks found: a quoted query that starts with an excluded filter is read as a short flag'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T19:25:47.275830+00:00
+modified: 2026-12-23T19:26:50.240846+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1674
+  - DEV-1627
+description: |-
+  When a quoted `lotar list` query starts with an excluded filter and more text follows, the leading `-s`, `-t`, `-a`… is read as a short flag. Most cases fail with a confusing error. `-assignee:` finds nothing and exits 0, which looks as if no such ticket exists.
+
+  Reproduced on `main` (`eb39dc1e0`):
+
+  - `lotar list '-assignee:mallox merge'`: `No tasks found`, exit 0
+  - `lotar list '-status:Done,WontDo worktree'`: `Status 'tatus:Done,WontDo worktree' is not enabled`
+  - `lotar list '-tag:spare worktree'`, `'-title:draft worktree'`, `'-type:Bug merge'`: task type errors
+  - `lotar list '-priority:Low merge'`: `Invalid project name 'riority:Low merge'`
+  - `lotar list '-effort:1h First'`: `unexpected argument '-e'`
+
+  These work: `'worktree -status:Done,WontDo'`, `'-status:Done'`, `'-tag:spare -status:Done,WontDo'`.
+
+  Seen in the sessions of G-172 and STD-1350 (2026-12-22 and 12-23), where agents searched for existing tickets: 4 failed commands. Found in the spare pass DEV-1674.
+
+  Cause: `is_excluded_filter` in `crates/lotar-lib/src/cli/preprocess.rs` accepts an argument only when nothing but filters is in it (`parsed.text.is_empty()`), so clap gets the rest. DEV-1627 fixed the case of a filter as its own argument.
+
+  ## Done when
+
+  - [ ] A test that fails first covers each command above. Each finds the same tickets as the same query with the search word in front.
+  - [ ] The same holds for `lotar ls`, `lotar sprint backlog` and `lotar release backlog`, which share this step.
+  - [ ] Short flags work as today: `-s Todo`, `-s=Todo`, `-sTodo`, `-t Bug`, `-a mallox`, and arguments after `--`.
+  - [ ] The value of another option is never taken for a query.
+tags:
+- spare
+history:
+- at: 2026-12-23T19:25:52.462971+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1627"]}'
+- at: 2026-12-23T19:25:55.003935+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T19:26:49.799393+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T19:26:50.240846+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

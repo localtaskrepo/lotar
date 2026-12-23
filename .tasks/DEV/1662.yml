@@ -1,12 +1,44 @@
 title: 'Spare pass (2026-12-22, round 8): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T15:54:38.938949+00:00
-modified: 2026-12-23T17:56:44.439354+00:00
+modified: 2026-12-23T18:52:22.775652+00:00
 effort: 1.55pt
+relationships:
+  related:
+  - DEV-1671
+  - DEV-1672
+  - DEV-1673
+  - DEV-1648
+  - DEV-1659
+  - DEV-1660
+comments:
+- date: 2026-12-23T18:52:06.447645+00:00
+  author: claude
+  text: |-
+    Filed three bugs in lotar's own merge. Nothing to commit: this pass only files tickets.
+
+    - DEV-1671: a merge that passed on GitHub Actions waits for merges of other repositories before it lands. 77 merges waited 2,304 minutes in total since 2026-12-19, the longest 118 minutes. Some of that was behind the same repository's merges; I didn't split it.
+    - DEV-1672: when GitHub finds no runner for one CI job, lotar reports all checks as failed and starts the merge agent with an empty log. Seen on HARN-119, HARN-129 and HARN-152.
+    - DEV-1673: lotar gives up on `git push` after 10 minutes and starts the merge agent, though the work is already on `main`. 8 times since 2026-12-19. The cause isn't proven, so the ticket asks for that first.
+
+    **Looked at:** `session-corrections.md`, `communication.md`, the scorecard, Claude and Codex sessions of the last 2 days, merge comments since 2026-12-19, the merge code, and two of the failed CI runs on GitHub.
+
+    **Not looked at:** Antigravity sessions, and outside sources other than those GitHub runs.
+
+    **Skipped:** the other frequent problems in these sources already have tickets, for example DEV-1648, DEV-1659 and DEV-1660.
+
+    Filed: DEV-1671, DEV-1672, DEV-1673
+  report:
+    checks:
+    - command: npm run lint and tests
+      result: not_run
+      reason: no code changed
+  job: job-20261223T155444.978Z-1615
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b7aa2bc81acb7f441655512125f77999bccf88906f88ef720634a5be2c5acd3
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -61,3 +93,43 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-23T18:47:59.527469+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T18:48:04.149805+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b7aa2bc81acb7f441655512125f77999bccf88906f88ef720634a5be2c5acd3
+- at: 2026-12-23T18:51:47.401792+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1671"]}'
+- at: 2026-12-23T18:51:51.416237+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1672"]}'
+- at: 2026-12-23T18:51:54.210734+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1673"]}'
+- at: 2026-12-23T18:52:07.340865+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1648","DEV-1659","DEV-1660"]}'
+- at: 2026-12-23T18:52:22.775652+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

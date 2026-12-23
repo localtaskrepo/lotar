@@ -1,0 +1,81 @@
+title: A merge that passed on CI waits for merges of other repositories before it lands, up to 2 hours
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T18:51:45.791316+00:00
+modified: 2026-12-23T18:53:58.686637+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1079
+  - DEV-1630
+  - DEV-1649
+  - DEV-1662
+  - DEV-797
+references:
+- code: crates/lotar-agent/src/services/agent_job_service/dispatch.rs
+- file: docs/help/agent.md
+description: |-
+  A merge whose checks passed on GitHub Actions waits before it lands while a merge of any other repository runs in the same `lotar serve`. The two can't affect each other's `main`. From 2026-12-19 to 2026-12-23, 77 merges waited 2,304 minutes in total (DEV 48, FND 18, HARN 11), 28 of them 30 minutes or more. Found in the friction pass DEV-1662.
+
+  ## Evidence
+
+  - Source: the line `Waited <N> min after CI for the other merge job to land or hand off` in the merge comments. Median wait: DEV 14 min, FND 27 min, HARN 31 min. Longest: 118 min on FND-178.
+  - DEV-1649 waited 112 min after a CI run of 14 min. Merges of G, STAF, HARN, LOCA, STD, QIS, CUR, OPGA and FND landed in that time.
+  - A long wait also lets `main` move on, so lotar rebases again. DEV-1630 waited 70 min, then that rebase conflicted and went to the merge agent.
+  - Not measured: how much of the wait was behind the same repository's merges. That part stays.
+
+  ## Cause
+
+  `has_dispatched_merge_job` and `take_merge_slot_back` in `crates/lotar-agent/src/services/agent_job_service/dispatch.rs` look at every merge job in the process, without comparing repositories. The slot came with DEV-1079, to stop merges racing for one `main`.
+
+  ## Fix
+
+  Proposal: one merge slot per repository, meaning per main checkout. Two tasks directories of the same repository share a slot. The machine's check lock stays as it is, so still only one merge runs its checks on this machine at a time, within the lock's shares (owner 2026-11-22, DEV-797).
+
+  ## Done when
+
+  - [ ] A merge whose checks passed on CI lands while a merge of another repository runs its checks, lands or has its merge agent at work
+  - [ ] Two merges of the same repository still land one at a time, also when they come from two tasks directories or linked worktrees of it
+  - [ ] When the repository of a merge can't be determined, it waits for every other merge, as today
+  - [ ] A queued merge of another repository can start too, but checks on this machine still wait for the check lock, and job, provider, memory and disk limits still count
+  - [ ] The queue's waiting reason and the merge comment name the ticket the merge waits for, and never one of another repository unless it waits for the check lock
+  - [ ] A test with two repositories fails before the fix and passes after it; `a_merge_waiting_on_ci_frees_the_merge_slot_and_lands_after_the_other` still passes
+  - [ ] `docs/help/agent.md` says the slot is per repository ("Merge checks on CI", "Merge checks, once and one at a time")
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-23T18:51:47.402094+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1079","DEV-1630","DEV-1649","DEV-1662","DEV-797"]}'
+- at: 2026-12-23T18:51:48.265264+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-agent/src/services/agent_job_service/dispatch.rs
+- at: 2026-12-23T18:51:48.428699+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:docs/help/agent.md
+- at: 2026-12-23T18:51:48.831062+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T18:53:58.490335+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-23T18:53:58.686637+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

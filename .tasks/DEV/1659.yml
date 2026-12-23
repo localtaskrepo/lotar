@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T15:45:27.927837+00:00
-modified: 2026-12-23T17:51:12.656423+00:00
+modified: 2026-12-23T18:52:07.339946+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -16,6 +16,8 @@ relationships:
   - DEV-1660
   - DEV-1650
   - DEV-1634
+  - DEV-1673
+  - DEV-1662
 comments:
 - date: 2026-12-23T15:59:50.606624+00:00
   author: claude
@@ -187,4 +189,14 @@ history:
   - field: tags
     old: agent, spare, review-passed
     new: agent, spare
+- at: 2026-12-23T18:51:55.948741+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1673"]}'
+- at: 2026-12-23T18:52:07.339946+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1662"]}'
 fix_provider: claude

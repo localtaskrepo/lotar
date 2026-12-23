@@ -1,0 +1,46 @@
+title: lotar changelog says 'No task changes' for a deleted or restored ticket
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-23T18:45:10.506719+00:00
+modified: 2026-12-23T18:45:21.600408+00:00
+effort: 2.30pt
+relationships:
+  depends_on:
+  - DEV-1657
+  related:
+  - DEV-1657
+description: |-
+  `lotar task delete` only sets `deleted_at` (soft delete), and `lotar changelog` does not compare that field.
+
+  **Seen** (scratch repo, built from DEV-1657's branch): after `lotar task delete APP-1 --yes`, `git status` shows `M .tasks/APP/1.yml`, but `lotar changelog --global` prints `No task changes.` The `deleted` entry appears only when the file itself is removed.
+
+  **Where**: `crates/lotar-lib/src/cli/handlers/changelog.rs`; the shared field comparison is in `crates/lotar-lib/src/services/task_field_diff.rs` (added by DEV-1657).
+
+  ## Done when
+  - [ ] Failing tests come first.
+  - [ ] A soft-deleted ticket shows `deleted` in text and JSON, in the same form as a removed file, for the working tree and for `lotar changelog <ref>`.
+  - [ ] A restored ticket shows as restored.
+  - [ ] Other field changes in the same file are still listed.
+  - [ ] `docs/help/changelog.md` says so.
+tags:
+- health
+custom_fields:
+  finding: changelog:deleted_at
+history:
+- at: 2026-12-23T18:45:12.469410+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1657"]}'
+- at: 2026-12-23T18:45:14.639351+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T18:45:21.600408+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1657"]}'

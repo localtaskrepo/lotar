@@ -95,7 +95,7 @@ Switch formats with `--format text|json`. For machine-readable output, use `lota
 ## Launch Points
 
 - `lotar help <command>` – the command's whole page
-- `lotar <command> <subcommand> --help` (or `-h`, or `lotar help <command> <subcommand>`) – only that subcommand's usage, arguments and options, such as `lotar task edit --help` or `lotar task reference add upload --help`. The shortcuts without a page of their own (`edit`, `update`, `show`, `view`, `init`, `pull`, `push`) do the same with `--help`. An unknown subcommand lists the known ones and exits with 1
+- `lotar <command> <subcommand> --help` (or `-h`, `lotar help <command> <subcommand>` or `lotar <command> help <subcommand>`) – only that subcommand's usage, arguments and options, such as `lotar task edit --help` or `lotar task reference add upload --help`. The shortcuts without a page of their own (`edit`, `update`, `show`, `view`, `init`, `pull`, `push`) do the same with `--help`. A `lotar task` subcommand without a page also works as a topic: `lotar help relationships`. An unknown subcommand lists the known ones and exits with 1
 - `lotar help topics` – every help page, including reference topics such as `environment`, `precedence`, `sse` and `task-model`
 - `lotar serve --open` – browser UI + REST API + SSE stream
 - `lotar mcp` – IDE or AI agent integrations (JSON-RPC)

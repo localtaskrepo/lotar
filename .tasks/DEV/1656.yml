@@ -1,16 +1,55 @@
 title: task history, stats and changelog read git of the current folder, not of --tasks-dir, and report no changes
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T15:44:32.375356+00:00
-modified: 2026-12-23T17:54:27.483383+00:00
+modified: 2026-12-23T19:21:26.254200+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1655
   - DEV-1657
+  - DEV-1661
+  - DEV-1654
+  - DEV-1658
+comments:
+- date: 2026-12-23T18:46:34.679265+00:00
+  author: claude
+  text: |-
+    Task history, stats and changelog now read the git repository that holds the tasks directory, wherever the command or server was started.
+
+    - **One helper** for CLI and REST: `tasks_repository` in `crates/lotar-core/src/utils/git.rs`. `task timeline` uses it too.
+    - **Also fixed**: `Unknown project: 'PL'` from `stats churn`. The project folder was looked up from the current folder.
+    - **Tasks directory in no repository**: same message and exit code as before, also when the current folder is in one.
+    - **REST**: these routes now answer 400 `Not inside a git repository`; the text `Tasks directory not inside repository` is gone, since that case can't occur any more.
+    - **Tested**: outside git, another repository, linked worktree, symlinks, hub folder, tasks directory as the repository root. `lotar git hooks install` still acts on the current folder.
+    - **Unchanged**: without `--project` or `default.project`, `stats` and `changelog` still take the project from the folder you are in. Started elsewhere, they can come back empty until you pass `--project` or `--global`.
+    - **Overlap**: none with main. DEV-1657 conflicts in three files, DEV-1654 and DEV-1661 only in `tests/integration.rs`; I left notes there.
+  report:
+    commits:
+    - hash: 174542a7c
+      what: read git history from the repository that holds the tasks directory
+    checks:
+    - command: 'cargo nextest: dev1656 (8 tests, failed before the fix)'
+      result: passed
+    - command: 'cargo nextest: history, changelog, stats, activity, timeline, hooks, hub, worktree and all of lotar-core (447 tests)'
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review 174542a7c
+  job: job-20261223T155123.831Z-1606
+- date: 2026-12-23T19:21:26.254200+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T18:49Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a7844dd8f0a5dbcacae36a0734c3f805c9c33aa8479bc6022dd0b5902ead170
 description: |-
   Commands that read git history look for the repository of the current folder, not the one that holds the tasks directory. With `--tasks-dir` or `LOTAR_TASKS_DIR` (how agent jobs call lotar) they fail, or answer "no changes" from the wrong repository with exit 0.
 
@@ -93,3 +132,55 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T18:38:04.491121+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T18:38:12.426371+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a7844dd8f0a5dbcacae36a0734c3f805c9c33aa8479bc6022dd0b5902ead170
+- at: 2026-12-23T18:46:07.307928+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1661"]}'
+- at: 2026-12-23T18:46:32.453028+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1654"]}'
+- at: 2026-12-23T18:46:46.744137+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T18:46:47.372434+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-23T18:49:06.321587+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1658"]}'
+- at: 2026-12-23T19:21:24.709504+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T19:21:24.983944+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+fix_provider: claude

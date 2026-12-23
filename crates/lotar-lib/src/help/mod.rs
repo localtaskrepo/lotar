@@ -81,6 +81,11 @@ pub fn page_name(command: &str) -> &str {
     HELP_ALIASES.get(command).copied().unwrap_or(command)
 }
 
+/// Whether `lotar help <topic>` has a page to print.
+pub fn has_page(topic: &str) -> bool {
+    topic == "topics" || help_doc(&format!("{}.md", page_name(topic))).is_some()
+}
+
 pub struct HelpSystem {
     renderer: OutputRenderer,
 }

@@ -1,21 +1,117 @@
 title: 'Web UI Insights: effort totals of several huge valid efforts become Infinity'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T16:17:31.434272+00:00
-modified: 2026-12-23T18:21:43.453368+00:00
+modified: 2026-12-23T19:16:53.958400+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1636
+comments:
+- date: 2026-12-23T19:16:43.635180+00:00
+  author: claude
+  text: |-
+    Huge effort totals now show the largest number (`1.7976931348623157e+308`) instead of `Infinity` on Insights and the sprint page.
+
+    - `effortTotals` (`view/utils/insightsMetrics.ts`) caps points and hours at `Number.MAX_VALUE`, like `add_capped`.
+    - The cap alone was not enough: rounding to one decimal (`value * 10`) overflowed again. A shared `roundTenth` fixes it for Insights and the sprint header's Estimated row (`SprintMeta.vue`).
+    - The long number ran out of its Insights tile and made the phone page scroll sideways, so tile values now wrap (`StatTile.vue`). No page scrolls sideways at 390 px.
+    - Tests written first: they failed with `Infinity`, now pass (`insightsMetrics.spec.ts`, `SprintsList.sprintWindow.spec.ts`).
+    - Left as is: next to such a number the hover card shortens its label ("Estim…").
+    - No overlap with `main`; no other running thread works on these files.
+    - Screenshots use a demo workspace with two `1e308pt` tickets. At 390 px the Team shots are the same before and after: the Open effort column is off to the right in the scrolling table.
+
+    - Planning, before: [light 1920](attachment:insights-planning-before-light-1920.a8e35398dab1d79082d8969b47190fe8.png) [light 1440](attachment:insights-planning-before-light-1440.9a267b367444f59404266eee4dd0c44f.png) [light 390](attachment:insights-planning-before-light-390.47975f89a42b3619d2896a7667957978.png) [dark 1920](attachment:insights-planning-before-dark-1920.e2d67749e1ba9583447fe294897e61dd.png) [dark 1440](attachment:insights-planning-before-dark-1440.b31bfc843ac468aa3b340cadb4379010.png) [dark 390](attachment:insights-planning-before-dark-390.7776102eba43753477b15803b5ef7436.png)
+    - Planning, after: [light 1920](attachment:insights-planning-after-light-1920.1a01f8432c6d4e17f7dab24018e81a35.png) [light 1440](attachment:insights-planning-after-light-1440.7d6532c6ec6e43ff273fdb1d0408f336.png) [light 390](attachment:insights-planning-after-light-390.148045b2e51d8587c7d458b270311d3e.png) [dark 1920](attachment:insights-planning-after-dark-1920.0b5776d468d5f6195ab06752e14e7410.png) [dark 1440](attachment:insights-planning-after-dark-1440.b61536a67345aece4b3416b7327dba5f.png) [dark 390](attachment:insights-planning-after-dark-390.6f2a1d31881e0a48ed8c6c23f16cad3d.png)
+    - Planning, hover breakdown, before: [light 1920](attachment:insights-breakdown-before-light-1920.4f0c9e0b9f60997f408be8dc1618f60c.png) [light 1440](attachment:insights-breakdown-before-light-1440.107b6b9796679fb44f9c37162a9a1e33.png) [light 390](attachment:insights-breakdown-before-light-390.58adaeb9cbaac796c3b481e5eb982679.png) [dark 1920](attachment:insights-breakdown-before-dark-1920.a1187e77711925b8453c5363fefe5aa9.png) [dark 1440](attachment:insights-breakdown-before-dark-1440.270a9854aea9e496ff5a21ea5ded0d65.png) [dark 390](attachment:insights-breakdown-before-dark-390.657c977da5e021b45e2625706067cca0.png)
+    - Planning, hover breakdown, after: [light 1920](attachment:insights-breakdown-after-light-1920.d84d63aa12bd2cf2bd4a83f68e0ff8d9.png) [light 1440](attachment:insights-breakdown-after-light-1440.75694544b8935faf3af061e384f10cbc.png) [light 390](attachment:insights-breakdown-after-light-390.ba285fff2e961b7e39449503c49a1ab6.png) [dark 1920](attachment:insights-breakdown-after-dark-1920.2498c495578c25f2bea30c643df8dd82.png) [dark 1440](attachment:insights-breakdown-after-dark-1440.47a94ab8e932289de6669ad1a2c3f985.png) [dark 390](attachment:insights-breakdown-after-dark-390.0ebd0dc19f85eb4d6b933485cedbec81.png)
+    - Team, before: [light 1920](attachment:insights-team-before-light-1920.f1a0de9f54dc390f997cbe027f9f683e.png) [light 1440](attachment:insights-team-before-light-1440.68f6662f968c9f3398e1ed46f9178ab7.png) [light 390](attachment:insights-team-before-light-390.e9face487319744f48b832e823707bb8.png) [dark 1920](attachment:insights-team-before-dark-1920.51b82f3db712ae4c0c3bf2fc5cd8666e.png) [dark 1440](attachment:insights-team-before-dark-1440.1d7b92d09abd193f6543b1f15316837e.png) [dark 390](attachment:insights-team-before-dark-390.b00ee41342c929d1e3a5cd5df00cfc74.png)
+    - Team, after: [light 1920](attachment:insights-team-after-light-1920.8b64e1e698227ebe4705e2a42c4df5e1.png) [light 1440](attachment:insights-team-after-light-1440.7049426cd3791c22aadc62680d17fb33.png) [light 390](attachment:insights-team-after-light-390.e9face487319744f48b832e823707bb8.png) [dark 1920](attachment:insights-team-after-dark-1920.ed1ca9dfcc44a3379521be78a3e0905b.png) [dark 1440](attachment:insights-team-after-dark-1440.42418c029a1ca6b244eeb3f518e017cb.png) [dark 390](attachment:insights-team-after-dark-390.b00ee41342c929d1e3a5cd5df00cfc74.png)
+    - Sprint capacity, before: [light 1920](attachment:sprints-capacity-before-light-1920.8acc099629d5257a874b1548d72faa48.png) [light 1440](attachment:sprints-capacity-before-light-1440.cec8033bc94a91a36c5123aee4d393f0.png) [light 390](attachment:sprints-capacity-before-light-390.3bc613d9088fe3f3efd2fd3aea6c0050.png) [dark 1920](attachment:sprints-capacity-before-dark-1920.131b1cf7aa7b16ed5d8bc2ee4c604687.png) [dark 1440](attachment:sprints-capacity-before-dark-1440.2f51b1ee421c348fd941b71ec5af4d0b.png) [dark 390](attachment:sprints-capacity-before-dark-390.063082077321f025cc4878380179d8df.png)
+    - Sprint capacity, after: [light 1920](attachment:sprints-capacity-after-light-1920.159ba3ffb46387728530ee6f5d67af3a.png) [light 1440](attachment:sprints-capacity-after-light-1440.467d608d417b37045796eb52bc67cb36.png) [light 390](attachment:sprints-capacity-after-light-390.a224d07316e083690998cae1f7fb515a.png) [dark 1920](attachment:sprints-capacity-after-dark-1920.e9227acc7a9939df48e434761f46967d.png) [dark 1440](attachment:sprints-capacity-after-dark-1440.03eac6a16866f9ed2e0bda15e3d26fa0.png) [dark 390](attachment:sprints-capacity-after-dark-390.e364a88f8314bebe955dab315f04361c.png)
+  report:
+    commits:
+    - hash: e636b397c
+      what: DEV-1664 cap and rounding, wrapping tile value, tests
+    checks:
+    - command: npm run lint:agent
+      result: passed
+      reason: full run before the last CSS and test edits; no Rust changed since
+    - command: npm run lint:frontend, oxlint, eslint, prettier, lint:gates:js
+      result: passed
+      reason: on the final code
+    - command: UI unit specs picked by test:changed (22 files, 475 tests)
+      result: passed
+    - command: smoke specs picked by test:changed (26 files, 71 tests)
+      result: passed
+      reason: on the final build
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review by an agent on another model, then merge
+  job: job-20261223T161836.757Z-1630
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50c5dd8ddc88067b1774b733d9df74ea33fa582e00efb9ecafd1897da408846a
+- attachment: insights-breakdown-after-dark-1440.47a94ab8e932289de6669ad1a2c3f985.png
+- attachment: insights-breakdown-after-dark-1920.2498c495578c25f2bea30c643df8dd82.png
+- attachment: insights-breakdown-after-dark-390.0ebd0dc19f85eb4d6b933485cedbec81.png
+- attachment: insights-breakdown-after-light-1440.75694544b8935faf3af061e384f10cbc.png
+- attachment: insights-breakdown-after-light-1920.d84d63aa12bd2cf2bd4a83f68e0ff8d9.png
+- attachment: insights-breakdown-after-light-390.ba285fff2e961b7e39449503c49a1ab6.png
+- attachment: insights-breakdown-before-dark-1440.270a9854aea9e496ff5a21ea5ded0d65.png
+- attachment: insights-breakdown-before-dark-1920.a1187e77711925b8453c5363fefe5aa9.png
+- attachment: insights-breakdown-before-dark-390.657c977da5e021b45e2625706067cca0.png
+- attachment: insights-breakdown-before-light-1440.107b6b9796679fb44f9c37162a9a1e33.png
+- attachment: insights-breakdown-before-light-1920.4f0c9e0b9f60997f408be8dc1618f60c.png
+- attachment: insights-breakdown-before-light-390.58adaeb9cbaac796c3b481e5eb982679.png
+- attachment: insights-planning-after-dark-1440.b61536a67345aece4b3416b7327dba5f.png
+- attachment: insights-planning-after-dark-1920.0b5776d468d5f6195ab06752e14e7410.png
+- attachment: insights-planning-after-dark-390.6f2a1d31881e0a48ed8c6c23f16cad3d.png
+- attachment: insights-planning-after-light-1440.7d6532c6ec6e43ff273fdb1d0408f336.png
+- attachment: insights-planning-after-light-1920.1a01f8432c6d4e17f7dab24018e81a35.png
+- attachment: insights-planning-after-light-390.148045b2e51d8587c7d458b270311d3e.png
+- attachment: insights-planning-before-dark-1440.b31bfc843ac468aa3b340cadb4379010.png
+- attachment: insights-planning-before-dark-1920.e2d67749e1ba9583447fe294897e61dd.png
+- attachment: insights-planning-before-dark-390.7776102eba43753477b15803b5ef7436.png
+- attachment: insights-planning-before-light-1440.9a267b367444f59404266eee4dd0c44f.png
+- attachment: insights-planning-before-light-1920.a8e35398dab1d79082d8969b47190fe8.png
+- attachment: insights-planning-before-light-390.47975f89a42b3619d2896a7667957978.png
+- attachment: insights-team-after-dark-1440.42418c029a1ca6b244eeb3f518e017cb.png
+- attachment: insights-team-after-dark-1920.ed1ca9dfcc44a3379521be78a3e0905b.png
+- attachment: insights-team-after-dark-390.b00ee41342c929d1e3a5cd5df00cfc74.png
+- attachment: insights-team-after-light-1440.7049426cd3791c22aadc62680d17fb33.png
+- attachment: insights-team-after-light-1920.8b64e1e698227ebe4705e2a42c4df5e1.png
+- attachment: insights-team-after-light-390.e9face487319744f48b832e823707bb8.png
+- attachment: insights-team-before-dark-1440.1d7b92d09abd193f6543b1f15316837e.png
+- attachment: insights-team-before-dark-1920.51b82f3db712ae4c0c3bf2fc5cd8666e.png
+- attachment: insights-team-before-dark-390.b00ee41342c929d1e3a5cd5df00cfc74.png
+- attachment: insights-team-before-light-1440.68f6662f968c9f3398e1ed46f9178ab7.png
+- attachment: insights-team-before-light-1920.f1a0de9f54dc390f997cbe027f9f683e.png
+- attachment: insights-team-before-light-390.e9face487319744f48b832e823707bb8.png
+- attachment: sprints-capacity-after-dark-1440.03eac6a16866f9ed2e0bda15e3d26fa0.png
+- attachment: sprints-capacity-after-dark-1920.e9227acc7a9939df48e434761f46967d.png
+- attachment: sprints-capacity-after-dark-390.e364a88f8314bebe955dab315f04361c.png
+- attachment: sprints-capacity-after-light-1440.467d608d417b37045796eb52bc67cb36.png
+- attachment: sprints-capacity-after-light-1920.159ba3ffb46387728530ee6f5d67af3a.png
+- attachment: sprints-capacity-after-light-390.a224d07316e083690998cae1f7fb515a.png
+- attachment: sprints-capacity-before-dark-1440.2f51b1ee421c348fd941b71ec5af4d0b.png
+- attachment: sprints-capacity-before-dark-1920.131b1cf7aa7b16ed5d8bc2ee4c604687.png
+- attachment: sprints-capacity-before-dark-390.063082077321f025cc4878380179d8df.png
+- attachment: sprints-capacity-before-light-1440.cec8033bc94a91a36c5123aee4d393f0.png
+- attachment: sprints-capacity-before-light-1920.8acc099629d5257a874b1548d72faa48.png
+- attachment: sprints-capacity-before-light-390.3bc613d9088fe3f3efd2fd3aea6c0050.png
 description: |-
   Left over from DEV-1636: the CLI and sprint totals now cap a total that would not be finite at the largest number, but the web Insights page adds efforts in the browser (`view/utils/insightsMetrics.ts`) without a cap. Only absurd values (two tickets at `1e308pt`) reach it.
 
+  The callers round with `value * 10`, which overflows again for a capped total: `effortText` (`view/components/insights/insightsContext.ts`) and `view/components/sprints/SprintMeta.vue`, which uses the same `effortTotals`.
+
   ## Done when
   - [ ] A failing unit test first: two efforts of `1e308pt` in one group.
-  - [ ] Insights totals cap at `Number.MAX_VALUE` like `add_capped` in `crates/lotar-core/src/utils/effort.rs`.
+  - [ ] Insights totals cap at `Number.MAX_VALUE` like `add_capped` in `crates/lotar-core/src/utils/effort.rs`, for points and for hours.
+  - [ ] The shown text is the capped number, never `Infinity`: Insights Planning (Open effort and its breakdown), Insights Team (Open effort) and the sprint header's Estimated row.
+  - [ ] Normal totals show as before (points to one decimal).
 tags:
 - ui
 - spare
@@ -71,3 +167,271 @@ history:
   - field: tags
     old: ui
     new: ui, spare
+- at: 2026-12-23T19:05:09.931133+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T19:05:11.972245+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50c5dd8ddc88067b1774b733d9df74ea33fa582e00efb9ecafd1897da408846a
+- at: 2026-12-23T19:05:35.940517+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -1 lines
+- at: 2026-12-23T19:15:05.190382+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-breakdown-after-dark-1440.47a94ab8e932289de6669ad1a2c3f985.png
+- at: 2026-12-23T19:15:05.383675+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-breakdown-after-dark-1920.2498c495578c25f2bea30c643df8dd82.png
+- at: 2026-12-23T19:15:05.572669+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-breakdown-after-dark-390.0ebd0dc19f85eb4d6b933485cedbec81.png
+- at: 2026-12-23T19:15:05.722585+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-breakdown-after-light-1440.75694544b8935faf3af061e384f10cbc.png
+- at: 2026-12-23T19:15:05.853489+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-breakdown-after-light-1920.d84d63aa12bd2cf2bd4a83f68e0ff8d9.png
+- at: 2026-12-23T19:15:05.989416+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-breakdown-after-light-390.ba285fff2e961b7e39449503c49a1ab6.png
+- at: 2026-12-23T19:15:06.140873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-breakdown-before-dark-1440.270a9854aea9e496ff5a21ea5ded0d65.png
+- at: 2026-12-23T19:15:06.313073+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-breakdown-before-dark-1920.a1187e77711925b8453c5363fefe5aa9.png
+- at: 2026-12-23T19:15:06.477413+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-breakdown-before-dark-390.657c977da5e021b45e2625706067cca0.png
+- at: 2026-12-23T19:15:06.648352+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-breakdown-before-light-1440.107b6b9796679fb44f9c37162a9a1e33.png
+- at: 2026-12-23T19:15:06.834090+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-breakdown-before-light-1920.4f0c9e0b9f60997f408be8dc1618f60c.png
+- at: 2026-12-23T19:15:06.995712+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-breakdown-before-light-390.58adaeb9cbaac796c3b481e5eb982679.png
+- at: 2026-12-23T19:15:07.165521+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-dark-1440.b61536a67345aece4b3416b7327dba5f.png
+- at: 2026-12-23T19:15:07.331765+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-dark-1920.0b5776d468d5f6195ab06752e14e7410.png
+- at: 2026-12-23T19:15:07.522341+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-dark-390.6f2a1d31881e0a48ed8c6c23f16cad3d.png
+- at: 2026-12-23T19:15:07.681693+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-light-1440.7d6532c6ec6e43ff273fdb1d0408f336.png
+- at: 2026-12-23T19:15:07.846299+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-light-1920.1a01f8432c6d4e17f7dab24018e81a35.png
+- at: 2026-12-23T19:15:08.004846+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-light-390.148045b2e51d8587c7d458b270311d3e.png
+- at: 2026-12-23T19:15:08.182078+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-dark-1440.b31bfc843ac468aa3b340cadb4379010.png
+- at: 2026-12-23T19:15:08.363263+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-dark-1920.e2d67749e1ba9583447fe294897e61dd.png
+- at: 2026-12-23T19:15:08.537787+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-dark-390.7776102eba43753477b15803b5ef7436.png
+- at: 2026-12-23T19:15:08.688191+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-light-1440.9a267b367444f59404266eee4dd0c44f.png
+- at: 2026-12-23T19:15:08.864851+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-light-1920.a8e35398dab1d79082d8969b47190fe8.png
+- at: 2026-12-23T19:15:09.034921+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-light-390.47975f89a42b3619d2896a7667957978.png
+- at: 2026-12-23T19:15:09.221455+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-dark-1440.42418c029a1ca6b244eeb3f518e017cb.png
+- at: 2026-12-23T19:15:09.406707+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-dark-1920.ed1ca9dfcc44a3379521be78a3e0905b.png
+- at: 2026-12-23T19:15:09.583480+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-dark-390.b00ee41342c929d1e3a5cd5df00cfc74.png
+- at: 2026-12-23T19:15:09.743182+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-light-1440.7049426cd3791c22aadc62680d17fb33.png
+- at: 2026-12-23T19:15:09.914048+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-light-1920.8b64e1e698227ebe4705e2a42c4df5e1.png
+- at: 2026-12-23T19:15:10.083587+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-light-390.e9face487319744f48b832e823707bb8.png
+- at: 2026-12-23T19:15:10.257926+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-dark-1440.1d7b92d09abd193f6543b1f15316837e.png
+- at: 2026-12-23T19:15:10.439999+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-dark-1920.51b82f3db712ae4c0c3bf2fc5cd8666e.png
+- at: 2026-12-23T19:15:10.614753+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-dark-390.b00ee41342c929d1e3a5cd5df00cfc74.png
+- at: 2026-12-23T19:15:10.798798+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-light-1440.68f6662f968c9f3398e1ed46f9178ab7.png
+- at: 2026-12-23T19:15:11.000633+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-light-1920.f1a0de9f54dc390f997cbe027f9f683e.png
+- at: 2026-12-23T19:15:11.178317+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-light-390.e9face487319744f48b832e823707bb8.png
+- at: 2026-12-23T19:15:11.385391+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-capacity-after-dark-1440.03eac6a16866f9ed2e0bda15e3d26fa0.png
+- at: 2026-12-23T19:15:11.573659+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-capacity-after-dark-1920.e9227acc7a9939df48e434761f46967d.png
+- at: 2026-12-23T19:15:11.776539+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-capacity-after-dark-390.e364a88f8314bebe955dab315f04361c.png
+- at: 2026-12-23T19:15:11.982495+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-capacity-after-light-1440.467d608d417b37045796eb52bc67cb36.png
+- at: 2026-12-23T19:15:12.182002+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-capacity-after-light-1920.159ba3ffb46387728530ee6f5d67af3a.png
+- at: 2026-12-23T19:15:12.373282+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-capacity-after-light-390.a224d07316e083690998cae1f7fb515a.png
+- at: 2026-12-23T19:15:12.567958+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-capacity-before-dark-1440.2f51b1ee421c348fd941b71ec5af4d0b.png
+- at: 2026-12-23T19:15:12.762490+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-capacity-before-dark-1920.131b1cf7aa7b16ed5d8bc2ee4c604687.png
+- at: 2026-12-23T19:15:12.950707+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-capacity-before-dark-390.063082077321f025cc4878380179d8df.png
+- at: 2026-12-23T19:15:13.146882+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-capacity-before-light-1440.cec8033bc94a91a36c5123aee4d393f0.png
+- at: 2026-12-23T19:15:13.332499+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-capacity-before-light-1920.8acc099629d5257a874b1548d72faa48.png
+- at: 2026-12-23T19:15:13.524730+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-capacity-before-light-390.3bc613d9088fe3f3efd2fd3aea6c0050.png
+- at: 2026-12-23T19:16:53.675527+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T19:16:53.958400+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

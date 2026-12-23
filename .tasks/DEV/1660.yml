@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T15:45:30.334959+00:00
-modified: 2026-12-23T16:33:47.289639+00:00
+modified: 2026-12-23T18:52:07.340468+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-604
   - DEV-1659
   - DEV-1650
+  - DEV-1662
 comments:
 - date: 2026-12-23T15:59:51.114654+00:00
   author: claude
@@ -149,4 +150,9 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-23T18:52:07.340468+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1662"]}'
 fix_provider: claude

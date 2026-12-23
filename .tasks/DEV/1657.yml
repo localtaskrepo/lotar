@@ -1,16 +1,77 @@
 title: lotar changelog says 'No task changes' for edited descriptions, comments, links and custom fields, and for every ticket in a folder with a space
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T15:44:35.999942+00:00
-modified: 2026-12-23T17:54:31.485984+00:00
+modified: 2026-12-23T18:46:30.659730+00:00
 effort: 2.28pt
 relationships:
+  blocks:
+  - DEV-1666
   related:
   - DEV-1655
   - DEV-1656
+  - DEV-1666
+comments:
+- date: 2026-12-23T18:42:26.390722+00:00
+  author: automation
+  text: 'The t3 session waits for an answer: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e93292ecb731ef11d6527bbebd8b8167004ca5045bf984e5b92e3423806b9c4'
+- date: 2026-12-23T18:42:26.474813+00:00
+  author: automation
+  text: |-
+    Its reporter claude is an agent, so the ticket comes to you: will you answer the thread in T3 Code?
+
+    Options:
+    - thread: I answer in the T3 Code thread (recommended)
+    - restart: Restart the agent job instead
+  question:
+    options:
+    - key: thread
+      label: I answer in the T3 Code thread
+    - key: restart
+      label: Restart the agent job instead
+    recommended: thread
+- date: 2026-12-23T18:45:22.529685+00:00
+  author: claude
+  text: |-
+    `lotar changelog` now shows edited descriptions, comments, references, links and custom fields, and works in folders with a space or an umlaut.
+
+    - **Tests first:** five new tests failed before the fix (space, `büro`, all fields, short notes, edited comment). A sixth, for files with only `modified` or `history` changes, guards what already worked.
+    - **Paths:** `git status` and `git diff` are read with `-z`. The status parser is now one function in `utils/git.rs`, also used by `lotar scan`, which had two copies of it.
+    - **Fields:** `changelog` and `task diff --fields` share `services/task_field_diff.rs`. `changelog` adds `comments` and `references`; JSON names are unchanged.
+    - **Text:** `description: changed`, `comments: +1`, `references: -1`. My choice: `relationships` and `custom_fields` over 80 characters also show as `changed`.
+    - **Renames:** a moved file still shows under its new path, as `created`, as before.
+    - **Tried by hand** in a scratch repo under `my app/`: working tree and `HEAD~1` both list the changes.
+    - **Docs:** `docs/help/changelog.md` lists the fields; `docs/developers/cli.md` named the wrong source file, fixed.
+    - **Found, not fixed here:** a ticket deleted with `lotar task delete` still gives "No task changes", filed as DEV-1666.
+    - **Overlap:** nothing new on main. DEV-1656 is changing the repository lookup in the same `changelog.rs`; we agreed who edits what, and whoever lands second rebases.
+  report:
+    commits:
+    - hash: 04c59f629
+      what: changelog reads git paths with -z and compares all fields
+    checks:
+    - command: 'cargo nextest run --cargo-profile dev (changelog, task_diff, scan, scanner, dev283, help_module, status_tests: 101 tests)'
+      result: passed
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches these files
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review 04c59f629
+- date: 2026-12-23T18:46:30.659730+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1656 (`174542a7c` on `agent/DEV-1656`, not merged yet): whichever merges second conflicts in three files.
+
+    - `crates/lotar-core/src/utils/git.rs`: both add a function at the same place. Keep both.
+    - `cli/handlers/changelog.rs`: keep the `-z` code of this ticket and the `tasks_repository(&resolver.path)` lookup of DEV-1656. `tasks_rel` can now be empty (the tasks directory is the repository root), and git refuses an empty path: leave the argument out then.
+    - `docs/help/changelog.md`: keep the field lines of this ticket and the two repository lines of DEV-1656, which replace "Outside a git repository …".
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e93292ecb731ef11d6527bbebd8b8167004ca5045bf984e5b92e3423806b9c4
 description: |-
   `lotar changelog` prints "No task changes." although git shows changed ticket files, in two cases.
 
@@ -98,3 +159,39 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T18:38:04.656915+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T18:38:12.362141+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e93292ecb731ef11d6527bbebd8b8167004ca5045bf984e5b92e3423806b9c4
+- at: 2026-12-23T18:42:26.248726+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-23T18:42:27.388126+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-23T18:45:12.468866+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1666"]}'
+- at: 2026-12-23T18:45:21.597738+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1666"]}'
+fix_provider: claude

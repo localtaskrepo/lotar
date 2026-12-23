@@ -1,0 +1,49 @@
+title: sprint add and move accept soft-deleted and archived tickets and report success
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T18:51:01.236133+00:00
+modified: 2026-12-23T18:54:02.651112+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1663
+description: |-
+  Found by the spare pass DEV-1663 (build of `eb39dc1e0`, scratch workspace).
+
+  `lotar task delete AAA-2 --force`, then `lotar sprint add --sprint 1 AAA-2` prints "Attached sprint #1 to 1 task(s)" and exits 0. The sprint file lists `AAA-2`, but `list sprint:1` doesn't show it. `sprint move` accepts it too, and `POST /api/sprints/add` answers 200 with `AAA-2` under `modified`. `effort`, `comment` and `status` refuse the same ticket: "is soft-deleted; restore it before reading or editing it".
+
+  An archived ticket is also added without `--force-archived`, although `docs/help/task.md` says archived tasks are read-only everywhere.
+
+  Cause: `resolve_task_identifier` in `crates/lotar-tasks/src/services/sprint_assignment.rs` only checks that `storage.get` finds the file, not `deleted_at` or the archive.
+
+  ## Done when
+
+  - [ ] Failing tests first, for a deleted and an archived ticket.
+  - [ ] `sprint add` and `sprint move` refuse a soft-deleted ticket and name it, in the CLI (exit 1), REST (400) and MCP. With several tickets in one call, nothing is written when one is refused.
+  - [ ] They refuse an archived ticket the same way; `--force-archived` (REST and MCP `force_archived`) lets it through, as for other changes.
+  - [ ] `sprint remove` still takes deleted and archived tickets out of a sprint, so old entries can be cleaned up.
+  - [ ] Deleting or archiving a ticket keeps its sprint memberships, and `task restore` brings it back in its sprint, as documented.
+  - [ ] The check sits in the service, so CLI, REST and MCP share it.
+  - [ ] `docs/help/sprints.md` says which tickets are refused.
+tags:
+- spare
+history:
+- at: 2026-12-23T18:51:04.278052+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T18:54:02.469463+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T18:54:02.651112+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

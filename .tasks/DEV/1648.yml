@@ -1,11 +1,11 @@
 title: Clearing the assignee of a ticket whose job is only queued is held until the job ends, so the job still runs and its review never starts
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T12:53:37.437397+00:00
-modified: 2026-12-23T16:34:34.775647+00:00
+modified: 2026-12-23T19:26:06.767021+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -14,6 +14,9 @@ relationships:
   - DEV-1638
   - DEV-1649
   - DEV-1653
+  - DEV-1661
+  - DEV-1662
+  - DEV-1674
 comments:
 - date: 2026-12-23T15:31:03.712266+00:00
   author: claude
@@ -64,8 +67,31 @@ comments:
 
     - Each branch adds a `mod` line there: keep both.
     - The other shared files merge by themselves (checked with `git merge-tree`).
+- date: 2026-12-23T18:46:00.806142+00:00
+  author: claude
+  text: |-
+    DEV-1661 (`e29837076`, in review) removes the `mod` list your branch adds a line to
+
+    - When it lands first, your rebase conflicts once in `crates/lotar-lib/tests/integration.rs`: keep main's version and drop your `mod` line. The test file runs without it.
+- date: 2026-12-23T19:14:34.012169+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `b655f9add` does what "Done when" asks: a queued job holds no status or assignee change, and the job queued for the assignee leaves the queue with a comment.
+
+    - **Read:** the whole diff (29 files), the ticket and its comments, and the related tickets DEV-1296, DEV-604, DEV-1649, DEV-1653 and DEV-1661.
+    - **Failing test first:** `crates/lotar-lib/tests/dev1648_queued_job_holds_nothing_test.rs` runs `lotar serve` with one slot. It covers clear, clear then assign again (by command and by rule), another person, another agent, Done through REST, another status that keeps the job, and MCP `task_update`/`task_bulk_update`. On main, the clear is held instead.
+    - **Unchanged cases:** `started_job_id` in `crates/lotar-agent/src/services/agent_job_service/api.rs:881` still counts a paused job's retry as holding changes. Jobs in setup and running jobs are never in `pending_queue`, so they still hold changes too (DEV-320, DEV-604). `tests/output.rs` checks this.
+    - **Fix → review handoff:** the review job a fix job's end rules queue is marked as the assignee's job. `active_by_ticket` is cleared before the end rules run (`finalize.rs:507`), so clearing the assignee later drops it as well.
+    - **Behaviour change:** a dropped job runs no `job_cancelled` rules. It is documented in `docs/help/agent.md:640` and follows the ticket: whoever clears the assignee wants no job.
+    - **Reran:** `npm run lint` passed. `cargo nextest` on `lotar-agent`, `lotar-tasks` and lib tests for queue, assignee, deferred and held changes: 1141 passed. `npm run test:changed`: 96 passed. Full suites not run; the merge runs them.
+    - **Merge with main:** one conflict, in `crates/lotar-lib/tests/integration.rs` (the `mod` list, as comment #4 says). `docs/help/agent.md` merges cleanly with DEV-1649.
+    - **Known gap, not filed:** a separate queue worker process can still win the race and drop the job first. The ticket stays right, but that command's output doesn't name the job (the fix agent's comment #2).
+  job: job-20261223T161848.332Z-1631
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab159277e75e8110736493d8a2b532371848e688e17919eb67547d116c6dd378f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68f24b57d93dbceafe1b58dd27589e90d8c450fea16cd59a0d00dac25a9d1065
 description: |-
   Clearing the assignee of a ticket whose agent job is only queued doesn't stop the job. The clear is held until the job ends and then replaces the end rule's assignee, so the next stage (a review, say) never starts.
 
@@ -140,4 +166,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1653"]}'
+- at: 2026-12-23T18:46:02.531198+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1661"]}'
+- at: 2026-12-23T18:52:07.339654+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1662"]}'
+- at: 2026-12-23T19:05:09.725859+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68f24b57d93dbceafe1b58dd27589e90d8c450fea16cd59a0d00dac25a9d1065
+- at: 2026-12-23T19:14:34.974603+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-23T19:14:52.734031+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
+- at: 2026-12-23T19:26:06.767021+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1674"]}'
 fix_provider: claude

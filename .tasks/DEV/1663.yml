@@ -1,12 +1,64 @@
 title: 'Spare pass (2026-12-22, round 10): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T15:54:51.250781+00:00
-modified: 2026-12-23T17:56:45.721438+00:00
+modified: 2026-12-23T18:51:32.259009+00:00
 effort: 1.55pt
+relationships:
+  related:
+  - DEV-1668
+  - DEV-1669
+  - DEV-1670
+  - DEV-123
+comments:
+- date: 2026-12-23T18:51:16.794013+00:00
+  author: claude
+  text: |-
+    Spare pass done: three confirmed bugs filed. No code changed, so there is nothing to commit.
+
+    - [DEV-1668](https://lotar.pyxzl.net/task/DEV-1668) (Medium): a bare number such as `3` finds different tickets per command. With several projects, `due-date 3 friday` can work while `due-date 3 --clear` says "not found", and `sprint add` ignores `--project`.
+    - [DEV-1669](https://lotar.pyxzl.net/task/DEV-1669) (Low): `sprint add` and `sprint move` accept deleted tickets and report success, but the sprint's list doesn't show them. `sprint add` also takes archived ones.
+    - [DEV-1670](https://lotar.pyxzl.net/task/DEV-1670) (Low): `lotar effort <ID> 8 --clear` drops the 8 and clears the effort.
+
+    **Seen, not filed**
+    - `lotar effort <ID> "3 5"` is saved as 8 points.
+    - `AGENTS.md` is just over 8 KB; `repos.ts` reports it itself.
+    - Newer versions of `dompurify`, `jscpd`, `jsdom`, `knip`, `vue-router`, `vue-tsc`, `mermaid` (13) and some Rust crates (`tokio`, `ureq`, `uuid`): for the monthly dependency pass. TypeScript 7 waits in DEV-123.
+    - CI on `main` is green for the newest commit, `eb39dc1e0`.
+
+    **Looked at this round**: sprints, effort, due dates, priority, ticket numbers across projects, project setup, config values, and wrong input to REST. Help pages were compared with the code only for the areas with findings; test coverage wasn't measured.
+
+    Filed: DEV-1668, DEV-1669, DEV-1670
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 22
+      result: passed
+    - command: GitHub Dependabot, code scanning and secret scanning alerts
+      result: passed
+      reason: none open
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: AGENTS.md size
+    - command: scratch workspace reproduction of the three findings
+      result: passed
+      reason: built from eb39dc1e0
+    - command: scripts/scorecard.ts
+      result: not_run
+      reason: it measures ticket flow, not this repo's code
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+  job: job-20261223T155455.476Z-1616
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb55f11678f8311a114d6900125fae4b244aa3f01e742237db5110d46e738838
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -62,3 +114,43 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-23T18:47:58.548253+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T18:48:04.228869+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb55f11678f8311a114d6900125fae4b244aa3f01e742237db5110d46e738838
+- at: 2026-12-23T18:51:00.047867+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1668"]}'
+- at: 2026-12-23T18:51:02.086774+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1669"]}'
+- at: 2026-12-23T18:51:04.137580+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1670"]}'
+- at: 2026-12-23T18:51:20.910853+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-23T18:51:32.259009+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

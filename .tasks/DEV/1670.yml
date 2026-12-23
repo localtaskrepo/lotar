@@ -1,0 +1,43 @@
+title: lotar effort <ID> 8 --clear drops the 8 and clears the effort instead of refusing the mix
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T18:51:03.112221+00:00
+modified: 2026-12-23T18:54:05.819234+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1663
+description: |-
+  Found by the spare pass DEV-1663 (build of `eb39dc1e0`, scratch workspace).
+
+  On a ticket with effort 2pt, `lotar effort AAA-1 8 --clear` prints "effort cleared (was: 2pt)" and exits 0: the 8 is dropped without a word. `lotar effort AAA-1 garbage --clear` is accepted as well. `due-date` and `assignee` refuse the same mix: "the argument '[DUE_DATE]' cannot be used with '--clear'".
+
+  Cause: `clear` in `TaskEffortArgs` (`crates/lotar-lib/src/cli/args/task.rs`) has no conflict with `effort`.
+
+  ## Done when
+
+  - [ ] A failing test first.
+  - [ ] `lotar effort <ID> <VALUE> --clear` is a usage error like the one of `due-date` and `assignee`: exit 1, ticket unchanged, also with `--dry-run`.
+  - [ ] `lotar effort <ID> --clear` and `lotar effort <ID> <VALUE>` work as before.
+tags:
+- spare
+history:
+- at: 2026-12-23T18:51:05.480022+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T18:54:05.666888+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T18:54:05.819234+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

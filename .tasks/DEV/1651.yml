@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T14:03:12.464287+00:00
-modified: 2026-12-23T18:24:38.350618+00:00
+modified: 2026-12-23T19:27:18.939256+00:00
 effort: 3.96pt
 relationships:
   depends_on:
@@ -55,9 +55,48 @@ comments:
     - Reran: `cargo nextest run -E 'test(/dev1637_subcommand_help_test::/) | test(/help/)'` (43 passed), `npm run lint` (passed), `npm run test:changed` (no UI or smoke specs reach these files).
     - `worktree.ts create` ran fine. Not UI work, so no screenshots needed. No findings, no tickets filed.
   job: job-20261223T182218.923Z-661
+- date: 2026-12-23T19:27:16.476355+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1661.yml
+     M .tasks/DEV/1675.yml
+    ```.
+
+    - Rebased `agent/DEV-1651` onto `main` (`ef05ff279469`): `c403c1261483`
+    - Waited 46 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `c403c1261483`: https://github.com/localtaskrepo/lotar/actions/runs/51406254588
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1651` onto `main` (`eb39dc1e06a7`): `91d342b06060`
+    - The CI run passed on `c403c1261483`, and the rebase onto `main` was clean: `91d342b06060` landed without a new run
+    - Fast-forwarded `main` to `91d342b06060`
+    - Amended the pending `.tasks` changes into the merged commit: `ca98df05c106`
+  report:
+    commits:
+    - hash: 9df0e2045
+      what: DEV-1653 REST and MCP save any text as assignee or reporter, and add it to the project's members
+    - hash: 15ae64dcf
+      what: DEV-1649 lotar agent queue --format json leaves out jobs queued in lotar serve, so scripts think those tickets have no job
+    - hash: eb39dc1e0
+      what: 'DEV-1626 lotar comment: a second --next or a check result like ''not run'' or ''pass'' refuses the whole hand-off comment'
+    - hash: 91d342b06
+      what: DEV-1651 lotar help relationships, reference and timeline say "No help available"; lotar task help edit skips the full-page line
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51406254588, on `c403c1261483` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51406254588, on `c403c1261483` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51406254588, on `c403c1261483` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf55a1d85070072be5e5fd82383c128bc85108c82b49f6deddade772c15a75d7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af531d6c88c9982f349368696312ea53d722572f8aff1bcd6e7aa07a066b98c5e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af605b7d2510b63bf711e2f0adfbe39d842e0aa1341e0e5cdb79b6af430aba1f6
 description: |-
   Found in the review of DEV-1637 (its evidence, left out of its Done when).
 
@@ -188,4 +227,9 @@ history:
   - field: tags
     old: help, cli, spare, review-passed
     new: help, cli, spare
+- at: 2026-12-23T19:27:18.939256+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af605b7d2510b63bf711e2f0adfbe39d842e0aa1341e0e5cdb79b6af430aba1f6
 fix_provider: claude

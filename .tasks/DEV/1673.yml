@@ -1,0 +1,88 @@
+title: lotar's merge gives up on git push after 10 minutes and starts the merge agent for work that already landed
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T18:51:53.221939+00:00
+modified: 2026-12-23T18:54:01.334218+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1590
+  - DEV-1662
+  - DEV-1659
+references:
+- code: crates/lotar-agent/src/services/agent_job_service/merge.rs
+- file: docs/help/agent.md
+description: |-
+  lotar stops a merge's `git push` after 10 minutes and starts the merge agent, although the work is already on the local `main` and its checks passed. The agent then pushes the same commit in under a minute. This happened 8 times from 2026-12-19 to 2026-12-23: GLIT-239, STD-1298, QIS-503, STD-1310, STD-1322, STAF-190, STD-1318 and DEV-1590. Found in the friction pass DEV-1662.
+
+  ## Evidence
+
+  - Each comment says ``lotar's merge needs the merge agent: `git push` could not run: did not finish within 600s``. It doesn't say what the push was doing.
+  - Where the merge agent's push time was recorded, it took 40 to 50 s.
+
+  ## Cause
+
+  Not proven yet. `push()` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` runs `git push --quiet` with `GIT_LONG_TIMEOUT` (600 s, `crates/lotar-core/src/utils/git.rs`). That time includes the repository's pre-push hook, which can be a full test suite:
+
+  - standards' hook runs `npm test`, which is `lotar agent check-lock -- node --test ...`. Waiting in line for the check lock counts against the 600 s. lotar has freed the lock by then, so another merge can hold it.
+  - STAF's hook runs `cargo nextest run --workspace` in its own target folder, without the lock.
+  - lotar's own hook runs format, Clippy, type and lint checks.
+
+  ## Fix
+
+  Proposal: first make the timeout say what the push was doing, and reproduce it with a hook that waits for the check lock. Then stop counting the wait for the lock, and try a timed-out push once more before handing off. Never pass `--no-verify`.
+
+  ## Done when
+
+  - [ ] The cause is written here, with evidence, before the fix
+  - [ ] Time a pre-push hook spends waiting for the machine's check lock doesn't count against the push's time limit
+  - [ ] A push that times out is tried once more; when the remote already has the commit, lotar counts it as pushed
+  - [ ] When the second try times out too, lotar hands off, and the comment quotes the last lines of the push's and hook's output
+  - [ ] A timed-out push leaves none of its hook's processes running before the next try starts
+  - [ ] A push the hook or the remote refuses hands off at once, as today
+  - [ ] Cancelling the job ends the push and the wait for the lock
+  - [ ] A test with a slow pre-push hook fails before the fix and passes after it
+  - [ ] `docs/help/agent.md` ("lotar's own merge") gives the time limit and says what counts against it
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-23T18:51:54.211071+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1590","DEV-1662"]}'
+- at: 2026-12-23T18:51:54.821924+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-agent/src/services/agent_job_service/merge.rs
+- at: 2026-12-23T18:51:54.973359+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:docs/help/agent.md
+- at: 2026-12-23T18:51:55.949011+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1659"]}'
+- at: 2026-12-23T18:51:57.995698+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T18:54:01.183161+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-23T18:54:01.334218+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

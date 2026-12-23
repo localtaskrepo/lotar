@@ -1,20 +1,22 @@
 title: Check on GitHub that next builds without a macOS runner are retried (DEV-1641 live proof)
-status: Todo
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T16:19:07.235289+00:00
-modified: 2026-12-23T18:23:25.379268+00:00
+modified: 2026-12-23T19:09:35.462063+00:00
 effort: 1.55pt
 relationships:
   related:
   - DEV-1641
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7643d6dfa42a19e5398fd25c1e11bf42f66a7e7866be6f8785023486621eae20
 description: |-
   DEV-1641 (merged `e8c79a0c8`) retries a next build's Release run when GitHub gives it no runner, also when main has newer commits. The tests only cover the script. Still needs a live run on GitHub:
 
   ## Done when
-  - [ ] After a Release run of a next tag fails with no hosted runner, `retry-next` in `next.yml` starts by itself (`workflow_run`), without waiting for the schedule.
+  - [ ] After a Release run of a next tag fails with no hosted runner, its last job `retry-next` (`release.yml`) starts `next.yml` by itself (a dispatch, not `workflow_run`: see DEV-1641 comment 1), without waiting for the schedule. Only tags made after `e8c79a0c8` have that job, so `v0.18.0-next.8` is the first that can show it.
   - [ ] A next build someone cancelled is not rerun.
   - [ ] No newer tag is made while a retry is running or due; after the 3rd attempt the next tag goes ahead.
   - [ ] Three attempts are enough to get a free macOS runner; if not, ask the owner (no paid or self-hosted runners).
@@ -67,3 +69,19 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T19:07:04.206286+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T19:07:07.728406+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7643d6dfa42a19e5398fd25c1e11bf42f66a7e7866be6f8785023486621eae20
+- at: 2026-12-23T19:09:35.462063+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines

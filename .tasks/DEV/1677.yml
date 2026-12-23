@@ -1,0 +1,39 @@
+title: lotar add and lotar comment refuse or misread text that starts with a dash
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-23T19:25:53.997576+00:00
+modified: 2026-12-23T19:25:59.796338+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1674
+description: |-
+  A title or comment that starts with a dash is read as an option. Titles that begin with an option name and comments that begin with a list item are ordinary text, and the errors don't say how to pass them.
+
+  Reproduced on `main` (`eb39dc1e0`):
+
+  - `lotar add "--confine-writes allows edits"`: `unexpected argument`, with a tip that suggests `--config`
+  - `lotar add "-p option ignored"`, `"-D flag ignored"`, `"-t flag ignored"`: the required `<TITLE>` was not provided
+  - `lotar comment AB-1 "- bullet one"`: `unexpected argument '- ' found`
+  - `lotar comment AB-1 "-F is ignored"`: tries to read a file named ` is ignored`
+
+  These work: `lotar add --type=Bug -- "--deny misses y"`, `lotar comment AB-1 -m "-x flag"`, `lotar edit AB-1 --title "--deny x"`.
+
+  Seen in the sessions of HARN-132 and HARN-161 (2026-12-22 and 12-23), with titles that begin with an option name. The comment cases come from trying it out, not from sessions. Found in the spare pass DEV-1674.
+
+  ## Done when
+
+  - [ ] A test that fails first covers each command above.
+  - [ ] A title or comment argument that starts with a dash and contains a space, and can't be a valid option with its value, is saved word for word.
+  - [ ] Where the text could also be a valid short option with an attached value (`"-p option ignored"`, `"-F is ignored"`), it is either saved word for word or refused with an error that shows the working form (`-- "<text>"`, or `-m "<text>"` for a comment). Nothing is saved with part of the text missing.
+  - [ ] A misspelled option without a space (`--prioritty`) is still refused, with today's suggestion.
+  - [ ] Options with attached values (`-pHigh`, `--type=Bug`, `--description="two words"`) and arguments after `--` work as today.
+  - [ ] The help of `lotar add` and `lotar comment` gives an example of text that starts with a dash.
+history:
+- at: 2026-12-23T19:25:59.796338+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt

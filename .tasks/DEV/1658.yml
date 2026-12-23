@@ -1,17 +1,18 @@
 title: list --sum with a misspelled field totals 0, and stats effort ignores --since and --until without --transitions
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T15:44:48.819356+00:00
-modified: 2026-12-23T17:44:19.024862+00:00
+modified: 2026-12-23T19:21:23.722984+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1655
   - DEV-1654
   - DEV-1636
+  - DEV-1656
 comments:
 - date: 2026-12-23T16:41:34.173446+00:00
   author: claude
@@ -20,6 +21,41 @@ comments:
 
     - `custom_field_key(flag, value, configs)` in `crates/lotar-lib/src/cli/handlers/mod.rs` returns `field:<name>` or the error that names `field:<name>`. `--sort-by` and `stats effort --by` use it; `--sum` can too.
     - The start of `run` in `stats/effort.rs` changed (the `--by` check). The `--since`/`--until` part is unchanged.
+- date: 2026-12-23T18:49:05.928185+00:00
+  author: claude
+  text: |-
+    `lotar list --sum efort` and `lotar stats effort --since 14d` without `--transitions` now exit 1 instead of printing a wrong total.
+
+    - **`--sum`**: same message as `--sort-by`, naming `field:<name>`, which is always accepted. A bare name must be declared in a project the list covers, also with `--all-repos`.
+    - **Now an error too**: an undeclared bare name under the default `*` wildcard, such as `--sum estimate`. It added up before; use `field:estimate` or declare the field. `--sort-by` already works this way.
+    - **`stats effort`**: the message says `--since` and `--until` need `--transitions <STATUS>`. `--transitions` with a window, and alone (last 30 days), works as before.
+    - **Docs**: `docs/help/list.md`, `docs/help/stats.md` and the flags' help text.
+    - **Tests** came first: three new ones failed on the old behaviour. The old `--sum estimate` test declared its field in the wrong place (`issue.custom_fields`), so I fixed its config.
+    - **Overlap with DEV-1654** (`8f2841be8`, still in review): I copied its shared check unchanged (`custom_field_key`, `declared_name`, `scope_configs`, `--sort-by`), so either branch can land first. A trial merge of the two conflicts only in `tests/integration.rs`, where DEV-1654 already conflicts with main.
+    - **Side effect** of that copy: `--sort-by finding` works without `field:`.
+    - **DEV-1656** also changes `stats/effort.rs`: a trial merge is clean.
+  report:
+    commits:
+    - hash: e0c9ceb73
+      what: refuse an unknown --sum field and a stats effort window without --transitions
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: 'cargo nextest: sum, stats, sort, custom field, all-repos, search, help, sprint tests (451)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T155250.610Z-1611
+- date: 2026-12-23T19:21:23.722984+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T18:49Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad6257a6361e3b746b625a4c2446e704a129188ce436b5f65c1205458c7544007
 description: |-
   Two commands print a total that looks right although they didn't use the input.
 
@@ -80,3 +116,45 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T18:43:22.872567+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T18:43:30.594444+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad6257a6361e3b746b625a4c2446e704a129188ce436b5f65c1205458c7544007
+- at: 2026-12-23T18:49:06.321801+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1656"]}'
+- at: 2026-12-23T18:49:19.933928+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T18:49:20.171744+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-23T19:21:22.062553+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T19:21:22.380102+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+fix_provider: claude
