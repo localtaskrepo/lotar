@@ -1,17 +1,19 @@
 title: stats and changelog with --tasks-dir and no default.project take the project from the current folder and come back empty
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T19:32:59.372091+00:00
-modified: 2026-12-23T20:54:26.607118+00:00
+modified: 2026-12-23T21:36:30.476149+00:00
 effort: 2.30pt
 relationships:
   depends_on:
   - DEV-1656
   related:
   - DEV-1656
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96113d909f31cebbd3b93ee850116ee6fac9f59b7c71168ee80372c00298422a
 description: |-
   Found reviewing DEV-1656, also named in its fix comment.
 
@@ -63,3 +65,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-23T21:36:26.603533+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T21:36:30.476149+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96113d909f31cebbd3b93ee850116ee6fac9f59b7c71168ee80372c00298422a

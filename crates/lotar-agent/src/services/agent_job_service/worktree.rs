@@ -481,16 +481,16 @@ pub(super) fn remove_linked_worktree(repo_root: &std::path::Path, path: &std::pa
     for entry in fs::read_dir(parent).map_err(LoTaRError::IoError)?.flatten() {
         let leftover = entry.file_name().to_string_lossy().into_owned();
         if leftover.starts_with('.') && leftover.ends_with(REMOVED_WORKTREE_SUFFIX) {
-            let _ = fs::remove_dir_all(entry.path());
+            let _ = remove_tree(&entry.path());
         }
     }
     let trash = parent.join(format!(".{}{REMOVED_WORKTREE_SUFFIX}", name.to_string_lossy()));
     fs::rename(&target, &trash).map_err(LoTaRError::IoError)?;
-    if let Err(err) = fs::remove_dir_all(&git_dir) {
+    if let Err(err) = remove_tree(&git_dir) {
         let _ = fs::rename(&trash, &target);
         return Err(LoTaRError::IoError(err));
     }
-    fs::remove_dir_all(&trash).map_err(|err| LoTaRError::ValidationError(format!("git no longer lists it; deleting {} failed: {err}", trash.display())))?;
+    remove_tree(&trash).map_err(|err| LoTaRError::ValidationError(format!("git no longer lists it; deleting {} failed: {err}", trash.display())))?;
     // Its build in agent.worktree.build_root (DEV-762).
     match build.map(remove_tree) {
         Some(Err(err)) => Err(LoTaRError::ValidationError(format!("the worktree is gone; deleting its build in the build root failed: {err}"))),
@@ -525,11 +525,11 @@ pub fn prune_missing_worktree(repo_root: &std::path::Path, path: &std::path::Pat
     let Some(entry) = missing_worktree_entry(repo_root, path) else {
         return Ok(false);
     };
-    fs::remove_dir_all(entry).map_err(LoTaRError::IoError)?;
+    remove_tree(&entry).map_err(LoTaRError::IoError)?;
     sweep_build_root(repo_root, config, None);
     if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
         let trash = parent.join(format!(".{}{REMOVED_WORKTREE_SUFFIX}", name.to_string_lossy()));
-        if let Err(err) = fs::remove_dir_all(&trash)
+        if let Err(err) = remove_tree(&trash)
             && err.kind() != std::io::ErrorKind::NotFound
         {
             return Err(LoTaRError::ValidationError(format!("git no longer lists it; deleting {} failed: {err}", trash.display())));
@@ -1105,5 +1105,5 @@ pub(super) fn build_output_removable(worktree: &std::path::Path, path: &str) -> 
 }
 
 pub(super) fn remove_path(path: &std::path::Path) -> std::io::Result<()> {
-    if fs::symlink_metadata(path)?.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) }
+    if fs::symlink_metadata(path)?.is_dir() { remove_tree(path) } else { fs::remove_file(path) }
 }

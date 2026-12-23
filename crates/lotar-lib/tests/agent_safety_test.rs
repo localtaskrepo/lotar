@@ -1291,9 +1291,21 @@ mod git_required {
         let branch = format!("agent/{ticket}");
         let worktree = worktrees.join(&ticket);
         git(root, &["worktree", "add", "-q", "-b", &branch, worktree.to_str().unwrap()]);
-        // A folder whose files can't be deleted stops the deletion part way.
-        let stuck = worktree.join(".tasks");
-        fs::set_permissions(&stuck, fs::Permissions::from_mode(0o555)).unwrap();
+        exclude_target(root);
+        // A path too long for the second try, which opens the closed folder,
+        // stops the deletion part way.
+        let mut deep = root.join("deep");
+        fs::create_dir(&deep).unwrap();
+        for level in 0..25 {
+            let outer = root.join(format!("deep-{level}"));
+            fs::create_dir(&outer).unwrap();
+            fs::rename(&deep, outer.join("x".repeat(200))).unwrap();
+            deep = outer;
+        }
+        let stuck = worktree.join("target/closed");
+        fs::create_dir_all(&stuck).unwrap();
+        fs::rename(&deep, stuck.join("deep")).unwrap();
+        fs::set_permissions(&stuck, fs::Permissions::from_mode(0o000)).unwrap();
         set_status(&fixture, &ticket, "Done", TaskUpdateContext::automation_disabled());
 
         let trash = worktrees.join(format!(".{ticket}.lotar-removed"));
@@ -1304,11 +1316,41 @@ mod git_required {
         assert!(!listed.contains(&ticket), "git no longer lists the worktree: {listed}");
         assert!(!branch_exists(root, &branch));
 
-        fs::set_permissions(trash.join(".tasks"), fs::Permissions::from_mode(0o755)).unwrap();
         let next = worktrees.join("next");
         git(root, &["worktree", "add", "-q", "-b", "agent/next", next.to_str().unwrap()]);
         lotar::services::agent_job_service::remove_worktree_dir(root, &next, &project_config(&fixture)).unwrap();
         assert!(!next.exists() && !trash.exists(), "the next removal deletes the trash beside it");
+    }
+
+    /// DEV-1647: a test killed half way leaves a folder without permissions
+    /// in the worktree's own `target/`. The removal deletes it, also in the
+    /// trash of an earlier removal and of a worktree git still lists.
+    #[test]
+    fn a_folder_without_permissions_in_target_goes_with_its_worktree() {
+        common::require_git();
+        let (fixture, ticket) = setup("exit 0", true);
+        let root = fixture.get_temp_path();
+        let config = project_config(&fixture);
+        exclude_target(root);
+        // As git lists it.
+        let worktrees = fs::canonicalize(root).unwrap().join("worktrees");
+        let worktree = worktrees.join(&ticket);
+        let trash = worktrees.join(format!(".{ticket}.lotar-removed"));
+        let earlier = worktrees.join(".earlier.lotar-removed");
+        let add = || git(root, &["worktree", "add", "-q", "--detach", worktree.to_str().unwrap()]);
+
+        add();
+        add_closed_folder(&worktree.join("target/tmp"));
+        add_closed_folder(&earlier.join("target/tmp"));
+        lotar::services::agent_job_service::remove_worktree_dir(root, &worktree, &config).unwrap();
+        assert!(!worktree.exists() && !trash.exists(), "the worktree is deleted");
+        assert!(!earlier.exists(), "and an earlier removal's trash beside it");
+
+        add();
+        add_closed_folder(&worktree.join("target/tmp"));
+        fs::rename(&worktree, &trash).unwrap();
+        assert!(lotar::services::agent_job_service::prune_missing_worktree(root, &worktree, &config).unwrap());
+        assert!(!trash.exists(), "pruning deletes the renamed folder");
     }
 
     /// DEV-722: a removal cut off between its rename and the deletion of
@@ -1522,7 +1564,8 @@ fn deleted_note(job: &lotar::api_types::AgentJob) -> bool {
 #[test]
 fn ending_a_job_deletes_configured_build_output_and_keeps_the_worktree() {
     common::require_git();
-    let (fixture, ticket) = build_output_setup("exit 0");
+    // A folder a killed test left without permissions goes too (DEV-1647).
+    let (fixture, ticket) = build_output_setup("mkdir -p target/tmp/closed/inner && chmod 000 target/tmp/closed");
     let job = run_build_output_job(&fixture, &ticket);
     assert_eq!(job.status, "completed", "{:?}", job.last_message);
     let worktree = Path::new(job.worktree_path.as_deref().unwrap());
@@ -1801,6 +1844,20 @@ fn a_new_worktree_clones_the_tracked_ticket_files() {
     assert_eq!(fs::read_to_string(root.join(&attachments).join("shot.png")).unwrap(), "committed", "the source stays");
 }
 
+/// Git ignores `target/` in the repository and its worktrees.
+fn exclude_target(root: &Path) {
+    fs::create_dir_all(root.join(".git/info")).unwrap();
+    fs::write(root.join(".git/info/exclude"), "target/\n").unwrap();
+}
+
+/// A folder with a file in it that a killed test left without permissions.
+fn add_closed_folder(parent: &Path) {
+    let closed = parent.join("closed");
+    fs::create_dir_all(closed.join("inner")).unwrap();
+    fs::write(closed.join("inner/app"), "built").unwrap();
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).unwrap();
+}
+
 /// DEV-780: the ticket's folder left with only `target/` (a test run's
 /// report written after its worktree was removed) is cleared, so the job
 /// gets its worktree; a folder holding anything else stays and fails setup.
@@ -1811,6 +1868,7 @@ fn a_leftover_folder_with_only_build_output_gives_way_to_the_worktree() {
     let leftover = fixture.get_temp_path().join("worktrees").join(&ticket);
     fs::create_dir_all(leftover.join("target/nextest/default")).unwrap();
     fs::write(leftover.join("target/nextest/default/junit.xml"), "<testsuites/>").unwrap();
+    add_closed_folder(&leftover.join("target/tmp"));
     let job = run_build_output_job(&fixture, &ticket);
     assert_eq!(job.status, "completed", "{:?}", job.last_message);
     assert!(!leftover.join("target/nextest").exists(), "the leftover report is gone");
@@ -1869,6 +1927,7 @@ fn a_build_root_holds_the_worktrees_build_until_the_worktree_goes() {
     }
     assert_eq!(fs::read_to_string(root.join("target/debug/app")).unwrap(), "main", "the source stays");
 
+    add_closed_folder(&dir.join("tmp"));
     let output = Command::new(crate::common::lotar_bin())
         .args(["--tasks-dir", fixture.tasks_root.to_str().unwrap(), "agent", "worktree", "run", &ticket, "--", "rm", "target"])
         .env("LOTAR_IGNORE_HOME_CONFIG", "1")
@@ -1946,12 +2005,8 @@ fn leftover_builds_in_the_build_root_go_with_the_next_removal_or_cleanup() {
     let worktree = Path::new(job.worktree_path.as_deref().unwrap()).to_path_buf();
     let repo_dir = builds.path().join(root.file_name().unwrap());
     let orphan = repo_dir.join(&ticket);
-    // A folder a killed test left without permissions (DEV-1633).
-    let build_with_closed_folder = || {
-        fs::create_dir_all(orphan.join("debug/closed/inner")).unwrap();
-        fs::write(orphan.join("debug/closed/inner/app"), "built").unwrap();
-        fs::set_permissions(orphan.join("debug/closed"), fs::Permissions::from_mode(0o000)).unwrap();
-    };
+    // DEV-1633.
+    let build_with_closed_folder = || add_closed_folder(&orphan.join("debug"));
     build_with_closed_folder();
     let parked = repo_dir.join(format!(".{ticket}.lotar-cleanup-job-1"));
     fs::create_dir_all(&parked).unwrap();

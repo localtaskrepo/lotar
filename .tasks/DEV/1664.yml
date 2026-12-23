@@ -1,15 +1,15 @@
 title: 'Web UI Insights: effort totals of several huge valid efforts become Infinity'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T16:17:31.434272+00:00
-modified: 2026-12-23T20:10:06.588515+00:00
+modified: 2026-12-23T21:31:48.235981+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1636
+  - DEV-1523
 comments:
 - date: 2026-12-23T19:16:43.635180+00:00
   author: claude
@@ -70,6 +70,47 @@ comments:
     - The shortened hover label ("Estim…") the fix agent noted only appears next to absurd numbers. I didn't file it.
     - No minor findings, and no tickets filed.
   job: job-20261223T200339.814Z-725
+- date: 2026-12-23T21:30:30.915925+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1664` is in `main`.
+
+    - Rebased `agent/DEV-1664` onto `main` (`cf4e9b289c54`): `ab0f5405fa2b`
+    - Deleting `merge/DEV-1664` on `origin` could not run: did not finish within 30s
+    - Waited 28 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `ab0f5405fa2b`: https://github.com/localtaskrepo/lotar/actions/runs/51434571266
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1664` onto `main` (`670d899bb518`): `4ae98ec4e684`
+    - The CI run passed on `ab0f5405fa2b`, and the rebase onto `main` was clean: `4ae98ec4e684` landed without a new run
+    - Fast-forwarded `main` to `4ae98ec4e684`
+    - Amended the pending `.tasks` changes into the merged commit: `3133f92f527a`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 670d899bb
+      what: DEV-1661 Every new Rust test file conflicts in tests/integration.rs, so parallel tickets need the merge agent
+    - hash: 3133f92f5
+      what: 'DEV-1664 Web UI Insights: effort totals of several huge valid efforts become Infinity'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51434571266, on `ab0f5405fa2b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51434571266, on `ab0f5405fa2b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51434571266, on `ab0f5405fa2b` before a clean rebase'
+- date: 2026-12-23T21:31:38.552321+00:00
+  author: automation
+  text: DEV-1664 is on main (`@localtaskrepo/lotar` at `3133f92f5`, `step lotar` at `3133f92f5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3133f92f527a0affbeb90d0fefdfdc374e07df45
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50c5dd8ddc88067b1774b733d9df74ea33fa582e00efb9ecafd1897da408846a
 - attachment: insights-breakdown-after-dark-1440.47a94ab8e932289de6669ad1a2c3f985.png
@@ -121,6 +162,8 @@ references:
 - attachment: sprints-capacity-before-light-1920.8acc099629d5257a874b1548d72faa48.png
 - attachment: sprints-capacity-before-light-390.3bc613d9088fe3f3efd2fd3aea6c0050.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeefd4d970c69ffcf9409fffd19b12d993e4b4de5e939c2acc8246df143986454
+releases:
+- 34
 description: |-
   Left over from DEV-1636: the CLI and sprint totals now cap a total that would not be finite at the largest number, but the web Insights page adds efforts in the browser (`view/utils/insightsMetrics.ts`) without a cap. Only absurd values (two tickets at `1e308pt`) reach it.
 
@@ -489,5 +532,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-23T21:30:34.407552+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-23T21:31:38.269786+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T21:31:39.093618+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T21:31:39.523491+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-23T21:31:40.487437+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T21:31:47.970990+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T21:31:48.235981+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude

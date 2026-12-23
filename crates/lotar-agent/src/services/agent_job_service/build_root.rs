@@ -60,7 +60,7 @@ pub(super) fn clear_leftover_build_output(worktree: &std::path::Path) -> LoTaRRe
     if names.len() != 1 || names[0] != "target" || !fs::symlink_metadata(worktree.join("target")).is_ok_and(|meta| meta.is_dir()) {
         return Ok(None);
     }
-    fs::remove_dir_all(worktree).map_err(LoTaRError::IoError)?;
+    remove_tree(worktree).map_err(LoTaRError::IoError)?;
     Ok(Some(format!("Removed the leftover folder {} (only target/, no worktree).", worktree.display())))
 }
 
@@ -513,7 +513,7 @@ pub fn relink_build_root_dir(worktree: &std::path::Path, dir: &std::path::Path) 
     if fs::symlink_metadata(&link).is_ok() {
         return Ok(());
     }
-    fs::remove_dir_all(dir)?;
+    remove_tree(dir)?;
     fs::create_dir(dir)?;
     symlink_dir(dir, &link)
 }

@@ -1,11 +1,11 @@
 title: Check on GitHub that next builds without a macOS runner are retried (DEV-1641 live proof)
-status: InProgress
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T16:19:07.235289+00:00
-modified: 2026-12-23T20:51:18.310813+00:00
+modified: 2026-12-23T21:30:11.988405+00:00
 effort: 1.55pt
 relationships:
   related:
@@ -104,9 +104,27 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-23T21:30:04.047339+00:00
+  author: claude
+  text: |-
+    Still waiting: no next build with the fix exists yet, so there is nothing to check.
+
+    - **Waits for:** the first next tag that contains `cf4e9b289` (merged 2026-12-23 20:47 UTC) and gets no macOS runner. That is `next.10` at the earliest.
+    - **`next.9`** (run `51422110425`) is the newest tag and was made before the fix. Its x64 macOS signing got no runner, and `retry-next` was skipped, as the old code does. `next.yml` has not started since, so its retry is still due from the schedule.
+    - **Order:** `next.9` has up to two attempts left. `next.10` comes after it succeeds or uses them up.
+    - **If `next.10` gets all its runners,** the check moves on to the next tag that doesn't. The choice in DEV-1684 may make that rare.
+    - I changed no files and started nothing on GitHub.
+  report:
+    checks:
+    - command: live retry with the fix
+      result: not_run
+      reason: no next tag contains the fix yet
+    next: 'When a next tag that contains cf4e9b289 (next.10 at the earliest) gets no runner: check that its job ''Retry a failed next build'' succeeded and that Next Prerelease then started by workflow_dispatch and reran the Release run (attempt 2)'
+  job: job-20261223T212925.814Z-760
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7643d6dfa42a19e5398fd25c1e11bf42f66a7e7866be6f8785023486621eae20
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2f6e43ebf56e8a3c5a3528e3437ba604a4f35f08b8b26230efd1b5e91d9968d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa970a867714dc597af7bf492358391b3092d6d848b56f439e931eb50abeedfe1
 releases:
 - 34
 description: |-
@@ -121,6 +139,7 @@ description: |-
 tags:
 - spare
 - small-diff
+- waits
 history:
 - at: 2026-12-23T16:19:07.746605+00:00
   actor: claude
@@ -284,4 +303,21 @@ history:
   - field: tags
     old: spare, continues, small-diff
     new: spare, small-diff
+- at: 2026-12-23T21:29:40.892429+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa970a867714dc597af7bf492358391b3092d6d848b56f439e931eb50abeedfe1
+- at: 2026-12-23T21:30:04.575489+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, waits
+- at: 2026-12-23T21:30:11.988405+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
 fix_provider: claude

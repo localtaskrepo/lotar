@@ -1,11 +1,11 @@
 title: A CI job GitHub never gave a runner counts as failed checks and starts the merge agent with an empty log
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T18:51:50.360606+00:00
-modified: 2026-12-23T21:21:09.967917+00:00
+modified: 2026-12-23T21:33:24.496575+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -62,10 +62,33 @@ comments:
 - date: 2026-12-23T21:21:09.607845+00:00
   author: claude
   text: DEV-1673 (`agent/DEV-1673`, `150be835c`) also changes `merge.rs` (the push after landing) and `docs/help/agent.md`. A trial merge of both branches has no conflict; nothing to do here.
+- date: 2026-12-23T21:33:11.226498+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** the ticket, its related tickets (DEV-1641, DEV-1684, DEV-1671, DEV-1673) and the commit `40e4c4b44` (`merge.rs`, `dev605_merge_without_agent_test.rs`, `docs/help/agent.md`). No other commits are on the branch, there are no stray files, and nothing on main since changes what the fix relies on.
+    - **Done when:** every point is covered:
+      - A rerun with no runner again, or a refused rerun, runs the checks here.
+      - A real failure still hands off. Failed jobs, jobs with no runner and jobs cancelled by fail-fast are listed apart, and only GitHub's annotation tells the last two apart.
+      - A job that failed and then got no runner on the rerun still counts as failed.
+      - When GitHub doesn't say which jobs failed, it hands off as before.
+      - An empty log is named, not quoted as an empty block.
+      - Step 3 of the docs and the paragraph after it say all this.
+    - **Reran:**
+      - `cargo nextest run --cargo-profile dev --workspace -E 'test(/^dev605_merge_without_agent_test::/)'`: 60 passed.
+      - `cargo clippy -p lotar-agent -p lotar-lib --all-targets`: clean.
+      - `rustfmt --edition 2024 --check` on both Rust files and `npx prettier --check docs/help/agent.md`: clean.
+    - **Failing before the fix:** I didn't run the new tests on main. They check for comment text such as `GitHub had no runner for` that only this commit adds, so they can't pass on main.
+    - **Setup:** `node ~/Development/standards/scripts/worktree.ts create` ran fine.
+    - **UI:** none: no pages or styles changed, and the ticket has no `ui` tag.
+    - **Findings:** none blocking, none filed. Step 3 of `docs/help/agent.md` says lotar asks about the jobs "when it fails again", but it also asks after the first failure. Too small to file.
+  job: job-20261223T203818.971Z-1801
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade965fd333854f49f9d5a3dad02e4ccd759ff5ae658f0cf02e75f02b8302693e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2964cea0a0bf5995026fcb6c782cedd735bebaee16ac51dda5e36f52b4602eb5
 description: |-
   When GitHub finds no runner for one job of a merge's CI run, lotar reports every check as failed and starts the merge agent with an empty log. The code was fine each time and the other jobs had passed. It happened on HARN-119, HARN-129 and HARN-152 on 2026-12-22 and 2026-12-23, and each cost an agent run. Found in the friction pass DEV-1662.
 
@@ -166,4 +189,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1673"]}'
+- at: 2026-12-23T21:30:50.198713+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2964cea0a0bf5995026fcb6c782cedd735bebaee16ac51dda5e36f52b4602eb5
+- at: 2026-12-23T21:33:24.271566+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-23T21:33:24.496575+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
 fix_provider: claude

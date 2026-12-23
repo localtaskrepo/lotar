@@ -1,11 +1,11 @@
 title: lotar changelog says 'No task changes' for edited descriptions, comments, links and custom fields, and for every ticket in a folder with a space
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T15:44:35.999942+00:00
-modified: 2026-12-23T21:18:54.377608+00:00
+modified: 2026-12-23T21:35:59.892346+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -71,8 +71,22 @@ comments:
     - `crates/lotar-core/src/utils/git.rs`: both add a function at the same place. Keep both.
     - `cli/handlers/changelog.rs`: keep the `-z` code of this ticket and the `tasks_repository(&resolver.path)` lookup of DEV-1656. `tasks_rel` can now be empty (the tasks directory is the repository root), and git refuses an empty path: leave the argument out then.
     - `docs/help/changelog.md`: keep the field lines of this ticket and the two repository lines of DEV-1656, which replace "Outside a git repository …".
+- date: 2026-12-23T21:34:44.637874+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `04c59f629` against "Done when", comments #3 and #4, DEV-1656 (on main as `cd6fb17dd`) and DEV-1666.
+    - **Done when:** paths are read with `-z` (`git status` through the shared `parse_status` in `utils/git.rs`, `git diff --name-only -z`). Renames show under their new path. `services/task_field_diff.rs` is shared with `task diff --fields`, and the changelog adds `comments` and `references`. JSON field names are unchanged. Text output shows `description: changed`, `comments: +1`/`-1`/`changed`. A file where only `modified` or `history` changed is left out. `docs/help/changelog.md` lists the fields.
+    - **Tests first:** I copied the new test file onto `04c59f629~1`. 5 of the 6 tests fail there (space, `büro`, all fields, short notes, edited comment). The 6th guards the left-out case.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/changelog|task_diff|status_tests|scan|dev283|history/)'`: 195 passed. `cargo clippy -p lotar-core -p lotar-lib --all-targets -D warnings`: clean. `rustfmt --edition 2024 --check` on the changed files: clean.
+    - **For the merge:** DEV-1656 is now on main, and `git merge-tree` shows conflicts in `utils/git.rs`, `changelog.rs` and `docs/help/changelog.md`. Resolve them as comment #4 says. In particular, keep main's `if !tasks_rel.as_os_str().is_empty()` guard around the pathspec in the `-z` diff call: git refuses an empty pathspec.
+    - **Not run:** `npm run lint` and the full suites, which the merge runs. No UI change, so no UI review.
+    - No new findings and no tickets filed.
+  job: job-20261223T212922.637Z-759
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e93292ecb731ef11d6527bbebd8b8167004ca5045bf984e5b92e3423806b9c4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65356a59f4a66c771bbd1324de43b6cdddee5734f68bd4a61086cf74e2a6772f
 description: |-
   `lotar changelog` prints "No task changes." although git shows changed ticket files, in two cases.
 
@@ -203,4 +217,27 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T21:29:34.949923+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65356a59f4a66c771bbd1324de43b6cdddee5734f68bd4a61086cf74e2a6772f
+- at: 2026-12-23T21:35:01.283667+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T21:35:59.892346+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

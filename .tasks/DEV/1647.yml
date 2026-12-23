@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T12:39:15.855573+00:00
-modified: 2026-12-23T19:35:54.288234+00:00
+modified: 2026-12-23T21:36:18.005929+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -84,9 +84,47 @@ comments:
     - `rustfmt --check` on the 3 files and `cargo clippy -p lotar-agent -p lotar-lib --all-targets -D warnings` are clean. Full suites not run; the merge runs them.
     - No UI change, no stray files, no minor findings filed.
   job: job-20261223T192920.638Z-702
+- date: 2026-12-23T21:35:49.804007+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: git status --porcelain -- .tasks: git did not finish within 20s.
+
+    - Rebased `agent/DEV-1647` onto `main` (`6d1d7bea604a`): `8d1192690a1d`
+    - Waited 98 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `8d1192690a1d`: https://github.com/localtaskrepo/lotar/actions/runs/51422360293
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1647` onto `main` (`3133f92f527a`): `e0e073c222e9`
+    - The CI run passed on `8d1192690a1d`, and the rebase onto `main` was clean: `e0e073c222e9` landed without a new run
+    - Fast-forwarded `main` to `e0e073c222e9`
+  report:
+    commits:
+    - hash: 29cb94345
+      what: DEV-1659 lotar's merge doesn't push when only a ticket file changed in the main checkout, and starts the merge agent
+    - hash: cd6fb17dd
+      what: DEV-1656 task history, stats and changelog read git of the current folder, not of --tasks-dir, and report no changes
+    - hash: cf4e9b289
+      what: DEV-1665 Check on GitHub that next builds without a macOS runner are retried (DEV-1641 live proof)
+    - hash: 670d899bb
+      what: DEV-1661 Every new Rust test file conflicts in tests/integration.rs, so parallel tickets need the merge agent
+    - hash: 3133f92f5
+      what: 'DEV-1664 Web UI Insights: effort totals of several huge valid efforts become Infinity'
+    - hash: e0e073c22
+      what: DEV-1647 Removing a worktree without build_root stops at a mode-000 folder a killed test left in its target/
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51422360293, on `8d1192690a1d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51422360293, on `8d1192690a1d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51422360293, on `8d1192690a1d` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca6af41308f6dd8c5de75b045ea97c8116f80aad312414b459ec2a8ff81d82c0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac010ec3dd81537fe7635f28eea9ff1b14f8ebb135bfcbc13f57f34e17e8476b7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A122ef7b686a90cb559bafe54a04a6994334a3b41077f319ecfaac72e9af5fd99
 description: |-
   Found reviewing DEV-1633 (2026-12-23). DEV-1633 makes build-root deletes open folders without owner permissions (`remove_tree`, `build_root.rs`). The renamed worktree folder still goes with plain `fs::remove_dir_all(&trash)` (`crates/lotar-agent/src/services/agent_job_service/worktree.rs:494`, also :529/:533), so a worktree that keeps its build inside (no `agent.worktree.build_root`) and holds a mode-000 folder under `target/tmp` fails removal on every cleanup.
 
@@ -211,4 +249,9 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-23T21:36:18.005929+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A122ef7b686a90cb559bafe54a04a6994334a3b41077f319ecfaac72e9af5fd99
 fix_provider: claude
