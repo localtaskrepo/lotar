@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T16:17:31.434272+00:00
-modified: 2026-12-23T17:20:07.618110+00:00
+modified: 2026-12-23T18:21:43.453368+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -54,6 +54,18 @@ history:
     old: ui, spare
     new: ui
 - at: 2026-12-23T17:20:07.618110+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-23T18:21:42.811063+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui
+- at: 2026-12-23T18:21:43.453368+00:00
   actor: claude
   changes:
   - field: tags

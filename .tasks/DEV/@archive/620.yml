@@ -1,0 +1,362 @@
+title: 'Job prompt: carry the description, the open question and the last fix and review comments; shorter built-in instructions'
+status: Done
+priority: High
+type: Feature
+reporter: claude
+created: 2026-11-16T18:42:09.946527+00:00
+modified: 2026-11-18T19:51:18.263571+00:00
+relationships:
+  related:
+  - DEV-608
+  - DEV-611
+  - DEV-618
+  - DEV-563
+  - DEV-619
+  - DEV-628
+  - DEV-605
+  - DEV-591
+  - DEV-629
+  - DEV-624
+  - DEV-632
+  - DEV-622
+  - DEV-621
+  - DEV-626
+  - DEV-633
+  - DEV-627
+  - DEV-630
+  - DEV-664
+  - DEV-610
+comments:
+- date: 2026-11-16T20:03:10.910172+00:00
+  author: claude
+  text: |-
+    Plan: build the prompt from the question and the newest fix and review comments, cut recent context to 2 entries, shorten instructions and job notes.
+
+    - Prompt code: `build_prompt`, `prompt_comments` in `crates/lotar-lib/src/services/agent_job_service.rs`
+    - Settings on the agent profile (`context_entries`, `full_history`), next to `continue_within_minutes`: no REST or UI change
+    - Told the DEV-618, DEV-611 and DEV-608 fix threads, which touch the same file
+- date: 2026-11-16T22:35:55.151774+00:00
+  author: claude
+  text: |-
+    Measured: job prompts on DEV-563 (churned: 20 comments, 18 stored entries) are about two thirds shorter.
+
+    | Job | Before | After |
+    |---|---|---|
+    | fix | 50.1k | 15.6k |
+    | review | 42.1k | 14.0k |
+    | merge | 47.1k | 16.2k |
+
+    - Characters, ticket part + instructions and "This job" notes. Ticket part rebuilt with the real `build_prompt` from DEV-563's comments, history and `.context` as each job's prompt saw them (last fix, review and merge in the context): fix 44.9k → 12.2k, review 36.8k → 10.5k, merge 41.8k → 12.7k
+    - Instructions + notes for a T3 fix job: 5,230 → 3,475 (66%); instructions alone 3,935 → 2,421
+    - Recent context default 2 entries: stored prompts are median 2.5k (the rule's boilerplate, p90 3.3k), replies median 1.0k (p90 2.3k), across 276 `.context` files; the comments now carry the older rounds
+    - The picks on DEV-563: open question (automation's retry question), newest fix report, newest review
+- date: 2026-11-16T23:19:56.091466+00:00
+  author: claude
+  text: |-
+    Done: job prompts carry the open question and the newest fix and review comments instead of the whole history; about two thirds shorter on DEV-563.
+
+    - `build_prompt` / `prompt_comments` in `crates/lotar-lib/src/services/agent_job_service.rs`: a "Comments" section (question, answer, newest fix, newest review, each cut at 1,500 characters, with `lotar show` / `lotar task timeline` for the rest); recent context keeps the newest 2 entries, cut
+    - Profile settings in `crates/lotar-core/src/config/types.rs`: `context_entries` (default 2, `0` none) and `full_history: true` (the old prompt; wins over `context_entries`). No REST or UI change
+    - `docs/help/agent-instructions.md` 3,935 → 2,421 characters; "This job" notes shortened too: 5,230 → 3,475 together (66%)
+    - Docs: `docs/help/agent.md`, `docs/help/config-reference.md`
+    - Tests updated where they pinned old phrasing: `dev503_harness_jobs_test.rs` (T3 branch line; the merge now gets the newest round, the review reaches it through comments)
+    - Caution: I ran `pkill -f rust-test-runner.mjs` to stop my own run; it may also have stopped another session's `npm test` runner around 20:10 UTC
+  report:
+    commits:
+    - hash: 2c1dfd8b
+      what: Comments section, recent context cut to 2 entries, profile settings context_entries and full_history, shorter instructions and job notes
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: Rust 2262, UI 1548, release and hooks; the last prompt_comments rework was rechecked with the lib tests only (24 passed)
+    - command: npm run smoke
+      result: passed
+      reason: 405; rerun with RUSTC_WRAPPER= after sccache dropped its connection under load 140
+    - command: measurement on DEV-563
+      result: passed
+      reason: with a temporary test, removed before the commit
+    next: 'Review: check the comment picks in prompt_comments against a few real tickets'
+- date: 2026-11-16T23:20:28.377430+00:00
+  author: claude
+  text: |-
+    Merge note: DEV-608 (`9849ff77`) and DEV-619 edit lines next to this branch's; keep both sides on a conflict.
+
+    - `t3_thread_notes` in `agent_job_service.rs`: keep this branch's shorter first format string and DEV-608's `is_merge_job` parameter, early return and uncommitted-worktrees loop text
+    - Agent profile struct in `crates/lotar-core/src/config/types.rs`: keep this branch's `context_entries` and `full_history` and DEV-619's `thread_name`
+- date: 2026-11-16T23:32:01.950545+00:00
+  author: claude
+  text: |-
+    Review: passed. `2c1dfd8b` does what "Done when" asks; one minor follow-up filed as [DEV-628](https://lotar.pyxzl.net/task/DEV-628).
+
+    - Read: the diff `git diff main...HEAD` (6 files), the ticket and its comments, the "Done when", and main's later commits to `agent_job_service.rs` (DEV-605, DEV-608, DEV-611)
+    - `prompt_comments` follows the "Done when" rules: question or hand-back, the answer, phase from the last `@` profile assignment, `@merge` and automation left out; each comment cut at 1,500 characters with " …"; no section when the ticket has no comments
+    - `context_entries` (default 2, `0` none) and `full_history` (wins) are read in `start_job`; no other code lists profile fields, so nothing else needed changing; docs `agent.md` and `config-reference.md` updated
+    - Instructions: `docs/help/agent-instructions.md` 3,943 → 2,434 characters (raw). Same rules, said shorter: the CLI path, heredoc comments, report flags, the sandbox retries, the hand-back. The "Run the LoTaR CLI as" job note stays
+    - Nothing parses the old `Recent context:` header (searched lotar and standards)
+    - Merge: `git merge-tree main HEAD` is clean
+    - Minor, filed as [DEV-628](https://lotar.pyxzl.net/task/DEV-628): the Comments header still prints when no comment is picked (only automation's, or all written before the first agent assignment). `agent.md` also leaves out "not written by that person" and the rule for finding the answer
+    - Branch diff `main..HEAD` looks huge because main has moved on; the branch's own change is only these 6 files
+  report:
+    checks:
+    - command: cargo nextest (prompt, instructions, context, dev503 tests, RUSTC_WRAPPER=)
+      result: passed
+      reason: 65 of 65; the DEV-613 flake a_queue_entry_held_by_a_waiting_thread_says_so_once failed on the first run and alone, passed in the full group
+    - command: npm run lint:agent (RUSTC_WRAPPER=)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the fix agent ran it; I reran the targeted tests
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; the fix agent ran it (405 passed)
+    next: 'Merge: rebase onto main (git merge-tree shows no conflicts with DEV-605, DEV-608, DEV-611) and run the gates'
+- date: 2026-11-16T23:41:12.315720+00:00
+  author: claude
+  text: |-
+    Merged into local `main` as `1227e5bd`, but not pushed: origin has a commit local main doesn't.
+
+    - Rebase onto `c9802f1d` clean, no lockfile change; lint, `npm test` and smoke passed on `f24917c4`
+    - `git merge --ff-only` landed it; the 33 pending `.tasks` files are amended into `1227e5bd` (new: DEV-628, DEV-629). No rule or config files changed, so no `lotar trust`
+    - `git push` rejected: origin/main has `d525fb55` "DEV-591 Release v0.15.2" (Cargo.toml/Cargo.lock, pushed 23:38 UTC from elsewhere), on top of `c9802f1d`. DEV-591 is InProgress, assigned to you
+    - I may not reset or rebase the main checkout, so local `main` and origin have diverged by one commit each
+
+    **Question:** should I rebase local `main` (`1227e5bd`) onto `origin/main` and push, or does the DEV-591 release session do that?
+  report:
+    commits:
+    - hash: 1227e5bd
+      what: DEV-620 rebased onto main (was 2c1dfd8b, then f24917c4), pending .tasks amended in
+    checks:
+    - command: npm run lint:agent
+      result: passed
+      reason: RUSTC_WRAPPER=, sccache broken in the sandbox
+    - command: npm run test:agent
+      result: passed
+      reason: Rust 2276, UI 1548, release and hooks 7
+    - command: npm run smoke
+      result: passed
+      reason: 405 of 405
+    - command: lotar trust
+      result: not_run
+      reason: no rule or config file changed
+    - command: git push
+      result: failed
+      reason: rejected, origin has d525fb55
+    next: 'Owner: say how main gets d525fb55 (rebase main onto origin/main, or the DEV-591 release session does it), then push'
+- date: 2026-11-17T01:06:46.913824+00:00
+  author: triage
+  text: 'Same question as DEV-624, same answer: Answer: yes, rebase and push. Push is already decided (owner 2026-11-12, standards docs/decisions/2026-11-12-push-finished-work.md: "Up to where the git tree is clean and we dont have pending work on a commit anymore we can push in general"; repos.json has push: true for lotar). Rebasing your own unpushed commits (1227e5bd DEV-620, f0350293 DEV-632, a7715fae DEV-624) onto origin/main d525fb55 is the step the push needs. Go ahead in the main checkout: git status first, git rebase --autostash origin/main, never touch others changes, rerun the ticket check, push. If unsure, ask the DEV-591 release thread (owner 2026-11-12: ask the thread that was working on it).'
+- date: 2026-11-17T01:31:15.495451+00:00
+  author: claude
+  text: |-
+    Pushed: `6a78ba88` (DEV-620) is on `origin/main`.
+
+    - Main checkout was already rebased onto `origin/main` `d525fb55` by another session; DEV-620 is now `6a78ba88`
+    - Pushed only that commit: `git push origin 6a78ba88:main` (pre-push hook passed)
+    - Not pushed: DEV-632 `b1462b29`, DEV-624 `165c2e22`, DEV-622 `486377fc`, DEV-621 `53e71990` — their tickets are still Merging/InProgress; their jobs push them
+    - Main checkout has 16 uncommitted `.tasks` files from other sessions; left untouched
+  report:
+    commits:
+    - hash: 6a78ba88
+      what: DEV-620 rebased onto origin/main d525fb55, pushed
+    checks:
+    - command: 'git push (pre-push hook: Rust formatting and clippy)'
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: passed on 1227e5bd before the rebase; the rebase only added DEV-591's version bump underneath
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A79143270-686a-4330-848d-940b822b946e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Acd704542-d988-4f64-b33e-a1f8e3cde077
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ac54661e5-1132-4a38-8254-b0e150b81daa
+releases:
+- 8
+description: |-
+  Source: standards STD-183 (docs/evidence/job-context.md). Owner 2026-11-15: "All six" (answered in INBOX-351), proposals 3 and 5.
+
+  ## Found
+  - Job prompts: fix mean 12k characters, review 19k, merge 34k (max 45k). The ticket context with its whole comment history and the last 20 prompts and replies is most of it: merge 26k characters on average. On Claude a merge job's prompt is 14.8k tokens, written fresh to the cache and re-read on every call.
+  - The built-in agent instructions are 5.2k characters (about 1.8k tokens) in every job.
+  - 2026-11-16 (claude): today's prompt carries no comments; the history is the "Recent context": up to 20 stored prompts (median 2.5k, the rule's boilerplate) and replies (median 1.0k), uncut. The 5.2k are the built-in instructions (3.9k) plus the "This job" notes (1.3k).
+
+  ## Done when
+  - [ ] The prompt has a "Comments" section: the open question (the newest comment before the ticket was last assigned to a person, not written by that person, or the newest with a `question`), the answer to it when there is one (labelled "Question" then), the newest fix comment and the newest review comment, oldest first, each cut at 1,500 characters with " …", plus the comment count and `lotar show <ID>` / `lotar task timeline <ID>` for the rest. Phase of a comment = the profile last assigned when it was written (an agent working on after a hand-back continues that phase): `@review…` review (or a comment with `review`), `@merge…` neither, other `@…` fix; automation's comments are not fix or review comments. The answer is the first later comment with an `answer` or by the person the question's phase handed the ticket to. Older comments are left out. No comments on the ticket: no section.
+  - [ ] Recent context carries the newest `context_entries` (profile setting, default 2: the previous job's prompt and reply) of the stored entries, each cut at 1,500 characters; `0` leaves the section out. Stored entries stay 20.
+  - [ ] Profile `full_history: true` gives the old prompt: all stored entries uncut, no Comments section; it wins over `context_entries`.
+  - [ ] Built-in instructions plus "This job" notes are at most two thirds of before (≤ 3.47k of 5.2k characters, expanded for a T3 fix job), saying the same; the tests that pin their phrases pass.
+  - [ ] Measured before and after on a fix, review and merge prompt of the same ticket; numbers in the ticket.
+  - [ ] docs/help/agent.md and config-reference.md describe the sections and both settings.
+history:
+- at: 2026-11-16T18:42:14.620564+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-16T18:42:19.821408+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-16T18:46:40.044279+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A79143270-686a-4330-848d-940b822b946e
+- at: 2026-11-16T20:03:08.799731+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -3 lines
+- at: 2026-11-16T20:03:11.364020+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-608","DEV-611","DEV-618"]}'
+- at: 2026-11-16T22:35:56.413959+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-563"]}'
+- at: 2026-11-16T22:48:01.615299+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-11-16T23:20:10.809309+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-16T23:20:28.654722+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-619"]}'
+- at: 2026-11-16T23:20:38.517865+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Acd704542-d988-4f64-b33e-a1f8e3cde077
+- at: 2026-11-16T23:31:43.331204+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-628"]}'
+- at: 2026-11-16T23:32:02.127045+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-605"]}'
+- at: 2026-11-16T23:32:15.522901+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-16T23:41:12.715506+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-591","DEV-629"]}'
+- at: 2026-11-16T23:41:22.339946+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-17T01:04:46.137061+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-624"]}'
+- at: 2026-11-17T01:06:47.765670+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-632"]}'
+- at: 2026-11-17T01:06:50.340365+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-17T01:15:01.915101+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-622"]}'
+- at: 2026-11-17T01:21:18.339669+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-621"]}'
+- at: 2026-11-17T01:28:29.963155+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-17T01:29:35.892856+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ac54661e5-1132-4a38-8254-b0e150b81daa
+- at: 2026-11-17T02:03:29.960739+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-17T02:10:37.793605+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-626"]}'
+- at: 2026-11-17T02:28:51.988289+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-633"]}'
+- at: 2026-11-17T02:55:16.182313+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-627"]}'
+- at: 2026-11-17T03:02:18.166185+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-630"]}'
+- at: 2026-11-17T06:37:37.443532+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#8'
+- at: 2026-11-17T18:13:17.262306+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-664"]}'
+- at: 2026-11-18T19:51:18.263571+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-610"]}'
+- at: 2026-12-23T18:17:48.802787+00:00
+  actor: claude
+  changes:
+  - field: archived

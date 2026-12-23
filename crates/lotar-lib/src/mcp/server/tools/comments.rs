@@ -28,8 +28,8 @@ pub(super) fn make_task_comment_add_tool(_enum_hints: Option<&EnumHints>) -> Val
                                         "description": "Fields choosing this option sets, as an automation `set:`.",
                                         "properties": {
                                             "status": {"type": "string"},
-                                            "assignee": {"type": "string"},
-                                            "reporter": {"type": "string"},
+                                            "assignee": {"type": "string", "description": super::tasks::PERSON_VALUES},
+                                            "reporter": {"type": "string", "description": super::tasks::PERSON_VALUES},
                                             "priority": {"type": "string"},
                                             "type": {"type": "string"},
                                             "due_date": {"type": "string", "description": format!("{} A relative date counts from the day of the answer.", super::tasks::DUE_DATE_VALUES)},

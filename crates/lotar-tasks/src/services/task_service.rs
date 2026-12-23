@@ -356,6 +356,9 @@ pub struct TaskUpdateContext {
     /// The patch's assignee wins over one the automation rules this update
     /// fires would set (DEV-1596).
     pub keep_assignee: bool,
+    /// Save the assignee and reporter as given, without the check of their
+    /// names (DEV-1653): they come from another system, or lotar chose them.
+    pub any_person: bool,
 }
 
 impl TaskUpdateContext {
@@ -369,6 +372,7 @@ impl TaskUpdateContext {
             enforce_review_owner: false,
             emit_api_event: true,
             keep_assignee: false,
+            any_person: true,
         }
     }
 }
@@ -384,6 +388,7 @@ impl Default for TaskUpdateContext {
             enforce_review_owner: true,
             emit_api_event: false,
             keep_assignee: false,
+            any_person: false,
         }
     }
 }
@@ -435,6 +440,9 @@ pub struct CreateOptions {
     /// Tools"`), recorded in its config when this create starts the project
     /// or the config still names it by its prefix.
     pub project_name: Option<String>,
+    /// Save the assignee and reporter as given, without the check of their
+    /// names (DEV-1653): they come from another system, or lotar chose them.
+    pub any_person: bool,
 }
 
 /// Execution context for comment mutations, shared by every surface so
@@ -650,6 +658,10 @@ impl TaskService {
 
         let config = Self::resolve_config_for_mutation(storage.root_path.as_path(), &project)?;
 
+        if !options.any_person {
+            validation::PersonCheck { config: &config, tasks_dir: Some(&storage.root_path), project: Some(&project), on_ticket: [None, None] }
+                .check_both(assignee.as_deref(), reporter.as_deref())?;
+        }
         let parsed_status = match status.as_deref() {
             Some(raw) => Some(validation::parse_status(raw, &config)?),
             None => None,
@@ -1492,6 +1504,15 @@ impl TaskService {
         }
 
         let mut parsed = ParsedFields::parse(&patch, &config, &existing)?;
+        if !context.any_person {
+            validation::PersonCheck {
+                config: &config,
+                tasks_dir: Some(&storage.root_path),
+                project: Some(&derived),
+                on_ticket: [existing.assignee.as_deref(), existing.reporter.as_deref()],
+            }
+            .check_both(patch.assignee.as_deref(), patch.reporter.as_deref())?;
+        }
 
         if context.enforce_review_owner {
             Self::enforce_review_owner_transition(storage, &derived, id, &existing, parsed.status.as_ref(), patch.assignee.as_deref(), &config)?;

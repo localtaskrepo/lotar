@@ -21,7 +21,7 @@ use crate::config::types::{SyncAuthProfile, SyncFieldMapping, SyncFieldMappingDe
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::reference_service::ReferenceService;
 use crate::services::sync_report_service::SyncReportService;
-use crate::services::task_service::TaskService;
+use crate::services::task_service::{CreateOptions, TaskService, TaskUpdateContext};
 use crate::storage::manager::Storage;
 use crate::types::{CustomFieldValue, CustomFields, Priority, TaskStatus, TaskType};
 use crate::workspace::TasksDirectoryResolver;

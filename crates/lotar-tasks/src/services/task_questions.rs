@@ -154,7 +154,13 @@ impl TaskService {
             crate::config::resolution::config_for_project(&storage.root_path, Some(&project)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
         let question = validate_question(question, &config)?;
         let mut identical_open = None;
+        let root = storage.root_path.clone();
         let pushed = Self::push_comment_unless(storage, id, context, |task, now, actor| {
+            for option in &question.options {
+                if let Some(set) = &option.set {
+                    check_option_people(&option.key, set, &people_of(task, &config, &root, &project))?;
+                }
+            }
             let text = crate::services::task_service::strip_author_prefix(prompt, actor.as_deref())?;
             if let Some(open) = identical_open_question(&task.comments, text, &question) {
                 identical_open = Some(open.date.clone());
@@ -201,6 +207,8 @@ pub(crate) fn prepare_answer(
     let answer = resolve_answer(question, spec, input)?;
     let patch = if let Some(set) = merged_set(spec, &answer.choice) {
         validate_option_set("answer", &set, config)?;
+        let project = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default();
+        check_option_people("answer", &set, &people_of(task, config, &storage.root_path, &project))?;
         let current = TaskService::to_dto(id, task.clone(), None, config, Timestamp::now());
         crate::hooks::get().option_set_patch(storage, &current, config, &set)?
     } else {
@@ -256,6 +264,19 @@ pub fn validate_question(mut question: CommentQuestion, config: &ResolvedConfig)
         }
     }
     Ok(question)
+}
+
+fn people_of<'a>(task: &'a crate::Task, config: &'a ResolvedConfig, tasks_dir: &'a std::path::Path, project: &'a str) -> validation::PersonCheck<'a> {
+    validation::PersonCheck { config, tasks_dir: Some(tasks_dir), project: Some(project), on_ticket: [task.assignee.as_deref(), task.reporter.as_deref()] }
+}
+
+/// The people an option sets, checked apart from its other fields: they
+/// depend on the ticket, which a rule's question doesn't have yet.
+fn check_option_people(key: &str, set: &OptionSet, people: &validation::PersonCheck<'_>) -> LoTaRResult<()> {
+    people.check_both(set.assignee.as_deref(), set.reporter.as_deref()).map_err(|err| match err {
+        LoTaRError::ValidationError(message) => LoTaRError::ValidationError(format!("option '{key}': {message}")),
+        other => other,
+    })
 }
 
 fn validate_option_set(key: &str, set: &OptionSet, config: &ResolvedConfig) -> LoTaRResult<()> {

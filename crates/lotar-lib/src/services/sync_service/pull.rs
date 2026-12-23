@@ -3,6 +3,11 @@
 use super::*;
 use crate::storage::task::single_line_title;
 
+/// A pull saves the names the remote gives, whatever they look like (DEV-1653).
+fn pulled() -> TaskUpdateContext {
+    TaskUpdateContext { any_person: true, ..TaskUpdateContext::default() }
+}
+
 pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, client: &SyncClient, sinks: SyncSinks<'_>) -> LoTaRResult<()> {
     let SyncTarget { resolver, remote, task_id, dry_run } = target;
     let SyncSinks { recorder, warnings, journal } = sinks;
@@ -88,7 +93,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, client: &SyncC
         }
 
         let mut storage = Storage::new(&resolver.path.clone());
-        if let Err(err) = TaskService::update(&mut storage, &existing.id, update) {
+        if let Err(err) = TaskService::update_with_context(&mut storage, &existing.id, update, pulled()) {
             recorder.record(
                 SyncEntryStatus::Failed,
                 make_entry(
@@ -218,7 +223,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, client: &SyncC
                 );
                 continue;
             }
-            if let Err(err) = TaskService::update(&mut storage, task_id, update) {
+            if let Err(err) = TaskService::update_with_context(&mut storage, task_id, update, pulled()) {
                 failures.push(format!("Failed to update local task {}: {}", task_id, err));
                 recorder.record(
                     SyncEntryStatus::Failed,
@@ -263,7 +268,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, client: &SyncC
                 task_id: None,
                 reference: Some(reference.clone()),
             })?;
-            let created_task = match TaskService::create(&mut storage, create) {
+            let created_task = match TaskService::create_with(&mut storage, create, CreateOptions { any_person: true, ..CreateOptions::default() }) {
                 Ok(task) => task,
                 Err(err) => {
                     failures.push(format!("Failed to create local task: {}; {}", err, journal.indeterminate()));

@@ -355,7 +355,7 @@ impl FindingService {
         };
         // A bundle's title names the day, not one problem.
         let similar = if bundle.is_some() { Vec::new() } else { Self::similar_to(storage, &project, &req.title, Some(&key)) };
-        let options = CreateOptions { finding: Some(key), bundle, skip_automation: true, project_name };
+        let options = CreateOptions { finding: Some(key), bundle, skip_automation: true, project_name, ..CreateOptions::default() };
         let task = TaskService::create_with(storage, req, options)?;
         drop(lock);
 

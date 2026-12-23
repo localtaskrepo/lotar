@@ -3,13 +3,42 @@ status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-19T20:52:48.066046+00:00
-due_date: 2026-12-23
+modified: 2026-12-23T18:22:21.780838+00:00
+due_date: 2026-12-31
 relationships:
   depends_on:
   - DEV-1457
+  - standards:STD-1175
   related:
   - standards:STD-1175
+  - DEV-1523
+  - DEV-1524
+comments:
+- date: 2026-12-23T18:22:04.900314+00:00
+  author: claude
+  text: |-
+    The live check can't run yet: `planner.ts` still starts the tickets, and lotar's planner is not set up on this Mac. No files changed.
+
+    - **Waits for:** STD-1175, which sets `agent.planner.claude` and switches `planner.ts` off. It waits for Release v0.18.0 (DEV-1523, due 2026-12-28). Added as a dependency; the due date moves to 2026-12-31 so a few days of jobs can run first.
+    - **Preview today** (read only, lotar `0.18.0-next.2`, planner set in this worktree's config only and taken out again):
+      - Used now matches: **28%** on both. On 2026-12-21 it was 40% against 59%; the DEV-1524 fix works here.
+      - Projected at the reset doesn't match: lotar **136%** (alarm: ahead), `planner.ts` **58%** (no alarm). `planner.ts` aims at the free Claude reset on 12-24 21:30 PT; lotar only knows the normal one on 12-29.
+      - With that free reset switched off in `planner.ts`, it says **147%** (ahead). Still 11 points apart, over the 5 allowed: the pace is 0.76 against 0.84 %/h, multiplied over 142 hours. Likely whole-percent rounding of the readings; not proven.
+    - **Not compared:** which tickets start, cost per 1% and background use. A worktree run doesn't see the other repos' tickets and job history.
+  report:
+    checks:
+    - command: lotar agent plan --format json against planner.ts --json
+      result: not_run
+      reason: only a partial preview from a worktree, see above
+    - command: starts on job ends, holds, plan_drift once per window
+      result: not_run
+      reason: agent.planner.claude is not set, planner.ts still runs
+    next: 'Once STD-1175 is done and a few days of jobs have run: do the live check in the description'
+  job: job-20261223T181930.790Z-656
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb24a24f169cb2295287286ed82553e6361fc9ca84320e38c272a666386e8fe7
 description: |-
   Live check of DEV-1457 that its job could not run (it needs the merged build on the Mac's queue worker and the owner's global config).
 
@@ -20,3 +49,49 @@ description: |-
   Check on: 2026-12-23, after a few days of jobs in one window.
 tags:
 - waits
+history:
+- at: 2026-12-23T18:12:23.063330+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-23T18:12:23.194762+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-23T18:20:07.925707+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb24a24f169cb2295287286ed82553e6361fc9ca84320e38c272a666386e8fe7
+- at: 2026-12-23T18:22:04.379643+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["standards:STD-1175"]}'
+- at: 2026-12-23T18:22:04.750643+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-23
+    new: 2026-12-31
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-23T18:22:05.390311+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523","DEV-1524"]}'
+- at: 2026-12-23T18:22:21.780838+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

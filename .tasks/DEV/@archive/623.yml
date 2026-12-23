@@ -1,0 +1,776 @@
+title: The queue starts no new job while the Mac is short of memory
+status: Done
+priority: High
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-16T20:57:48.292642+00:00
+modified: 2026-12-16T10:44:41.171795+00:00
+relationships:
+  depends_on:
+  - DEV-675
+  - DEV-676
+  blocks:
+  - DEV-645
+  related:
+  - DEV-604
+  - DEV-378
+  - DEV-525
+  - DEV-629
+  - DEV-666
+  - DEV-630
+  - DEV-634
+  - DEV-646
+  - DEV-655
+  - DEV-669
+  - DEV-675
+  - DEV-661
+  - DEV-662
+  - DEV-676
+  - DEV-674
+  - DEV-681
+  - DEV-819
+  - DEV-837
+  - DEV-1416
+  - DEV-1417
+comments:
+- date: 2026-11-16T22:24:43.617057+00:00
+  author: claude
+  text: |-
+    Memory gate built: while macOS reports memory pressure (warn/critical) or swap is over 85%, no new agent job starts; held jobs start after 2 min of normal memory.
+
+    - New `crates/lotar-lib/src/services/memory_gate.rs`: reads `sysctl kern.memorystatus_vm_pressure_level vm.swapusage` (Linux: `/proc/meminfo` swap), rereads every 30 s while held, 5 s while open; shared state `memory-gate-<hash>.json` in the queue dir
+    - Queue worker takes no entry while held (attempts unchanged, no ticket comments); `lotar serve` queues new jobs and a 30 s tick starts them once memory is normal
+    - `lotar agent queue` / `list-jobs`: `waiting for memory: … (held since …)`, JSON `memory_hold`; a failed reading holds nothing and is warned about
+    - Config `agent.memory_gate` (`enabled` unset = on on macOS only, `max_swap_percent` 85, `settle_seconds` 120); docs in `docs/help/agent.md` § Memory gate and `config-reference.md`
+    - Tests: unit tests with fake readings (warn, critical, swap high, back to normal, settle restart, failed reading), sysctl/meminfo parsing; integration `dev623_memory_gate_test` (held entry, queue + list-jobs output). Tests/smoke set `LOTAR_MEMORY_READING=normal`
+    - Heads-up: this Mac reads pressure **warn** right now (swap 3.8 of 5 GB), so with this build jobs would wait until it clears. `agent.memory_gate.enabled: false` turns it off
+    - No REST/UI change; the Config page doesn't show the new keys
+  report:
+    commits:
+    - hash: 955578b7
+      what: memory gate in the queue worker and lotar serve, agent.memory_gate config, queue/list-jobs status, docs, tests
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent, RUSTC_WRAPPER= (sccache queue stalled)
+    - command: npm test
+      result: passed
+      reason: test:agent, 2268 Rust + 1548 UI
+    - command: npm run smoke
+      result: passed
+      reason: 405 tests
+    - command: real macOS reading
+      result: passed
+      reason: pressure warn held a queued job
+    next: Review on another model, then merge
+- date: 2026-11-16T23:36:31.467658+00:00
+  author: claude
+  text: |-
+    Review: blocking — in `lotar serve`, a job already queued can stay stuck while memory is short, and the 30 s tick never starts.
+
+    - **Bug** `crates/lotar-lib/src/services/agent_job_service.rs:4703-4706`: `process_pending_queue` returns early while the gate holds, but `start_memory_tick()` only runs from `start_job` (`:325`). Case: a job is queued for a full slot (`max_parallel_jobs`) or a busy merge slot, then memory turns short and the running jobs end. Each job end hits the early return and no tick is running, so the pending job waits until some new job is started. Done when says: "a 30 s tick starts pending jobs once the gate opens (no job end needed)".
+    - **Fix**: also call `start_memory_tick()` before that early `return` (or start the tick whenever the pending queue is not empty), and add a test: queued for a slot, gate holds at job end, gate opens, the job starts with no new job request.
+    - Everything else matches Done when: the worker uses `JobStartMode::Immediate` and checks the gate before `dequeue_entries`, so `attempts` stay as they were; DEV-378 recovery is not gated; config, docs and the parsing and decision tests are there.
+    - Reran `cargo nextest run --workspace -E 'test(memory_gate) | test(dev623) | test(config_validation) | test(agent_queue)'` (with `RUSTC_WRAPPER=`): 43 passed. I did not rerun the full `npm run lint`, `npm test` or `npm run smoke`.
+    - Minor, filed: [DEV-629](https://lotar.pyxzl.net/task/DEV-629). `/api/config/show` now also returns `agent_memory_gate`, but `view/api/types.ts` doesn't list it.
+- date: 2026-11-17T00:36:24.287478+00:00
+  author: claude
+  text: |-
+    Rework done: the blocking finding is fixed. In `lotar serve` a job that waits for a slot now also gets the 30 s memory recheck once a hold begins.
+
+    - Fix: `process_pending_queue` starts the memory tick before its early return while the gate holds (`crates/lotar-lib/src/services/agent_job_service.rs`)
+    - Test `a_job_queued_for_a_slot_gets_the_memory_tick_once_a_hold_begins`: a job queued for a slot, then a hold, then a job end. It fails without the fix and passes with it
+    - Test helper `memory_gate::hold_for_test` (test builds only)
+    - DEV-629 (REST types for `agent_memory_gate`) stays its own ticket
+    - Earlier attempt at this rework stopped on a full disk; it ran again with space freed
+  report:
+    commits:
+    - hash: d8659a72
+      what: 'memory gate (amended: lotar serve starts the 30 s memory recheck also for jobs queued before the hold)'
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent, RUSTC_WRAPPER=
+    - command: npm test
+      result: passed
+      reason: test:agent, 2269 Rust + 1548 UI
+    - command: npm run smoke
+      result: passed
+      reason: 405 tests
+    next: Second review, then merge
+- date: 2026-11-17T01:37:20.283759+00:00
+  author: claude
+  text: 'Stalled since 2026-11-17T00:36Z with no lotar job: the live check restarted @fix as the next turn of its thread, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-17T02:30:57.617586+00:00
+  author: claude
+  text: |-
+    Rework already committed in `d8659a72`; this round reran the full checks after the stall, all pass.
+
+    - The stalled job had finished: the fix (`process_pending_queue` starts the memory tick before its early return) and test `a_job_queued_for_a_slot_gets_the_memory_tick_once_a_hold_begins` are in `d8659a72` on `agent/DEV-623`
+    - No file changes this round
+    - `npm run lint:agent`, `npm run test:agent` (2269 Rust, 1548 UI), `npm run test:smoke:agent` (405): passed, with `RUSTC_WRAPPER=`
+  report:
+    commits:
+    - hash: d8659a72
+      what: memory gate, with the rework (memory tick also starts from process_pending_queue while held)
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: as lint:agent, RUSTC_WRAPPER=
+    - command: npm test
+      result: passed
+      reason: as test:agent, 2269 Rust + 1548 UI tests
+    - command: npm run smoke
+      result: passed
+      reason: 405 tests
+    next: Review on another model, then merge
+- date: 2026-11-17T03:02:40.527731+00:00
+  author: claude
+  text: |-
+    Review: passed — the rework fixes the blocking finding, and the rest matches "Done when".
+
+    - Reviewed `d8659a72` (the only commit on `t3/queue-memory-gate` beyond main; same commit as `t3/memory-gate-queue-hold-1`, so no second copy)
+    - Fixed: `process_pending_queue` starts the 30 s memory tick before its early return (`crates/lotar-lib/src/services/agent_job_service.rs:4705`); test `a_job_queued_for_a_slot_gets_the_memory_tick_once_a_hold_begins` covers the case from the first review
+    - Checked again: the worker checks the gate before `dequeue_entries` (`attempts` unchanged), DEV-378 recovery isn't gated, a failed reading clears the hold, swap total 0 is normal, config/docs/parsing tests are there
+    - Reran `cargo nextest run --workspace -E 'test(memory_gate) | test(dev623) | test(config_validation) | test(agent_queue)'` with `RUSTC_WRAPPER=`: 44 passed. Didn't rerun full `npm run lint`/`npm test`/`npm run smoke` (the fix agent's 02:30Z run passed them)
+    - For the merge agent: rebasing onto main conflicts in `crates/lotar-core/src/config/{fields,normalization,resolution,types}.rs` (main added config keys on the same lines); mechanical, keep both
+    - Note: after a hold ends, `lotar serve` starts held jobs one per 30 s tick or job end, not all at once; I count that as fine (it staggers starts)
+    - Minor, filed: [DEV-645](https://lotar.pyxzl.net/task/DEV-645) `list-jobs` can show a hold from an old reading once no process reads memory
+- date: 2026-11-17T18:14:50.484644+00:00
+  author: claude
+  text: |-
+    Question: the review passed and `d8659a72` is not on main; hand it to @merge now (`lotar assignee DEV-623 @merge`), or are you holding it for something?
+
+    - You moved it from Reviewing to HelpNeeded at 2026-11-17T03:15Z without a comment; no agent is waiting on it
+    - Review passed on `d8659a72` (the only commit beyond main on `agent/DEV-623`); the full lint, test and smoke runs passed at 02:30Z
+    - The merge will hit mechanical conflicts in `crates/lotar-core/src/config/{fields,normalization,resolution,types}.rs` (keep both sides)
+    - [DEV-645](https://lotar.pyxzl.net/task/DEV-645) is blocked on this ticket
+- date: 2026-11-17T19:31:41.851125+00:00
+  author: mallox
+  text: 'Answer: merge (Merge as built (gate on by default on macOS)) (answered in INBOX-399)'
+- date: 2026-11-17T19:53:16.045438+00:00
+  author: claude
+  text: |-
+    Merge as built, as you answered: no change, the work stays in `d8659a72`.
+
+    - `agent/DEV-623` (this worktree's `t3/memory-gate-queue`) holds only `d8659a72` beyond main; review passed on it
+    - Gate stays on by default on macOS, as built
+    - Nothing to commit this round; the job ending hands it to the merge step
+  report:
+    commits:
+    - hash: d8659a72
+      what: memory gate for the agent queue (unchanged)
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: fix agent's run 2026-11-17T02:30Z on d8659a72, not rerun (no change since)
+    - command: npm test
+      result: passed
+      reason: same run, not rerun
+    - command: npm run smoke
+      result: passed
+      reason: same run, not rerun
+    next: '@merge: rebase d8659a72 onto main (mechanical conflicts in crates/lotar-core/src/config/{fields,normalization,resolution,types}.rs, keep both sides), rerun checks, fast-forward'
+- date: 2026-11-17T20:05:00.267335+00:00
+  author: claude
+  text: |-
+    Review: blocking — `d8659a72` is fine on its old base, but main moved under it and the rebase is no longer mechanical.
+
+    - Reviewed `d8659a72` (only commit in `main..HEAD`; `t3/memory-gate-queue` is the same commit, no newer copy)
+    - Main since the branch base: DEV-634 (`62c863ac8`, `bafbec164`) moved `agent_job_service.rs` and `agent_queue_service.rs` from `crates/lotar-lib` into the new crate `crates/lotar-agent`; DEV-669 (`84fb9ca90`) replaced chrono with jiff across the workspace
+    - Trial `git rebase main` in a scratch worktree (aborted and removed): conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`, `agent_queue_service.rs`, `crates/lotar-lib/src/services/mod.rs`, `tests/integration.rs`, `docs/help/agent.md`, plus the four config files the last review named
+    - Won't build after resolving: `crates/lotar-lib/src/services/memory_gate.rs:10` uses `chrono` (gone from the workspace); and the job service, now in `lotar-agent`, calls `crate::services::memory_gate::check` (diff lines in `agent_job_service.rs` ~ `memory_hold`, `process_pending_queue`, worker loop), but `lotar-agent` can't depend on `lotar-lib`
+    - Fix: rebase onto main, move `memory_gate.rs` to `crates/lotar-agent/src/services/` (lotar-lib re-exports it via `pub use lotar_agent::services::*`), port its times to `jiff`, move `dev623_memory_gate_test.rs` and the agent-side test helpers to `crates/lotar-agent/tests` where DEV-655 put agent tests; recheck the gate's place in the worker against DEV-630/DEV-646's new `max_parallel_jobs` code (`11c077fe6`, `72687ab60`); then `npm run lint`, `npm test`, `npm run smoke`
+    - Code itself: the logic the 03:02Z review passed is unchanged; I found nothing new in it. I didn't rerun tests on the old base, since what matters is the rebased build
+    - No tickets filed
+- date: 2026-11-17T20:28:06.349207+00:00
+  author: claude
+  text: |-
+    Rework done: rebased onto main, gate ported to `lotar-agent` and `jiff`; `474c69575` replaces `d8659a72`.
+
+    - Rebased onto main `e3b2a4197` (the old commit is still on `t3/memory-gate-queue-hold-1`); the config files conflicted as expected, both sides kept
+    - `memory_gate.rs` moved to `crates/lotar-agent/src/services/`; lotar-lib reaches it through its `pub use lotar_agent::services::*`
+    - chrono → jiff: `Timestamp`/`SignedDuration`; the state file keeps RFC 3339 times through a small serde helper (jiff's serde feature is off)
+    - Fitted into DEV-630/646's code: the worker checks the gate before `dequeue_startable` (attempts unchanged); `lotar serve` queues a held job, and `process_pending_queue` skips held entries
+    - Dropped the separate 30 s memory tick: main's queue watch (DEV-646) now calls `process_pending_queue` every 500 ms while jobs wait, and the gate reuses a held reading for 30 s, so memory is still read every 30 s. The tick's unit test became `a_held_job_waits_for_memory_even_with_a_free_slot`
+    - Tests now read memory as `normal` in every test process (`crates/lotar-core/tests/common/unit_test_environment.rs`), because the gate left the crate whose `cfg(test)` used to cover lotar-lib's unit tests
+    - `dev623_memory_gate_test.rs` stays in `crates/lotar-lib/tests`: it runs the `lotar` binary, and `crates/lotar-agent/tests/integration.rs` says those tests stay in lotar-lib (like the DEV-630/646 tests)
+    - `docs/help/agent.md`: merged with main's queue line, memory hold text kept
+  report:
+    commits:
+    - hash: 474c69575
+      what: DEV-623 rebased onto main e3b2a4197, gate moved to lotar-agent, times on jiff
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2322 Rust, 1548 UI
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: '405'
+    next: Review 474c69575 again
+- date: 2026-11-17T20:28:19.626356+00:00
+  author: automation
+  text: The fix agent's job job-20261117T201653.430Z-32 failed (lotar agent logs job-20261117T201653.430Z-32); @fix-retry retries it on branch t3/memory-gate-queue.
+- date: 2026-11-17T20:51:04.556190+00:00
+  author: claude
+  text: |-
+    Retry done: the rework `474c69575` rebased onto current main as `3c5d8a729`; lint, tests and smoke pass.
+
+    - The 20:16Z job failed only because lotar couldn't move `agent/DEV-623` (checked out in another worktree); its commit `474c69575` on `t3/memory-gate-queue` was complete
+    - This branch was still on the old `d8659a72`; I put it on `474c69575` and rebased onto main `fc7a834ad` (4 newer commits)
+    - One conflict: `crates/lotar-agent/src/services/mod.rs` (main added `t3_thread_api`, `t3_worktree_setup`); kept both with `memory_gate`
+    - No code change beyond the rebase; the gate logic is the one the 20:28Z comment describes
+  report:
+    commits:
+    - hash: 3c5d8a729
+      what: DEV-623 memory gate, rework 474c69575 rebased onto main fc7a834ad
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent
+    - command: npm test
+      result: passed
+      reason: test:agent
+    - command: npm run smoke
+      result: passed
+      reason: 118 files, 405 tests
+    next: Review 3c5d8a729 (only commit in main..HEAD)
+- date: 2026-11-17T20:51:12.656826+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261117T204356.974Z-39 failed again or on a rate limit (lotar agent logs job-20261117T204356.974Z-39). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-17T20:51:48.293886+00:00
+  author: triage
+  text: |-
+    Blocked on [DEV-675](https://lotar.pyxzl.net/task/DEV-675): the last two fix jobs failed on the checkout, not the work. It continues when that ticket is done.
+
+    - `git branch --force agent/DEV-623 <sha>` is refused: the branch is checked out in `/Users/mallox/.t3/worktrees/lotar/agent-DEV-623-fdc58bb7d25a0a16` (still at `d8659a72`)
+    - Failed jobs `job-20261117T201653.430Z-32` and `job-20261117T204356.974Z-39`; the reworked commit `3c5d8a729` (on `t3/memory-gate-queue-hold-2`) passed lint, tests and smoke
+    - Retrying would fail the same way, so no retry; no question for the owner
+- date: 2026-11-17T20:51:48.898587+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-675.'
+- date: 2026-11-17T20:51:49.074979+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-623 yet. DEV-623 waits for DEV-675.'
+- date: 2026-11-17T21:23:28.873015+00:00
+  author: claude
+  text: |-
+    Unblocked by DEV-675: the memory gate is rebased onto current main and passes every check, ready for review.
+
+    - The work itself was done in `3c5d8a729`; this job only rebased it onto main `c9a5bae3b` (DEV-661, DEV-662, DEV-675 landed meanwhile). There were no conflicts, and the new signed commit is `b7d7ca4de`
+    - Checked that it still fits DEV-661's taken-entry handling: the worker checks the gate before `dequeue_startable` (`agent_queue_service.rs:307`), and `restore_taken` only moves entries back to pending, so a hold takes nothing and loses nothing
+    - `agent/DEV-623` is still at `3c5d8a729` in `agent-DEV-623-fdc58bb7d25a0a16`; lotar moves it to this branch when the job ends (DEV-675)
+  report:
+    commits:
+    - hash: b7d7ca4de
+      what: memory gate, rebased onto main c9a5bae3b
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: as lint:agent
+    - command: npm test
+      result: passed
+      reason: as test:agent, 2345 Rust + 1548 UI tests
+    - command: npm run smoke
+      result: passed
+      reason: 405 tests
+    next: Review b7d7ca4de
+- date: 2026-11-17T21:23:37.737788+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261117T211619.086Z-47 failed again or on a rate limit (lotar agent logs job-20261117T211619.086Z-47). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-17T21:24:05.630857+00:00
+  author: triage
+  text: |-
+    Blocked on [DEV-676](https://lotar.pyxzl.net/task/DEV-676): the last job failed on the checkout again, not the work. It continues when that ticket is done.
+
+    - `job-20261117T211619.086Z-47` rebased the gate to `b7d7ca4de` (all checks passed), then `git branch --force agent/DEV-623` was refused: the branch is checked out in `/Users/mallox/.t3/worktrees/lotar/agent-DEV-623-fdc58bb7d25a0a16`, though DEV-675 is Done
+    - Retrying would fail the same way; no question for the owner
+- date: 2026-11-17T21:24:06.246432+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-676.'
+- date: 2026-11-17T21:24:06.419535+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-623 yet. DEV-623 waits for DEV-676.'
+- date: 2026-11-17T21:29:05.253089+00:00
+  author: claude
+  text: |-
+    DEV-676 is done, and `agent/DEV-623` now points at the finished commit `b7d7ca4de`: ready for review, no new changes.
+
+    - `agent/DEV-623` (worktree `agent-DEV-623-fdc58bb7d25a0a16`) is at `b7d7ca4de`, the commit the last job couldn't move it to
+    - Main is still `c9a5bae3b`: `git log HEAD..main` is empty, so no rebase was needed
+    - Lint, tests and smoke passed on this same commit and base in the last job; with nothing changed, I didn't rerun them
+  report:
+    commits:
+    - hash: b7d7ca4de
+      what: memory gate on main c9a5bae3b
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent, on b7d7ca4de in job-20261117T211619.086Z-47, not rerun (no change since)
+    - command: npm test
+      result: passed
+      reason: test:agent, on b7d7ca4de in job-20261117T211619.086Z-47, not rerun (no change since)
+    - command: npm run smoke
+      result: passed
+      reason: 405 tests, on b7d7ca4de in job-20261117T211619.086Z-47, not rerun (no change since)
+    next: Review b7d7ca4de
+- date: 2026-11-17T21:38:09.514693+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-623` is in `main`.
+
+    - Rebase onto `main` changed nothing (`b7d7ca4dea80`)
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `b7d7ca4dea80`
+    - Amended the pending `.tasks` changes into the merged commit: `bcd8bbcd8ba5`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: bcd8bbcd8
+      what: DEV-623 The queue starts no new job while the Mac is short of memory
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af9cacf34-997b-4cb7-b66c-ddb51aef2329
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2723c3a0-e508-468f-a410-efcf7e0b6d36
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ac4dae642-8a2d-47f1-ae9e-19025b0a012e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A8184bbe9-c261-4464-99cd-a5af4cdbc6e2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A11f5df5e-1737-4f6f-864e-32ac5ee9ae7d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A04178823-779d-4c96-812a-fc207a75fbe5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4cef5b56-d5ff-4e0b-95fc-075776c798dc
+releases:
+- 9
+description: |-
+  Owner 2026-11-16, after the Mac crashed (picked option 2 of 4 from the options picker): "Memory gate": lotar starts no new job while swap is nearly full or macOS reports memory pressure.
+
+  ## Found (chief of staff, 2026-11-16)
+  - The Mac (24 GB, 14 cores) went down at 23:13 on 2026-11-15 (hardware watchdog, no panic log saved); at the logins next morning WindowServer missed its 120 s watchdog check-in (panic 10:26) while every job resumed at once.
+  - Memory exhaustion before and after: JetsamEvent 20:45 (fseventsd 2.7 GB) and 12:33 the next day (rustc about 35 GB, 150 MB free, 11.7 GB compressed); swap 9.9 of 10 GB; about ten lotar worktrees compiling while lotar ran 3 jobs.
+
+  ## Done when
+  - [ ] Before a queue worker starts a job it reads the Mac's memory state: macOS memory pressure (sysctl kern.memorystatus_vm_pressure_level: warn or critical) and swap use (vm.swapusage, used over a configurable share of total, default 85%). Either one holds the job in the queue.
+    - Both start paths: the queue worker (`lotar agent worker`, on-disk queue) takes no entry while the gate holds; `lotar serve` queues a new job (status `queued`) instead of starting it, and its pending jobs start only once the gate opens.
+    - Jobs already running and jobs taken over after a restart (DEV-378) keep running: the gate only holds new starts.
+    - Swap with total 0 (no swap file yet) counts as normal. Pressure level 1 is normal, 2 warn, 4 critical.
+    - A reading that fails (sysctl missing or unparsable) holds nothing; `lotar agent queue` says the reading failed.
+  - [ ] A held job starts once both are back to normal for a configurable time (default 2 minutes); the queue checks again every 30 s. `lotar agent queue` and list-jobs say why it waits and since when; a job is never failed or retried for this.
+    - Reason text names the reading, e.g. `memory pressure warn` or `swap 9.4 of 10.0 GB used (94%, limit 85%)`, and the time the hold began; during the settle time it says since when memory is normal again.
+    - Shared state in the queue directory (`memory-gate-<hash>.json`), so the worker, the server and `lotar agent queue` in another process show the same hold.
+    - Held entries keep their `attempts`; nothing is commented on tickets. In `lotar serve` a queued job's waiting reason (DEV-525) names the memory hold, and a 30 s tick starts pending jobs once the gate opens (no job end needed).
+  - [ ] Configurable in the agents config (thresholds, on/off), on by default on macOS; other systems: off unless configured.
+    - Global config `agent.memory_gate`: `enabled` (unset: on on macOS, off elsewhere; an explicit value wins), `max_swap_percent` (default 85), `settle_seconds` (default 120).
+    - Other systems with `enabled: true`: swap from `/proc/meminfo` on Linux; no pressure reading there.
+  - [ ] Tests with fake readings (pressure warn, swap high, back to normal); docs in docs/help/agent.md (queue).
+    - Unit tests on the gate's decision: pressure warn holds, critical holds, swap over limit holds, normal for less than the settle time still holds, normal for the settle time opens, swap total 0 is normal, failed reading holds nothing, disabled holds nothing; readings reused for 30 s while held.
+    - Parsing tests for `vm.swapusage` output and `/proc/meminfo`.
+    - Docs: `docs/help/agent.md` (queue) and `docs/help/config-reference.md`.
+  - Not in this ticket: threads that run outside lotar jobs, and a build cap (the owner didn't pick those). No REST or UI change: the web UI's config page does not show the new keys.
+history:
+- at: 2026-11-16T20:57:48.879647+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-16T20:57:49.654357+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-16T20:57:50.677730+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af9cacf34-997b-4cb7-b66c-ddb51aef2329
+- at: 2026-11-16T21:00:55.878328+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +13 -1 lines
+- at: 2026-11-16T21:00:56.248007+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-378","DEV-525"]}'
+- at: 2026-11-16T22:24:58.302526+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-16T23:31:53.129621+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2723c3a0-e508-468f-a410-efcf7e0b6d36
+- at: 2026-11-16T23:36:18.606419+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-629"]}'
+- at: 2026-11-16T23:36:31.741760+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-11-16T23:36:44.821264+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-11-17T00:10:51.762729+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-17T02:16:49.183028+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ac4dae642-8a2d-47f1-ae9e-19025b0a012e
+- at: 2026-11-17T02:37:51.507566+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T03:02:09.361742+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-645"]}'
+- at: 2026-11-17T03:07:31.039712+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A8184bbe9-c261-4464-99cd-a5af4cdbc6e2
+- at: 2026-11-17T03:15:16.553511+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+- at: 2026-11-17T04:33:11.029478+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-645"]}'
+    new: 'added: {"blocks":["DEV-645"]}'
+- at: 2026-11-17T18:11:25.941386+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-666"]}'
+- at: 2026-11-17T19:32:17.468423+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-17T19:52:52.508128+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-17T19:52:53.358241+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A11f5df5e-1737-4f6f-864e-32ac5ee9ae7d
+- at: 2026-11-17T19:53:21.671792+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T20:05:00.486845+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-630","DEV-634","DEV-646","DEV-655","DEV-669"]}'
+- at: 2026-11-17T20:05:01.032595+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, review-blocked
+- at: 2026-11-17T20:05:12.249890+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: review-returned, review-blocked
+    new: review-returned, review-returned-twice
+- at: 2026-11-17T20:16:57.167104+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-17T20:28:19.410722+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: review-returned, review-returned-twice
+    new: review-returned, review-returned-twice, fix-retried
+- at: 2026-11-17T20:44:05.477459+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A04178823-779d-4c96-812a-fc207a75fbe5
+- at: 2026-11-17T20:51:12.587607+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-11-17T20:51:41.481538+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-675"]}'
+- at: 2026-11-17T20:51:47.618966+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-675"]}'
+- at: 2026-11-17T20:51:48.006831+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-11-17T20:51:48.705818+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-17T20:51:52.323317+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-17T21:16:18.708295+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-17T21:16:23.152846+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-11-17T21:16:23.944709+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4cef5b56-d5ff-4e0b-95fc-075776c798dc
+- at: 2026-11-17T21:23:29.131891+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-661","DEV-662"]}'
+- at: 2026-11-17T21:23:37.667974+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-11-17T21:24:00.349857+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-676"]}'
+- at: 2026-11-17T21:24:04.952622+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-676"]}'
+- at: 2026-11-17T21:24:05.350720+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-11-17T21:24:06.047748+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-17T21:24:08.934233+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-17T21:28:46.707654+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-17T21:28:51.307907+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-11-17T21:29:10.232037+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T21:32:41.026557+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-17T21:38:09.703892+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: review-returned, review-returned-twice, fix-retried
+    new: ''
+- at: 2026-11-17T21:59:32.639924+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-674"]}'
+- at: 2026-11-18T00:09:22.544764+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-681"]}'
+- at: 2026-11-18T00:44:14.356443+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#9'
+- at: 2026-11-23T00:07:07.855030+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-819"]}'
+- at: 2026-11-24T16:34:29.636021+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-837"]}'
+- at: 2026-12-16T10:32:36.878573+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1416"]}'
+- at: 2026-12-16T10:44:41.171795+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1417"]}'
+- at: 2026-12-23T18:17:49.423655+00:00
+  actor: claude
+  changes:
+  - field: archived

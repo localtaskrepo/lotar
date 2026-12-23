@@ -77,9 +77,10 @@ pub fn is_valid_username(s: &str) -> bool {
         && s.chars().last().is_some_and(|c| c.is_alphanumeric())
 }
 
-/// Returns `true` when `s` looks like an email address (single `@` with a dot).
+/// Returns `true` when `s` looks like an email address (single `@` with a dot,
+/// no spaces).
 pub fn is_email_like(s: &str) -> bool {
-    s.contains('@') && s.matches('@').count() == 1 && s.contains('.') && !s.starts_with('@') && !s.ends_with('@')
+    s.contains('@') && s.matches('@').count() == 1 && s.contains('.') && !s.starts_with('@') && !s.ends_with('@') && !s.contains(char::is_whitespace)
 }
 
 #[cfg(test)]
@@ -158,5 +159,6 @@ mod tests {
         assert!(!is_email_like("alice"));
         assert!(!is_email_like("john@"));
         assert!(!is_email_like("@"));
+        assert!(!is_email_like("Bob <bob@example.com>"));
     }
 }

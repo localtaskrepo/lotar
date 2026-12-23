@@ -1,0 +1,393 @@
+title: A retried or resumed T3 job opens in a new t3/<name> worktree, not on the ticket's agent/<ID> branch
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-15T20:15:01.954526+00:00
+modified: 2026-11-16T23:30:37.077707+00:00
+relationships:
+  blocks:
+  - DEV-582
+  - DEV-577
+  related:
+  - DEV-530
+  - DEV-577
+  - DEV-581
+  - DEV-510
+  - DEV-582
+  - DEV-566
+  - DEV-596
+  - DEV-602
+  - DEV-608
+  - DEV-593
+  - DEV-585
+  - DEV-599
+  - DEV-598
+  - DEV-600
+  - DEV-614
+  - DEV-609
+comments:
+- date: 2026-11-15T20:48:30.575159+00:00
+  author: automation
+  text: The fix agent's job job-20261115T204823.414Z-45 failed (lotar agent logs job-20261115T204823.414Z-45); @fix-codex retries it on branch agent/DEV-583.
+- date: 2026-11-15T21:01:36.208845+00:00
+  author: codex
+  text: |-
+    Confirmed the retry mismatch; no implementation or commits yet.
+
+    - `plan_t3_worktree` supplies the existing ticket branch as a base with no destination branch; harnessmux emits `--worktree agent/<ID>`, creating a generated branch.
+    - Installed `t3 thread start --help` offers new-worktree creation only, no existing-checkout binding.
+    - Actual branch: `t3/reuse-agent-worktree`. Working tree clean; no commits beyond main. Nothing discarded or switched.
+    - Asked the DEV-510 integration agent about supported reuse; its run failed before answering.
+
+    May this fix extend the T3/harnessmux launch interface to bind an existing checkout, rather than only adjusting LoTaR's prompt?
+  report:
+    checks:
+    - command: git branch --show-current
+      result: failed
+      reason: t3/reuse-agent-worktree instead of agent/DEV-583
+    - command: npm run lint
+      result: not_run
+      reason: no changes
+    - command: npm test
+      result: not_run
+      reason: no changes
+    - command: npm run smoke
+      result: not_run
+      reason: no changes
+    next: Decide existing-checkout launch interface scope
+- date: 2026-11-15T21:14:15.027731+00:00
+  author: claude
+  text: |-
+    More evidence from DEV-582 (FND-12): the retry also *fails* when the agent works around the wrong branch.
+
+    - Job `job-20261115T201131.885Z-1` ran in `t3-e572702e-…` on `t3/sync-automation-yml-config-copy`; the agent committed in the old `agent-FND-12-846d…` worktree on `agent/FND-12` instead.
+    - `follow_thread_branch` then failed the job: "agent/FND-12 stays where it is … it has commits that t3/… lacks", although the work was safe on `agent/FND-12`.
+    - Whichever fix you pick here should also cover that case (the thread made no commits and the ticket branch moved ahead: not a failure).
+- date: 2026-11-15T22:06:47.405227+00:00
+  author: claude
+  text: |-
+    Fixed in LoTaR only, the way the ticket's "Done" allows: the T3 prompt now says which branch the thread is on and where the earlier work is.
+
+    - Codex's question (extend T3/harnessmux to bind an existing checkout) is not needed for this fix. Binding the existing worktree stays a possible follow-up for the owner.
+    - `job_notes` for T3: "on branch `agent/<ID>` or on a branch T3 Code made from it (`git branch --show-current` names it). Commit to the branch you are on: LoTaR points `agent/<ID>` at it when the job ends."
+    - `t3_thread_notes`: lists every worktree of the ticket's branch, or of its `t3/*` thread branches, that has uncommitted changes. The agent reads them there (`git -C <path> status/diff`) and leaves that worktree alone.
+    - Test `a_retried_t3_job_learns_its_threads_branch_and_where_the_earlier_work_is` in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`: failed before the fix, passes now. The fake T3 now saves each prompt.
+    - Docs: `docs/help/agent.md` ("This job" section).
+    - This job itself ran on `agent/DEV-583`: T3 keeps the given branch when it creates it, and makes a `t3/*` branch only when the ticket's branch exists already.
+  report:
+    commits:
+    - hash: eba9fc33
+      what: T3 job prompt names the thread's real branch and the earlier jobs' uncommitted worktrees
+    checks:
+    - command: npm run lint (lint:agent)
+      result: passed
+    - command: npm test (test:agent)
+      result: passed
+    - command: npm run smoke (test:smoke:agent)
+      result: passed
+      reason: 404/404
+    - command: retry a failed T3 fix job live
+      result: not_run
+      reason: covered by a fake-T3 integration test; the merge agent reruns it
+    next: Review on another model, then merge
+- date: 2026-11-15T23:04:51.232247+00:00
+  author: mallox
+  text: 'Answer: extend (Extend T3/harnessmux to bind the existing checkout) (answered in INBOX-307)'
+- date: 2026-11-15T23:27:32.181248+00:00
+  author: claude
+  text: |-
+    Binding the existing checkout ("extend", INBOX-307) can't be built from our side: T3 Code's CLI has no flag for it, and T3 Code doesn't take feature PRs.
+
+    - T3's server can do it: `t3_thread_launch` takes `workspaceStrategy: {type: existing_worktree, worktreePath}`.
+    - But `t3 thread start` (v0.1.9 and upstream `main` today) maps only `--worktree <base> [--branch]` to a *new* worktree (`launchWorkspaceStrategy` in `apps/server/src/cli/thread.ts`). harnessmux talks to T3 only through that CLI.
+    - Calling `/mcp` directly from harnessmux would mean copying T3's internal auth (the CLI mints a session token through the server's `EnvironmentAuth`). Not a sound route.
+    - pingdotgg/t3code `CONTRIBUTING.md`: "We are explicitly NOT INTERESTED in new feature addition PRs" (auto-closed). No issue asks for this yet.
+    - Already on `agent/DEV-583` (`eba9fc33`, checks passed): the prompt names the branch the thread really runs on and every earlier worktree of the ticket that has uncommitted changes. That is the ticket's second "Done" option.
+
+    Question: how should a retry get the failed job's work?
+    1. **Prompt fix only**: review and merge `eba9fc33` as it is; the agent reads the old worktree.
+    2. **Prompt fix + LoTaR carries it over**: before a retry starts, LoTaR commits the failed job's leftover changes on `agent/<ID>` ("changes from the failed <profile> job"), so the new thread starts with them.
+    3. **Prompt fix + upstream issue**: I draft an issue asking T3 Code to add `t3 thread start --checkout <path>`, show you the draft, then file it and bind the checkout once T3 ships the flag.
+  report:
+    commits:
+    - hash: eba9fc33
+      what: T3 prompt names the thread's real branch and the earlier jobs' uncommitted worktrees
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+    - command: npm run smoke
+      result: passed
+      reason: 404/404
+    next: Owner picks how to carry a failed job's work into its retry
+- date: 2026-11-16T02:56:33.702066+00:00
+  author: claude
+  text: |-
+    Owner's decision 2026-11-15, in this thread: "1" (prompt fix only). `eba9fc33` goes to review as it is.
+
+    - A retry's prompt names its real branch (`agent/<ID>`, or the `t3/*` branch T3 Code made from it) and every worktree of the ticket that holds uncommitted changes.
+    - No LoTaR carry-over commit, no upstream T3 Code issue.
+    - Checks on `eba9fc33`: lint, `npm test`, smoke 404/404 passed.
+  report:
+    commits:
+    - hash: eba9fc33
+      what: T3 prompt names the thread's real branch and the earlier jobs' uncommitted worktrees
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+    - command: npm run smoke
+      result: passed
+      reason: 404/404
+    - command: retry a failed T3 fix job live
+      result: not_run
+      reason: covered by a fake-T3 integration test; the merge agent reruns the check
+    next: Review on Codex, then merge
+- date: 2026-11-16T04:26:18.184117+00:00
+  author: claude
+  text: |-
+    Review: passed. `eba9fc33` meets the ticket's second "Done" option, which the owner chose ("1", prompt fix only).
+
+    - Read: the diff, the ticket and its comments, the owner's answer, `follow_thread_branch`/`move_ticket_branch`/`agent_worktrees`/`continued_thread_worktree`, and main's newer commits to these files (DEV-593/594/595/596). The branch merges onto main without conflicts.
+    - Claims hold: LoTaR moves `agent/<ID>` to the thread's branch when a T3 job ends (`follow_thread_branch`). A continued thread whose own worktree is dirty is refused and gets a new thread, so the note never lists the job's own worktree.
+    - The new test `a_retried_t3_job_learns_its_threads_branch_and_where_the_earlier_work_is` fails without the fix and passes with it.
+    - Live evidence of the bug: this review job runs on `t3/retried-job-reuse-agent-worktree`, but its prompt (from the installed `/opt/homebrew/bin/lotar`) says `agent/DEV-583`.
+    - Minor, filed as [DEV-608](https://lotar.pyxzl.net/task/DEV-608): the note stays in every later job on the ticket, so review and merge jobs are also told to "carry over" the stale changes.
+    - No stray files. `t3/reuse-agent-worktree` is codex's clean, empty worktree, not a second copy of the fix.
+  report:
+    checks:
+    - command: cargo nextest run dev503 (23 tests)
+      result: passed
+    - command: new test without the fix (agent_job_service.rs from eba9fc33^)
+      result: passed
+      reason: fails as it should
+    - command: npm run lint
+      result: passed
+    - command: npm run test:rust:agent
+      result: passed
+      reason: 2219/2219
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change, fix agent reported 404/404
+    - command: real T3 retry end to end
+      result: not_run
+      reason: needs this build installed
+    next: Merge eba9fc33 (no conflicts with main, git merge-tree clean)
+- date: 2026-11-16T05:14:39.459439+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `18314609` is on `main` and `origin/main`.
+
+    - Rebased `eba9fc33` onto `bae5712f` without conflicts; no lockfile changed.
+    - `git merge --ff-only` into the main checkout, then amended the pending `.tasks` changes into that commit (owner 2026-11-12). The main checkout is clean.
+    - No automation or config files changed, so no `lotar trust` needed.
+    - Pushed `bae5712f..18314609`, the only unpushed commit (`repos.json` allows push for lotar).
+    - The flaky test is already tracked in [DEV-585](https://lotar.pyxzl.net/task/DEV-585).
+  report:
+    commits:
+    - hash: '18314609'
+      what: DEV-583 fix (rebased eba9fc33, with the pending .tasks changes amended in)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: Rust 2248/2248, UI 1548/1548, release, hooks; first run hit DEV-585's flake sprint_changes_announce_the_sprint_and_its_tasks, which passed 5/5 alone and in the rerun
+    - command: npm run smoke
+      result: passed
+      reason: 405/405
+    - command: ticket check (retry a real failed T3 job)
+      result: not_run
+      reason: needs a lotar build with this fix installed; covered by a_retried_t3_job_learns_its_threads_branch_and_where_the_earlier_work_is
+    next: Install a lotar build with 18314609 so T3 job prompts name their real branch
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A73be9000-8591-47a5-9ab1-9e4b62fa8267
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Adbe7c504-4e53-4892-9047-54e02835095e
+releases:
+- 7
+description: 'Found 2026-11-15 in standards: a fix job that is retried on another agent or resumed after its prerequisite ("Prerequisites done", "Retry with @fix-codex", "Retry with @fix-fable") starts a new T3 thread in a fresh worktree on a generated branch (`t3/gitleaks-allow-1password-backticks`, `t3/fix-gitleaks-1password-backtick-allowlist`), while its prompt says "You are working in a git worktree on branch `agent/STD-144` ... Don''t switch branches". The first job''s uncommitted work stays in `~/.t3/worktrees/standards/agent-STD-144-…`, out of reach. Seen on STD-144 (jobs `job-20261115T192529.587Z-12` and the 20:12Z retry), STD-140 (`job-20261115T192519.646Z-11`) and STD-149 (the review ran on `t3/std-149-dedupe-finding-tickets` at the rejected commit while the rework was on `agent/STD-149`). Two codex jobs handed back for this alone, and standards has about 30 leftover `t3/` worktrees. Related: DEV-581, DEV-577, DEV-530. Check: retry a failed T3 fix job with another agent; `git branch --show-current` in the new thread prints `agent/<ID>` and `git status` shows the first job''s changes. Done: a retried or resumed T3 job runs in the ticket''s existing `agent/<ID>` worktree (or the prompt names the branch the thread really has and where the earlier work is).'
+tags:
+- health
+custom_fields:
+  finding: t3-job:retry-opens-new-worktree
+history:
+- at: 2026-11-15T20:15:02.305547+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-530","DEV-577","DEV-581"]}'
+- at: 2026-11-15T20:15:02.738271+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-15T20:48:23.646418+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-15T20:48:30.312198+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-codex'
+  - field: tags
+    old: health
+    new: health, fix-retried
+- at: 2026-11-15T21:01:36.506205+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-510"]}'
+- at: 2026-11-15T21:01:42.524452+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-codex'
+    new: mallox
+- at: 2026-11-15T21:14:12.748162+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-582"]}'
+- at: 2026-11-15T21:28:21.352361+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-566"]}'
+- at: 2026-11-15T21:29:42.012226+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-582"]}'
+- at: 2026-11-15T21:30:38.601633+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-577"]}'
+- at: 2026-11-15T23:05:04.323243+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-15T23:22:22.528608+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-15T23:22:22.952626+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A73be9000-8591-47a5-9ab1-9e4b62fa8267
+- at: 2026-11-15T23:27:41.212732+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-11-15T23:48:40.482413+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-596"]}'
+- at: 2026-11-16T02:33:11.318231+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-602"]}'
+- at: 2026-11-16T02:56:36.937918+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Reviewing
+  - field: assignee
+    old: mallox
+    new: '@review'
+- at: 2026-11-16T04:16:37.780707+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Adbe7c504-4e53-4892-9047-54e02835095e
+- at: 2026-11-16T04:26:07.272867+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-608"]}'
+- at: 2026-11-16T04:26:18.732797+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-593"]}'
+- at: 2026-11-16T04:26:43.734160+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-16T05:14:39.786573+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-585"]}'
+- at: 2026-11-16T05:14:47.344978+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: health, fix-retried
+    new: health
+- at: 2026-11-16T05:27:16.443735+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-599"]}'
+- at: 2026-11-16T05:32:51.969205+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-598"]}'
+- at: 2026-11-16T06:03:07.936852+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-600"]}'
+- at: 2026-11-16T19:07:10.743769+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-614"]}'
+- at: 2026-11-16T21:38:22.977180+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-609"]}'
+- at: 2026-11-16T23:30:37.077707+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#7'
+- at: 2026-12-23T18:17:42.170980+00:00
+  actor: claude
+  changes:
+  - field: archived

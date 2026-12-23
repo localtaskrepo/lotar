@@ -159,7 +159,7 @@ impl AddHandler {
 
         let autop_members_enabled = config.auto_populate_members;
 
-        let validator = CliValidator::new(&config);
+        let validator = CliValidator::new(&config).with_people(&resolver.path, effective_project.as_deref(), None);
         renderer.log_debug("add: arguments validated and normalized");
 
         // Process and validate arguments

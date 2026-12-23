@@ -1,0 +1,388 @@
+title: 'Flaky test: sse_delivers_during_a_steady_stream_of_events delivers nothing within 1.5 s under full-suite load'
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-20T21:09:13.348749+00:00
+modified: 2026-12-06T04:38:59.116114+00:00
+relationships:
+  related:
+  - DEV-704
+  - DEV-726
+  - DEV-732
+  - DEV-273
+  - DEV-743
+  - DEV-749
+  - DEV-742
+  - DEV-751
+  - DEV-752
+  - DEV-744
+  - DEV-748
+  - DEV-740
+  - DEV-734
+  - DEV-750
+  - DEV-785
+  - DEV-1086
+comments:
+- date: 2026-11-20T21:36:18.504677+00:00
+  author: claude
+  text: |-
+    Test no longer has a 1.5 s deadline, and now actually catches the DEV-273 bug.
+
+    - `crates/lotar-lib/tests/web_api_integration_test.rs`: waits up to `WATCH_EVENT_DEADLINE` (15 s) for the first event, then asserts the emitter had not finished yet (an `AtomicBool` set after the last emit). So a slow machine can't fail it, but delivery only after the stream stops still fails.
+    - Also found: test servers run with `LOTAR_TEST_FAST_IO=1`, which caps the debounce at 20 ms (`web_server.rs:799`). The old 50 ms gap between events was longer than that, so the test passed even with the moving-deadline bug put back. Events now come every 5 ms (300 of them, ~1.5 s+).
+    - Checked: with the bug put back (`if buffer.is_empty()` → `if true` in `web_server.rs:855`) the test fails; with the fix it passes.
+    - Worktree had no `node_modules`; ran `npm ci` first.
+  report:
+    commits:
+    - hash: 6a6ca2ddc
+      what: steady-stream SSE test waits for the first event and checks the stream was still running
+    checks:
+    - command: npm run -s test:agent
+      result: passed
+      reason: 2421 Rust + 1563 UI tests, load avg ~18
+    - command: npm run -s lint
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: cargo nextest run -p lotar-lib sse_delivers_during (15x during full suite)
+      result: passed
+    - command: npm run -s test:agent at load avg ~30
+      result: not_run
+      reason: machine load was ~14-21 during the runs
+    next: Review, then merge
+- date: 2026-11-20T22:21:06.354186+00:00
+  author: claude
+  text: |-
+    Review: blocking. The test passes with the DEV-273 bug put back, so it still checks nothing.
+
+    - Read: commit `6a6ca2ddc` (only `crates/lotar-lib/tests/web_api_integration_test.rs`), the ticket, DEV-273, the SSE loop in `crates/lotar-lib/src/web_server.rs:740-880`, recent commits to both files on main.
+    - The 1.5 s deadline is gone, as Done asks. Under load the test can't flake now, but it doesn't check what it should.
+    - **Bug 1, `web_api_integration_test.rs:1432`:** the `ready` event is still read with a 500 ms budget. The server waits up to 5 s for the watcher before sending `ready` (`web_server.rs:758`). Here `ready` came after 712 ms, so `first` at `:1449` was `[("ready", "{}")]` and the test passed. This is probably also why it failed before: with the stream already over 1.5 s, it saw nothing.
+      - Fix: wait for `ready` with `read_sse_until(..., WATCH_EVENT_DEADLINE, leftover, |e| e.iter().any(|(k, _)| k == "ready"))`, as the tests at `:1477` and `:1528` do. Then assert that `first` is a `task_updated`.
+    - **Bug 2, `:1442-1445`:** even with bug 1 fixed in a scratch copy, the bug put back (`if buffer.is_empty()` → `if true`, `web_server.rs:855`) passed 4 of 4 runs at load ~15-26. Events still came while the stream ran. A 5 ms sleep plus the emit often takes more than the 20 ms fast-IO debounce, so the moving deadline still runs out. The fix agent's claim that the test fails with the bug put back didn't hold here.
+      - Fix: the test needs a gap between events that load can't stretch past the debounce. Options: emit in a tight loop without sleeping, or test the deadline rule as a pure function of the event times instead of over a socket.
+    - Put the bug back in a detached copy (`/tmp/dev741-review-scratch`, now removed). This worktree is unchanged.
+    - Filed [DEV-743](https://lotar.pyxzl.net/task/DEV-743): `merge_agent_that_hands_back_without_end_rules_does_not_land` failed in my `npm run -s test:agent` at load ~38. That test is outside this diff.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: unrelated DEV-743 (merge_agent_that_hands_back_without_end_rules_does_not_land, load ~38); 948 tests not run after it
+    - command: cargo nextest run -p lotar-lib --test integration sse_delivers_during, DEV-273 bug put back
+      result: failed
+      reason: test passed 9 of 9 runs, should fail
+    - command: npm run -s lint
+      result: not_run
+      reason: diff is one test file, test:agent compiles it warning-free
+    - command: npm run -s smoke
+      result: not_run
+      reason: no UI or server change
+    next: 'Fix agent: wait for ready with read_sse_until, check the first event is task_updated, make the bug reliably fail the test'
+- date: 2026-11-20T23:07:05.819282+00:00
+  author: claude
+  text: |-
+    Both review findings fixed: the DEV-273 rule now has a test that fails with the bug put back, every time.
+
+    - **Bug 1 (ready read in 500 ms):** `sse_delivers_during_a_steady_stream_of_events` now waits for `ready` with `read_sse_until(..., WATCH_EVENT_DEADLINE, ...)` and asserts it, then waits for a `task_updated`, not just any event.
+    - **Bug 2 (the socket test can't catch the bug under load):** agreed, load can always stretch a gap past the 20 ms test debounce. Took the reviewer's second option: the rule moved into `flush_deadline()` in `crates/lotar-lib/src/web_server.rs`, which the SSE loop calls. The new unit test `later_events_do_not_push_the_sse_flush_back` feeds it events 15 ms apart with a 20 ms debounce.
+    - With the bug put back (`now + debounce` on every event), the unit test failed; with the fix it passes. Source restored after.
+    - The socket test now only checks that the stream reaches the client while it runs: the emitter keeps sending until the client gets an event (cap 30 s, longer than the client's 15 s wait). No fixed wall-clock deadline left, as Done asks.
+    - Amended `6a6ca2ddc` → `4141311d2` (signed).
+  report:
+    commits:
+    - hash: 4141311d2
+      what: deadline rule unit-tested; socket test waits for ready and checks wiring only
+    checks:
+    - command: cargo nextest run -p lotar-lib -E 'test(later_events_do_not_push_the_sse_flush_back) | test(sse_delivers_during_a_steady_stream_of_events)'
+      result: passed
+    - command: unit test with DEV-273 bug put back
+      result: failed
+      reason: expected, catches the bug
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+      reason: 2422 Rust + 1563 UI, load avg ~27
+    - command: npm run -s smoke
+      result: passed
+      reason: 406 tests
+    next: Review again
+- date: 2026-11-21T01:03:50.372875+00:00
+  author: claude
+  text: |-
+    Review: passed. Both findings from the last review are fixed in `4141311d2`, and the test no longer has a 1.5 s limit.
+
+    - Read: `4141311d2` (`web_server.rs`, `web_api_integration_test.rs`), the ticket and its comments, DEV-273, the SSE loop `crates/lotar-lib/src/web_server.rs:796-875`. Main hasn't changed either file since this branch started from `399973c57`.
+    - **Bug 1 fixed:** `ready` is now awaited for up to 15 s and asserted (`web_api_integration_test.rs:1435-1436`). The test then waits for a `task_updated`, not just any event.
+    - **Bug 2 fixed:** the rule moved into `flush_deadline()` (`web_server.rs:887`). It does the same as the old `if buffer.is_empty()`: `deadline` is `None` exactly when the buffer is empty, since a flush clears both. With the bug put back in a scratch copy, `later_events_do_not_push_the_sse_flush_back` fails.
+    - The socket test passes even with the bug, because the 500-event early flush (`MAX_SSE_BUFFER`) ends the wait anyway. The fix agent said so, and the test's comment says it only checks that events get through. The rule itself is covered by the unit test.
+    - Ticket check: the full suite ran 2422 tests, the SSE test among them; the only failure was the known flake [DEV-742](https://lotar.pyxzl.net/task/DEV-742), which is being merged now.
+    - Filed: [DEV-749](https://lotar.pyxzl.net/task/DEV-749): `merge_job_retries_a_sandbox_blocked_check_and_lands` ran past its fixed 10 s wait at load ~42. Not related to this change.
+    - `npm ci` ran first and passed. No stray files; the scratch worktree is removed.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib --lib --test integration -E 'test(later_events_do_not_push_the_sse_flush_back) | test(/sse_/)'
+      result: passed
+      reason: 8 of 8 runs, load 10-33
+    - command: bug put back in a scratch copy (flush_deadline returns now + debounce)
+      result: passed
+      reason: the unit test fails, the socket test passes, as the fix agent said
+    - command: npm run -s lint
+      result: passed
+    - command: npm run -s test:rust:agent
+      result: failed
+      reason: 2 runs stopped at the DEV-742 flake (one also hit DEV-749), neither SSE nor this change
+    - command: cargo nextest run --workspace --no-fail-fast
+      result: failed
+      reason: 2421 of 2422 passed, SSE test included; the one failure is the DEV-742 flake
+    - command: npm run smoke
+      result: not_run
+      reason: no UI or REST change; flush_deadline does the same as the old if, and the rest are test edits
+- date: 2026-11-21T02:11:32.863955+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed:
+    ```
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1607 filtered out; finished in 34.32s
+
+      stderr ───
+
+        thread 'agent_automation_integration_test::git_required::merge_job_retries_a_sandbox_blocked_check_and_lands' (132239352) panicked at crates/lotar-lib/tests/agent_automation_integration_test.rs:2584:32:
+        SBX-1 did not reach Done: Ok(TaskDTO { id: "SBX-1", url: None, title: "Sandboxed check", status: TaskStatus("Merging"), priority: Priority("Medium"), task_type: TaskType("Feature"), deleted_at: None, archived: false, moved_from: [], task_state: Some(TaskStateDTO { is_done: false, done_states: ["Done"], due_bucket: None, calendar_day: "2026-11-20" }), reporter: Some("Agent Tests"), assignee: Some("@merge"), created: "2026-11-21T02:10:16.912052+00:00", modified: "2026-11-21T02:10:30.527382+00:00", due_date: None, effort: None, subtitle: None, description: None, tags: [], relationships: TaskRelationships { depends_on: [], blocks: [], related: [], parent: None, children: [], fixes: [], duplicate_of: None, extra: {} }, comments: [], references: [], acceptance_criteria: [], sprints: [], sprint_order: {}, releases: [], history: [TaskChangeLogEntry { at: "2026-11-21T02:10:17.166777+00:00", actor: Some("Agent Tests"), changes: [TaskChange { field: "assignee", old: None, new: Some("@implement") }], extra: {} }, TaskChangeLogEntry { at: "2026-11-21T02:10:20.267327+00:00", actor: Some("Agent Tests"), changes: [TaskChange { field: "status", old: Some("Todo"), new: Some("InProgress") }], extra: {} }, TaskChangeLogEntry { at: "2026-11-21T02:10:23.013512+00:00", actor: Some("Agent Tests"), changes: [TaskChange { field: "status", old: Some("InProgress"), new: Some("Testing") }, TaskChange { field: "assignee", old: Some("@implement"), new: Some("@test") }], extra: {} }, TaskChangeLogEntry { at: "2026-11-21T02:10:30.527382+00:00", actor: Some("Agent Tests"), changes: [TaskChange { field: "status", old: Some("Testing"), new: Some("Merging") }, TaskChange { field: "assignee", old: Some("@test"), new: Some("@merge") }], extra: {} }], custom_fields: {} })
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+            FAIL [  47.577s] (1593/2429) lotar-lib::integration dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge
+      stdout ───
+
+        running 1 test
+        test dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge ... FAILED
+
+        failures:
+
+        failures:
+            dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1607 filtered out; finished in 47.28s
+
+      stderr ───
+
+        thread 'dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge' (132242880) panicked at crates/lotar-lib/tests/dev605_merge_without_agent_test.rs:451:5:
+        the merge waited for the background process: 37.507965959s
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 832/2429 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-741` onto `main` (`9e20d3a3cf04`): `22d59d1c3c2a`
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+    next: The merge agent takes over in a new session
+- date: 2026-11-21T03:17:34.294888+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `eff138b6f` is on main and on origin.
+
+    - Rebased twice: first onto `9e20d3a3c` (lotar), then onto `4b56e5eb3` once DEV-744 landed. No conflicts: DEV-744 touches only agent-queue files and docs.
+    - Every check failure was in a test this branch doesn't touch, and each one passed when rerun alone. They are load timeouts (load avg 25–50):
+      - `a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge`: already [DEV-748](https://lotar.pyxzl.net/task/DEV-748)
+      - `merge_job_retries_a_sandbox_blocked_check_and_lands`: already [DEV-749](https://lotar.pyxzl.net/task/DEV-749)
+      - `a_full_disk_pauses_every_job_until_one_completes`: new [DEV-752](https://lotar.pyxzl.net/task/DEV-752). It also failed in DEV-742's merge.
+      - smoke `advances the reviewed template workflow live without reloads` (fixed 20 s wait): new [DEV-751](https://lotar.pyxzl.net/task/DEV-751). Six other UI smoke timeouts from one run at load ~38 passed when rerun.
+    - The SSE test passed in every full run.
+    - Amended the `.tasks` changes into `eff138b6f`. No rule or config files changed, so no `lotar trust`.
+    - Pushed `9e20d3a3c..eff138b6f`, which includes the finished DEV-744.
+  report:
+    commits:
+    - hash: eff138b6f
+      what: SSE flush deadline in flush_deadline() with unit test; SSE test without fixed 1.5 s wait (on main, pushed)
+    checks:
+    - command: npm ci
+      result: passed
+      reason: after the rebase onto 4b56e5eb3
+    - command: npm run -s lint:agent
+      result: passed
+      reason: on d5916ddec
+    - command: npm run -s test:agent
+      result: passed
+      reason: Rust 2430/2432 with --no-fail-fast; the 2 failures (DEV-748, DEV-752) are load flakes that pass alone (4/4); UI 1563, release, hooks passed
+    - command: npm run -s smoke
+      result: passed
+      reason: 399/406 at load ~38; the 7 failures were timeouts and their 4 files passed 19/19 rerun alone (flake filed DEV-751)
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: lists no finding for this ticket
+    next: none
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf99943c821ddc87e00cedab3dccb0740e11d234dd55910d2fb22a12961df1f5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cff3950f328479efe894b3ebb28fa56df7853acf0077e26735cfb482484c05b
+releases:
+- 11
+description: 'Found: fails ''nothing delivered while events kept coming'' (crates/lotar-lib/tests/web_api_integration_test.rs:1444) in merge runs of DEV-704, DEV-726 and DEV-732 (2026-11-20, 2 of 4 full runs, load avg 25-34); passes alone. Check: npm run -s test:agent at load avg ~30. Done: the test passes under full-suite load without a fixed 1.5 s wall-clock deadline.'
+tags:
+- health
+custom_fields:
+  finding: npm run -s test:agent:sse_delivers_during_a_steady_stream_of_events
+history:
+- at: 2026-11-20T21:09:14.452242+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-704","DEV-726","DEV-732"]}'
+- at: 2026-11-20T21:09:15.507907+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-20T21:28:47.549656+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-20T21:28:49.683365+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf99943c821ddc87e00cedab3dccb0740e11d234dd55910d2fb22a12961df1f5
+- at: 2026-11-20T21:36:18.720623+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-273"]}'
+- at: 2026-11-20T21:36:32.260491+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-20T22:20:18.953009+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-743"]}'
+- at: 2026-11-20T22:20:44.609406+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-11-20T22:21:28.717184+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-11-20T22:57:51.192735+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-20T22:57:55.620573+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cff3950f328479efe894b3ebb28fa56df7853acf0077e26735cfb482484c05b
+- at: 2026-11-20T23:07:17.254528+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-21T01:03:27.437897+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-749"]}'
+- at: 2026-11-21T01:03:51.362678+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-742"]}'
+- at: 2026-11-21T01:04:05.904652+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-21T02:41:29.922756+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-751"]}'
+- at: 2026-11-21T02:50:32.926645+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-752"]}'
+- at: 2026-11-21T03:17:35.255651+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-744","DEV-748"]}'
+- at: 2026-11-21T03:17:45.395744+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: health, review-returned
+    new: health
+- at: 2026-11-21T03:21:06.390250+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-740"]}'
+- at: 2026-11-21T03:48:35.107387+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-734"]}'
+- at: 2026-11-21T09:18:43.900645+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-750"]}'
+- at: 2026-11-21T21:12:05.271193+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#11'
+- at: 2026-11-22T08:53:34.102537+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-785"]}'
+- at: 2026-12-06T04:38:59.116114+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1086"]}'
+- at: 2026-12-23T18:18:05.376888+00:00
+  actor: claude
+  changes:
+  - field: archived

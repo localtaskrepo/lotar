@@ -1,0 +1,333 @@
+title: A T3 thread that waits for an answer holds every later job on its ticket without saying so
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-16T02:29:53.068923+00:00
+modified: 2026-11-24T20:03:54.904511+00:00
+relationships:
+  related:
+  - DEV-594
+  - DEV-599
+  - DEV-585
+  - DEV-503
+  - DEV-613
+  - DEV-616
+  - DEV-614
+  - DEV-583
+  - DEV-608
+  - DEV-563
+  - DEV-604
+  - DEV-606
+  - DEV-605
+  - DEV-611
+  - DEV-626
+  - DEV-530
+  - DEV-639
+  - DEV-713
+  - DEV-786
+  - DEV-849
+comments:
+- date: 2026-11-16T02:33:15.242181+00:00
+  author: claude
+  text: |-
+    Question: should a T3 thread that waits for an answer hold later jobs on its ticket?
+
+    - Facts: T3 shows such a thread as `status: running`, `pendingRequestCount: 1` (harnessmux 0.1.9 `RunState`). Today's check (DEV-594 `043e01bd`, not on main yet) holds every later job until it's answered, silently.
+    - **A (my pick): it holds them**, and the queue entry comments once: "waits: thread <link> of job <job> waits for an answer — answer it there". Safe: a later answer can't start a turn beside the new job (the DEV-585 incident).
+    - **B: it doesn't hold them**: the retry/reassignment starts right away. Risk: if you later answer the old thread, it runs beside the new job on another branch.
+    - Either way: `activeRunId` counts as running, and a held entry comments its reason once.
+
+    Answer A or B in this thread.
+- date: 2026-11-16T02:36:20.305255+00:00
+  author: claude
+  text: |-
+    Plan for after the answer: build on `agent/DEV-599`, not main.
+
+    - DEV-599 branch = DEV-594 `043e01bd` cherry-picked + its own commit.
+    - `running_t3_thread` keeps `-> Option<(String, String)>`; cache is now `T3_THREAD_ANSWERS` (caches idle answers too, lock not held during `t3`).
+    - The running test is one `find_map` closure (`status == "running"`): the `activeRunId` / `pendingRequestCount` check goes there.
+    - Registry check now runs before `running_t3_thread`.
+- date: 2026-11-16T02:48:27.074179+00:00
+  author: mallox
+  text: 'Answer: A (It holds them; the queue entry comments once why) (answered in INBOX-346)'
+- date: 2026-11-16T04:12:05.285498+00:00
+  author: claude
+  text: |-
+    Done as you decided (A): a T3 thread that waits for an answer holds later jobs, and the queue says so once.
+
+    - `running_t3_thread` (`agent_job_service.rs`) holds on status `running`, a non-null `activeRunId` (as harnessmux counts it) or `pendingRequestCount > 0`. It now returns thread, job, link and waiting.
+    - `lotar agent run --wait`: `...: the T3 Code thread <thread> of the job <job> still runs` / `waits for an answer`.
+    - Queue (`agent_queue_service.rs`): a held entry comments once per entry and thread, with the thread's link and "Answer it in T3 Code" for a waiting thread. The new `held_by` on the entry remembers this across worker restarts; old queue files still load. The cached T3 answer is reused, so no extra `t3` call.
+    - Tests (`dev503_harness_jobs_test.rs`): `a_thread_with_an_active_run_or_a_question_holds_the_ticket`, `a_queue_entry_held_by_a_waiting_thread_says_so_once`. Both fail on the old source; the second times out with no comment.
+    - Docs: `docs/help/agent.md` (T3 section, queue).
+    - Base: branch = main + DEV-599 `dcfbccef` (as `76f3bdca`) + this fix. DEV-599 is still in review.
+    - After the full runs I made one more change: the comment now needs the error to name the T3 thread, so a normal job's hold isn't blamed on T3. After it: DEV-503 and queue tests, clippy and fmt passed.
+  report:
+    commits:
+    - hash: af2e42f2
+      what: waiting/active T3 threads hold the ticket; queue entry comments once why
+    - hash: 76f3bdca
+      what: DEV-599 dcfbccef cherry-picked as base (still in review)
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2245 Rust, 1548 UI
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 405/405 twice; one earlier run had 1 failure I didn't capture
+    - command: npm run test:rust:agent -- -E test(/dev503_harness_jobs_test/) | test(/queue/)
+      result: passed
+      reason: 46/46 after the last edit; new tests fail on the old source
+    next: Review on another model; merge after DEV-599 (drop 76f3bdca if main has it)
+- date: 2026-11-16T05:03:13.987365+00:00
+  author: claude
+  text: |-
+    Review: passed. Option A is built as the owner decided, and every "Done when" item holds.
+
+    - Read: the ticket and its comments, DEV-599/594, harnessmux 0.1.9 `RunState`, and the diff of `af2e42f2`.
+    - A thread holds the ticket when its status is `running`, its `activeRunId` is set, or `pendingRequestCount > 0`. The waiting flag decides the wording.
+    - The link: a real `t3 thread show --json` has `thread.link`, which is what the comment uses.
+    - One comment per entry and thread: `held_by` is saved through `requeue_entry_unchanged`, so a worker restart or a recheck adds no second comment.
+    - The comment is written with `CommentContext::automation()`, so no `on.commented` rule fires.
+    - Both new tests fail on the pre-fix source: `Unexpected success`, and a timeout waiting for the comment.
+    - The branch carries DEV-599's commit as `76f3bdca`, the same patch as `agent/DEV-599` `dcfbccef` (range-diff `=`). DEV-599 is in Merging.
+    - Minor, filed as [DEV-613](https://lotar.pyxzl.net/task/DEV-613): the new queue test failed once in about 40 runs. It probably calls `remove` while the worker has the entry out of the queue (`dev503_harness_jobs_test.rs:689`).
+  report:
+    checks:
+    - command: cargo nextest run --workspace
+      result: passed
+      reason: 2243/2245; the 2 failures are unrelated (no web build here; a watcher test that passes on rerun)
+    - command: cargo nextest dev503/queue tests (46)
+      result: passed
+      reason: 1 failure in about 40 runs, filed as DEV-613
+    - command: new tests on pre-fix source
+      result: passed
+      reason: both fail before af2e42f2
+    - command: npm run lint
+      result: passed
+    - command: npm run smoke
+      result: not_run
+      reason: the change is in the queue and job start only, no UI or API
+    next: Merge after DEV-599; the merge drops its copy 76f3bdca
+- date: 2026-11-16T06:03:06.915560+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `804cb0f9` is on `main` and `origin/main`.
+
+    - Rebase onto `3db5898c`: dropped the copy of DEV-599 (`76f3bdca`); main has it as `01a9160e`, with the same patch lines.
+    - Two conflicts, both separate additions, and both sides are kept: in `dev503_harness_jobs_test.rs`, main's DEV-583 test and DEV-600's two tests; in `docs/help/agent.md`, main's review-blocked text and DEV-600's waiting-thread text in the same queue paragraph.
+    - No lockfile changed, so no `npm ci`. No rules or profiles changed, so no `lotar trust`.
+    - The `.tasks` changes of the main checkout are amended into the merged commit, as the owner's rule says.
+    - The one smoke flake is filed as [DEV-616](https://lotar.pyxzl.net/task/DEV-616), linked to [DEV-614](https://lotar.pyxzl.net/task/DEV-614), the same symptom in another test of that file.
+  report:
+    commits:
+    - hash: 804cb0f9
+      what: DEV-600 fix, rebased onto main and pushed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2258 Rust, 1548 UI
+    - command: npm run smoke
+      result: failed
+      reason: 404/405, ui.relationships.smoke.spec.ts:1377 timed out; the file passed 19/19 on 2 reruns; UI test, the change touches no UI; filed DEV-616
+    next: 'None: the ticket goes to Done'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2ad4dd44-6ea0-4933-aaad-8f8d816b2933
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa06b6ffb-a7f3-4a4a-94c5-7ca758534437
+releases:
+- 7
+description: |-
+  Found in the DEV-594 review (043e01bd). T3 Code reports a thread that waits for an answer as status running with pendingRequestCount > 0 (harnessmux 0.1.9 backend/t3.rs RunState). running_t3_thread treats that as running, so after a handback the owner's next job on the ticket (a retry option, a reassignment) waits in the queue until the T3 question is answered, and no comment says why. It also ignores activeRunId, which harnessmux counts as running. Check: leave a thread waiting for an answer, assign the ticket to another profile, see the queue entry wait silently.
+
+  Builds on DEV-594's `running_t3_thread` (`043e01bd`, not on main yet) and touches the same function as DEV-599.
+
+  ## Done when
+  - [ ] The owner decided whether a thread that waits for an answer (`pendingRequestCount > 0`) holds later jobs on its ticket ("Done when the owner decides whether such a thread blocks"), and the check follows that decision.
+  - [ ] A thread counts as running when its `status` is `running` or its `activeRunId` is not null, as harnessmux `RunState` says; either one is enough. A waiting thread's `pendingRequestCount` wins over both, as the owner decides.
+  - [ ] A queue entry held by such a thread comments on the ticket once, naming the thread (link) and the job and what lets it go on (the thread ends; for a waiting thread: answer it in T3 Code). Rechecks every 30 s add no comment; the entry's start adds none.
+  - [ ] `lotar agent run --wait` fails with a message that says whether the thread runs or waits for an answer.
+  - [ ] A `t3 thread show` that fails or returns no status doesn't hold the ticket (as today) and comments nothing.
+  - [ ] Tests in `dev503_harness_jobs_test.rs`: `activeRunId` set with a non-running status holds the job; a waiting thread does what the owner decided; the comment is written once over several queue retries. Each fails before the change.
+  - [ ] `docs/help/agent.md` (T3 section, queue) says the same.
+history:
+- at: 2026-11-16T02:29:55.070576+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-16T02:29:56.701533+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-16T02:29:59.597139+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2ad4dd44-6ea0-4933-aaad-8f8d816b2933
+- at: 2026-11-16T02:33:05.989243+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +12 -1 lines
+- at: 2026-11-16T02:33:07.077341+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-599"]}'
+- at: 2026-11-16T02:33:15.917292+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-585"]}'
+- at: 2026-11-16T02:33:32.807828+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-11-16T02:48:33.619077+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-16T03:49:10.934896+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-16T04:12:05.542697+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-503"]}'
+- at: 2026-11-16T04:12:24.769705+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-16T04:48:06.647616+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa06b6ffb-a7f3-4a4a-94c5-7ca758534437
+- at: 2026-11-16T05:03:01.537792+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-613"]}'
+- at: 2026-11-16T05:03:23.431487+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-16T06:00:44.473948+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-616"]}'
+- at: 2026-11-16T06:01:43.833077+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-614"]}'
+- at: 2026-11-16T06:03:07.938409+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-583"]}'
+- at: 2026-11-16T06:03:31.222520+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-16T19:07:18.959036+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-608"]}'
+- at: 2026-11-16T19:14:05.548854+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-563"]}'
+- at: 2026-11-16T19:28:35.392636+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-604"]}'
+- at: 2026-11-16T20:38:22.930537+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-606"]}'
+- at: 2026-11-16T21:35:12.347922+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-605"]}'
+- at: 2026-11-16T23:26:53.678968+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-611"]}'
+- at: 2026-11-16T23:30:37.900546+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#7'
+- at: 2026-11-16T23:50:19.655102+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-626"]}'
+- at: 2026-11-17T01:57:47.152758+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-530"]}'
+- at: 2026-11-17T02:10:24.763236+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-639"]}'
+- at: 2026-11-18T20:46:29.050913+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-713"]}'
+- at: 2026-11-23T02:17:16.319194+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-786"]}'
+- at: 2026-11-24T20:03:54.904511+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-849"]}'
+- at: 2026-12-23T18:17:45.106755+00:00
+  actor: claude
+  changes:
+  - field: archived

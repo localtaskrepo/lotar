@@ -1,0 +1,365 @@
+title: 'Flaky smoke: full npm run smoke fails with timeouts under machine load, the failing tests pass alone'
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-22T07:34:05.012147+00:00
+modified: 2026-11-26T17:48:47.703652+00:00
+relationships:
+  blocks:
+  - DEV-824
+  related:
+  - DEV-765
+  - DEV-779
+  - DEV-776
+  - DEV-781
+  - DEV-801
+  - DEV-802
+  - DEV-738
+  - DEV-803
+  - DEV-780
+  - DEV-783
+  - DEV-824
+  - DEV-830
+comments:
+- date: 2026-11-22T13:42:25.866501+00:00
+  author: automation
+  text: The fix agent's job job-20261122T133557.188Z-175 failed (lotar agent logs job-20261122T133557.188Z-175); @fix-retry retries it on branch agent/DEV-788.
+- date: 2026-11-22T13:45:10.453875+00:00
+  author: claude
+  text: |-
+    Fixed: a smoke test that times out under load no longer leaks its browser, and the server and launcher hang guards hold up under load.
+
+    - Cause 1, reproduced: `withBrowser` (`smoke/helpers/ui.ts`) registered its owed cleanup only after `chromium.launch` returned. A test that timed out while Chromium was still starting leaked it, which gave the `Tests left ... playwright-artifacts` failure in `harness.failed-test-cleanup`. The cleanup is now owed from the launch on. New fixture test `times out while its browser is still launching` (50 ms timeout): fails without the fix with exactly that error, passes with it
+    - `harness.server` occupied port: the error said "exited before becoming ready" but had no "Failed to bind", so stderr was missing. `startLotarServer` now waits (5 s max) for the exited server's stderr to close before it reports. I couldn't make the race fail locally, also not with a blocked event loop; the new test `reports the whole stderr of a child that exits before ready` guards it. The default readiness bound goes from 15 s to 60 s (a hang guard)
+    - `harness.agent-launcher`: `awaitExit` counted 20 s from spawn, across a 10 s start wait. Now 60 s, still under the 120 s test timeout
+    - The UI timeouts (`ui.theming`, `ui.filter-panel` and 3 more): those tests take 1-5 s at load ~30, so a 120 s timeout means the machine stalled 25-100x, as in DEV-779 (Time Machine, memory pressure). I left `testTimeout` at 120 s
+  report:
+    commits:
+    - hash: a9bc39a7a
+      what: owed browser cleanup from launch, stderr drain, hang-guard bounds
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent
+    - command: npm test
+      result: passed
+      reason: test:agent, 2456 Rust, 1564 UI, release, hooks
+    - command: npm run smoke
+      result: passed
+      reason: 408/408 at load 15-41; first run 406/407 at load ~35, only fail was my half-done fixture
+    next: Review, then merge; rerun npm run smoke on main
+- date: 2026-11-22T19:13:27.205913+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261122T191017.578Z-7 failed again or on a rate limit (lotar agent logs job-20261122T191017.578Z-7). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-22T19:17:44.284644+00:00
+  author: triage
+  text: |-
+    Answer: fix (Retry with @fix)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the job ended with 'The t3 runner exited with code 1' while the agent waited on background smoke and test runs; the work is on `agent/DEV-788`, rebased on main without the launcher change (DEV-781 covers it).
+  answer:
+    to: 2026-11-22T19:13:27.205913+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the job ended with ''The t3 runner exited with code 1'' while the agent waited on background smoke and test runs; the work is on `agent/DEV-788`, rebased on main without the launcher change (DEV-781 covers it).'
+- date: 2026-11-22T19:22:40.462177+00:00
+  author: claude
+  text: |-
+    Flaky tests now go on one list per repo: [DEV-801](https://lotar.pyxzl.net/task/DEV-801), no ticket per test (owner 2026-11-22, standards STD-299).
+
+    - This ticket stays open and finishes in its job. A test of it that still fails only under load: report it on the list (`lotar add "Flaky tests" --finding flaky:tests --tag flaky -D ...`), not as a new ticket.
+- date: 2026-11-22T19:23:18.160976+00:00
+  author: claude
+  text: |-
+    Ready for review: the branch is rebased onto main and the full smoke suite passes under heavy load.
+
+    - Rebased onto main: it conflicted with DEV-781 in `smoke/tests/harness.agent-launcher.smoke.spec.ts`. I kept main's version: its `FIXTURE_WAIT_MS` (90 s exit bound) replaces my 60 s `awaitExit` change. The commit is now `65b7b571d` (was `a9bc39a7a`): `smoke/helpers/ui.ts`, `smoke/helpers/server.ts`, 2 new tests
+    - `npm run smoke` passed 408/408 in about 2 min, at load average 68-103 on 14 cores
+    - My first smoke run failed 343 tests at once with `LoTaR binary was not found at target/debug/lotar`, although `cargo build` printed `Finished`. The rerun passed. Possibly a concurrent cargo run; I couldn't reproduce it
+    - That run also left 7 `lotar smoke agents/gate` temp dirs: the launcher tests skip cleanup when the wrapper binary is missing. This only happens on that setup error
+  report:
+    commits:
+    - hash: 65b7b571d
+      what: browser cleanup owed from launch, server stderr wait and 60 s readiness bound, with tests
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent
+    - command: npm test
+      result: passed
+      reason: 2466 Rust, 1567 UI
+    - command: npm run smoke
+      result: passed
+      reason: 408/408 at load average 68-103
+    next: Review, then merge agent lands 65b7b571d
+- date: 2026-11-22T19:27:02.426007+00:00
+  author: claude
+  text: |-
+    Note: a job for another ticket that also got ID DEV-788 ran on `agent/DEV-788`. It changed nothing here.
+
+    - The DEV-738 review filed a docs follow-up as DEV-788 in its worktree. See DEV-802.
+    - `agent/DEV-788` still has only `65b7b571d`.
+- date: 2026-11-22T19:27:34.109114+00:00
+  author: claude
+  text: |-
+    Update: DEV-738 merged without the clashing ticket file. The docs follow-up is now DEV-803.
+
+    - Main's `.tasks/DEV/788.yml` is still this flaky-smoke ticket. Nothing changed on `agent/DEV-788`.
+- date: 2026-11-22T21:58:48.342726+00:00
+  author: claude
+  text: |-
+    Ready for review: rebased onto main again, all three checks pass under load.
+
+    - Rebased onto main (DEV-779, DEV-780, DEV-783, DEV-738 landed since), no conflicts. The commit is now `830fe5ba3` (was `65b7b571d`)
+    - Small fix in the same commit: the "Graceful teardown" doc comment in `smoke/helpers/server.ts` sat above `isRunning`. It now sits above `stopChildProcess`, the function it describes
+    - I ran the checks in the foreground this time. The previous job ended while it waited on background runs
+  report:
+    commits:
+    - hash: 830fe5ba3
+      what: browser cleanup owed from launch, server stderr wait and 60 s readiness bound, with tests
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent
+    - command: npm test
+      result: passed
+      reason: test:agent, 2469 Rust, 1567 UI, release, hooks
+    - command: npm run smoke
+      result: passed
+      reason: 408/408 in 35 s at load average 25-46 on 14 cores
+    next: Review, then the merge agent lands 830fe5ba3 and reruns npm run smoke on main
+- date: 2026-11-23T04:09:17.031892+00:00
+  author: claude
+  text: |-
+    Review: passed. Commit `830fe5ba3` can merge; one minor test gap filed as [DEV-824](https://lotar.pyxzl.net/task/DEV-824).
+
+    - I read the diff (5 smoke files), the ticket and its comments, AGENTS.md, and the recent main commits to those files. Main is 3 commits ahead (DEV-787, DEV-792, DEV-763), and none of them touch the changed files
+    - The browser fix (`smoke/helpers/ui.ts:73`) has a real failing test. With main's `ui.ts`, `harness.failed-test-cleanup` fails with `Tests left`. With the fix, it passes
+    - The stderr wait (`smoke/helpers/server.ts:265`) is a short bounded wait (5 s at most) and does no harm. But its new test (`harness.server.smoke.spec.ts:196`) passed 3 times out of 3 with the wait removed, so it doesn't prove the race. The fix agent said so. This doesn't block the merge, so I filed it as DEV-824
+    - The 60 s readiness bound only guards against a hung server and stays under the 120 s test timeout. Leaving the UI 120 s timeouts as they are matches DEV-779. The launcher part is in main through DEV-781
+    - I reran `npm ci`, `lint:agent` (passed) and `test:smoke:agent` (408/408 at load 27-54). The worktree is clean afterwards
+    - No UI changes, so no screenshots were needed. No stray files, no second branch, no owner decision touched
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent
+    - command: npm run smoke
+      result: passed
+      reason: 408/408 in 496 s at load 27-54 on 14 cores
+    - command: npm test
+      result: not_run
+      reason: Rust and UI suites unchanged by this smoke-only diff; fix agent ran it
+- date: 2026-11-23T08:20:25.689049+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the check `npm run -s smoke` failed:\n```\n\e[31m\e[1mError\e[22m: Test timed out in 120000ms.\nIf this is a long-running test, pass a timeout value as the last argument or configure it globally with \"testTimeout\".\e[39m\n\e[36m \e[2m❯\e[22m tests/ui.sort-export.smoke.spec.ts:\e[2m50:5\e[22m\e[39m\n    \e[90m 48|\e[39m\n    \e[90m 49|\e[39m \e[34mdescribe\e[39m(\e[32m'UI sort and export smoke scenarios (DEV-57)'\e[39m\e[33m,\e[39m () \e[33m=>\e[39m {\n    \e[90m 50|\e[39m     it('orders every page of a global custom-field sort, not just the …\n    \e[90m   |\e[39m     \e[31m^\e[39m\n    \e[90m 51|\e[39m         \e[35mconst\e[39m workspace \e[33m=\e[39m \e[35mawait\e[39m \e[33mSmokeWorkspace\e[39m\e[33m.\e[39m\e[34mcreate\e[39m()\e[33m;\e[39m\n    \e[90m 52|\e[39m\n\n\e[31m\e[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯\e[22m\e[39m\n\n\e[41m\e[1m FAIL \e[22m\e[49m \e[30m\e[42m wall-clock \e[49m\e[39m tests/ui.sort-export.smoke.spec.ts\e[2m > \e[22mUI sort and export smoke scenarios (DEV-57)\e[2m > \e[22mrestores the saved sort per project without cross-project leakage\n\e[31m\e[1mError\e[22m: Test timed out in 120000ms.\nIf this is a long-running test, pass a timeout value as the last argument or configure it globally with \"testTimeout\".\e[39m\n\e[36m \e[2m❯\e[22m tests/ui.sort-export.smoke.spec.ts:\e[2m102:5\e[22m\e[39m\n    \e[90m100|\e[39m     })\e[33m;\e[39m\n    \e[90m101|\e[39m\n    \e[90m102|\e[39m     it('restores the saved sort per project without cross-project leak…\n    \e[90m   |\e[39m     \e[31m^\e[39m\n    \e[90m103|\e[39m         \e[35mconst\e[39m workspace \e[33m=\e[39m \e[35mawait\e[39m \e[33mSmokeWorkspace\e[39m\e[33m.\e[39m\e[34mcreate\e[39m()\e[33m;\e[39m\n    \e[90m104|\e[39m\n\n\e[31m\e[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯\e[22m\e[39m\n\n\n\e[2m Test Files \e[22m \e[1m\e[31m5 failed\e[39m\e[22m\e[2m | \e[22m\e[1m\e[32m113 passed\e[39m\e[22m\e[90m (118)\e[39m\n\e[2m      Tests \e[22m \e[1m\e[31m10 failed\e[39m\e[22m\e[2m | \e[22m\e[1m\e[32m398 passed\e[39m\e[22m\e[90m (408)\e[39m\n\e[2m   Start at \e[22m 23:48:49\n\e[2m   Duration \e[22m 1894.94s\e[2m (tests 80%, import 18%, setup 1%, transform 1%)\e[22m\n```.\n\n- Rebased `agent/DEV-788` onto `main` (`928cc5a19c87`): `6328b0ecdbf2`\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: failed
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00eba8331e1b4442199bd2736f308391518047db59474cfa0c61a0898113a84c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa50b0d4d92d6a344c5466c713576a982c93b232e1afe53fe0ea758a6ccb4dbb6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae81eeeffd44cb0fe8b45dd8f03e6c8bcc4538caea7a3597f4a91ed6f40b15c0a
+releases:
+- 12
+description: |-
+  Found: merging DEV-765 on 2026-11-21, two full `npm run smoke` runs failed on different tests while load average was 40-48 on 14 cores: run 1 `harness.agent-launcher.smoke.spec.ts` (batch-shim test, 'fixture child did not exit within 20000ms'); run 2 nine tests in `ui.theming`, `harness.server` (occupied port, expected /Failed to bind/), `ui.config-coverage`, `ui.backlog-order`, `ui.filter-panel`, `ui.global-actions` (120 s timeouts) and `harness.failed-test-cleanup` (Tests left playwright temp entries). Each file passes alone (32/32, launcher test in 0.8 s). Related: DEV-779 (same for test:ui).
+  Check: `npm run smoke` while the machine is busy.
+  Done: the full suite passes under load, or its timeouts and port handling hold up under it.
+tags:
+- health
+custom_fields:
+  finding: npm run smoke:flaky-under-load
+history:
+- at: 2026-11-22T07:34:07.294880+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-765","DEV-779"]}'
+- at: 2026-11-22T07:34:09.122349+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-22T13:36:37.203212+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-22T13:36:40.828123+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00eba8331e1b4442199bd2736f308391518047db59474cfa0c61a0898113a84c
+- at: 2026-11-22T13:42:18.392674+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health
+    new: health, fix-retried
+- at: 2026-11-22T16:34:28.234084+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-776"]}'
+- at: 2026-11-22T19:10:20.329357+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa50b0d4d92d6a344c5466c713576a982c93b232e1afe53fe0ea758a6ccb4dbb6
+- at: 2026-11-22T19:13:26.944729+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-11-22T19:17:44.284672+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-22T19:17:45.676424+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-781"]}'
+- at: 2026-11-22T19:17:47.265731+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health, fix-retried
+    new: health, fix-retried, retry-fix
+- at: 2026-11-22T19:22:20.628746+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-801"]}'
+- at: 2026-11-22T19:26:49.518985+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-802"]}'
+- at: 2026-11-22T19:27:03.587145+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-738"]}'
+- at: 2026-11-22T19:27:28.813021+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-803"]}'
+- at: 2026-11-22T21:12:41.359516+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-780"]}'
+- at: 2026-11-22T21:54:16.198122+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-22T21:54:27.430221+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae81eeeffd44cb0fe8b45dd8f03e6c8bcc4538caea7a3597f4a91ed6f40b15c0a
+- at: 2026-11-22T21:58:48.588137+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-783"]}'
+- at: 2026-11-22T21:59:06.765191+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-23T04:08:07.946817+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-824"]}'
+- at: 2026-11-23T04:09:42.881884+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-23T06:57:08.188850+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-824"]}'
+- at: 2026-11-23T08:23:02.691009+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: health, fix-retried, retry-fix
+    new: health
+- at: 2026-11-24T16:05:15.366347+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-830"]}'
+- at: 2026-11-26T17:48:47.703652+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#12'
+- at: 2026-12-23T18:18:11.353748+00:00
+  actor: claude
+  changes:
+  - field: archived

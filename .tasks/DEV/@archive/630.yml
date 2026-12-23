@@ -1,0 +1,333 @@
+title: 'The queue worker ignores a project''s max_parallel_jobs: DEV ran 4 jobs with a limit of 2'
+status: Done
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-16T23:50:55.362369+00:00
+modified: 2026-11-17T20:05:00.487621+00:00
+relationships:
+  blocks:
+  - DEV-646
+  related:
+  - DEV-626
+  - DEV-613
+  - DEV-620
+  - DEV-646
+  - DEV-641
+  - DEV-642
+  - DEV-647
+  - DEV-639
+  - DEV-651
+  - DEV-623
+comments:
+- date: 2026-11-17T02:03:11.559276+00:00
+  author: claude
+  text: 'Fix written: the worker takes each entry by its project''s limit, counting the project''s jobs in all processes; new test fails before, passes after. Running lint/test/smoke.'
+- date: 2026-11-17T02:18:44.708558+00:00
+  author: claude
+  text: |-
+    Fixed: the queue worker now keeps each project at its own `max_parallel_jobs` and counts jobs from every process.
+
+    - `agent_queue_service.rs`: `dequeue_startable` takes queued entries in order while their project has a free slot; the limit comes from `config_for_project` (the project's own, else the global one)
+    - Running jobs per project = this process's registry (`AgentJobService::active_jobs`, new) plus the `agent_active_jobs` records of other processes, deduplicated by job id
+    - `lotar agent queue` reason names the full project: `waiting for a free slot (1 of LIM's agent.worktree.max_parallel_jobs 1 running)`
+    - Behavior change: a global limit now applies to each project separately, not to all projects together
+    - Test `dev630_queue_project_parallel_limit_test`: projects LIM (limit 1) and FREE (none), LIM-1 runs via `agent run --wait` in another process; FREE-1/2 start, LIM-2 waits until LIM-1 ends. Against the old code it fails (LIM-2 starts at once)
+    - Docs: `docs/help/agent.md` (worktree config, `agent queue`)
+    - The full suite hit the existing flake [DEV-613](https://lotar.pyxzl.net/task/DEV-613) once; it fails 2 of 8 runs on unchanged code too, and the rerun passed
+  report:
+    commits:
+    - hash: 076bd5a2
+      what: queue worker applies each entry's project limit, counting the project's jobs in every process
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: 2277 Rust, 1548 UI
+    - command: npm run smoke
+      result: passed
+      reason: 405 tests
+    next: Review on another model, then merge
+- date: 2026-11-17T02:53:49.338410+00:00
+  author: claude
+  text: 'Stalled since 2026-11-17T02:19Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review on Codex"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-17T03:02:17.397040+00:00
+  author: claude
+  text: |-
+    Review: blocking. The per-project limit works, but a global limit no longer caps all jobs together, and the owner hasn't decided that.
+
+    **Blocking**
+    - `crates/lotar-lib/src/services/agent_queue_service.rs:478` (`project_slots`): the global `max_parallel_jobs` becomes a separate limit for each project. A global limit of 2 with 3 projects now lets the worker run 6 jobs. Before this change the global limit was a machine-wide total (`docs/help/agent.md:337`: "Limit concurrent agent jobs"). `lotar serve` still applies it as one total (`agent_job_service.rs:334-336`). The limit exists to protect the Mac from load (DEV-626: the Mac was overloaded). "Project config over global" in "Done when" only says which value wins. It doesn't make the global limit per project. The fix agent called this a behavior change only in chat; the owner made no decision.
+    - Fix: keep the global limit as a total across all projects (count every project's jobs in every process), and apply a project's own limit to that project on top of it. Rewrite the `agent.md:346` line to match. If you want the per-project behavior instead, ask mallox first.
+
+    **Checked**
+    - Reran `cargo nextest run --workspace -E 'test(/^dev630_/) | test(/agent_queue_service::tests/)'`: 6 passed.
+    - Counting across processes (this process's registry plus the live `agent_active_jobs` records, deduplicated by job id), a limit of `0`, queue order and the reason text are correct.
+    - HEAD also carries `1227e5bde` (DEV-620), the same patch as `6a78ba884` on main, so a rebase drops it. Not a stray change.
+    - Not rerun: full `npm run lint`, `npm test` and `npm run smoke` (the fix agent reports them passing).
+- date: 2026-11-17T03:02:39.751257+00:00
+  author: claude
+  text: 'Review: filed minor [DEV-646](https://lotar.pyxzl.net/task/DEV-646): `lotar serve` counts only its own jobs and applies one project''s limit to all of them.'
+- date: 2026-11-17T03:20:07.103570+00:00
+  author: automation
+  text: 'The queued @review job didn''t start: DEV-630 is assigned to @fix now.'
+- date: 2026-11-17T03:49:03.888326+00:00
+  author: claude
+  text: |-
+    Rework done: the global `max_parallel_jobs` is a machine-wide total again; a project's own limit applies on top.
+
+    - Review finding (global limit became per project): fixed in `agent_queue_service.rs` (`JobSlots`). A queued ticket starts only when the global limit (all jobs of all projects, every process) and its project's limit both have a free slot.
+    - Queue reason names the full limit: `... of the global agent.worktree.max_parallel_jobs 2 running` or `... of LIM's ...`.
+    - For DEV-646: new public `AgentQueueService::slot_wait_reason(tasks_dir, ticket_id, own_jobs)` returns `None` (may start) or the wait reason. `own_jobs` = this process's `(ticket, job id)` list, passed by the caller so it can hold the registry lock; `agent_active_jobs` records are added and deduplicated.
+    - Tests: new `worker_keeps_all_projects_together_at_the_global_limit` (global limit 2, one job in another process); it fails on `076bd5a2c`. New unit test `the_global_limit_caps_all_projects_together_and_a_projects_limit_its_own`.
+    - Docs: `docs/help/agent.md` describes both limits.
+  report:
+    commits:
+    - hash: 3d2c2aae9
+      what: global limit caps all projects' jobs together, project limit on top; public slot_wait_reason
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: 2279 Rust, 1548 UI
+    - command: npm run smoke
+      result: passed
+      reason: '405'
+    - command: new global test on the old queue code
+      result: failed
+      reason: expected, shows the test catches the bug
+    next: Review again, then merge
+- date: 2026-11-17T04:07:55.741029+00:00
+  author: claude
+  text: |-
+    Review: passed. Read HEAD `3d2c2aae9` (same as the ticket branch). The first review's blocking finding is fixed.
+
+    - **Global limit is a total again:** `JobSlots` in `crates/lotar-lib/src/services/agent_queue_service.rs` checks the global `max_parallel_jobs` across all projects first, then the project's own limit. Each limit is re-read every tick; the config cache checks file fingerprints.
+    - **Counted across processes:** this process's jobs plus `agent_active_jobs::list`, which skips records whose owner process has died. Jobs are deduplicated by (ticket, job id).
+    - **Done when:** project limit over global ✔; jobs counted in every process ✔; test with two projects, one limit of 1, a job in another process ✔; `docs/help/agent.md` ✔.
+    - **Reran:** `cargo nextest run -E 'test(dev630) | test(/agent_queue_service::tests/)'`: 8 passed.
+    - **Fails before the fix:** in a scratch copy with the queue, job and CLI-handler sources taken from `3d2c2aae9^`, both `dev630` tests fail at `dev630_queue_project_parallel_limit_test.rs:72`: the old worker starts every job. Scratch copy removed.
+    - **Not rerun:** full `npm run lint`, `npm test`, `npm run smoke` (the fix agent reports them passed).
+    - **Merge:** `3d2c2aae9` applies cleanly on current main (`git merge-tree`, exit 0). The DEV-620 copy `1227e5bde` matches `6a78ba884` on main (`git cherry`), so a rebase drops it.
+    - No minor tickets filed. Serve's own counting stays with DEV-646.
+- date: 2026-11-17T04:53:07.535822+00:00
+  author: claude
+  text: |-
+    Merged: DEV-630 is on `main` as `11c077fe6` and pushed to origin.
+
+    - Rebased onto main three times: DEV-626 and then DEV-641 landed in between. The DEV-620 copy `1227e5bde` was dropped as already applied.
+    - One conflict in `crates/lotar-lib/tests/integration.rs`: both sides added a test module to the list. I kept both, `dev626_…` then `dev630_…`.
+    - `docs/help/agent.md` merged with DEV-641's edit on its own.
+    - Ran the checks on `75e77cc72` (rebased onto DEV-626): `npm run lint:agent`, `npm run test:agent` (2293 Rust, 1548 UI, release and hooks tests), `npm run test:smoke:agent` (405). All passed.
+    - The last rebase onto DEV-641 brought in only a docs change, so the code is identical to what was checked. I didn't rerun the checks for it.
+    - Fast-forwarded the main checkout, then amended the pending `.tasks` changes into the commit (`e04fe56e2` → `11c077fe6`, signed).
+    - No rule or config files changed, so `lotar trust` wasn't needed. No lockfile changed.
+    - Pushed: the main checkout was clean, and `11c077fe6` was the only unpushed commit (`ef3d7dabc..11c077fe6`).
+  report:
+    commits:
+    - hash: 11c077fe6
+      what: queue worker applies the global and per-project max_parallel_jobs, counting jobs in every process
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: 2293 Rust, 1548 UI, release and hooks tests
+    - command: npm run smoke
+      result: passed
+      reason: '405'
+    next: 'none: merged and pushed'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa9df0ed5-6b72-4b9c-9474-6cad05b6dd98
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab2b1fabb-50f5-42bd-a961-38ad1c78ce18
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad34d9a6c-9f47-4ca3-8837-a89a8c3bce26
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A44612340-b192-4390-b809-b4bdc7b925b8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A71070fdc-f397-405a-bd46-b33c5b774b93
+releases:
+- 8
+description: |-
+  Found 2026-11-16 in DEV-626 (lotar ran 4 jobs while .tasks/DEV/config.yml sets agent.worktree.max_parallel_jobs: 2).
+
+  ## Found
+  - `resolve_max_parallel` in `crates/lotar-lib/src/services/agent_queue_service.rs` reads the global config (`get_resolved_config`); the global .tasks/config.yml sets no limit, so the worker starts every entry (`JobStartMode::Immediate`).
+  - The worker counts only its own process's jobs (`queue_stats().running`); jobs that `lotar serve`, `lotar agent run` or a taken-over job run elsewhere aren't counted.
+  - Same on main (checked at 1227e5bd).
+
+  ## Done when
+  - [ ] The worker applies each entry's project limit (project config over global), counting the project's running jobs in every process (agent_active_jobs records).
+  - [ ] Test: two projects, one with a limit of 1, jobs in two processes; docs in docs/help/agent.md.
+history:
+- at: 2026-11-16T23:50:55.844151+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-17T00:20:32.622657+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-17T00:20:33.468391+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa9df0ed5-6b72-4b9c-9474-6cad05b6dd98
+- at: 2026-11-17T01:46:56.773725+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab2b1fabb-50f5-42bd-a961-38ad1c78ce18
+- at: 2026-11-17T02:18:45.585569+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-613"]}'
+- at: 2026-11-17T02:19:44.891118+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T02:53:32.210221+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-17T02:53:32.590586+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+- at: 2026-11-17T02:53:33.152275+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-11-17T03:02:18.167145+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-620"]}'
+- at: 2026-11-17T03:02:19.242806+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-11-17T03:02:27.944723+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-646"]}'
+- at: 2026-11-17T03:08:20.011006+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad34d9a6c-9f47-4ca3-8837-a89a8c3bce26
+- at: 2026-11-17T03:17:37.860974+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-11-17T03:21:04.333753+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-17T03:21:05.717997+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A44612340-b192-4390-b809-b4bdc7b925b8
+- at: 2026-11-17T03:23:43.167753+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-646"]}'
+- at: 2026-11-17T03:49:25.651654+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T03:52:16.948960+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A71070fdc-f397-405a-bd46-b33c5b774b93
+- at: 2026-11-17T04:08:08.570523+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-17T04:53:08.575807+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-641"]}'
+- at: 2026-11-17T04:53:38.838165+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: review-returned
+    new: ''
+- at: 2026-11-17T05:13:32.076247+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-642"]}'
+- at: 2026-11-17T05:15:44.676900+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-647"]}'
+- at: 2026-11-17T05:15:45.394092+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-639"]}'
+- at: 2026-11-17T06:35:46.601082+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-651"]}'
+- at: 2026-11-17T06:37:38.097062+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#8'
+- at: 2026-11-17T20:05:00.487621+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-623"]}'
+- at: 2026-12-23T18:17:50.654819+00:00
+  actor: claude
+  changes:
+  - field: archived

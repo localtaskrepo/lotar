@@ -62,7 +62,7 @@ impl<'a> FindingCheck<'a> {
     }
 
     fn validated(&self, mut attrs: InlineAttrs, config: &ResolvedConfig) -> LoTaRResult<InlineAttrs> {
-        let validator = CliValidator::new(config);
+        let validator = CliValidator::new(config).with_people(self.tasks_root, Some(&self.project), None);
         if let Some(priority) = &attrs.priority {
             validator.validate_priority(priority)?;
         }

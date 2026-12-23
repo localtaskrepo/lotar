@@ -1,0 +1,141 @@
+title: 'harnessmux: some Codex error texts still end a turn as finished'
+status: Done
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-18T02:58:51.888766+00:00
+modified: 2026-11-18T05:05:00.352856+00:00
+relationships:
+  related:
+  - DEV-684
+  - DEV-696
+  - DEV-683
+comments:
+- date: 2026-11-18T03:29:27.124946+00:00
+  author: claude
+  text: |-
+    Both Codex texts and a glued error chunk now fail the turn; work is in **harnessmux** `agent/DEV-691`, commit `c00cd57`.
+
+    - Branch sits on DEV-684's `65a95a0` (not on main yet): merge DEV-684 first; lotar's branch has no changes
+    - Texts checked in codex 0.169.0's binary: `Policy-restricted capacity is unavailable. Please try again later.`, `Flex capacity unavailable.`; added to `LAST_PARAGRAPH_FAILURES` in `src/acp_map.rs`
+    - codex-acp 2.6.0 (`createErrorEvent`) sends the error as one chunk of its own, no `messageId`, plus a blank line. `src/backend/acp.rs` now keeps the turn's last chunk; `failure_in_reply(reply, last_chunk, ran_tools)` checks the last paragraph of both
+    - Tests: unit cases in `src/acp_map.rs`; recording `tests/recordings/codex-error-glued-onto-a-message.jsonl` + `a_codex_error_glued_onto_an_earlier_message_fails_the_turn` in `tests/cli.rs` (failed before the fix)
+    - Only caller is `src/backend/acp.rs`; lotar doesn't call `failure_in_reply`
+    - CHANGELOG Unreleased updated
+  report:
+    commits:
+    - hash: c00cd57
+      what: 'harnessmux branch agent/DEV-691 (on top of DEV-684''s 65a95a0): two more Codex error texts; last chunk checked too'
+    checks:
+    - command: cargo nextest run
+      result: passed
+      reason: 54 tests; new recorded test failed first (exit 0, turn finished)
+    - command: cargo clippy --all-targets --all-features -- -D warnings
+      result: passed
+    - command: cargo fmt --all --check
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: npm run lint / npm test / npm run smoke
+      result: not_run
+      reason: no lotar file changed
+    - command: live codex run
+      result: not_run
+      reason: these errors can't be forced; recording follows codex-acp 2.6.0 createErrorEvent
+    next: Merge harnessmux agent/DEV-684 first, then agent/DEV-691 (worktree ~/.t3/worktrees/harnessmux/DEV-691)
+- date: 2026-11-18T04:14:34.000874+00:00
+  author: claude
+  text: |-
+    Review: passed. harnessmux `agent/DEV-691` (`c00cd57`, on DEV-684's `65a95a0`) does what "Done when" asks. But lotar's merge job won't land it: filed DEV-696.
+
+    - Read: the ticket and fix comment, DEV-684 and its review, the diff, the last commits on `src/acp_map.rs`, `src/backend/acp.rs` and `tests/cli.rs` on harnessmux main (`0f7afe7`, nothing that changes what the fix relies on)
+    - Texts: `Policy-restricted capacity is unavailable. Please try again later.` and `Flex capacity unavailable.` are both in codex 0.169.0's binary word for word (`strings`)
+    - Logic: `src/acp_map.rs:98-105` checks the last paragraph of the whole reply and of the last chunk, and either one fails the turn. Cancelled still wins (`src/backend/acp.rs:410`). The mid-paragraph case still finishes (unit test)
+    - `last_chunk` is set only from `agent_message_chunk` (`src/acp_map.rs:18`), so thought chunks don't overwrite it
+    - Test failed before the fix: `a_codex_error_glued_onto_an_earlier_message_fails_the_turn` in a scratch copy at `65a95a0` gave exit 0 instead of 1. Scratch copy removed
+    - The recording follows codex-acp's chunk shape (error chunk without `messageId`, then a blank line); no home paths in it
+    - Rerun in `~/.t3/worktrees/harnessmux/DEV-691`: `cargo fmt --all --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo nextest run` (54 of 54) and `cargo deny check` all passed, tree clean
+    - No install entry for harnessmux, no UI, lotar's branch has no commits
+    - Merge gap, filed as DEV-696: DEV-684 is Done with "Nothing to merge", but `65a95a0` isn't on harnessmux main. The merge job checks only lotar's branch (`crates/lotar-agent/src/services/agent_job_service/merge.rs:137-143`). Fast-forwarding harnessmux `agent/DEV-691` lands both commits
+- date: 2026-11-18T04:37:04.277072+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-691` is in `main` already.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aad01813e-ca32-4de5-939e-c516b2e63466
+description: |-
+  Found in the review of DEV-684 (harnessmux `65a95a0`).
+
+  - `LAST_PARAGRAPH_FAILURES` (`src/acp_map.rs:84-89`) has four of Codex's error texts. codex 0.169.0's binary has more that codex-acp sends the same way (text chunk, then `end_turn`): "Policy-restricted capacity is unavailable. Please try again later." and "Flex capacity unavailable…".
+  - The check reads the last paragraph of the whole turn's text (`turn.reply`, all message chunks joined without separators, `src/backend/acp.rs:240`). If an earlier Codex message doesn't end in a blank line, the error chunk is glued onto it and the check misses it. Not seen in a real run yet: in acpx #850 the turn had no earlier message.
+  - codex-acp 2.6.0 (`createErrorEvent`) sends the error as one `agent_message_chunk` of its own, without `messageId`, text plus a blank line. So the last chunk of the turn holds the error alone, whatever came before it.
+  - Work goes in harnessmux on top of DEV-684's `agent/DEV-684` (not on main yet); the only caller of `failure_in_reply` is harnessmux `src/backend/acp.rs`, lotar doesn't call it.
+
+  ## Done when
+  - [ ] A turn whose last paragraph starts with "Policy-restricted capacity is unavailable" ends as `turn.failed`, also after tools ran (unit test in `src/acp_map.rs`)
+  - [ ] The same for "Flex capacity unavailable" (unit test)
+  - [ ] A turn whose last message chunk starts with one of the Codex error texts fails, also when that chunk is glued onto an earlier message without a blank line; a recorded replay test (`tests/cli.rs` + recording) shows `turn.failed` with the error text alone as `error`
+  - [ ] Either check failing the turn wins: the last paragraph of the whole reply or the last chunk. A cancelled turn still ends as cancelled (unchanged)
+  - [ ] A reply that only mentions such a text mid-paragraph or in an earlier paragraph still finishes (unchanged test stays green)
+  - [ ] `cargo fmt --all --check`, clippy `-D warnings`, `cargo nextest run`, `cargo deny check` pass in harnessmux
+history:
+- at: 2026-11-18T02:58:52.577298+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-18T03:25:34.339742+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-18T03:25:35.173664+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aad01813e-ca32-4de5-939e-c516b2e63466
+- at: 2026-11-18T03:27:44.436847+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -1 lines
+- at: 2026-11-18T03:29:36.840230+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-18T04:14:23.319261+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-696"]}'
+- at: 2026-11-18T04:14:46.810716+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-18T04:37:04.431849+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-18T05:05:00.352856+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-683"]}'
+- at: 2026-12-23T18:17:59.443457+00:00
+  actor: claude
+  changes:
+  - field: archived

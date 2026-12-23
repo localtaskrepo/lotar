@@ -212,6 +212,7 @@ mod dev1639_huge_time_spans_test;
 mod dev1640_release_labels_test;
 mod dev1644_unknown_filter_hint_test;
 mod dev1645_one_line_title_test;
+mod dev1653_member_names_test;
 mod dev4_archive_test;
 mod dev503_harness_jobs_test;
 mod dev510_t3_session_test;

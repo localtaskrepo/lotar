@@ -1,0 +1,713 @@
+title: lotar serve announces task files written before it started as task_updated
+status: Done
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-17T01:58:28.742090+00:00
+modified: 2026-11-18T00:44:14.665479+00:00
+relationships:
+  related:
+  - DEV-614
+  - DEV-644
+  - DEV-652
+  - DEV-634
+  - DEV-659
+  - DEV-585
+comments:
+- date: 2026-11-17T02:46:56.322682+00:00
+  author: claude
+  text: |-
+    Fixed: the tasks watcher seeds its fingerprints from disk before it starts watching, so files written before the server started produce no `task_updated`.
+
+    - `seed_fingerprints` in `crates/lotar-lib/src/web_server.rs` walks the tasks dir (skips dot-entries, as the watcher does) and fills `announced` before `watcher.watch()`; a write between seed and watch still differs and is announced
+    - Test `watcher_skips_files_written_before_it_started`: fails with an empty map (`task_error`, `task_updated`, `project_changed`), passes with the fix; a later write is still announced
+    - The DEV-614 smoke workaround isn't in this branch, so nothing to remove here
+  report:
+    commits:
+    - hash: 99ee73da0
+      what: seed the watcher's fingerprints at start
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 405 tests
+    - command: manual lotar serve + /api/events
+      result: passed
+      reason: fixed build silent for the pre-start file, announces a later write; the installed build didn't reproduce from the CLI either, so the unit test is the evidence
+    next: Review, then merge
+- date: 2026-11-17T02:54:54.210554+00:00
+  author: automation
+  text: The fix agent's job job-20261117T022652.398Z-41 failed (lotar agent logs job-20261117T022652.398Z-41); @fix-retry retries it on branch agent/DEV-638.
+- date: 2026-11-17T03:19:57.598366+00:00
+  author: claude
+  text: |-
+    Retry: the fix was already done; the first job only failed because its session went idle after finishing.
+
+    - Commit `99ee73da0` (signed) is still the only one beyond `main` on this branch; no changes needed
+    - Reran `cargo nextest run -p lotar-lib watcher_`: 2 passed, including `watcher_skips_files_written_before_it_started`
+    - Full lint/test/smoke passed on this same commit in the first job; not rerun
+  report:
+    commits:
+    - hash: 99ee73da0
+      what: seed the watcher's fingerprints at start
+    checks:
+    - command: cargo nextest run -p lotar-lib watcher_
+      result: passed
+      reason: 2 tests, rerun in the retry
+    - command: npm run lint:agent
+      result: passed
+      reason: first job, same commit
+    - command: npm run test:agent
+      result: passed
+      reason: first job, same commit
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: first job, 405 tests
+    next: Review, then merge
+- date: 2026-11-17T03:29:56.004908+00:00
+  author: claude
+  text: |-
+    Review: passed. `99ee73da0` does what "Done when" asks; no findings, no tickets filed.
+
+    - Diff: `seed_fingerprints` in `crates/lotar-lib/src/web_server.rs` fills `announced` before `watcher.watch()`. Keys are relative paths, same as `process_watch_batch` (it also strips the canonical dir), and dot-entries are skipped the same way
+    - Test `watcher_skips_files_written_before_it_started`: passes. In a scratch copy with an empty map it fails with `task_error`, `task_updated`, `project_changed`, so it catches the bug
+    - Sprint and order snapshots were already seeded at start, so replayed `@sprints` events stay quiet as before
+    - Seeded directories (marker `1`) only suppress the first replayed dir event. Before this, later dir events were already suppressed, and new files or deletions still differ
+    - `main` gained 8 commits since the branch, none to `web_server.rs`; `git merge-tree` merges cleanly
+    - No UI, REST or doc changes; no stray files. The DEV-614 smoke workaround is not on `main`, so there is nothing to remove
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib watcher_
+      result: passed
+    - command: new test with an empty fingerprint map (scratch copy)
+      result: failed
+      reason: expected, shows the test catches the bug
+    - command: cargo clippy -p lotar-lib --all-targets
+      result: passed
+    - command: rustfmt --check web_server.rs
+      result: passed
+    - command: npm run test:smoke:agent
+      result: not_run
+      reason: change is backend-only, fix agent ran it (405 passed)
+    next: Merge
+- date: 2026-11-17T03:38:23.647437+00:00
+  author: automation
+  text: |-
+    The review job job-20261117T032118.691Z-76 failed or its review thread did (lotar agent logs job-20261117T032118.691Z-76), so the work on branch t3/seed-watcher-prestart-task-fingerprints isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-17T03:39:01.288978+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job ended 'idle' after it posted its passing review (comment of 03:29), not on the work; check that the review covers HEAD of the branch and send it on to merge.
+  answer:
+    to: 2026-11-17T03:38:23.647437+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job ended ''idle'' after it posted its passing review (comment of 03:29), not on the work; check that the review covers HEAD of the branch and send it on to merge.'
+- date: 2026-11-17T03:39:38.988540+00:00
+  author: automation
+  text: 'The prerequisites could not be checked (Validation error: Validation error: Relationship snapshot unavailable: lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is busy or unsupported: Resource temporarily unavailable (os error 35); still busy after the 500 ms snapshot wait budget; retry after the writer finishes). The @fix job waits in the queue, which checks them again before it starts.'
+- date: 2026-11-17T03:50:45.717104+00:00
+  author: claude
+  text: |-
+    Retry after the failed review job: the passing review covers branch HEAD, so the work goes on to merge.
+
+    - `agent/DEV-638`, `t3/seed-watcher-pre-start-task-events`, `t3/seed-watcher-prestart-task-fingerprints` and `t3/watcher-ignore-pre-start-writes` all point at `99ee73da0`, the commit the 03:29 review passed
+    - Only `crates/lotar-lib/src/web_server.rs` differs from `main`; no new changes in this job
+    - Reran `cargo nextest run -p lotar-lib watcher_`: 2 passed
+  report:
+    commits:
+    - hash: 99ee73da0
+      what: watcher seeds file fingerprints before it starts watching
+    checks:
+    - command: cargo nextest run -p lotar-lib watcher_
+      result: passed
+      reason: 2 passed, rerun in this job
+    - command: npm run lint
+      result: passed
+      reason: first fix job, same commit
+    - command: npm test
+      result: passed
+      reason: first fix job, same commit
+    - command: npm run smoke
+      result: passed
+      reason: first fix job, same commit (405)
+    next: Merge agent lands 99ee73da0 on main
+- date: 2026-11-17T03:55:34.446477+00:00
+  author: claude
+  text: |-
+    Review: passed. Re-review of `99ee73da0`, the same commit the 03:29 review passed; no findings, no tickets filed.
+
+    - All ticket branches (`agent/DEV-638`, `t3/seed-watcher-pre-start-task-events` and the others) point at `99ee73da0`; only `crates/lotar-lib/src/web_server.rs` changes
+    - `seed_fingerprints` fills `announced` before `watcher.watch()`, with the same relative-path keys and dot-entry skip as `process_watch_batch`; meets "Done when"
+    - Test `watcher_skips_files_written_before_it_started` covers pre-start silence and a post-start write; the earlier review showed it fails without the seed
+    - Reran: `cargo nextest run -p lotar-lib watcher_` (2 passed), `cargo clippy -p lotar-lib --all-targets` (clean), `rustfmt --check` (ok), `git merge-tree main HEAD` (no conflicts)
+    - No UI, REST or doc changes; smoke not rerun (server-only, passed in the fix job)
+- date: 2026-11-17T04:07:30.633345+00:00
+  author: automation
+  text: |-
+    The review job job-20261117T035211.071Z-89 failed or its review thread did (lotar agent logs job-20261117T035211.071Z-89), so the work on branch t3/lotar-serve-seed-watcher-fingerprints isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-17T04:07:56.894398+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): review job-20261117T035211.071Z-89 ended 'idle' again after posting its passing review (04:07); the question offers no fix-fable, so fix. Known cause: DEV-644 (a finished turn fails when the session later ends idle). Both reviews passed on 99ee73da0: send it on to merge.
+  answer:
+    to: 2026-11-17T04:07:30.633345+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): review job-20261117T035211.071Z-89 ended ''idle'' again after posting its passing review (04:07); the question offers no fix-fable, so fix. Known cause: DEV-644 (a finished turn fails when the session later ends idle). Both reviews passed on 99ee73da0: send it on to merge.'
+- date: 2026-11-17T04:30:31.233218+00:00
+  author: claude
+  text: |-
+    Retry after the second idle-ended review job: both passing reviews cover branch HEAD, so the work goes on to merge.
+
+    - `t3/lotar-serve-seed-watcher-fingerprints`, `agent/DEV-638` and the other ticket branches all point at `99ee73da0`, the commit reviewed at 03:29 and 03:55
+    - Only `crates/lotar-lib/src/web_server.rs` differs from `main`; no new changes in this job
+    - Reran `cargo nextest run -p lotar-lib watcher_`: 2 passed
+    - Idle-end failures are DEV-644, not the work
+  report:
+    commits:
+    - hash: 99ee73da0
+      what: seed the tasks watcher's fingerprints at start
+    checks:
+    - command: cargo nextest run -p lotar-lib watcher_
+      result: passed
+      reason: 2 passed
+    - command: npm run lint
+      result: not_run
+      reason: passed on 99ee73da0 in the first fix job; no change since
+    - command: npm test
+      result: not_run
+      reason: passed on 99ee73da0 in the first fix job
+    - command: npm run smoke
+      result: not_run
+      reason: passed on 99ee73da0 in the first fix job (405)
+    next: Merge agent lands 99ee73da0 on main
+- date: 2026-11-17T04:33:43.767165+00:00
+  author: automation
+  text: 'The queued @fix job didn''t start: DEV-638 is assigned to @review now.'
+- date: 2026-11-17T04:40:25.235327+00:00
+  author: claude
+  text: |-
+    Review: passed. Commit `99ee73da0` does what "Done when" asks; nothing to fix or file.
+
+    - Third review of the same commit: every DEV-638 branch, incl. `t3/serve-ignore-pre-start-task-events`, points at `99ee73da0`; only `crates/lotar-lib/src/web_server.rs` changes
+    - `seed_fingerprints` keys files by path relative to the tasks dir and skips dot-entries, as `process_watch_batch` looks them up; seeded before `watcher.watch`, so replayed pre-start files stay quiet
+    - Test `watcher_skips_files_written_before_it_started`: no event before, `task_updated` after a new write. Earlier review showed it fails without the seed
+    - `main` is 9 commits ahead, none touch `web_server.rs`; trial merge clean
+    - Reran: `cargo nextest run -p lotar-lib watcher_` (2 passed), `rustfmt --check` (ok). Worktree unchanged
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib watcher_
+      result: passed
+    - command: rustfmt --edition 2024 --check web_server.rs
+      result: passed
+    - command: git merge-tree main HEAD
+      result: passed
+    - command: npm run test:smoke:agent
+      result: not_run
+      reason: server-side change, passed on this commit in the first fix job
+    next: Merge agent lands 99ee73da0 on main
+- date: 2026-11-17T04:41:56.236036+00:00
+  author: automation
+  text: |-
+    The review job job-20261117T043350.970Z-112 failed or its review thread did (lotar agent logs job-20261117T043350.970Z-112), so the work on branch t3/watcher-ignore-prestart-task-writes isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-17T09:07:42.889797+00:00
+  author: mallox
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    (answered in INBOX-411)
+  answer:
+    to: 2026-11-17T04:41:56.236036+00:00
+    choice:
+    - fix
+    note: (answered in INBOX-411)
+- date: 2026-11-17T09:11:01.997955+00:00
+  author: claude
+  text: |-
+    Retry after the third review job ended idle: no new changes, `99ee73da0` goes back to review.
+
+    - All DEV-638 branches, incl. `t3/watcher-ignore-prestart-task-writes`, point at `99ee73da0`; only `crates/lotar-lib/src/web_server.rs` differs from `main`
+    - Three reviews passed this commit (03:29, 03:55, 04:40); each job then ended idle (DEV-644), not on the work
+    - Reran `cargo nextest run -p lotar-lib watcher_`: 2 passed; trial merge with `main` clean
+  report:
+    commits:
+    - hash: 99ee73da0
+      what: seed the tasks watcher's fingerprints at start, test for pre-start writes
+    checks:
+    - command: cargo nextest run -p lotar-lib watcher_
+      result: passed
+      reason: 2 passed
+    - command: git merge-tree main HEAD
+      result: passed
+      reason: no conflicts; main doesn't touch web_server.rs
+    - command: npm run lint
+      result: not_run
+      reason: passed on 99ee73da0 in the first fix job
+    - command: npm test
+      result: not_run
+      reason: passed on 99ee73da0 in the first fix job
+    - command: npm run smoke
+      result: not_run
+      reason: 405 passed on 99ee73da0 in the first fix job
+    next: Review on another model, then the merge agent lands 99ee73da0
+- date: 2026-11-17T09:13:22.878178+00:00
+  author: automation
+  text: 'The queued @fix job didn''t start: DEV-638 is assigned to @review now.'
+- date: 2026-11-17T09:16:01.406201+00:00
+  author: claude
+  text: |-
+    Review: passed. Fourth review of `99ee73da0`, same commit the earlier reviews passed; nothing to fix or file.
+
+    - Branches: `HEAD`, `agent/DEV-638` and `t3/seed-tasks-watcher-fingerprints` all point at `99ee73da0`; only `crates/lotar-lib/src/web_server.rs` changes
+    - Fix: `seed_fingerprints` fills the `announced` map before `watcher.watch`, keyed by relative path and skipping dot-entries like the watcher; meets "Done when"
+    - Test: `watcher_skips_files_written_before_it_started` (earlier review showed it fails without the seed)
+    - Reran: `cargo nextest run -p lotar-lib watcher_` (2 passed); `git merge-tree` with `main`: no conflicts; no `main` commits touch the file since
+    - Not rerun: smoke suite (server-only change, passed on this commit in the first fix job); no UI changes, so no ui-review
+- date: 2026-11-17T09:17:38.658404+00:00
+  author: automation
+  text: The merge agent's job job-20261117T091645.311Z-47 failed (lotar agent logs job-20261117T091645.311Z-47); the fix agent retries it on branch t3/serve-ignore-prestart-task-updates.
+- date: 2026-11-17T09:18:31.401425+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261117T091751.275Z-51 failed again or on a rate limit (lotar agent logs job-20261117T091751.275Z-51). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-17T16:03:21.644492+00:00
+  author: claude
+  text: |-
+    Fix unchanged and ready to merge; the last merge and fix jobs failed only on a Claude rate limit.
+
+    - Logs `job-20261117T091645.311Z-47` and `job-20261117T091751.275Z-51`: `Claude API rate limit reached`, nothing about the work
+    - `99ee73da0` is still HEAD; it changes only `crates/lotar-lib/src/web_server.rs`; `git merge-tree` with `main` (incl. the DEV-634 crate split): no conflicts
+    - Reran `cargo nextest run -p lotar-lib watcher_`: 2 passed
+  report:
+    commits:
+    - hash: 99ee73da0
+      what: seed the tasks watcher's fingerprints at start
+    checks:
+    - command: cargo nextest run -p lotar-lib watcher_
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: first fix job, same commit
+    - command: npm test
+      result: passed
+      reason: first fix job, same commit
+    - command: npm run smoke
+      result: passed
+      reason: first fix job, same commit (405)
+    next: Merge agent lands 99ee73da0 on main
+- date: 2026-11-17T16:11:36.009114+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab038bc22-ff75-4512-be20-7e30f3381097 of the job job-20261117T091645.311Z-47 again, with no lotar job (it resumed a turn a restart cut off, or someone wrote in the thread). lotar takes it over as the job job-20261117T161135.978Z-1: DEV-638 goes back to @merge, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-11-17T16:13:19.034233+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `66ac7e113` is on `main` and `origin/main`.
+
+    - Rebased `99ee73da0` onto `main` (23 commits ahead, no conflicts), then fast-forwarded the main checkout; `.tasks` changes amended in as the owner set
+    - Checks after the rebase: `npm run lint:agent` and `npm run test:agent` passed
+    - Smoke: first run 404/405. The failure was `smoke/tests/harness.mcp-client.smoke.spec.ts:80` timing out at load average ~38; it has nothing to do with this change. It passed 3/3 alone and the full rerun passed 405/405. Filed as [DEV-659](https://lotar.pyxzl.net/task/DEV-659)
+    - Ticket check: `lotar serve` started right after writing `CHK/1.yml`; `/api/events` sent no `task_updated` for it
+    - No rule or config files changed, so no `lotar trust` needed. Pushed: main checkout clean, only this commit was unpushed
+  report:
+    commits:
+    - hash: 66ac7e113
+      what: watcher seeds its fingerprints before watching (rebased from 99ee73da0, .tasks amended in)
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 1st run 404/405, flaky MCP client test filed as DEV-659; rerun 405/405
+    - command: manual /api/events check
+      result: passed
+      reason: no task_updated for a pre-start file
+    next: 'None: ticket goes to Done'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A22b1bf8c-7133-4be8-b911-a6234f55843e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A6e669ea5-0714-4b68-9b9c-a06ebd8772d7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ae6ab2024-d3f3-4f04-8bb5-0be937e1b3d9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3a543c38-ef7e-4084-a0be-bdb0b22dcce7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0d795fce-8b26-4cd1-a4cb-3181b378e406
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Afb340442-490c-4554-a7a9-e454bcc4b762
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aed5ea785-3761-4e25-9f43-ad590a86979d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0d6ef080-734c-4fc2-8e96-543bdb90c946
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab038bc22-ff75-4512-be20-7e30f3381097
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A8f2a9cca-4981-4e5c-8f15-0a9c871e6ea7
+releases:
+- 9
+description: 'Found in the DEV-614 review on 2026-11-16: the tasks watcher (crates/lotar-lib/src/web_server.rs start_tasks_watcher) can still report files written just before the server started (FSEvents delivers recent history), and its ''announced'' fingerprint map starts empty, so it emits task_updated for unchanged files. On the Dependencies page (view/pages/Dependencies.vue changed()) such an event clears an open safe repair preview with ''Task data changed''. DEV-614 worked around it in the smoke test only. Check: start lotar serve right after writing a task file, open /api/events, watch for a task_updated of that file without a new write. Done when the watcher seeds its fingerprints at start (or ignores events for content it saw at start) and a test shows no event for pre-start writes.'
+tags:
+- health
+custom_fields:
+  finding: review:serve-watcher-replays-prestart-writes
+history:
+- at: 2026-11-17T01:58:29.512085+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-614"]}'
+- at: 2026-11-17T01:58:30.379406+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-17T02:28:15.915841+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-17T02:28:28.059951+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A22b1bf8c-7133-4be8-b911-a6234f55843e
+- at: 2026-11-17T02:54:53.253770+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health
+    new: health, fix-retried
+- at: 2026-11-17T03:18:47.416297+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A6e669ea5-0714-4b68-9b9c-a06ebd8772d7
+- at: 2026-11-17T03:20:30.208783+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-claude'
+- at: 2026-11-17T03:21:24.812598+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ae6ab2024-d3f3-4f04-8bb5-0be937e1b3d9
+- at: 2026-11-17T03:38:22.304094+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-claude'
+    new: mallox
+- at: 2026-11-17T03:39:01.434068+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-17T03:39:41.376129+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health, fix-retried
+    new: health, fix-retried, retry-fix
+- at: 2026-11-17T03:48:59.547185+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-17T03:49:10.480134+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3a543c38-ef7e-4084-a0be-bdb0b22dcce7
+- at: 2026-11-17T03:51:06.120113+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T03:52:19.390489+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0d795fce-8b26-4cd1-a4cb-3181b378e406
+- at: 2026-11-17T04:07:29.946542+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+- at: 2026-11-17T04:07:56.922548+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-17T04:08:03.055311+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-644"]}'
+- at: 2026-11-17T04:08:08.777635+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health, fix-retried, retry-fix
+    new: health, fix-retried, retry-fix, retry-fable
+- at: 2026-11-17T04:08:45.932812+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-17T04:08:54.473744+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Afb340442-490c-4554-a7a9-e454bcc4b762
+- at: 2026-11-17T04:30:54.353926+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T04:38:11.118982+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aed5ea785-3761-4e25-9f43-ad590a86979d
+- at: 2026-11-17T04:41:55.845935+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+- at: 2026-11-17T06:47:32.200690+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-652"]}'
+- at: 2026-11-17T09:07:42.894280+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-17T09:07:52.107458+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-17T09:07:54.167941+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0d6ef080-734c-4fc2-8e96-543bdb90c946
+- at: 2026-11-17T09:11:15.435773+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T09:13:27.166163+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab038bc22-ff75-4512-be20-7e30f3381097
+- at: 2026-11-17T09:16:13.050908+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-17T09:17:38.444071+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, fix-retried, retry-fix, retry-fable
+    new: health, fix-retried, retry-fix, retry-fable, merge-retried
+- at: 2026-11-17T09:18:08.651115+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-11-17T09:18:17.721990+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A8f2a9cca-4981-4e5c-8f15-0a9c871e6ea7
+- at: 2026-11-17T09:18:31.341226+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-11-17T16:03:22.339158+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-634"]}'
+- at: 2026-11-17T16:11:24.244468+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-659"]}'
+- at: 2026-11-17T16:11:35.917491+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@merge'
+- at: 2026-11-17T16:11:38.062420+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Merging
+- at: 2026-11-17T16:13:44.504007+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: health, fix-retried, retry-fix, retry-fable, merge-retried
+    new: health
+- at: 2026-11-17T18:50:21.131954+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-585"]}'
+- at: 2026-11-18T00:44:14.665479+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#9'
+- at: 2026-12-23T18:17:51.828159+00:00
+  actor: claude
+  changes:
+  - field: archived

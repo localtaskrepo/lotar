@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T16:19:07.235289+00:00
-modified: 2026-12-23T17:23:00.040014+00:00
+modified: 2026-12-23T18:23:25.379268+00:00
 effort: 1.55pt
 relationships:
   related:
@@ -50,6 +50,18 @@ history:
     old: spare
     new: ''
 - at: 2026-12-23T17:23:00.040014+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T18:23:25.064810+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: ''
+- at: 2026-12-23T18:23:25.379268+00:00
   actor: claude
   changes:
   - field: tags

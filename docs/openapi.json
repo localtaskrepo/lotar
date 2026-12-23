@@ -6117,11 +6117,11 @@
           },
           "reporter": {
             "type": ["string", "null"],
-            "description": "Supports @me to resolve to current user"
+            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else is refused (400) and nothing is saved."
           },
           "assignee": {
             "type": ["string", "null"],
-            "description": "Supports @me to resolve to current user"
+            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else is refused (400) and nothing is saved."
           },
           "due_date": {
             "type": ["string", "null"],
@@ -6209,11 +6209,11 @@
           },
           "reporter": {
             "type": ["string", "null"],
-            "description": "Supports @me; null or empty string clears."
+            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else is refused (400) and nothing is saved. null or empty string clears."
           },
           "assignee": {
             "type": ["string", "null"],
-            "description": "Supports @me; null or empty string clears."
+            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else is refused (400) and nothing is saved. null or empty string clears."
           },
           "due_date": {
             "type": ["string", "null"],
@@ -6295,11 +6295,11 @@
           },
           "reporter": {
             "type": ["string", "null"],
-            "description": "Supports @me; null or empty string clears."
+            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else is refused (400) and nothing is saved. null or empty string clears."
           },
           "assignee": {
             "type": ["string", "null"],
-            "description": "Supports @me; null or empty string clears."
+            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else is refused (400) and nothing is saved. null or empty string clears."
           },
           "due_date": {
             "type": ["string", "null"],
@@ -6405,8 +6405,8 @@
           "status": { "type": "string" },
           "task_type": { "type": "string" },
           "priority": { "type": "string" },
-          "reporter": { "type": "string", "description": "Empty string clears" },
-          "assignee": { "type": "string", "description": "Empty string clears" },
+          "reporter": { "type": "string", "description": "A username, an email address, @me, @<agent profile>, or a name lotar already knows, as for the task's own field. Anything else is refused (400). Empty string clears." },
+          "assignee": { "type": "string", "description": "A username, an email address, @me, @<agent profile>, or a name lotar already knows, as for the task's own field. Anything else is refused (400). Empty string clears." },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true,
@@ -7372,10 +7372,12 @@
             "type": "string"
           },
           "assignee": {
-            "type": "string"
+            "type": "string",
+            "description": "A username, an email address, @me, @<agent profile>, or a name lotar already knows, as for the task's own field. Anything else is refused (400) when the question is asked."
           },
           "reporter": {
-            "type": "string"
+            "type": "string",
+            "description": "A username, an email address, @me, @<agent profile>, or a name lotar already knows, as for the task's own field. Anything else is refused (400) when the question is asked."
           },
           "priority": {
             "type": "string"

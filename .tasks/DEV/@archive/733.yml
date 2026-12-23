@@ -1,0 +1,181 @@
+title: A queue worker keeps the session variables of the agent whose lotar call started it
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-20T14:04:05.906098+00:00
+modified: 2026-11-21T21:12:05.141858+00:00
+relationships:
+  related:
+  - DEV-728
+  - DEV-731
+  - DEV-732
+  - DEV-734
+  - DEV-730
+comments:
+- date: 2026-11-20T14:22:52.266285+00:00
+  author: automation
+  text: The fix agent's job job-20261120T140421.129Z-12 failed (lotar agent logs job-20261120T140421.129Z-12); @fix-retry retries it on branch agent/DEV-733.
+- date: 2026-11-20T15:30:54.443303+00:00
+  author: claude
+  text: |-
+    Fixed: a queue worker no longer passes the starting agent's session to later jobs.
+
+    - `spawn_worker` (`crates/lotar-agent/src/services/agent_queue_service.rs`) removes `AGENT_SESSION_VARS`: `CLAUDECODE`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_MESSAGING_SOCKET`/`_TOKEN`, `CLAUDE_PID`, `CODEX_THREAD_ID`, `T3CODE_THREAD_ID`, etc. Settings like `T3CODE_HOME` stay.
+    - Test `dev733_worker_drops_agent_session_env_test`: `lotar add` runs with `T3CODE_THREAD_ID=x CLAUDE_CODE_SESSION_ID=y CLAUDECODE=1`, and the command runner job's env has none of them. It fails without the fix.
+    - `docs/help/agent.md` (queue worker section) says this.
+    - Already running workers (e.g. pid `8934`) keep the old env until they exit.
+  report:
+    commits:
+    - hash: 432aaec3b
+      what: spawn_worker drops the starting agent's session variables; test and docs
+    checks:
+    - command: cargo nextest run --test integration dev733
+      result: passed
+      reason: fails without the fix (the job inherited T3CODE_THREAD_ID=)
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+    - command: npm run test:smoke:agent
+      result: passed
+    next: Review, then merge; after the merge the check runs against main
+- date: 2026-11-20T18:03:19.280307+00:00
+  author: claude
+  text: |-
+    Review: passed. `spawn_worker` drops the starting agent's session variables, as "Done" asks.
+
+    - Reviewed `432aaec3b` (`main..HEAD`, one commit; the ticket branch has nothing beyond HEAD). It changes `crates/lotar-agent/src/services/agent_queue_service.rs`, `docs/help/agent.md` and adds a test.
+    - Both ways a worker starts (`agent_queue_service.rs:425` and `ensure_worker` at `:568`) go through `spawn_worker`, so the `env_remove` loop at `:1060` covers every worker. No other code reads these variables.
+    - The test `dev733_worker_drops_agent_session_env_test` matches the ticket's check: `lotar add` runs with `T3CODE_THREAD_ID`/`CLAUDE_CODE_SESSION_ID`/`CLAUDECODE` set, and the command job's env has none of them. It also checks that `LOTAR_TASKS_DIR` reaches the job, so the job's env really is the worker's. I didn't rerun it against the code without the fix; the fix agent's comment says it fails there.
+    - The docs paragraph matches the code. There's no owner decision involved and no stray files.
+    - Reran: `npm ci`, `cargo nextest run --test integration dev733` (passed), `npm run lint:agent` (passed), `npm run test:agent` (2418 Rust and 1563 frontend tests passed). `git status` is clean afterwards.
+    - Not rerun: `npm run test:smoke:agent`. The change touches no UI, and the fix agent ran it and it passed. No UI review was needed.
+    - No minor tickets filed.
+- date: 2026-11-20T18:10:57.989209+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-733` is in `main`.
+
+    - Rebased `agent/DEV-733` onto `main` (`7323bb8a9302`): `03e0f2312a7e`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `03e0f2312a7e`
+    - Amended the pending `.tasks` changes into the merged commit: `fb454e86c208`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[worker:inherited-session-env]`
+  report:
+    commits:
+    - hash: fb454e86c
+      what: DEV-733 A queue worker keeps the session variables of the agent whose lotar call started it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a1af63d2b7077c8fe1b7d0d379788afbc559e3c82d0fe3b7c656e4db3d066e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae006afd0a1c62a22eefe39cc4b44c8b06c41d4bc595dcc3a2cfe8719d9e5d6a2
+releases:
+- 11
+description: |-
+  Found (DEV-731, 2026-11-20): worker pid 8934 (`lotar agent worker` for the DEV tasks dir, started 05:23) has the env of the DEV-728 Claude thread that queued it: `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_MESSAGING_SOCKET`/`_TOKEN`, `CLAUDE_PID`, `T3CODE_THREAD_ID`, `CLAUDECODE=1`. Every later job's agent inherits them unless `job_env` overrides them (`ps eww -o command= -p <worker pid>`).
+  Check: start the worker from a process with `T3CODE_THREAD_ID=x CLAUDE_CODE_SESSION_ID=y`; a command runner job's env has neither.
+  Done: `spawn_worker` (`crates/lotar-agent/src/services/agent_queue_service.rs`) drops the starting agent's session variables, or the worker does at start.
+tags:
+- health
+custom_fields:
+  finding: worker:inherited-session-env
+history:
+- at: 2026-11-20T14:04:06.147411+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-728","DEV-731"]}'
+- at: 2026-11-20T14:04:06.404116+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-20T14:04:22.282410+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-20T14:04:22.859708+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a1af63d2b7077c8fe1b7d0d379788afbc559e3c82d0fe3b7c656e4db3d066e
+- at: 2026-11-20T14:22:51.390855+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health
+    new: health, fix-retried
+- at: 2026-11-20T14:22:57.055289+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae006afd0a1c62a22eefe39cc4b44c8b06c41d4bc595dcc3a2cfe8719d9e5d6a2
+- at: 2026-11-20T15:35:11.565143+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-732"]}'
+- at: 2026-11-20T17:50:51.341881+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-claude'
+- at: 2026-11-20T18:03:25.055909+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-claude'
+    new: '@merge'
+- at: 2026-11-20T18:10:58.501558+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: health, fix-retried
+    new: health
+- at: 2026-11-20T20:39:46.341607+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-734"]}'
+- at: 2026-11-20T22:04:30.051584+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-730"]}'
+- at: 2026-11-21T21:12:05.141858+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#11'
+- at: 2026-12-23T18:18:04.388120+00:00
+  actor: claude
+  changes:
+  - field: archived

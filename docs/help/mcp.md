@@ -153,7 +153,7 @@ Notes
 - Parameters use snake_case; the pagination fields (`hasMore`, `nextCursor`, `totalPages`) and `enumHints` are camelCase.
 - Enum fields follow the same values as the REST API and CLI.
 - Failures follow the split described in [Errors](#errors): protocol problems are JSON-RPC errors; domain failures are `isError` tool results.
-- People fields (reporter, assignee) accept the special value `@me`. It resolves to the current user based on merged config default_reporter → git user → system username → project manifest author (last resort); identical logic is used inside the CLI and REST server. When `task_list` filters with `assignee: "@me"` and the identity cannot be resolved, the call fails closed as a tool-execution error (`isError` result) instead of returning an unfiltered list.
+- People fields (reporter, assignee) take the [accepted formats](assignee.md#accepted-assignee-formats): a username, an email address, `@<agent profile>`, a name lotar already knows, or the special value `@me`. `@me` resolves to the current user based on merged config default_reporter → git user → system username → project manifest author (last resort); identical logic is used inside the CLI and REST server. When `task_list` filters with `assignee: "@me"` and the identity cannot be resolved, the call fails closed as a tool-execution error (`isError` result) instead of returning an unfiltered list.
 
 ### Writes through a running instance
 

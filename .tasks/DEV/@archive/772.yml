@@ -1,0 +1,191 @@
+title: 'Flaky tests: merge_job_whose_branch_was_rebased_elsewhere_passes and merge_job_that_cannot_fast_forward_fails time out at the 30 s wait floor under full-suite load'
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-21T22:31:39.633028+00:00
+modified: 2026-12-06T08:37:09.952202+00:00
+relationships:
+  related:
+  - DEV-749
+  - DEV-760
+  - DEV-787
+  - DEV-743
+  - DEV-757
+  - DEV-764
+  - DEV-785
+  - DEV-725
+  - DEV-1086
+comments:
+- date: 2026-11-22T02:02:46.858845+00:00
+  author: claude
+  text: |-
+    Waits for tickets moved by three agent jobs now use `JOB_END_LIMIT_MS`, as DEV-749 did
+
+    - `crates/lotar-lib/tests/agent_automation_integration_test.rs`: `merge_job_that_cannot_fast_forward_fails` and `merge_job_whose_branch_was_rebased_elsewhere_passes` wait `JOB_END_LIMIT_MS` (300 s, catches only a hang) instead of 10 s raised to the 30 s floor
+    - Same change for the failed-commit merge test at line 2440: same implement, test, merge pipeline, same risk
+    - The waits end once the ticket reaches its state, so passing runs are not slower
+    - Not rechecked at load 35; the run here was at load about 14
+  report:
+    commits:
+    - hash: be16ce3d9
+      what: three-job merge-pipeline waits use JOB_END_LIMIT_MS
+    checks:
+    - command: npm run -s test:agent
+      result: passed
+      reason: load average about 14
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+    - command: npm run smoke
+      result: passed
+    next: Review, then merge and rerun npm run -s test:agent on main
+- date: 2026-11-22T06:21:19.233239+00:00
+  author: claude
+  text: |-
+    Review: passed. The commit only changes the three waits the fix agent named.
+
+    - Commit `be16ce3d9` changes only `crates/lotar-lib/tests/agent_automation_integration_test.rs`. Lines 2441, 2495 and 2787 now wait `JOB_END_LIMIT_MS` (300 s) instead of `10_000`, which was raised to the 30 s floor. That is the DEV-749 / DEV-743 approach the ticket's Done asks for.
+    - The failed-commit test at line 2441 is beyond the ticket's two tests. It runs the same implement, test, merge pipeline, so the change fits the ticket's own "waits for a ticket that several jobs move".
+    - The branch is behind main by `89fe192f8` (DEV-757) and `4df8f767b` (DEV-764). `git merge-tree` shows no conflict, and neither commit touches these waits.
+    - Reran `npm ci` (passed) and `npm run -s test:agent` (passed, rc 0, 17 min). The load average was 19 at the start and 37.8 a minute before. Nextest ran 2444 tests and all passed. The UI, release and hooks suites passed too. The worktree is clean afterwards.
+    - Not rerun: `npm run lint`, `npm test`, `npm run smoke`. The change is three timeout constants and `test:agent` compiles it.
+    - Not a UI change, so no UI review.
+    - Minor follow-up filed: [DEV-787](https://lotar.pyxzl.net/task/DEV-787). `shipped_agent_pipeline_template_runs_end_to_end` (line 2376) still waits for three agent jobs within the 30 s floor.
+- date: 2026-11-22T12:18:31.532569+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed:
+    ```
+        1433|     })
+        1434|
+        1435|     it('paginates the synthetic Other column like normal columns', asy…
+           |     ^
+        1436|         const tasks: TaskDTO[] = []
+        1437|         for (let i = 1; i <= 32; i++) {
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+     FAIL  __tests__/SprintsList.backlogPagination.spec.ts > SprintsList pagination > blocks automatic same-list ordering without changing page or membership in container 1
+    Error: Test timed out in 30000ms.
+    If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+     ❯ __tests__/SprintsList.backlogPagination.spec.ts:388:23
+        386|     })
+        387|
+        388|     it.each([null, 1])(
+           |                       ^
+        389|         'blocks automatic same-list ordering without changing page or …
+        390|         async (sprint) => {
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+     Test Files  2 failed | 137 passed (139)
+          Tests  2 failed | 1562 passed (1564)
+       Start at  04:10:05
+       Duration  503.05s (environment 42%, tests 41%, transform 10%, import 6%, setup 1%, worker 1%)
+
+        Isolate  139 workers spawned · ~14.73s startup each (spawn + environment, per file)
+                 at least ~142.82s faster with isolate: false — reuses workers across files instead of one per file
+    ```.
+
+    - Rebased `agent/DEV-772` onto `main` (`b18be094abc9`): `60a9cf1c546b`
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d50435ac4b95a33a40b7a036d38d49370d6e05cd443fc57bd69e2fd72d10c7f
+releases:
+- 11
+description: 'Found in the DEV-760 merge (2026-11-21), load average about 35: `npm run -s test:agent` failed twice, once at `crates/lotar-lib/tests/agent_automation_integration_test.rs:2785` (`merge_job_whose_branch_was_rebased_elsewhere_passes`, "the rebased branch counts as merged"), once at line 2494 (`merge_job_that_cannot_fast_forward_fails`, "unmerged merge should hand the ticket back"). Both wait 10_000 ms, raised to `WAIT_FLOOR_MS` (30 s), for a ticket that three agent jobs move; alone the first passes in 11 s. Check: `npm run -s test:agent` under load. Done: like DEV-749, the waits for a ticket that several jobs move use `JOB_END_LIMIT_MS`, so the limit only catches a hang.'
+tags:
+- health
+custom_fields:
+  finding: test:agent:merge-job-wait-floor
+history:
+- at: 2026-11-21T22:31:46.458859+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-749","DEV-760"]}'
+- at: 2026-11-21T22:31:50.905095+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-22T01:55:10.989770+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-22T01:55:12.929674+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d50435ac4b95a33a40b7a036d38d49370d6e05cd443fc57bd69e2fd72d10c7f
+- at: 2026-11-22T02:02:54.469872+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-22T06:13:41.051766+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-787"]}'
+- at: 2026-11-22T06:21:22.070908+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-743","DEV-757","DEV-764"]}'
+- at: 2026-11-22T06:21:34.445803+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-22T12:25:49.324610+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-22T17:42:51.845948+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-785"]}'
+- at: 2026-11-22T19:03:33.013471+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#11'
+- at: 2026-11-22T19:04:41.332354+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-725"]}'
+- at: 2026-12-06T08:37:09.952202+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1086"]}'
+- at: 2026-12-23T18:18:09.600801+00:00
+  actor: claude
+  changes:
+  - field: archived

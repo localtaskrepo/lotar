@@ -1,0 +1,327 @@
+title: 'Tests: timing-sensitive tests in a serial nextest group (and vitest/smoke equivalent), not a ticket per flake'
+status: Done
+priority: High
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-22T03:06:53.746513+00:00
+modified: 2026-12-17T18:15:30.593771+00:00
+relationships:
+  related:
+  - DEV-748
+  - DEV-750
+  - DEV-755
+  - DEV-741
+  - DEV-751
+  - DEV-760
+  - DEV-764
+  - DEV-775
+  - DEV-781
+  - DEV-761
+  - DEV-773
+  - DEV-784
+  - DEV-772
+  - DEV-801
+  - DEV-791
+  - DEV-778
+  - DEV-1380
+  - DEV-1311
+comments:
+- date: 2026-11-22T09:10:40.200018+00:00
+  author: claude
+  text: |-
+    Timing tests now run in a serial `wall-clock` group in nextest, UI and smoke; full suites pass at load average 33+.
+
+    - Rust `.config/nextest.toml`: group `agent-processes` became `wall-clock` (`max-threads = 1`, `priority = 50` so it starts first, `retries = 2` as before). 132 tests: agent automation + safety (already in it), `dev604_queue_pauses_test`, `dev605_merge_without_agent_test`, `web_api_integration_test::sse_*`, the DEV-761 dev503 test and the DEV-773 audit test. DEV-760 stays out (date bug)
+    - UI `view/vitest.config.ts`, smoke `smoke/vitest.config.ts`: `WALL_CLOCK_SPECS` lists, run as a `wall-clock` project after the parallel files, one file at a time. Smoke: 8 files from DEV-750/751/755/775/781; UI: `SprintsList.backlogPagination.spec.ts` (DEV-764). Each file runs exactly once (139 UI, 118 smoke, checked with `vitest list`)
+    - Rule in `AGENTS.md`, lists named in the `testing-strategy` skill and `smoke/README.md`
+    - Cost: `test:rust:agent` 122 s → 164 s (load ~15); smoke 39 s → 65 s (the second run started at load 32, so partly load)
+    - Told the DEV-784 thread: it edits the same two vitest configs (`globalSetup` line only), so the rebase should be easy
+  report:
+    commits:
+    - hash: bfc44b466
+      what: wall-clock test group in nextest, UI and smoke; AGENTS.md rule
+    checks:
+    - command: npm run -s test:agent
+      result: passed
+      reason: 2453 Rust + 1564 UI, release, hooks; load average 33-141 (median 59, 16 busy loops added)
+    - command: npm run -s test:smoke:agent
+      result: passed
+      reason: 407/407 at the same load
+    - command: npm run -s lint:agent
+      result: passed
+    - command: temp-leak probe
+      result: passed
+      reason: a spec leaving a temp file still fails the run with the two projects
+    next: 'Review, then merge. Optional trim if the extra time hurts: keep only the flaky dev605 test in the group instead of the whole module'
+- date: 2026-11-22T17:42:49.402364+00:00
+  author: claude
+  text: |-
+    Review: blocking. Full smoke fails at load 35+: 4 files that are not on the smoke `WALL_CLOCK_SPECS` list. One of them, `ui.config-coverage`, comes from DEV-781, a ticket the Done when names.
+
+    Read: `bfc44b466` (the only commit on `main..HEAD`), the ticket, DEV-741..781, `AGENTS.md`, main's recent commits to the touched files (none since the branch base), the fix session log.
+
+    What holds:
+    - Rust: `cargo nextest show-config test-groups` lists 135 tests in `wall-clock` (`max-threads = 1`). Every Rust test from DEV-741..773 is in it: 742/752 in `dev604`, 743/749/772 in `agent_automation`, 748 in `dev605`, 753 in `agent_safety`, 741 `sse_*`, plus 761 and 773 by exact name. DEV-760 stays out.
+    - Vitest 5 runs a root `globalSetup` once per run, and the projects don't inherit it (`NON_INHERITED_ROOT_OPTIONS`). So the run lock, server guard and temp guard run once. After my smoke run: no `lotar serve` left, no new `lotar-vitest-temp-*` folder.
+    - `vitest list`: UI 139 files and smoke 118, each exactly once, none missing. A file filter picks files from both projects (`SprintsList`, `ui.theming` + `api.basic`).
+    - `npm ci` and `npm run -s lint:agent` pass.
+    - `npm run -s test:agent` on main with this commit applied, in a scratch worktree: passed, Rust 2466/2466, UI 1567/1567. Load was 14–24, not 30.
+    - On this branch, `test:agent` failed once: `merge_job_that_cannot_fast_forward_fails` (`agent_automation_integration_test.rs:2494`). The branch predates DEV-772 (`60a9cf1c5`, on main), which fixes that wait, and the merge rebases onto it. Not counted against this change.
+
+    Blocking:
+    - `npm run -s test:smoke:agent` (load 35–38): 403/407. Failed, all in the `parallel` project:
+      - `tests/ui.config-coverage.smoke.spec.ts`: 120 s timeout. DEV-781 names it as failing under load and passing alone.
+      - `tests/ui.attachment-previews.smoke.spec.ts`: `toHaveCount`.
+      - `tests/ui.sort-export.smoke.spec.ts`: `waitForSelector` 20 s.
+      - `tests/cli.automation.smoke.spec.ts`: "async run action…", 10 s sentinel wait.
+    - Run alone (`npm run -s test:smoke:quick:agent -- <the 4 files>`, load 59): `config-coverage`, `attachment-previews` and `sort-export` pass. `cli.automation` fails again.
+    - `smoke/vitest.config.ts:13`: the list leaves out `ui.config-coverage` (DEV-781) and `tests/ui.sprints-responsive.smoke.spec.ts`, which timed out at 120 s in DEV-775's full-run log. The Done when says "the files of … DEV-775, DEV-781".
+    - Fix:
+      - Add those two files, plus `ui.attachment-previews` and `ui.sort-export`, to `WALL_CLOCK_SPECS`.
+      - Run `cli.automation` alone at normal load. If it passes, add it to the list. If not, it is a real failure and gets a ticket.
+      - Rerun full smoke at load 30 or more.
+    - Hand-off timing: the comment says smoke went from 39 s to 65 s, but a full `test:smoke:agent` here took 716 s (vitest Duration). Say what the 39/65 s measured, or give the full-run wall times before and after, as the Done when asks.
+
+    No UI changes, so no screenshots needed. No files changed in this worktree; the scratch worktree is removed.
+- date: 2026-11-22T19:22:35.479294+00:00
+  author: claude
+  text: |-
+    Flaky tests now go on one list per repo: [DEV-801](https://lotar.pyxzl.net/task/DEV-801), no ticket per test (owner 2026-11-22, standards STD-299).
+
+    - This ticket stays open and finishes in its job. A test of it that still fails only under load: report it on the list (`lotar add "Flaky tests" --finding flaky:tests --tag flaky -D ...`), not as a new ticket.
+- date: 2026-11-22T19:53:38.993482+00:00
+  author: claude
+  text: |-
+    Review findings fixed: 5 more smoke files run serially; full smoke and `test:agent` pass at load 30+.
+
+    - Read the review against HEAD `bfc44b466`: it is the commit the review names
+    - `smoke/vitest.config.ts` `WALL_CLOCK_SPECS` now also has `ui.config-coverage` (DEV-781), `ui.sprints-responsive` (DEV-775), `ui.attachment-previews`, `ui.sort-export`, `cli.automation` (13 files)
+    - `cli.automation` alone: 16/16 passed at load 35 (`npm run -s test:smoke:quick:agent -- tests/cli.automation.smoke.spec.ts`), so it is a load flake, not a bug: it goes on the list, no ticket
+    - Full smoke wall time, same build, back to back: before (base config) 36 s, load 29-43; after 80 s, load 34-41; second after-run 104 s while `test:agent` ran alongside. All 407 passed each time
+    - The earlier "39 s -> 65 s" was the same measure (vitest Duration of a full smoke run). The review's 716 s was one run at load 35-59
+    - No `lotar serve` left after the runs; `npm run -s lint:agent` passes
+    - Amended, signed: `4972e5d47`. Not rebased onto main (not asked)
+  report:
+    commits:
+    - hash: 4972e5d47
+      what: serial wall-clock group for nextest, UI and smoke; 5 more smoke files on the list
+    checks:
+    - command: npm run -s test:smoke:quick:agent
+      result: passed
+      reason: 407/407 twice, load 29-45
+    - command: npm run -s test:agent
+      result: passed
+      reason: Rust 2453/2453, UI 1564/1564, load 19-45
+    - command: npm run -s lint:agent
+      result: passed
+    - command: vitest list (smoke)
+      result: passed
+      reason: 118 files, each once
+    - command: npm run -s test:rust:agent before/after timing
+      result: not_run
+      reason: Rust config unchanged this round; earlier 122 s -> 164 s
+    next: Review again; the merge rebases onto main (DEV-772 fixes merge_job_that_cannot_fast_forward_fails)
+- date: 2026-11-23T06:03:59.216383+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed:
+    ```
+    target/web/assets/ReleasesList-CX443Y8V.js               22.74 kB │ gzip:   7.49 kB
+    target/web/assets/AgentJobs-TBtDqkQf.js                  25.87 kB │ gzip:   8.77 kB
+    target/web/assets/useFilterBuilder-D4z-8i-8.js           30.77 kB │ gzip:  10.89 kB
+    target/web/assets/PageHeader-DzBNyHD7.js                 32.14 kB │ gzip:  12.46 kB
+    target/web/assets/SyncHub-CinwyI-m.js                    41.03 kB │ gzip:  12.68 kB
+    target/web/assets/Board-CzYU1Ow2.js                      47.85 kB │ gzip:  15.25 kB
+    target/web/assets/ProjectInsights-LVHYGkHY.js            59.29 kB │ gzip:  19.04 kB
+    target/web/assets/runtime-core.esm-bundler-99Omx5-4.js   67.69 kB │ gzip:  26.47 kB
+    target/web/assets/AutomationRulesEditor-ugyk1aPA.js      72.27 kB │ gzip:  20.10 kB
+    target/web/assets/browser-BOA6hCEr.js                    96.56 kB │ gzip:  30.11 kB
+    target/web/assets/MarkdownContent-DJu-CGEK.js           111.18 kB │ gzip:  35.20 kB
+    target/web/assets/ConfigView-DfWYORyb.js                153.98 kB │ gzip:  38.53 kB
+    target/web/assets/SprintsList-CGcF2nGk.js               254.93 kB │ gzip:  85.09 kB
+    target/web/assets/index-AdOIdUyW.js                     416.09 kB │ gzip: 126.30 kB
+
+    ✓ built in 4.28s
+    compressed 1930KiB -> 580KiB (70% saved), embedding 89 gz + 1 raw assets
+       Compiling lotar-core v0.15.6 (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-785/crates/lotar-core)
+       Compiling lotar-agent v0.15.6 (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-785/crates/lotar-agent)
+       Compiling lotar-web-assets v0.15.6 (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-785/crates/lotar-web-assets)
+       Compiling lotar-lib v0.15.6 (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-785/crates/lotar-lib)
+       Compiling lotar-tasks v0.15.6 (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-785/crates/lotar-tasks)
+       Compiling lotar v0.15.6 (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-785)
+        Finished `dev` profile [unoptimized] target(s) in 5m 35s
+    ────────────
+     Nextest run ID 375e10a1-e1f2-4599-9f8f-5f791b14c52a with nextest profile: default
+        Starting 2470 tests across 14 binaries
+    ────────────
+         Summary [ 791.552s] 2470 tests run: 2470 passed, 0 skipped
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .tmpexqDCx
+    ```.
+
+    - Rebased `agent/DEV-785` onto `main` (`e16388223453`): `ba241219e226`
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c8d6340739f46b0d7639fb411a4783a3b4b64b5e4a2c44a360165f04868dca7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa376e2dca1164c2886cfc33f343f2fad6c545f916a895617146d4c65e615310
+releases:
+- 12
+description: |-
+  Evidence 2026-11-21 (owner asked to speed the queue up; he picked this, 2026-11-21 ~19:00 PST): last 48 h 55 tickets, 189 jobs, 82.5 slot-hours on 3 slots; merge agent 34 jobs, median 34 min, 33 h; flaky-test tickets 27 h (DEV-748..761); load average 17-20 on 14 cores, 36 seen (DEV-755). DEV-748..761 were one ticket per timing test that failed under load, each with fix, review and merge jobs rerunning the suite.
+
+  Owner's words: "put tests that wait on wall-clock budgets (SSE stream, merge-without-agent, queue/worker timing, the smoke specs named in DEV-750/755) in a nextest test-group with max-threads 1 and the UI/smoke equivalents; the rule for new ones in AGENTS.md; a flaky timing test joins the group instead of getting its own ticket."
+
+  ## Done when
+
+  - [ ] Rust: `.config/nextest.toml` has one test-group with `max-threads = 1` for wall-clock tests. It holds the agent automation and agent safety suites (already serial), the SSE tests of `web_api_integration_test`, `dev604_queue_pauses_test`, `dev605_merge_without_agent_test`, and the other Rust tests named in DEV-741..773 flake tickets (dev503 harness hand-off, audit hanging cat-file). `cargo nextest show-config test-groups` lists them. DEV-760 (a date bug, not timing) stays out.
+  - [ ] Group tests keep `retries = 2` in plain `test:rust`; `test:agent` still runs them with `--retries 0`, so they must pass on scheduling alone.
+  - [ ] UI (`view/vitest.config.ts`) and smoke (`smoke/vitest.config.ts`): timing spec files run in a separate project, one file at a time, after the parallel files finish. Smoke: the files of DEV-750, DEV-751, DEV-755, DEV-775, DEV-781; UI: `SprintsList.backlogPagination.spec.ts` (DEV-764). Every other file still runs in parallel; each spec file runs exactly once (none dropped, none twice); a file filter on the command line (`npm run test:smoke:agent -- <file>`) still works for files of both projects.
+  - [ ] The global setups (smoke run lock, server guard, temp guard) still work with the projects: a run leaves no server or temp file and fails as before when one leaks.
+  - [ ] AGENTS.md says: a test that waits on a wall-clock budget, or fails under load and passes alone, goes in the serial group (nextest override or the vitest timing list) in the change that finds it, named in the hand-off comment, instead of a ticket of its own. A test that fails alone too is a real bug and still gets a ticket. The testing-strategy skill says where the lists are.
+  - [ ] When the group makes the suite slower: the wall time of `npm run -s test:rust:agent` and full smoke before and after is in the hand-off comment.
+  - [ ] `npm run -s test:agent` and `npm run -s test:smoke:agent` pass at load average >= 30 (raised with busy loops if the machine is quieter), `npm run -s lint:agent` passes.
+history:
+- at: 2026-11-22T03:06:53.985562+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-748","DEV-750","DEV-755"]}'
+- at: 2026-11-22T03:06:54.243836+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-22T08:51:09.452400+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-22T08:51:12.352358+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c8d6340739f46b0d7639fb411a4783a3b4b64b5e4a2c44a360165f04868dca7
+- at: 2026-11-22T08:53:33.865868+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +13 -1 lines
+- at: 2026-11-22T08:53:34.104957+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-741","DEV-751","DEV-760","DEV-764","DEV-775","DEV-781"]}'
+- at: 2026-11-22T09:10:40.415165+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-761","DEV-773","DEV-784"]}'
+- at: 2026-11-22T09:10:54.049672+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-22T17:42:51.846743+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-772"]}'
+- at: 2026-11-22T17:42:54.717215+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-11-22T17:43:07.497773+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-11-22T19:22:20.627969+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-801"]}'
+- at: 2026-11-22T19:44:25.932320+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-22T19:44:29.861995+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa376e2dca1164c2886cfc33f343f2fad6c545f916a895617146d4c65e615310
+- at: 2026-11-22T19:53:49.367030+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-23T00:43:42.975887+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-23T06:17:31.579401+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: review-returned
+    new: ''
+- at: 2026-11-24T16:08:02.729991+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-791"]}'
+- at: 2026-11-24T23:16:01.372004+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-778"]}'
+- at: 2026-11-26T17:48:47.604279+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#12'
+- at: 2026-12-14T18:30:13.784544+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1380"]}'
+- at: 2026-12-17T18:15:30.593771+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1311"]}'
+- at: 2026-12-23T18:18:11.065882+00:00
+  actor: claude
+  changes:
+  - field: archived

@@ -26,8 +26,8 @@ Field | Type | Notes
 `status` | `TaskStatus` | Validated against `config.issue_states` (see below). Stored as user-provided casing.
 `priority` | `Priority` | Validated against `config.issue_priorities`.
 `task_type` | `TaskType` | Validated against `config.issue_types`.
-`reporter` | `string?` | Optional; resolved via identity helpers if omitted during creation.
-`assignee` | `string?` | Optional; never auto-cleared when statuses change.
+`reporter` | `string?` | Optional; resolved via identity helpers if omitted during creation. Takes the [accepted formats](./assignee.md#accepted-assignee-formats).
+`assignee` | `string?` | Optional; never auto-cleared when statuses change. Takes the [accepted formats](./assignee.md#accepted-assignee-formats).
 `created` | `RFC3339 string` | UTC timestamp recorded at creation. A hand-written file without it is still read, with the file's modification time; the next edit stores that value.
 `modified` | `RFC3339 string` | Last content-mutation timestamp; unchanged by soft delete and restore.
 `deleted_at` | `RFC3339 string?` | Soft-deletion timestamp. Omitted for active tasks; persisted in YAML and exposed when deleted tasks are explicitly requested.

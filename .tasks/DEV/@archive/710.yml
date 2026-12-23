@@ -1,0 +1,200 @@
+title: 'A completed t3 job never settles its T3 Code thread: settle_t3_thread returns before calling T3 and leaves no note'
+status: Done
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-18T19:15:05.822593+00:00
+modified: 2026-11-20T19:54:52.323791+00:00
+relationships:
+  related:
+  - DEV-629
+  - DEV-652
+  - DEV-702
+  - DEV-736
+  - DEV-730
+comments:
+- date: 2026-11-18T20:00:36.631324+00:00
+  author: claude
+  text: |-
+    Cause: 0.15.4 doesn't contain DEV-652. Fixed the silent exits; the live check needs release 0.15.5.
+
+    - Tag `v0.15.4` is `592abd9c4`, before DEV-652 `da8d50d0e`; DEV-652 is in release 0.15.5 (`.tasks/@releases/10.yml`)
+    - The installed binary has none of the settle notes (`grep -a "Settled the T3 Code thread"` in `/opt/homebrew/Cellar/lotar/0.15.4/bin/lotar` finds 0), and the DEV-629 log still carries the pre-DEV-652 "Pointed agent/DEV-629 at t3/…" note
+    - On main, the settle already works: `dev503_harness_jobs_test.rs` covers settling, staying active, and a refusal
+    - `settle_t3_thread` now notes "was not settled: the job has no harnessmux session" and "… session X can't be read: …" instead of returning silently
+    - Two exits stay silent, on purpose: a job that isn't a t3 job (it has no thread) and a job no longer in the registry (there's no log to note in)
+    - New test `a_t3_job_that_cannot_settle_its_thread_says_why` failed before the fix and passes after it
+  report:
+    commits:
+    - hash: c501383ba
+      what: settle_t3_thread notes a missing or unreadable harnessmux session
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2380 Rust, 1562 UI tests
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 405 tests
+    - command: live t3 job settles its thread
+      result: not_run
+      reason: needs release 0.15.5 installed
+    next: Review, merge, then rerun the ticket's check after 0.15.5 is installed
+- date: 2026-11-18T20:33:00.756982+00:00
+  author: claude
+  text: |-
+    Review: passed. The fix is right: 0.15.4 never had the settle code, and the two exits that ended silently now write a note.
+
+    - Reviewed `c501383ba` (`git diff main...HEAD`). Only `crates/lotar-agent/src/services/agent_job_service.rs` changed: `settle_t3_thread` plus the new test. The `.tasks` lines in `main..HEAD` come from main moving ahead, not from the branch.
+    - Cause confirmed: `git merge-base --is-ancestor da8d50d0e v0.15.4` says no (tag `592abd9c4`), and the installed `lotar --version` is 0.15.4. No code fix was needed for the settle itself.
+    - The new test `a_t3_job_that_cannot_settle_its_thread_says_why` would fail on the old code: the old `let Some((runner, agent, Some(session))) = job else { return }` returned without any event.
+    - Two exits still write no note, and that fits the ticket: a non-t3 job has no thread, and the settle is called for every successful job (`agent_job_service.rs:5128`), so a note there would only add noise. A job missing from the registry has no log to write to.
+    - The fix decides nothing the owner hasn't decided. No stray files, no second branch.
+    - Not done yet: the ticket's live check, which needs release 0.15.5 to be installed.
+- date: 2026-11-18T20:33:05.710199+00:00
+  author: claude
+  text: 'Review checks rerun on `c501383ba`: all passed, and the worktree is unchanged.'
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: cargo nextest run -p lotar-agent a_t3_job_that_cannot_settle_its_thread_says_why
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration t3_thread
+      result: passed
+      reason: 9 tests incl. settle/stays active
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: passed
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 405 tests
+    - command: live t3 job settles its thread
+      result: not_run
+      reason: needs release 0.15.5 installed
+- date: 2026-11-18T20:52:14.599894+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-710` is in `main`.
+
+    - Rebased `agent/DEV-710` onto `main` (`9d7f4ad81d86`): `03d094e5cff3`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `03d094e5cff3`
+    - Amended the pending `.tasks` changes into the merged commit: `812ea6abc7dc`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[t3-settle:job-end]`
+  report:
+    commits:
+    - hash: 812ea6abc
+      what: 'DEV-710 A completed t3 job never settles its T3 Code thread: settle_t3_thread returns before calling T3 and leaves no note'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-11-20T19:54:52.110280+00:00
+  author: claude
+  text: |-
+    Live check passed on the installed 0.15.5: finished t3 jobs settle their threads, and a HelpNeeded ticket's thread stays active.
+
+    - Settled: `job-20261120T134435.175Z-9` (DEV-730 → Reviewing, @review) logs `Settled the T3 Code thread …`; same in 9 more t3 jobs today, e.g. `job-20261120T180425.416Z-5`, `job-20261120T195315.801Z-2`
+    - Stays active: `job-20261120T052024.071Z-1` logs `The T3 Code thread stays active: DEV-700 is HelpNeeded.`
+    - Read with `lotar agent logs <job>`; `lotar --version` is `0.15.5`
+  report:
+    checks:
+    - command: live t3 job settles its thread
+      result: passed
+      reason: lotar 0.15.5 jobs log both notes
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aaa61fe3f-cbf9-4b4e-88f2-4ca921629f53
+releases:
+- 10
+description: |-
+  Found (chief of staff, 2026-11-18): lotar 0.15.4 includes DEV-652 (da8d50d0e), which should settle a completed t3 job's thread when the ticket doesn't wait for a person (owner 2026-11-17: "moving threads into settled that I didn't need to look at are also a good idea"). No job does it. 20 finished job threads of Done, Reviewing and Merging tickets across lotar, standards, local, gairola, mailgpg and autospec stayed unsettled, and the owner reads them as spam. None of the t3 job logs since the install has a note from settle_t3_thread, neither 'Settled the T3 Code thread', 'was not settled' nor 'stays active'. Example: job-20261118T185623.076Z-10 (DEV-629) ends with agent_job_completed, then 'DEV-629 is now Reviewing, assigned to @review', and nothing after that. Settling by hand worked on the same session: `harnessmux settle lotar-95e687-DEV-629-fix` returned the thread link. So one of the silent early returns in crates/lotar-agent/src/services/agent_job_service.rs settle_t3_thread fires: the registry entry or its session_id is missing, the runner is not 't3', or agent_runner::registry().load(&session) fails.
+
+  Check: run one t3 job to completion on a ticket that moves to an agent-assigned status (e.g. Reviewing, @review). Its thread lands in T3's Settled group, and its log carries 'Settled the T3 Code thread <link>'. A HelpNeeded ticket or one assigned to a person keeps its thread active and logs 'stays active'.
+
+  Done when: the cause is fixed, with a test that failed before the fix; every early return in settle_t3_thread logs a job note saying why it didn't settle; the check above passes live after the release.
+tags:
+- health
+custom_fields:
+  finding: t3-settle:job-end
+history:
+- at: 2026-11-18T19:15:06.073498+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-629","DEV-652"]}'
+- at: 2026-11-18T19:15:06.340557+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-18T19:52:49.844919+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-18T19:52:55.038198+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aaa61fe3f-cbf9-4b4e-88f2-4ca921629f53
+- at: 2026-11-18T20:00:47.608769+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-18T20:33:12.040456+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-18T20:52:14.808630+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-20T00:04:50.689070+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-702"]}'
+- at: 2026-11-20T00:06:52.676848+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#10'
+- at: 2026-11-20T18:07:05.378720+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-736"]}'
+- at: 2026-11-20T19:54:52.323791+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-730"]}'
+- at: 2026-12-23T18:18:01.581789+00:00
+  actor: claude
+  changes:
+  - field: archived

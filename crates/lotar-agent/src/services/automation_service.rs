@@ -1694,11 +1694,15 @@ fn simulate_action(
     let mut simulated = current.clone();
 
     if let Some(set) = action.set.as_ref() {
-        let plan = SetPlan::parse(set, config, |value| preview.expand(value));
+        let mut plan = SetPlan::parse(set, config, |value| preview.expand(value));
+        plan.check_people(current, config, storage.root_path.as_path());
         for (field, value) in &plan.rejected {
             if field.is_left_to_run(value) {
-                if *field == CheckedField::Effort {
-                    simulated.effort = Some(value.clone());
+                match field {
+                    CheckedField::Effort => simulated.effort = Some(value.clone()),
+                    CheckedField::Assignee => simulated.assignee = Some(value.clone()),
+                    CheckedField::Reporter => simulated.reporter = Some(value.clone()),
+                    _ => {}
                 }
                 continue;
             }
@@ -3440,6 +3444,8 @@ pub(crate) enum CheckedField {
     Type,
     Effort,
     DueDate,
+    Assignee,
+    Reporter,
 }
 
 impl CheckedField {
@@ -3450,13 +3456,15 @@ impl CheckedField {
             Self::Type => "type",
             Self::Effort => "effort",
             Self::DueDate => "due_date",
+            Self::Assignee => "assignee",
+            Self::Reporter => "reporter",
         }
     }
 
-    /// An effort or due date whose template only the run can expand: neither
+    /// An effort, due date or name whose template only the run can expand: neither
     /// the check on save nor the preview can judge it.
     pub(crate) fn is_left_to_run(self, value: &str) -> bool {
-        matches!(self, Self::Effort | Self::DueDate) && value.contains("${{")
+        matches!(self, Self::Effort | Self::DueDate | Self::Assignee | Self::Reporter) && value.contains("${{")
     }
 
     /// Why a value was skipped, for the ticket's comment.
@@ -3465,6 +3473,8 @@ impl CheckedField {
             Self::Status | Self::Priority | Self::Type => "the project doesn't configure it. `lotar config validate` lists the rule.".to_string(),
             Self::Effort => "it is not a valid effort such as 2h or 5pt.".to_string(),
             Self::DueDate => validation::normalize_due_date(value).err().unwrap_or_default(),
+            Self::Assignee => validation::check_person_format("Assignee", value).err().unwrap_or_default(),
+            Self::Reporter => validation::check_person_format("Reporter", value).err().unwrap_or_default(),
         }
     }
 }
@@ -3477,8 +3487,8 @@ impl CheckedField {
 /// identity elsewhere). Enum values that do not parse against the project
 /// config, efforts that are none and due dates nobody can read are skipped
 /// and reported in `rejected`; a relative due date becomes the date it means.
-/// Assignee and reporter stay raw: resolving aliases such as `@me` or agent
-/// profiles is the caller's job.
+/// Assignee and reporter stay raw: checking them ([`SetPlan::check_people`])
+/// and resolving aliases such as `@me` or agent profiles is the caller's job.
 #[derive(Debug, Default)]
 pub(crate) struct SetPlan<'a> {
     pub status: Option<TaskStatus>,
@@ -3548,6 +3558,23 @@ impl<'a> SetPlan<'a> {
         plan.custom_fields = set.custom_fields.as_ref();
         plan
     }
+
+    /// Skip an assignee or reporter `task` can't take (DEV-1653). Tokens such
+    /// as `@assignee_or_reporter` read as names and pass.
+    fn check_people(&mut self, task: &TaskDTO, config: &ResolvedConfig, tasks_dir: &Path) {
+        let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).ok();
+        let people = validation::PersonCheck {
+            config,
+            tasks_dir: Some(tasks_dir),
+            project: project.as_deref(),
+            on_ticket: [task.assignee.as_deref(), task.reporter.as_deref()],
+        };
+        for (field, value) in [(CheckedField::Assignee, &mut self.assignee), (CheckedField::Reporter, &mut self.reporter)] {
+            if let Some(refused) = value.take_if(|value| people.check(field.label(), value).is_err()) {
+                self.rejected.push((field, refused));
+            }
+        }
+    }
 }
 
 #[expect(clippy::too_many_arguments, reason = "independent inputs from the single caller; bundling them only for this lint would not clarify the call")]
@@ -3562,7 +3589,8 @@ fn apply_set_action(
     expand: impl FnMut(&str) -> String,
 ) -> LoTaRResult<Vec<(CheckedField, String)>> {
     let tasks_dir = storage.root_path.as_path();
-    let plan = SetPlan::parse(set, config, expand);
+    let mut plan = SetPlan::parse(set, config, expand);
+    plan.check_people(current, config, tasks_dir);
     if let Some(status) = plan.status {
         patch.status = Some(status.to_string());
     }

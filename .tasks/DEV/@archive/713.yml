@@ -1,0 +1,205 @@
+title: lotar agent worktree run runs while the ticket's T3 Code thread still runs or waits for an answer
+status: Done
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-18T20:46:28.278416+00:00
+modified: 2026-11-20T00:06:52.759588+00:00
+relationships:
+  depends_on:
+  - DEV-653
+  related:
+  - DEV-653
+  - DEV-594
+  - DEV-600
+  - DEV-584
+comments:
+- date: 2026-11-18T21:08:33.277905+00:00
+  author: claude
+  text: |-
+    `worktree run` now runs nothing while the ticket's T3 Code thread runs or waits for an answer.
+
+    - `worktree run` exists only on DEV-653's branch (in Merging), so `05ea0d37e` is cherry-picked as `1614afdde` under the fix; DEV-713 now depends on DEV-653.
+    - `AgentJobService::t3_thread_holding` wraps `running_t3_thread`, the same check a new job's start makes; `worktree_run` calls it after the lotar-job check, so a running job is named first.
+    - Says "Ran nothing: the T3 Code thread t1 of the job … still runs / waits for an answer". T3 Code can't be asked: the thread doesn't count and the command runs, as `finished_job_worktree` does.
+    - Test `worktree_run_runs_nothing_while_the_ticket_thread_runs_or_waits_for_an_answer` (fake `t3`, in `dev626_resumed_t3_threads_test.rs`) fails without the fix and passes with it.
+    - `docs/help/agent.md` "Build output while a ticket waits" and the command list say so.
+    - Not changed: `worktree cleanup --all` still checks lotar jobs only (out of scope).
+  report:
+    commits:
+    - hash: d4c089f25
+      what: worktree run skips a ticket whose T3 Code thread runs or waits
+    - hash: 1614afdde
+      what: DEV-653 cherry-picked (worktree run exists only there)
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2394 Rust tests
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 405 tests
+    next: Review; merge after DEV-653 lands (depends-on set), the rebase drops the cherry-picked copy
+- date: 2026-11-18T21:08:44.432523+00:00
+  author: automation
+  text: 'The @review job waits for its open prerequisites: DEV-653.'
+- date: 2026-11-18T21:19:12.417660+00:00
+  author: claude
+  text: |-
+    [DEV-653](https://lotar.pyxzl.net/task/DEV-653) is on main now; DEV-713's fix is ready to land, no new changes.
+
+    - DEV-653 landed as `d37a26bb5`; its code matches the cherry-picked `1614afdde` exactly (the two differ only in `.tasks/` files).
+    - Git won't drop `1614afdde` by itself (`git cherry` lists it as `+`), and a plain merge with main conflicts in `agent.rs` and `docs/help/agent.md`.
+    - Applying only `d4c089f25` onto main is clean (`git merge-tree --merge-base 1614afdde main d4c089f25`), and the code is the same as on this branch, so the earlier passing lint, test and smoke runs still apply.
+    - Merge with `git rebase --onto main 1614afdde`. I didn't rebase myself because this job says not to rewrite history.
+    - `worktree_run` tests passed again: 2 of 2.
+  report:
+    commits:
+    - hash: d4c089f25
+      what: DEV-713 fix (worktree run skips a ticket whose T3 thread runs or waits)
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(worktree_run)'
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: code tree unchanged since the earlier job's passing run
+    - command: npm test
+      result: not_run
+      reason: code tree unchanged since the earlier job's passing run (2394 passed)
+    - command: npm run smoke
+      result: not_run
+      reason: code tree unchanged since the earlier job's passing run (405 passed)
+    next: 'Merge: git rebase --onto main 1614afdde agent/DEV-713, then fast-forward main'
+- date: 2026-11-18T21:24:55.314498+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-713` is in `main`.
+
+    - Rebased `agent/DEV-713` onto `main` (`d37a26bb556a`): `b50dff4e2945`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `b50dff4e2945`
+    - Amended the pending `.tasks` changes into the merged commit: `9bef87ac1287`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9bef87ac1
+      what: DEV-713 lotar agent worktree run skips a ticket whose T3 Code thread still runs or waits for an answer
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A111244fc-866c-4402-97df-07ad00791c5d
+releases:
+- 10
+description: |-
+  Found in DEV-653's review (2026-11-18, commit `05ea0d37e`).
+
+  `lotar agent worktree run` (`worktree_run`, `crates/lotar-lib/src/cli/handlers/agent.rs`) skips a ticket only while a lotar job runs for it (`has_active_job`, `running_job_for_ticket`). A T3 Code thread can run on after its job ended: it resumes a turn it paused for a usage limit, or the owner answers in the thread (DEV-594, DEV-600). lotar's own cleanup counts that thread as still working in the worktree (`finished_job_worktree` and `running_t3_thread` in `crates/lotar-agent/src/services/agent_job_service.rs`); `worktree run` doesn't.
+
+  Effect: a person sets such a ticket to HelpNeeded or Blocked, DEV's waiting rule runs `cargo clean --workspace` in the worktree under the thread's running build or tests, and they fail.
+
+  Builds on DEV-653 (`worktree run` exists only there until it lands).
+
+  ## Done when
+  - [ ] `worktree run` runs nothing while a T3 Code thread of an earlier t3 job on the ticket runs (status `running` or an active run) or waits for an answer (pending requests), the same check a new job's start makes (`running_t3_thread`). It exits 0 and says "Ran nothing: the T3 Code thread <id> of the job <job> still runs" / "... waits for an answer" (JSON: `skipped`).
+  - [ ] A running lotar job and a thread both apply: the job's message wins (checked first). No worktree: "has no agent worktree" wins over both.
+  - [ ] T3 Code can't be asked (no `t3` in the agent table, `t3 thread show` fails): the thread doesn't count, the command runs, as lotar's own worktree cleanup does.
+  - [ ] Once the thread is completed and waits for nothing, the command runs.
+  - [ ] A test shows the running, waiting and completed cases (a shell script stands in for `t3`, as in `dev626_resumed_t3_threads_test.rs`).
+  - [ ] docs/help/agent.md "Build output while a ticket waits" says so.
+history:
+- at: 2026-11-18T20:46:29.051490+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-594","DEV-600"]}'
+- at: 2026-11-18T20:46:29.417285+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-18T20:46:45.531855+00:00
+  actor: claude
+  changes:
+  - field: title
+    old: lotar agent worktree run skips a ticket whose T3 Code thread still runs or waits for an answer
+    new: lotar agent worktree run runs while the ticket's T3 Code thread still runs or waits for an answer
+- at: 2026-11-18T20:59:41.116525+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-18T20:59:42.254276+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A111244fc-866c-4402-97df-07ad00791c5d
+- at: 2026-11-18T21:01:09.879910+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -1 lines
+- at: 2026-11-18T21:01:17.904563+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-653"]}'
+- at: 2026-11-18T21:08:44.165179+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-18T21:08:44.397294+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Blocked
+- at: 2026-11-18T21:18:02.431989+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: Reviewing
+- at: 2026-11-18T21:19:17.703064+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-18T21:24:55.473971+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-18T21:34:02.493980+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-584"]}'
+- at: 2026-11-20T00:06:52.759588+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#10'
+- at: 2026-12-23T18:18:01.965666+00:00
+  actor: claude
+  changes:
+  - field: archived

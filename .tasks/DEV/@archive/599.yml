@@ -1,0 +1,211 @@
+title: The busy-ticket check calls t3 for every earlier thread on each queue retry
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-16T02:29:49.963817+00:00
+modified: 2026-11-16T23:30:37.792897+00:00
+relationships:
+  related:
+  - DEV-594
+  - DEV-279
+  - DEV-600
+  - DEV-609
+  - DEV-583
+  - DEV-611
+  - DEV-598
+  - DEV-563
+comments:
+- date: 2026-11-16T03:15:04.430118+00:00
+  author: claude
+  text: |-
+    Fixed: a busy ticket's start asks T3 Code nothing, and an idle answer is cached for 30 s.
+
+    - `start_job_with_tasks_dir_mode` checks the registry and the active-jobs file first. `running_t3_thread` runs only when the ticket has no active job. The check inside the registry lock stays, for races.
+    - `RUNNING_T3_THREADS` is now `T3_THREAD_ANSWERS`: ticket → `(Instant, threads asked, Option<(thread, job)>)`. Running and idle answers are both cached for `T3_THREAD_RECHECK`, but only while the ticket's earlier threads stay the same. A job that ended since then means T3 Code is asked again at once.
+    - The lock is held only to read and write the cache, not while `t3` runs. The return type is unchanged. I told the [DEV-600](https://lotar.pyxzl.net/task/DEV-600) thread, which rebases onto this.
+    - New test `a_start_on_a_busy_ticket_or_after_an_idle_answer_asks_t3_code_nothing` (`dev503_harness_jobs_test.rs`): after a fix job, three starts (queued, busy, after cancel) together run `t3 thread show` once.
+    - `docs/help/agent.md` says what is cached.
+  report:
+    commits:
+    - hash: 5550d54d
+      what: DEV-594 043e01bd cherry-picked (the code this fixes, not on main yet; drops out on rebase once DEV-594 lands)
+    - hash: dcfbccef
+      what: registry check before t3; idle answer cached; no lock held during t3
+    checks:
+    - command: cargo nextest run --workspace -E test(/no_job_starts_while|a_start_on_a_busy_ticket/)
+      result: passed
+      reason: new test fails without the fix (4 shows vs 3)
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 405/405
+    - command: ui-review
+      result: not_run
+      reason: no pages, components or styles changed
+    next: Review, then merge after DEV-594 (or together with it)
+- date: 2026-11-16T04:34:00.524006+00:00
+  author: claude
+  text: |-
+    Review: passed. `dcfbccef` does what "Done when" asks; one minor test gap filed as [DEV-609](https://lotar.pyxzl.net/task/DEV-609).
+
+    - **Read:** the diff of `dcfbccef`, the ticket and the fix agent's comment, DEV-594, DEV-600, AGENTS.md, and main's recent commits to the 3 touched files.
+    - **Done when:**
+      - The active-job check (registry and other processes' active-jobs file) now runs before `running_t3_thread`.
+      - Both answers, running and idle, are cached for 30 s, keyed on the ticket's earlier threads.
+      - The lock is free while `t3` runs, and a failed `t3` still counts as not running.
+      - `docs/help/agent.md` says what is cached.
+    - **Test fails before the fix:** with the old `agent_job_service.rs` from `5550d54d`, `a_start_on_a_busy_ticket_or_after_an_idle_answer_asks_t3_code_nothing` fails (`left: 4, right: 3`). With the fix it passes. Restored, worktree clean.
+    - **Reran:**
+      - `cargo nextest run --test integration dev503`: 25/25 passed, DEV-594's test among them.
+      - `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+      - `rustfmt --check` and `prettier --check` on the changed files: clean.
+      - Not rerun: full `npm test`, `npm run smoke` (the fix agent reports them passed).
+    - **For the merge:**
+      - DEV-594 is on main now as `bab2586f`. The branch still has its copy `5550d54d`, so a plain merge conflicts.
+      - Rebase with only `dcfbccef` onto main: that applies cleanly (checked with `git merge-tree`).
+      - `agent/DEV-599` and `t3/cache-busy-ticket-t3-checks` point at the same commit, so there is no second copy of the fix.
+    - **Minor:** no test shows that a new earlier thread (a job that ended) drops the cached answer. Filed as [DEV-609](https://lotar.pyxzl.net/task/DEV-609).
+- date: 2026-11-16T05:27:16.112977+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-599 is on `main` as `01a9160e`.
+
+    - **Rebase:** dropped the DEV-594 copy `5550d54d` (the same changed lines as `bab2586f` on main) with `git rebase --onto main 5550d54d`.
+    - **Second rebase:** main moved on while the checks ran (DEV-583 `18314609`), so I rebased again.
+      - `dev503_harness_jobs_test.rs` conflicted: both sides add a new test at the same spot. I kept both tests.
+      - The rebased commit is `facd7d70`; amending the main checkout's pending `.tasks` changes into it gave `01a9160e`.
+    - **Checks on `facd7d70`, all passed:**
+      - `npm run lint:agent`
+      - `npm run test:agent`: 2249 Rust tests, 1548 UI tests, release and hook tests
+      - `npm run test:smoke:agent`: 405/405
+    - **Lockfiles and rules:** no lockfile changed, so no `npm ci`. No rules or config changed, so no `lotar trust`.
+    - **Push:** `git push` sent `18314609..01a9160e`. The pre-push hooks passed. DEV-611 is in progress but has no commits on main.
+    - **Branches:** `agent/DEV-599` still points at `dcfbccef`. It is checked out in LoTaR's worktree `agent-DEV-599-6144a08eff499af6`, so git wouldn't move it. The landed commit starts with `DEV-599`.
+  report:
+    commits:
+    - hash: 01a9160e
+      what: DEV-599 fix on main (rebased dcfbccef, .tasks amended in)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: 2249 Rust, 1548 UI, release and hook tests
+    - command: npm run smoke
+      result: passed
+      reason: 405/405
+    next: 'None: merged and pushed'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Afb8bc697-69d5-449f-896d-839c94b42ef2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Adb88551c-d16a-47b2-bce2-4d8e3a0512c6
+releases:
+- 7
+description: |-
+  Found in the DEV-594 review (043e01bd). running_t3_thread in crates/lotar-lib/src/services/agent_job_service.rs (start_job_with_tasks_dir_mode, line ~300) runs before the registry/active-job check and caches only a running thread. While a ticket's queue entry waits for a running non-T3 job (DEV-279), or its earlier threads have all ended, each 300 ms worker poll runs t3 thread show once per earlier thread (about 0.5 s each), with the global RUNNING_T3_THREADS mutex held, so other tickets' job starts wait behind those calls. Check: queue an entry for a ticket with several ended T3 threads while a codex job runs on it; count t3 processes.
+
+  Builds on DEV-594 (043e01bd, not on main yet): this branch carries it as its first commit.
+
+  ## Done when
+
+  - [ ] A start on a ticket with an active job (this process's registry, or another process's active-jobs file) fails with "already has an active job" before any `t3 thread show` runs.
+  - [ ] The answer "no earlier thread runs" is cached per ticket for `T3_THREAD_RECHECK` (30 s), like "a thread runs": a second start in that window runs no `t3`.
+  - [ ] A cached answer counts only while the ticket's earlier threads are the ones it was found for: a new earlier thread on the ticket (a job ended since) asks T3 Code again at once.
+  - [ ] `RUNNING_T3_THREADS` is not locked while `t3` runs; other tickets' starts don't wait for it.
+  - [ ] A `t3` call that fails counts as "not running", as before (no change).
+  - [ ] Test: in-process, after a T3 fix job on the ticket, a queued start, a start refused as busy, and a start after cancelling run `t3 thread show` once in all.
+  - [ ] DEV-594's test `no_job_starts_while_t3_code_still_runs_an_earlier_jobs_thread` still passes; `docs/help/agent.md` says what is cached.
+history:
+- at: 2026-11-16T02:29:51.877029+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-279"]}'
+- at: 2026-11-16T02:29:52.558485+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-16T02:29:55.839136+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-16T02:29:59.174033+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Afb8bc697-69d5-449f-896d-839c94b42ef2
+- at: 2026-11-16T02:33:07.076539+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-600"]}'
+- at: 2026-11-16T02:33:41.244313+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +13 -1 lines
+- at: 2026-11-16T03:15:17.242145+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-16T04:27:08.544340+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Adb88551c-d16a-47b2-bce2-4d8e3a0512c6
+- at: 2026-11-16T04:33:13.898423+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-609"]}'
+- at: 2026-11-16T04:34:08.247031+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-16T05:27:16.444519+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-583","DEV-611"]}'
+- at: 2026-11-16T05:27:24.248695+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-16T05:32:51.970337+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-598"]}'
+- at: 2026-11-16T05:43:32.524593+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-563"]}'
+- at: 2026-11-16T23:30:37.792897+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#7'
+- at: 2026-12-23T18:17:44.927827+00:00
+  actor: claude
+  changes:
+  - field: archived

@@ -1,0 +1,225 @@
+title: Full smoke run fails 12 browser tests and leaves three temporary entries
+status: Done
+priority: Medium
+type: Bug
+reporter: codex
+assignee: '@merge'
+created: 2026-11-15T21:29:20.908261+00:00
+modified: 2026-11-22T08:42:55.843178+00:00
+relationships:
+  blocks:
+  - DEV-580
+  related:
+  - DEV-132
+  - DEV-170
+  - DEV-223
+  - DEV-352
+  - DEV-399
+  - DEV-466
+  - DEV-575
+  - DEV-580
+  - DEV-530
+  - DEV-520
+  - DEV-587
+  - DEV-581
+  - DEV-590
+  - DEV-597
+  - DEV-720
+  - DEV-784
+comments:
+- date: 2026-11-15T21:57:35.665149+00:00
+  author: claude
+  text: 'Seen again in the DEV-520 merge, 2026-11-15: `ui.backlog-order` 1440px `dragTo` 30 s timeout at load ~235 (and global-actions + backlog-order 390px at load ~100); the spec passed alone.'
+- date: 2026-11-15T22:11:13.010162+00:00
+  author: claude
+  text: |-
+    Fixed: smoke suites no longer overlap, and a timed-out test leaves nothing in the temp folder.
+
+    - **Cause of the 12 failures:** two smoke suites on one machine starve each other's Chromium. They are all 30 s action timeouts or 15 s polls, not wrong values (`ui.question-comments:108` is a poll too).
+      - One suite passed 404/404 at load 286 (another session's 12 `yes` + nextest).
+      - Two suites side by side: one failed, `ui.theming` `fill` timed out waiting for "visible, enabled and editable" (load 246, swap 7.5/9 GB).
+      - DEV-580's run changed only a Rust test, so its tree could not cause UI failures.
+    - **Fix 1:** `smoke/helpers/run-lock.ts` (global setup) holds port `47586` for the run, so a second run waits (30 min max). The OS frees the port when a run dies; nested runs skip the lock via `LOTAR_SMOKE_LOCK_HELD`.
+    - **Cause of the leftovers:** Vitest gives up on a timed-out test, but the test's `finally` hasn't run yet when the run ends. Reproduced the exact 3 entries: `playwright-artifacts-*`, `playwright_chromiumdev_profile-*`, workspace.
+    - **Fix 2:** `smoke/helpers/owed-cleanup.ts`. `withBrowser`, `launchAndWaitReady` and `SmokeWorkspace` register what they open. After a file with a failed test, `setup.ts` closes browsers and servers, then removes workspaces. After a passing file nothing is cleaned, so the guards still catch real leaks.
+    - **Regression test:** `harness.failed-test-cleanup` runs a nested Vitest on `smoke/fixtures/timed-out-test`. It fails without fix 2 (`Tests left 3 entries`) and passes with it.
+    - Two parallel suites with the lock: the second waited, and both passed 405/405.
+  report:
+    commits:
+    - hash: 1a046e9a
+      what: smoke run lock + cleanup of timed-out tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: 2223 Rust, 1548 UI
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 405/405 twice; two parallel suites also 405/405 each
+    next: Review, then merge
+- date: 2026-11-15T22:34:23.159824+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `1a046e9a`, the full diff against main, ticket comments and related-ticket history, smoke guidance, and recent main history for the changed helpers. No blocking or minor findings.
+    - Changes stay within the harness: serialize smoke runs and clean resources still owned by failed tests. The nested timeout fixture exercises the existing temp/server guards; included regression passed.
+    - Fresh build-first `npm run test:smoke:agent` passed `405/405` across `118` files. Fix-agent evidence records repeated full passes and two overlapping invocations serialized successfully.
+    - Initial focused attempt was socket-blocked; approved retry ran before a binary existed. The subsequent build-first full run passed. No tracked files changed; no UI changes or screenshots required. Status and assignee unchanged.
+    - No durable guidance finding.
+  report:
+    checks:
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 405/405, 118 files; approved unsandboxed run
+    - command: npm run lint
+      result: not_run
+      reason: fix-agent pass reviewed; no source edits
+    - command: npm test
+      result: not_run
+      reason: fix-agent pass reviewed; no source edits
+    next: Merge reviewed commit 1a046e9a
+- date: 2026-11-15T22:57:27.962072+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `dd2d857b` on `main` and `origin/main`.
+
+    - Rebased `1a046e9a` twice: main moved to `51fee8d1` (DEV-520), then `e5762570` (DEV-581) while checks ran. No conflicts, no lockfile change, so no `npm ci`.
+    - Hash changed, so all checks reran in the worktree: `npm run lint:agent` passed; smoke (the ticket's check) passed **405/405**, no `Tests left` entries.
+    - `npm run test:agent`: UI, release and hook tests passed; Rust 2227/2228. The one failure, `dev510_t3_session_test::a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads`, is a 60 s hang on main itself (3/3 runs here). This commit only changes `smoke/`. DEV-520's 22:19 comment diagnosed it (harnessmux reuses seqs after a takeover), with the fix `cdd2141c` waiting on that ticket and the harnessmux bug in DEV-590. I merged past it, as the DEV-520 merge did with unrelated failures.
+    - `merge --ff-only` worked; the main checkout's pending `.tasks` changes were amended in (owner 2026-11-12).
+    - No rules, profiles or config changed: no `lotar trust`.
+    - Merged from T3 branch `t3/fix-smoke-browser-failures-temp-cleanup`; `agent/DEV-586` still points at `1a046e9a`, same patch.
+  report:
+    commits:
+    - hash: dd2d857b
+      what: smoke run lock and cleanup after failed tests (rebased 1a046e9a, plus pending .tasks)
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: failed
+      reason: 2227/2228 Rust; only dev510 takeover test hangs, main's known bug (DEV-520 fix cdd2141c pending, DEV-590); UI, release, hooks passed
+    - command: npm run test:smoke:agent
+      result: passed
+      reason: 405/405, nothing left
+    - command: lotar trust
+      result: not_run
+      reason: no rules or config changed
+    next: 'None: merged and pushed'
+releases:
+- 7
+description: |-
+  Found 2026-11-15 during DEV-580 merge verification on 175e36d0 (main base f37cbaa0). Approved unsandboxed npm run test:smoke:agent built successfully, then failed 12/404 tests (392 passed, 191.04s). No merge performed. The DEV-466 agent independently passed 404/404 on its different source tree; load is a hypothesis, not a proven cause.
+
+  ## Failure evidence
+  - ui.backlog-order: 390px drag, line 79, test timed out at 120000ms.
+  - ui.board-state: line 103, .show-more-btn click timed out at 30000ms waiting for stability.
+  - ui.filter-autocomplete: line 244, help toggle colour poll timed out.
+  - ui.question-comments: line 108, expected zero question controls, received one.
+  - ui.reference-kinds: line 182, task row click timed out at 30000ms.
+  - ui.relationships: lines 113 (1440px fixes draft fill), 70 (390px Relationships tab click), 280 (wrapped suggestions tab click), 901 (dependency-lists summary click), all 30000ms timeouts.
+  - ui.sprints-responsive: lines 55 (1440px task row wait), 168 (844px Create sprint click), 30000ms timeouts.
+  - ui.theming: line 152, Repository skin option click timed out at 30000ms.
+  - Teardown: Tests left 3 entries: playwright-artifacts-UnVrAb, playwright_chromiumdev_profile-6u87EE, ui-task-order--44156-IQPO9mo696xz. Preserve diagnostic files; do not delete files another process may use.
+
+  ## Check
+  Run npm run test:smoke:agent. Compare focused spec runs and full-suite results; capture load and browser/server diagnostics before attributing failures to load. Earlier distinct precedents DEV-399, DEV-170, DEV-132, DEV-223 and DEV-352 are Done; DEV-575 only covers description preview dragging.
+
+  ## Done when
+  Explain and fix the failing assertions with appropriate regression coverage, ensure failed browser tests clean their owned temporary entries, and pass repeated full smoke runs. Split confirmed independent causes into linked tickets if needed.
+tags:
+- health
+custom_fields:
+  finding: smoke:browser-timeouts-dev580
+history:
+- at: 2026-11-15T21:29:21.467426+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-132","DEV-170","DEV-223","DEV-352","DEV-399","DEV-466","DEV-575","DEV-580"]}'
+- at: 2026-11-15T21:29:22.813757+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-15T21:36:34.565629+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-15T21:55:13.599130+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-530"]}'
+- at: 2026-11-15T21:57:34.055762+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-520"]}'
+- at: 2026-11-15T22:11:23.316926+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T22:20:13.892160+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-587"]}'
+- at: 2026-11-15T22:34:27.146263+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-15T22:57:28.998829+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-581","DEV-590"]}'
+- at: 2026-11-15T22:57:43.348900+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-15T23:19:54.416962+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-580"]}'
+- at: 2026-11-16T02:23:28.057428+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-597"]}'
+- at: 2026-11-16T23:30:37.144450+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#7'
+- at: 2026-11-19T19:27:09.114285+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-720"]}'
+- at: 2026-11-22T08:42:55.843178+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-784"]}'
+- at: 2026-12-23T18:17:42.611159+00:00
+  actor: claude
+  changes:
+  - field: archived

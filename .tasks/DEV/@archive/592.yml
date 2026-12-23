@@ -1,0 +1,471 @@
+title: After a server restart, a non-empty agent queue stays idle until a new job is enqueued
+status: Done
+priority: High
+type: Bug
+reporter: claude
+assignee: mallox
+created: 2026-11-15T22:38:44.315409+00:00
+modified: 2026-11-17T01:57:47.151847+00:00
+relationships:
+  related:
+  - DEV-524
+  - DEV-595
+  - DEV-594
+  - DEV-593
+  - DEV-598
+  - DEV-563
+  - DEV-530
+comments:
+- date: 2026-11-15T22:58:47.097053+00:00
+  author: claude
+  text: |-
+    Fixed: `lotar serve` now starts the queue worker at startup when entries wait; `lotar agent queue` tells stopped from waiting; new `lotar agent queue resume`.
+
+    - Cause: the worker is a detached process that exits only on an empty queue; a killed worker (launch agent restart) left the queue file, and only an enqueue spawned a new one.
+    - `AgentQueueService::resume` (`agent_queue_service.rs`) runs in `serve_handler.rs` right after orphan recovery; a failure prints a warning and the server serves anyway.
+    - `lotar agent queue`: `Worker: active|stopped|idle`, plus a `Queue:` line saying why entries wait (free slot under `max_parallel_jobs`, ticket's running job, or no worker → run `resume`). JSON adds `worker_state` and `reason`; existing fields unchanged.
+    - Prerequisite waits leave the queue (DEV-524), so they aren't a queue state; written into "Done when".
+    - Tests: `tests/dev592_queue_resumes_after_restart_test.rs` (serve over a queued entry, resume, stopped state). The serve test fails with the hook removed.
+    - Not done: no periodic watchdog while the server runs; a worker killed while serve keeps running still needs `resume` or an enqueue.
+    - Docs: `docs/help/agent.md`.
+  report:
+    commits:
+    - hash: 192801fb
+      what: serve starts the worker over a non-empty queue; agent queue states; agent queue resume
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: one flaky failure under load (dev510 a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads, 60 s), passes alone in 8 s; UI, release, hooks passed
+    - command: npm run smoke
+      result: passed
+    - command: cargo nextest --workspace -E test(dev592)
+      result: passed
+      reason: fails with the serve hook removed
+    next: Review, then merge
+- date: 2026-11-15T23:25:08.295624+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - Reviewed `192801fb`, the full seven-file commit, current main history, ticket description/history/comments and related DEV-524. No UI changes or stray files in the commit. The larger two-dot diff includes newer main changes absent from this branch, not changes introduced by this commit.
+    - `crates/lotar-lib/src/services/agent_queue_service.rs:205-207`: `resume` propagates worker-lock and spawn errors; the CLI propagates them as nonzero exit. Done when explicitly permits nonzero only when the queue cannot be read. Handle worker-start failures as a reported stopped state with exit 0, and add a regression test (or obtain an owner-approved contract change).
+    - `crates/lotar-lib/tests/dev592_queue_resumes_after_restart_test.rs:81`: focused test command fails the mandatory temp cleanup gate: `tests left 1 entries in the temp folder ... .lotar-test-scratch`. All three test assertions pass, but this is not a passing check. Ensure jobs/workers finish and all test scratch resources are cleaned before fixtures disappear; rerun the guarded command.
+    - Coverage also omits an already-running worker, server startup with an empty queue, startup failure warning while serving, and active queue reasons. Add boundary coverage for these promised cases.
+    - `npm run lint:agent` passed. Focused Rust run initially stopped at sccache sandbox denial; approved retry had the same error; documented `RUSTC_WRAPPER=` fallback compiled and ran the tests, then failed cleanup. Full tests and smoke were not rerun. `git diff --check main...HEAD` passed; tracked files remain unchanged.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: RUSTC_WRAPPER= npm run test:rust:agent -- dev592
+      result: failed
+      reason: 3 assertions passed; temp guard found .lotar-test-scratch
+    - command: npm test
+      result: not_run
+      reason: focused review run instead
+    - command: npm run smoke
+      result: not_run
+      reason: blocking findings; no UI changes
+    next: Fix resume error contract and test cleanup, add missing boundary coverage, rerun gates
+- date: 2026-11-16T00:10:05.201606+00:00
+  author: claude
+  text: |-
+    Rework done: all three review findings fixed in amended `ed1eb876`.
+
+    - **Exit code on worker-start failure:** `AgentQueueService::resume` returns `Err` only when the queue can't be read; a lock or spawn failure goes into `ResumeOutcome.error`. `agent queue resume` exits 0, prints a warning, JSON `worker_state: "stopped"` plus `error`. `lotar serve` warns and serves on.
+    - **Temp leftovers:** the detached worker outlived the tests and wrote after the fixture was gone. `Workspace` now waits on drop until the worker is gone and no job runs; the guarded runner passes with no leftovers.
+    - **Coverage added** (`dev592_queue_resumes_after_restart_test.rs`): empty queue at serve start → no worker; worker can't start (lock dir read-only) → serve warns and keeps running, `resume` exits 0 with `error`; running worker → `resume` leaves it alone (`started: false`, "already runs"); active reason "waiting for a free slot … max_parallel_jobs 1".
+    - Docs: `docs/help/agent.md` mentions the failure case.
+  report:
+    commits:
+    - hash: ed1eb876
+      what: amended; resume reports worker-start failures with exit 0, tests wait for the worker, boundary tests
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2235 Rust tests incl. temp-folder gate, UI, release, hooks
+    - command: npm run smoke
+      result: passed
+    - command: node scripts/rust-test-runner.mjs --agent -E test(/^dev592_/)
+      result: passed
+      reason: 7 tests, no temp leftovers
+    next: Review again, then merge
+- date: 2026-11-16T00:25:57.487812+00:00
+  author: automation
+  text: The review job job-20261116T002211.471Z-27 failed (lotar agent logs job-20261116T002211.471Z-27); the merge goes ahead without a review.
+- date: 2026-11-16T00:41:19.760450+00:00
+  author: automation
+  text: The merge agent's job job-20261116T004114.013Z-35 failed (lotar agent logs job-20261116T004114.013Z-35); the fix agent retries it on branch t3/6a0c93c5.
+- date: 2026-11-16T00:42:05.781181+00:00
+  author: automation
+  text: The fix agent's job job-20261116T004159.353Z-41 failed (lotar agent logs job-20261116T004159.353Z-41); @fix-codex retries it on branch t3/492c072e.
+- date: 2026-11-16T00:42:57.455653+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261116T004250.883Z-47 failed again (lotar agent logs job-20261116T004250.883Z-47). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-codex: Retry with @fix-codex
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-codex
+      label: Retry with @fix-codex
+      set:
+        assignee: '@fix-codex'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-16T02:11:00.746883+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: commit `ed1eb876` (`git diff main...HEAD`: 7 files, no stray files, no `.tasks` edits), the ticket's "Done when", the fix and rework comments, Codex's blocking review, DEV-524, AGENTS.md.
+    - Each "Done when" item holds:
+      - `serve_handler.rs:295` calls `AgentQueueService::resume` after orphan recovery; empty queue starts nothing; a held lock means a worker runs and is left alone; a start failure warns and serves on.
+      - `lotar agent queue` reports `active`/`stopped`/`idle` with a `reason`; `stopped` names `lotar agent queue resume`; `worker_running`, `pending`, `running_jobs`, `queued_jobs` unchanged.
+      - `agent queue resume` returns `Err` only when the queue can't be read; worker-start failures give exit 0, `worker_state: "stopped"` and `error` (Codex's finding fixed).
+      - `docs/help/agent.md` describes the states, `resume` and the failure case.
+    - Failing test before the fix: holds by the code — besides `resume`, only an enqueue, a worker exiting with entries left and automation call `ensure_worker`, so without the hook `serve_starts_the_worker_for_a_queue_left_behind` waits for a job that never runs. I didn't revert the hook to run it.
+    - Earlier blocking findings: the exit code, the temp leftovers (the `Workspace` drop now waits for the worker) and the missing boundary tests are all fixed.
+    - Reran: `npm run test:rust:agent -- dev592` 7/7 passed, temp guard clean; `npm run lint:agent` passed. Worktree unchanged afterwards.
+    - No UI change. No tickets filed.
+  report:
+    checks:
+    - command: npm run test:rust:agent -- dev592
+      result: passed
+      reason: 7 of 7, temp guard clean
+    - command: npm run lint:agent
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite, fix agent ran it after rework
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; fix agent ran it
+- date: 2026-11-16T02:49:19.015402+00:00
+  author: claude
+  text: |-
+    Fix retry: the work was already done; rebased it onto main and rechecked, all green.
+
+    - The failed merge and fix retries died on usage limits (`job-20261116T004114.013Z-35`, `job-20261116T004250.883Z-47`), not on the work.
+    - `ed1eb876` rebased cleanly onto main `40670683` as `6c922211` (signed; `git range-diff` shows the patch unchanged).
+    - Checks on `6c922211`: `npm run lint:agent`, `npm run test:agent` (Rust, UI, release, hooks) and `npm run smoke` (405 tests) passed.
+    - Branch `t3/492c072e`; no file changes beyond the earlier commit.
+  report:
+    commits:
+    - hash: 6c922211
+      what: DEV-592 fix, rebased unchanged from ed1eb876 onto main 40670683
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+    - command: npm run smoke
+      result: passed
+    next: Review on another model, then the merge agent lands 6c922211
+- date: 2026-11-16T03:07:22.283891+00:00
+  author: claude
+  text: |-
+    Fix retry (thread on `t3/e61fb666`): nothing new to do; the work is already finished on `t3/492c072e`.
+
+    - `t3/492c072e` holds `6c922211`, the rebased and rechecked copy of `ed1eb876` (see the 02:49 comment). This branch only has the older `ed1eb876`, so I made no change and no commit, to avoid a second copy.
+    - Main has since moved to `d4750e91` (DEV-595). The merge agent rebases `6c922211` onto it.
+    - Status and assignee are unchanged (HelpNeeded, mallox). The open question is the automation's retry prompt, and the answer is to merge `t3/492c072e`.
+- date: 2026-11-16T03:08:54.997321+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-592 is on main as `7a19ab6d`.
+
+    - The earlier merge job and fix retries failed on the Claude API rate limit, not on the work. That left the ticket at HelpNeeded. The second review also hit the limit, so this merge went ahead without it.
+    - Rebased onto main twice: once onto `40670683`, then onto `d4750e91` (DEV-595) after main moved during the checks. No conflicts and no lockfile changes.
+    - `git -C <root> merge --ff-only`, then the pending `.tasks` changes amended into that commit, then `git push` (`d4750e91..7a19ab6d`). The pre-push hook passed.
+    - First `test:agent` run: `storage::transaction::tests::concurrent_transactions_serialize_on_the_coordinated_locks` timed out on a lock at load average ~80. It passed 3/3 on its own and in the full rerun. DEV-592 doesn't touch `lotar-core`.
+    - The old `agent/DEV-592` branch in worktree `agent-DEV-592-03ba6c0307818015` still points at the pre-rebase `ed1eb876`. I left it alone.
+  report:
+    commits:
+    - hash: 7a19ab6d
+      what: DEV-592 fix rebased onto main (was ed1eb876), with pending .tasks changes amended in
+    checks:
+    - command: npm run lint:agent
+      result: passed
+      reason: on 0741025c and again on 472a8049 after main moved
+    - command: npm run test:agent
+      result: passed
+      reason: on 0741025c (2237 Rust, 1548 UI, release, hooks); first run failed one unrelated lotar-core lock test at load avg ~80, it passed 3/3 alone and in the full rerun
+    - command: npm run test:rust:agent
+      result: passed
+      reason: on 472a8049 after the second rebase, 2238 tests
+    - command: npm run smoke
+      result: passed
+      reason: on 0741025c, 405 tests; not rerun on 472a8049 (DEV-595 only touched agent_job_service.rs, a Rust test, one docs line)
+    - command: second review
+      result: not_run
+      reason: review job hit the API rate limit, automation sent the merge on without it
+    - command: lotar trust
+      result: not_run
+      reason: no rules or config changed
+    next: 'None: the ticket goes to Done when this job ends'
+- date: 2026-11-16T03:53:05.207599+00:00
+  author: claude
+  text: |-
+    Merge: nothing to merge, the fix is already on main and pushed.
+
+    - `git rebase main` dropped `ed1eb876`: "patch contents already upstream" as `7a19ab6d` (same code, only the `.tasks` amend differs)
+    - `origin/main` contains `7a19ab6d`; `git log @{u}..` in the main checkout is empty, so there's nothing to push
+    - The commit changes no rules or config; `lotar trust --status` says Trusted
+    - Main checkout left as it was: its uncommitted `.tasks` changes don't sit on a commit of mine, so no amend
+  report:
+    commits:
+    - hash: 7a19ab6d
+      what: DEV-592 fix, already on main and origin/main
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: nothing to merge, the fix landed earlier
+    - command: npm test
+      result: not_run
+      reason: nothing to merge
+    - command: npm run smoke
+      result: not_run
+      reason: nothing to merge
+    next: none
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A64ee8131-7181-4973-9f22-9b8e73b9e1aa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab7c500a9-f749-4c5f-9f0c-08ccea2aa0f6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A01012c5d-c108-496e-9cc6-bad7794a7894
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A107f2550-a229-4816-b920-d814b2851f3d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A140b7670-fbae-43e1-b402-26593e485856
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A29000f68-1ede-4764-b872-7846b217c776
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3b2c8ec3-be3e-4315-b91e-3843b9a329a9
+releases:
+- 7
+description: |-
+  After the lotar server restarts, a queue that still holds tickets stays idle: the queue worker starts only when a new job is enqueued. Found by the chief of staff on 2026-11-15 in local; nothing moved 13 queued tickets until someone queued another job.
+
+  ## What happened
+  - `lotar agent queue` in ~/Development/local: `Worker: idle | Running: 0 | Queued: 13`.
+  - The owner allowed a restart of the launch agent `net.pyxzl.lotar.local` (it runs `lotar serve`). After the restart the worker was still idle with the same queue.
+  - It started only when the chief of staff queued LOCA-333's review (`lotar agent run ... --agent review`); then the worker ran the whole queue.
+
+  ## Cause
+  The worker is a detached `lotar agent worker` process; it exits only when the queue is empty, and only an enqueue (or a worker that exits with entries left) starts one. A worker that is killed (here with the launch agent's restart) leaves the queue file behind, and `lotar serve` didn't look at it at startup.
+
+  ## Expected
+  `lotar serve` (and any process that owns the queue worker) starts the worker at startup when the queue isn't empty, as it does after an enqueue.
+
+  ## Done when
+  - [ ] `lotar serve` started over a non-empty queue starts its worker within seconds, with no enqueue after the start (integration test: entries queued with the worker disabled, then a server starts and the job runs). An empty queue starts no worker. A worker already running is left alone (one worker per tasks directory, as before). If the worker can't be started, the server prints a warning and serves anyway.
+  - [ ] `lotar agent queue` says which state the worker is in, so a check can tell a stopped worker from a waiting one:
+    - `active` — a worker process runs; with entries left it says what they wait for (a free slot under `agent.worktree.max_parallel_jobs`, or the ticket's running job).
+    - `stopped` — entries are queued but no worker process runs; it names `lotar agent queue resume`.
+    - `idle` — no entries, no worker.
+    - JSON gets `worker_state` (`active`/`stopped`/`idle`) and `reason` (text or null); the existing fields (`worker_running`, `pending`, `running_jobs`, `queued_jobs`) stay as they are.
+    - Entries waiting for prerequisites leave the queue (DEV-524: the ticket is marked blocked), so they are not a queue state.
+  - [ ] `lotar agent queue resume` starts the worker for the tasks directory without queueing a job (standards STD-113 proposal): with entries and no worker it starts one and says so; with a worker running or an empty queue it changes nothing and says why; exit 0 in these cases, non-zero only when the queue can't be read. JSON: `{"pending": N, "worker_state": ...}`.
+  - [ ] `docs/help/agent.md` describes the states and `resume`.
+history:
+- at: 2026-11-15T22:38:44.990878+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-15T22:44:48.211002+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-15T22:46:22.519676+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +12 -3 lines
+- at: 2026-11-15T22:46:22.695977+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-524"]}'
+- at: 2026-11-15T22:58:57.510598+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T23:20:08.209609+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A64ee8131-7181-4973-9f22-9b8e73b9e1aa
+- at: 2026-11-15T23:25:09.272968+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-11-15T23:25:23.989594+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-11-15T23:58:53.638232+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-15T23:58:54.150557+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab7c500a9-f749-4c5f-9f0c-08ccea2aa0f6
+- at: 2026-11-16T00:10:14.910079+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-16T00:22:12.290168+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A01012c5d-c108-496e-9cc6-bad7794a7894
+- at: 2026-11-16T00:25:57.175400+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-16T00:41:14.933010+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A107f2550-a229-4816-b920-d814b2851f3d
+- at: 2026-11-16T00:41:19.276849+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: review-returned
+    new: review-returned, merge-retried
+- at: 2026-11-16T00:41:59.519638+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-11-16T00:42:00.471136+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A140b7670-fbae-43e1-b402-26593e485856
+- at: 2026-11-16T00:42:05.576557+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-codex'
+  - field: tags
+    old: review-returned, merge-retried
+    new: review-returned, merge-retried, fix-retried
+- at: 2026-11-16T00:42:51.971993+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A29000f68-1ede-4764-b872-7846b217c776
+- at: 2026-11-16T00:42:57.379159+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-codex'
+    new: mallox
+- at: 2026-11-16T03:07:22.642651+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-595"]}'
+- at: 2026-11-16T03:21:19.187069+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-594"]}'
+- at: 2026-11-16T03:37:46.215910+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-593"]}'
+- at: 2026-11-16T03:51:44.016037+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-598"]}'
+- at: 2026-11-16T03:52:19.232227+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3b2c8ec3-be3e-4315-b91e-3843b9a329a9
+- at: 2026-11-16T03:53:12.143440+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Done
+- at: 2026-11-16T03:53:34.853251+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, merge-retried, fix-retried
+    new: ''
+- at: 2026-11-16T04:20:30.947790+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-563"]}'
+- at: 2026-11-16T23:30:37.327857+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#7'
+- at: 2026-11-17T01:57:47.151847+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-530"]}'
+- at: 2026-12-23T18:17:43.506157+00:00
+  actor: claude
+  changes:
+  - field: archived

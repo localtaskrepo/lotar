@@ -8,7 +8,9 @@
 use crate::config::types::{CustomFieldType, ResolvedConfig};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::types::{CustomFieldValue, CustomFields, Priority, TaskStatus, TaskType};
+use crate::utils::member::{is_builtin_directive, is_email_like, is_valid_username, member_for_comparison};
 use crate::utils::time::{self, Rfc3339};
+use std::path::Path;
 
 pub fn parse_status(raw: &str, config: &ResolvedConfig) -> LoTaRResult<TaskStatus> {
     TaskStatus::parse_with_config(raw, config).map_err(LoTaRError::ValidationError)
@@ -163,6 +165,65 @@ pub fn resolve_due_date(raw: &str, stored: Option<&str>) -> LoTaRResult<Option<S
         Ok(due_date) => Ok(Some(due_date)),
         Err(_) if unchanged => Ok(Some(raw.to_string())),
         Err(message) => Err(LoTaRError::ValidationError(format!("Due date validation failed: {message}"))),
+    }
+}
+
+/// Refuse `raw` unless it is a username, an email address, `@me`, or an `@name`
+/// (a person or an agent profile). `label` names the field in the message.
+pub fn check_person_format(label: &str, raw: &str) -> Result<(), String> {
+    let name = raw.trim();
+    if is_builtin_directive(name) || is_email_like(name) || is_valid_username(name) || name.strip_prefix('@').is_some_and(is_valid_username) {
+        return Ok(());
+    }
+    Err(if name.starts_with('@') {
+        "Invalid username format. Usernames can only contain letters, numbers, underscore, dash, and period.".to_string()
+    } else {
+        format!("{label} must be a username, email address, or @directive")
+    })
+}
+
+/// Which names a ticket takes as its assignee or reporter: the one check of
+/// every surface (DEV-1653). `strict_members` is enforced on top of it.
+#[derive(Clone, Copy)]
+pub struct PersonCheck<'a> {
+    pub config: &'a ResolvedConfig,
+    /// Where the current user is looked up; `None` leaves their name out.
+    pub tasks_dir: Option<&'a Path>,
+    pub project: Option<&'a str>,
+    /// The ticket's present assignee and reporter.
+    pub on_ticket: [Option<&'a str>; 2],
+}
+
+impl PersonCheck<'_> {
+    /// Accept a blank value (it clears the field), a well-formed name, and
+    /// any name lotar already knows: on the ticket, in the project's members
+    /// or defaults, or the current user's own (a git name such as "Sam
+    /// Example").
+    pub fn check(&self, label: &str, raw: &str) -> Result<(), String> {
+        let name = raw.trim();
+        if name.is_empty() {
+            return Ok(());
+        }
+        check_person_format(label, name).or_else(|refusal| {
+            let is_named = |known: &str| known.trim() == name || member_for_comparison(known) == name.to_ascii_lowercase();
+            let known = self.on_ticket.into_iter().flatten().any(is_named)
+                || self.config.members.iter().any(|member| is_named(member))
+                || [&self.config.default_assignee, &self.config.default_reporter].into_iter().flatten().any(|default| is_named(default))
+                || self
+                    .tasks_dir
+                    .is_some_and(|root| crate::utils::identity::resolve_current_user_for_project(Some(root), self.project).is_some_and(|user| is_named(&user)));
+            if known { Ok(()) } else { Err(refusal) }
+        })
+    }
+
+    /// [`Self::check`] of an assignee and a reporter about to be saved.
+    pub fn check_both(&self, assignee: Option<&str>, reporter: Option<&str>) -> LoTaRResult<()> {
+        for (label, value) in [("Assignee", assignee), ("Reporter", reporter)] {
+            if let Some(value) = value {
+                self.check(label, value).map_err(|message| LoTaRError::ValidationError(format!("{label} validation failed: {message}")))?;
+            }
+        }
+        Ok(())
     }
 }
 

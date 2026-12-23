@@ -1,0 +1,184 @@
+title: 'Flaky test: serve_reports_requested_port_exactly loses its reserved port to another process before serve binds it'
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-16T23:23:19.131862+00:00
+modified: 2026-11-17T06:37:38.002417+00:00
+relationships:
+  related:
+  - DEV-624
+  - DEV-612
+  - DEV-613
+  - DEV-615
+  - DEV-620
+  - DEV-577
+  - DEV-640
+comments:
+- date: 2026-11-16T23:54:29.864615+00:00
+  author: claude
+  text: |-
+    Fixed: requested-port tests retry with a fresh port when another process takes the reserved one first.
+
+    - New `spawn_serve_on_requested_port` in `crates/lotar-lib/tests/cli_serve_features_test.rs`: up to 5 attempts, retries only on `Failed to bind` naming that port; any other early exit still panics
+    - `serve_reports_requested_port_exactly` and `serve_short_port_flag_sets_requested_port` use it, so both still test an explicit `--port` / `-p`
+    - New test `requested_port_retries_when_the_reserved_port_is_taken_first` holds the first port with a live listener; it fails with 1 attempt (`Failed to bind to 127.0.0.1:57352 ... Address already in use`) and passes with the retry
+    - Ticket check: 20 parallel runs, 0 requested-port failures. 2 runs failed in `serve_honors_explicit_tasks_dir_for_api_requests` with status 0 (1.5 s read timeout), which is DEV-624, not filed again
+    - The disk is full (`df`: 250 MB free). I removed only this worktree's own `target/` and built against the main checkout's `target/` (`--cargo-profile local`, `RUSTC_WRAPPER=` because sccache failed with exit 254)
+  report:
+    commits:
+    - hash: d973e73b
+      what: requested-port serve tests retry with a fresh port when the reserved one is taken
+    checks:
+    - command: 'cargo nextest run --cargo-profile local -p lotar-lib --test integration cli_serve_features_test::'
+      result: passed
+      reason: 16/16
+    - command: '20 parallel runs of integration cli_serve_features_test:: --test-threads 15'
+      result: passed
+      reason: requested-port tests 0 failures; 2 runs failed in serve_honors_explicit_tasks_dir_for_api_requests (status 0 read timeout, DEV-624)
+    - command: cargo clippy --profile local -p lotar-lib --test integration -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check cli_serve_features_test.rs
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: disk full (250 MB free), full build impossible
+    - command: npm test
+      result: not_run
+      reason: disk full
+    - command: npm run smoke
+      result: not_run
+      reason: disk full
+    next: Review, then merge; rerun npm run lint/test/smoke once the disk has space
+- date: 2026-11-17T01:32:08.655008+00:00
+  author: claude
+  text: |-
+    Review: passed. `d973e73b` does what "Done when" asks and still tests an explicit `--port` / `-p`.
+
+    - Read: the commit's own diff (`git diff main...HEAD`, 1 test file), the ticket, `bind_server_socket` in `serve_handler.rs` (an explicit port never falls back, so the `Failed to bind … :<port>` match is the right retry trigger), and the two later commits on main to this file (`f0350293`, `a7715fae`). `git merge-tree` against main: no conflicts.
+    - `cargo nextest run --cargo-profile local cli_serve_features_test::`: 16/16 passed.
+    - Ticket check, 20 parallel runs at `--test-threads 15`: no requested-port failures. 9 runs failed in `serve_honors_explicit_tasks_dir_for_api_requests`, the DEV-624 timeout. Its fix `a7715fae` is on main but not in this branch's base, so it doesn't count against this change.
+    - Failed before: with `ATTEMPTS = 1` the new test fails with `Address already in use`. I put the file back afterwards.
+    - `rustfmt --check` and `cargo clippy --profile local -p lotar-lib --tests -D warnings`: clean.
+    - No stray files, nothing for the owner to decide. No tickets filed.
+- date: 2026-11-17T02:55:15.909859+00:00
+  author: claude
+  text: |-
+    Merged and pushed: main is at `033179f1c` (`dcc5d7eb8..033179f1c`).
+
+    - Rebased onto main three times while main moved on (DEV-612, DEV-615). DEV-620's old hash `1227e5bd` was dropped because it landed as `6a78ba884` with the same patch. No conflicts and no lockfile changes.
+    - `rust-test-runner.mjs --agent --no-fail-fast` on `4f040abaf`: 2282/2282 passed. The earlier run on `c5120b1b6` failed once in `dev503_harness_jobs_test::a_queue_entry_held_by_a_waiting_thread_says_so_once`, which also failed 4/10 when run alone. That test is outside this change and is already tracked in DEV-613 (Merging), so I filed no new ticket.
+    - I amended the main checkout's `.tasks` changes into the merged commit. No rules changed, so I didn't run `lotar trust`. Pushed with the hooks (fmt and clippy passed).
+    - Ticket check on main: 20/20 parallel `cli_serve_features_test::` runs passed.
+  report:
+    commits:
+    - hash: 033179f1c
+      what: DEV-627 retry the requested-port serve tests on a fresh port when the reserved one is taken (rebased d973e73b, task files amended in)
+    checks:
+    - command: npm run lint (lint:agent)
+      result: passed
+    - command: npm test (test:agent)
+      result: passed
+      reason: 2282 Rust, 1548 UI, release and hooks, on 4f040abaf; an earlier run on c5120b1b6 failed once in dev503 a_queue_entry_held_by_a_waiting_thread_says_so_once (DEV-613)
+    - command: npm run smoke (test:smoke:agent)
+      result: passed
+      reason: 405 tests
+    - command: 'integration-* cli_serve_features_test:: --test-threads 15, 20 parallel runs on main'
+      result: passed
+      reason: 20/20
+    - command: lotar trust
+      result: not_run
+      reason: no rule or config files changed
+    next: 'None: the job moves the ticket to Done'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A7e311be2-273f-45ee-8c00-e819945c4d5b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A6fc88e28-8bca-4ddc-a10e-b907a106023b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A96301267-0cef-48b0-be52-a1dab8661472
+releases:
+- 8
+description: 'Found in DEV-624 (2026-11-16): 1 of 11 parallel runs of `target/local/deps/integration-* cli_serve_features_test:: --test-threads 15` at load ~140 failed in `serve_reports_requested_port_exactly` (`crates/lotar-lib/tests/cli_serve_features_test.rs:333`): panic at `:48`, serve exited before a readiness banner. Likely cause: `reserve_ephemeral_port` binds port 0, drops the listener, then serve binds the number; another test or process can take it in between (`serve_short_port_flag_sets_requested_port` uses the same pattern). Check: run that command 20 times under load. Done when the requested-port tests no longer fail when the reserved port is taken first (retry with a new port, or another way that still tests an explicit --port).'
+tags:
+- health
+custom_fields:
+  finding: flaky-test:serve_reports_requested_port_exactly
+history:
+- at: 2026-11-16T23:23:19.685683+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-624"]}'
+- at: 2026-11-16T23:23:20.535672+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-16T23:50:27.639574+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-16T23:50:28.476714+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A7e311be2-273f-45ee-8c00-e819945c4d5b
+- at: 2026-11-16T23:54:39.677353+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T00:20:33.780872+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A6fc88e28-8bca-4ddc-a10e-b907a106023b
+- at: 2026-11-17T01:26:02.652689+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A96301267-0cef-48b0-be52-a1dab8661472
+- at: 2026-11-17T01:50:51.493402+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-17T02:55:16.182987+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-612","DEV-613","DEV-615","DEV-620"]}'
+- at: 2026-11-17T02:55:35.064686+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-17T02:57:43.750434+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-577"]}'
+- at: 2026-11-17T03:49:19.923913+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-640"]}'
+- at: 2026-11-17T06:37:38.002417+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#8'
+- at: 2026-12-23T18:17:50.241121+00:00
+  actor: claude
+  changes:
+  - field: archived

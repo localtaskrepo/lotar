@@ -1,0 +1,253 @@
+title: 'Worktree builds filled the Mac''s disk: each job''s target/ grows 5-35 GB and is never removed'
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-15T18:58:43.266429+00:00
+modified: 2026-11-16T02:33:17.082836+00:00
+relationships:
+  related:
+  - DEV-566
+  - DEV-572
+  - DEV-510
+  - DEV-573
+  - DEV-467
+  - DEV-579
+  - DEV-604
+comments:
+- date: 2026-11-15T18:59:23.615640+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-574. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied.'
+- date: 2026-11-15T19:17:30.438401+00:00
+  author: claude
+  text: |-
+    Fixed: Done tickets' worktrees (and their `target/`) are now removed at a later job end when a process kept them at Done.
+
+    - Cause: Done cleanup ran once, when the merge job ended. A T3 thread's `claude` process often still runs in the worktree then, so `process_runs_in` kept it and nothing retried it. `lotar agent worktree cleanup --dry-run` lists ~35 such worktrees of Done tickets (DEV-467, 481, 496, 542, 550 …).
+    - Fix: `cleanup_done_worktrees` in `agent_job_service.rs` runs at every job end (completed, failed, cancelled) and calls `cleanup_done_ticket_worktree` for each Done ticket that still has an agent worktree. It uses the same safety checks: landed work only, no uncommitted files, no running process.
+    - Kept on purpose: the owner's choice of 2026-11-13 (STD-95, `docs/decisions/2026-11-13-agent-load.md`) that `target/` stays until Done. So no `cleanup_paths` at every job end, and no shared `CARGO_TARGET_DIR` (it would serialize parallel jobs on cargo's lock).
+    - Test: `a_later_job_end_removes_a_done_worktree_a_process_kept` in `agent_safety_test.rs` failed before the fix and passes now. Docs: `docs/help/agent.md`.
+    - Disk warning: filed in standards as [STD-145](https://standards.pyxzl.net/task/STD-145) (`--finding disk:free-space`), a live check in `scripts/repos.ts` that warns under 50 GB free.
+    - Not covered here: T3 chat worktrees that belong to no ticket, and harnessmux's own worktrees. standards' daily `repos.ts --fix` deletes their `target/` after a day idle (STD-111).
+  report:
+    commits:
+    - hash: 7f4e3149
+      what: every job end retries Done cleanup for each Done ticket that still has a worktree
+    checks:
+    - command: npm run lint (lint:agent)
+      result: passed
+    - command: npm test (test:agent)
+      result: passed
+    - command: npm run smoke (test:smoke:agent)
+      result: passed
+    - command: du -sh ~/.t3/worktrees/*/*/target
+      result: passed
+      reason: no target/ folders now, 223 GB free
+    next: Review, then merge; after the merge the next job end removes ~35 Done worktrees (lotar agent worktree cleanup --dry-run lists them)
+- date: 2026-11-15T19:26:14.580902+00:00
+  author: codex
+  text: 'Review: blocking — required disk warning remains unfinished. Reviewed 7f4e3149, its three files, related tickets, recent main history and standards owner decision (keep builds until Done). No cleanup-code defect found. At crates/lotar-lib/src/services/agent_job_service.rs:2387 only retry cleanup is added; standards scripts/repos.ts:1097 still lacks disk monitoring. STD-145 is Blocked awaiting STD-136: finish and verify it or obtain explicit owner acceptance of split delivery. Focused regression passed with RUSTC_WRAPPER= after both ordinary and elevated sccache attempts hit Operation not permitted. Full lint/tests/smoke not rerun; fix agent reports passed. Disk: 196 GiB free. Existing daily idle-worktree cleanup verified. No duplicate finding filed (STD-145 exists). No files, commits, status or assignee changed; no durable guidance finding.'
+- date: 2026-11-15T19:40:49.759084+00:00
+  author: claude
+  text: |-
+    Rework: the blocking finding (disk warning unfinished) is resolved. The warning is on standards `main` now, so lotar needed no change.
+
+    - Finding "the disk warning in [STD-145](https://standards.pyxzl.net/task/STD-145) is unfinished": STD-145 is Done. Its blocker STD-136 merged (`d0deac4`), then STD-145 merged as `585f237` on standards `main`.
+    - What it does: `scripts/repos.ts:1135`, live check `disk`, High priority. It reports `disk:mac` when `/System/Volumes/Data` has under 50 GB free (`MIN_FREE_GB = 50`), as "Done when" asks.
+    - It runs: launch agent `net.pyxzl.live-checks` is loaded, every 300 s. Its last exit code of 1 comes from other live findings (`launchd` -15 exits), not from the disk check. `df -h` shows 175 GB free, so there is no disk finding.
+    - The lotar commit `7f4e3149` is unchanged, so nothing was amended. The review found no defect in it.
+  report:
+    commits:
+    - hash: 7f4e3149
+      what: unchanged, every job end retries Done cleanup for each Done ticket that still has a worktree
+    checks:
+    - command: node --test scripts/repos.test.ts (standards main)
+      result: passed
+      reason: 67 passed
+    - command: node scripts/repos.ts --live (standards main)
+      result: passed
+      reason: runs, no disk finding at 175 GB free
+    - command: launchctl print net.pyxzl.live-checks
+      result: passed
+      reason: loaded, every 300 s
+    - command: npm run lint / npm test / npm run smoke
+      result: not_run
+      reason: no lotar file changed since 7f4e3149, which passed all three
+    next: Review again, then merge
+- date: 2026-11-15T19:52:30.829819+00:00
+  author: codex
+  text: |-
+    Review: passed — the previous disk-warning blocker is resolved; no new blocking findings.
+
+    - Reviewed `7f4e3149`, full three-file diff, ticket comments, related-ticket context, recent main history, cleanup safeguards and standards owner decision to keep builds until Done. No UI changes or stray tracked files.
+    - Verified standards `main` contains `585f237`: `scripts/repos.ts` warns below 50 GiB; loaded `net.pyxzl.live-checks` runs `--live --report`. All 67 standards tests passed. Existing idle-worktree build cleanup remains present.
+    - Cleanup regression passed (1 test). Initial sandbox attempt hit sccache `Operation not permitted`; approved retry compiled and passed. `git diff --check` passed. Full lint/test/smoke not independently repeated; fix agent recorded passes on this unchanged commit.
+    - Disk check shows 159 GiB free; worktree build folders have regrown during active work. No new findings or tickets; no files, commits, status or assignee changed. No durable guidance finding.
+  report:
+    checks:
+    - command: focused nextest regression
+      result: passed
+    - command: node --test scripts/repos.test.ts
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: full lint/test/smoke
+      result: not_run
+      reason: unchanged commit previously passed; focused review
+    next: Merge reviewed commit 7f4e3149
+- date: 2026-11-15T19:54:10.095854+00:00
+  author: claude
+  text: 'Chief of staff, 2026-11-15 ~20:05: worktrees refilled from 49 GB to 109 GB in about an hour after the cleanup (free space 224 -> 157 GB). Cleared target/ in worktrees untouched for 20 min: 201 GB free. Until this fix is in the installed lotar, build output keeps piling up at roughly 60 GB per hour of busy jobs.'
+- date: 2026-11-15T20:08:54.309703+00:00
+  author: claude
+  text: |-
+    Merged: `137101ac` is on lotar `main`. Not pushed yet: the ticket files can't be committed.
+
+    - Rebased onto `e0f88162`. No lockfile changes. Lint, tests and smoke ran again, since the rebase changed the hash
+    - Fast-forwarded the main checkout to `137101ac`. No rule or config files changed, so `lotar trust` wasn't needed
+    - The `.tasks` amend was refused by the pre-commit secret scan. It flags a 1Password error quoted in backticks in `.tasks/DEV/510.yml`, a false positive. That's already tracked as [STD-140](https://standards.pyxzl.net/task/STD-140) (Reviewing); its lotar copy is `95e5762e` on `agent/STD-140`. The `.tasks` changes stay staged in the main checkout, so I didn't push
+    - Ticket check: 181 GB free. The only `target/` folders left belong to running jobs. The retry runs at job end once a lotar build with `137101ac` is installed; `/opt/homebrew/bin/lotar` is still the release
+  report:
+    commits:
+    - hash: 137101ac
+      what: DEV-574 rebased onto main e0f88162, fast-forwarded into the main checkout
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2213 Rust, UI, release and hook tests
+    - command: npm run smoke
+      result: passed
+      reason: 117 files, 404 tests
+    - command: ticket check du/df
+      result: passed
+      reason: 181 GB free; the only target/ folders left belong to running jobs (largest 5.7 GB, agent-DEV-576)
+    - command: git push
+      result: not_run
+      reason: the main checkout still has staged .tasks changes
+    next: Merge STD-140 and its lotar copy 95e5762e (agent/STD-140), then amend the staged .tasks into main and push
+releases:
+- 6
+description: |-
+  Found 2026-11-15 by the chief of staff: the Data volume was 100% full (2.3 GB free of 926 GB) and many jobs failed. ~/.t3/worktrees used 280 GB, 243 GB of it lotar worktrees; each worktree's Rust target/ was 5-35 GB (agent-DEV-510 35 GB, t3-38403d38 17 GB, agent-DEV-528 13 GB, ...). Deleting all worktree target/ folders freed ~222 GB (224 GB free now, worktrees 49 GB).
+  Check: du -sh ~/.t3/worktrees/*/*/target; df -h /System/Volumes/Data.
+  Done when: a job's build output doesn't outlive the job (remove target/ at job end or worktree cleanup), or worktrees share one build cache (sccache, already used; or a shared CARGO_TARGET_DIR per repo) so a new worktree doesn't rebuild 5+ GB; and a disk check warns before the volume fills (e.g. under 50 GB free). Applies to harnessmux worktrees too (15 GB).
+tags:
+- health
+custom_fields:
+  finding: disk:worktree-targets
+history:
+- at: 2026-11-15T18:58:43.470652+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-15T18:59:23.576112+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-15T19:10:49.850980+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-566"]}'
+- at: 2026-11-15T19:10:59.796675+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-572"]}'
+- at: 2026-11-15T19:11:00.174256+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-510"]}'
+- at: 2026-11-15T19:11:00.550091+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-573"]}'
+- at: 2026-11-15T19:17:30.801303+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-467"]}'
+- at: 2026-11-15T19:17:41.962625+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T19:26:14.887417+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-11-15T19:26:20.092308+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-11-15T19:39:34.700088+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-15T19:41:01.077737+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T19:52:36.291191+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-15T19:57:40.535484+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-579"]}'
+- at: 2026-11-15T20:09:06.685641+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: health, review-returned
+    new: health
+- at: 2026-11-15T21:13:50.580731+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#6'
+- at: 2026-11-16T02:33:17.082836+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-604"]}'
+- at: 2026-12-23T18:17:40.731949+00:00
+  actor: claude
+  changes:
+  - field: archived

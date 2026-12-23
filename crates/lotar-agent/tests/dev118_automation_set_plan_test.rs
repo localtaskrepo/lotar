@@ -276,3 +276,33 @@ fn validation_warns_about_an_unreadable_due_date_but_not_a_template() {
         assert_eq!(warnings(fine), 0, "{fine:?}");
     }
 }
+
+/// DEV-1653: a rule can't set a name no other surface accepts. The ticket says
+/// so and the rule's other fields still apply; names the ticket holds work.
+#[test]
+fn an_unusual_name_is_skipped_and_reported() {
+    let (_tmp, tasks_dir) = workspace();
+    let mut storage = Storage::new(&tasks_dir);
+    let task = create_task(&mut storage, "People");
+    let file = tasks_dir.join("TEST/1.yml");
+    let seeded = std::fs::read_to_string(&file).unwrap() + "reporter: Sam Example\n";
+    std::fs::write(&file, seeded).unwrap();
+    set_automation(
+        &tasks_dir,
+        "    - name: People\n      when: {status: InProgress}\n      on:\n        updated:\n          set:\n            priority: High\n            assignee: \"not a person!!\"\n            reporter: \"${{ticket.reporter}}\"\n    - name: Back\n      when: {status: Done}\n      on:\n        updated:\n          set: {assignee: \"@reporter\"}\n",
+    );
+
+    start_in_progress(&mut storage, &task.id);
+    let after = TaskService::get(&storage, &task.id, None).unwrap();
+    assert_eq!((after.priority.to_string().as_str(), after.assignee.as_deref(), after.reporter.as_deref()), ("High", None, Some("Sam Example")));
+    let said: Vec<_> = after.comments.iter().map(|comment| comment.text.as_str()).collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("didn't set assignee 'not a person!!'") && said[0].contains("must be a username"), "{said:?}");
+
+    let preview = AutomationService::simulate(&tasks_dir, &task.id, AutomationEvent::Updated).expect("simulate");
+    assert!(preview.warnings.iter().any(|warning| warning.contains("assignee 'not a person!!' would be skipped")), "{:?}", preview.warnings);
+    assert_eq!(preview.task_after.expect("preview task").assignee, None);
+
+    TaskService::update(&mut storage, &task.id, TaskUpdate { status: Some("Done".into()), ..TaskUpdate::default() }).unwrap();
+    assert_eq!(TaskService::get(&storage, &task.id, None).unwrap().assignee.as_deref(), Some("Sam Example"));
+}

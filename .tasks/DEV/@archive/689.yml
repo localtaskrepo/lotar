@@ -1,0 +1,217 @@
+title: follow_ticket_work's DEV-687 rule (another branch keeps the ticket tip) has no test
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-11-18T02:27:08.953170+00:00
+modified: 2026-11-20T00:06:52.241331+00:00
+relationships:
+  related:
+  - DEV-687
+  - DEV-602
+  - DEV-652
+comments:
+- date: 2026-11-18T02:54:04.888798+00:00
+  author: claude
+  text: |-
+    Test added; one decision is yours before this is Done.
+
+    - New test `the_tickets_branch_follows_newer_work_when_an_older_thread_branch_keeps_its_fix` in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`: `agent/TEST-1` sits at `t3/topic-0`'s fix, newer `t3/topic-1` has TEST-1 work not built on it. Today the next job moves `agent/TEST-1` to `t3/topic-1` and notes "Its commits that t3/topic-1 lacks stay on t3/topic-0."
+    - It fails with DEV-687's `branch_keeping` check in `follow_ticket_work` removed (the DEV-602 guard then keeps the branch at the fix).
+    - Built on DEV-687's `7303f1e1b` (not on main yet, Merging): merge DEV-687 first.
+    - So the fix on `t3/topic-0` drops out of the review and merge; it isn't lost, only left on the old branch.
+
+    **Question:** should an older `t3/` branch of the same ticket count as keeping the ticket's work (keep today's behaviour, the test stays), or should only branches outside the ticket's own thread branches (like `backup/...`) count, so `agent/TEST-1` stays at the fix as DEV-602 had it?
+  report:
+    commits:
+    - hash: f8c79817d
+      what: test for follow_ticket_work moving agent/TEST-1 when an older t3 branch keeps the fix
+    checks:
+    - command: cargo nextest run --test integration the_tickets_branch_follows_newer
+      result: passed
+      reason: fails with DEV-687's branch_keeping condition removed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: 2361 Rust + 1548 UI
+    - command: npm run smoke
+      result: passed
+      reason: 405 tests
+    next: 'Owner decides: does an older t3 branch of the same ticket count as keeping the work? Then review and merge (after DEV-687)'
+- date: 2026-11-18T03:07:14.274485+00:00
+  author: mallox
+  text: 'Answer: outside-only (Only branches outside the ticket''s own thread branches count) (answered in INBOX-519)'
+- date: 2026-11-18T03:45:31.365651+00:00
+  author: claude
+  text: |-
+    Done as decided: only branches outside the ticket's own thread branches count as keeping its work.
+
+    - `branch_keeping` (`crates/lotar-agent/src/services/agent_job_service.rs`) now skips the ticket branch and every branch a job of the ticket logged as its worktree branch; applies in `follow_ticket_work` and `move_ticket_branch`. New helper `logged_branches`, also used by `unlanded_ticket_branch`.
+    - Tests in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`: with only `t3/topic-0` holding the fix, `agent/TEST-1` stays at it and the review starts from it (fails on the previous code); with `backup/TEST-1-fix` it moves to the newer work and the note names the backup.
+    - Amended my earlier commit into `d9d678448` (unpushed). Still built on DEV-687's `7303f1e1b`: merge DEV-687 first.
+  report:
+    commits:
+    - hash: d9d678448
+      what: only branches outside the ticket's own thread branches keep its work; two tests
+    checks:
+    - command: cargo nextest run --test integration dev503
+      result: passed
+      reason: 47 tests; the stays test fails on the previous code
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: 2362 Rust + 1548 UI
+    - command: npm run smoke
+      result: passed
+      reason: 405 tests
+    next: Review on another model, then merge after DEV-687 (this commit builds on 7303f1e1b)
+- date: 2026-11-18T04:21:30.699888+00:00
+  author: claude
+  text: |-
+    Review: passed. `d9d678448` does what the owner decided (only branches outside the ticket's own thread branches count) and covers both paths with tests.
+
+    - **Read:** the diff (`branch_keeping`, new `logged_branches`, `follow_ticket_work`, `move_ticket_branch` in `crates/lotar-agent/src/services/agent_job_service.rs`), the two new tests in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`, DEV-687 and its review, the owner's answer (INBOX-519), and the last 5 commits on `main` to both files.
+    - **Done when:** a test covers the `follow_ticket_work` path, and the owner decided (outside-only). The code matches that decision; `move_ticket_branch` gets the same rule, and that is the same decision.
+    - **Test fails before the fix:** with `main`'s `agent_job_service.rs`, `the_tickets_branch_stays_at_its_fix_that_only_its_own_thread_branch_also_has` fails; with the patch it passes. The backup test passes on both, which is expected.
+    - **Base:** DEV-687 is on `main` now (`3cbe25d9b`). `git rebase main` drops `7303f1e1b` as already upstream and leaves one clean commit, so the merge can go ahead.
+    - **Reran** on `main` plus the patch, in a scratch worktree (removed afterwards): `npm ci`, a workspace build, the dev503 tests, lint, and the agent tests. This worktree is unchanged.
+    - No blocking or minor findings; no tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run --workspace --test integration dev503
+      result: passed
+      reason: 47 tests, on main plus the patch
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+      reason: 2372 Rust, 1548 UI
+    - command: npm run smoke
+      result: not_run
+      reason: backend-only change, the fix agent ran it
+- date: 2026-11-18T04:58:57.902549+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-689` is in `main`.
+
+    - Rebased `agent/DEV-689` onto `main` (`4087da4c5c6e`): `b47946c969de`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-689` onto `main` (`78dd34675d44`): `21f1e0d80855`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `21f1e0d80855`
+    - Amended the pending `.tasks` changes into the merged commit: `902f85aa26d2`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 78dd34675
+      what: 'DEV-693 Agent job history: keep job records and logs by age (14 days) instead of the last 500 per repo'
+    - hash: 902f85aa2
+      what: DEV-689 follow_ticket_work's DEV-687 rule (another branch keeps the ticket tip) has no test
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Afa6b0b5b-e3f3-4a1b-854e-3d73db613432
+releases:
+- 10
+description: |-
+  Found: in review of DEV-687, follow_ticket_work (crates/lotar-agent/src/services/agent_job_service.rs) now moves agent/<ID> to a newer holder that doesn't build on the ticket tip when branch_keeping finds another local branch containing that tip. No test covers this path, and branch_keeping takes any branch: an older t3/topic-N that the ticket branch was pointed at earlier usually contains the tip, so the DEV-602 guard (the ticket branch stays when the newer branch doesn't build on its work) rarely holds now. The moved-away work then stays out of the review and merge.
+
+  Check: a test in crates/lotar-lib/tests/dev503_harness_jobs_test.rs where agent/TEST-1 sits at t3/topic-0's fix and a newer logged branch holds TEST-1 work not built on it; assert what the job does and that its note names the branch that keeps the fix.
+
+  Done: that path is covered by a test, and the owner has decided whether an older t3 branch of the same ticket counts as keeping the work.
+tags:
+- health
+history:
+- at: 2026-11-18T02:27:09.554905+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-602","TEST-1"]}'
+- at: 2026-11-18T02:27:09.799138+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-18T02:44:34.229179+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-18T02:44:35.027812+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Afa6b0b5b-e3f3-4a1b-854e-3d73db613432
+- at: 2026-11-18T02:54:14.515461+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-11-18T03:07:15.128399+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-18T03:40:09.479044+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-18T03:45:41.395377+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-18T04:21:36.756890+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-18T04:58:58.711590+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-18T05:17:48.740593+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-652"]}'
+- at: 2026-11-20T00:06:52.241331+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#10'
+- at: 2026-12-23T18:17:59.162135+00:00
+  actor: claude
+  changes:
+  - field: archived

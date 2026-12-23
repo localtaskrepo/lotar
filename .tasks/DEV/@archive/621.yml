@@ -1,0 +1,276 @@
+title: DEV-611's failed keep and the t3 handoff's thread line have no test
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-11-16T19:55:36.875709+00:00
+modified: 2026-11-17T06:37:37.534599+00:00
+relationships:
+  related:
+  - DEV-611
+  - DEV-624
+  - DEV-579
+  - DEV-591
+  - DEV-620
+  - DEV-622
+  - DEV-626
+comments:
+- date: 2026-11-16T23:29:57.237179+00:00
+  author: claude
+  text: |-
+    Done: both missing tests added; each fails when the code it covers is broken.
+
+    - `a_failed_keep_fails_the_job_and_starts_no_session` (`dev503_harness_jobs_test.rs`): a folder takes the kept log's name, so the keep fails. The job fails with "Could not keep the session …", no `session/new`, no new or kept record, and the old record and event log are unchanged
+    - `a_t3_handoff_names_the_skipped_sessions_thread` (`dev510_t3_session_test.rs`): a rework 56 min after the last use starts a second thread, and its handoff has `- Its T3 Code thread: t1`. The fake t3 now writes `thread start` prompts to a `prompts` file
+    - Checked: dropping the thread line, or carrying on after a failed keep, makes each test fail
+    - Also fixed a race in DEV-611's own test: `continue_job` now waits until the job leaves the active list (it failed once with "already has an active job" under load)
+    - DEV-611 wasn't on main when I started, so I cherry-picked it as `84ef6218` and told the DEV-611 merge thread. It has landed as `c9802f1d`, so a rebase drops the copy
+  report:
+    commits:
+    - hash: 1ff99b50
+      what: tests for a failed keep and the t3 handoff's thread line
+    - hash: 84ef6218
+      what: copy of DEV-611 3cf93d5e (now on main as c9802f1d); drops on rebase
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test
+      result: passed
+      reason: test:agent failed to compile with the disk full (sccache temp dir); rerun as RUSTC_WRAPPER= cargo nextest run --workspace (2261 passed) + test:ui/release/hooks passed
+    - command: npm run smoke
+      result: passed
+      reason: RUSTC_WRAPPER= npm run test:smoke:agent, 405 passed
+    next: Review, then merge (rebase onto main drops 84ef6218)
+- date: 2026-11-16T23:55:19.675900+00:00
+  author: automation
+  text: The review job job-20261116T235517.366Z-15 failed (lotar agent logs job-20261116T235517.366Z-15); the merge goes ahead without a review.
+- date: 2026-11-17T01:20:51.059685+00:00
+  author: claude
+  text: |-
+    Review: passed. Both "Done when" tests exist, pass, and fail when the code they cover is broken.
+
+    - Branch: `1ff99b50` (DEV-621) on top of `84ef6218`, a copy of DEV-611. Its patch is the same as `c9802f1d` on main, so the rebase drops it
+    - `a_failed_keep_fails_the_job_and_starts_no_session` (`dev503_harness_jobs_test.rs:285`): checks the "Could not keep the session …" failure, no `session/new`, no new or kept record, and that the old record and event log are unchanged
+    - `a_t3_handoff_names_the_skipped_sessions_thread` (`dev510_t3_session_test.rs:137`): a rework 56 min later (past the default 55) starts a second thread, and its handoff has `- Its T3 Code thread: t1`
+    - Tried breaking the code: turning the failed keep into `None` in `agent_job_service.rs:3053` makes the keep test fail; renaming the thread line at `:3120` makes the t3 test fail. That second check needs `cargo build` first, because the t3 test runs `target/debug/lotar`. Code restored afterwards, worktree clean
+    - The `continue_job` wait for jobs to end (DEV-611 flake fix) is test-only and makes sense
+    - Nothing outside the ticket's scope, no stray files. No minor findings, no tickets filed
+  report:
+    checks:
+    - command: cargo nextest run --test integration -E 'test(/dev503_harness_jobs_test|dev510_t3_session_test/)'
+      result: passed
+      reason: 45 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: fix agent ran it; only the two test files changed
+    - command: npm run smoke
+      result: not_run
+      reason: no UI or server change
+    next: 'Merge: rebase onto main drops the DEV-611 copy 84ef6218'
+- date: 2026-11-17T01:21:17.949908+00:00
+  author: claude
+  text: |-
+    Merged into local `main` as `eb762513`. Not pushed: local `main` and `origin/main` have diverged.
+
+    - Rebased three times, because main moved during the checks (DEV-624, then DEV-622). The copied DEV-611 commit `84ef6218` was dropped as already upstream. No conflicts and no lockfile changes
+    - lint, `npm test` (2279 Rust, 1548 UI, release, hooks) and smoke (405) passed on the final rebase `2e61d585`, which DEV-622's `web_server.rs` change touched
+    - `git merge --ff-only` landed it. The 17 pending `.tasks` files are amended into `eb762513` (signed). No rule or config files changed, so no `lotar trust`
+    - No push: origin has `d525fb55` "DEV-591 Release v0.15.2", which local `main` lacks. That is the open question on DEV-620 and DEV-624, which triage answered with "rebase and push". Those threads aren't running now, and the DEV-579 merge thread is landing work on the same `main`, so I didn't rebase the main checkout. `eb762513` goes out with that push
+    - A second "DEV-621 review" thread started at 01:07 UTC and is still running, although the work is merged
+  report:
+    commits:
+    - hash: eb762513
+      what: DEV-621 tests for a failed keep and the t3 handoff's thread line (on local main)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: 2279 Rust, 1548 UI, release and hooks
+    - command: npm run smoke
+      result: passed
+      reason: '405'
+    - command: git push
+      result: not_run
+      reason: local main and origin/main have diverged, see DEV-620/DEV-624
+    next: Push goes with the rebase onto origin/main d525fb55 that triage answered on DEV-620 and DEV-624
+- date: 2026-11-17T02:04:23.418601+00:00
+  author: claude
+  text: |-
+    Nothing to merge: DEV-621 is already on `main` and pushed, as `53e71990`.
+
+    - The branch still holds `1ff99b50` (DEV-621) and `84ef6218` (DEV-611 copy). Outside `.tasks` their diffs match `53e71990` and `c9802f1d` on `main` line for line. Only the amended `.tasks` files differ.
+    - `main` = `origin/main` = `547b748e`, so nothing is waiting to be pushed
+    - No rebase, no checks run, no `lotar trust`: nothing new would land
+- date: 2026-11-17T02:14:40.668251+00:00
+  author: automation
+  text: The merge agent's job job-20261117T014827.206Z-30 failed (lotar agent logs job-20261117T014827.206Z-30); the fix agent retries it on branch t3/test-failed-keep-t3-handoff.
+- date: 2026-11-17T02:56:35.709111+00:00
+  author: claude
+  text: |-
+    Nothing to do: DEV-621's tests are on `main` as `53e71990`.
+
+    - `1ff99b50` and `84ef6218` on this branch match `53e71990` and `c9802f1d` on `main` outside `.tasks`; `git cherry` only flags them because the `.tasks` files differ.
+    - No new commit, no checks run: nothing changed.
+  report:
+    checks:
+    - command: git diff of branch vs main commits (outside .tasks)
+      result: passed
+      reason: same patches
+    next: 'none: landed'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A1cff8da3-4797-4fb7-9f58-9e996bdebc9f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A82379814-5465-4e30-9664-a8d68148cac7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A231da3c4-3b76-4d3f-aa8a-78b14efd10b0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4aab10b9-d823-4940-9b0a-d794d6939114
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad882e4bc-369e-48f8-86e8-cb22a79054ce
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A1ce127ea-d05c-4a52-84df-d603ab0f69c2
+releases:
+- 8
+description: |-
+  Found in the review of DEV-611 (`3cf93d5e`).
+
+  ## Found
+  `a_skipped_session_is_kept_and_the_handoff_names_its_event_log` covers the kept log, the handoff and the next job's earlier sessions. Two "Done when" points have no test:
+  - `keep_session` fails (`agent_runner.rs`, the rename or `registry.save`): `run_job` ends the job failed and starts no session (`agent_job_service.rs`, the `handoff_from` match).
+  - The t3 handoff names the old T3 Code thread (`- Its T3 Code thread: <agent_session>` in `handoff_text`).
+
+  ## Done when
+  - [ ] A test: keeping fails (for example a read-only sessions folder, or a kept name already taken by a directory); the job ends failed with "Could not keep the session …", no new session record exists, and the old record and event log are still there.
+  - [ ] A t3 test (`dev510_t3_session_test.rs`): a rework past `continue_within_minutes` whose prompt names the old thread's id.
+history:
+- at: 2026-11-16T19:55:39.199285+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-16T19:55:44.584583+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-16T19:58:20.018479+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A1cff8da3-4797-4fb7-9f58-9e996bdebc9f
+- at: 2026-11-16T23:30:13.874720+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-16T23:55:17.961810+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A82379814-5465-4e30-9664-a8d68148cac7
+- at: 2026-11-16T23:55:19.494218+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-17T00:46:40.615415+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A231da3c4-3b76-4d3f-aa8a-78b14efd10b0
+- at: 2026-11-17T00:49:53.750192+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Reviewing
+- at: 2026-11-17T00:49:53.833102+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@review'
+- at: 2026-11-17T01:04:46.138285+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-624"]}'
+- at: 2026-11-17T01:07:43.011364+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4aab10b9-d823-4940-9b0a-d794d6939114
+- at: 2026-11-17T01:21:00.194481+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-17T01:21:18.340264+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-579","DEV-591","DEV-620","DEV-622"]}'
+- at: 2026-11-17T02:08:21.796876+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad882e4bc-369e-48f8-86e8-cb22a79054ce
+- at: 2026-11-17T02:10:20.420256+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: ''
+    new: merge-retried
+- at: 2026-11-17T02:55:14.128719+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-11-17T02:55:18.686001+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A1ce127ea-d05c-4a52-84df-d603ab0f69c2
+- at: 2026-11-17T02:57:43.514542+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-17T03:07:39.388879+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: merge-retried
+    new: ''
+- at: 2026-11-17T03:49:27.527326+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-626"]}'
+- at: 2026-11-17T06:37:37.534599+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#8'
+- at: 2026-12-23T18:17:48.997862+00:00
+  actor: claude
+  changes:
+  - field: archived

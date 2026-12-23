@@ -45,9 +45,15 @@ lotar assignee 42 jane@example.com --format=json
 
 ## Accepted assignee formats
 
-- Email: john.doe@example.com
-- Username: @john_doe (letters, numbers, underscore, dash)
-- Special: @me (resolved to your detected identity)
+A ticket's assignee and reporter take the same values, in the CLI, REST, MCP, question options and automation rules:
+
+- Username, with or without `@`: `john_doe`, `@john_doe` (letters, numbers, underscore, dash and period)
+- Email: `john.doe@example.com`
+- `@me` (resolved to your detected identity)
+- `@<agent profile>`: `@fix`
+- Any other name lotar already knows, such as `Sam Example`: your own resolved name, a name in the project's `members`, its default assignee or reporter, or the ticket's present assignee or reporter. Case doesn't matter.
+
+Anything else is refused and nothing is saved, neither the ticket nor `members`: the CLI exits 1, REST returns 400 `INVALID_ARGUMENT`, MCP returns invalid params. To use another name with a space, add it to `members` first. With `strict_members`, the name must also be in `members`. [Sync](sync.md) saves the names a remote gives as they are.
 
 Use `lotar whoami --explain` to see how identity is resolved for @me.
 

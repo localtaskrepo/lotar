@@ -295,6 +295,8 @@ impl TaskService {
         }
 
         let is_agent = |name: &str| config.is_agent(name);
+        validation::PersonCheck { config, tasks_dir: Some(root), project: Some(target), on_ticket: [task.assignee.as_deref(), task.reporter.as_deref()] }
+            .check_both(request.assignee.as_deref(), request.reporter.as_deref())?;
         let person = |raw: &str| {
             let trimmed = raw.trim();
             (!trimmed.is_empty()).then(|| {

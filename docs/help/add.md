@@ -43,8 +43,8 @@ lotar add "Environment task" --project=myapp  # Uses environment directory
 - `--type <TYPE>`, `-t <TYPE>` - Task type, one of the project's configured types (default config: Feature, Bug, Chore, Epic; an Epic groups child tickets and starts no agent job)
 - `--priority <PRIORITY>`, `-P <PRIORITY>` - Priority, one of the configured priorities (default config: Low, Medium, High)
 - `--status <STATUS>` - Initial status, one of the configured states (default config: Todo, InProgress, NeedsReview, Done). Without it the task starts in the default status.
-- `--reporter <REPORTER>`, `-R <REPORTER>` - Reporter identity (email or @username). Supports `@me` to resolve to your identity.
-- `--assignee <ASSIGNEE>`, `-a <ASSIGNEE>` - Task assignee (email or @username). Supports `@me` to resolve to your identity.
+- `--reporter <REPORTER>`, `-R <REPORTER>` - Reporter: a username, an email address, `@me` for yourself, or a name lotar knows ([accepted formats](./assignee.md#accepted-assignee-formats)).
+- `--assignee <ASSIGNEE>`, `-a <ASSIGNEE>` - Assignee: the same values, or an agent profile such as `@fix`.
 
 ### Scheduling
 - `--due <DATE>` - Due date (YYYY-MM-DD or relative like 'tomorrow')

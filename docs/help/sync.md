@@ -198,7 +198,7 @@ A pulled status, priority or type must exist in the project. If it does not, tha
 - A push changes the Jira status through a workflow transition. The mapped status value must match the name of a transition that is available for the issue.
 - New issues get the `Task` issue type unless you map `type`. If the mapped type does not exist in the Jira project, LoTaR uses `Task` and warns.
 - A push sends `fixVersions` and `versions` by name, spelled as in the Jira project and ignoring a leading `v`: `0.15.0` is sent as `v0.15.0` when the project has that version. An issue whose versions differ only by that `v` is not changed. Jira rejects a version that does not exist in the project, and the report shows its error.
-- Jira needs account IDs for the assignee and reporter. A pull stores the user's email or display name. A push looks that up and uses an account only when the name or email matches exactly; otherwise it skips the field with a warning. Use account IDs in `values` to avoid the lookup.
+- Jira needs account IDs for the assignee and reporter. A pull stores the user's email or display name as it is, also one `lotar assignee` would refuse. A push looks that up and uses an account only when the name or email matches exactly; otherwise it skips the field with a warning. Use account IDs in `values` to avoid the lookup.
 
 **GitHub**
 

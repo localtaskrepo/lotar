@@ -1,0 +1,148 @@
+title: 'config-reference: agent.job_history lines split the agent.memory_gate keys'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-11-18T04:18:56.381152+00:00
+modified: 2026-11-20T00:06:52.485410+00:00
+relationships:
+  related:
+  - DEV-693
+  - DEV-682
+comments:
+- date: 2026-11-18T04:47:05.647451+00:00
+  author: claude
+  text: |-
+    Moved the two `agent.job_history.*` lines below `agent.memory_gate.settle_seconds` in `docs/help/config-reference.md`.
+
+    - The lines exist only on `agent/DEV-693` (status Merging, not on main), so this branch now sits on DEV-693's tip `76504c10b` with `69d9fb732` on top.
+    - Merge: land DEV-693 first. Rebasing this branch onto main afterwards drops the identical DEV-693 commit and leaves only `69d9fb732`.
+    - The three `agent.memory_gate.*` lines are now 45-47, the `agent.job_history.*` lines 48-49.
+  report:
+    commits:
+    - hash: 69d9fb732
+      what: memory_gate keys together, job_history after them
+    checks:
+    - command: npx prettier --check docs/help/config-reference.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: 'docs-only line reorder (AGENTS.md: docs need consistency checks only)'
+    - command: npm test
+      result: not_run
+      reason: docs-only
+    - command: npm run smoke
+      result: not_run
+      reason: docs-only
+    next: Review, then merge after DEV-693 lands
+- date: 2026-11-18T05:28:39.260853+00:00
+  author: claude
+  text: |-
+    Review: passed. The memory gate keys sit together again, and the change applies cleanly on main.
+
+    - Read: the ticket, DEV-693, AGENTS.md, `git log -5 main -- docs/help/config-reference.md`, and the diff of `69d9fb732`. The diff moves only `agent.memory_gate.settle_seconds` up one line, so lines 45-47 are now the three `agent.memory_gate.*` keys and lines 48-49 the two `agent.job_history.*` keys. Nothing else changed and there are no stray files.
+    - DEV-693 is now on main as `78dd34675`, and main still has the split at lines 47-49. The branch still carries the old DEV-693 copy, `76504c10b`. The only real change in the main copy is DEV-682's `stall_timeout_seconds` line, which the merge added at line 76.
+    - `git merge-tree --merge-base=76504c10b main 69d9fb732` applies cleanly, so the rebase leaves only `69d9fb732`.
+    - Reran: `npm ci` passed. `npx prettier --check docs/help/config-reference.md` passed.
+    - Docs only, so no lint, test or smoke run (AGENTS.md). No UI, so no screenshots.
+    - No findings, no tickets filed.
+- date: 2026-11-18T05:54:09.925792+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-698` is in `main`.
+
+    - Rebased `agent/DEV-698` onto `main` (`7dee4d92cd11`): `4a9d0bde9fad`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `4a9d0bde9fad`
+    - Amended the pending `.tasks` changes into the merged commit: `f0fc02a1fee7`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f0fc02a1f
+      what: 'DEV-698 config-reference: agent.job_history lines split the agent.memory_gate keys'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa0dcd910-8bc5-4f36-ab9d-42888de91562
+releases:
+- 10
+description: |-
+  `docs/help/config-reference.md` lists the two new `agent.job_history.*` keys (DEV-693) between `agent.memory_gate.max_swap_percent` and `agent.memory_gate.settle_seconds`, so the memory gate's keys are split. Found in the DEV-693 review, 2026-11-17.
+
+  ## Fix
+
+  Move the `agent.job_history.keep_days` and `agent.job_history.max_mb` lines after `agent.memory_gate.settle_seconds`.
+
+  ## Done when
+
+  - [ ] The three `agent.memory_gate.*` lines are together, followed by the two `agent.job_history.*` lines.
+tags:
+- light
+history:
+- at: 2026-11-18T04:18:56.657181+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-693"]}'
+- at: 2026-11-18T04:18:56.962525+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-18T04:46:06.425083+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-18T04:46:07.266554+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa0dcd910-8bc5-4f36-ab9d-42888de91562
+- at: 2026-11-18T04:47:26.888525+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-18T05:28:39.456621+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-682"]}'
+- at: 2026-11-18T05:28:47.366929+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-18T05:54:10.103866+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-20T00:06:52.485410+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#10'
+- at: 2026-12-23T18:18:00.315927+00:00
+  actor: claude
+  changes:
+  - field: archived

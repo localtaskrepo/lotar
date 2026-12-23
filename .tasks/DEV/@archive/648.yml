@@ -1,0 +1,280 @@
+title: Several Rust tests run together leave .lotar-test-scratch in the test runner's temp folder
+status: Done
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-17T03:35:00.829240+00:00
+modified: 2026-11-17T19:11:34.582175+00:00
+relationships:
+  related:
+  - DEV-639
+  - DEV-633
+  - DEV-626
+  - DEV-642
+  - DEV-647
+  - DEV-646
+  - DEV-670
+comments:
+- date: 2026-11-17T04:29:50.434177+00:00
+  author: claude
+  text: |-
+    Fixed: the leftover was a test's own queue files, not a race in the scratch-base cleanup.
+
+    - A kept temp folder showed `.lotar-test-scratch/<pid>/agent-queue/.../job-*.ended` and `.outcome.lock` left in one process's scratch
+    - Cause: `dev510_t3_session_test.rs` waits until the recovered job's status is no longer `running`, then exits while the job's worker thread is still in `RunningJobSlot::drop` → `agent_active_jobs::unregister`; it writes those files during or after the `#[dtor]` removes the scratch
+    - Fix: the three "the job to end" waits also wait for `AgentJobService::job_settled` (worker finished). The runner's leftover check is unchanged, so a real leftover still fails (`scripts/tests/rust-test-runner.test.mjs:523`)
+    - `dev626` tests are only on `agent/DEV-639` (`08cd964f2`) and have the same wait at `dev626_resumed_t3_threads_test.rs:151,182`: that branch needs the same `job_settled` condition
+    - Branch also holds `bb7cc8371` (DEV-633 before it was rebased; main has it as `9c10760fa`): the merge rebase drops it
+  report:
+    commits:
+    - hash: 4b1b43da0
+      what: dev510 tests wait for the job's worker to settle
+    checks:
+    - command: node scripts/rust-test-runner.mjs --agent dev510
+      result: passed
+      reason: '8 of 8 runs exit 0 (before: 2 of 3 failed)'
+    - command: node scripts/rust-test-runner.mjs --agent dev626
+      result: not_run
+      reason: dev626 tests exist only on unmerged agent/DEV-639
+    - command: npm run lint
+      result: passed
+      reason: lint:agent
+    - command: npm test
+      result: passed
+      reason: test:agent
+    - command: npm run smoke
+      result: passed
+    next: Review, then merge; DEV-639 applies the same wait to dev626_resumed_t3_threads_test.rs:151,182
+- date: 2026-11-17T04:43:32.359716+00:00
+  author: claude
+  text: |-
+    Review: blocking. dev510 is fixed, but dev626 still leaves `.lotar-test-scratch` on main (3 of 4 runs).
+
+    - Read: the ticket, the fix comment, `4b1b43da0`, `job_settled` and `RunningJobSlot::drop` in `agent_job_service.rs` (`worker_running` goes false only after `agent_active_jobs::unregister` writes `.ended`), and the recovery path `finish_orphaned_job`. The cause and the fix are correct for dev510.
+    - Rerun: `node scripts/rust-test-runner.mjs --agent dev510` exited 0 in 4 of 4 runs here, and in 2 of 2 on main plus the fix.
+    - **Blocking:** DEV-626 landed on main as `e39ca4b31` (20:31), after this fix (20:29). `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs:130` `wait_for_end` waits only for an end status. On main plus `4b1b43da0`, `--agent dev626` exited 1 in 3 of 4 runs with `tests left 1 entries ... .lotar-test-scratch`. "Done when" asks for repeated dev626 runs to pass.
+    - Fix: rebase onto main and add `AgentJobService::job_settled(job_id) &&` to the `wait_for_end` condition. I tried that in a scratch copy: dev626 exited 0 in 4 of 4 runs, dev510 in 2 of 2.
+    - A real leftover is still reported: the runner is unchanged, and `scripts/tests/rust-test-runner.test.mjs:523` covers it.
+    - The branch still has `bb7cc8371`. Its code matches main's `9c10760fa`, so the rebase drops it.
+    - Not rerun: lint, the full test suite and smoke (the diff is in tests only, and the rework changes it anyway).
+- date: 2026-11-17T05:08:23.193412+00:00
+  author: claude
+  text: |-
+    Rework done: dev626 now waits for the job's worker too; rebased onto main.
+
+    - Finding (dev626 still leaves `.lotar-test-scratch`): `wait_for_end` in `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs:130` now also requires `AgentJobService::job_settled(job_id)`, as the dev510 waits do
+    - Rebased onto main `11c077fe6`; skipped the stale `bb7cc8371`: its code patch matches main's `9c10760fa` (DEV-633), the conflicts were only `.tasks` files main has newer
+    - Amended into one commit `9a58f4cad` (was `4b1b43da0`)
+  report:
+    commits:
+    - hash: 9a58f4cad
+      what: dev510 and dev626 tests wait for the job's worker to settle
+    checks:
+    - command: node scripts/rust-test-runner.mjs --agent dev626
+      result: passed
+      reason: 5 of 5 runs exit 0
+    - command: node scripts/rust-test-runner.mjs --agent dev510
+      result: passed
+      reason: 4 of 4 runs exit 0
+    - command: npm run lint
+      result: passed
+      reason: lint:agent
+    - command: npm test
+      result: passed
+      reason: test:agent, 2293 Rust tests, no leftover
+    - command: npm run smoke
+      result: passed
+      reason: 405 tests
+    next: Review again, then merge
+- date: 2026-11-17T05:16:40.038578+00:00
+  author: claude
+  text: |-
+    Review: passed. HEAD `9a58f4cad` fixes both finds of the first review; the merge can go ahead.
+
+    - Read: the diff (2 test files, tests only), the ticket and its comments, `AgentJobService::job_settled` (`agent_job_service.rs:536`), and main's commits since the rebase (`366652341` DEV-642 touches neither test file).
+    - Blocking finding fixed: `wait_for_end` in `dev626_resumed_t3_threads_test.rs:130` now also waits for `job_settled`, like the three dev510 waits.
+    - Reran: `node scripts/rust-test-runner.mjs --agent dev626` exited 0 in 3 of 3 runs, `--agent dev510` in 3 of 3, with no temp-folder leftover.
+    - Failed before: the first review saw dev626 fail in 3 of 4 runs on main without this change.
+    - Leftover still reported: the runner's check is unchanged, and `scripts/tests/rust-test-runner.test.mjs` covers it.
+    - Same pattern elsewhere: the waits at `agent_automation_integration_test.rs:2821` and `dev605_merge_without_agent_test.rs:116` already wait for the end (one waits for the job to settle, the other sleeps after the status). No ticket filed.
+    - Not rerun: lint, the full test suite and smoke tests. The fix agent ran them on this same commit.
+    - No stray files or second branch. Main is now one commit ahead (`366652341`, `.tasks` and `automation_service.rs`), so the rebase is clean.
+- date: 2026-11-17T05:49:29.901886+00:00
+  author: claude
+  text: |-
+    Merged and pushed: main is now at `847b12b28`.
+
+    - Rebased twice, without conflicts: first onto `366652341` (DEV-642), then onto `5dedb10cf` (DEV-647). DEV-647 changes `agent_job_service.rs`, but not `job_settled` or `worker_running`.
+    - Checks on `66f07c2e4`: `lint:agent` and `test:agent` passed (2295 Rust tests). The full `npm run smoke` passed 405/405 on the first rebase. After the second rebase, 1 test timed out (`ui.theming.smoke.spec.ts:66`, load average 127), then passed 3/3 when rerun alone. The change touches only Rust test files.
+    - My mistake: that command ran `merge --ff-only` before the smoke result was checked. The rerun passed, so main stayed as it was.
+    - I amended the `.tasks` changes (`633`, `646`, `647`, `649`) into the merge commit, as the merge step says.
+    - No rules or config changed, so no `lotar trust` was needed.
+    - Pushed `5dedb10cf..847b12b28`; `@{u}..` is empty.
+    - The ticket's check on the main checkout: `--agent dev510` and `--agent dev626` each exited 0 in 2 of 2 runs, with no leftover.
+  report:
+    commits:
+    - hash: 847b12b28
+      what: wait for job_settled in the dev510 and dev626 tests, merged to main and pushed
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2295 Rust tests, no temp-folder leftover
+    - command: npm run smoke
+      result: passed
+      reason: 405/405 on the first rebase c9be87e05; after the second rebase 1 load timeout in ui.theming, passed 3/3 when rerun alone
+    - command: node scripts/rust-test-runner.mjs --agent dev510
+      result: passed
+      reason: 2/2 on the main checkout
+    - command: node scripts/rust-test-runner.mjs --agent dev626
+      result: passed
+      reason: 2/2 on the main checkout
+    next: 'None: goes to Done when the job ends'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2e087eb6-5c16-45be-a23f-eaa19605023d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A44a89add-4cbd-46fa-8e3d-78c425619b72
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af7f51fc5-a187-419a-9d3a-a1944e058862
+releases:
+- 8
+description: |-
+  Found in the DEV-639 review (2026-11-16), on branch `agent/DEV-639` (`08cd964f2`).
+
+  ## Found
+  - `node scripts/rust-test-runner.mjs --agent dev510` (9 tests) and `... --agent dev626` (6 tests) pass, then fail with `tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch`. It happened in 2 of 2 dev510 runs and 4 of 4 dev626 runs.
+  - Each dev626 test run alone leaves nothing. So it looks like a race in the scratch-base cleanup (`crates/lotar-lib/tests/common/mod.rs`, `isolate_tmpdir_under_owned_scratch` and its `#[dtor]`) when several test processes end together, not like one test's leftover.
+
+  ## Check
+  - Run `node scripts/rust-test-runner.mjs --agent dev510` a few times: it exits 1 with `.lotar-test-scratch` as the leftover.
+
+  ## Done when
+  - [ ] A filtered run of several tests that all clean up exits 0 with no leftover, in repeated runs of `dev510` and `dev626`.
+  - [ ] A real leftover of one test is still reported.
+tags:
+- health
+custom_fields:
+  finding: test-cleanup:lotar-test-scratch
+history:
+- at: 2026-11-17T03:35:01.675366+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-17T03:47:35.683803+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-17T03:47:40.688289+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2e087eb6-5c16-45be-a23f-eaa19605023d
+- at: 2026-11-17T04:29:52.019770+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-633"]}'
+- at: 2026-11-17T04:30:47.550430+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T04:33:53.034192+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A44a89add-4cbd-46fa-8e3d-78c425619b72
+- at: 2026-11-17T04:43:33.402736+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-626"]}'
+- at: 2026-11-17T04:43:34.658634+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-11-17T04:44:02.521817+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-11-17T04:51:46.475857+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-17T05:08:35.913120+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T05:13:22.621144+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af7f51fc5-a187-419a-9d3a-a1944e058862
+- at: 2026-11-17T05:16:40.854817+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-642"]}'
+- at: 2026-11-17T05:17:07.896573+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-17T05:49:30.918574+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-647"]}'
+- at: 2026-11-17T05:50:00.317087+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: health, review-returned
+    new: health
+- at: 2026-11-17T06:37:39.226257+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#8'
+- at: 2026-11-17T06:38:40.014089+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-646"]}'
+- at: 2026-11-17T19:11:34.582175+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-670"]}'
+- at: 2026-12-23T18:17:53.319687+00:00
+  actor: claude
+  changes:
+  - field: archived

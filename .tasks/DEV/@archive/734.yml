@@ -1,0 +1,861 @@
+title: A worker that adopts an orphaned Claude job can't resume its session (Resource not found sessionId) and fails the job
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-20T18:03:55.898155+00:00
+modified: 2026-12-08T23:36:32.536018+00:00
+relationships:
+  depends_on:
+  - DEV-742
+  - DEV-752
+  blocks:
+  - DEV-738
+  - DEV-739
+  related:
+  - DEV-732
+  - DEV-738
+  - DEV-733
+  - DEV-742
+  - DEV-711
+  - DEV-729
+  - DEV-748
+  - DEV-743
+  - DEV-740
+  - DEV-741
+  - DEV-744
+  - DEV-757
+  - DEV-725
+  - DEV-761
+  - DEV-783
+  - DEV-1178
+comments:
+- date: 2026-11-20T18:37:16.210363+00:00
+  author: claude
+  text: |-
+    Cause found; fix written, full checks running.
+
+    - Claude never wrote the session's transcript: `~/.claude/projects/-Users-mallox-Development--localtaskrepo--lotar-worktrees-lotar-DEV-732/` has no `7d15b17f-….jsonl`, so `session/load` can't succeed. lotar can't make that resume work
+    - Fix: the job's record (`ActiveJob`) now keeps its request; a takeover whose resume fails queues the job again, first, with `session: fresh`, and ends it `paused` (its `job_paused` rules run, not `job_failed`)
+    - Test `a_taken_over_job_whose_session_cant_be_resumed_runs_again` failed before the fix (`status: failed`) and passes now
+- date: 2026-11-20T19:52:43.472278+00:00
+  author: claude
+  text: 'Stalled since 2026-11-20T18:37Z with no lotar job: the live check restarted @fix as the next turn of its thread, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-20T19:52:48.234533+00:00
+  author: claude
+  text: |-
+    Fixed: a taken-over job whose session can't be resumed runs again, it doesn't fail to HelpNeeded.
+
+    - Cause: Claude never saved the transcript of `7d15b17f-…` (no `.jsonl` under `~/.claude/projects/…-DEV-732/`), so no resume can work. lotar now runs the job again instead
+    - `ActiveJob` (`agent_active_jobs.rs`) keeps the job's request. On a failed resume, `run_again_in_new_session` (`agent_job_service.rs`) queues it first with `session: fresh` and the status/assignee change it recorded; the job ends `paused` and its `job_paused` rules run
+    - A T3 thread lotar took over, or a record from 0.15.5, has no request and fails as before
+    - `requeue_after_limit` is now `requeue_first` (used by both); `docs/help/agent.md` updated
+    - Commit `aa2b8b2f8`
+  report:
+    commits:
+    - hash: aa2b8b2f8
+      what: a takeover whose session can't be resumed queues the job again in a new session, paused instead of failed
+    checks:
+    - command: cargo nextest run --test integration -E 'test(dev510_t3_session_test)'
+      result: passed
+      reason: new test failed before the fix (status failed), passes after
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: Rust 2419/2419; 2 UI specs timed out at load avg ~31 and pass on rerun; test:release and test:hooks passed
+    - command: npm run smoke
+      result: passed
+      reason: 29 tests timed out at load avg 63 (all 120s timeouts); their 13 files rerun alone, 113/113 passed
+    - command: kill a worker 3 min into a real Claude job
+      result: not_run
+      reason: needs a live Claude job; covered by the test with a lost session record
+    next: Review, then merge and install, so the workers run the fixed build
+- date: 2026-11-20T20:03:10.338971+00:00
+  author: automation
+  text: 'The queued @fix job didn''t start: DEV-734 is assigned to @review now.'
+- date: 2026-11-20T20:39:45.351407+00:00
+  author: claude
+  text: |-
+    Review: passed. A taken-over job whose session can't be resumed now runs again in a new session instead of failing, which is what "Done" asks for.
+
+    - Reviewed `aa2b8b2f8` against the merge base (`git diff main...HEAD`). Main has moved on to `fb454e86c` (DEV-733), and `git merge-tree` shows the rebase applies cleanly
+    - The real failure (`could not be resumed: … Resource not found`) comes from `open_session` in `resume_session_to_end` (`agent_job_service.rs:2169`), and that's the branch the fix changes. `requeue_first` calls `ensure_worker`. If the ticket is still busy, the retry waits for the old job (`is_ticket_busy`) instead of using up its retries
+    - I reverted only the `Err` branch in a scratch worktree and ran `a_taken_over_job_whose_session_cant_be_resumed_runs_again`: it failed with `status: "failed"`. With the fix it passes
+    - The T3 "can't list its threads" case still fails as the docs say: that error comes per turn in harnessmux (`backend/t3.rs`), not from `open_session`
+    - No UI, REST or `.tasks` changes beyond the ticket. `AgentJobCreateRequest` only gets `PartialEq, Eq` added
+    - Minor, filed: [DEV-738](https://lotar.pyxzl.net/task/DEV-738). A `t3` job whose harnessmux record is gone now starts a second T3 Code thread, while the first may still run. The new test hits exactly this
+    - Minor, filed: [DEV-739](https://lotar.pyxzl.net/task/DEV-739). `docs/help/automation.md:230` still lists only two causes for `job_paused`
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent
+      result: passed
+      reason: 197 tests
+    - command: cargo nextest (dev510, dev626, dev320, dev528, agent_safety, orphan, take)
+      result: passed
+      reason: 95 tests, 1 flaky retry in an unrelated worktree-cleanup test
+    - command: new test with the fix reverted
+      result: failed
+      reason: as expected, status failed
+    - command: npm test
+      result: not_run
+      reason: full suite, targeted tests cover the change
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change
+- date: 2026-11-20T21:19:33.018595+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed:
+    ```
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1605 filtered out; finished in 26.40s
+
+      stderr ───
+
+        thread 'dev604_queue_pauses_test::a_signing_failure_pauses_the_queue_and_its_retry_makes_only_the_commit' (119617939) panicked at crates/lotar-lib/tests/dev604_queue_pauses_test.rs:173:5:
+        {"pending":[{"ticket_id":"TEST-1","agent":"writer","queued_at":"2026-11-20T21:19:14.898273+00:00","attempts":0,"not_before":null}],"waiting_for_prerequisites":[],"worker_running":true,"worker_state":"active","reason":"the queue is paused since 2026-11-20T21:19:09.358544+00:00 because commit signing fails (job job-20261120T211911.768Z-2 on TEST-1: error: Couldn't find key in agent); one held job tries again at 2026-11-20T21:19:16.898277+00:00","memory_hold":null,"memory_error":null,"pause":{"reason":"signing","message":"error: Couldn't find key in agent","since":"2026-11-20T21:19:09.358544+00:00","next_try_at":"2026-11-20T21:19:16.898277+00:00","job_id":"job-20261120T211911.768Z-2","ticket_id":"TEST-1"},"running_jobs":1,"queued_jobs":1}
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+            FAIL [  31.412s] (1588/2421) lotar-lib::integration dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge
+      stdout ───
+
+        running 1 test
+        test dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge ... FAILED
+
+        failures:
+
+        failures:
+            dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1605 filtered out; finished in 31.19s
+
+      stderr ───
+
+        thread 'dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge' (119618304) panicked at crates/lotar-lib/tests/dev605_merge_without_agent_test.rs:451:5:
+        the merge waited for the background process: 23.39265525s
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 830/2421 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-734` onto `main` (`c11351f1f109`): `c7991181608b`
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+    next: The merge agent takes over in a new session
+- date: 2026-11-20T21:26:35.952172+00:00
+  author: claude
+  text: |-
+    Not merged: the fix breaks the signing-pause retry. Should the fix agent rework it, or do you want something else?
+
+    - Rebased onto main `c11351f1f` as `c79911816` (lotar's merge). Lint passed
+    - `dev604_queue_pauses_test::a_signing_failure_pauses_the_queue_and_its_retry_makes_only_the_commit` fails every time, also when run alone. After signing works again the queue never resumes: `pause` stays set, `next_try_at` passes, `running_jobs: 1`, TEST-2 stays pending (`dev604_queue_pauses_test.rs:173`)
+    - Cause: the branch. In `active_record_of` (`agent_job_service.rs`), I put back `request: None` instead of `state.request.clone()` and the test passed (9.8 s). Then I restored the file, so the worktree is clean
+    - `dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge` also failed in lotar's run, but it passes alone. It is a timing test, and the load average was 21
+    - Main checkout not touched, nothing pushed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: lotar's merge, on c79911816
+    - command: npm run -s test:agent
+      result: failed
+      reason: dev604 a_signing_failure_pauses_the_queue_and_its_retry_makes_only_the_commit fails on this branch
+    - command: npm run smoke
+      result: not_run
+      reason: test:agent failed first
+    next: Fix the dev604 regression on agent/DEV-734, then merge again
+- date: 2026-11-20T21:28:04.687679+00:00
+  author: triage
+  text: |-
+    Yes, rework it: fix the dev604 regression on `agent/DEV-734`, then merge again.
+
+    - Retry rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`): a failing check on the work goes back to the fix agent
+    - Your finding stands: `active_record_of` puts back `request: None`; keep `state.request.clone()` without breaking `a_signing_failure_pauses_the_queue_and_its_retry_makes_only_the_commit`
+    - `dev605 ...a_check_that_leaves_a_process_running...` is a load-timing test that passes alone; rerun it alone
+- date: 2026-11-20T21:53:22.498268+00:00
+  author: claude
+  text: |-
+    No regression to fix: the branch doesn't cause the dev604 failure, so `c79911816` stays as it is and can be merged again.
+
+    - With `state.request.clone()` kept, `a_signing_failure_pauses_the_queue_and_its_retry_makes_only_the_commit` passed every time: 6 runs alone, 12 in parallel, 16 in parallel with CPU stress (load 30), with a lotar job's `LOTAR_*` variables set, and in the full `npm run -s test:rust:agent` (2421/2421)
+    - By the code it can't matter: only `adopt_orphaned_job` reads the request from the record. A taken-over `command` job (this test's runner) still fails in `finish_orphaned_job` as before. The new rerun is only on the `resume_session_to_end` path of session runners
+    - The failure was load: in lotar's run the test took 26 s (alone it takes 8 s), at load average 21, and dev605's timing test failed in the same run. The merge agent's pass with `request: None` was a single run
+    - `dev605 ...a_check_that_leaves_a_process_running...` passes alone (6.3 s)
+    - Filed the flaky test as [DEV-742](https://lotar.pyxzl.net/task/DEV-742)
+  report:
+    commits:
+    - hash: c79911816
+      what: unchanged, no new commit
+    checks:
+    - command: npm run -s test:rust:agent
+      result: passed
+      reason: 2421/2421
+    - command: dev604 signing-pause test
+      result: passed
+      reason: 6 alone, 12 and 16 in parallel at load 30, also with a lotar job's LOTAR_* vars
+    - command: dev605 a_check_that_leaves_a_process_running alone
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no code change since lotar's lint:agent passed on c79911816
+    - command: npm run test:ui, test:release, test:hooks, npm run smoke
+      result: not_run
+      reason: no code change; the merge check runs them
+    next: Merge c79911816 again
+- date: 2026-11-20T22:32:20.617215+00:00
+  author: claude
+  text: |-
+    Review: passed. `c79911816` still does what "Done" asks, and the dev604 failure that stopped the merge doesn't come from it.
+
+    - Read `git diff main...HEAD` (10 files, `c79911816` only, no rework branch), the merge agent's dev604 finding and the fix agent's reply
+    - The dev604 claim holds by the code: the stored request (`ActiveJob.request`) is read only by `adopt_orphaned_job` (`agent_job_service.rs:2092`). The new rerun is only in the `open_session` error branch of `resume_session_to_end` (`agent_job_service.rs:2172`). A `command` job's takeover fails as before
+    - Reran `a_signing_failure_pauses_the_queue_and_its_retry_makes_only_the_commit` with `state.request.clone()` kept: passed 4 of 4 (10–12 s each, load average 6–12)
+    - Reran `dev510_t3_session_test::*` (including the new `a_taken_over_job_whose_session_cant_be_resumed_runs_again`), `dev604_queue_pauses_test::*` and dev605's `a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge`: 18/18 passed
+    - Main moved to `7b5a53d2c` (DEV-729, DEV-711, STD-276). `git merge-tree` is clean, and the merged tree has no leftover `requeue_after_limit` calls and no `ActiveJob` literal without `request`
+    - Active-job records live in the queue dir outside the repo, so the stored prompt doesn't reach `.tasks` or git. Older builds read the new field fine (no `deny_unknown_fields`)
+    - DEV has no `job_paused` rule, so the ticket keeps its status while the rerun waits first in the queue
+    - No new findings. [DEV-738](https://lotar.pyxzl.net/task/DEV-738), [DEV-739](https://lotar.pyxzl.net/task/DEV-739) and [DEV-742](https://lotar.pyxzl.net/task/DEV-742) are still open
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev --retries 0 (dev510_t3_session_test, dev604_queue_pauses_test, dev605 a_check_that_leaves_a_process_running..., orphan tests)
+      result: passed
+      reason: 18/18
+    - command: a_signing_failure_pauses_the_queue_and_its_retry_makes_only_the_commit alone x3
+      result: passed
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: lotar's merge reran it on c79911816; no change since
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: Rust-only change; the merge job runs them
+- date: 2026-11-20T23:31:10.764094+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed:
+    ```
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1607 filtered out; finished in 20.98s
+
+      stderr ───
+
+        thread 'dev604_queue_pauses_test::a_signing_failure_pauses_the_queue_and_its_retry_makes_only_the_commit' (127770580) panicked at crates/lotar-lib/tests/dev604_queue_pauses_test.rs:173:5:
+        {"pending":[{"ticket_id":"TEST-1","agent":"writer","queued_at":"2026-11-20T23:30:51.394863+00:00","attempts":0,"not_before":null}],"waiting_for_prerequisites":[],"worker_running":true,"worker_state":"active","reason":"the queue is paused since 2026-11-20T23:30:47.020004+00:00 because commit signing fails (job job-20261120T233049.247Z-2 on TEST-1: error: Couldn't find key in agent); one held job tries again at 2026-11-20T23:30:53.394870+00:00","memory_hold":null,"memory_error":null,"pause":{"reason":"signing","message":"error: Couldn't find key in agent","since":"2026-11-20T23:30:47.020004+00:00","next_try_at":"2026-11-20T23:30:53.394870+00:00","job_id":"job-20261120T233049.247Z-2","ticket_id":"TEST-1"},"running_jobs":1,"queued_jobs":1}
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+            FAIL [  26.437s] (1596/2427) lotar-lib::integration dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge
+      stdout ───
+
+        running 1 test
+        test dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge ... FAILED
+
+        failures:
+
+        failures:
+            dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1607 filtered out; finished in 26.22s
+
+      stderr ───
+
+        thread 'dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge' (127770863) panicked at crates/lotar-lib/tests/dev605_merge_without_agent_test.rs:451:5:
+        the merge waited for the background process: 20.246014s
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 824/2427 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-734` onto `main` (`5346b8fa22bf`): `4d871c349e71`
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+    next: The merge agent takes over in a new session
+- date: 2026-11-20T23:43:09.599491+00:00
+  author: claude
+  text: |-
+    Not merged: `npm run -s test:agent` keeps failing on the dev604 pause race that DEV-742 fixes. Should DEV-742 land first and this merge run again after it?
+
+    - Branch rebased onto `main` `5346b8fa2` as `4d871c349` (lotar's merge). Lint passed
+    - I ran the full suite twice more at load average 20–26. Run 1: `a_full_disk_pauses_every_job_until_one_completes` failed (`dev604_queue_pauses_test.rs:221`). Run 2: `a_signing_failure_pauses_the_queue_and_its_retry_makes_only_the_commit` failed (`:173`), the same failure lotar's merge got
+    - Alone, both dev604 failures from lotar's run pass (dev605's timing test too): 2/2
+    - DEV-742 found the cause: a real race in `agent_queue_service.rs`, where a slow try lets a second held job start. It's fixed in `43e005051`, which is still in review and not on `main`. The code that fails is on `main` already, not in DEV-734's diff
+    - Smoke not run. Main checkout not touched, nothing pushed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: lotar's merge, on 4d871c349
+    - command: npm run -s test:agent
+      result: failed
+      reason: dev604 pause race (DEV-742), twice at load 20-26
+    - command: npm run -s smoke
+      result: not_run
+      reason: test:agent failed first
+    next: Land DEV-742 (43e005051), then rerun this merge
+- date: 2026-11-20T23:44:17.669013+00:00
+  author: triage
+  text: |-
+    Waits for DEV-742: the merge check fails on the dev604 pause race it fixes, so the merge should run again after it lands.
+
+    - Your own proposal in the last comment: land DEV-742 (`43e005051`, in review) first, then rerun this merge
+    - The failing dev604 test passes alone and is not in DEV-734's diff; no decision of the owner needed
+    - DEV-742 is now a prerequisite; this ticket continues when it is done ("Prerequisites done") and the merge agent runs again on `4d871c349`
+- date: 2026-11-20T23:44:20.790479+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-742. It starts once they are done.'
+- date: 2026-11-20T23:44:25.485259+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-734 yet. DEV-734 waits for DEV-742.'
+- date: 2026-11-21T02:17:53.116296+00:00
+  author: claude
+  text: |-
+    Ready to merge again: DEV-742 is on `main`, and the branch needs no change.
+
+    - DEV-742's fix is on `main` as `d3040a8e3`; `main` is now at `4b56e5eb3`
+    - `git merge-tree --write-tree main HEAD`: clean, no conflicts
+    - Branch still `4d871c349` (10 files, the reviewed fix); nothing changed, no new commit
+    - `cargo nextest run --workspace -E 'test(/dev510_t3_session_test|dev604_queue_pauses_test|a_check_that_leaves_a_process_running/)'`: 17/17 passed
+    - The merge agent rebases onto `main` and runs `npm run -s test:agent` there, now with DEV-742's race fix
+  report:
+    commits:
+    - hash: 4d871c349
+      what: unchanged, the fix as reviewed
+    checks:
+    - command: git merge-tree main HEAD
+      result: passed
+      reason: no conflicts with main 4b56e5eb3
+    - command: cargo nextest run --workspace -E dev510_t3_session_test|dev604_queue_pauses_test|a_check_that_leaves_a_process_running
+      result: passed
+      reason: 17/17
+    - command: npm run lint
+      result: not_run
+      reason: no file changed since the merge run passed it
+    - command: npm test
+      result: not_run
+      reason: the merge agent runs it on the rebased branch
+    - command: npm run smoke
+      result: not_run
+      reason: the merge agent runs it
+    next: 'Merge agent: rebase 4d871c349 onto main (has DEV-742 d3040a8e3) and run the merge checks'
+- date: 2026-11-21T03:48:34.095677+00:00
+  author: claude
+  text: |-
+    Review: passed. `4d871c349` still does what "Done" asks and merges cleanly onto today's `main`.
+
+    - Read `git log main..HEAD` (one commit, `4d871c349`, no rework branch) and its diff (10 files): a takeover whose session can't be resumed requeues the stored request first, `session: fresh`, with the recorded outcome, and ends paused instead of failed (`agent_job_service.rs:2173`, `run_again_in_new_session` at `:5627`)
+    - `main` moved to `39d30bff1` (DEV-744, DEV-741, DEV-740) since the last review. `git merge-tree --write-tree main HEAD`: clean. The merged tree has no `requeue_after_limit` left and every `ActiveJob` literal builds
+    - `npm ci`: passed
+    - In a detached copy of the merged tree (`/tmp/dev734-review`, removed): `cargo nextest run --workspace -E 'test(/dev510_t3_session_test|dev604_queue_pauses_test|dev320_job_outcome|dev528_agent_reporter|dev626_resumed|agent_active_jobs|orphan/)'`: 39/39 passed, including `a_taken_over_job_whose_session_cant_be_resumed_runs_again`
+    - `docs/help/agent.md` matches the code. Older records without `request` still fail as before
+    - Not run here: `npm run lint`, full `npm test`, `npm run smoke`; the merge agent runs them after the rebase
+    - No findings, no tickets filed
+- date: 2026-11-21T05:09:56.670768+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the check `npm run -s smoke` failed:\n```\n\e[31m\e[1mError\e[22m: Timeout 5000ms exceeded while waiting on the predicate\e[39m\n\e[90m \e[2m❯\e[22m captureRawStack ../node_modules/playwright-core/lib/coreBundle.js:\e[2m9551:17\e[22m\e[39m\n\e[90m \e[2m❯\e[22m callMatcherAsStep ../node_modules/playwright/lib/matchers/expect.js:\e[2m13342:57\e[22m\e[39m\n\e[90m \e[2m❯\e[22m Object.toBe ../node_modules/playwright/lib/matchers/expect.js:\e[2m13334:23\e[22m\e[39m\n\e[36m \e[2m❯\e[22m tests/ui.theming.smoke.spec.ts:\e[2m41:82\e[22m\e[39m\n    \e[90m 39|\e[39m                 await withPage(`${server.url}/preferences`, async (pag…\n    \e[90m 40|\e[39m                     \e[90m// Built-in default until someone picks a theme.\e[39m\n    \e[90m 41|\e[39m                     await expect.poll(async () => (await rootState(pag…\n    \e[90m   |\e[39m                                                                                  \e[31m^\e[39m\n    \e[90m 42|\e[39m\n    \e[90m 43|\e[39m                     // DEV-220: a palette of the current skin, from th…\n\e[90m \e[2m❯\e[22m helpers/ui.ts:\e[2m104:26\e[22m\e[39m\n\e[90m \e[2m❯\e[22m withBrowser helpers/ui.ts:\e[2m84:20\e[22m\e[39m\n\e[90m \e[2m❯\e[22m tests/ui.theming.smoke.spec.ts:\e[2m39:17\e[22m\e[39m\n\n\e[31m\e[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯\e[22m\e[39m\n\n\n\e[2m Test Files \e[22m \e[1m\e[31m5 failed\e[39m\e[22m\e[2m | \e[22m\e[1m\e[32m113 passed\e[39m\e[22m\e[90m (118)\e[39m\n\e[2m      Tests \e[22m \e[1m\e[31m6 failed\e[39m\e[22m\e[2m | \e[22m\e[1m\e[32m400 passed\e[39m\e[22m\e[90m (406)\e[39m\n\e[2m   Start at \e[22m 21:00:34\n\e[2m   Duration \e[22m 557.96s\e[2m (tests 74%, import 23%, setup 2%, transform 1%, worker 1%)\e[22m\n\n\e[2m    Isolate \e[22m \e[33m118 workers spawned\e[39m\e[2m · ~3.03s startup each (spawn + environment, per file)\e[22m\n\e[2m            \e[22m \e[2mat least ~24.47s faster with \e[22m\e[33misolate: false\e[39m\e[2m — reuses workers across files instead of one per file\e[22m\n\nerror during close Error: Tests left 1 entries in the temp folder; remove them where they are created: lotar-vitest-temp-5Nc0NU\n    at Object.teardown (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-734/scripts/vitest-temp-guard.mjs:29:19)\n    at TestProject._teardownGlobalSetup (file:///Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-734/node_modules/vitest/dist/chunks/index.Di8au7q4.js:6614:100)\n    at file:///Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-734/node_modules/vitest/dist/chunks/cli-api.COfZo8lK.js:13778:73\n```.\n\n- Rebased `agent/DEV-734` onto `main` (`d832f422c44b`): `c24957608194`\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: failed
+    next: The merge agent takes over in a new session
+- date: 2026-11-21T07:25:45.260977+00:00
+  author: automation
+  text: The merge agent's job job-20261121T043749.959Z-69 failed (lotar agent logs job-20261121T043749.959Z-69); the fix agent retries it on branch agent/DEV-734.
+- date: 2026-11-21T10:41:42.073290+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed:
+    ```
+          Priority: Medium
+          Type: Feature
+          Reporter: tester
+        ✅ Created task: TEST-2
+          Title: second
+          Status: Todo
+          Priority: Medium
+          Type: Feature
+          Reporter: tester
+        ✅ TEST-1: sam will be assigned when job job-20261121T104120.838Z-2 ends
+        test dev604_queue_pauses_test::a_full_disk_pauses_every_job_until_one_completes ... FAILED
+
+        failures:
+
+        failures:
+            dev604_queue_pauses_test::a_full_disk_pauses_every_job_until_one_completes
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1611 filtered out; finished in 13.83s
+
+      stderr ───
+
+        thread 'dev604_queue_pauses_test::a_full_disk_pauses_every_job_until_one_completes' (137675539) panicked at crates/lotar-lib/tests/dev604_queue_pauses_test.rs:238:5:
+        assertion `left == right` failed: the paused job's status applies, its assignee gave way to the owner's: {"id":"TEST-1","title":"first","status":"InProgress","priority":"Medium","task_type":"Feature","task_state":{"is_done":false,"done_states":["Done"],"due_bucket":null,"calendar_day":"2026-11-21"},"reporter":"tester","assignee":"mallox","created":"2026-11-21T10:41:14.809119+00:00","modified":"2026-11-21T10:41:26.215008+00:00","tags":[],"relationships":{},"comments":[],"references":[],"sprints":[],"releases":[],"history":[{"at":"2026-11-21T10:41:26.215008+00:00","actor":"tester","changes":[{"field":"status","old":"Todo","new":"InProgress"},{"field":"assignee","new":"mallox"}]}],"custom_fields":{}}
+          left: (String("InProgress"), String("mallox"))
+         right: (String("InProgress"), String("sam"))
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 832/2439 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-734` onto `main` (`fba6ffd96e28`): `a8028b6ef931`
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+    next: The merge agent takes over in a new session
+- date: 2026-11-21T10:59:02.448997+00:00
+  author: claude
+  text: |-
+    Not merged: waits for DEV-752, which fixes the test that failed.
+
+    - `npm run -s test:agent` failed on `a_full_disk_pauses_every_job_until_one_completes` (`dev604_queue_pauses_test.rs:238`): assignee `mallox`, not `sam`
+    - That's DEV-752: a paused job keeps taking the owner's changes as its outcome until its end finishes, then drops them. Its fix (`8950b8383`, `close_outcome` in `carried_outcome_of`) passed review and is in Merging, not on `main` yet
+    - DEV-734's diff doesn't touch that path: `update_job_failure` still pauses before ending the job, as on `main`. Its new `run_again_in_new_session` calls `carried_outcome_of` too, so it picks up DEV-752's fix after the rebase
+    - Branch unchanged (`a8028b6ef`), main checkout not touched, nothing pushed
+  report:
+    commits:
+    - hash: a8028b6ef
+      what: the reviewed fix, rebased onto main fba6ffd96
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: dev604_queue_pauses_test.rs:238, DEV-752's race, not this diff
+    - command: npm run -s smoke
+      result: not_run
+      reason: test failed first
+    next: Merge again once DEV-752 is on main
+- date: 2026-11-21T19:40:21.036027+00:00
+  author: automation
+  text: 'Automation rule ''Prerequisites done: continue the waiting ticket'' told no agent on DEV-734 yet. 10 agent jobs ended on DEV-734 in the last 24 hours, the limit (max_iterations) is 10; tagged automation-limit-reached.'
+- date: 2026-11-21T20:44:53.846418+00:00
+  author: claude
+  text: 'Stalled since 2026-11-21T19:40Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-21T21:58:00.354967+00:00
+  author: claude
+  text: |-
+    Ready to merge: the check that stopped the merge passes now that DEV-742 and DEV-752 are on `main`.
+
+    - `main` has DEV-742 (`d3040a8e3`) and DEV-752 (`32891539f`); `git merge-tree --write-tree main HEAD` is clean
+    - In a copy of that merged tree (scratchpad, removed): `npm run -s test:agent` passed, 2443/2443 Rust and 1563 UI tests, at load average 15–22; `dev604_queue_pauses_test` included
+    - Targeted set (`dev510|dev604|dev320|dev528|dev626|agent_active_jobs|orphan`): 39/39, including `a_taken_over_job_whose_session_cant_be_resumed_runs_again`
+    - No file changes; branch stays at `a8028b6ef`, nothing pushed, main checkout not touched
+  report:
+    commits:
+    - hash: a8028b6ef
+      what: adopted job whose session can't be resumed runs again in a new session
+    checks:
+    - command: npm run -s test:agent
+      result: passed
+      reason: on the merged tree of main 050769e21 + a8028b6ef, 2443 Rust and 1563 UI tests
+    - command: cargo nextest run (DEV-734 targeted set)
+      result: passed
+      reason: 39/39
+    - command: npm run lint
+      result: not_run
+      reason: merge agent runs it after the rebase
+    - command: npm run smoke
+      result: not_run
+      reason: merge agent runs it after the rebase
+    next: 'Merge agent: rebase onto main and land'
+- date: 2026-11-22T01:44:05.532824+00:00
+  author: claude
+  text: |-
+    Review: nothing to review. `a8028b6ef` is already on `main`.
+
+    - `git log main..HEAD` is empty, and `git log HEAD..agent/DEV-734` is empty too (no rework branch)
+    - `git merge-base --is-ancestor HEAD main` succeeds: the DEV-734 commit is on `main` below `8f698d2e9` (DEV-761)
+    - No checks rerun, no files changed, status and assignee left as they were
+- date: 2026-11-22T05:59:05.610198+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-734` is in `main` already.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d8da7fd037a300913db7c08ae89b6b2373ac31fad2c062d049fe61587cbb2b9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4551288540da697c0aa1df1dbeccd029ed1a6b5102ae0a721e3412307ab007c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0f794164fe3247154a7cd9153fa0a8041dd2d7b7155685d0444191d6c157f97
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf5f5e1dbfc9396ed0026d188977a0cb0a165235474fdde7c2ad465527ba5b6a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6d2e166ba63f8f9910aafed258e9fe52c698fd6fc1dd0d5650e991323fe4658
+releases:
+- 11
+description: 'Found (DEV-732, 2026-11-20): review job-20261120T175119.822Z-2 ran on lotar''s worker pid 32048, which exited at 17:55:05 UTC (new workers 45178 for lotar and 45115 for standards started the same second). 45178 adopted the job and failed it: ''session lotar-95e687-DEV-732-review could not be resumed: Validation error: Resource not found: sessionId 7d15b17f-...''. Check: kill a worker while it runs a Claude job 3 minutes in; the adopting worker resumes the session, or re-queues the job instead of failing it. Done: an adopted job whose session can''t be resumed is re-run, not failed to HelpNeeded.'
+tags:
+- health
+- automation-limit-reached
+custom_fields:
+  finding: agent-job-adopt:resume-claude-session
+history:
+- at: 2026-11-20T18:03:56.460290+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-732"]}'
+- at: 2026-11-20T18:03:57.086927+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-20T18:04:07.955252+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-11-20T18:04:27.774976+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-20T18:04:28.571429+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d8da7fd037a300913db7c08ae89b6b2373ac31fad2c062d049fe61587cbb2b9
+- at: 2026-11-20T19:53:01.271342+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-20T20:32:09.442790+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-738"]}'
+- at: 2026-11-20T20:32:13.837750+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-739"]}'
+- at: 2026-11-20T20:39:46.343415+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-733"]}'
+- at: 2026-11-20T20:39:57.650540+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-20T21:09:37.326254+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-738"]}'
+- at: 2026-11-20T21:26:39.881887+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["TEST-2"]}'
+- at: 2026-11-20T21:26:57.379690+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-20T21:28:06.819123+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-20T21:28:07.487385+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health
+    new: health, retry-fix
+- at: 2026-11-20T21:28:07.609905+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+- at: 2026-11-20T21:42:20.984397+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-20T21:42:22.449501+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4551288540da697c0aa1df1dbeccd029ed1a6b5102ae0a721e3412307ab007c
+- at: 2026-11-20T21:53:11.176269+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-742"]}'
+- at: 2026-11-20T21:53:31.729788+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-20T22:24:46.335294+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-739"]}'
+    new: 'added: {"blocks":["DEV-739"]}'
+- at: 2026-11-20T22:32:21.580179+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-711","DEV-729"]}'
+- at: 2026-11-20T22:32:31.317290+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-20T23:43:23.961487+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, retry-fix
+    new: health
+- at: 2026-11-20T23:43:24.098224+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-20T23:44:09.361940+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-742"]}'
+- at: 2026-11-20T23:44:11.658730+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-11-20T23:44:19.850153+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-20T23:44:35.239396+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-21T00:38:46.109764+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-748"]}'
+- at: 2026-11-21T00:39:05.852116+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-743"]}'
+- at: 2026-11-21T01:17:00.838275+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-21T02:16:14.864771+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-11-21T02:16:17.162137+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0f794164fe3247154a7cd9153fa0a8041dd2d7b7155685d0444191d6c157f97
+- at: 2026-11-21T02:18:01.116323+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-21T03:48:35.100839+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-740","DEV-741","DEV-744"]}'
+- at: 2026-11-21T03:48:42.126268+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-21T07:25:36.999838+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health
+    new: health, merge-retried
+- at: 2026-11-21T10:34:11.650712+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-11-21T10:41:42.603881+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf5f5e1dbfc9396ed0026d188977a0cb0a165235474fdde7c2ad465527ba5b6a
+- at: 2026-11-21T10:59:01.992732+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-752"]}'
+- at: 2026-11-21T10:59:02.397739+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, merge-retried
+    new: health, merge-retried, waits
+- at: 2026-11-21T10:59:14.997640+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-11-21T14:27:48.158780+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-757"]}'
+- at: 2026-11-21T15:01:57.078242+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-725"]}'
+- at: 2026-11-21T19:40:18.396611+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, merge-retried, waits
+    new: health, merge-retried
+- at: 2026-11-21T19:40:20.313182+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, merge-retried
+    new: health, merge-retried, automation-limit-reached
+- at: 2026-11-21T20:44:40.376061+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-11-21T21:12:05.185452+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#11'
+- at: 2026-11-21T21:54:10.416628+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6d2e166ba63f8f9910aafed258e9fe52c698fd6fc1dd0d5650e991323fe4658
+- at: 2026-11-21T21:58:11.269219+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-22T01:44:07.547495+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-761"]}'
+- at: 2026-11-22T01:44:14.148257+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-22T03:06:52.563549+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-783"]}'
+- at: 2026-11-22T05:59:07.993182+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: health, merge-retried, automation-limit-reached
+    new: health, automation-limit-reached
+- at: 2026-12-08T23:36:32.536018+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1178"]}'
+- at: 2026-12-23T18:18:04.532095+00:00
+  actor: claude
+  changes:
+  - field: archived

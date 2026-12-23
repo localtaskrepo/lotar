@@ -1,0 +1,473 @@
+title: 'Jobs left in status unknown by a killed process are never taken over: their tickets stall with an agent assignee'
+status: Done
+priority: High
+type: Bug
+reporter: claude
+assignee: mallox
+created: 2026-11-15T22:38:45.433554+00:00
+modified: 2026-12-09T11:32:17.161523+00:00
+relationships:
+  related:
+  - DEV-520
+  - DEV-590
+  - DEV-563
+  - DEV-598
+  - DEV-595
+  - DEV-607
+  - DEV-592
+  - DEV-594
+  - DEV-597
+  - DEV-602
+  - DEV-566
+  - DEV-583
+  - DEV-603
+  - DEV-626
+  - DEV-1178
+  - DEV-1246
+comments:
+- date: 2026-11-15T23:05:51.463565+00:00
+  author: claude
+  text: |-
+    Fixed: a job killed between `agent_job_started` and its runner start is now taken over and failed.
+
+    - Cause: `run_job` wrote the job's record (`agent_active_jobs::register`) only after the `job_started` rules and git lookups. A process killed in between left a log with only `agent_job_started` and no record, so `recover_orphaned_jobs` had nothing to take over. The three LOCA jobs have no record and no `.ended` marker in `~/Library/Caches/lotar/agent-queue/active-*`, which fits.
+    - Fix (`agent_job_service.rs`): the record is written as the job starts, with no session. It gets the session just before the runner starts, as before. A takeover of a session job without a session fails it: "The lotar process running the job exited before the job ended, before it started the t3 session." It doesn't resume a continued session from an earlier job.
+    - Test: `dev510_t3_session_test::a_t3_job_killed_before_its_session_started_fails_once_taken_over`. It kills `lotar agent run` while a `job_started` rule sleeps, then checks: record left, takeover fails the job with the reason, `job_failed` runs once (also after a second recovery), no `t3 thread` call, `agent status` and `list-jobs` show `failed`.
+    - Docs: `docs/help/agent.md`, "Jobs whose process died", has a line for this case.
+    - Not covered: jobs killed before this fix (like the three LOCA ones) have no record, so nothing takes them over. They were restarted by hand.
+    - `dev510 …fails_when_t3_cant_list_its_threads` hangs on main too (3/3 runs without this change). That's the known DEV-520 `cdd2141c` / DEV-590 issue. It passed in the full `test:agent` run.
+  report:
+    commits:
+    - hash: 5c8e1f30
+      what: job record written at job start; takeover fails a job killed before its session started
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent
+    - command: npm test
+      result: passed
+      reason: test:agent, Rust, UI, release and hook tests
+    - command: npm run smoke
+      result: passed
+      reason: 404/404
+    - command: cargo nextest -E test(a_t3_job_killed_before)
+      result: passed
+      reason: fails on main at the missing record
+    next: Review, then merge
+- date: 2026-11-15T23:28:39.145116+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-lib/src/services/agent_job_service.rs:2754` publishes `agent_job_started` before `register` at line 2766. Killing the process between those operations still leaves a started log without a recovery record: the original unknown/stalled-ticket bug remains. Persist the recovery record before publishing the start event, and test a kill at that boundary. The new test waits until a `job_started` rule runs, after registration, so it misses this case.
+    - Read commit `5c8e1f30`, its full three-file diff, ticket/comments and related DEV-520/DEV-590 context, recovery/adoption code, repository review/testing guidance and recent main history. `docs/decisions` does not exist. No UI changes or minor follow-up tickets.
+    - Targeted kill/recover regression passed (1 test) with `RUSTC_WRAPPER=`; both normal and escalated sccache attempts stopped before compilation with `Operation not permitted`. This pass confirms the rule-time kill case, not the gap above. Full gates were reported passed by the fix agent and were not rerun here.
+    - Added `review-blocked`; status and assignee unchanged. No source edits or commits.
+  report:
+    checks:
+    - command: RUSTC_WRAPPER= npm run test:rust:agent -- a_t3_job_killed_before
+      result: passed
+    - command: full lint, test and smoke
+      result: not_run
+      reason: focused review; implementation reports full passes
+    next: Write the recovery record before publishing agent_job_started and cover that boundary.
+- date: 2026-11-16T00:16:42.798449+00:00
+  author: claude
+  text: |-
+    Rework: the record is now saved before `agent_job_started` is logged. Amended as `89b0ebff`.
+
+    - Finding (record written after the start event): fixed. The new `mark_started` in `agent_job_service.rs` sets Running, saves the record (no session), then records `agent_job_started`. It does all three inside the same registry update as the cancel check, so a cancelled job gets no record.
+    - Boundary test: no test hook can kill lotar between two lines. Two unit tests cover it instead:
+      - `a_job_saves_its_record_before_its_start_is_logged`: the start step leaves the record (no session) next to `agent_job_started`.
+      - `a_job_killed_before_its_session_started_fails_when_taken_over`: a record with a log that has only its header (killed after the record, before the start was logged) is taken over and failed with "…exited before the job ended, before it started the t3 session."
+    - The integration test from the first pass (kill during a `job_started` rule, `job_failed` once, `agent status`/`list-jobs` show `failed`) is unchanged and passes.
+    - The known DEV-520/DEV-590 flake (`…fails_when_t3_cant_list_its_threads`) failed in a targeted run and passed in the full run.
+  report:
+    commits:
+    - hash: 89b0ebff
+      what: record saved before agent_job_started is logged; takeover fails a job killed before its session started
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent
+    - command: npm test
+      result: passed
+      reason: test:agent, Rust 2231/2231, UI, release, hooks
+    - command: npm run smoke
+      result: passed
+      reason: 404/404
+    - command: cargo nextest DEV-593 unit and integration tests
+      result: passed
+    next: Review again, then merge
+- date: 2026-11-16T00:26:18.747171+00:00
+  author: automation
+  text: The review job job-20261116T002557.781Z-29 failed (lotar agent logs job-20261116T002557.781Z-29); the merge goes ahead without a review.
+- date: 2026-11-16T00:41:20.048631+00:00
+  author: automation
+  text: The merge agent's job job-20261116T004114.219Z-36 failed (lotar agent logs job-20261116T004114.219Z-36); the fix agent retries it on branch t3/9345ff07.
+- date: 2026-11-16T00:42:31.594917+00:00
+  author: automation
+  text: The fix agent's job job-20261116T004223.855Z-43 failed (lotar agent logs job-20261116T004223.855Z-43); @fix-codex retries it on branch t3/81a4c186.
+- date: 2026-11-16T00:43:22.041550+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261116T004317.286Z-49 failed again (lotar agent logs job-20261116T004317.286Z-49). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-codex: Retry with @fix-codex
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-codex
+      label: Retry with @fix-codex
+      set:
+        assignee: '@fix-codex'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-16T02:27:31.287117+00:00
+  author: claude
+  text: |-
+    Review: passed. The first review's finding is fixed: the record is saved before `agent_job_started` is logged.
+
+    - Read: `89b0ebff` (3 files, diff against `main` `40670683`), the ticket and all its comments, the first review, DEV-520/DEV-590, `AGENTS.md`. `docs/decisions` doesn't exist.
+    - `mark_started` (`agent_job_service.rs:4226`) saves the record before it logs the start, inside the same registry update as the cancel check. No early return between it and the second `register` (`:2787`), and `RunningJobSlot` drops the record on every exit.
+    - A takeover of a job with no session fails it with the documented reason and starts no session (`:1679`). The command runner keeps its own message.
+    - Side effect, checked and fine: the record now exists while `job_started` rules run. Status or assignee changes from those rules stay direct (`is_job_lifecycle`). Changes from other processes in that window now wait for the job's outcome, as they already did while the runner ran.
+    - Rerun: `RUSTC_WRAPPER= cargo build`, then `RUSTC_WRAPPER= cargo nextest run` on the 13 takeover/orphan tests, both new unit tests and `dev510 …killed_before_its_session_started_fails_once_taken_over` included. All 13 passed.
+    - Failed before the fix: not run (that needs a second build). From the code: on `main` the record was saved after the `job_started` rules, so the integration test's `orphans.len() == 1` can't hold there.
+    - Not rerun: `npm run lint`, `npm test`, `npm run smoke`. The fix agent reported them passed for `89b0ebff`.
+    - Minor, filed: DEV-598. A kill during worktree setup, before the job log and record exist, still leaves the ticket with an agent assignee. That's outside this ticket's "Done when".
+    - No UI changes. No stray files, no second branch.
+- date: 2026-11-16T02:53:35.558627+00:00
+  author: claude
+  text: |-
+    Fix rebased onto current main, all checks pass; ready for review and merge.
+
+    - The earlier merge and retry jobs failed on rate limits (`Claude API rate limit reached`, Codex usage limit), not on the work.
+    - Main gained DEV-520 (`40670683`), which also touches `agent_job_service.rs`; the rebase applied cleanly.
+    - `89b0ebff` is now `13d0d902` on `t3/81a4c186`, signed; no code changes beyond the rebase.
+  report:
+    commits:
+    - hash: 13d0d902
+      what: DEV-593 fix, rebased onto main 40670683 (was 89b0ebff)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: Rust 2233/2233, UI 1548/1548
+    - command: npm run smoke
+      result: passed
+      reason: 405/405
+    next: Review, then merge agent lands agent branch t3/81a4c186
+- date: 2026-11-16T03:07:19.625369+00:00
+  author: claude
+  text: |-
+    Codex retry thread (job `job-20261116T004317.286Z-49`) resumed on Claude: nothing to fix, no new commit.
+
+    - The fix is `13d0d902` on `t3/81a4c186` (the rebase of `89b0ebff`), and the review of 02:27 passed it.
+    - Main has moved again since (`d4750e91` DEV-595), so the merge has to rebase once more.
+    - Status and assignee unchanged (HelpNeeded, mallox): whether to merge or retry is the owner's call.
+- date: 2026-11-16T03:37:45.796540+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `e1904446` on `main` (`7a19ab6d..e1904446`).
+
+    - Main moved three times during the merge (DEV-595 `d4750e91`, DEV-592 `7a19ab6d`, DEV-594 `bab2586f`), and each one touched `agent_job_service.rs` and/or `docs/help/agent.md`. Every rebase applied cleanly, with no lockfile change.
+    - Lint, tests and smoke ran after each rebase. The last run, on `ba5af023`, passed all three. On `01894368`, one smoke test (`ui.global-actions`, closing the Create task panel: "element is not stable") timed out, then passed 2/2 alone. It's a recurrence of DEV-597, filed as DEV-607.
+    - Pending `.tasks` changes in the main checkout were amended into the merged commit (`ba5af023` → `e1904446`).
+    - No rule or agent profile changed, so `lotar trust` wasn't run.
+    - Pushed: the main checkout was clean, and the other unpushed commit (DEV-594) is Done.
+    - `13d0d902` on `t3/81a4c186` (another thread's rebase) has the same change as this merge. That branch and `agent/DEV-593` are obsolete now.
+    - Status was HelpNeeded/mallox, from the 00:43 retry question. I left it as it was, as the job says: it goes to Done when the job ends.
+  report:
+    commits:
+    - hash: e1904446
+      what: DEV-593 fix merged into main and pushed (rebase of 89b0ebff, .tasks amended in)
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent on ba5af023
+    - command: npm test
+      result: passed
+      reason: test:agent on ba5af023, Rust 2242/2242, UI 1548, release 50, hooks 7
+    - command: npm run smoke
+      result: passed
+      reason: test:smoke:agent on ba5af023, 405/405
+    - command: lotar trust
+      result: not_run
+      reason: no rule or config file changed
+    next: 'None: Done when the job ends. Branches agent/DEV-593 and t3/81a4c186 hold older copies of the same change and can go.'
+- date: 2026-11-16T03:54:29.460109+00:00
+  author: claude
+  text: |-
+    Merge: nothing to merge, the fix is already on main and pushed as `e1904446`.
+
+    - `git rebase main` dropped `89b0ebff`: "patch contents already upstream" (same code diff, `e1904446` also carries the amended `.tasks`)
+    - `origin/main` = `e1904446`, nothing unpushed in the main checkout
+    - No rule or profile files changed, so no `lotar trust`
+    - Left the main checkout's uncommitted `.tasks` changes alone: amending would rewrite the pushed `e1904446`
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: nothing to merge
+    - command: npm test
+      result: not_run
+      reason: nothing to merge
+    - command: npm run smoke
+      result: not_run
+      reason: nothing to merge
+    next: 'none: landed and pushed'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af7a13f60-c8a7-480f-9a43-18b65593cff9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A099de4f8-9b37-463b-906a-cd98e6116716
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa6c05feb-0c13-4bb5-b76b-d949fcebec74
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A411fe491-6294-4ea9-a830-6190b0ea29c4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3d8303cb-7c3a-400a-b103-d506cbf72b4a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A121e8ec4-974c-49f8-902d-8760d5c70955
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Adda55600-2046-4125-9910-c27bb82afb58
+releases:
+- 7
+description: |-
+  Jobs whose process died right after `agent_job_started` stay in status `unknown` and are never taken over, so their tickets sit InProgress with an agent assignee and no job. docs/help/agent.md says the queue worker for the same tasks directory, or the next `lotar serve`, takes such a job over and ends it. Found 2026-11-15 in local.
+
+  ## What happened
+  - `job-20261115T212720.876Z-1` (LOCA-437), `job-20261115T221338.418Z-1` (LOCA-441), `job-20261115T222242.744Z-1` (LOCA-442), all `@fix` on runner t3: the job log has only `agent_job_started`, no harnessmux session exists for them (`harnessmux list`), and `lotar agent status` says `unknown`.
+  - Likely cause: the local lotar server restart around 22:30 UTC (launch agent `net.pyxzl.lotar.local`, last exit -15).
+  - At 22:38 UTC the restarted server's queue worker was active (Running 3, Queued 4) and the three jobs were still `unknown`; no `job_failed` or `job_completed` rule ran for them.
+  - Restarted by hand with `lotar agent run <ID> "<rule prompt>" --agent fix` (comments on the three tickets).
+
+  ## Expected
+  As documented: the worker or the next `lotar serve` ends such a job (failed, with the reason "process exited before the job ended"), so the `job_failed` rules retry it.
+
+  ## Done when
+  - [ ] A job record left in `unknown` by a killed process is ended by the next worker or server in that tasks directory; its `job_failed` rules run once. Test: kill the job's process between `agent_job_started` and the session start.
+  - [ ] `lotar agent status` and `list-jobs` show such a job as failed with that reason, not `unknown`.
+history:
+- at: 2026-11-15T22:38:45.899280+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-15T22:46:16.133979+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-15T23:05:51.611618+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-520","DEV-590"]}'
+- at: 2026-11-15T23:06:05.046794+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-15T23:25:46.240168+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af7a13f60-c8a7-480f-9a43-18b65593cff9
+- at: 2026-11-15T23:28:09.190915+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-11-15T23:28:46.709422+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-11-16T00:06:32.186189+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-16T00:06:32.648272+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A099de4f8-9b37-463b-906a-cd98e6116716
+- at: 2026-11-16T00:16:54.180354+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-16T00:26:09.226664+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa6c05feb-0c13-4bb5-b76b-d949fcebec74
+- at: 2026-11-16T00:26:18.547768+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-16T00:27:08.652779+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-563"]}'
+- at: 2026-11-16T00:41:15.115191+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A411fe491-6294-4ea9-a830-6190b0ea29c4
+- at: 2026-11-16T00:41:19.604261+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: review-returned
+    new: review-returned, merge-retried
+- at: 2026-11-16T00:42:24.007554+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-11-16T00:42:24.946078+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3d8303cb-7c3a-400a-b103-d506cbf72b4a
+- at: 2026-11-16T00:42:31.418930+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-codex'
+  - field: tags
+    old: review-returned, merge-retried
+    new: review-returned, merge-retried, fix-retried
+- at: 2026-11-16T00:43:18.087382+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A121e8ec4-974c-49f8-902d-8760d5c70955
+- at: 2026-11-16T00:43:21.986260+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-codex'
+    new: mallox
+- at: 2026-11-16T02:27:02.949774+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-598"]}'
+- at: 2026-11-16T03:07:20.175682+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-595"]}'
+- at: 2026-11-16T03:37:27.338758+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-607"]}'
+- at: 2026-11-16T03:37:46.216759+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-592","DEV-594","DEV-597"]}'
+- at: 2026-11-16T03:42:31.956313+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-602"]}'
+- at: 2026-11-16T03:53:50.517760+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Adda55600-2046-4125-9910-c27bb82afb58
+- at: 2026-11-16T03:54:35.469683+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Done
+- at: 2026-11-16T03:54:47.085679+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, merge-retried, fix-retried
+    new: ''
+- at: 2026-11-16T04:21:26.752709+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-566"]}'
+- at: 2026-11-16T04:26:18.733454+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-583"]}'
+- at: 2026-11-16T04:47:41.811837+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-603"]}'
+- at: 2026-11-16T22:53:22.296186+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-626"]}'
+- at: 2026-11-16T23:30:37.381071+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#7'
+- at: 2026-12-08T10:23:15.241098+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1178"]}'
+- at: 2026-12-09T11:32:17.161523+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1246"]}'
+- at: 2026-12-23T18:17:43.663756+00:00
+  actor: claude
+  changes:
+  - field: archived

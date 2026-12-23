@@ -752,7 +752,11 @@ fn instructions_expand_to_literal_ticket_values() {
     let dir = tempdir().unwrap();
     let tasks_dir = dir.path().join(".tasks");
     fs::create_dir_all(&tasks_dir).unwrap();
-    fs::write(tasks_dir.join("config.yml"), "default:\n  project: TPL\nagent:\n  worktree:\n    enabled: true\nagents:\n  merge: claude\n").unwrap();
+    fs::write(
+        tasks_dir.join("config.yml"),
+        "default:\n  project: TPL\nmembers: [Sam Example]\nagent:\n  worktree:\n    enabled: true\nagents:\n  merge: claude\n",
+    )
+    .unwrap();
     let mut storage = Storage::new(&tasks_dir);
     let task = crate::services::task_service::TaskService::create(
         &mut storage,

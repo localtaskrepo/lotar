@@ -1,0 +1,363 @@
+title: Job end fails when the ticket branch is checked out in LoTaR's own agent worktree
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-11-15T23:22:25.966473+00:00
+modified: 2026-11-17T20:03:45.672375+00:00
+relationships:
+  related:
+  - DEV-596
+  - DEV-573
+  - DEV-581
+  - DEV-601
+  - DEV-602
+  - DEV-520
+  - DEV-588
+  - DEV-593
+  - DEV-592
+  - DEV-563
+  - DEV-594
+  - DEV-598
+  - DEV-577
+  - DEV-673
+  - DEV-619
+comments:
+- date: 2026-11-16T00:06:06.962493+00:00
+  author: claude
+  text: |-
+    Fixed: the ticket branch now moves inside a clean worktree that has it checked out, and that worktree stays on the branch.
+
+    - Cause: the MGP-13 job (21:27Z) ran a lotar build from before DEV-573 (`e0f88162`, released in 0.15.1 at 13:56 local), which had no step to detach that worktree. 0.15.1 detaches it, but a detached `agent-<ID>` worktree is the leftover that DEV-596 runs into.
+    - Change: `move_ticket_branch` in `agent_job_service.rs` runs `git reset --keep <tip>` in the worktree when `git status --porcelain` is empty. A worktree with changes is still detached first, as before.
+    - Tests: new `the_tickets_branch_moves_in_a_clean_worktree_that_has_it_checked_out` (it failed before the fix: the worktree ended detached). The DEV-573 test's stale worktree now has an untracked file, so it still covers the detach.
+    - Docs: updated `docs/help/agent.md` in place (it still said a branch checked out in another worktree fails the job).
+  report:
+    commits:
+    - hash: bdcc0f38
+      what: move the ticket branch inside a clean worktree that has it checked out
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: Rust 2228/2229; the one failure, dev510 a_t3_job_taken_over_..._cant_list_its_threads, is the known 60 s hang under load (DEV-520/DEV-590), passed alone 2/2
+    - command: npm run smoke
+      result: passed
+      reason: 405/405
+    - command: ticket check (rerun MGP-13 job end)
+      result: not_run
+      reason: covered by new test the_tickets_branch_moves_in_a_clean_worktree_that_has_it_checked_out
+    next: Review, then merge
+- date: 2026-11-16T00:25:57.207120+00:00
+  author: automation
+  text: The review job job-20261116T002142.437Z-26 failed (lotar agent logs job-20261116T002142.437Z-26); the merge goes ahead without a review.
+- date: 2026-11-16T00:41:19.767865+00:00
+  author: automation
+  text: The merge agent's job job-20261116T004113.346Z-34 failed (lotar agent logs job-20261116T004113.346Z-34); the fix agent retries it on branch t3/e8b6b1b2.
+- date: 2026-11-16T00:42:06.218091+00:00
+  author: automation
+  text: The fix agent's job job-20261116T004159.520Z-42 failed (lotar agent logs job-20261116T004159.520Z-42); @fix-codex retries it on branch t3/5fef5a14.
+- date: 2026-11-16T00:42:57.604982+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261116T004251.052Z-48 failed again (lotar agent logs job-20261116T004251.052Z-48). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-codex: Retry with @fix-codex
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-codex
+      label: Retry with @fix-codex
+      set:
+        assignee: '@fix-codex'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-16T02:10:24.841986+00:00
+  author: claude
+  text: |-
+    Review: passed. `bdcc0f38` does what "Done" asks; no findings.
+
+    - Read: the diff (`move_ticket_branch` in `agent_job_service.rs`, `dev503_harness_jobs_test.rs`, `docs/help/agent.md`), the ticket and fix comment, DEV-596, DEV-573, and the recent commits on `main` to these files (DEV-581 `e5762570`).
+    - A clean worktree runs `git reset --keep <tip>`, which moves the branch and keeps it checked out. A worktree with changes is detached as before. Both happen after the check that the ticket branch has no commits the thread lacks.
+    - It fits DEV-581: a headless job runs in the worktree that has the branch checked out. Keeping that worktree on the branch, instead of detaching it, also avoids the detached leftover that DEV-596 runs into.
+    - New test: before the fix the worktree ended detached, so its `symbolic-ref` assertion fails. The DEV-573 test still covers the detach case through an untracked file.
+    - Docs match the code.
+    - Reran: `cargo nextest run --workspace dev503` passed (24/24). `cargo clippy -p lotar-lib --all-targets -D warnings` was clean. `rustfmt --check` and `prettier --check` passed on the touched files. I didn't rerun the full test or smoke suites: the merge agent runs those.
+    - DEV-596 (`3bd769d5`, Merging) changes other functions in the same file. A rebase may need care, but the two fixes don't conflict in logic.
+    - No tickets filed.
+- date: 2026-11-16T02:49:17.261358+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `d4750e91` on main.
+
+    - The three failed jobs (merge, fix, fix-codex) all stopped on API usage limits before doing any work; the fix itself was fine.
+    - Rebased `bdcc0f38` onto main (DEV-596, DEV-520). One conflict in `docs/help/agent.md`: kept DEV-595's rewritten bullet and DEV-596's new bullet. The code merged cleanly and works with DEV-596: a worktree is now detached only when it has changes, and DEV-596 moves those aside.
+    - Amended the pending `.tasks` changes into the merge commit (owner 2026-11-12). No rules or config changed, so no `lotar trust` needed.
+    - No review ran: the review job also failed on a rate limit.
+  report:
+    commits:
+    - hash: d4750e91
+      what: move the ticket branch inside a clean worktree that has it checked out (rebased bdcc0f38, pushed)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: Rust 2231/2231, frontend 1548/1548
+    - command: npm run smoke
+      result: passed
+      reason: 405/405
+    - command: ticket check (rerun MGP-13 job end)
+      result: not_run
+      reason: covered by the_tickets_branch_moves_in_a_clean_worktree_that_has_it_checked_out
+    next: 'None: Done'
+- date: 2026-11-16T02:51:35.996527+00:00
+  author: claude
+  text: 'Closed by the chief of staff 2026-11-15: merged and pushed as d4750e91 (on main); the open retry question is moot, the failed jobs died on usage limits.'
+- date: 2026-11-16T02:57:19.508357+00:00
+  author: claude
+  text: |-
+    Merge thread: nothing left to merge. `d4750e91` was already on main and pushed by another session.
+
+    - I rebased this thread's branch onto main as `9d40fade` (the same `docs/help/agent.md` resolution) and ran lint, test and smoke on it. All passed.
+    - Main moved while the checks ran. A second rebase dropped my commit as already upstream. Its code is identical to `d4750e91` (`git diff 9d40fade d4750e91 -- crates docs` is empty), so the checks hold for main.
+    - The first test run failed once on `concurrent_transactions_serialize_on_the_coordinated_locks` (2 s sprints lock wait at load ~77). That test isn't touched by this change, and it passed alone. Filed as DEV-601, related to DEV-588.
+    - I didn't amend or push anything. Main has no unpushed commits. The `.tasks` edits in the main checkout came after the pushed commit, so they stay uncommitted.
+    - No rules or config changed, so no `lotar trust` was needed.
+  report:
+    commits:
+    - hash: d4750e91
+      what: DEV-595 fix, already on main and pushed by another session
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: passed
+      reason: 2231 Rust, 1548 UI; one earlier run hit an unrelated lock flake, filed DEV-601
+    - command: npm run smoke
+      result: passed
+      reason: 405/405
+    - command: ticket check on a real T3 job
+      result: not_run
+      reason: covered by the_tickets_branch_moves_in_a_clean_worktree_that_has_it_checked_out
+    next: 'none: Done'
+- date: 2026-11-16T03:07:19.376248+00:00
+  author: claude
+  text: 'Nothing to do: this retry is stale, the fix is already merged and pushed as `d4750e91` on main and the ticket is Done; this worktree has no commits beyond main.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A97078b6d-c4b7-4950-a60f-90436c562edc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af985c3f6-1f68-44c2-9afe-d4a312baba44
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A7b9f951b-11e8-40a4-80c4-a37903d8e5c6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad001b9e9-93c3-4db1-8a59-c80d1bf9021d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af2574820-8d98-45fe-8db3-33d3791eb2b2
+releases:
+- 7
+description: 'Found: MGP-13 job job-20261115T212717.075Z-1 (mailgpg) failed at the end: `git branch --force agent/MGP-13 607bcc8` -> ''cannot force update the branch used by worktree at ~/.t3/worktrees/mailgpg/agent-MGP-13-93bc836e8df965ff''. The ticket went back to HelpNeeded although the work was done. Check: a T3 job whose thread branch differs from agent/<ID> while agent/<ID> is checked out in its agent worktree. Done: LoTaR moves the branch in that worktree (reset when clean, or detach first) instead of failing the job.'
+tags:
+- health
+custom_fields:
+  finding: agent-job:branch-force-checked-out
+history:
+- at: 2026-11-15T23:22:26.373919+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-15T23:48:40.484930+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-596"]}'
+- at: 2026-11-15T23:51:09.902879+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-15T23:51:10.919222+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A97078b6d-c4b7-4950-a60f-90436c562edc
+- at: 2026-11-16T00:06:07.425781+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-573"]}'
+- at: 2026-11-16T00:06:18.905144+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-16T00:21:43.510129+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af985c3f6-1f68-44c2-9afe-d4a312baba44
+- at: 2026-11-16T00:25:56.870793+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-16T00:41:14.310177+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A7b9f951b-11e8-40a4-80c4-a37903d8e5c6
+- at: 2026-11-16T00:41:19.442275+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health
+    new: health, merge-retried
+- at: 2026-11-16T00:41:59.587565+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-11-16T00:42:00.521362+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad001b9e9-93c3-4db1-8a59-c80d1bf9021d
+- at: 2026-11-16T00:42:05.758771+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-codex'
+  - field: tags
+    old: health, merge-retried
+    new: health, merge-retried, fix-retried
+- at: 2026-11-16T00:42:52.047528+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af2574820-8d98-45fe-8db3-33d3791eb2b2
+- at: 2026-11-16T00:42:57.420543+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-codex'
+    new: mallox
+- at: 2026-11-16T02:10:25.201229+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-581"]}'
+- at: 2026-11-16T02:31:14.057163+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-601"]}'
+- at: 2026-11-16T02:33:11.319116+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-602"]}'
+- at: 2026-11-16T02:49:18.266685+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-520"]}'
+- at: 2026-11-16T02:51:36.580880+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Done
+- at: 2026-11-16T02:51:36.637404+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, merge-retried, fix-retried
+    new: health
+- at: 2026-11-16T02:57:20.062587+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-588"]}'
+- at: 2026-11-16T03:07:19.653714+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-11-16T03:07:20.176916+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-593"]}'
+- at: 2026-11-16T03:07:22.643811+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-592"]}'
+- at: 2026-11-16T03:08:17.285772+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-563"]}'
+- at: 2026-11-16T03:21:19.188550+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-594"]}'
+- at: 2026-11-16T03:51:44.017740+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-598"]}'
+- at: 2026-11-16T21:08:04.708452+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-577"]}'
+- at: 2026-11-16T23:30:37.573481+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#7'
+- at: 2026-11-17T19:57:32.024160+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-673"]}'
+- at: 2026-11-17T20:03:45.672375+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-619"]}'
+- at: 2026-12-23T18:17:44.149677+00:00
+  actor: claude
+  changes:
+  - field: archived

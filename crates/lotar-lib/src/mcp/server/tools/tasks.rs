@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// What a reporter or assignee takes, for the parameter descriptions.
+pub(super) const PERSON_VALUES: &str =
+    "A username, an email address, @me, @<agent profile>, or a name lotar already knows (such as one in the project's members); anything else is refused.";
+
 /// What a due date may be, for the tool descriptions.
 pub(super) const DUE_DATE_VALUES: &str = "A date (2026-12-24), a date with a time (2026-12-24T18:00:00+01:00, or 2026-12-24 18:00 in local time), or a relative date saved as the date it means (tomorrow, +3d, in 2 weeks, next monday, +1bd). Anything else is refused.";
 
@@ -28,8 +32,8 @@ pub(super) fn make_task_create_tool(enum_hints: Option<&EnumHints>) -> Value {
             "description": "Alias for 'type'; 'type' wins when both are provided."
         }),
     );
-    properties.insert("reporter".into(), json!({"type": ["string", "null"]}));
-    properties.insert("assignee".into(), json!({"type": ["string", "null"]}));
+    properties.insert("reporter".into(), json!({"type": ["string", "null"], "description": PERSON_VALUES}));
+    properties.insert("assignee".into(), json!({"type": ["string", "null"], "description": PERSON_VALUES}));
     properties.insert("due_date".into(), json!({"type": ["string", "null"], "description": DUE_DATE_VALUES}));
     properties.insert("due".into(), json!({"type": ["string", "null"], "description": "Alias for 'due_date'; 'due_date' wins when both are provided."}));
     properties.insert(
@@ -218,8 +222,8 @@ pub(super) fn make_task_update_tool(enum_hints: Option<&EnumHints>) -> Value {
             "description": "Alias for 'type'; 'type' wins when both are provided and null means omitted."
         }),
     );
-    patch_properties.insert("reporter".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
-    patch_properties.insert("assignee".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
+    patch_properties.insert("reporter".into(), json!({"type": ["string", "null"], "description": format!("{PERSON_VALUES} null or empty string clears.")}));
+    patch_properties.insert("assignee".into(), json!({"type": ["string", "null"], "description": format!("{PERSON_VALUES} null or empty string clears.")}));
     patch_properties.insert("due_date".into(), json!({"type": ["string", "null"], "description": format!("{DUE_DATE_VALUES} null or empty string clears.")}));
     patch_properties.insert("due".into(), json!({"type": ["string", "null"], "description": "Alias for 'due_date'; 'due_date' wins when both are provided."}));
     patch_properties.insert(
@@ -401,8 +405,8 @@ pub(super) fn make_task_move_tool(enum_hints: Option<&EnumHints>) -> Value {
                 "status": {"type": ["string", "null"]},
                 "task_type": {"type": ["string", "null"]},
                 "priority": {"type": ["string", "null"]},
-                "reporter": {"type": ["string", "null"]},
-                "assignee": {"type": ["string", "null"]},
+                "reporter": {"type": ["string", "null"], "description": PERSON_VALUES},
+                "assignee": {"type": ["string", "null"], "description": PERSON_VALUES},
                 "custom_fields": {"type": ["object", "null"]},
                 "dry_run": {"type": "boolean"}
             },
@@ -627,8 +631,8 @@ pub(super) fn make_task_bulk_update_tool(enum_hints: Option<&EnumHints>) -> Valu
         "task_type".into(),
         json!({"type": ["string", "null"], "description": "Alias for 'type'; 'type' wins when both are provided and null means omitted."}),
     );
-    patch_properties.insert("reporter".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
-    patch_properties.insert("assignee".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
+    patch_properties.insert("reporter".into(), json!({"type": ["string", "null"], "description": format!("{PERSON_VALUES} null or empty string clears.")}));
+    patch_properties.insert("assignee".into(), json!({"type": ["string", "null"], "description": format!("{PERSON_VALUES} null or empty string clears.")}));
     patch_properties.insert("due_date".into(), json!({"type": ["string", "null"], "description": format!("{DUE_DATE_VALUES} null or empty string clears.")}));
     patch_properties.insert("due".into(), json!({"type": ["string", "null"], "description": "Alias for 'due_date'; 'due_date' wins when both are provided."}));
     patch_properties.insert(

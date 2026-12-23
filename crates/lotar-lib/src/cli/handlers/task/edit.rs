@@ -117,7 +117,8 @@ fn edit_one(
     let LoadedTask { full_id, project_prefix, mut task } = load_task(&mut ctx, id, project)?;
 
     let autop_members_enabled = ctx.config.auto_populate_members;
-    let validator = CliValidator::new(&ctx.config);
+    let stored = task.clone();
+    let validator = CliValidator::new(&ctx.config).with_people(&ctx.tasks_dir.path, Some(&project_prefix), Some(&stored));
 
     // Build a TaskUpdate from validated args
     let mut patch = crate::api_types::TaskUpdate::default();

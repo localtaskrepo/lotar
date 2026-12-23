@@ -1,0 +1,381 @@
+title: Worktree cleanup holds the job registry through git worktree remove, stalling every job thread for tens of seconds
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-17T03:19:06.596519+00:00
+modified: 2026-11-21T10:40:26.573160+00:00
+relationships:
+  related:
+  - DEV-643
+  - DEV-633
+  - DEV-640
+  - DEV-644
+  - DEV-626
+  - DEV-630
+  - DEV-648
+  - DEV-639
+  - DEV-646
+  - DEV-660
+  - DEV-721
+  - DEV-753
+comments:
+- date: 2026-11-17T03:44:30.221745+00:00
+  author: claude
+  text: |-
+    Fixed: worktree cleanup no longer holds the job registry while git runs.
+
+    - Cleanup takes a per-ticket claim (`JobRegistry.cleaning` + `CLEANUP_FINISHED` condvar) under the lock, then releases the lock for `git worktree remove`, branch deletes and archiving
+    - Applied in `cleanup_done_ticket_worktree`, `maybe_cleanup_worktree` and `remove_build_output` (that one also ran git under the lock, in `build_output_removable`)
+    - `start` waits on the condvar while the ticket is claimed, so a job still can't start in a worktree being removed; other tickets' jobs go on
+    - New test in `crates/lotar-lib/tests/agent_safety_test.rs`: a fake `git` on `PATH` pauses `worktree remove`; the registry stays free and a start for the ticket waits. It fails on the old code
+    - Ticket's load check (timing under load ~75) not rerun as-is; the test covers the same lock path
+  report:
+    commits:
+    - hash: 7303c2302
+      what: cleanup claims the ticket and releases the job registry across git
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent variant
+    - command: npm test
+      result: passed
+      reason: test:agent variant, 2287 Rust + 1548 UI + release + hooks
+    - command: npm run smoke
+      result: passed
+      reason: test:smoke:agent variant, 405 tests
+    - command: nextest done_cleanup_leaves_the_job_registry_free_while_git_removes_the_worktree
+      result: passed
+      reason: fails on the old code (registry blocked)
+    next: Review, then merge
+- date: 2026-11-17T03:47:38.388739+00:00
+  author: automation
+  text: The fix agent's job job-20261117T032116.464Z-74 failed (lotar agent logs job-20261117T032116.464Z-74); @fix-retry retries it on branch agent/DEV-647.
+- date: 2026-11-17T03:53:04.178861+00:00
+  author: claude
+  text: |-
+    Retry: the fix from the last job stands; that job failed only because its session went idle (DEV-644), not because of the work.
+
+    - Commit `7303c2302` is signed on the branch; nothing new to change
+    - Reran `cargo nextest run --workspace agent_safety_test`: 30/30 passed, including `done_cleanup_leaves_the_job_registry_free_while_git_removes_the_worktree`
+    - The branch is 2 commits behind main (`bb7cc8371` DEV-633, `841295405` DEV-640); the merge agent rebases it
+  report:
+    commits:
+    - hash: 7303c2302
+      what: release JOB_REGISTRY before git in worktree cleanup, with a regression test
+    checks:
+    - command: cargo nextest run --workspace agent_safety_test
+      result: passed
+      reason: 30/30 on the retry
+    - command: npm run lint
+      result: passed
+      reason: previous job, same commit
+    - command: npm test
+      result: passed
+      reason: previous job, same commit
+    - command: npm run smoke
+      result: passed
+      reason: previous job, same commit
+    - command: ticket load check (time job events at load ~75)
+      result: not_run
+      reason: covered by the new lock-path test
+    next: Review on another model, then merge
+- date: 2026-11-17T04:39:18.335444+00:00
+  author: claude
+  text: |-
+    Review: passed. Cleanup now holds `JOB_REGISTRY` only for the in-memory check; git runs under a per-ticket claim. That is what "Done" asks.
+
+    - Reviewed `7303c2302`: `crates/lotar-lib/src/services/agent_job_service.rs` (`CleanupClaim`, `cleaning` set, `CLEANUP_FINISHED` condvar) and the new test in `crates/lotar-lib/tests/agent_safety_test.rs`
+    - Locks: every claim drops after its registry guard, so `Drop` can't deadlock. `maybe_cleanup_worktree` drops its claim before it calls `cleanup_done_ticket_worktree`, so it doesn't wait on its own claim. Nothing under a claim calls `start`
+    - Same-ticket safety still holds: `start` waits on the condvar. Queued jobs are already in `active_by_ticket`, so cleanup sees them as busy. The cross-process check (`for_ticket_elsewhere`) is unchanged
+    - `remove_build_output` was also in scope: before the fix it ran `git rev-parse` and moved files while holding the lock
+    - The test fails on the old code: in a detached copy with the old `agent_job_service.rs` it panics at `agent_safety_test.rs:952` (registry blocked)
+    - Reran `cargo nextest run --cargo-profile dev --retries 0 --workspace agent_safety_test`: 30/30 passed. The new test passed 5/5 alone. `cargo clippy --workspace --all-targets -- -D warnings`: clean
+    - Not rerun: `npm test`, smoke and the ticket's load check (timing job events at load ~75)
+    - For the merge: the branch still carries `bb7cc8371`, a pre-rebase copy of DEV-633. Its code matches `9c10760fa` on main, but its `.tasks` files conflict. Cherry-pick or rebase only `7303c2302`, which applies cleanly on main
+    - No minor findings, nothing filed
+- date: 2026-11-17T04:41:53.274861+00:00
+  author: automation
+  text: |-
+    The review job job-20261117T035339.118Z-91 failed or its review thread did (lotar agent logs job-20261117T035339.118Z-91), so the work on branch t3/worktree-cleanup-off-job-registry isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-11-17T04:42:35.877995+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job ended 'idle' after it posted its passing review (the DEV-644 bug), not a work failure. Go on to the merge step; the review comment of 04:39 stands (only 7303c2302 goes onto main).
+  answer:
+    to: 2026-11-17T04:41:53.274861+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job ended ''idle'' after it posted its passing review (the DEV-644 bug), not a work failure. Go on to the merge step; the review comment of 04:39 stands (only 7303c2302 goes onto main).'
+- date: 2026-11-17T04:56:36.368911+00:00
+  author: claude
+  text: |-
+    Recheck after the failed review job: the fix stands, nothing to change, ready for review again.
+
+    - The review job only failed by going idle after its passing review (DEV-644), as triage said
+    - Branch has 2 commits beyond `main`: `bb7cc8371` (old copy of DEV-633, its code is identical to `9c10760fa` on main) and the fix `7303c2302`
+    - `7303c2302` cherry-picks cleanly onto current `main` (`git merge-tree` exit 0); merging the whole branch conflicts on `bb7cc8371`'s `.tasks` files, so the merge agent should take only `7303c2302`
+    - Reran `cargo nextest run --workspace --retries 0 agent_safety_test`: 30/30 passed
+  report:
+    commits:
+    - hash: 7303c2302
+      what: cleanup holds JOB_REGISTRY only for the in-memory check, git runs under a per-ticket claim
+    checks:
+    - command: cargo nextest run --workspace --retries 0 agent_safety_test
+      result: passed
+      reason: 30/30
+    - command: npm run lint
+      result: not_run
+      reason: passed in the first fix job on 7303c2302, no code change since
+    - command: npm test
+      result: not_run
+      reason: passed in the first fix job on 7303c2302
+    - command: npm run smoke
+      result: not_run
+      reason: passed in the first fix job on 7303c2302
+    - command: load check (time job events at load ~75)
+      result: not_run
+      reason: the new test covers the same lock path
+    next: Review again, then merge only 7303c2302 onto main
+- date: 2026-11-17T05:15:44.261807+00:00
+  author: claude
+  text: |-
+    Review: passed. The registry is now held only for the in-memory check, not while git runs, which is what "Done" asks for. Nothing blocks the merge.
+
+    - **Read:** commit `7303c2302`; the ticket and the earlier fix and review comments; the cleanup callers (`finish_job`, cancel, `cleanup_done_worktrees`, `task_service.rs:1444`); job start (`start`, `process_pending_queue`, `adopt_orphaned_job`); new commits on main to `agent_job_service.rs` (`e39ca4b31` DEV-626, `11c077fe6` DEV-630).
+    - **Lock:** every `CleanupClaim` drop runs after its registry guard is gone, so its `Drop` can't deadlock. `start` waits on the condvar, which releases the mutex while it waits. Queued jobs are in `active_by_ticket`, so cleanup still skips their ticket.
+    - **On current main:** `7303c2302` cherry-picks cleanly onto `11c077fe6`. In a scratch copy, which I've since removed:
+      - `cargo nextest run --workspace --retries 0 agent_safety_test`: 30/30 passed
+      - `-E 'test(/agent/)'`: 212/212 passed
+      - `cargo clippy --workspace --all-targets -- -D warnings`: clean
+    - **Test failed before the fix:** the earlier review confirmed this. I didn't rerun it.
+    - **Not rerun:** full `npm test`, smoke, and the ticket's own check (timing job events at load ~75).
+    - **For the merge agent:** land only `7303c2302`. `bb7cc8371` is an old copy of DEV-633, and its `.tasks` files conflict with main.
+    - No minor tickets filed.
+- date: 2026-11-17T05:34:52.944924+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `5dedb10cf` is on `main` and `origin/main`.
+
+    - Rebased only `7303c2302` onto main (`366652341`). I left out `bb7cc8371`: its code is identical to main's `9c10760fa`, and only its old `.tasks` files differed.
+    - Rebased hash `ba3c9e188`; the main checkout's `.tasks` changes were amended in, giving `5dedb10cf`, signed.
+    - Checks in the worktree after the rebase: `lint:agent`, `test:agent` and `smoke` all passed.
+    - No rules or config changed, so I didn't run `lotar trust`.
+    - Pushed `366652341..5dedb10cf`. That was the only unpushed commit, and the main checkout is clean.
+    - The ticket's own check (timing job events at load ~75) has no command and wasn't run.
+  report:
+    commits:
+    - hash: 5dedb10cf
+      what: worktree cleanup holds the job registry only for its in-memory check (rebased 7303c2302, tickets amended in)
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2295 Rust, 1548 UI, release and hooks
+    - command: npm run smoke
+      result: passed
+      reason: 405 tests
+    - command: ticket check (time job events under load ~75)
+      result: not_run
+      reason: no command, needs a loaded machine; the new agent_safety_test test covers the lock path
+    next: 'None: Done when this job ends'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4fe867e4-6d1f-40dd-94ad-9c8c822d7913
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A41df881b-8829-4eab-a6fe-72fcebb5fd73
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A66bbaaf1-6fb9-4c02-9de5-5cc18cf82b37
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4f5af38b-2522-4c8e-8ac7-e1199dd7910c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Abc130475-39a6-4173-9e61-6c7b91f4ed38
+releases:
+- 8
+description: 'Found (DEV-643, 2026-11-16, load ~75): `cleanup_done_ticket_worktree` and `maybe_cleanup_worktree` in `crates/lotar-lib/src/services/agent_job_service.rs` hold `JOB_REGISTRY` while they run `git worktree remove` and other git commands; `sample` of the worker showed ~15 threads waiting on the mutex while one `git worktree remove` ran 38 s. DEV-643 moved the task update''s registry lookup out of the storage locks, so CLI writes no longer fail, but job threads still stall. Check: under load, time job events while a done ticket''s worktree is removed. Done: the registry is held only for the in-memory check, not across git.'
+tags:
+- health
+custom_fields:
+  finding: agent-worker:job-registry-held-through-git
+history:
+- at: 2026-11-17T03:19:06.854628+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-643"]}'
+- at: 2026-11-17T03:19:07.124172+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-17T03:21:17.525418+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-17T03:21:19.335505+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4fe867e4-6d1f-40dd-94ad-9c8c822d7913
+- at: 2026-11-17T03:47:36.860974+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health
+    new: health, fix-retried
+- at: 2026-11-17T03:49:24.887015+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A41df881b-8829-4eab-a6fe-72fcebb5fd73
+- at: 2026-11-17T03:53:05.127310+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-633","DEV-640","DEV-644"]}'
+- at: 2026-11-17T03:53:15.626001+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-claude'
+- at: 2026-11-17T04:07:35.054871+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A66bbaaf1-6fb9-4c02-9de5-5cc18cf82b37
+- at: 2026-11-17T04:41:52.976963+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-claude'
+    new: mallox
+- at: 2026-11-17T04:42:35.907701+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-17T04:42:45.816586+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health, fix-retried
+    new: health, fix-retried, retry-fix
+- at: 2026-11-17T04:43:59.074241+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-17T04:44:10.231584+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4f5af38b-2522-4c8e-8ac7-e1199dd7910c
+- at: 2026-11-17T04:57:05.526250+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-17T05:02:30.318047+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Abc130475-39a6-4173-9e61-6c7b91f4ed38
+- at: 2026-11-17T05:15:44.678124+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-626","DEV-630"]}'
+- at: 2026-11-17T05:16:07.844467+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-17T05:37:17.205806+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: health, fix-retried, retry-fix
+    new: health
+- at: 2026-11-17T05:49:30.909144+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-648"]}'
+- at: 2026-11-17T06:01:09.312595+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-639"]}'
+- at: 2026-11-17T06:37:39.140184+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#8'
+- at: 2026-11-17T06:38:40.012942+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-646"]}'
+- at: 2026-11-17T16:15:21.473485+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-660"]}'
+- at: 2026-11-19T19:32:40.330378+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-721"]}'
+- at: 2026-11-21T10:40:26.573160+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-753"]}'
+- at: 2026-12-23T18:17:53.135035+00:00
+  actor: claude
+  changes:
+  - field: archived

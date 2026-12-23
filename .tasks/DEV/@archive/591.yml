@@ -1,0 +1,104 @@
+title: Release v0.15.2
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+assignee: mallox
+created: 2026-11-15T22:25:18.384081+00:00
+modified: 2026-11-17T01:21:18.339383+00:00
+relationships:
+  related:
+  - DEV-513
+  - DEV-581
+  - DEV-626
+  - DEV-620
+  - DEV-624
+  - DEV-622
+  - DEV-621
+comments:
+- date: 2026-11-16T21:33:22.376872+00:00
+  author: claude
+  text: 'Owner 2026-11-16 (options picker): "Yes, release it": publish lotar 0.15.2 with what is on main (DEV-581 and the fixes since 0.15.1), so STD-124 can move reviews and merges off T3 threads.'
+- date: 2026-11-16T23:39:57.331184+00:00
+  author: claude
+  text: |-
+    Version bump to 0.15.2 pushed to main; waiting for QA.
+
+    - `d525fb55` DEV-591 Release v0.15.2 (`Cargo.toml`, `Cargo.lock`)
+    - No tickets block this release (`--kind blocks` empty)
+    - Release record 0.15.2: added the 22 tickets merged since v0.15.1 that were in no release
+    - Local gates green with `RUSTC_WRAPPER=` (sccache blocked by sandbox): `npm run lint:agent`, `npm run test:agent` (2271 Rust, 1548 UI), `npm run test:smoke:agent` (405)
+    - QA: https://github.com/localtaskrepo/lotar/actions/runs/43981152570
+- date: 2026-11-17T00:46:25.946778+00:00
+  author: claude
+  text: 'Released: GitHub Release workflow passed (run 43982231114), Homebrew and crates.io have 0.15.2. The job''s last steps died on the Mac''s full disk; closed by the chief of staff.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3c02d887-954e-4552-8fbb-fcd95c2704df
+releases:
+- 7
+description: |-
+  Next lotar release, a patch bump to v0.15.2 unless the owner asks for a minor.
+
+  Steps: `.github/skills/release/SKILL.md` and `docs/release-guide.md`. Tickets that wait for this release are Blocked and depend on it (`lotar task relationships add DEV-N <this> --kind depends-on`); closing this ticket hands them to @fix to run their checks.
+history:
+- at: 2026-11-15T22:25:23.432588+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#7'
+- at: 2026-11-15T22:25:35.755700+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-513"]}'
+- at: 2026-11-16T21:33:23.108055+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-581"]}'
+- at: 2026-11-16T21:33:23.469168+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-16T22:53:23.618681+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-626"]}'
+- at: 2026-11-16T23:29:37.016569+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3c02d887-954e-4552-8fbb-fcd95c2704df
+- at: 2026-11-16T23:41:12.715188+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-620"]}'
+- at: 2026-11-17T00:46:25.991608+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-11-17T01:04:46.135331+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-624"]}'
+- at: 2026-11-17T01:15:01.914794+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-622"]}'
+- at: 2026-11-17T01:21:18.339383+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-621"]}'
+- at: 2026-12-23T18:17:43.347137+00:00
+  actor: claude
+  changes:
+  - field: archived

@@ -1,0 +1,292 @@
+title: 'Flaky test: cli_serve_features_test serve tests get no response within the 1.5 s read timeout under load'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-11-16T21:05:30.352250+00:00
+modified: 2026-11-17T06:37:37.731061+00:00
+relationships:
+  related:
+  - DEV-609
+  - DEV-354
+  - DEV-359
+  - DEV-607
+  - DEV-611
+  - DEV-627
+  - DEV-632
+  - DEV-591
+  - DEV-613
+  - DEV-620
+  - DEV-621
+  - DEV-633
+  - DEV-622
+comments:
+- date: 2026-11-16T22:37:11.900989+00:00
+  author: claude
+  text: |-
+    Seen again 2026-11-16 in the DEV-607 merge (load ~60): `serve_honors_explicit_tasks_dir_for_api_requests` failed at `cli_serve_features_test.rs:169`, `output capture did not finish: Err(Timeout)`.
+
+    - `npm run test:agent`, worktree `t3-a42a9c69`, on `74796683`; the next full run passed 2258/2258.
+- date: 2026-11-16T23:23:29.772740+00:00
+  author: claude
+  text: |-
+    Fixed: serve tests now wait up to 15 s for a response, not 1.5 s.
+
+    - `crates/lotar-lib/tests/cli_serve_features_test.rs`: new `RESPONSE_TIMEOUT` (15 s) in `http_request`, as DEV-354/DEV-359 did for `web_api_integration_test.rs`. A real hang still fails within that.
+    - Status 0 only happened when no header came within the per-read wait; a late answer now counts.
+    - Before check not reproduced: with the old 1.5 s, 3 runs at load ~140 also passed (tests finish in 0.3 s now), so the evidence is the 5 passes after the fix plus the code path.
+    - Found while testing: `serve_reports_requested_port_exactly` failed 1 in 11 parallel runs (reserved port taken before serve binds it). Filed as DEV-627.
+  report:
+    commits:
+    - hash: 10cadb71
+      what: serve tests wait up to 15 s per read (RESPONSE_TIMEOUT) instead of 1.5 s
+    checks:
+    - command: cargo nextest run --cargo-profile local -E 'test(cli_serve_features_test::)'
+      result: passed
+      reason: 5 of 5 in a row at load ~137-140
+    - command: 'integration binary cli_serve_features_test:: --test-threads 15 under extra CPU load'
+      result: passed
+      reason: target tests 11 of 11; 1 unrelated failure filed as DEV-627
+    - command: npm run test:rust:agent
+      result: passed
+      reason: 2270 of 2270
+    - command: cargo clippy --all-targets --all-features -D warnings
+      result: passed
+    - command: cargo fmt --all --check
+      result: passed
+    - command: npm run lint (frontend, oxlint, eslint, prettier)
+      result: not_run
+      reason: test-only Rust change
+    - command: npm run test:ui, test:release, test:hooks
+      result: not_run
+      reason: test-only Rust change
+    - command: npm run smoke
+      result: not_run
+      reason: test-only Rust change
+    next: Review, then merge and rerun the check against main
+- date: 2026-11-16T23:54:55.449254+00:00
+  author: automation
+  text: The review job job-20261116T235449.988Z-13 failed (lotar agent logs job-20261116T235449.988Z-13); the merge goes ahead without a review.
+- date: 2026-11-17T00:26:24.586156+00:00
+  author: claude
+  text: |-
+    Review: passed. `10cadb71` does what "Done when" asks; one minor follow-up filed.
+
+    - Read: the diff (only `crates/lotar-lib/tests/cli_serve_features_test.rs`, +5/-1), the ticket and comments, DEV-354 (`RESPONSE_DEADLINE` 15 s in `web_api_integration_test.rs:24`, the same approach), DEV-627, the `/__test/stop` handler in `web_server.rs:400`.
+    - `http_request` now waits up to `RESPONSE_TIMEOUT` (15 s) per read instead of 1.5 s. `stop()` reuses it, and the stop endpoint answers and closes, so teardown doesn't get slower.
+    - Main touched the file only in `3ec533d6` (it was created there); the branch is based on `b1cd11a1` and the diff to main for this file is just this change.
+    - Reran `cargo nextest run --cargo-profile local -E 'test(cli_serve_features_test::)'` 5 times: 15/15 passed each time (load ~6, so no load proof from me). `rustfmt --check` clean.
+    - No test failed before the fix (the fix agent couldn't reproduce it at load ~140 either); "a run under load" is what the ticket accepts.
+    - Minor, not covered here: the comment's DEV-607-merge failure (`output capture did not finish: Err(Timeout)`, `:169`) is the 5 s `STOP_TIMEOUT` wait in `stop()`, not the read wait. Filed as DEV-632.
+- date: 2026-11-17T01:04:45.505843+00:00
+  author: claude
+  text: |-
+    Merged into local `main` as `a7715fae`, not pushed: local `main` and `origin/main` have diverged.
+
+    - Rebase conflict in `crates/lotar-lib/tests/cli_serve_features_test.rs`: DEV-632 (`f0350293`) and this fix each add a constant in the same spot. I kept both, `OUTPUT_CAPTURE_TIMEOUT` and `RESPONSE_TIMEOUT`. No lockfile changed
+    - `git merge --ff-only` landed it. The 14 pending `.tasks` files are amended into `a7715fae` (new: DEV-633). The main checkout is clean
+    - Checks on the rebased commit: lint, the full Rust suite (2276), UI, release, hooks and smoke (405) all passed
+    - Two `npm run test:agent` runs each stopped on a known flake, neither in this file: `a_skipped_session_is_kept_and_the_handoff_names_its_event_log` ("already has an active job", 2 of 5 runs alone; DEV-621 fixes it) and `a_queue_entry_held_by_a_waiting_thread_says_so_once` (DEV-613)
+    - The ticket's check ran 5 times in the main checkout at load ~67: 15/15 passed each time
+    - Push not run: `origin/main` has `d525fb55` "DEV-591 Release v0.15.2", which local `main` lacks. Unpushed: `1227e5bd` DEV-620, `f0350293` DEV-632, `a7715fae` DEV-624. I may not rebase the main checkout
+
+    **Question:** same as DEV-620: should I rebase local `main` onto `origin/main` and push all three commits?
+  report:
+    commits:
+    - hash: a7715fae
+      what: DEV-624 rebased onto f0350293 (was 10cadb71, then 3af7a659), pending .tasks amended in
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 2 full runs stopped on the known flakes DEV-621 (continue_job race) and DEV-613; then cargo nextest --no-fail-fast 2276/2276, UI, release and hooks passed
+    - command: npm run smoke
+      result: passed
+      reason: 405 of 405
+    - command: cargo nextest run --cargo-profile local -E 'test(cli_serve_features_test::)'
+      result: passed
+      reason: 5 of 5 in the main checkout, load ~67
+    - command: lotar trust
+      result: not_run
+      reason: no rule or config file changed
+    - command: git push
+      result: not_run
+      reason: origin/main has d525fb55 (DEV-591 Release v0.15.2), local main doesn't; same block as DEV-620
+    next: 'Owner: answer DEV-620''s question (rebase local main onto origin/main, then push); that push takes DEV-624 along'
+- date: 2026-11-17T01:06:45.707536+00:00
+  author: triage
+  text: 'Answer: yes, rebase and push. Push is already decided (owner 2026-11-12, standards docs/decisions/2026-11-12-push-finished-work.md: "Up to where the git tree is clean and we dont have pending work on a commit anymore we can push in general"; repos.json has push: true for lotar). Rebasing your own unpushed commits (1227e5bd DEV-620, f0350293 DEV-632, a7715fae DEV-624) onto origin/main d525fb55 is the step the push needs. Go ahead in the main checkout: git status first, git rebase --autostash origin/main, never touch others changes, rerun the ticket check, push. If unsure, ask the DEV-591 release thread (owner 2026-11-12: ask the thread that was working on it).'
+- date: 2026-11-17T01:31:12.389476+00:00
+  author: claude
+  text: |-
+    Rebased and pushed: [DEV-624](https://lotar.pyxzl.net/task/DEV-624) is on `origin/main` as `165c2e22`.
+
+    - I did this because triage answered yes (owner decision 2026-11-12, push finished work)
+    - `git rebase --autostash origin/main` in the main checkout: clean, no conflicts. Others' 16 `.tasks` edits were stashed and put back unchanged
+    - The rebase brought in only `d525fb55`, the release's version bump in `Cargo.toml`/`Cargo.lock`, so the earlier lint, test and smoke results still hold
+    - New hashes: `6a78ba88` DEV-620, `b1462b29` DEV-632, `165c2e22` DEV-624, `486377fc` DEV-622, `53e71990` DEV-621
+    - `git push origin main`: `6a78ba88..53e71990`. Another session had pushed `6a78ba88` just before me. The pre-push hook passed
+    - Ticket check passed 5 of 5 runs in the main checkout (15/15 each) at load ~90
+  report:
+    commits:
+    - hash: 165c2e22
+      what: DEV-624 serve tests wait up to 15 s for a response (rebased a7715fae)
+    checks:
+    - command: cargo nextest run --cargo-profile local -E 'test(cli_serve_features_test::)'
+      result: passed
+      reason: 5 of 5 runs, 15/15, main checkout, load ~90
+    - command: npm run lint
+      result: not_run
+      reason: passed on a7715fae; the rebase added only the release's version bump
+    - command: npm test
+      result: not_run
+      reason: passed on a7715fae; same reason
+    - command: npm run smoke
+      result: not_run
+      reason: passed on a7715fae; same reason
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A97fc7517-3464-4ef3-a807-2a602fdbf376
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aea92c758-bcce-498d-bf82-98c5c78a5bd4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2108886e-a33a-4c82-95eb-9cb7e6df900c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af806f627-7ce9-4189-87fe-402a1eddd782
+releases:
+- 8
+description: |-
+  Found in the DEV-609 merge (2026-11-16): `npm run test:agent` failed twice on `2b7224a0` (main `804cb0f9` plus one test in another file) while the Mac's load average was 140-170.
+
+  - `serve_honors_explicit_tasks_dir_for_api_requests` (`crates/lotar-lib/tests/cli_serve_features_test.rs:532`): status 0, expected 201. Failed in both full runs and in 3 of 3 runs of `cargo nextest run --cargo-profile local -E 'test(cli_serve_features_test::)'`.
+  - `serve_with_project_data_lists_exact_tasks` (`:496`): status 0, expected 200. Second full run only.
+  - Passes alone, and all 15 serve tests pass with `-j 1`.
+  - Status 0 is what `http_request` returns when the server sends no header within the 1_500 ms `set_read_timeout`: the first request after `spawn_serve` waits on a busy server.
+
+  ## Done when
+  - [ ] The serve tests' read wait no longer fails a request a loaded machine answers late (like DEV-354 and DEV-359 did for the web API tests), and a test or a run under load shows it.
+  - [ ] `cargo nextest run --cargo-profile local -E 'test(cli_serve_features_test::)'` passes 5 times in a row in parallel.
+tags:
+- health
+custom_fields:
+  finding: npm-test:cli_serve_features_test read timeout
+history:
+- at: 2026-11-16T21:05:30.930709+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-354","DEV-359"]}'
+- at: 2026-11-16T21:05:31.170172+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-16T22:25:12.228254+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-16T22:25:13.064318+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A97fc7517-3464-4ef3-a807-2a602fdbf376
+- at: 2026-11-16T22:37:12.487725+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-607"]}'
+- at: 2026-11-16T22:49:03.860154+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-611"]}'
+- at: 2026-11-16T23:23:19.685175+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-627"]}'
+- at: 2026-11-16T23:23:47.817048+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-16T23:54:50.749344+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aea92c758-bcce-498d-bf82-98c5c78a5bd4
+- at: 2026-11-16T23:54:55.247149+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-17T00:25:42.257047+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-632"]}'
+- at: 2026-11-17T00:46:38.135878+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2108886e-a33a-4c82-95eb-9cb7e6df900c
+- at: 2026-11-17T01:04:46.138901+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-591","DEV-613","DEV-620","DEV-621","DEV-633"]}'
+- at: 2026-11-17T01:06:09.095067+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-17T01:06:46.480757+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-17T01:15:01.915990+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-622"]}'
+- at: 2026-11-17T01:28:03.981335+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-17T01:28:18.054611+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af806f627-7ce9-4189-87fe-402a1eddd782
+- at: 2026-11-17T01:50:55.607586+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-17T06:37:37.731061+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#8'
+- at: 2026-12-23T18:17:49.610060+00:00
+  actor: claude
+  changes:
+  - field: archived

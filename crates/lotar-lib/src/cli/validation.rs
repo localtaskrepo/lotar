@@ -1,17 +1,28 @@
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
+use crate::services::task_validation::PersonCheck;
 use crate::storage::task::Task;
 use crate::types::{Priority, TaskStatus, TaskType};
+use std::path::Path;
 
 /// Configuration-aware validation for CLI inputs
 pub struct CliValidator<'a> {
     config: &'a ResolvedConfig,
+    people: PersonCheck<'a>,
 }
 
 impl<'a> CliValidator<'a> {
     pub fn new(config: &'a ResolvedConfig) -> Self {
-        Self { config }
+        Self { config, people: PersonCheck { config, tasks_dir: None, project: None, on_ticket: [None, None] } }
+    }
+
+    /// Also accept the current user's own name, and the names `task` holds.
+    pub fn with_people(mut self, tasks_dir: &'a Path, project: Option<&'a str>, task: Option<&'a Task>) -> Self {
+        self.people.tasks_dir = Some(tasks_dir);
+        self.people.project = project;
+        self.people.on_ticket = [task.and_then(|task| task.assignee.as_deref()), task.and_then(|task| task.reporter.as_deref())];
+        self
     }
 
     pub fn config(&self) -> &ResolvedConfig {
@@ -132,52 +143,28 @@ impl<'a> CliValidator<'a> {
     }
 
     fn validate_member_value(&self, field_label: &str, raw_value: &str, allow_unknown: bool) -> LoTaRResult<String> {
-        use crate::utils::member::{is_builtin_directive, is_email_like, is_valid_username, normalize_member_value};
+        use crate::utils::member::{is_builtin_directive, normalize_member_value};
 
         let trimmed = raw_value.trim();
-
         if trimmed.is_empty() {
             return Err(format!("{} cannot be empty or whitespace", field_label).into());
         }
-
         // Built-in directives (@me) are returned as-is.
         if is_builtin_directive(trimmed) {
             return Ok(trimmed.to_string());
         }
-
-        // @-prefixed: validate the name portion, then normalize.
-        if let Some(username) = trimmed.strip_prefix('@') {
-            if username.is_empty() || !is_valid_username(username) {
-                return Err("Invalid username format. Usernames can only contain letters, numbers, underscore, dash, and period.".into());
-            }
-            if self.config.agent().agent_profiles_written.get(username).is_some_and(|profile| profile.is_abstract) {
-                return Err(format!("'@{username}' is an abstract agent profile: assign a profile that extends it").into());
-            }
-            // Normalize: strip @ for non-directive / non-agent values.
-            let result = normalize_member_value(trimmed, |name| self.config.is_agent(name));
-            if !allow_unknown {
-                self.enforce_member_for_value(field_label, &result)?;
-            }
-            return Ok(result);
+        self.people.check(field_label, trimmed)?;
+        if let Some(name) = trimmed.strip_prefix('@')
+            && self.config.agent().agent_profiles_written.get(name).is_some_and(|profile| profile.is_abstract)
+        {
+            return Err(format!("'@{name}' is an abstract agent profile: assign a profile that extends it").into());
         }
-
-        // Email addresses pass through unchanged.
-        if is_email_like(trimmed) {
-            if !allow_unknown {
-                self.enforce_member_for_value(field_label, trimmed)?;
-            }
-            return Ok(trimmed.to_string());
+        // Normalize: strip @ for non-directive / non-agent values.
+        let result = normalize_member_value(trimmed, |name| self.config.is_agent(name));
+        if !allow_unknown {
+            self.enforce_member_for_value(field_label, &result)?;
         }
-
-        // Bare usernames (no @ prefix, no email @).
-        if is_valid_username(trimmed) {
-            if !allow_unknown {
-                self.enforce_member_for_value(field_label, trimmed)?;
-            }
-            return Ok(trimmed.to_string());
-        }
-
-        Err(format!("{} must be a username, email address, or @directive", field_label).into())
+        Ok(result)
     }
 
     fn enforce_member_value(&self, field_label: &str, value: Option<&str>, allowed: &[String]) -> LoTaRResult<()> {

@@ -1,0 +1,201 @@
+title: 'A job_started rule''s run leaves no line in lotar agent logs: the standards worktree setup ran 1m43s unseen'
+status: Done
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-20T22:24:52.009642+00:00
+modified: 2026-11-21T21:12:05.395397+00:00
+relationships:
+  related:
+  - DEV-726
+  - DEV-739
+  - DEV-730
+  - DEV-731
+  - DEV-745
+  - DEV-741
+  - DEV-734
+comments:
+- date: 2026-11-20T23:17:19.190992+00:00
+  author: claude
+  text: |-
+    Each `run` of a job_started rule now leaves a line in `lotar agent logs`.
+
+    - `start_job` collects the run notes (DEV-726's `with_run_notes`) and logs them, plus `The start rules for <ID> failed: …` (before, that error was dropped)
+    - Note now has exit code and duration: `ran `<cmd>` on DEV-1: exit 0 in 1m43s.`; ignore_failure: `failed (exit 1) in 12s, ignored (ignore_failure)`; a hard failure or timeout gives the error and how long it ran. Job-end notes get the same fields
+    - Untrusted: `Automation rule '<rule>' skipped its run on <ID>: this workspace isn't trusted (`lotar trust`).`
+    - Tests: `crates/lotar-lib/tests/dev744_job_started_run_notes_test.rs` (exit 0, ignored exit 3, failed exit 5 in a real job); skip line in `run_note_tests` (untrusted, a repo profile can't start a job, so unit level)
+    - Docs: `docs/help/agent.md`, `docs/help/automation.md`
+    - No guidance correction
+  report:
+    commits:
+    - hash: c47f5a066
+      what: job_started runs logged with exit code and duration; skip and rule-failure lines
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: lint:agent variant
+    - command: npm test
+      result: passed
+      reason: 2428 Rust, 1563 UI
+    - command: npm run smoke
+      result: passed
+      reason: 406 tests
+    next: Review on another model, then merge
+- date: 2026-11-21T01:02:43.499886+00:00
+  author: claude
+  text: |-
+    Review: passed. `c47f5a066` does what "Done when" asks, and the branch merges cleanly with main (`5a68d24a7`).
+
+    - Read: the ticket, DEV-726 and how its run notes work (`with_run_notes`, `note_run`), the diff, and the newer main commits to `agent_job_service.rs` and `docs/help/agent.md` (DEV-730, DEV-731). Running `git merge-tree` shows no conflict.
+    - `start_job` (`agent_job_service.rs:3711`) now collects the notes from the start rules and logs them, plus `The start rules for <ID> failed: …`. The job still starts, as before.
+    - `execute_run_action` (`automation_service.rs:1887`): exit 0, a failure that `ignore_failure` lets pass, and a hard failure or timeout now each show their duration. The job-end notes use the same function, so they get the same fields. The `wait: false` note is unchanged.
+    - An untrusted skip now adds a note (`automation_service.rs:2666`). `note_run` does nothing outside `with_run_notes`, so a person's `lotar status` still prints to stderr only.
+    - The new test `dev744_job_started_run_notes_test.rs` fails without the fix: before it, `start_job` dropped every note. A unit test covers the skip line.
+    - Nothing outside lotar reads the old note text: I searched standards, local, autospec, `view/` and `smoke/`, and found only ticket text.
+    - Rerun: `npm ci` passed. `npm run lint:agent` passed. `cargo nextest run -p lotar-agent run_note_tests` passed (4 tests). `cargo nextest run --test integration -E 'test(dev744) | test(agent_safety)'` passed (38 tests).
+    - One test was flaky in that run: `agent_safety_test::git_required::a_later_job_end_removes_a_done_worktree_a_process_kept` passed on its second try (24s under parallel load). Run alone 3 times with `--retries 0` it passed each time in 3s. That test checks worktree removal, which this change doesn't touch.
+    - Not rerun: the full `npm test` and `npm run smoke`, because they take too long for a review. The fix agent reports both passed.
+    - No UI changes, no stray files, no owner decision needed. Tickets filed: none.
+- date: 2026-11-21T01:53:40.135785+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed:
+    ```
+
+        thread 'web_api_integration_test::sse_delivers_during_a_steady_stream_of_events' (131743090) panicked at crates/lotar-lib/tests/web_api_integration_test.rs:1444:5:
+        nothing delivered while events kept coming
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [ 211.298s] 2329/2431 tests run: 2328 passed, 1 failed, 0 skipped
+            FAIL [   9.752s] (2316/2431) lotar-lib::integration web_api_integration_test::sse_delivers_during_a_steady_stream_of_events
+      stdout ───
+
+        running 1 test
+        test web_api_integration_test::sse_delivers_during_a_steady_stream_of_events ... FAILED
+
+        failures:
+
+        failures:
+            web_api_integration_test::sse_delivers_during_a_steady_stream_of_events
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1608 filtered out; finished in 9.72s
+
+      stderr ───
+
+        thread 'web_api_integration_test::sse_delivers_during_a_steady_stream_of_events' (131743090) panicked at crates/lotar-lib/tests/web_api_integration_test.rs:1444:5:
+        nothing delivered while events kept coming
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 102/2431 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-744` onto `main` (`d3040a8e3d43`): `1f23e1387d43`
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcac4c32621b06e3af47986ebaa016611f886cf96d34c2870bda623f33e0394a
+releases:
+- 11
+description: |-
+  Found in STD-276 (standards). Job job-20261120T222210.199Z-25 (DEV-739, fix) ran the rule 'Jobs: set up the worktree' (job_started, `run` of `node .../scripts/worktree.ts create`, timeout 20m, ignore_failure). It ran: node_modules and the stamp `standards-install` in the worktree's git dir appeared at 22:24, before the session started. The job log shows nothing between `agent_job_started` (22:22:31) and the next progress line (22:24:14), so a reader can't tell that the rule ran, how long it took, or whether it failed (ignore_failure hides a failure too). DEV-726 fixed the same gap for the end-of-job waiting cleanup.
+
+  ## Done when
+
+  - [ ] Each `run` action of a job_started rule writes one progress line to the job log: rule name, exit code, duration; with ignore_failure and a non-zero exit, the line says it failed and was ignored.
+  - [ ] A skipped run (untrusted repo) also leaves a line saying so.
+  - [ ] Test covers both lines; docs/help/agent.md names them.
+  - [ ] The line is the DEV-726 run note (`Automation rule '<rule>' ran `<cmd>` on <ID>`), now with `exit <code>` and the duration; the job-end run notes get the same two fields. A run that fails without ignore_failure or times out says so with the error and the duration; the job still goes on as before (job_started rules' errors don't stop the job).
+  - [ ] A `wait: false` run logs that it started (no exit code, no duration).
+  - [ ] A failure of the job_started rules themselves (not a run) also leaves a line; before it was dropped.
+  - [ ] Runs outside a job (a person's `lotar status`) stay stderr only.
+history:
+- at: 2026-11-20T22:24:52.232940+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-726","DEV-739"]}'
+- at: 2026-11-20T22:24:52.476846+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-20T23:07:50.733475+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-20T23:07:54.652746+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcac4c32621b06e3af47986ebaa016611f886cf96d34c2870bda623f33e0394a
+- at: 2026-11-20T23:08:34.735205+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -0 lines
+- at: 2026-11-20T23:17:28.663134+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-21T01:02:44.021079+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-730","DEV-731"]}'
+- at: 2026-11-21T01:02:52.693277+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-21T02:15:20.931177+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-21T02:58:54.797375+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-745"]}'
+- at: 2026-11-21T03:17:35.258341+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-741"]}'
+- at: 2026-11-21T03:48:35.110282+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-734"]}'
+- at: 2026-11-21T21:12:05.395397+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#11'
+- at: 2026-12-23T18:18:05.791059+00:00
+  actor: claude
+  changes:
+  - field: archived

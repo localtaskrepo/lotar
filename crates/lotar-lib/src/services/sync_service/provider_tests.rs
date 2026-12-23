@@ -413,6 +413,49 @@ mod targeted_pull {
         assert_eq!(title(&resolver, &task.id), "Local title");
     }
 
+    /// DEV-1653: a remote system's names are saved as they are.
+    #[test]
+    fn a_name_the_task_service_would_refuse_is_pulled() {
+        let (_temp, resolver, remote) = workspace(SyncProvider::Jira);
+        let mut remote = titled_remote(remote);
+        remote.mapping.insert("assignee".into(), SyncFieldMapping::Simple("assignee".into()));
+        let mut storage = Storage::new(&resolver.path);
+        let task = task_with_reference(&resolver, None);
+        attach_sync_reference(&mut storage, &task.id, "jira", "ENG-7").unwrap();
+        let issue = |key: &str| json!({"id": key, "key": key, "fields": {"summary": "Remote", "assignee": {"accountId": "557058:ada", "displayName": "Ada (ex-staff)"}}});
+        let api = MockApi::start(move |request| {
+            if request.path.contains("search") { ok(json!({"issues": [issue("ENG-7"), issue("ENG-8")], "isLast": true})) } else { ok(issue("ENG-7")) }
+        });
+        let mut recorder = recorder(SyncDirection::Pull, false);
+        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+        perform_pull(
+            SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: false },
+            "TEST",
+            &api.client(SyncProvider::Jira),
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+
+        drop(journal);
+        assert_eq!((recorder.summary.updated, recorder.summary.created, recorder.summary.failed), (1, 1, 0));
+        for id in ["TEST-1", "TEST-2"] {
+            assert_eq!(TaskService::get(&storage, id, None).unwrap().assignee.as_deref(), Some("Ada (ex-staff)"), "{id}");
+        }
+
+        std::fs::write(resolver.path.join("TEST/1.yml"), std::fs::read_to_string(resolver.path.join("TEST/1.yml")).unwrap().replace("Ada (ex-staff)", "ada"))
+            .unwrap();
+        let mut one = self::recorder(SyncDirection::Pull, false);
+        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+        perform_pull(
+            SyncTarget { resolver: &resolver, remote: &remote, task_id: Some("TEST-1"), dry_run: false },
+            "TEST",
+            &api.client(SyncProvider::Jira),
+            SyncSinks { recorder: &mut one, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+        assert_eq!(one.summary.updated, 1);
+    }
+
     #[test]
     fn a_multi_line_remote_title_is_pulled_once_as_one_line() {
         let (_temp, resolver, remote) = workspace(SyncProvider::Github);
