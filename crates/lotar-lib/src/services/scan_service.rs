@@ -8,7 +8,7 @@ use crate::types::{CustomFields, custom_value_string};
 use crate::utils::paths::repo_relative_display;
 use crate::utils::scan::{
     ScanConfigSnapshot, configured_line_scanner, merge_signal_words, parse_inline_attributes, refresh_code_reference, replace_line_contents,
-    scan_config_from_manager, validate_source_write, write_source,
+    scan_config_from_manager, strip_bracket_attributes, validate_source_write, write_source,
 };
 use crate::utils::time;
 use crate::workspace::TasksDirectoryResolver;
@@ -184,7 +184,7 @@ impl ScanService {
                     let mut task_id = None;
                     let mut updated_line = None;
 
-                    let title = coerce_entry_title(&entry.title, &entry.annotation, &rel_path, entry.line_number);
+                    let title = coerce_entry_title(&entry.title, &rel_path, entry.line_number);
                     let inline_attrs = parse_inline_attributes(&original_line[range]);
 
                     let task_create = TaskCreate {
@@ -483,14 +483,18 @@ fn update_task_code_reference(storage: &mut Storage, task_id: &str, code_ref: &s
     Ok(outcome.changed)
 }
 
-pub(crate) fn coerce_entry_title(title: &str, annotation: &str, rel_path: &str, line: usize) -> String {
-    if !title.trim().is_empty() {
-        return title.trim().to_string();
-    }
-    if !annotation.trim().is_empty() {
-        return annotation.trim().to_string();
-    }
-    format!("TODO in {}:{}", rel_path, line)
+/// The title of a ticket made from a finding, for the CLI and REST: the
+/// comment's text without its `[key=value]` blocks (they set the ticket's
+/// fields), or the finding's place when no text is left.
+pub(crate) fn coerce_entry_title(title: &str, rel_path: &str, line: usize) -> String {
+    let stripped = strip_bracket_attributes(title);
+    let text = if stripped == title {
+        title.trim().to_string()
+    } else {
+        // A block removed mid-sentence leaves a double space.
+        stripped.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    if text.is_empty() { format!("TODO in {}:{}", rel_path, line) } else { text }
 }
 
 fn normalize_target_path(value: &str) -> String {

@@ -185,14 +185,12 @@ impl CommandHandler for ScanHandler {
                             }
                             // Parse inline attributes from the original line before any stripping
                             let inline_attrs = parse_inline_attributes(&orig_line[range]);
-                            // Create task title from entry.title
                             // Reuse AddHandler with smart defaults
-                            // Same fallback title as the REST scan, never
-                            // an empty one (DEV-285).
+                            // Same title as the REST scan, never an empty
+                            // one (DEV-285).
                             let cli_add_args = crate::cli::AddArgs {
                                 title: crate::services::scan_service::coerce_entry_title(
                                     &entry.title,
-                                    "",
                                     &crate::utils::paths::repo_relative_display(&entry.file_path),
                                     entry.line_number,
                                 ),

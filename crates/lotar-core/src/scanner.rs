@@ -327,16 +327,21 @@ impl Scanner {
 }
 
 impl Scanner {
+    /// Extension filters are compared in lower case without a dot, so `.RS` means `rs`.
+    fn normalize_exts(exts: &[String]) -> Vec<String> {
+        exts.iter().map(|e| e.strip_prefix('.').unwrap_or(e).to_ascii_lowercase()).collect()
+    }
+
     pub fn with_include_ext(mut self, exts: &[String]) -> Self {
         if !exts.is_empty() {
-            self.include_ext = Some(exts.iter().map(|e| e.to_ascii_lowercase()).collect());
+            self.include_ext = Some(Self::normalize_exts(exts));
         }
         self
     }
 
     pub fn with_exclude_ext(mut self, exts: &[String]) -> Self {
         if !exts.is_empty() {
-            self.exclude_ext = Some(exts.iter().map(|e| e.to_ascii_lowercase()).collect());
+            self.exclude_ext = Some(Self::normalize_exts(exts));
         }
         self
     }

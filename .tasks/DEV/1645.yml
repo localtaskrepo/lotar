@@ -1,15 +1,47 @@
 title: Titles accept line breaks, so lotar list prints one ticket over several lines
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T10:45:23.517177+00:00
-modified: 2026-12-23T13:50:14.884905+00:00
+modified: 2026-12-23T14:20:46.116154+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1642
+  - DEV-1630
+comments:
+- date: 2026-12-23T14:20:25.442561+00:00
+  author: claude
+  text: |-
+    A title is now always one line: each run of line breaks and tabs, with the spaces around it, becomes one space.
+
+    - **Saving:** `lotar add`, `lotar task edit --title`, REST, MCP, sync pulls, automation rules and bundled findings all do it. A title without breaks is saved unchanged; one of only breaks and spaces is still refused as empty.
+    - **Breaks at the start or end** of a title are dropped, not turned into a space.
+    - **History:** saving the same multi-line title again records nothing. A Jira or GitHub title with a break is pulled once, then counts as unchanged.
+    - **Old files:** a multi-line title already in a file reads as one line everywhere, not only in `lotar list`. Reading doesn't rewrite the file. The next other edit of that ticket saves the title on one line, without its own history entry.
+    - **Task index:** its version went up, so cached old titles are rebuilt once.
+    - **Tests first:** the 6 tests in `crates/lotar-lib/tests/dev1645_one_line_title_test.rs` failed before the fix and pass now. I added the sync pull test with the fix.
+    - **Overlap:** none. `main` has no newer commits, and DEV-1630 (being merged) changes other files.
+  report:
+    commits:
+    - hash: fdfcd5172
+      what: titles are saved and read on one line
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: 'cargo nextest: lotar-core, lotar-tasks, lotar-agent, dev1645, sync, finding, storage and CLI tests'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: it picked no UI or smoke spec
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T104614.764Z-1465
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdbc7dd2aa0842125695f254518b7eeb12df065d8a0ef47fc80e96bfb2e78e43
 description: |-
   A ticket title may contain line breaks. `lotar list` then prints one ticket over several lines, and the second line can look like another ticket. Agents and scripts that read the list line by line get wrong rows.
 
@@ -27,12 +59,12 @@ description: |-
   **Plan**: turn each run of line breaks and tabs (with the spaces around it) into one space instead of refusing the title, so a pull from Jira or GitHub or an agent's `add` never fails over it.
 
   ## Done when
-  - [ ] Failing tests come first: add and edit in the CLI, REST and MCP.
-  - [ ] A new or changed title is saved on one line, through the shared service, so every way of writing gets it. `\n`, `\r\n` and tabs count; a title without them is saved unchanged.
-  - [ ] A title of only line breaks and spaces is still refused as empty.
-  - [ ] Saving the same multi-line title twice records no second change in the history.
-  - [ ] A ticket file that already holds a multi-line title still loads and isn't rewritten by reading it; `lotar list` shows it on one line.
-  - [ ] Descriptions and comments keep their line breaks.
+  - [x] Failing tests come first: add and edit in the CLI, REST and MCP.
+  - [x] A new or changed title is saved on one line, through the shared service, so every way of writing gets it. `\n`, `\r\n` and tabs count; a title without them is saved unchanged.
+  - [x] A title of only line breaks and spaces is still refused as empty.
+  - [x] Saving the same multi-line title twice records no second change in the history.
+  - [x] A ticket file that already holds a multi-line title still loads and isn't rewritten by reading it; `lotar list` shows it on one line.
+  - [x] Descriptions and comments keep their line breaks.
 tags:
 - spare
 history:
@@ -93,3 +125,36 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T14:14:48.421718+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T14:14:51.673445+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdbc7dd2aa0842125695f254518b7eeb12df065d8a0ef47fc80e96bfb2e78e43
+- at: 2026-12-23T14:20:25.744738+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1630"]}'
+- at: 2026-12-23T14:20:33.476143+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-23T14:20:43.305025+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T14:20:46.116154+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

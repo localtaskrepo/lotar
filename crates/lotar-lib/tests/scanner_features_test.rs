@@ -481,3 +481,74 @@ fn dev285_scanner_covers_new_types_and_modified_only_filters() {
     let found = titles(&mut modified);
     assert_eq!(found, ["new module", "real"], "{found:?}");
 }
+
+/// DEV-1630: attributes set the ticket's fields and stay out of its title,
+/// on both surfaces and whether or not the source keeps them.
+mod ticket_titles {
+    use lotar::api_types::ScanRequest;
+    use lotar::services::scan_service::ScanService;
+    use lotar::storage::manager::Storage;
+    use lotar::workspace::TasksDirectoryResolver;
+
+    const SOURCE: &str = "// TODO: first thing [priority=high]\n\
+        // TODO: fix [tags=infra,login] the login [assignee=sam]\n\
+        // TODO: read arr[0] here [not metadata] [effort=3pt]\n\
+        // TODO: [priority=high]\n\
+        // TODO: keep  this   spacing\n";
+
+    fn titles(rest: bool, strip: bool) -> (Vec<String>, String) {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("workspace");
+        let tasks = root.join(".tasks");
+        std::fs::create_dir_all(&tasks).unwrap();
+        std::fs::write(tasks.join("config.yml"), "default:\n  project: SAFE\n  reporter: tester\n").unwrap();
+        let source = root.join("main.rs");
+        std::fs::write(&source, SOURCE).unwrap();
+        if rest {
+            let resolver = TasksDirectoryResolver::resolve(Some(tasks.to_str().unwrap()), None).unwrap();
+            let request = ScanRequest {
+                paths: vec![source.to_string_lossy().to_string()],
+                project: Some("SAFE".into()),
+                strip_attributes: Some(strip),
+                ..Default::default()
+            };
+            let response = ScanService::run(&resolver, request).unwrap();
+            assert_eq!(response.summary.created, 5, "{:?}", response.entries);
+        } else {
+            let strip = format!("--strip-attributes={strip}");
+            super::common::lotar_cmd().unwrap().current_dir(&root).args(["scan", "main.rs", &strip]).assert().success();
+        }
+        let storage = Storage::new(&tasks);
+        let task = |n: usize| storage.get(&format!("SAFE-{n}"), "SAFE").unwrap();
+        assert_eq!(task(1).priority.as_str(), "High");
+        ((1..=5).map(|n| task(n).title).collect(), std::fs::read_to_string(&source).unwrap())
+    }
+
+    #[test]
+    fn scan_titles_leave_out_attribute_blocks() {
+        for rest in [false, true] {
+            for strip in [false, true] {
+                let (titles, source) = titles(rest, strip);
+                let case = format!("rest={rest} strip={strip}");
+                assert_eq!(titles[..3], ["first thing", "fix the login", "read arr[0] here [not metadata]"], "{case}");
+                assert!(titles[3].starts_with("TODO in ") && titles[3].ends_with("main.rs:4"), "{case}: {}", titles[3]);
+                assert_eq!(titles[4], "keep  this   spacing", "{case}");
+                assert_eq!(source.contains("[priority=high]"), !strip, "{case}: {source}");
+            }
+        }
+    }
+}
+
+/// DEV-1630: `--include .rs` means `--include rs`; the same for `--exclude`.
+#[test]
+fn extension_filters_accept_a_leading_dot() {
+    let tmp = tempfile::tempdir().unwrap();
+    std::fs::write(tmp.path().join("a.rs"), "// TODO: rust\n").unwrap();
+    std::fs::write(tmp.path().join("b.py"), "# TODO: python\n").unwrap();
+    let titles = |include: &[String], exclude: &[String]| -> Vec<String> {
+        let mut scanner = lotar::scanner::Scanner::new(tmp.path().to_path_buf()).with_include_ext(include).with_exclude_ext(exclude);
+        scanner.scan().into_iter().map(|r| r.title).collect()
+    };
+    assert_eq!(titles(&[".RS".into()], &[]), ["rust"]);
+    assert_eq!(titles(&[], &[".rs".into()]), ["python"]);
+}

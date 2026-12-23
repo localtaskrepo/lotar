@@ -1,4 +1,4 @@
-//! Shared anchor maintenance for `lotar scan` and `POST /api/scan` (DEV-119).
+//! Shared anchor maintenance for `lotar scan` and `POST /api/scan/run` (DEV-119).
 //!
 //! A code anchor is a `path#line` reference that scan stores on a task when a
 //! comment mentions the task's ID. This pass keeps anchors pointing at live
