@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T14:30:42.343434+00:00
-modified: 2026-12-23T19:14:31.964052+00:00
+modified: 2026-12-23T21:19:10.188716+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -95,9 +95,16 @@ comments:
       result: not_run
       reason: no UI change, the merge runs it
   job: job-20261223T164141.893Z-1638
+- date: 2026-12-23T21:19:06.902141+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1654` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1654` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49bd6e5369e8f39819f1e86973dfa33a89048a1a799e561da80c682a8db788a6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad40359a498fcc5744beef35034448eb184acd74b547c42d2279190a9bce15e7e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7de453e71b5108a9b8f3adc2b0aa76e966a52343341c8fbacb0767027672f0ae
 description: "`lotar stats effort --by asignee` exits 0 and prints the effort of all tickets as one row without a name, so a typo looks like a result.\n\n**Seen** (scratch workspace, built from `e490a8723`, one ticket with 3h, default config):\n\n```text\n$ lotar stats effort --by asignee\n    3.00h  \n$ lotar list --sort-by asignee\nInvalid --sort-by 'asignee': not a builtin key or declared custom field (use field:asignee for any custom field)\n```\n\n`docs/help/stats.md` says `--by` takes the built-in keys, declared custom fields, or `field:<name>`.\n\nTickets without a value are also an unnamed row (`    0.00h  `) in text output, for example with `--by assignee`. `stats comments-by-author` prints `(no author)` there.\n\n**Cause**: `crates/lotar-lib/src/cli/handlers/stats/effort.rs` turns a key it can't resolve into an empty group (`unwrap_or_else(|| vec![String::new()])`). The check `--sort-by` uses is `sort_key` in `crates/lotar-lib/src/cli/handlers/task/search.rs`.\n\n## Done when\n- [ ] Failing tests come first.\n- [ ] `--by` with a name that is neither a built-in key nor a declared custom field exits 1 with a message like the one of `--sort-by`, which names `field:<name>` as the way to use an undeclared field. Share the check with `--sort-by` where it fits.\n- [ ] With `--global`, a field declared in any of the counted projects is accepted.\n- [ ] `field:<name>` is always accepted, also when no ticket has the field. Every built-in key in the docs still works, in any letter case that works today.\n- [ ] In text output the row of tickets without a value says so, such as `(none)`. JSON keeps `\"key\": \"\"`, so scripts don't break.\n- [ ] `docs/help/stats.md` says both."
 tags:
 - spare
@@ -186,4 +193,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T21:19:10.188716+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7de453e71b5108a9b8f3adc2b0aa76e966a52343341c8fbacb0767027672f0ae
 fix_provider: claude

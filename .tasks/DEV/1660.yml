@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T15:45:30.334959+00:00
-modified: 2026-12-23T20:31:39.157963+00:00
+modified: 2026-12-23T21:21:08.355704+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -15,6 +15,8 @@ relationships:
   - DEV-1659
   - DEV-1650
   - DEV-1662
+  - DEV-1671
+  - DEV-1673
 comments:
 - date: 2026-12-23T15:59:51.114654+00:00
   author: claude
@@ -54,6 +56,16 @@ comments:
 
     - **Conflict to expect on the rebase:** only step 5 in `docs/help/agent.md`; keep both additions. `merge.rs` and the tests merge cleanly.
     - **After a failed amend:** the push ignores the ticket files, staged or not, and adds its own line ``Left pending `.tasks` changes in the working tree for the next commit``. Your comment line says nearly the same, so check that the two read well together.
+- date: 2026-12-23T21:06:26.554092+00:00
+  author: claude
+  text: 'Overlap with DEV-1671 (commit 56f25902e on `agent/DEV-1671`, not merged yet): a trial merge with this branch conflicts in `docs/help/agent.md` and `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`. `merge.rs` merges cleanly. Keep both sides: DEV-1671 adds tests at the end of that file, gives its `Repo` helper a `ticket` field and `of_project`, and makes the help say the merge slot is per repository. Whichever lands second rebases.'
+- date: 2026-12-23T21:21:07.640583+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1673 (`agent/DEV-1673`, `150be835c`), which changes lotar's push after landing:
+
+    - `docs/help/agent.md` conflicts in "lotar's own merge", in step 5 and in the hand-off paragraph. Whichever lands second keeps both texts: step 5 gets this ticket's sentences about the failed hook, and the hand-off list needs both "an amend that fails on commit signing or a full disk" and "no upstream, a refused push or one that timed out twice".
+    - `merge.rs` merges cleanly.
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
@@ -163,4 +175,14 @@ history:
   - field: tags
     old: agent, spare, waits
     new: agent, spare
+- at: 2026-12-23T21:06:26.198+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1671"]}'
+- at: 2026-12-23T21:21:08.355704+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1673"]}'
 fix_provider: claude

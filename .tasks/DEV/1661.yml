@@ -1,11 +1,10 @@
 title: Every new Rust test file conflicts in tests/integration.rs, so parallel tickets need the merge agent
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T15:45:32.761326+00:00
-modified: 2026-12-23T21:05:22.266844+00:00
+modified: 2026-12-23T21:12:24.348208+00:00
 effort: 1.54pt
 relationships:
   blocks:
@@ -17,6 +16,7 @@ relationships:
   - DEV-1654
   - DEV-1656
   - DEV-1668
+  - DEV-1523
 comments:
 - date: 2026-12-23T18:46:06.599164+00:00
   author: claude
@@ -94,11 +94,51 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51418939800'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T21:07:20.977681+00:00
+  author: claude
+  text: |-
+    Merged into main and pushed (`cf4e9b289..670d899bb`).
+
+    - **CI failure fixed:** cargo-deny's `wildcards = "deny"` refused the path-only dev-dependency `lotar-test-modules`. Its version is left out on purpose, so that cargo publish drops it. I added `allow-wildcard-paths = true` to `deny.toml` with a comment, amended into the ticket's commit, and `cargo deny check bans` now says ok.
+    - **Rebase onto `cf4e9b289`:** `crates/lotar-lib/tests/integration.rs` conflicted with DEV-1656's `mod dev1656_history_repository_test;` line. I kept this ticket's version, as comment #2 says. `cargo nextest list` shows DEV-1656's 4 tests in the generated list.
+    - **Checks:** all CI jobs passed in run 51435124213 on `b36e51f66`. The temporary `merge/DEV-1661` branch is deleted.
+    - **Main checkout:** the pending `.tasks` changes are amended into the merge commit (`670d899bb`). The commit changes no rules or config, so no `lotar trust` was needed.
+    - **Follow-ups:** none filed. rust-analyzer on the generated lists is still unchecked (noted in the fix and review comments, not a next step).
+  report:
+    commits:
+    - hash: 670d899bb
+      what: DEV-1661 generated test module lists, plus allow-wildcard-paths in deny.toml
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51435124213 on b36e51f66
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51435124213 on b36e51f66
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51435124213 on b36e51f66
+    - command: cargo deny check bans
+      result: passed
+      reason: locally, and Security Audit in the same CI run
+  job: job-20261223T192732.695Z-698
+- date: 2026-12-23T21:12:11.683453+00:00
+  author: automation
+  text: DEV-1661 is on main (`@localtaskrepo/lotar` at `670d899bb`, `step lotar` at `670d899bb`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 670d899bb518f3ce50bd7108b1d2dc59a0698adc
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - file: crates/lotar-lib/tests/integration.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A27c48f4c62641f91ee18ba3362dca8899663270d5131ab5cac91e620b43c74ee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4204c2497cd91b8d38e7248bd8ff3cc4cbca18ef2a57083b90717e7e3eb21fe
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A796f2c50fe35898780a283b7c75c630de6c98896d4dccc900fe1103a62502705
+releases:
+- 34
 description: |-
   Two tickets that each add a Rust test file conflict in `crates/lotar-lib/tests/integration.rs`, because both add a `mod <file>;` line at the same place in one sorted list. The second merge then needs the merge agent. In the four days to 2026-12-23, 16 of this repository's 33 merge hand-offs for a rebase conflict named this file, and in 13 it was the only file (for example DEV-1645). No other file comes near: the next one has 4.
 
@@ -265,4 +305,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1668"]}'
+- at: 2026-12-23T21:07:42.708387+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
+- at: 2026-12-23T21:12:11.418663+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T21:12:12.006153+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T21:12:12.392981+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-23T21:12:13.428993+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T21:12:24.094283+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T21:12:24.348208+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
+    new: backend, spare
 fix_provider: claude

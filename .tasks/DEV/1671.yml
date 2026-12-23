@@ -1,11 +1,10 @@
 title: A merge that passed on CI waits for merges of other repositories before it lands, up to 2 hours
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T18:51:45.791316+00:00
-modified: 2026-12-23T20:50:05.511885+00:00
+modified: 2026-12-23T21:21:09.049548+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -14,6 +13,43 @@ relationships:
   - DEV-1649
   - DEV-1662
   - DEV-797
+  - DEV-1660
+  - DEV-1672
+  - DEV-1673
+comments:
+- date: 2026-12-23T21:06:25.965888+00:00
+  author: claude
+  text: |-
+    A merge now waits only for merges of its own repository, so one that passed on CI lands while another repository's merge checks or has its agent at work.
+
+    - **Same repository:** its merges still land one at a time, also from two tasks folders or linked worktrees. If the repository can't be determined, the merge waits for every other one, as before.
+    - **This machine's checks:** unchanged. The check lock and the job, provider, memory and disk limits still count for every repository.
+    - **Messages:** the queue's waiting reason and the merge comment name the ticket waited for, e.g. "Waited 4 min after CI for the merge of DEV-7 to land or hand off".
+    - **Worth knowing:** two merges of different repositories can start at the same moment. The second then waits for the check lock inside its job and holds its job slot meanwhile, as already happens between two lotar processes. The help says so.
+    - **Tests:** four new ones. The three about different repositories fail with the old shared slot put back and pass now; `a_merge_waiting_on_ci_frees_the_merge_slot_and_lands_after_the_other` still passes.
+    - **Overlap:** DEV-1660 and DEV-1672 will conflict with this in `docs/help/agent.md`, DEV-1660 also in `dev605_merge_without_agent_test.rs`. Both tickets have a note.
+  report:
+    commits:
+    - hash: 56f25902e
+      what: one merge slot per repository
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (package lotar-agent, plus the merge, queue, check lock, dispatch, workspace and help tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suites run in the merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suites run in the merge
+    next: Review agent/DEV-1671, then merge
+  job: job-20261223T185358.949Z-1703
+- date: 2026-12-23T21:21:08.713614+00:00
+  author: claude
+  text: DEV-1673 (`agent/DEV-1673`, `150be835c`) also changes `merge.rs` (the push after landing) and `docs/help/agent.md`. A trial merge of both branches has no conflict; nothing to do here.
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/dispatch.rs
 - file: docs/help/agent.md
@@ -103,3 +139,25 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9bfa383c0a5eb3707d4a47f8c6783a98690973a98045bcb0615554678b66389f
+- at: 2026-12-23T21:06:26.198219+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1660","DEV-1672"]}'
+- at: 2026-12-23T21:06:38.080316+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T21:06:38.590662+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-23T21:21:09.049548+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1673"]}'
+fix_provider: claude

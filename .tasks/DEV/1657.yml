@@ -1,10 +1,11 @@
 title: lotar changelog says 'No task changes' for edited descriptions, comments, links and custom fields, and for every ticket in a folder with a space
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-23T15:44:35.999942+00:00
-modified: 2026-12-23T18:46:30.659730+00:00
+modified: 2026-12-23T21:18:54.377608+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -194,4 +195,12 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1666"]}'
+- at: 2026-12-23T21:18:54.377608+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Reviewing
+  - field: assignee
+    new: '@review'
 fix_provider: claude

@@ -14,6 +14,7 @@ import {
     orderByConfigured,
     parseDue,
     PERIOD_OPTIONS,
+    roundTenth,
     type Bucket,
     type BucketUnit,
     type CountEntry,
@@ -55,7 +56,7 @@ export function effortText(list: ReadonlyArray<{ effort?: string | null }>): str
     const totals = effortTotals(list)
     const parts = []
     if (totals.hours) parts.push(`${Math.round(totals.hours)}h`)
-    if (totals.points) parts.push(`${Math.round(totals.points * 10) / 10}pt`)
+    if (totals.points) parts.push(`${roundTenth(totals.points)}pt`)
     return parts.join(' + ') || '—'
 }
 /** The median of `values`, or null when there are none. */

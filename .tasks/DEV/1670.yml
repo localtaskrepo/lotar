@@ -1,15 +1,45 @@
 title: lotar effort <ID> 8 --clear drops the 8 and clears the effort instead of refusing the mix
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T18:51:03.112221+00:00
-modified: 2026-12-23T20:57:27.809747+00:00
+modified: 2026-12-23T21:18:10.535112+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1663
+  - DEV-1669
+  - DEV-1673
+comments:
+- date: 2026-12-23T21:18:00.049670+00:00
+  author: claude
+  text: |-
+    `lotar effort <ID> 8 --clear` is now a usage error (exit 1) and leaves the ticket unchanged, also with `--dry-run`.
+
+    - The option is defined twice, so both got the conflict: `lotar effort` in `crates/lotar-lib/src/cli/mod.rs` (not named in the ticket) and `lotar task effort` in `crates/lotar-lib/src/cli/args/task.rs`.
+    - New test `crates/lotar-lib/tests/dev1670_effort_clear_mix_test.rs`: failed before the fix (exit 0), passes now. For both commands it covers the mix, and `--clear` or a value alone, which work as before.
+    - `docs/help/effort.md` says the two are refused together.
+    - No repo under `~/Development` calls `effort` with both; no overlap with `main` or the running threads (DEV-1669, DEV-1673).
+  report:
+    commits:
+    - hash: a78250a62
+      what: effort refuses a value together with --clear
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1670_/) or test(/effort/) or test(/^cli_single_field/) or test(/help/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T185406.069Z-1707
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A096e3feb79aede190fc3b3d60819a1ac78e838dfe64d9d31e0a618223a815e0c
 description: |-
   Found by the spare pass DEV-1663 (build of `eb39dc1e0`, scratch workspace).
 
@@ -65,3 +95,31 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T21:14:41.514758+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T21:14:52.789431+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A096e3feb79aede190fc3b3d60819a1ac78e838dfe64d9d31e0a618223a815e0c
+- at: 2026-12-23T21:18:00.427356+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1669","DEV-1673"]}'
+- at: 2026-12-23T21:18:10.172730+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T21:18:10.535112+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

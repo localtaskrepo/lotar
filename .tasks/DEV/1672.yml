@@ -5,13 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T18:51:50.360606+00:00
-modified: 2026-12-23T20:38:17.747683+00:00
+modified: 2026-12-23T21:21:09.967917+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1641
   - DEV-1662
   - DEV-1684
+  - DEV-1671
+  - DEV-1673
 comments:
 - date: 2026-12-23T20:38:02.503115+00:00
   author: claude
@@ -54,6 +56,12 @@ comments:
       reason: the merge runs it
     next: Review on another model, then merge
   job: job-20261223T185400.208Z-1704
+- date: 2026-12-23T21:06:26.945480+00:00
+  author: claude
+  text: 'Overlap with DEV-1671 (commit 56f25902e on `agent/DEV-1671`, not merged yet): a trial merge with this branch conflicts only in `docs/help/agent.md`, in "Merge checks on CI". The code and tests merge cleanly. Keep both sides: DEV-1671 makes that section say the merge slot is per repository. Whichever lands second rebases.'
+- date: 2026-12-23T21:21:09.607845+00:00
+  author: claude
+  text: DEV-1673 (`agent/DEV-1673`, `150be835c`) also changes `merge.rs` (the push after landing) and `docs/help/agent.md`. A trial merge of both branches has no conflict; nothing to do here.
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
@@ -148,4 +156,14 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-23T21:06:26.198438+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1671"]}'
+- at: 2026-12-23T21:21:09.967917+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1673"]}'
 fix_provider: claude

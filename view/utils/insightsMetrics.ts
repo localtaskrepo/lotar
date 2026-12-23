@@ -108,6 +108,19 @@ export interface EffortTotals {
     estimated: number
 }
 
+/**
+ * Add two totals, capped at the largest finite number like the backend's `add_capped`: several huge values can add up
+ * to infinity.
+ */
+function addCapped(total: number, amount: number): number {
+    return Math.min(total + amount, Number.MAX_VALUE)
+}
+
+/** Round to one decimal. Numbers too large to have decimals stay as they are: `value * 10` could be infinite. */
+export function roundTenth(value: number): number {
+    return Math.abs(value) > Number.MAX_SAFE_INTEGER ? value : Math.round(value * 10) / 10
+}
+
 /** Sum estimates without mixing units; `estimated` counts tasks with one. */
 export function effortTotals(tasks: ReadonlyArray<{ effort?: string | null }>): EffortTotals {
     const totals: EffortTotals = { hours: 0, points: 0, estimated: 0 }
@@ -115,8 +128,8 @@ export function effortTotals(tasks: ReadonlyArray<{ effort?: string | null }>): 
         const parsed = parseEffort(task.effort)
         if (!parsed) continue
         totals.estimated += 1
-        if (parsed.kind === 'hours') totals.hours += parsed.value
-        else totals.points += parsed.value
+        if (parsed.kind === 'hours') totals.hours = addCapped(totals.hours, parsed.value)
+        else totals.points = addCapped(totals.points, parsed.value)
     }
     return totals
 }

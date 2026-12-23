@@ -294,6 +294,23 @@ describe('SprintsList sprint window', () => {
         wrapper.unmount()
     })
 
+    it('shows a capped number, not Infinity, for an estimate past the largest number (DEV-1664)', async () => {
+        sprintsState.sprintsRef!.value = [makeSprint(1, { capacity_points: 4 })]
+        setSprintTasks([
+            makeTask(1, { sprints: [1], effort: '1e308pt' }),
+            makeTask(2, { sprints: [1], effort: '1e308pt' }),
+        ])
+        const wrapper = mount(SprintsList)
+        await flushPromises()
+        const capacity = wrapper.findAll('.meta-item').find((item) => item.text().startsWith('Capacity'))!
+        await capacity.get('.ui-hover').trigger('focusin')
+        await flushPromises()
+        expect(document.querySelector('.ui-hover-card [data-part="effort"]')?.textContent).toBe(
+            `Estimated${Number.MAX_VALUE} of 4 pts`,
+        )
+        wrapper.unmount()
+    })
+
     it('badges tasks that belong to multiple sprints when the preference is enabled', async () => {
         localStorage.setItem('lotar.sprints.highlightMultiSprint', 'true')
         sprintsState.sprintsRef!.value = [makeSprint(1), makeSprint(2)]

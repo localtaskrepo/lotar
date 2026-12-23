@@ -1,15 +1,49 @@
 title: sprint add and move accept soft-deleted and archived tickets and report success
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T18:51:01.236133+00:00
-modified: 2026-12-23T20:57:25.828128+00:00
+modified: 2026-12-23T21:19:53.132928+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1663
+  - DEV-1670
+  - DEV-1673
+comments:
+- date: 2026-12-23T21:19:44.677236+00:00
+  author: claude
+  text: |-
+    `sprint add` and `sprint move` now refuse soft-deleted and archived tickets and name them; one refused ticket means nothing is written.
+
+    - **Where:** the check is in `crates/lotar-tasks/src/services/sprint_assignment.rs`, so CLI (exit 1), REST (400) and MCP share it.
+    - **Archived:** `--force-archived` / `force_archived` lets it through; the MCP tool `sprint_add` now offers it. A deleted ticket stays refused even when forced.
+    - **`--cleanup-missing`:** it writes before the change, so the check runs ahead of it too.
+    - **Also fixed:** the CLI and MCP didn't pass the force flag on to a running `lotar serve`, so forced changes would have been refused there. It now goes along with every forwarded write (`instance_writes.rs`).
+    - **Automations:** an `add: sprint` action skips a deleted or archived ticket, as noted in `docs/help/automation.md`.
+    - **Unchanged, now tested:** `sprint remove` takes both kinds out; delete and archive keep memberships; restore brings the ticket back in its sprint.
+    - **Tests:** new `dev1669_sprint_refuses_deleted_archived_test.rs` and one in `dev1171_sprint_release_through_instance_test.rs`; the refusal tests failed before the fix.
+    - **Docs:** `sprints.md`, `mcp-tools.md`, `automation.md`, `openapi.json`.
+    - **Overlap:** none with `main`; the other running lotar job (DEV-1673, merge push) is about different files.
+  report:
+    commits:
+    - hash: c9ad65af5
+      what: sprint add/move refuse deleted and archived tickets
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest run (446 tests: sprint, archive, delete, move, instance, mcp, openapi)'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261223T185402.942Z-1706
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c62745129a03ceeb21c22f1e5e789c57f6278fd1693b31df7318f4498baa262
 description: |-
   Found by the spare pass DEV-1663 (build of `eb39dc1e0`, scratch workspace).
 
@@ -71,3 +105,36 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T21:13:46.178667+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T21:13:49.275425+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c62745129a03ceeb21c22f1e5e789c57f6278fd1693b31df7318f4498baa262
+- at: 2026-12-23T21:18:00.427199+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1670"]}'
+- at: 2026-12-23T21:19:45.294560+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1673"]}'
+- at: 2026-12-23T21:19:52.836438+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T21:19:53.132928+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

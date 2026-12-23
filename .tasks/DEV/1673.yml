@@ -1,17 +1,60 @@
 title: lotar's merge gives up on git push after 10 minutes and starts the merge agent for work that already landed
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T18:51:53.221939+00:00
-modified: 2026-12-23T21:06:07.538912+00:00
+modified: 2026-12-23T21:21:21.128461+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1590
   - DEV-1662
   - DEV-1659
+  - DEV-1670
+  - DEV-1669
+  - DEV-1660
+  - DEV-1671
+  - DEV-1672
+comments:
+- date: 2026-12-23T21:21:10.434819+00:00
+  author: claude
+  text: |-
+    **A push that takes too long no longer goes straight to the merge agent: lotar checks whether the commit arrived, and tries once more.**
+
+    - **Cause:** lotar's background worker has run in macOS's slow background mode since 22 December, so its checks before a push take about 8 times longer (measured: 48 s instead of 6 s). 7 of the 8 failures came after that start.
+    - **Time limit:** still 10 minutes per try, but waiting in line for the machine's check lock no longer counts.
+    - **After a timeout:** lotar stops everything the push started and asks the remote for the commit. If it's there, the push counts as done; if not, lotar pushes once more.
+    - **After a second timeout:** the merge agent starts, and the comment shows the last lines the push and its checks printed.
+    - **Unchanged:** a refused push goes to the merge agent at once. Cancelling the job ends the push and its wait.
+    - **Tests:** four of the new push tests failed with the old push code; all pass now.
+
+    **Still open:** while the worker stays in the slow mode, a push can time out twice. Restarting it is your open question in [STD-1313](https://standards.pyxzl.net/task/STD-1313).
+
+    **Overlap:** DEV-1660 changes the same two paragraphs of `docs/help/agent.md`; whichever lands second has a small text conflict. I noted on that ticket what to keep.
+  report:
+    commits:
+    - hash: 150be835c
+      what: push limit without the lock wait, one retry, hook output in the hand-off
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent (merge, check_lock, check_watch, check_gate)
+      result: passed
+    - command: cargo nextest run (dev503, dev605, dev797, dev1188, dev1199, dev1393, dev1659, help and docs tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo check -p lotar-agent --no-default-features
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suite
+    - command: a real slow push by the installed lotar
+      result: not_run
+      reason: needs the merged build installed; tests use real git with a slow hook
+    next: Review agent/DEV-1673, then merge
+  job: job-20261223T185401.562Z-1705
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
@@ -26,27 +69,36 @@ description: |-
 
   ## Cause
 
-  Not proven yet. `push()` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` runs `git push --quiet` with `GIT_LONG_TIMEOUT` (600 s, `crates/lotar-core/src/utils/git.rs`). That time includes the repository's pre-push hook, which can be a full test suite:
+  Proven 2026-12-23. The push's time is its pre-push hook's time, and lotar's hooks run 8 to 15 times slower than an agent's:
 
-  - standards' hook runs `npm test`, which is `lotar agent check-lock -- node --test ...`. Waiting in line for the check lock counts against the 600 s. lotar has freed the lock by then, so another merge can hold it.
-  - STAF's hook runs `cargo nextest run --workspace` in its own target folder, without the lock.
-  - lotar's own hook runs format, Clippy, type and lint checks.
+  - lotar's queue worker (`agent worker`, pid 79126, started 2026-12-22T17:48Z) runs in macOS's background class: `ps -o pri` says 4 for it and everything it starts, 31 for an agent's shell. Its environment names the schedule that started it (`net.pyxzl.schedule.live-checks`), which was a `Background` launchd job then. [STD-1313](https://standards.pyxzl.net/task/STD-1313) fixed the schedules; this worker still runs, and its restart waits for the owner there. A process can't leave the class itself (`setpriority` tried, no effect).
+  - Measured now: the same CPU work took 6.2 s normally, 6.3 s at nice 10 and 48 s in the background class.
+  - 7 of the 8 timeouts are after that worker's start. GLIT-239 (2026-12-22T01:26Z) is before it; the class of the worker then isn't known.
+  - `~/Library/Logs/schedules/gate-times.log` has no finished pre-push in any of the 6 windows of repositories that log there; the merge agent's push of the same commit then took 32 to 61 s.
+
+  Waiting for the check lock adds to it where the hook takes the lock (standards: `npm test` is `lotar agent check-lock -- node --test ...`). It can't be the only cause: the hooks of GLIT, STAF and lotar take no lock. How much of each 600 s was lock wait isn't recorded.
+
+  lotar's part, in `push()` (`merge.rs`): the limit (`GIT_LONG_TIMEOUT`, 600 s) counts the lock wait, one timeout hands off landed work, and the output is thrown away (`run_process_status` returns only "did not finish within 600s").
 
   ## Fix
 
-  Proposal: first make the timeout say what the push was doing, and reproduce it with a hook that waits for the check lock. Then stop counting the wait for the lock, and try a timed-out push once more before handing off. Never pass `--no-verify`.
+  - The limit stays 10 minutes. Time while a process below the push waits in the check lock's line (its file in the queue folder names its pid) doesn't count; that wait ends on its own after 90 minutes at most, or with the job's cancel.
+  - On a timeout lotar stops the push with everything it started, then fetches the upstream branch (at most 60 s). Has it the commit: pushed. Else, or when the fetch fails: one more try with a fresh limit.
+  - Second timeout: the same question to the remote, then the hand-off with the last output lines of the last try, or that it printed nothing.
+  - A refusal hands off at once, in the first and the second try. Never `--no-verify`.
+  - A worker in the background class can still time out twice; that is STD-1313's.
 
   ## Done when
 
-  - [ ] The cause is written here, with evidence, before the fix
-  - [ ] Time a pre-push hook spends waiting for the machine's check lock doesn't count against the push's time limit
-  - [ ] A push that times out is tried once more; when the remote already has the commit, lotar counts it as pushed
-  - [ ] When the second try times out too, lotar hands off, and the comment quotes the last lines of the push's and hook's output
-  - [ ] A timed-out push leaves none of its hook's processes running before the next try starts
-  - [ ] A push the hook or the remote refuses hands off at once, as today
-  - [ ] Cancelling the job ends the push and the wait for the lock
-  - [ ] A test with a slow pre-push hook fails before the fix and passes after it
-  - [ ] `docs/help/agent.md` ("lotar's own merge") gives the time limit and says what counts against it
+  - [x] The cause is written here, with evidence, before the fix
+  - [x] Time a pre-push hook spends waiting for the machine's check lock doesn't count against the push's time limit
+  - [x] A push that times out is tried once more; when the remote already has the commit, lotar counts it as pushed
+  - [x] When the second try times out too, lotar hands off, and the comment quotes the last lines of the push's and hook's output
+  - [x] A timed-out push leaves none of its hook's processes running before the next try starts
+  - [x] A push the hook or the remote refuses hands off at once, as today
+  - [x] Cancelling the job ends the push and the wait for the lock
+  - [x] A test with a slow pre-push hook fails before the fix and passes after it
+  - [x] `docs/help/agent.md` ("lotar's own merge") gives the time limit and says what counts against it
 tags:
 - agent
 - spare
@@ -122,3 +174,50 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e4d68c66a5a0da6752113917a26d76ddd0956fd68a84582d6adf951773f5ecf
+- at: 2026-12-23T21:11:50.438638+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +15 -6 lines
+- at: 2026-12-23T21:18:00.427509+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1670"]}'
+- at: 2026-12-23T21:19:45.294750+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1669"]}'
+- at: 2026-12-23T21:21:07.390808+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-23T21:21:08.356204+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1660"]}'
+- at: 2026-12-23T21:21:09.049787+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1671"]}'
+- at: 2026-12-23T21:21:09.968368+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1672"]}'
+- at: 2026-12-23T21:21:20.833657+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T21:21:21.128461+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude
