@@ -65,6 +65,38 @@ impl CommandHandler for AssigneeHandler {
     }
 }
 
+/// The assignee `candidate` names for `task`, checked against the project's
+/// members.
+pub(super) fn validate_new_assignee(candidate: &str, task: &crate::storage::task::Task, ctx: &TaskCommandContext) -> LoTaRResult<String> {
+    let trimmed = candidate.trim();
+    // The ticket's own reporter is an identity LoTaR already stored, even
+    // when it is not username-shaped (a git user.name such as "Sam Example"),
+    // so handing a ticket back to its reporter always works.
+    if task.reporter.as_deref().is_some_and(|reporter| reporter.trim() == trimmed) {
+        return Ok(trimmed.to_string());
+    }
+    let validator = CliValidator::new(&ctx.config);
+    let validation = if ctx.config.auto_populate_members { validator.validate_assignee_allow_unknown(trimmed) } else { validator.validate_assignee(trimmed) };
+    Ok(validation.map_err(|e| format!("Assignee validation failed: {}", e))?)
+}
+
+/// Whether the validated assignee `next` is the ticket's `current` one.
+///
+/// DEV-102: resolve only the `@me` directive (identity substitution), then
+/// compare BOTH sides through the config-aware assignment comparison. That
+/// keeps a registered agent directive (`@copilot`) distinct from a
+/// same-named human (`copilot`) — a genuine transition — while legacy human
+/// spellings (stored `@Alice` vs `alice`) and case variants still compare
+/// equal. The resolution is used only for comparison; persistence still
+/// receives the validated candidate and re-resolves it under the store
+/// lock. An unresolvable `@me` (no identity configured) resolves to None and
+/// deliberately counts as a change instead of guessing.
+pub(super) fn is_current_assignee(next: &str, current: Option<&str>, ctx: &TaskCommandContext) -> bool {
+    let key = |value: &str| crate::utils::member::member_for_assignment_comparison(value, |name| ctx.config.is_agent(name));
+    let resolved = crate::utils::identity::resolve_me_alias_for_project(next, Some(&ctx.storage.root_path), ctx.resolved_project_name());
+    resolved.is_some_and(|next| current.is_some_and(|current| key(current) == key(&next)))
+}
+
 fn handle_set_assignee(
     candidate: &str,
     dry_run: bool,
@@ -74,44 +106,14 @@ fn handle_set_assignee(
     ctx: &mut TaskCommandContext,
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
-    let validator = CliValidator::new(&ctx.config);
-    let autop_members_enabled = ctx.config.auto_populate_members;
     renderer.log_debug(format_args!("assignee: validating new_assignee='{}'", candidate));
 
-    let trimmed = candidate.trim();
-
-    // The ticket's own reporter is an identity LoTaR already stored, even
-    // when it is not username-shaped (a git user.name such as "Sam Example"),
-    // so handing a ticket back to its reporter always works.
-    let is_reporter = task.reporter.as_deref().is_some_and(|reporter| reporter.trim() == trimmed);
-    let validated = if is_reporter {
-        trimmed.to_string()
-    } else {
-        let validation = if autop_members_enabled { validator.validate_assignee_allow_unknown(trimmed) } else { validator.validate_assignee(trimmed) };
-        validation.map_err(|e| format!("Assignee validation failed: {}", e))?
-    };
-
+    let validated = validate_new_assignee(candidate, &task, ctx)?;
     let previous = task.assignee.clone();
 
-    // DEV-102: resolve only the `@me` directive (identity substitution),
-    // then compare BOTH sides through the config-aware assignment
-    // comparison. That keeps a registered agent directive (`@copilot`)
-    // distinct from a same-named human (`copilot`) — a genuine
-    // transition — while legacy human spellings (stored `@Alice` vs
-    // `alice`) and case variants still compare equal. A same-value
-    // assignment must report the property no-op here — BEFORE the
-    // active-job refusal below blocks an effectively unchanged assignee.
-    // The resolution is used only for comparison; persistence still
-    // receives the validated candidate and re-resolves it under the store
-    // lock. An unresolvable `@me` (no identity configured) resolves to
-    // None and deliberately falls through to the regular flow instead of
-    // guessing.
-    let is_agent_profile = |name: &str| ctx.config.is_agent(name);
-    let assignment_key = |value: &str| crate::utils::member::member_for_assignment_comparison(value, is_agent_profile);
-    let resolved_candidate =
-        crate::utils::identity::resolve_me_alias_for_project(validated.as_str(), Some(&ctx.storage.root_path), ctx.resolved_project_name());
-    let unchanged =
-        resolved_candidate.as_deref().is_some_and(|next| previous.as_deref().is_some_and(|current| assignment_key(current) == assignment_key(next)));
+    // A same-value assignment must report the property no-op here — BEFORE
+    // the active-job refusal below blocks an effectively unchanged assignee.
+    let unchanged = is_current_assignee(&validated, previous.as_deref(), ctx);
     // A job run by a lotar-agent-wrapper process can't record an outcome
     // (no job record); refuse as before. Other running jobs get the change
     // as their outcome (DEV-320), the current assignee set back included:

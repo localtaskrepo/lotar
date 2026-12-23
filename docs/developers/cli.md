@@ -41,9 +41,9 @@ Each section links to relevant source files and tests. Additions should follow t
 ### lotar status
 
 - **User help:** [../help/status.md](../help/status.md)
-- **Implementation:** `StatusArgs` and the handler in `crates/lotar-lib/src/cli/handlers/status.rs`; the write goes through `services::instance_writes::update` with a `TaskUpdate` patch, plus CODEOWNERS auto-assignment in `utils::codeowners.rs`.
-- **Highlights:** first-change auto-assign, dry-run/explain output, relationship-aware transitions.
-- **Tests:** `crates/lotar-lib/tests/cli_status_pattern_test.rs`, `crates/lotar-lib/tests/cli_task_dryrun_test.rs`, `crates/lotar-lib/tests/cli_task_relationships_test.rs`.
+- **Implementation:** `StatusArgs` and the handler in `crates/lotar-lib/src/cli/handlers/status.rs`; the write goes through `services::instance_writes::update_as_named` with a `TaskUpdate` patch (`keep_assignee` when `--assignee` names one), plus CODEOWNERS auto-assignment in `utils::codeowners.rs`.
+- **Highlights:** first-change auto-assign, `--assignee` in the same write, dry-run/explain output, relationship-aware transitions.
+- **Tests:** `crates/lotar-lib/tests/cli_status_pattern_test.rs`, `crates/lotar-lib/tests/dev1596_status_with_assignee_test.rs`, `crates/lotar-lib/tests/cli_task_dryrun_test.rs`, `crates/lotar-lib/tests/cli_task_relationships_test.rs`.
 
 ### lotar priority
 

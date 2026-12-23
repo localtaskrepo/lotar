@@ -93,11 +93,8 @@ impl CommandHandler for TaskHandler {
             TaskAction::Diff { id, commit, fields } => handle_diff(&id, commit, fields, project, resolver, renderer),
             TaskAction::At { id, commit } => handle_at(&id, &commit, project, resolver, renderer),
             TaskAction::Status(status_args) => {
-                let handler_args = StatusHandlerArgs::new(
-                    status_args.id,
-                    Some(status_args.status), // Task subcommand always sets status
-                    project.map(|s| s.to_string()),
-                );
+                let mut handler_args = StatusHandlerArgs::new(status_args.id, status_args.status, project.map(|s| s.to_string()));
+                handler_args.assignee = status_args.assignee;
                 StatusHandler::execute(handler_args, project, resolver, renderer)
             }
             TaskAction::Priority { id, priority } => {

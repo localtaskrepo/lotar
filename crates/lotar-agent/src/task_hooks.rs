@@ -71,8 +71,8 @@ impl TaskHooks for AgentHooks {
         AutomationService::prepare_create_check(storage, project)
     }
 
-    fn task_saved(&self, storage: &mut Storage, previous: Option<&TaskDTO>, task: &TaskDTO, config: &ResolvedConfig) {
-        let _ = AutomationService::apply_task_update(storage, previous, task, config);
+    fn task_saved(&self, storage: &mut Storage, previous: Option<&TaskDTO>, task: &TaskDTO, config: &ResolvedConfig, keep_assignee: bool) {
+        let _ = AutomationService::apply_task_update(storage, previous, task, config, keep_assignee);
     }
 
     fn comment_added(&self, storage: &mut Storage, task: &TaskDTO, comment: &TaskComment, config: &ResolvedConfig) {

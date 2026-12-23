@@ -848,7 +848,13 @@ pub struct TaskStatusArgs {
     pub id: String,
 
     /// New status
-    pub status: String,
+    #[arg(required_unless_present = "assignee")]
+    pub status: Option<String>,
+
+    /// Set the assignee together with the status; an empty value clears it
+    #[arg(long, short = 'a', value_name = "HANDLE")]
+    #[serde(default)]
+    pub assignee: Option<String>,
 }
 
 #[derive(Args, Deserialize, Debug)]

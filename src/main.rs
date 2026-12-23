@@ -226,9 +226,10 @@ fn main() {
                 }
             }
         }
-        Commands::Status { id, status, dry_run, explain } => {
+        Commands::Status { id, status, assignee, dry_run, explain } => {
             renderer.log_info("BEGIN STATUS");
             let mut status_args = StatusArgs::new(id, status, cli.project.clone());
+            status_args.assignee = assignee;
             status_args.dry_run = dry_run;
             status_args.explain = explain;
             match StatusHandler::execute(status_args, cli.project.as_deref(), &resolver, &renderer) {

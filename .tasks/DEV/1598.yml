@@ -1,11 +1,11 @@
 title: 'task reference add upload: attach several files in one call'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T22:35:03.897444+00:00
-modified: 2026-12-23T02:57:53.845370+00:00
+modified: 2026-12-23T06:32:49.535614+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -47,8 +47,25 @@ comments:
 - date: 2026-12-23T02:57:53.845370+00:00
   author: claude
   text: 'Stalled since 2026-12-23T02:24Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T06:32:35.569439+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `f712ae349` covers every "Done when" point. It merges cleanly with main at `cb55fc5b1`.
+
+    - **Read**: the full diff against main, the ticket and both comments, and the last commits on main to each touched file. The REST upload route `routes/tasks/attachments.rs` now goes through `upload_all_and_attach` with one file: same size check, store and attach failure codes, and cleanup as before.
+    - **All or none**: the size check runs on every file before anything is stored. A failed store or attach removes only the blobs this call created; content that was already stored stays (`failed_attach_of_several_files_removes_only_the_new_ones`).
+    - **One write**: `attach_managed_references` adds every name in one `commit_reference_change`. The test checks for exactly one new history entry.
+    - **Reran**: `cargo nextest run -p lotar-lib -p lotar-tasks -E 'test(/attach|upload|reference/)'`: 136 passed. `cargo clippy --all-targets` on both crates: no warnings. `rustfmt --check` and `prettier --check` on the changed files pass.
+    - **Manual check** with the branch binary in a scratch folder: a file without read permission (`chmod 000`) gives `Nothing attached, 1 of 2 files can't be uploaded: Cannot read 'secret.txt': Permission denied`. Two files give two `Stored as` lines and `Attached 2 files`. One file prints and answers in JSON as before.
+    - **Not rerun**: the event count with a running server. The fix agent checked it by hand, and no automated test covers it.
+    - **Setup**: `worktree.ts create` ran without errors.
+    - **No tickets filed**: there were no minor findings. The skills `ui-review` and `lotar-workflow` in standards still show the one-file form, as the fix agent noted. That form keeps working.
+  job: job-20261223T062951.200Z-330
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67f436cf0622894bcb06199ebaed04e4768a8907178831e5affb00629b9a0dfd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A561b0ffec27b638dc1647ff1e5827bb3205b6e4992cc8e43050b5c1f469a5832
 description: |-
   `lotar task reference add upload <ID> <FILE>` takes one file, so attaching a set of screenshots is a shell loop.
 
@@ -167,4 +184,27 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T06:30:03.055713+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A561b0ffec27b638dc1647ff1e5827bb3205b6e4992cc8e43050b5c1f469a5832
+- at: 2026-12-23T06:32:48.825730+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T06:32:49.535614+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

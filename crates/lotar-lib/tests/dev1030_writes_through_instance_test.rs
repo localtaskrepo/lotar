@@ -6,7 +6,7 @@
 
 use crate::common;
 use common::TestFixtures;
-use common::cli::queue_lotar;
+use common::cli::{Run, queue_lotar};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -142,6 +142,39 @@ fn a_cli_write_goes_through_the_running_instance() {
 
     let out = lotar(&ws).args(["status", "TEST-1", "Nope"]).output().unwrap();
     assert!(!out.status.success(), "an error the instance names fails the command");
+}
+
+/// DEV-1596: the instance's rules leave the assignee named with the status,
+/// or its clearing, and a REST client asks for that with `keep_assignee`.
+#[test]
+fn a_status_with_an_assignee_goes_through_the_running_instance() {
+    let ws = workspace();
+    std::fs::write(
+        ws.fixtures.tasks_root.join("automation.yml"),
+        "automation:\n  rules:\n    - name: done\n      when:\n        status: Done\n      on:\n        updated:\n          set:\n            assignee: robot\n",
+    )
+    .unwrap();
+    let server = serve(&ws);
+    let run = |args: &[&str]| lotar(&ws).text_ok(args);
+    let assignee = || lotar(&ws).json_ok(&["--format", "json", "show", "TEST-1"])["assignee"].clone();
+
+    let named = run(&["--verbose", "status", "TEST-1", "Done", "--assignee", "owner"]);
+    assert!(named.contains(NOTE) && named.contains("assignee changed from - to owner"), "{named}");
+    assert_eq!(assignee(), "owner");
+    run(&["status", "TEST-1", "Todo"]);
+    run(&["status", "TEST-1", "Done", "--assignee", ""]);
+    assert!(assignee().is_null(), "{}", assignee());
+    run(&["status", "TEST-1", "Todo"]);
+    run(&["status", "TEST-1", "Done"]);
+    assert_eq!(assignee(), "robot", "without the flag the rule decides");
+
+    for (body, reason) in [
+        (r#"{"id":"TEST-1","status":"Todo","keep_assignee":true}"#, "keep_assignee needs an assignee"),
+        (r#"{"id":"TEST-1","assignee":"owner","keep_assignee":"yes"}"#, "keep_assignee must be true or false"),
+    ] {
+        let response = post(&server, "/api/tasks/update", body);
+        assert!(response.starts_with("HTTP/1.1 400") && response.contains(reason), "{response}");
+    }
 }
 
 #[test]

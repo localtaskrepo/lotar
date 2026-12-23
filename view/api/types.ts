@@ -649,6 +649,8 @@ export interface TaskUpdate {
      * since, the server answers 409 and writes nothing.
      */
     expected_modified?: string | null
+    /** With `assignee`: the rules this change fires don't set another one (DEV-1596). */
+    keep_assignee?: boolean | null
 }
 
 /**

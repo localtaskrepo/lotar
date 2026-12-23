@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T03:51:59.541552+00:00
-modified: 2026-12-23T03:52:37.125381+00:00
+modified: 2026-12-23T06:31:21.057350+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -19,6 +20,7 @@ description: |-
   - [ ] Tests with a log cut inside an `é` fail first.
 tags:
 - health
+- spare
 custom_fields:
   finding: job-log-utf8:agent_log_service.rs
 history:
@@ -38,3 +40,14 @@ history:
   - field: task_type
     old: Feature
     new: Bug
+- at: 2026-12-23T06:31:20.631133+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-23T06:31:21.057350+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

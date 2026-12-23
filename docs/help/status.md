@@ -6,11 +6,12 @@ Change or inspect a task's status with validation, dry-run previews, and optiona
 ## Usage
 
 ```bash
-lotar status <TASK_ID> [<NEW_STATUS>] [--dry-run] [--explain]
+lotar status <TASK_ID> [<NEW_STATUS>] [--assignee <HANDLE>] [--dry-run] [--explain]
 ```
 
 - Omit `<NEW_STATUS>` to show the current value (read-only, nothing is written).
-- `lotar task status <TASK_ID> <NEW_STATUS>` reuses the same handler but always requires the new value.
+- `--assignee` sets the assignee in the same write; `--assignee ""` clears it. It needs a `<NEW_STATUS>`: to change only the assignee, use [`lotar assignee`](assignee.md).
+- `lotar task status <TASK_ID> <NEW_STATUS> [--assignee <HANDLE>]` reuses the same handler but always requires the new value.
 
 ## Quick Examples
 
@@ -20,6 +21,12 @@ lotar status 42
 
 # Change the status
 lotar status 42 in_progress
+
+# Change the status and hand the ticket over in one write
+lotar status 42 needs_review --assignee jane
+
+# Change the status and clear the assignee
+lotar status 42 todo --assignee ""
 
 # Explicit project (global flag shared by all commands)
 lotar status 123 needs_review --project=backend
@@ -37,6 +44,7 @@ lotar status 42 done --dry-run --explain
 
 ## Flags and global options
 
+- `-a, --assignee <HANDLE>` - Set the assignee together with the status; takes the [same values](assignee.md#accepted-assignee-formats) as `lotar assignee`, and an empty one clears it.
 - `-n, --dry-run` - Preview the change without writing files. Only useful when `<NEW_STATUS>` is provided.
 - `-e, --explain` - Adds an explanation block to the dry-run preview (currently ignored without `--dry-run`).
 - `-p, --project` - Override project detection. Accepts either a prefix (AUTH) or the human-readable project name.
@@ -68,13 +76,24 @@ JSON output is structured for automation:
 Changing a status follows these stages:
 
 1. Resolve the workspace/project and load the task.
-2. Validate `<NEW_STATUS>` against the merged `issue_states` from config.
-3. Detect no-op transitions and report when the status already matches.
-4. Decide whether this standalone CLI handler should add an owner (when enabled) by checking CODEOWNERS defaults first, then falling back to identity. CODEOWNERS is not itself part of the `@me` identity chain; generic service updates can make their own unassigned-transition decision.
+2. Validate `<NEW_STATUS>` against the merged `issue_states` from config, and a named assignee as `lotar assignee` does. If either is invalid, neither changes.
+3. Detect no-op transitions and report when the status (and the named assignee) already matches.
+4. Without `--assignee`, decide whether this standalone CLI handler should add an owner (when enabled) by checking CODEOWNERS defaults first, then falling back to identity. CODEOWNERS is not itself part of the `@me` identity chain; generic service updates can make their own unassigned-transition decision.
 5. If `--dry-run` is present, emit the preview (and optional explanation) and exit without touching disk.
-6. Otherwise write the updated status, optionally set the assignee, save the task file, and print the result.
+6. Otherwise write the status and the assignee together, as one history entry, and print the result.
 
 The `lotar task status` alias builds the same arguments and reuses this workflow.
+
+### Status and assignee together
+
+The assignee you name wins over auto-assign and over the `set.assignee` of an [automation rule](automation.md) that this change fires; the rule's other actions still run. The same holds for `--assignee ""`: nobody gets the ticket. A change that a rule refuses (`on.updating.refuse`) leaves both fields as they were.
+
+While an agent job runs on the ticket, both are recorded for the job's end, and the output has a line for each:
+
+```
+✅ AUTH-7: HelpNeeded will be set when job job-20261111T182920.808Z-1 ends
+✅ AUTH-7: jane will be assigned when job job-20261111T182920.808Z-1 ends
+```
 
 ## Review resolution
 
@@ -139,6 +158,8 @@ Numeric IDs (for example `123`) are expanded with the chosen prefix (AUTH-123). 
 ```
 Task AUTH-7 status changed from Todo to InProgress
 Task AUTH-7 already has status 'InProgress'
+Task AUTH-7 status changed from InProgress to NeedsReview; assignee changed from jane.doe to bob
+Task AUTH-7 status changed from NeedsReview to Todo; assignee cleared (was bob)
 ```
 
 ### JSON
@@ -153,6 +174,8 @@ Task AUTH-7 already has status 'InProgress'
   "assignee": "jane.doe"
 }
 ```
+
+With `--assignee` the object also has `old_assignee` and `new_assignee`, `null` for nobody.
 
 Dry-run previews emit `status: "preview"`, a `status_change` action name, `old_status`, `new_status`, and any `would_set_assignee` or `explain` strings.
 
@@ -169,6 +192,7 @@ JSON mode includes the same properties plus the explanation string.
 
 ## Auto-assign semantics
 
+- Off when `--assignee` names the assignee or clears it.
 - Guarded by `auto.assign_on_status` (true by default, override via config or `LOTAR_AUTO_ASSIGN_ON_STATUS`).
 - CLI path requires the task to be unassigned, the status to actually change, and the previous status to equal the configured default, ensuring the first move away from the default lane assigns an owner.
 - When triggered, the candidate list checks for a CODEOWNERS default (when `auto.codeowners_assign` is true) before falling back to the standard identity chain documented in `docs/help/precedence.md`.

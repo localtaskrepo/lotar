@@ -31,7 +31,7 @@ lotar serve --open
 | Find tasks | `lotar list` with the web search syntax, such as `status:todo priority:high mine:true tag:ui component=editor` |
 | Read tasks | `lotar show <id>...` (alias `view`): fields, relationships, description, references and comments; `--brief` cuts comments to one line, `--comment <N>` prints one in full (`3,5-7` several, `--last <N>` the newest); `--format json` gives the full task |
 | Change task fields | `lotar edit <id> --title … --description …` (alias `update`), same as `lotar task edit`; `--append …` and `--check …` add to the description and tick its checkboxes |
-| Move tasks through states | `lotar status <id> <new_status>` (supports dry-run + explain) |
+| Move tasks through states | `lotar status <id> <new_status>` (supports dry-run + explain); `--assignee <name>` sets both in one write |
 | Update ownership | `lotar assignee <id> <name|@me>` |
 | Track deadlines and estimates | `lotar due-date`, `lotar effort` |
 | Capture discussion | `lotar comment` or use the web UI task panel |

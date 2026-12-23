@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T02:13:58.612122+00:00
-modified: 2026-12-23T02:14:00.001693+00:00
+modified: 2026-12-23T06:35:17.024389+00:00
 effort: 1.30pt
 relationships:
   related:
@@ -24,9 +25,22 @@ description: |-
   - [ ] The command is run once for a file in `crates/lotar-lib/tests` and once for one in `crates/lotar-agent/tests`, and each runs that file's tests only.
   - [ ] The files that stay separate binaries (`nextest_guard_test`, `performance_test`, `windows_regressions`) are not described as modules.
   - [ ] The hand-off has the Predicts, Must not change and Check on lines, with a dated check ticket: the share of nextest sessions with these two errors (47 of 302 now) goes down.
+tags:
+- spare
 history:
 - at: 2026-12-23T02:14:00.001693+00:00
   actor: claude
   changes:
   - field: effort
     new: 1.30pt
+- at: 2026-12-23T06:35:16.894059+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T06:35:17.024389+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

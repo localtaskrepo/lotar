@@ -65,7 +65,7 @@ fn fail_job_after_hand_back(reporter: &str, hand_back_to: &str) -> (String, Opti
             check: None,
         },
     );
-    let outcome = JobOutcome { holder: "job-merge".into(), status: Some("HelpNeeded".into()), assignee: Some(hand_back_to.into()), cleared: Vec::new() };
+    let outcome = JobOutcome { holder: "job-merge".into(), status: Some("HelpNeeded".into()), assignee: Some(hand_back_to.into()), ..JobOutcome::default() };
     assert!(agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap().is_some());
 
     AutomationService::apply_job_event(

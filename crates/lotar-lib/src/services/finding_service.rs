@@ -359,7 +359,7 @@ impl FindingService {
 
         // `created` automation runs once the ticket is visible to other
         // reporters, so a slow rule never holds the lock.
-        let _ = AutomationService::apply_task_update(storage, None, &task, &config);
+        let _ = AutomationService::apply_task_update(storage, None, &task, &config, false);
         let task = TaskService::get(storage, &task.id, None).unwrap_or(task);
         let finding = FindingReport { created: true, state, id: task.id.clone(), commented: false };
         Ok(Added { task, finding: Some(finding), similar })

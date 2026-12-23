@@ -41,6 +41,10 @@ pub struct HeldChanges {
     pub assignee: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cleared: Vec<HeldField>,
+    /// The rules the applied change fires don't set another assignee
+    /// (DEV-1596).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_assignee: bool,
 }
 
 /// A field [`HeldChanges`] can hold.
@@ -149,7 +153,8 @@ pub trait TaskHooks: Sync {
     /// (DEV-1463): it has no work yet, so the check never asks git.
     fn prepare_create_check(&self, storage: &Storage, project: &str) -> Option<Box<dyn UpdateCheck>>;
     /// A task was created (`previous` is `None`) or updated: run automation.
-    fn task_saved(&self, storage: &mut Storage, previous: Option<&TaskDTO>, task: &TaskDTO, config: &ResolvedConfig);
+    /// With `keep_assignee` its rules don't set the assignee (DEV-1596).
+    fn task_saved(&self, storage: &mut Storage, previous: Option<&TaskDTO>, task: &TaskDTO, config: &ResolvedConfig, keep_assignee: bool);
     /// A comment was added: fire `on.commented`.
     fn comment_added(&self, storage: &mut Storage, task: &TaskDTO, comment: &TaskComment, config: &ResolvedConfig);
     /// A ticket was archived, deleted, moved, ..., or its sprint or release
@@ -201,7 +206,7 @@ impl TaskHooks for NoHooks {
     fn prepare_create_check(&self, _: &Storage, _: &str) -> Option<Box<dyn UpdateCheck>> {
         None
     }
-    fn task_saved(&self, _: &mut Storage, _: Option<&TaskDTO>, _: &TaskDTO, _: &ResolvedConfig) {}
+    fn task_saved(&self, _: &mut Storage, _: Option<&TaskDTO>, _: &TaskDTO, _: &ResolvedConfig, _: bool) {}
     fn comment_added(&self, _: &mut Storage, _: &TaskDTO, _: &TaskComment, _: &ResolvedConfig) {}
     fn task_event(&self, _: &mut Storage, _: TaskEvent, _: &TaskDTO, _: Option<&TaskDTO>, _: &[(&str, String)]) {}
     fn dependents_unblocked(&self, _: &mut Storage, _: &TaskDTO, _: &TaskDTO) {}

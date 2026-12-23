@@ -290,7 +290,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         };
         // The patch as MCP reads it too (DEV-1185); a typo such as `tittle`
         // is a 400 instead of a silent no-op (DEV-276).
-        let patch = match crate::api_types::TaskUpdate::from_json(&body, &["id", "expected_modified"]) {
+        let patch = match crate::api_types::TaskUpdate::from_json(&body, &["id", "expected_modified", "keep_assignee"]) {
             Ok(v) => v,
             Err(msg) => return bad_request(msg),
         };
@@ -304,11 +304,18 @@ pub(super) fn register(api_server: &mut ApiServer) {
                 return bad_request("expected_modified must be the task's modified value as a string".into());
             }
         };
+        // The named assignee wins over one an automation rule sets for this change (DEV-1596).
+        let keep_assignee = match body.get("keep_assignee") {
+            None | Some(serde_json::Value::Null) => false,
+            Some(serde_json::Value::Bool(_)) if patch.assignee.is_none() => return bad_request("keep_assignee needs an assignee".into()),
+            Some(serde_json::Value::Bool(keep)) => *keep,
+            Some(_) => return bad_request("keep_assignee must be true or false".into()),
+        };
         match TaskService::update_with_receipt(
             &mut storage,
             &id,
             patch,
-            crate::services::task_service::TaskUpdateContext { expected_modified, emit_api_event: true, ..Default::default() },
+            crate::services::task_service::TaskUpdateContext { expected_modified, emit_api_event: true, keep_assignee, ..Default::default() },
         ) {
             Ok(receipt) => task_change_response(receipt),
             Err(e) => map_lotar_error(e),

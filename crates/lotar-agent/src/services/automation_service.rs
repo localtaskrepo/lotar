@@ -338,13 +338,16 @@ struct AutomationActionContext {
     /// The sprint or release of a `sprint_*` or `released` event
     /// (`sprint.id`, `release.version`), DEV-1038.
     vars: Vec<(String, String)>,
+    /// The change that fired the rule named its assignee: the action's
+    /// `set.assignee` is left out (DEV-1596).
+    keep_assignee: bool,
 }
 
 impl AutomationActionContext {
     /// The context of `rule` firing on `event`, with no job, previous
     /// ticket, comment, prerequisites or variables.
     fn for_rule(event: AutomationEvent, rule: String) -> Self {
-        Self { event, job: None, previous: None, comment: None, unblocked_by: Vec::new(), rule, vars: Vec::new() }
+        Self { event, job: None, previous: None, comment: None, unblocked_by: Vec::new(), rule, vars: Vec::new(), keep_assignee: false }
     }
 }
 
@@ -605,7 +608,15 @@ impl AutomationService {
         Some(Box::new(RefusalCheck::Rules { task_id: task_id.map(str::to_string), rules, work_landed, wants_git: Cell::new(false) }))
     }
 
-    pub fn apply_task_update(storage: &mut Storage, previous: Option<&TaskDTO>, current: &TaskDTO, config: &ResolvedConfig) -> LoTaRResult<()> {
+    /// Run the rules of a created or changed ticket. With `keep_assignee`
+    /// none of them sets the assignee: the change named it (DEV-1596).
+    pub fn apply_task_update(
+        storage: &mut Storage,
+        previous: Option<&TaskDTO>,
+        current: &TaskDTO,
+        config: &ResolvedConfig,
+        keep_assignee: bool,
+    ) -> LoTaRResult<()> {
         let tasks_dir = storage.root_path.clone();
         let project = crate::storage::TaskId::parse(&current.id).map(|parsed| parsed.project).unwrap_or_default();
         let (automation, _) = load_effective_automation(&tasks_dir, if project.is_empty() { None } else { Some(project.as_str()) }, Some(config))?;
@@ -644,7 +655,7 @@ impl AutomationService {
         };
 
         let failures = fire_rules(storage, automation.automation.rules(), current, &changes, MatchMode::OnChange, config, &events, true, |context| {
-            AutomationActionContext { previous: previous.cloned(), ..context }
+            AutomationActionContext { previous: previous.cloned(), keep_assignee, ..context }
         });
         failures_result(&failures)
     }
@@ -1251,6 +1262,7 @@ impl AutomationService {
                         unblocked_by: Vec::new(),
                         rule: name.clone(),
                         vars: Vec::new(),
+                        keep_assignee: false,
                     };
                     match apply_action(storage, &task, config, action, &context) {
                         Ok(note) => {
@@ -1396,6 +1408,7 @@ impl AutomationService {
                     unblocked_by: by.clone(),
                     rule: name.clone(),
                     vars: Vec::new(),
+                    keep_assignee: false,
                 };
                 match apply_action(storage, task, config, action, &context) {
                     Ok(note) => {
@@ -2989,6 +3002,7 @@ fn finish_end_action(path: &Path, storage: &mut Storage, config: &ResolvedConfig
             unblocked_by: Vec::new(),
             rule: rule.clone(),
             vars: Vec::new(),
+            keep_assignee: false,
         };
         if let Err(err) = retry_while_busy(|| apply_action(storage, &pending.current, config, step, &context)) {
             // Permanent failures must not replay external commands on every poll.
@@ -3176,6 +3190,7 @@ fn apply_action_steps(
     action: &AutomationAction,
     action_context: &AutomationActionContext,
 ) -> LoTaRResult<Vec<String>> {
+    let action = &*without_set_fields(action, false, action_context.keep_assignee);
     // Compose against the latest persisted state, including side effects of
     // earlier actions in this dispatch (collection commits, sprint
     // assignment, comments). No step reads its epic progress, which would
@@ -3407,15 +3422,20 @@ pub fn reassigned_during_job(job: &AutomationJobContext, assignee: Option<&str>)
 
 /// The action without the `set` fields a job outcome decides (DEV-320).
 fn without_outcome_fields<'a>(action: &'a AutomationAction, outcome: Option<&crate::api_types::JobOutcome>) -> std::borrow::Cow<'a, AutomationAction> {
-    let Some(outcome) = outcome else {
+    without_set_fields(action, outcome.is_some_and(|outcome| outcome.status.is_some()), outcome.is_some_and(|outcome| outcome.assignee.is_some()))
+}
+
+/// The action without its `set.status` and/or `set.assignee`.
+fn without_set_fields(action: &AutomationAction, status: bool, assignee: bool) -> std::borrow::Cow<'_, AutomationAction> {
+    if !status && !assignee {
         return std::borrow::Cow::Borrowed(action);
-    };
+    }
     let mut action = action.clone();
     if let Some(set) = action.set.as_mut() {
-        if outcome.status.is_some() {
+        if status {
             set.status = None;
         }
-        if outcome.assignee.is_some() {
+        if assignee {
             set.assignee = None;
         }
     }
@@ -3436,7 +3456,7 @@ fn apply_job_outcome(storage: &mut Storage, ticket_id: &str, config: &ResolvedCo
     if !receipt.changed {
         return Ok(());
     }
-    AutomationService::apply_task_update(storage, Some(&base), &receipt.dto, config)
+    AutomationService::apply_task_update(storage, Some(&base), &receipt.dto, config, outcome.keep_assignee && outcome.assignee.is_some())
 }
 
 /// Enum fields of a `set` block, named as in automation YAML.
@@ -4622,6 +4642,7 @@ mod dev21_cross_root_dependency_tests {
             unblocked_by: Vec::new(),
             rule: String::new(),
             vars: Vec::new(),
+            keep_assignee: false,
         };
         let source = storage.root_path.join("PX/1.yml");
         let target = storage.root_path.join("BB/1.yml");
@@ -4693,6 +4714,7 @@ mod dev21_cross_root_dependency_tests {
                         unblocked_by: Vec::new(),
                         rule: String::new(),
                         vars: Vec::new(),
+                        keep_assignee: false,
                     },
                 )
             });
@@ -4729,6 +4751,7 @@ mod dev21_cross_root_dependency_tests {
                         unblocked_by: Vec::new(),
                         rule: String::new(),
                         vars: Vec::new(),
+                        keep_assignee: false,
                     }
                 )
                 .is_err()

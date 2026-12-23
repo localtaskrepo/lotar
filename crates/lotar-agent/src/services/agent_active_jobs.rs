@@ -396,6 +396,7 @@ pub fn record_outcome(tasks_dir: &Path, outcome: &JobOutcome) -> std::io::Result
     }
     if outcome.assignee.is_some() {
         merged.assignee = outcome.assignee.clone();
+        merged.keep_assignee = outcome.keep_assignee;
     }
     if merged.is_empty() {
         match std::fs::remove_file(&path) {

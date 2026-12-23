@@ -57,7 +57,7 @@ impl ReferenceService {
             return;
         };
         let config = TaskService::resolve_config_for_project(storage.root_path.as_path(), &parsed.project);
-        crate::hooks::get().task_saved(storage, Some(previous), &outcome.task, &config);
+        crate::hooks::get().task_saved(storage, Some(previous), &outcome.task, &config, false);
     }
 
     /// Shared locked commit for reference mutations: parses the canonical

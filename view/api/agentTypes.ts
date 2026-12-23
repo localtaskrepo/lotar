@@ -1017,4 +1017,6 @@ export interface JobOutcome {
     assignee?: string
     /** Fields set back to the ticket's current value: their recorded change was dropped. */
     cleared?: ('status' | 'assignee')[]
+    /** The rules the applied change fires don't set another assignee (DEV-1596). */
+    keep_assignee?: boolean
 }

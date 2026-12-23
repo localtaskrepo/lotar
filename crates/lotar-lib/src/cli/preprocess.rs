@@ -367,8 +367,12 @@ fn find_serve_index(raw_args: &[String]) -> Option<usize> {
 
 /// What to write instead of a removed flag, for the error shown when Clap
 /// rejects it: the filter flags of DEV-231 (values now come from the
-/// configuration) and `init --template` (DEV-1181).
+/// configuration) and `init --template` (DEV-1181); also for `--status` on
+/// `edit`, which never took one (DEV-1596).
 pub fn removed_flag_hint(args: &[String]) -> Option<String> {
+    if let Some(hint) = edit_status_hint(args) {
+        return Some(hint);
+    }
     args.iter().skip(1).find_map(|arg| {
         let flag = arg.split('=').next().unwrap_or(arg);
         let instead = match flag {
@@ -387,6 +391,30 @@ pub fn removed_flag_hint(args: &[String]) -> Option<String> {
         };
         Some(format!("'{flag}' was removed; write {instead}. See `lotar help list`."))
     })
+}
+
+/// The command that changes a status, for `lotar edit <ID> --status X`.
+fn edit_status_hint(args: &[String]) -> Option<String> {
+    let command = args.iter().position(|arg| arg == "edit" || arg == "update")?;
+    // `sprint update` and the like are other commands; a word after a global flag is its value.
+    let before = &args[1.min(command)..command];
+    let is_task_edit = match before {
+        [] => true,
+        [.., flag, _] if flag.starts_with('-') => true,
+        [.., last] => last == "task" || last.starts_with('-'),
+    };
+    if !is_task_edit {
+        return None;
+    }
+    let rest = &args[command + 1..];
+    let status = rest.iter().enumerate().find_map(|(idx, arg)| match arg.strip_prefix("--status") {
+        Some("") => Some(rest.get(idx + 1).map_or("<STATUS>", String::as_str)),
+        Some(value) => value.strip_prefix('='),
+        None => None,
+    })?;
+    Some(format!(
+        "`edit` doesn't change the status; write `lotar status <ID> {status}`, and `lotar status <ID> {status} --assignee <HANDLE>` to set the assignee with it."
+    ))
 }
 
 #[cfg(test)]
@@ -532,6 +560,22 @@ mod tests {
         assert!(crate::cli::preprocess::removed_flag_hint(&to_vec(&["lotar", "list", "--status", "todo"])).is_none());
         let hint = crate::cli::preprocess::removed_flag_hint(&to_vec(&["lotar", "init", "--template=agile"])).unwrap();
         assert!(hint.contains("write `--workflow`"), "{hint}");
+    }
+
+    #[test]
+    fn a_status_on_edit_names_the_status_command() {
+        let hint = |args: &[&str]| crate::cli::preprocess::removed_flag_hint(&to_vec(args));
+        for args in [
+            &["lotar", "edit", "AB-1", "--status", "Done"][..],
+            &["lotar", "update", "AB-1", "--status=Done"],
+            &["lotar", "task", "edit", "--status", "Done", "AB-1"],
+            &["lotar", "--project", "AB", "edit", "1", "--status", "Done"],
+        ] {
+            let hint = hint(args).unwrap_or_else(|| panic!("no hint for {args:?}"));
+            assert!(hint.contains("`lotar status <ID> Done --assignee <HANDLE>`"), "{hint}");
+        }
+        assert!(hint(&["lotar", "sprint", "update", "3", "--status", "Done"]).is_none());
+        assert!(hint(&["lotar", "edit", "AB-1", "--statu", "Done"]).is_none());
     }
 
     #[test]

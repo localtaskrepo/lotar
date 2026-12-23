@@ -27,6 +27,24 @@ impl Drop for Finish {
 
 #[test]
 fn status_and_assignee_set_during_a_job_win_over_the_job_completed_rule() {
+    hand_back_during_a_job(&["add", "needs a decision"], &[&["status", "OUTC-1", "HelpNeeded"], &["assignee", "OUTC-1", "owner"]], "");
+}
+
+/// DEV-1596: one command records both, and at the job's end its assignee
+/// also wins over a rule for the status change; so does the assignee the
+/// ticket already has.
+#[test]
+fn status_with_an_assignee_during_a_job_records_both() {
+    let rule = "    - name: Hand over\n      when:\n        status: HelpNeeded\n      on:\n        updated:\n          set:\n            assignee: robot\n";
+    let command: &[&str] = &["status", "OUTC-1", "HelpNeeded", "--assignee", "owner"];
+    for add in [&["add", "needs a decision"][..], &["add", "needs a decision", "--assignee", "owner"]] {
+        hand_back_during_a_job(add, &[command], rule);
+    }
+}
+
+/// Create a ticket with `add`, run `commands` on it during a job, and expect
+/// HelpNeeded and owner once the job ended. `rule` joins the end rule.
+fn hand_back_during_a_job(add: &[&str], commands: &[&[&str]], rule: &str) {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path().to_path_buf();
     let queue = root.join("queue");
@@ -42,7 +60,9 @@ fn status_and_assignee_set_during_a_job_win_over_the_job_completed_rule() {
     .unwrap();
     std::fs::write(
         fixtures.tasks_root.join("automation.yml"),
-        "automation:\n  rules:\n    - name: Finish\n      on:\n        job_completed:\n          set:\n            status: Done\n            assignee: robot\n          comment: \"Job ${{agent.job_id}} finished\"\n",
+        format!(
+            "automation:\n  rules:\n    - name: Finish\n      on:\n        job_completed:\n          set:\n            status: Done\n            assignee: robot\n          comment: \"Job ${{{{agent.job_id}}}} finished\"\n{rule}"
+        ),
     )
     .unwrap();
     let cmd = || {
@@ -56,7 +76,7 @@ fn status_and_assignee_set_during_a_job_win_over_the_job_completed_rule() {
             .env("LOTAR_TEST_SILENT", "1");
         cmd
     };
-    assert!(cmd().args(["add", "needs a decision"]).status().unwrap().success());
+    assert!(cmd().args(add).status().unwrap().success());
 
     let runner = cmd()
         .args(["agent", "run", "OUTC-1", "go", "--agent", "fix", "--wait"])
@@ -83,21 +103,15 @@ fn status_and_assignee_set_during_a_job_win_over_the_job_completed_rule() {
     };
     let status_before = show("status");
 
-    // The agent hands the ticket back: both commands succeed and say when.
-    let status = cmd().args(["status", "OUTC-1", "HelpNeeded"]).output().unwrap();
-    assert!(status.status.success(), "{}", String::from_utf8_lossy(&status.stderr));
-    assert!(
-        String::from_utf8_lossy(&status.stdout).contains(&format!("HelpNeeded will be set when job {job_id} ends")),
-        "{}",
-        String::from_utf8_lossy(&status.stdout)
-    );
-    let assignee = cmd().args(["assignee", "OUTC-1", "owner"]).output().unwrap();
-    assert!(assignee.status.success(), "{}", String::from_utf8_lossy(&assignee.stderr));
-    assert!(
-        String::from_utf8_lossy(&assignee.stdout).contains(&format!("owner will be assigned when job {job_id} ends")),
-        "{}",
-        String::from_utf8_lossy(&assignee.stdout)
-    );
+    // The agent hands the ticket back: the commands succeed and say when.
+    let mut said = String::new();
+    for args in commands {
+        let out = cmd().args(*args).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        said.push_str(&String::from_utf8_lossy(&out.stdout));
+    }
+    assert!(said.contains(&format!("HelpNeeded will be set when job {job_id} ends")), "{said}");
+    assert!(said.contains(&format!("owner will be assigned when job {job_id} ends")), "{said}");
     // Nothing races the running job: the ticket is unchanged until it ends.
     assert_eq!(show("status"), status_before);
 

@@ -347,6 +347,9 @@ pub struct TaskUpdateContext {
     pub enforce_review_owner: bool,
     /// Internal automation updates can emit API task events for live UI refresh.
     pub emit_api_event: bool,
+    /// The patch's assignee wins over one the automation rules this update
+    /// fires would set (DEV-1596).
+    pub keep_assignee: bool,
 }
 
 impl TaskUpdateContext {
@@ -359,6 +362,7 @@ impl TaskUpdateContext {
             bypass_work_lease: true,
             enforce_review_owner: false,
             emit_api_event: true,
+            keep_assignee: false,
         }
     }
 }
@@ -373,6 +377,7 @@ impl Default for TaskUpdateContext {
             bypass_work_lease: false,
             enforce_review_owner: true,
             emit_api_event: false,
+            keep_assignee: false,
         }
     }
 }
@@ -816,7 +821,7 @@ impl TaskService {
         if options.skip_automation {
             return Ok(dto);
         }
-        crate::hooks::get().task_saved(storage, None, &dto, &config);
+        crate::hooks::get().task_saved(storage, None, &dto, &config, false);
 
         // Re-fetch after automation may have mutated the task
         let dto = Self::get(storage, &id, Some(&project)).unwrap_or(dto);
@@ -1490,7 +1495,8 @@ impl TaskService {
         // and applied when it lets go. Other fields stay editable so people
         // can still talk to whoever works on it.
         if let Some(holder) = lease.filter(|holder| !context.bypass_work_lease && !crate::hooks::get().caller_holds_lease(holder, &canonical)) {
-            *deferred = Self::hold_for_lease(storage, &derived, &existing, &config, holder, &mut patch, &mut parsed.status);
+            let held = crate::hooks::HeldChanges { holder, keep_assignee: context.keep_assignee && patch.assignee.is_some(), ..Default::default() };
+            *deferred = Self::hold_for_lease(storage, &derived, &existing, &config, held, &mut patch, &mut parsed.status);
         }
         let sprints = patch.sprints.take();
         let AppliedFields { task: mut t, mut changes, explicit_reporter, explicit_assignee, explicit_tags } =
@@ -1636,20 +1642,20 @@ impl TaskService {
         Ok(TaskUpdateReceipt { dto, changed: true, deferred: None })
     }
 
-    /// The status and assignee changes the update makes, held back for
-    /// `holder`, the ticket's lease holder (DEV-320), and taken out of the
-    /// update. Setting the current assignee or status back drops a held
-    /// one (DEV-340). `None` when the update changes neither.
+    /// The status and assignee changes the update makes, added to `outcome`
+    /// for the ticket's lease holder (DEV-320) and taken out of the update.
+    /// Setting the current assignee or status back drops a held one
+    /// (DEV-340), except an assignee to keep, which is held as named
+    /// (DEV-1596). `None` when the update changes neither.
     fn hold_for_lease(
         storage: &Storage,
         derived: &str,
         existing: &Task,
         config: &ResolvedConfig,
-        holder: String,
+        mut outcome: crate::hooks::HeldChanges,
         patch: &mut TaskUpdate,
         status: &mut Option<TaskStatus>,
     ) -> Option<crate::hooks::HeldChanges> {
-        let mut outcome = crate::hooks::HeldChanges { holder, ..Default::default() };
         if let Some(next) = patch.assignee.take() {
             let trimmed = next.trim();
             let next_value = if trimmed.is_empty() { None } else { resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(derived)) };
@@ -1665,7 +1671,7 @@ impl TaskService {
                 }
                 _ => false,
             };
-            if same {
+            if same && !outcome.keep_assignee {
                 outcome.cleared.push(crate::hooks::HeldField::Assignee);
             } else {
                 outcome.assignee = Some(next_value.unwrap_or_default());
@@ -1892,7 +1898,7 @@ impl TaskService {
         }
 
         if context.run_automation && (context.question_answer.is_none() || fields_changed) {
-            crate::hooks::get().task_saved(storage, Some(&previous_dto), &dto, config);
+            crate::hooks::get().task_saved(storage, Some(&previous_dto), &dto, config, context.keep_assignee);
         }
 
         if previous_dto.status != dto.status {

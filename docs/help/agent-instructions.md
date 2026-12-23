@@ -7,7 +7,7 @@ Use literal values: some agent tools refuse commands with shell variables such a
 ```sh
 "${{lotar.bin}}" show ${{ticket.id}} --brief   # one comment in full: --comment <N>; also: task timeline, task relationships
 "${{lotar.bin}}" config show --project ${{ticket.project}}   # the configured statuses
-"${{lotar.bin}}" status ${{ticket.id}} <STATUS>
+"${{lotar.bin}}" status ${{ticket.id}} <STATUS> --assignee <ASSIGNEE>   # or without --assignee
 "${{lotar.bin}}" assignee ${{ticket.id}} <ASSIGNEE>
 "${{lotar.bin}}" comment ${{ticket.id}} -F - <<'EOF'
 <one-line outcome>

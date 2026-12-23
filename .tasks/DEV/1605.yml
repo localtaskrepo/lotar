@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T00:22:33.985583+00:00
-modified: 2026-12-23T00:22:45.204020+00:00
+modified: 2026-12-23T06:34:35.688314+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -26,6 +27,7 @@ description: |-
   - [ ] Valid values keep their result: `1.5h`, `90m`, `1d 4h`, `3`, `3pt`, `0`.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-23T00:22:36.071344+00:00
   actor: claude
@@ -37,3 +39,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1592"]}'
+- at: 2026-12-23T06:34:35.385222+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-23T06:34:35.688314+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

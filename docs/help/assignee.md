@@ -14,6 +14,9 @@ lotar assignee <TASK_ID> ""
 
 # Change assignee
 lotar assignee <TASK_ID> <NEW_ASSIGNEE> [--dry-run] [--explain]
+
+# Change the assignee together with the status (an empty value clears it)
+lotar status <TASK_ID> <NEW_STATUS> --assignee <NEW_ASSIGNEE>
 ```
 
 - `--dry-run`, `-n` - Show the change without saving it
@@ -96,6 +99,6 @@ lotar task assignee <TASK_ID> [NEW_ASSIGNEE]
 ## See also
 
 - `lotar whoami` – Show resolved identity
-- `lotar status` – Change task status
+- [`lotar status`](status.md) – Change task status, with `--assignee` both in one write
 - `lotar priority` – Change task priority
 - `lotar due-date` – Change task due date

@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T05:49:44.578078+00:00
-modified: 2026-12-23T05:49:47.077561+00:00
+modified: 2026-12-23T06:33:31.711689+00:00
 effort: 2.24pt
 description: |-
   A rule that assigns an agent while the ticket's previous job is still running its `job_failed` rules sets the assignee, but no job starts and nothing on the ticket says so.
@@ -31,6 +32,7 @@ description: |-
   - [ ] The test fails first, then passes
 tags:
 - health
+- spare
 custom_fields:
   finding: job-end:assignment-starts-no-job
 history:
@@ -39,3 +41,14 @@ history:
   changes:
   - field: effort
     new: 2.24pt
+- at: 2026-12-23T06:33:31.570572+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-23T06:33:31.711689+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

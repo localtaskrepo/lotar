@@ -119,10 +119,11 @@ lotar task edit [TASK_ID] [--select QUERY] [--title|-T] [--type|-t] [--priority|
 ### status
 
 ```bash
-lotar task status <TASK_ID> <NEW_STATUS>
+lotar task status <TASK_ID> <NEW_STATUS> [--assignee <HANDLE>]
 ```
 
 - This alias always supplies a new status and therefore writes immediately; use `lotar status` if you need to inspect the current status or run `--dry-run/--explain`.
+- `--assignee` sets the assignee in the same write; an empty value clears it.
 - See `docs/help/status.md` for validation, auto-assign semantics, and output formats.
 
 ### priority

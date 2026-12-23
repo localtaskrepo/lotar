@@ -79,6 +79,9 @@ pub enum Commands {
         id: String,
         /// New status (must be valid for project). If omitted, shows current status.
         status: Option<String>,
+        /// Set the assignee together with the status; an empty value clears it
+        #[arg(long, short = 'a', value_name = "HANDLE")]
+        assignee: Option<String>,
         /// Preview the change without saving
         #[arg(long, short = 'n')]
         dry_run: bool,

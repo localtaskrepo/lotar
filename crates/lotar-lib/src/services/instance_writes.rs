@@ -102,7 +102,7 @@ impl Instance {
         Err(error_from(status, &json["error"]))
     }
 
-    fn update(&self, id: &str, patch: &TaskUpdate, expected_modified: Option<&str>) -> LoTaRResult<(TaskDTO, Option<JobOutcome>)> {
+    fn update(&self, id: &str, patch: &TaskUpdate, expected_modified: Option<&str>, keep_assignee: bool) -> LoTaRResult<(TaskDTO, Option<JobOutcome>)> {
         let mut body = serde_json::to_value(patch).map_err(json_error)?;
         if let Some(fields) = body.as_object_mut() {
             // A null clears a field over REST; a field the patch leaves alone is left out.
@@ -110,6 +110,9 @@ impl Instance {
             fields.insert("id".into(), id.into());
             if let Some(modified) = expected_modified {
                 fields.insert("expected_modified".into(), modified.into());
+            }
+            if keep_assignee {
+                fields.insert("keep_assignee".into(), true.into());
             }
         }
         let mut json = self.post("/api/tasks/update", &body)?;
@@ -361,12 +364,18 @@ pub fn change_comment(storage: &mut Storage, id: &str, index: usize, change: Com
 /// [`TaskService::update_with_receipt`] with the default context, through
 /// the running instance when one serves the folder.
 pub fn update(storage: &mut Storage, id: &str, patch: TaskUpdate, note: &dyn Fn(&str)) -> LoTaRResult<TaskUpdateReceipt> {
-    let project = crate::storage::TaskId::parse(id).ok().map(|parsed| parsed.project);
+    update_as_named(storage, id, patch, false, note)
+}
+
+/// [`update`]; with `keep_assignee` the automation rules it fires don't set
+/// another assignee than the patch's (DEV-1596).
+pub fn update_as_named(storage: &mut Storage, id: &str, patch: TaskUpdate, keep_assignee: bool, note: &dyn Fn(&str)) -> LoTaRResult<TaskUpdateReceipt> {
+    let project = project_of(id);
     let Some(instance) = instance_for(&storage.root_path, project.as_deref(), note) else {
-        return TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext::default());
+        return TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext { keep_assignee, ..TaskUpdateContext::default() });
     };
     let before = TaskService::get(storage, id, project.as_deref()).ok().map(|task| task.modified);
-    let (dto, deferred) = instance.update(id, &patch, None)?;
+    let (dto, deferred) = instance.update(id, &patch, None, keep_assignee)?;
     let changed = before.as_deref() != Some(dto.modified.as_str());
     Ok(TaskUpdateReceipt { dto, changed, deferred })
 }
@@ -389,7 +398,7 @@ pub fn update_with_edit(storage: &mut Storage, id: &str, mut patch: TaskUpdate, 
     let mut attempt = 1;
     loop {
         patch.description = Some(edit.apply(before.description.as_deref())?);
-        match instance.update(id, &patch, Some(&before.modified)) {
+        match instance.update(id, &patch, Some(&before.modified), false) {
             Ok((dto, deferred)) => return Ok(TaskUpdateReceipt { changed: before.modified != dto.modified, dto, deferred }),
             Err(LoTaRError::Conflict(message)) => {
                 let now = TaskService::get(storage, id, project.as_deref())?;

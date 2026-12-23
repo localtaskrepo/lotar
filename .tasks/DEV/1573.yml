@@ -1,16 +1,16 @@
 title: 'Board: has:waiting never loads on the all-projects board, the list looks up each ticket''s folder on disk'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T20:22:17.291802+00:00
-modified: 2026-12-23T03:39:58.125937+00:00
+modified: 2026-12-23T06:32:09.739764+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1488
   - DEV-1574
+  - DEV-1523
 comments:
 - date: 2026-12-22T22:26:45.546109+00:00
   author: claude
@@ -81,6 +81,40 @@ comments:
     - **Not checked:** the board on the real hub, which needs the merged build to be live.
     - **Setup:** `worktree.ts create` passed. I filed no tickets.
   job: job-20261222T230154.686Z-900
+- date: 2026-12-23T06:28:13.084226+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1573` is in `main`.
+
+    - Rebased `agent/DEV-1573` onto `main` (`784756a29f62`): `b27fbf50a5a0`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `b27fbf50a5a0`: https://github.com/localtaskrepo/lotar/actions/runs/51263861625
+    - Fast-forwarded `main` to `b27fbf50a5a0`
+    - Amended the pending `.tasks` changes into the merged commit: `cb55fc5b1cae`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: cb55fc5b1
+      what: 'DEV-1573 Board: has:waiting never loads on the all-projects board, the list looks up each ticket''s folder on disk'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51263861625'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51263861625'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51263861625'
+- date: 2026-12-23T06:31:59.366725+00:00
+  author: automation
+  text: DEV-1573 is on main (`@localtaskrepo/lotar` at `cb55fc5b1`, `step lotar` at `cb55fc5b1`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: cb55fc5b1caebb5339999babf1b5ebb0de3ae480
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24ba02cc97f5276cf2ce5061c43f20a5da8c8a9dfadb883aa7f30de77277aac5
 - attachment: boards-after-dark-1440.f0fac3283df30c2c04dbda0a9129631b.png
@@ -96,6 +130,8 @@ references:
 - attachment: boards-before-light-1920.f2f3466a42bbbcbc4bcf0f6e4856b454.png
 - attachment: boards-before-light-390.e4d6d95a008c653ace389fc8644f867d.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25811249a7e5b4ccd4915ccd6223b1aa6ce658111e7f946e1541da945c40791d
+releases:
+- 34
 description: |-
   Found 2026-12-22 by the owner: filtering the board with `has:waiting` (the waiting-for-you button's link, `/boards?assignee=@me&has=waiting`) never shows tickets.
 
@@ -230,5 +266,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, backend, review-passed
+    new: ui, backend
+- at: 2026-12-23T06:28:14.340136+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, backend
+    new: ui, backend, live-pending
+- at: 2026-12-23T06:31:58.989075+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T06:31:59.759384+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T06:32:00.328559+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, backend, live-pending
+    new: ui, backend, live-closing
+- at: 2026-12-23T06:32:02.098111+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T06:32:09.508568+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T06:32:09.739764+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, backend, live-closing
     new: ui, backend
 fix_provider: claude
