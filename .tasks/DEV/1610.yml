@@ -1,10 +1,11 @@
 title: Use native path separators in the cloned binary stale test on Windows
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@merge'
 created: 2026-12-23T01:55:39.614537+00:00
-modified: 2026-12-23T09:13:10.903580+00:00
+modified: 2026-12-23T09:48:38.320596+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -38,8 +39,22 @@ comments:
       reason: no Windows machine here, and Windows CI does not run this test module
     next: Review, then merge
   job: job-20261223T063516.068Z-1170
+- date: 2026-12-23T09:46:38.956004+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T09:13Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: light review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T09:48:25.058856+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Diff `851fff6f4` (one test file): expected path now built with `Path::join` + `display()`, same as `crates/lotar-lib/tests/common/mod.rs:110`, so separators match on Windows.
+    - Whole-reason `assert_eq!` still checks job source and "changed after it was built".
+    - Reran `cargo nextest run -p lotar-lib -E 'test(a_cloned_binary_older_than_this_checkout_is_stale)'`: passed. Not run on Windows.
+    - No stray files, nothing beyond the ticket.
+  job: job-20261223T094704.404Z-398
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa34bfdbef8c6da67cf194be3b0090bb7e7dd8e4fb3ef80aad018ef5e7cfe2350
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0ae2c286652a4b6710c4eccfd9f8b2261a3f0c695e6d3f549660177a371f0f3
 description: Found reviewing DEV-1582 at cfe83e59f. crates/lotar-lib/tests/workspace_bin_test.rs:70 expects job/src dir/main.rs literally. Path::join builds the displayed path with backslashes on Windows. Windows CI targets windows_regressions and the wrapper, outside this integration module. Check cargo nextest run -E "test(a_cloned_binary_older_than_this_checkout_is_stale)" on Windows. Done when the assertion uses a native joined path and still verifies the job source and reason on both platforms.
 tags:
 - health
@@ -121,4 +136,41 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T09:46:35.543193+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T09:46:36.077091+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-light'
+- at: 2026-12-23T09:47:38.976922+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0ae2c286652a4b6710c4eccfd9f8b2261a3f0c695e6d3f549660177a371f0f3
+- at: 2026-12-23T09:48:31.303823+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, review-passed
+- at: 2026-12-23T09:48:38.320596+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: health, spare, small-diff, review-passed
+    new: health, spare, small-diff
 fix_provider: claude

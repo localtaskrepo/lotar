@@ -1,11 +1,11 @@
 title: A job log line cut inside a character makes the job's events and status unreadable
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T03:51:59.541552+00:00
-modified: 2026-12-23T09:31:09.620146+00:00
+modified: 2026-12-23T09:44:06.031990+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -44,8 +44,21 @@ comments:
 - date: 2026-12-23T09:31:09.620146+00:00
   author: claude
   text: 'Stalled since 2026-12-23T08:57Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T09:43:46.675955+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `7df3607ed` (one commit, 6 files), the ticket and DEV-1602. It merges into today's `main` with no conflict (`git merge-tree`).
+    - Done when is met: new `jsonl::lines` in `crates/lotar-agent/src/services/jsonl.rs` skips only lines that aren't valid UTF-8 and still reports read errors (`read_log` returns `whole = false`; test `a_failed_read_is_reported`). `jsonl::append` starts a new line after a cut one.
+    - The fix also covers `update_header`, `ticket_event_log.rs` and `provider_usage.rs`. These have the same flaw, so the extra scope fits the ticket.
+    - Failing first: with the old reader and append put back in a scratch copy, the 4 cut-`é` tests fail. On the branch they pass.
+    - Reran: `cargo nextest run -p lotar-agent --lib` on the touched modules (36 passed), `cargo clippy -p lotar-agent --all-targets -D warnings` (clean), `rustfmt --check` on the changed files (clean).
+    - Not a blocker: if two processes append after the same cut line, the file can get an empty line. Readers skip empty lines.
+  job: job-20261223T094121.628Z-389
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0787aa5ebf7b739f62385fbbd9da200f04c7556a8a7ec29a81a4e67de270c22c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b3286637ff62c1a164c2c4c7794fae50f775bb79c2adb1305db8ed0d8a2331f
 description: |-
   Found while fixing DEV-1602, from reading the code (not reproduced). In `crates/lotar-agent/src/services/agent_log_service.rs`, `load_events`, `load_status` and `load_run_inputs` read lotar's own `job-<id>.jsonl` with `lines()` and `line?`: a line that isn't valid UTF-8 (a write cut by a full disk or power loss) fails the whole read. `read_log` there and `record_from_log` in `agent_usage_history.rs` stop at that line, so a later status is missed. The appends (`append_event`, `write_status_with_usage`, usage history `append`) also don't start a new line after a cut one, so the next entry is glued to it and lost.
 
@@ -152,4 +165,27 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T09:41:32.763508+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b3286637ff62c1a164c2c4c7794fae50f775bb79c2adb1305db8ed0d8a2331f
+- at: 2026-12-23T09:44:03.247317+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-23T09:44:06.031990+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude

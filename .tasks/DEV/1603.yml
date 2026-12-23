@@ -1,11 +1,11 @@
 title: task diff --fields --commit compares with the wrong commit, so it shows wrong changes for all but the newest
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T00:22:29.056586+00:00
-modified: 2026-12-23T07:07:39.211539+00:00
+modified: 2026-12-23T09:41:25.108303+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -40,8 +40,21 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261223T061559.221Z-1117
+- date: 2026-12-23T09:41:13.156993+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: ticket and "Done when", fix comment, DEV-1592, the diff of `7e76bfb68` (`history.rs`, `commits.rs`, test, `docs/help/history.md`), recent `main` commits to these files.
+    - Done when: middle commit, short hash and `HEAD~3` in text and JSON; move handled via the history entry's own path; first commit prints `{}`; a commit outside the task's history is a clear error, and `history.md` says so; without `--commit` it still compares the newest with the one before.
+    - Test first: with `main`'s `history.rs` the new test fails, and with the fix it passes. I restored the file afterwards.
+    - Reran: `cargo nextest run -p lotar-lib --test integration task_diff` (5 passed), `cargo clippy -p lotar-lib --all-targets -- -D warnings`, `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - Merges cleanly with `main` (`git merge-tree`); `worktree.ts create` ran fine.
+    - Findings: none. No tickets filed.
+  job: job-20261223T070740.394Z-1219
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88308a07bdca1951b0b0ae07ecf9de7654b66c36f574d3457696e71860e3db94
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa284598e568badf6ebf095847ca05f42a0097cbc57b24c19c3f33f62c9ed9213
 description: |-
   `lotar task diff <ID> --fields --commit <sha>` compares the chosen commit with the task's second-newest commit, not with the commit before the chosen one. For any commit but the newest, the result is wrong. `docs/help/history.md` says: "The command loads the selected commit and its parent".
 
@@ -103,4 +116,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-23T09:39:34.349195+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa284598e568badf6ebf095847ca05f42a0097cbc57b24c19c3f33f62c9ed9213
+- at: 2026-12-23T09:41:24.546058+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-23T09:41:25.108303+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

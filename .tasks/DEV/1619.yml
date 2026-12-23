@@ -1,10 +1,11 @@
 title: A finished job fails when git status takes over 20 s at its end, though the agent's work is done
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-23T04:10:16.014661+00:00
-modified: 2026-12-23T09:08:17.326559+00:00
+modified: 2026-12-23T09:45:13.702122+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -47,8 +48,42 @@ comments:
       reason: the merge runs them
     next: Review on another model, then merge
   job: job-20261223T063129.308Z-1154
+- date: 2026-12-23T09:41:52.436814+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T09:08Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T09:44:55.260271+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `7beebbb39` against the ticket, comment 1 (worktree setup) and the fix comment.
+    - **Done when:** all four hold.
+      - Read-only git (`status`, `rev-parse`, `diff`, `log` and other reads) gets a second try of 60 s. It covers the job end, every `git_command` in `agent_job_service/*` (through `use super::*`), merge's `git()` and the worktree setup's `git_stdout` and `verified_common_dir`.
+      - Commands that change something (`add`, `commit`, `merge`, `push`, `update-ref`) still run once.
+    - **Silent skip closed:** a `git status` that returns an error now fails the job (`finalize.rs` `commit_leftovers`) instead of counting the worktree as clean.
+    - **Message:** "The agent finished, but LoTaR could not check `<worktree>` for changes it left uncommitted…"
+    - **Reran:** with the retry switched off in `git.rs`, the 3 retry tests fail. With it on, they and the other 1048 core and agent tests pass. Clippy with `-D warnings` and rustfmt are clean. I put `git.rs` back afterwards.
+    - **Slow tests:** they use a 1 s fsmonitor hook against a 200 ms limit, so they don't depend on a tight wall-clock budget. No `sleep 600` processes were left behind.
+    - **Main:** `git merge-tree` against `main` is clean. No docs mention the 20 s limit.
+    - **Findings:** none. No tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-core -p lotar-agent
+      result: passed
+      reason: 1048 tests
+    - command: 'retry switched off: 3 new retry tests fail'
+      result: passed
+    - command: cargo clippy -p lotar-core -p lotar-agent -p lotar-lib --all-targets --all-features -D warnings
+      result: passed
+    - command: rustfmt --check changed files
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: Rust-only diff, no UI
+  job: job-20261223T094203.889Z-392
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef930598d009859639e2bad17be50ebb88f81d252f6b09a5496588fb8dad66c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A113dfb6d7f05dd4b12195ae16d90a24689f02a8601e2be092002c627773ab08d
 description: |-
   One slow `git status --porcelain` at the end of a job marks the whole job failed, and the ticket goes to the owner with a question although nothing is wrong with the work.
 
@@ -139,4 +174,41 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T09:41:50.165223+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T09:41:50.509593+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-23T09:42:12.633091+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A113dfb6d7f05dd4b12195ae16d90a24689f02a8601e2be092002c627773ab08d
+- at: 2026-12-23T09:45:09.296892+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-23T09:45:13.702122+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude

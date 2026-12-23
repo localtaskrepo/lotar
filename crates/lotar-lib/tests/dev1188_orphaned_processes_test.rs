@@ -46,6 +46,12 @@ fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
     }
 }
 
+/// A takeover ends its jobs on threads of its own; one still running would
+/// write into the fixture's folder after its removal (DEV-1616).
+fn wait_until_settled(job_ids: &[&str]) {
+    wait_until("the taken-over jobs to settle", || job_ids.iter().all(|id| AgentJobService::job_settled(id)));
+}
+
 fn pid_in(file: &Path) -> Option<u32> {
     std::fs::read_to_string(file).ok()?.trim().parse().ok()
 }
@@ -143,6 +149,7 @@ fn a_takeover_ends_the_runner_the_dead_process_left_and_not_a_reused_pid() {
     assert!(reused.try_wait().unwrap().is_none(), "a process whose start time differs is left alone");
     reused.kill().unwrap();
     reused.wait().unwrap();
+    wait_until_settled(&["job-left", "job-reused", "job-check"]);
 }
 
 /// DEV-1249: a takeover continues what the load supervisor stopped
@@ -191,6 +198,7 @@ fn a_takeover_continues_the_stopped_processes_of_the_jobs_worktree() {
 
     wait_until("the build to run to its end", || build.try_wait().unwrap().is_some());
     assert_eq!(std::fs::read_to_string(worktree.join("ticks")).unwrap().trim(), "10");
+    wait_until_settled(&[job_id]);
 }
 
 /// The `ps` state of `pid` (`T`: stopped).
