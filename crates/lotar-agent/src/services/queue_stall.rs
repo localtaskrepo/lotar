@@ -284,6 +284,7 @@ pub fn check(folders: &[PathBuf]) {
         return;
     }
     let mut queues = Vec::with_capacity(folders.len());
+    let read_once = super::agent_active_jobs::read_once();
     for (index, folder) in folders.iter().enumerate() {
         let overview = if index == 0 { AgentQueueService::status_overview(folder) } else { AgentQueueService::external_overview(folder) };
         match overview {
@@ -295,6 +296,7 @@ pub fn check(folders: &[PathBuf]) {
             }
         }
     }
+    drop(read_once);
     let look = look(&queues, &config, Timestamp::now().as_millisecond());
     let (state, step) = next(read_state(primary), &look, config.minutes);
     if let Err(err) = write_state(primary, &state) {

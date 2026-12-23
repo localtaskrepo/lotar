@@ -1,11 +1,10 @@
 title: 'Rust tests: agents pick a test file with --test or binary() and get ''no test target''; put the right filter where they look'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T02:13:58.612122+00:00
-modified: 2026-12-23T09:53:50.867085+00:00
+modified: 2026-12-23T10:12:29.586762+00:00
 effort: 1.30pt
 relationships:
   blocks:
@@ -58,6 +57,43 @@ comments:
     - Reran `cargo nextest list -E 'test(/^cli_arg_deser_test::/)'`: lists only that file's tests in `lotar-lib::integration`.
     - Predicts, Must not change and Check on (DEV-1625, 2027-01-06) are in the fix comment; Must not change holds.
   job: job-20261223T095323.554Z-402
+- date: 2026-12-23T10:10:46.350476+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1615` is in `main`.
+
+    - Rebased `agent/DEV-1615` onto `main` (`67b515bce8fd`): `dc09e45e76a3`
+    - Waited 5 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `dc09e45e76a3`: https://github.com/localtaskrepo/lotar/actions/runs/51302961380
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1615` onto `main` (`ffc9c1aa420e`): `d056777f1aca`
+    - The CI run passed on `dc09e45e76a3`, and the rebase onto `main` was clean: `d056777f1aca` landed without a new run
+    - Fast-forwarded `main` to `d056777f1aca`
+    - Amended the pending `.tasks` changes into the merged commit: `216016d501e9`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 4cc515536
+      what: DEV-1619 A finished job fails when git status takes over 20 s at its end, though the agent's work is done
+    - hash: fc57836b1
+      what: DEV-1618 A job log line cut inside a character makes the job's events and status unreadable
+    - hash: ffc9c1aa4
+      what: DEV-1610 Use native path separators in the cloned binary stale test on Windows
+    - hash: 216016d50
+      what: 'DEV-1615 Rust tests: agents pick a test file with --test or binary() and get ''no test target''; put the right filter where they look'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51302961380, on `dc09e45e76a3` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51302961380, on `dc09e45e76a3` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51302961380, on `dc09e45e76a3` before a clean rebase'
+- date: 2026-12-23T10:11:34.880486+00:00
+  author: automation
+  text: DEV-1615 is on main (`@localtaskrepo/lotar` at `216016d50`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d35c2464c0946ea8fe94ea5ce1f450e2e80d8cc76861c36a276faa61124a962
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae91c602b1f0615089b127705ae4fc43677cd779ad74c26c865c4edd0fcee075e
@@ -193,5 +229,34 @@ history:
     new: '@merge'
   - field: tags
     old: spare, small-diff, review-passed
+    new: spare, small-diff
+- at: 2026-12-23T10:10:50.855454+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, live-pending
+- at: 2026-12-23T10:11:54.456631+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-pending
+    new: spare, small-diff, live-closing
+- at: 2026-12-23T10:11:59.645807+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T10:12:29.072857+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T10:12:29.586762+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-closing
     new: spare, small-diff
 fix_provider: claude

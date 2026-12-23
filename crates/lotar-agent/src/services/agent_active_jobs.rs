@@ -11,7 +11,9 @@
 
 use crate::api_types::JobOutcomeField;
 use serde::{Deserialize, Serialize};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ActiveJob {
@@ -134,7 +136,7 @@ struct StampedRef<'a> {
     tasks_dir: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct Stamped {
     #[serde(flatten)]
     job: ActiveJob,
@@ -588,30 +590,112 @@ pub(super) fn records(tasks_dir: &Path) -> Vec<ActiveJob> {
 
 fn records_in(dir: &Path) -> Vec<Stamped> {
     sweep_stale_locks();
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Vec::new();
-    };
+    let folder = folder(dir);
+    folder.records.get_or_init(|| read_records(&folder.paths)).clone()
+}
+
+fn read_records(paths: &[PathBuf]) -> Vec<Stamped> {
     let mut jobs = Vec::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
+    for path in paths {
         let ttl = match path.extension().and_then(|ext| ext.to_str()) {
             Some("ended") => Some(ENDED_MARKER_TTL),
             Some("takeovers") => Some(TAKEOVER_WINDOW),
             _ => None,
         };
         if let Some(ttl) = ttl {
-            let expired = entry.metadata().and_then(|meta| meta.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age > ttl);
+            let expired = path.symlink_metadata().and_then(|meta| meta.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age > ttl);
             if expired {
-                let _ = std::fs::remove_file(&path);
+                let _ = std::fs::remove_file(path);
             }
             continue;
         }
-        if let Some(record) = read_stamped(&path) {
+        if let Some(record) = read_stamped(path) {
             jobs.push(record);
         }
     }
     jobs.sort_by(|a, b| a.job.started_at.cmp(&b.job.started_at));
     jobs
+}
+
+/// One reading of a record directory.
+struct Folder {
+    paths: Vec<PathBuf>,
+    records: std::cell::OnceCell<Vec<Stamped>>,
+}
+
+/// What a [`ReadOnce`] has read so far.
+#[derive(Default)]
+struct Reads {
+    scopes: usize,
+    dirs: Option<Vec<PathBuf>>,
+    folders: std::collections::HashMap<PathBuf, Rc<Folder>>,
+    #[cfg(feature = "machine")]
+    light: std::collections::HashMap<String, bool>,
+}
+
+thread_local! {
+    static READS: RefCell<Reads> = RefCell::default();
+}
+
+/// While it lives, this thread reads each record directory of the machine
+/// once and answers from that reading: a queue overview counts the slots of
+/// all folders for each waiting folder (DEV-1611). For showing the queue
+/// only; what starts or ends jobs reads the directories as they are.
+/// Scopes nest: the outermost one ends the reading.
+#[must_use]
+pub struct ReadOnce(std::marker::PhantomData<*const ()>);
+
+pub fn read_once() -> ReadOnce {
+    READS.with_borrow_mut(|reads| reads.scopes += 1);
+    ReadOnce(std::marker::PhantomData)
+}
+
+impl Drop for ReadOnce {
+    fn drop(&mut self) {
+        READS.with_borrow_mut(|reads| {
+            reads.scopes -= 1;
+            if reads.scopes == 0 {
+                *reads = Reads::default();
+            }
+        });
+    }
+}
+
+/// Whether the job's profile is `light`, resolved once in a [`ReadOnce`]
+/// scope: each folder's slots judge every job of the machine.
+#[cfg(feature = "machine")]
+pub(super) fn light_once(job: &ActiveJob, resolve: impl FnOnce() -> bool) -> bool {
+    if let Some(light) = READS.with_borrow(|reads| reads.light.get(&job.job_id).copied()) {
+        return light;
+    }
+    let light = resolve();
+    READS.with_borrow_mut(|reads| {
+        if reads.scopes > 0 {
+            reads.light.insert(job.job_id.clone(), light);
+        }
+    });
+    light
+}
+
+/// How often a record directory was listed, for tests of what reads them (DEV-1611).
+#[cfg(any(test, feature = "test-support"))]
+pub static FOLDER_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// The directory's reading: the [`ReadOnce`] scope's, else a new one.
+fn folder(dir: &Path) -> Rc<Folder> {
+    if let Some(folder) = READS.with_borrow(|reads| reads.folders.get(dir).cloned()) {
+        return folder;
+    }
+    #[cfg(any(test, feature = "test-support"))]
+    FOLDER_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let paths = std::fs::read_dir(dir).map(|entries| entries.flatten().map(|entry| entry.path()).collect()).unwrap_or_default();
+    let folder = Rc::new(Folder { paths, records: std::cell::OnceCell::new() });
+    READS.with_borrow_mut(|reads| {
+        if reads.scopes > 0 {
+            reads.folders.insert(dir.to_path_buf(), folder.clone());
+        }
+    });
+    folder
 }
 
 /// How often a process sweeps the queue's stale lock files.
@@ -754,6 +838,19 @@ pub fn list_all() -> Vec<(Option<PathBuf>, ActiveJob)> {
 
 /// The record directories of every tasks folder on this machine.
 fn all_dirs() -> Vec<PathBuf> {
+    if let Some(dirs) = READS.with_borrow(|reads| reads.dirs.clone()) {
+        return dirs;
+    }
+    let dirs = read_all_dirs();
+    READS.with_borrow_mut(|reads| {
+        if reads.scopes > 0 {
+            reads.dirs = Some(dirs.clone());
+        }
+    });
+    dirs
+}
+
+fn read_all_dirs() -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(crate::services::agent_queue_service::queue_dir()) else {
         return Vec::new();
     };
@@ -867,21 +964,17 @@ pub fn unregister_queued(tasks_dir: &Path, job_id: &str) {
 /// Jobs other live processes queue for the tasks directory. Records of
 /// processes that are gone are removed.
 pub fn queued_elsewhere(tasks_dir: &Path) -> Vec<QueuedJob> {
-    let Ok(entries) = std::fs::read_dir(dir(tasks_dir)) else {
-        return Vec::new();
-    };
     let own = std::process::id();
     let mut jobs = Vec::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
+    for path in &folder(&dir(tasks_dir)).paths {
         if path.extension().is_none_or(|ext| ext != "queued") {
             continue;
         }
-        let Some(record) = std::fs::read_to_string(&path).ok().and_then(|text| serde_json::from_str::<QueuedJob>(&text).ok()) else {
+        let Some(record) = std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str::<QueuedJob>(&text).ok()) else {
             continue;
         };
         if !owner_alive(record.owner_pid, record.owner_started) {
-            let _ = std::fs::remove_file(&path);
+            let _ = std::fs::remove_file(path);
         } else if record.owner_pid != own {
             jobs.push(record);
         }
@@ -925,22 +1018,18 @@ pub fn mac_waiting_all() -> std::collections::HashSet<String> {
 }
 
 fn mac_waiting_in(dir: &Path) -> std::collections::HashSet<String> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return std::collections::HashSet::new();
-    };
     let mut jobs = std::collections::HashSet::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
+    for path in &folder(dir).paths {
         if path.extension().is_none_or(|ext| ext != "macwait") {
             continue;
         }
-        let Some(record) = std::fs::read_to_string(&path).ok().and_then(|text| serde_json::from_str::<QueuedJob>(&text).ok()) else {
+        let Some(record) = std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str::<QueuedJob>(&text).ok()) else {
             continue;
         };
         if owner_alive(record.owner_pid, record.owner_started) {
             jobs.insert(record.job_id);
         } else {
-            let _ = std::fs::remove_file(&path);
+            let _ = std::fs::remove_file(path);
         }
     }
     jobs

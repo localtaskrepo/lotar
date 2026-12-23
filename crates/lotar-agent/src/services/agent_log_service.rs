@@ -482,28 +482,22 @@ impl AgentLogService {
         let mut seen = std::collections::HashSet::new();
         let mut jobs = Vec::new();
         for path in entries.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| is_job_log(path)) {
-            let Ok(meta) = fs::metadata(&path) else { continue };
-            let stamp = LogStamp::of(&meta);
-            let fresh = cache.get(&path).filter(|(cached, _)| *cached == stamp).map(|(_, job)| job.clone());
-            let job = match fresh {
-                Some(job) => job,
-                None => {
-                    let (job, whole) = read(&path);
-                    let job = job.map(SavedJob::for_list);
-                    if whole {
-                        cache.insert(path.clone(), (stamp, job.clone()));
-                    } else {
-                        cache.remove(&path);
-                    }
-                    job
-                }
-            };
+            let Some(job) = cached_summary(&mut cache, &path, &read) else { continue };
             seen.insert(path);
             jobs.extend(job);
         }
         cache.retain(|path, _| path.parent() != Some(dir.as_path()) || seen.contains(path));
         jobs.sort_by(|a, b| b.header.created_at.cmp(&a.header.created_at));
         jobs
+    }
+
+    /// One job's log as [`Self::load_job_summaries`] lists it, without a look at the other logs (DEV-1611).
+    pub fn load_job_summary(workspace_root: &Path, logs_dir: &str, job_id: &str) -> Option<SavedJob> {
+        let path = resolve_log_path(workspace_root, logs_dir, job_id).ok()?;
+        match SUMMARY_CACHE.lock() {
+            Ok(mut cache) => cached_summary(&mut cache, &path, &read_log)?,
+            Err(_) => read_saved_job(&path).map(SavedJob::for_list),
+        }
     }
 
     /// List all job log files in the logs directory, not the tickets' event logs (DEV-1027).
@@ -529,6 +523,30 @@ impl AgentLogService {
         Ok(job_ids)
     }
 }
+
+/// The log's list summary, from the cache unless the file changed; the outer `None`: there is no such log.
+fn cached_summary(cache: &mut SummaryCache, path: &Path, read: &impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Option<Option<SavedJob>> {
+    let stamp = LogStamp::of(&fs::metadata(path).ok()?);
+    if let Some((cached, job)) = cache.get(path)
+        && *cached == stamp
+    {
+        return Some(job.clone());
+    }
+    #[cfg(any(test, feature = "test-support"))]
+    SUMMARY_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let (job, whole) = read(path);
+    let job = job.map(SavedJob::for_list);
+    if whole {
+        cache.insert(path.to_path_buf(), (stamp, job.clone()));
+    } else {
+        cache.remove(path);
+    }
+    Some(job)
+}
+
+/// How many logs were read for job lists, for tests of what reads them (DEV-1611).
+#[cfg(any(test, feature = "test-support"))]
+pub static SUMMARY_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// How often [`AgentLogService::load_jobs`] read a folder's logs in full, for tests of what reads them (DEV-1340).
 #[cfg(any(test, feature = "test-support"))]

@@ -1070,6 +1070,7 @@ impl AgentQueueService {
     }
 
     fn overview_with(tasks_dir: &Path, own: AgentQueueStats, check_hosts: bool) -> LoTaRResult<QueueOverview> {
+        let _read_once = crate::services::agent_active_jobs::read_once();
         let pending = Self::list_pending(tasks_dir)?;
         let parked = Self::list_parked(tasks_dir)?;
         let taken = read_state(tasks_dir).map(|state| state.taken).unwrap_or_default();
@@ -3049,7 +3050,9 @@ fn supervised_slots(tasks_dir: &Path, own_jobs: &[(String, String)], except: Opt
         .map(|(job, dir)| {
             // A job is light by its own folder's profiles (DEV-1271).
             let job_dir = dir.as_deref().unwrap_or(tasks_dir);
-            let light = crate::services::agent_job_service::profile_light(job_dir, &job.ticket_id, job.agent.as_deref(), job.merge);
+            let light = crate::services::agent_active_jobs::light_once(job, || {
+                crate::services::agent_job_service::profile_light(job_dir, &job.ticket_id, job.agent.as_deref(), job.merge)
+            });
             crate::services::load_supervisor::Running {
                 job_id: job.job_id.clone(),
                 ticket_id: job.ticket_id.clone(),

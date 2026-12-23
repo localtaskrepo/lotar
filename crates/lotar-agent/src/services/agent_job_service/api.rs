@@ -591,11 +591,36 @@ impl AgentJobService {
 
     /// Job snapshot restricted to a single tasks folder, for the serve hub.
     pub fn folder_jobs(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
-        let own = JOB_REGISTRY
+        Self::add_logged_jobs(tasks_dir, Self::own_folder_jobs(tasks_dir))
+    }
+
+    fn own_folder_jobs(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
+        JOB_REGISTRY
             .lock()
             .map(|registry| registry.jobs.values().filter(|state| in_folder(&state.record.tasks_dir, tasks_dir)).map(|state| state.record.to_dto()).collect())
-            .unwrap_or_default();
-        Self::add_logged_jobs(tasks_dir, own)
+            .unwrap_or_default()
+    }
+
+    /// [`Self::list_jobs_in`] without the logs of ended jobs (DEV-1611): this
+    /// process's jobs and those a live process records as running.
+    pub fn active_jobs_in(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
+        Self::add_running_jobs(tasks_dir, Self::list_jobs())
+    }
+
+    /// [`Self::active_jobs_in`] restricted to a single tasks folder, for the serve hub.
+    pub fn active_folder_jobs(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
+        Self::add_running_jobs(tasks_dir, Self::own_folder_jobs(tasks_dir))
+    }
+
+    /// A job writes its log's end before its record goes, so an unfinished log without a live record ended too.
+    fn add_running_jobs(tasks_dir: &std::path::Path, mut jobs: Vec<AgentJob>) -> Vec<AgentJob> {
+        let seen: HashSet<String> = jobs.iter().map(|job| job.id.clone()).collect();
+        let records: Vec<_> = agent_active_jobs::list(tasks_dir).into_iter().filter(|record| !seen.contains(&record.job_id)).collect();
+        for saved in saved_summaries_of(tasks_dir, records.iter().map(|record| record.job_id.as_str())) {
+            let record = records.iter().find(|record| record.job_id == saved.header.job_id);
+            jobs.push(logged_job_snapshot(&saved, record));
+        }
+        jobs
     }
 
     pub(super) fn add_logged_jobs(tasks_dir: &std::path::Path, mut jobs: Vec<AgentJob>) -> Vec<AgentJob> {

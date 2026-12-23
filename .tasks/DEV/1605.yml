@@ -1,11 +1,11 @@
 title: Effort accepts nan and inf, which breaks the effort totals
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T00:22:33.985583+00:00
-modified: 2026-12-23T10:10:30.306002+00:00
+modified: 2026-12-23T10:10:45.319761+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -186,4 +186,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1636"]}'
+- at: 2026-12-23T10:10:44.416208+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-23T10:10:45.319761+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

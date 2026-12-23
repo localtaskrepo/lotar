@@ -228,6 +228,21 @@ pub fn saved_job_summaries(tasks_dir: &std::path::Path) -> Vec<crate::services::
     jobs
 }
 
+/// [`saved_job_summaries`] of the jobs `ids` names, without a look at the other logs (DEV-1611).
+pub(super) fn saved_summaries_of<'a>(tasks_dir: &std::path::Path, ids: impl Iterator<Item = &'a str>) -> Vec<crate::services::agent_log_service::SavedJob> {
+    let mut ids = ids.peekable();
+    if ids.peek().is_none() {
+        return Vec::new();
+    }
+    let root = workspace_root_of(tasks_dir);
+    let dirs = job_log_dirs(tasks_dir);
+    let jobs: Vec<_> = ids.filter_map(|id| dirs.iter().find_map(|dir| AgentLogService::load_job_summary(&root, dir, id))).collect();
+    for backend in thread_backends() {
+        backend.route_saved(tasks_dir, &jobs);
+    }
+    jobs
+}
+
 pub fn saved_job(tasks_dir: &std::path::Path, id: &str) -> Option<crate::services::agent_log_service::SavedJob> {
     let root = workspace_root_of(tasks_dir);
     job_log_dirs(tasks_dir).iter().find_map(|dir| AgentLogService::load_job(&root, dir, id).ok().flatten())

@@ -1,17 +1,17 @@
 title: Use native path separators in the cloned binary stale test on Windows
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-23T01:55:39.614537+00:00
-modified: 2026-12-23T10:10:29.617096+00:00
+modified: 2026-12-23T10:12:46.885922+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-1582
   related:
   - DEV-1582
+  - DEV-1523
 comments:
 - date: 2026-12-23T09:12:57.629456+00:00
   author: claude
@@ -89,15 +89,26 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51302103168, on `e3bd2ebefdd7` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-23T10:12:32.679626+00:00
+  author: automation
+  text: DEV-1610 is on main (`@localtaskrepo/lotar` at `ffc9c1aa4`, `step lotar` at `ffc9c1aa4`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ffc9c1aa420e222c3da788bf65e119b823caa525
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa34bfdbef8c6da67cf194be3b0090bb7e7dd8e4fb3ef80aad018ef5e7cfe2350
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0ae2c286652a4b6710c4eccfd9f8b2261a3f0c695e6d3f549660177a371f0f3
+releases:
+- 34
 description: Found reviewing DEV-1582 at cfe83e59f. crates/lotar-lib/tests/workspace_bin_test.rs:70 expects job/src dir/main.rs literally. Path::join builds the displayed path with backslashes on Windows. Windows CI targets windows_regressions and the wrapper, outside this integration module. Check cargo nextest run -E "test(a_cloned_binary_older_than_this_checkout_is_stale)" on Windows. Done when the assertion uses a native joined path and still verifies the job source and reason on both platforms.
 tags:
 - health
 - spare
 - small-diff
-- live-pending
 custom_fields:
   finding: review:workspace-bin-windows-separators
 history:
@@ -217,4 +228,37 @@ history:
   - field: tags
     old: health, spare, small-diff
     new: health, spare, small-diff, live-pending
+- at: 2026-12-23T10:12:32.147851+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T10:12:33.138022+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T10:12:34.058374+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-closing
+- at: 2026-12-23T10:12:36.124837+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T10:12:46.446801+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T10:12:46.885922+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-closing
+    new: health, spare, small-diff
 fix_provider: claude

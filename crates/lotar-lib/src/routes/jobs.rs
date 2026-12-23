@@ -30,7 +30,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
         let resolver = resolve_tasks_dir().ok();
         let mut jobs = match &resolver {
-            Some(resolver) => crate::services::agent_job_service::AgentJobService::list_jobs_in(&resolver.path),
+            Some(resolver) if query.active => AgentJobService::active_jobs_in(&resolver.path),
+            Some(resolver) => AgentJobService::list_jobs_in(&resolver.path),
             None => crate::services::agent_job_service::AgentJobService::list_jobs(),
         };
         if let Some(ticket_id) = &query.ticket {
@@ -301,8 +302,9 @@ fn list_hub_jobs(hub: &hub::Hub, query: &JobQuery) -> HttpResponse {
         },
         None => None,
     };
+    let _read_once = crate::services::agent_active_jobs::read_once();
     for (index, folder) in hub.folders().iter().enumerate() {
-        let mut folder_jobs = AgentJobService::folder_jobs(&folder.path);
+        let mut folder_jobs = if query.active { AgentJobService::active_folder_jobs(&folder.path) } else { AgentJobService::folder_jobs(&folder.path) };
         folder_jobs.retain(|job| job.project.as_deref().and_then(|project| hub.project_owner(project)).is_none_or(|root| root == folder.path));
         if let Some(trace) = &trace {
             retain_tickets(&mut folder_jobs, Some(&folder.path), &trace_ids_in(trace, &folder.path));
@@ -386,7 +388,7 @@ struct JobQuery {
     threads: bool,
     /// `status`: one status or several, comma-separated
     statuses: Vec<String>,
-    /// `active=true`: running and queued jobs only
+    /// `active=true`: running and queued jobs only, also in the counts and names; ended jobs' logs aren't read
     active: bool,
     /// `agent`: one profile's jobs
     agent: Option<String>,
@@ -481,6 +483,10 @@ impl JobQuery {
     /// folders the ticket text search reads.
     fn page(&self, mut jobs: Vec<AgentJob>, roots: &[&Path]) -> AgentJobListResponse {
         let paged = self.limit.is_some();
+        // First, so the counts and names never depend on which ended jobs were read (DEV-1611).
+        if self.active {
+            jobs.retain(|job| ACTIVE_JOB_STATUSES.iter().any(|status| job.status.eq_ignore_ascii_case(status)));
+        }
         let mut agents: Vec<String> = if paged { jobs.iter().filter_map(|job| job.agent.clone()).collect() } else { Vec::new() };
         agents.sort();
         agents.dedup();
@@ -526,9 +532,6 @@ impl JobQuery {
         }
         if !self.statuses.is_empty() {
             jobs.retain(|job| self.statuses.iter().any(|status| job.status.eq_ignore_ascii_case(status)));
-        }
-        if self.active {
-            jobs.retain(|job| ACTIVE_JOB_STATUSES.iter().any(|status| job.status.eq_ignore_ascii_case(status)));
         }
         if self.oldest_first {
             jobs.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.id.cmp(&b.id)));

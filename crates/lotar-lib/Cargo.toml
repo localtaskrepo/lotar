@@ -60,6 +60,8 @@ fs2.workspace = true
 bstr = "1.13.1"
 
 [dev-dependencies]
+# The tests count what a request reads (DEV-1611).
+lotar-agent = { workspace = true, features = ["test-support"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp", "ico", "tiff"] }
 regex.workspace = true
 assert_cmd = "2.2.2"
