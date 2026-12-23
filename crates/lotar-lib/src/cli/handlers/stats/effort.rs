@@ -3,6 +3,26 @@ use crate::errors::LoTaRResult;
 use crate::utils::time::Rfc3339;
 use std::collections::BTreeMap;
 
+/// The totals of one group: time and points apart, to support every unit.
+#[derive(Default)]
+struct Group {
+    hours: f64,
+    points: f64,
+    tasks: usize,
+    /// The totals that were too large and are capped: `hours`, `points`.
+    capped: Vec<&'static str>,
+}
+
+impl Group {
+    fn add(&mut self, unit: &'static str, amount: f64) {
+        let total = if unit == "points" { &mut self.points } else { &mut self.hours };
+        if !(*total + amount).is_finite() && !self.capped.contains(&unit) {
+            self.capped.push(unit);
+        }
+        crate::utils::effort::add_capped(total, amount);
+    }
+}
+
 #[expect(
     clippy::too_many_arguments,
     clippy::needless_pass_by_value,
@@ -109,7 +129,7 @@ pub(crate) fn run(
     let cfg = crate::config::resolution::load_and_merge_configs(Some(resolver.path.as_path())).map_err(|e| format!("Failed to load config: {}", e))?;
 
     // Aggregate: keep both time hours and points totals to support unit modes
-    let mut agg: BTreeMap<String, (f64, f64, usize)> = BTreeMap::new(); // (hours, points, count)
+    let mut agg: BTreeMap<String, Group> = BTreeMap::new();
     for (id, t) in tasks {
         // Parse effort into hours or points
         let (hours, points, effort_kind) = if let Some(e) = t.effort.as_deref() {
@@ -137,10 +157,10 @@ pub(crate) fn run(
             renderer.log_debug(format_args!("group: id={}, assignee={:?}, effort={:?}, kind={}, group_key={:?}", id, t.assignee, t.effort, effort_kind, key));
         }
         for key in keys.into_iter() {
-            let entry = agg.entry(key).or_insert((0.0, 0.0, 0));
-            entry.0 += hours;
-            entry.1 += points;
-            entry.2 += 1;
+            let group = agg.entry(key).or_default();
+            group.add("hours", hours);
+            group.add("points", points);
+            group.tasks += 1;
         }
     }
 
@@ -154,15 +174,18 @@ pub(crate) fn run(
         crate::cli::args::stats::StatsEffortUnit::Auto => ("auto", false, true),
     };
     let mut rows: Vec<_> = Vec::new();
-    for (k, (hours, points, count)) in agg.into_iter() {
+    for (k, Group { hours, points, tasks, capped }) in agg.into_iter() {
         let mut obj = serde_json::json!({
             "key": k,
             "hours": hours,
             "days": hours/8.0,
             "weeks": hours/40.0,
             "points": points,
-            "tasks": count
+            "tasks": tasks
         });
+        if !capped.is_empty() {
+            obj["capped"] = serde_json::json!(capped);
+        }
         if mode_points {
             obj["points_value"] = serde_json::json!(points);
         } else if auto_mode {
@@ -216,7 +239,10 @@ pub(crate) fn run(
                             (format!("{:.2}", v), suf)
                         }
                     };
-                    renderer.emit_raw_stdout(format_args!("{:>8}{}  {}", val_str, suffix, key));
+                    let shown = if suffix == "pt" { "points" } else { "hours" };
+                    let capped = r["capped"].as_array().is_some_and(|units| units.iter().any(|unit| unit == shown));
+                    let note = if capped { " (too large, capped)" } else { "" };
+                    renderer.emit_raw_stdout(format_args!("{:>8}{}  {}{}", val_str, suffix, key, note));
                 }
             }
         }

@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T15:44:35.999942+00:00
-modified: 2026-12-23T15:45:04.129075+00:00
+modified: 2026-12-23T15:51:41.255227+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -44,6 +45,8 @@ description: |-
   - [ ] In text output a long value (description, comments, references) is a short note such as `description: changed` or `comments: +1`, so a ticket stays on one line. JSON has the old and new values.
   - [ ] A changed ticket file in which none of these fields differ (for example only `modified` or `history`) is still left out.
   - [ ] `docs/help/changelog.md` lists the fields.
+tags:
+- spare
 history:
 - at: 2026-12-23T15:44:39.841807+00:00
   actor: claude
@@ -60,3 +63,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1656"]}'
+- at: 2026-12-23T15:51:40.878837+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T15:51:41.255227+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

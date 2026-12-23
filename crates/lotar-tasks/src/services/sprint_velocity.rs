@@ -259,7 +259,11 @@ pub fn compute_velocity(
     }
 
     let count = entries.len();
-    let average_velocity = if count > 0 { Some(entries.iter().map(|entry| entry.completed).sum::<f64>() / count as f64) } else { None };
+    let mut completed_total = 0.0;
+    for entry in &entries {
+        crate::utils::effort::add_capped(&mut completed_total, entry.completed);
+    }
+    let average_velocity = if count > 0 { Some(completed_total / count as f64) } else { None };
     let (ratio_sum, ratio_count) = entries.iter().fold((0.0, 0usize), |acc, entry| {
         let (mut sum, mut count) = acc;
         if let Some(r) = entry.completion_ratio {

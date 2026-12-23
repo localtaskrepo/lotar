@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T14:03:12.464287+00:00
-modified: 2026-12-23T15:08:06.918735+00:00
+modified: 2026-12-23T16:08:29.552028+00:00
 effort: 3.96pt
 relationships:
   depends_on:
@@ -54,3 +54,15 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-23T16:08:29.015732+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: help, cli, spare
+    new: help, cli
+- at: 2026-12-23T16:08:29.552028+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: help, cli
+    new: help, cli, spare

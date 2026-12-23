@@ -96,15 +96,15 @@ pub fn compute_velocity_totals(tasks: &[(String, StoredTask)], done_sets: &crate
         {
             match parsed.kind {
                 EffortKind::Points(points) => {
-                    totals.total_points += points;
+                    effort::add_capped(&mut totals.total_points, points);
                     if is_done {
-                        totals.done_points += points;
+                        effort::add_capped(&mut totals.done_points, points);
                     }
                 }
                 EffortKind::TimeHours(hours) => {
-                    totals.total_hours += hours;
+                    effort::add_capped(&mut totals.total_hours, hours);
                     if is_done {
-                        totals.done_hours += hours;
+                        effort::add_capped(&mut totals.done_hours, hours);
                     }
                 }
             }

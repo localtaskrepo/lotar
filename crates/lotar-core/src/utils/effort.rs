@@ -147,6 +147,12 @@ fn sum_tokens(tokens: &[&str]) -> Result<EffortKind, String> {
     Ok(if points > 0.0 { EffortKind::Points(checked(points)?) } else { EffortKind::TimeHours(checked(hours)?) })
 }
 
+/// Add `amount` to a total, capped at the largest finite number: several huge
+/// values can add up to infinity, which JSON prints as `null`.
+pub fn add_capped(total: &mut f64, amount: f64) {
+    *total = (*total + amount).clamp(f64::MIN, f64::MAX);
+}
+
 fn trim_float(n: f64) -> String {
     // Render without trailing .0 if integer; otherwise keep up to 2 decimals
     if n.fract().abs() < f64::EPSILON { format!("{:.0}", n.abs()) } else { format!("{n:.2}") }

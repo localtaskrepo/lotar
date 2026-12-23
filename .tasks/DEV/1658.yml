@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T15:44:48.819356+00:00
-modified: 2026-12-23T15:44:53.047189+00:00
+modified: 2026-12-23T15:52:42.241092+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -40,9 +41,22 @@ description: |-
   - [ ] `stats effort` with `--since` or `--until` but no `--transitions` exits 1 and says that the window needs `--transitions <STATUS>`. Effort is a snapshot without a date of its own, so there is nothing else to filter by.
   - [ ] `--transitions` with a window works as today, and so does `--transitions` alone (last 30 days).
   - [ ] `docs/help/stats.md` and `docs/help/list.md` say so, and the `--since 14d` example uses `--transitions`.
+tags:
+- spare
 history:
 - at: 2026-12-23T15:44:53.047189+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-23T15:52:41.754711+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T15:52:42.241092+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

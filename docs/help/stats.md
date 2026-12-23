@@ -273,6 +273,8 @@ JSON output example:
 }
 ```
 
+A total too large for a number is capped at the largest one (about 1.8e308). Its row then has `"capped": ["hours"]` or `["points"]` in JSON, and ends with `(too large, capped)` in text output.
+
 ### comments
 
 Top tasks by comment count:

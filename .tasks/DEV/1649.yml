@@ -3,8 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-23T12:53:40.645432+00:00
-modified: 2026-12-23T15:34:21.487136+00:00
+modified: 2026-12-23T16:06:36.815165+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -41,6 +42,9 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261223T125436.599Z-1531
+- date: 2026-12-23T16:06:36.815165+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T15:34Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40db70b5ad9985d5cfa4681333c0254f4adfd6fb304948c41fd1761d91ade24c
 description: |-
@@ -144,4 +148,18 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T16:06:33.822144+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T16:06:34.232393+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: Effort totals of several huge valid efforts overflow to null in stats effort
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T10:10:10.710560+00:00
-modified: 2026-12-23T15:44:50.336455+00:00
+modified: 2026-12-23T16:02:14.845797+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -50,8 +50,29 @@ comments:
 - date: 2026-12-23T15:26:15.913082+00:00
   author: claude
   text: 'Stalled since 2026-12-23T14:54Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T16:01:29.680392+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `cae603662` (the only commit on `agent/DEV-1636`), against every "Done when" item. `add_capped` in `crates/lotar-core/src/utils/effort.rs` is used by `stats effort`, `list --sum` (effort and custom fields), and the sprint summary, burndown and velocity. `capped` is set only on the capped row and unit. The text note follows the shown unit (d/w count as hours). Normal JSON is unchanged, and `docs/help/stats.md` describes it.
+    - **Test failed before the fix:** on `cae603662~1`, 3 of the 4 tests in `dev1636_effort_total_overflow_test.rs` fail and the normal-totals test passes, as the fix comment says.
+    - **Reran on the branch:** `cargo nextest run -E 'test(/effort/)|test(/sprint/)|test(/stats/)'` passed (210 tests), `cargo clippy --workspace --all-targets` passed, and `rustfmt --check` and `prettier --check` on the changed files passed.
+    - **No REST change:** `stats effort` is CLI only. Sprint and list totals keep their JSON shape, only their values are capped.
+    - **Merge note:** `main` has 6 newer commits. Rebasing gives one trivial conflict, the `mod` lines in `crates/lotar-lib/tests/integration.rs` (keep both).
+    - **Out of scope, not filed:** the web Insights page still adds efforts without a cap. Only absurd values reach it.
+    - **Setup:** `worktree.ts create` ran fine.
+  job: job-20261223T155520.872Z-568
+- date: 2026-12-23T16:02:12.139640+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1636` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1636` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A629927345e922718ad8abe116ba6713e45a3f1a111be8ca3324c6f5fe4706b2c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1abb91d80defcb467bf6b5d0ea151b58767760efa5a43be3f56d9361daae079b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af23bc68df2cc3f1f3822f603cb6382dfc5858fa3d48cc076627f58ba906cb5dc
 description: |-
   Found in the DEV-1605 review: each effort is now finite, but `lotar stats effort` (`crates/lotar-lib/src/cli/handlers/stats/effort.rs`, the `agg` sums) adds them without a check, so two tickets of `1e308pt` give an infinite group total that JSON prints as `null`. Only absurd values reach it.
 
@@ -180,4 +201,32 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1658"]}'
+- at: 2026-12-23T15:55:37.893683+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1abb91d80defcb467bf6b5d0ea151b58767760efa5a43be3f56d9361daae079b
+- at: 2026-12-23T16:01:43.341893+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-23T16:01:45.400419+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-23T16:02:14.845797+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af23bc68df2cc3f1f3822f603cb6382dfc5858fa3d48cc076627f58ba906cb5dc
 fix_provider: claude

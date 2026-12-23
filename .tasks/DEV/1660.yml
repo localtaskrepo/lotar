@@ -1,19 +1,55 @@
 title: A failed commit hook while lotar amends ticket files starts the merge agent for work that already landed
-status: Todo
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T15:45:30.334959+00:00
-modified: 2026-12-23T15:45:44.922921+00:00
+modified: 2026-12-23T16:00:00.773292+00:00
 effort: 2.28pt
 relationships:
+  depends_on:
+  - DEV-1659
   related:
   - DEV-604
   - DEV-1659
   - DEV-1650
+comments:
+- date: 2026-12-23T15:59:51.114654+00:00
+  author: claude
+  text: |-
+    The fix is committed, but the ticket waits for DEV-1659 before review: with changed ticket files left pending, the push still starts the merge agent.
+
+    - **Failed hook:** the merged commit stays as it was, and trust, push and the finding check go on. The merge comment quotes the last 30 lines of the output. `--no-verify` is never used.
+    - **Staging:** lotar unstages only what it staged. What someone else had staged stays, in `.tasks` too.
+    - **Any other failed amend** (a timeout, a failed `git add`) is treated the same way.
+    - **Still starts the merge agent:** a signing failure, a full disk, or a main tip that moved during the amend.
+    - **Tests:** three new ones in `dev605_merge_without_agent_test.rs`. The two with a failing hook failed before the fix and pass now; the third covers signing and a full disk.
+    - **Not covered yet:** the push test has only untracked ticket files. In real repositories they are tracked, and that case needs DEV-1659.
+    - **Docs:** `docs/help/agent.md`, step 5 of "lotar's own merge".
+    - **Overlap with main:** none. No other running thread works on these files.
+  report:
+    commits:
+    - hash: 7d5b3f045
+      what: a failed amend of ticket files doesn't stop the merge
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev605_merge_without_agent_test::/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/merge|help|docs/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'When DEV-1659 is on main: rebase, add a test that pushes with tracked ticket changes left by a failed amend, then review'
+  job: job-20261223T155233.207Z-1609
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaed30c8c5a47b356ae156dfb4cfa2d66546ee94a0c23cf5402ac747ad98dbc15
 description: |-
   After landing a merge, lotar amends pending ticket files into the merged commit. That commit runs the repository's commit hook, often the full test gate, and when the hook fails lotar starts the merge agent although the work is landed and its checks passed. In the four days to 2026-12-23 this happened 23 times in 7 repositories (G 12, QIS 6, five others once each). In the G cases read (G-216 to G-224) the hook failed on browser or unit tests that timed out, not always the same ones. The amend only adds ticket files.
 
@@ -34,6 +70,8 @@ description: |-
   - [ ] `docs/help/agent.md` ("lotar's own merge") says what happens when the amend fails
 tags:
 - agent
+- spare
+- waits
 history:
 - at: 2026-12-23T15:45:31.506831+00:00
   actor: claude
@@ -65,3 +103,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1650"]}'
+- at: 2026-12-23T15:52:31.375799+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-23T15:52:31.753379+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-23T15:53:43.537260+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T15:53:49.706594+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaed30c8c5a47b356ae156dfb4cfa2d66546ee94a0c23cf5402ac747ad98dbc15
+- at: 2026-12-23T15:59:48.411649+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1659"]}'
+- at: 2026-12-23T15:59:48.886164+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, waits
+- at: 2026-12-23T16:00:00.773292+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

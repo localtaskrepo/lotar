@@ -876,11 +876,11 @@ pub fn sum_field(tasks: &[&TaskDTO], field: &str, config: &ResolvedConfig) -> Re
                 None => sum.missing += 1,
                 Some(raw) => match crate::utils::effort::parse_effort(raw).map(|e| e.kind) {
                     Ok(crate::utils::effort::EffortKind::TimeHours(h)) => {
-                        sum.hours = sum.hours.map(|t| t + h);
+                        crate::utils::effort::add_capped(sum.hours.get_or_insert_default(), h);
                         sum.counted += 1;
                     }
                     Ok(crate::utils::effort::EffortKind::Points(p)) => {
-                        sum.points = sum.points.map(|t| t + p);
+                        crate::utils::effort::add_capped(sum.points.get_or_insert_default(), p);
                         sum.counted += 1;
                     }
                     Err(_) => sum.invalid += 1,
@@ -899,7 +899,7 @@ pub fn sum_field(tasks: &[&TaskDTO], field: &str, config: &ResolvedConfig) -> Re
         match value.map(|v| v.trim().parse::<f64>()) {
             None => sum.missing += 1,
             Some(Ok(n)) if n.is_finite() => {
-                sum.total = sum.total.map(|t| t + n);
+                crate::utils::effort::add_capped(sum.total.get_or_insert_default(), n);
                 sum.counted += 1;
             }
             Some(_) => sum.invalid += 1,
@@ -912,7 +912,9 @@ impl FieldSum {
     /// One line for text output, e.g. `effort: 34h + 13pt over 12 task(s) (3 without)`.
     pub fn describe(&self) -> String {
         let number = |n: f64| {
-            let rounded = (n * 100.0).round() / 100.0;
+            let scaled = n * 100.0;
+            // A number too large to scale has no decimals to round.
+            let rounded = if scaled.is_finite() { scaled.round() / 100.0 } else { n };
             if rounded.fract() == 0.0 { format!("{rounded:.0}") } else { format!("{rounded}") }
         };
         let total = match (self.total, self.hours, self.points) {

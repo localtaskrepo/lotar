@@ -678,15 +678,15 @@ pub fn summarize_sprint_tasks(
         {
             match parsed.kind {
                 EffortKind::TimeHours(hours) => {
-                    total_hours += hours;
+                    effort::add_capped(&mut total_hours, hours);
                     if is_done {
-                        done_hours += hours;
+                        effort::add_capped(&mut done_hours, hours);
                     }
                 }
                 EffortKind::Points(points) => {
-                    total_points += points;
+                    effort::add_capped(&mut total_points, points);
                     if is_done {
-                        done_points += points;
+                        effort::add_capped(&mut done_points, points);
                     }
                 }
             }
@@ -734,8 +734,8 @@ pub fn generate_burndown_series(
 
     for (_, task) in tasks {
         let (points, hours) = parse_effort_values(task);
-        total_points += points;
-        total_hours += hours;
+        effort::add_capped(&mut total_points, points);
+        effort::add_capped(&mut total_hours, hours);
         items.push(SprintBurndownItem { points, hours });
     }
 
@@ -764,8 +764,8 @@ pub fn generate_burndown_series(
                 && crate::services::completion::task_done_at_cut(task, done, day_end)
             {
                 completed_tasks += 1;
-                completed_points += item.points;
-                completed_hours += item.hours;
+                effort::add_capped(&mut completed_points, item.points);
+                effort::add_capped(&mut completed_hours, item.hours);
             }
         }
 
