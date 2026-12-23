@@ -131,8 +131,9 @@ impl<'a> CliValidator<'a> {
         if trimmed.is_empty() {
             return Err(format!("{} cannot be empty or whitespace", field_label).into());
         }
-        // Built-in directives (@me) are returned as-is.
+        // Built-in directives (@me) are returned as-is once they name someone.
         if is_builtin_directive(trimmed) {
+            self.people.check_me(trimmed)?;
             return Ok(trimmed.to_string());
         }
         self.people.check(field_label, trimmed)?;

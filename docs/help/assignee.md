@@ -49,11 +49,13 @@ A ticket's assignee and reporter take the same values, in the CLI, REST, MCP, qu
 
 - Username, with or without `@`: `john_doe`, `@john_doe` (letters, numbers, underscore, dash and period)
 - Email: `john.doe@example.com`
-- `@me` (resolved to your detected identity)
+- `@me` (resolved to your detected identity; refused when none is found)
 - `@<agent profile>`: `@fix`
 - Any other name lotar already knows, such as `Sam Example`: your own resolved name, a name in the project's `members`, its default assignee or reporter, or the ticket's present assignee or reporter. Case doesn't matter.
 
 Anything else is refused and nothing is saved, neither the ticket nor `members`: the CLI exits 1, REST returns 400 `INVALID_ARGUMENT`, MCP returns invalid params. To use another name with a space, add it to `members` first. With `strict_members`, the name must also be in `members`. [Sync](sync.md) saves the names a remote gives as they are.
+
+`@me` is refused the same way when no identity is found (no `default.reporter`, git user or `USER`, such as in a container or CI job): `Could not resolve @me: no identity configured`. The ticket keeps its assignee. A configured `default.assignee` or `default.reporter` of `@me` doesn't stop `lotar add` then; the field stays empty.
 
 Use `lotar whoami --explain` to see how identity is resolved for @me.
 

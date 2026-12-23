@@ -230,11 +230,24 @@ impl PersonCheck<'_> {
         })
     }
 
-    /// [`Self::check`] of an assignee and a reporter about to be saved.
+    /// Refuse `@me` when the current user can't be found: saving it would
+    /// clear the field instead (DEV-1681).
+    pub fn check_me(&self, raw: &str) -> Result<(), String> {
+        use crate::utils::identity::{UNRESOLVED_ME, resolve_me_alias_for_project};
+        match self.tasks_dir {
+            Some(root) if resolve_me_alias_for_project(raw.trim(), Some(root), self.project).is_none() => Err(UNRESOLVED_ME.to_string()),
+            _ => Ok(()),
+        }
+    }
+
+    /// [`Self::check`] and [`Self::check_me`] of an assignee and a reporter
+    /// about to be saved.
     pub fn check_both(&self, assignee: Option<&str>, reporter: Option<&str>) -> LoTaRResult<()> {
         for (label, value) in [("Assignee", assignee), ("Reporter", reporter)] {
             if let Some(value) = value {
-                self.check(label, value).map_err(|message| LoTaRError::ValidationError(format!("{label} validation failed: {message}")))?;
+                self.check(label, value)
+                    .and_then(|()| self.check_me(value))
+                    .map_err(|message| LoTaRError::ValidationError(format!("{label} validation failed: {message}")))?;
             }
         }
         Ok(())

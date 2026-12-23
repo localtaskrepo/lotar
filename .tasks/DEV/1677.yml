@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T19:25:53.997576+00:00
-modified: 2026-12-23T23:47:26.549449+00:00
+modified: 2026-12-24T10:04:29.282031+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1668
   - DEV-1679
   - DEV-1694
+  - DEV-1676
 comments:
 - date: 2026-12-23T22:24:09.185849+00:00
   author: claude
@@ -48,8 +49,22 @@ comments:
 - date: 2026-12-23T22:56:20.570095+00:00
   author: claude
   text: 'Stalled since 2026-12-23T22:24Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-24T10:04:28.558002+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `fc1ec9a49` on `agent/DEV-1677` (the only commit; no newer ticket branch). It merges cleanly onto main `b945ba1c9`. DEV-1676 changed `preprocess.rs` on main, but `route_dash_text` runs before the hoisting, and the hoisting stops at `--`, so the two don't interfere.
+    - **Done when:** each command in the description has a test in `crates/lotar-lib/tests/dev1677_dash_text_test.rs`. Covered: text saved word for word, refusals that show `-- "<text>"` or `-m "<text>"`, `--prioritty` and `--mesage=` suggestions, attached values, `--`, and the help examples in `docs/help/add.md` and `docs/help/comment.md`.
+    - **Known limit, accepted:** `"-mixed results"` is saved as `ixed results`. The shell passes the same argument for `-m"ixed results"`, so lotar can't tell them apart. The "Which reading wins" section records this.
+    - **Tried by hand** with the built binary in a scratch workspace: `add "-p option ignored"` and `add "--format=json is nice"` are refused with the hint. `add "--prioritty high now"`, `"-- leading"` and `"-q what"` are saved as titles. `comment "-m is ignored"` is refused. `"- x"`, `"-n dry run"` and `"--dry-run now"` are saved word for word.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/^dev1677_dash_text_test::/) | test(/preprocess/) | test(/search_syntax/) | test(/subcommand_help/) | test(/comment/)'`: 213 passed. `npm run lint`: passed. `worktree.ts create`: ok.
+    - **Not run:** the full suites (the merge runs them). I did not run the new tests against main, so their failing first rests on the fix agent's word and on the ticket's reproduction.
+    - No stray files, no minor findings, no tickets filed.
+  job: job-20261224T095128.825Z-111
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbf5bb1a5c7b07974eb149e88a8a9c344d0fdc0ccb00599bdb1cf2bfc32cabba
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae35fa3b5529d54d483307973b4cfabc22780c2ef5c74e8f44d3307c7072d890f
 description: |-
   A title or comment that starts with a dash is read as an option. Titles that begin with an option name and comments that begin with a list item are ordinary text, and the errors don't say how to pass them.
 
@@ -86,6 +101,7 @@ description: |-
   - [ ] `--name=value with spaces` keeps Clap's error when `name` is an option with a bad value, or a typo of one (`--mesage="two words"`: one mistake, two from eight letters on, as in the search syntax). Saving those would store a typo as the comment.
 tags:
 - spare
+- review-passed
 history:
 - at: 2026-12-23T19:25:59.796338+00:00
   actor: claude
@@ -183,4 +199,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1694"]}'
+- at: 2026-12-24T09:51:52.285565+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae35fa3b5529d54d483307973b4cfabc22780c2ef5c74e8f44d3307c7072d890f
+- at: 2026-12-24T10:04:28.970306+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1676"]}'
+- at: 2026-12-24T10:04:29.282031+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
 fix_provider: claude

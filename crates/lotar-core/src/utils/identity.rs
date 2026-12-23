@@ -127,6 +127,9 @@ pub fn resolve_current_user_explain_for_project(tasks_root: Option<&Path>, proje
     found
 }
 
+/// Why `@me` is refused where someone named it and no identity is found.
+pub const UNRESOLVED_ME: &str = "Could not resolve @me: no identity configured (default_reporter, git user.name, or USER env)";
+
 /// Resolve "@me" alias to the actual current user if present, otherwise
 /// return the input unchanged. Returns None if resolving @me fails.
 pub fn resolve_me_alias(input: &str, tasks_root: Option<&Path>) -> Option<String> {

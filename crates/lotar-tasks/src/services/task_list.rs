@@ -153,7 +153,7 @@ impl fmt::Display for TaskQueryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             TaskQueryError::InvalidEnum { message, .. } => f.write_str(message),
-            TaskQueryError::UnresolvedMe => f.write_str("Could not resolve @me: no identity configured (default_reporter, git user.name, or USER env)"),
+            TaskQueryError::UnresolvedMe => f.write_str(crate::utils::identity::UNRESOLVED_ME),
             TaskQueryError::Invalid(message) => f.write_str(message),
         }
     }

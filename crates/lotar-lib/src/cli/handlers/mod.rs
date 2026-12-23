@@ -171,7 +171,8 @@ impl AddHandler {
 
         let autop_members_enabled = config.auto_populate_members;
 
-        let validator = CliValidator::new(&config).with_people(&resolver.path, effective_project.as_deref(), None);
+        let choice = Self::choose_project(project, effective_project.as_deref(), had_configured_default_project, resolver.path.as_path());
+        let validator = CliValidator::new(&config).with_people(&resolver.path, Some(&choice.prefix), None);
         renderer.log_debug("add: arguments validated and normalized");
 
         // Process and validate arguments
@@ -247,7 +248,6 @@ impl AddHandler {
             validated_tags.push(validated_tag);
         }
 
-        let choice = Self::choose_project(project, effective_project.as_deref(), had_configured_default_project, resolver.path.as_path());
         let project_for_storage = choice.prefix.clone();
         let original_project_name = choice.name.clone();
         let project_explanation = format!("project {} from {}", choice.prefix, choice.source);

@@ -1,16 +1,18 @@
 title: One sprints key from --config or the environment resets the other sprint settings
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T07:26:16.906943+00:00
-modified: 2026-12-24T08:47:28.218707+00:00
+modified: 2026-12-24T10:03:16.321541+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1702
   - DEV-1704
+  - DEV-1682
+  - DEV-1706
 comments:
 - date: 2026-12-24T08:46:08.770760+00:00
   author: claude
@@ -62,8 +64,20 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261224T072752.467Z-69
+- date: 2026-12-24T09:57:37.698813+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `34b38faab` (`resolution.rs`, the new test in `dev111_sprint_default_durations_test.rs`, one line in `docs/help/config.md`), the ticket and its comments, DEV-1702 and DEV-1704, AGENTS.md, and what main changed in config since (`73101007f` DEV-1682, which doesn't touch sprints).
+    - **Done when:** `merge_sprints` now takes each of the five sprints keys on its own, in both `merge_global_config_with` and `overlay_global_into_resolved_with`. Config files flatten to `sprints_defaults_*` keys in `collect_layer_keys`, so a file that sets a key to its default value still counts as setting it. Removing the `sprints` special case from `LayerKeys::has` is safe: nothing else calls `has("sprints")`.
+    - **Failed before:** with `resolution.rs` put back to `HEAD~1`, `dev1703_a_layer_replaces_only_the_sprint_keys_it_sets` fails (`lacks capacity_hours: 40`). It passes with the fix. I restored the file afterwards and the worktree is clean.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev111_/) | test(/config::/) | test(/sprint/)'`: 261 passed. `npm run lint`: passed. `worktree.ts create` ran without errors.
+    - **Findings:** none. Nothing was filed.
+  job: job-20261224T084728.724Z-115
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8d734f80e5216d4cd07982ed8c916b97437bbd2b57655a1a8090cb70a7edb7d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d9326f5d422faa884ee2675443cdc926638db380bc2768faac9e86b74b44bd3
 description: |-
   Found while fixing DEV-1702. With `sprints.defaults.capacity_points: 8` in `.tasks/config.yml`, `lotar --config sprints_defaults_length=2w config show --explain` prints only `length: 2w`: the capacity from the file is gone.
 
@@ -117,4 +131,37 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T09:54:32.407084+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d9326f5d422faa884ee2675443cdc926638db380bc2768faac9e86b74b44bd3
+- at: 2026-12-24T09:57:38.178063+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1682"]}'
+- at: 2026-12-24T09:57:48.847813+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-24T09:57:49.095084+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-24T10:03:16.321541+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1706"]}'
 fix_provider: claude

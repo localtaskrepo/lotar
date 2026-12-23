@@ -157,8 +157,12 @@ impl TaskService {
         let root = storage.root_path.clone();
         let pushed = Self::push_comment_unless(storage, id, context, |task, now, actor| {
             for option in &question.options {
-                if let Some(set) = &option.set {
-                    check_option_people(&option.key, set, &people_of(task, &config, &root, &project))?;
+                if let Some(mut set) = option.set.clone() {
+                    // `@me` is whoever answers: the answer checks it.
+                    for person in [&mut set.assignee, &mut set.reporter] {
+                        person.take_if(|name| name.trim() == "@me");
+                    }
+                    check_option_people(&option.key, &set, &people_of(task, &config, &root, &project))?;
                 }
             }
             let text = crate::services::task_service::strip_author_prefix(prompt, actor.as_deref())?;

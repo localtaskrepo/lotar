@@ -22,7 +22,7 @@ default exists. Task operations and scoped queries use their own project.
 Configuration identity details identify the winning tier; toggles are resolved
 in that same project scope.
 
-The special value `@me` resolves to the current user via the order above across CLI, REST, and MCP.
+The special value `@me` resolves to the current user via the order above across CLI, REST, and MCP. When no identity is found, an assignee or reporter given as `@me` is refused and nothing is saved ([accepted formats](./assignee.md#accepted-assignee-formats)).
 Notes:
 - Project manifest detection is best-effort and reads only local files in your repo root (no external tools). For package.json it supports both string and object forms of `author`, and falls back to the first `contributors` entry.
 - For Cargo.toml we parse the first `authors` entry. For .csproj we read the `<Authors>` element.

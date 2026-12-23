@@ -89,8 +89,7 @@ pub(super) fn validate_new_assignee(candidate: &str, task: &crate::storage::task
 /// spellings (stored `@Alice` vs `alice`) and case variants still compare
 /// equal. The resolution is used only for comparison; persistence still
 /// receives the validated candidate and re-resolves it under the store
-/// lock. An unresolvable `@me` (no identity configured) resolves to None and
-/// deliberately counts as a change instead of guessing.
+/// lock. [`validate_new_assignee`] has refused an unresolvable `@me` before.
 pub(super) fn is_current_assignee(next: &str, current: Option<&str>, ctx: &TaskCommandContext) -> bool {
     let key = |value: &str| crate::utils::member::member_for_assignment_comparison(value, |name| ctx.config.is_agent(name));
     let resolved = crate::utils::identity::resolve_me_alias_for_project(next, Some(&ctx.storage.root_path), ctx.resolved_project_name());
