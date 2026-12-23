@@ -1,15 +1,52 @@
 title: 'Sprint commands and MCP tools refuse active, next and #N although the docs promise them'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T23:28:48.112214+00:00
-modified: 2026-12-23T23:35:21.531100+00:00
+modified: 2026-12-24T10:50:16.723130+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1688
+comments:
+- date: 2026-12-24T10:49:31.205196+00:00
+  author: claude
+  text: |-
+    Sprint commands and MCP tools now accept a number, `#N`, `active`, `next` and `previous`, as the docs promised.
+
+    - **Commit:** `100411c6c` on `agent/DEV-1696`
+    - **CLI with keywords:** `show`, `summary`, `review`, `stats`, `burndown`, `update`, `start`, `close`, `normalize`, through the same resolver as `sprint add`
+    - **MCP with keywords:** `sprint_get`, `sprint_summary`, `sprint_burndown`, `sprint_update`
+    - **No keywords, number or `#N` only:** `delete`, MCP `sprint_delete`, and `cleanup-refs`. I added `cleanup-refs` to this list because a keyword always names an existing sprint, so it would strip that sprint's tasks.
+    - **Errors:** a keyword that matches no sprint says why and changes nothing
+    - **Changed behaviour:** MCP `sprint_delete` with an invalid `sprint_id` is now an error; before, it fell back to `sprint`
+    - **Unchanged:** MCP `sprint_reorder` still takes only an integer `sprint`, as documented
+    - **Docs:** new section "Naming a sprint" in `docs/help/sprints.md`; `docs/help/mcp-tools.md`, `docs/help/mcp.md` and the tool schemas match
+    - **Tests:** 383 passed, 7 of them new in `crates/lotar-lib/tests/dev1696_sprint_references_test.rs`
+    - **Overlap with main:** none, main has no newer commits
+  report:
+    commits:
+    - hash: 100411c6c
+      what: 'sprint references accept numbers, #N and keywords in CLI and MCP'
+    checks:
+    - command: cargo nextest run (dev1696, sprint, mcp, help and docs tests)
+      result: passed
+    - command: cargo clippy --all-targets --all-features -- -D warnings
+      result: passed
+    - command: npm run lint:fmt, lint:gates:js, fmt:js:check
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: it selected 0 UI unit and 0 smoke specs for these files
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge the branch
+  job: job-20261224T104210.386Z-131
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49c1dd1bd1b0449900873a260e81245fce1829065acba84747fc984f31541d47
 description: |-
   The docs promise sprint keywords everywhere, but most sprint commands refuse them.
 
@@ -24,10 +61,10 @@ description: |-
   **Where:** `parse_sprint_id` against `parse_sprint_reference` in `crates/lotar-lib/src/mcp/server/handlers/sprints.rs`; the CLI's sprint arguments are plain integers.
 
   ## Done when
-  - [ ] The CLI sprint commands that read one sprint, and MCP `sprint_get`, `sprint_summary` and `sprint_burndown`, accept a number, `#N` and the keywords, through the resolver `sprint add` uses.
-  - [ ] Commands that change a sprint accept `#N`; `delete` takes no keyword, so it can't hit an unexpected sprint. The docs say which commands take keywords.
-  - [ ] A keyword that matches no sprint gives a clear error.
-  - [ ] Tests cover the CLI and MCP, and the help pages and MCP tool schemas match.
+  - [x] The CLI sprint commands that read one sprint, and MCP `sprint_get`, `sprint_summary` and `sprint_burndown`, accept a number, `#N` and the keywords, through the resolver `sprint add` uses.
+  - [x] Commands that change a sprint accept `#N`; `delete` takes no keyword, so it can't hit an unexpected sprint. The docs say which commands take keywords.
+  - [x] A keyword that matches no sprint gives a clear error.
+  - [x] Tests cover the CLI and MCP, and the help pages and MCP tool schemas match.
 tags:
 - spare
 history:
@@ -52,3 +89,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T10:42:55.959722+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T10:42:59.769304+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49c1dd1bd1b0449900873a260e81245fce1829065acba84747fc984f31541d47
+- at: 2026-12-24T10:49:30.960579+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-24T10:50:16.723130+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

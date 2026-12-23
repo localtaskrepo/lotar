@@ -1,20 +1,40 @@
 title: A queued job a separate queue worker drops first goes unnamed in the output of the command that cleared the assignee
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T22:28:35.990452+00:00
-modified: 2026-12-23T23:03:56.782683+00:00
+modified: 2026-12-24T10:50:43.318133+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1648
+comments:
+- date: 2026-12-24T10:50:43.318133+00:00
+  author: claude
+  text: |-
+    Plan: the worker leaves a note of each job it drops, and the command reads it.
+
+    - The note goes in the queue file, which both processes already share and lock
+    - If the worker is just checking the job, the command waits up to 2 seconds for it
+    - Only the change that caused the drop reports it, once
+    - `Done when` now lists each case and the one that stays out
+  job: job-20261224T104149.680Z-130
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa50ce737baf7f8a0bd7e5ec2673bd537fee074bfb5c4bdcdf931b7bef65fc4f
 description: |-
   Left by DEV-1648 (fix comment #2, review comment #5): when a separate queue worker process drops the queued job just before the CLI's update, the ticket is right and gets its comment, but that command's output (`dropped_job`) doesn't name the job. The in-server order is fixed and tested; the cross-process window is not.
 
   ## Done when
   - [ ] A test forces a separate worker to drop the job first, and the command's output still names the dropped job.
+  - [ ] The worker dropped it before the command looks: the command reports it once. A later change to the ticket doesn't report it.
+  - [ ] The worker took it but hasn't checked it yet: the command waits for the drop, at most 2 seconds. After that it answers without `dropped_job`; the change itself is saved either way.
+  - [ ] A queued job the worker already holds in its memory is reported too when the worker drops it first.
+  - [ ] CLI, REST (`dropped_job` next to `data`) and MCP `task_update` answer alike: they share the one lookup.
+  - [ ] The ticket gets one comment, not one from each process.
+
+  Not covered: a job waiting in another worker's memory that this worker only looks at after the command answered (up to 5 seconds later). The ticket's comment names it.
 tags:
 - spare
 history:
@@ -39,3 +59,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T10:42:29.900614+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T10:42:33.900072+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa50ce737baf7f8a0bd7e5ec2673bd537fee074bfb5c4bdcdf931b7bef65fc4f
+- at: 2026-12-24T10:50:43.069189+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -0 lines

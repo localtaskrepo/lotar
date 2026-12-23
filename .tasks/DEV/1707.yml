@@ -1,17 +1,51 @@
 title: stats and changelog take default.project from the file before LOTAR_PROJECT, so they cover another project than lotar add
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T08:56:54.717489+00:00
-modified: 2026-12-24T10:30:01.544775+00:00
+modified: 2026-12-24T10:35:11.084021+00:00
 effort: 2.36pt
 relationships:
   depends_on:
   - DEV-1682
   related:
   - DEV-1682
+  - DEV-1687
+  - DEV-1699
+comments:
+- date: 2026-12-24T10:35:02.878526+00:00
+  author: claude
+  text: |-
+    `stats` and `changelog` now cover the same default project as `lotar add`.
+
+    - **Order**: `--project`, then `--config default.project=...`, `LOTAR_PROJECT` or `LOTAR_DEFAULT_PROJECT`, the home config, the tasks directory's `default.project`. If none is set: the only project, else all.
+    - **Fix**: `configured_project` in `crates/lotar-core/src/project.rs` reads the merged config instead of the file alone.
+    - **Also changed**: `scan` and bare ticket numbers without a project share that function, so they follow the same order.
+    - **Invalid config**: with a bad `done_states`, for example, the default project still counts, so `changelog` doesn't widen to all projects. A test guards this.
+    - **Tests**: the new test runs the file, both variables, `--config` and home cases against six `stats`/`changelog` commands and `lotar add --dry-run`.
+    - **Docs**: `docs/help/stats.md` and `changelog.md` state the order.
+    - **Overlap**: none with `main`. The running DEV-1699 and DEV-1687 touch other files.
+  report:
+    commits:
+    - hash: 7eec62649
+      what: take the default project from the resolved config
+    checks:
+    - command: 'cargo nextest: dev1682_project_scope_test (5 tests; the precedence test failed before the fix)'
+      result: passed
+    - command: 'cargo nextest: stats, changelog, history, timeline, scan, project, config, identity (1003 tests, the 5 included)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review 7eec62649
+  job: job-20261224T093931.027Z-127
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56b4daf829ae15308957bdab2c195a5102a61d363f9982e8e379b580e13e5b82
 description: |-
@@ -75,3 +109,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56b4daf829ae15308957bdab2c195a5102a61d363f9982e8e379b580e13e5b82
+- at: 2026-12-24T10:35:03.164097+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1687","DEV-1699"]}'
+- at: 2026-12-24T10:35:11.084021+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

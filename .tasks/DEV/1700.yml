@@ -1,17 +1,17 @@
 title: POST /api/automation/set creates a project that doesn't exist
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T05:06:51.885122+00:00
-modified: 2026-12-24T10:21:09.967635+00:00
+modified: 2026-12-24T10:36:42.023249+00:00
 effort: 2.36pt
 relationships:
   depends_on:
   - DEV-1695
   related:
   - DEV-1695
+  - DEV-1523
 comments:
 - date: 2026-12-24T08:56:09.578273+00:00
   author: claude
@@ -54,9 +54,45 @@ comments:
     - **Not run:** full suites and smoke (the merge runs them). No UI change. `worktree.ts create` ran without errors.
     - No minor findings filed.
   job: job-20261224T085618.935Z-120
+- date: 2026-12-24T10:34:24.952733+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1700` is in `main`.
+
+    - Rebased `agent/DEV-1700` onto `main` (`2f9d3d2833e8`): `4b112ca39668`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `4b112ca39668`: https://github.com/localtaskrepo/lotar/actions/runs/51564545965
+    - Fast-forwarded `main` to `4b112ca39668`
+    - Amended the pending `.tasks` changes into the merged commit: `725a117d0633`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 725a117d0
+      what: DEV-1700 POST /api/automation/set creates a project that doesn't exist
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51564545965'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51564545965'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51564545965'
+- date: 2026-12-24T10:36:37.296893+00:00
+  author: automation
+  text: DEV-1700 is on main (`@localtaskrepo/lotar` at `725a117d0`, `step lotar` at `725a117d0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 725a117d0633e3416df7417e06541e7b72bb867c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6159d64b6dd347eefafe603845a92d9c7b794c78f16ee548cfb9be73ccee238
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A410523d39b68e407ecce2b7c30f1ea09f704bc6d6faaa1ca65fc5c699f817589
+releases:
+- 34
 description: |-
   Saving automation rules for an unknown project over REST creates its folder. DEV-1695 fixed the same for config set.
 
@@ -140,5 +176,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-24T10:34:26.111223+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-24T10:36:36.779880+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T10:36:37.859138+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T10:36:38.607423+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-24T10:36:39.571223+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T10:36:41.751466+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T10:36:42.023249+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

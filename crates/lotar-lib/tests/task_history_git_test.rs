@@ -62,6 +62,66 @@ mod git_required {
         assert!(v["content"].as_str().unwrap().contains("title: One"));
     }
 
+    /// DEV-1687: every way to name a commit finds an archived ticket where
+    /// that commit had it, also a commit that didn't touch the ticket.
+    #[test]
+    fn archived_task_is_found_at_any_commit_name() {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        init_repo(&temp);
+        let author = ("A", "a@example.com");
+        let ticket = |title: &str, status: &str| format!("title: {title}\nstatus: {status}\npriority: Low\nmodified: 2025-08-01T10:00:00Z\n");
+        write_file(root, ".tasks/TEST/config.yml", "project_name: TEST\n");
+        // git takes TEST-2 for a copy of this one.
+        write_file(root, ".tasks/TEST/1.yml", &ticket("One", "Todo"));
+        add_and_commit(root, ".tasks", author, "2025-08-01T10:00:00Z", "add 1");
+        git_with(root, &["-c", "tag.gpgsign=false", "tag", "before"], &[]);
+        write_file(root, ".tasks/TEST/2.yml", &ticket("Two", "Todo"));
+        add_and_commit(root, ".tasks", author, "2025-08-02T10:00:00Z", "add 2");
+        write_file(root, ".tasks/TEST/2.yml", &ticket("Two", "Done"));
+        add_and_commit(root, ".tasks", author, "2025-08-03T10:00:00Z", "finish 2");
+        git_with(root, &["-c", "tag.gpgsign=false", "tag", "-a", "finished", "-m", "finished"], &[]);
+        git_with(root, &["branch", "finished-branch"], &[]);
+        write_file(root, "src/a.txt", "a\n");
+        add_and_commit(root, "src", author, "2025-08-04T10:00:00Z", "code only");
+        std::fs::create_dir_all(root.join(".tasks/TEST/@archive")).unwrap();
+        std::fs::rename(root.join(".tasks/TEST/2.yml"), root.join(".tasks/TEST/@archive/2.yml")).unwrap();
+        add_and_commit(root, ".tasks", author, "2025-08-05T10:00:00Z", "archive 2");
+
+        let run = |args: &[&str]| {
+            let out = crate::common::lotar_cmd().unwrap().current_dir(root).args(["--format", "json", "task"]).args(args).output().unwrap();
+            let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+            (out.status.success(), text)
+        };
+        let field = |args: &[&str], name: &str| {
+            let (ok, text) = run(args);
+            assert!(ok, "{args:?}: {text}");
+            serde_json::from_str::<Value>(&text).unwrap()[name].clone()
+        };
+
+        let full = &git_with(root, &["rev-parse", "HEAD~2"], &[]);
+        let patch = field(&["diff", "TEST-2", "--commit", full], "patch");
+        assert!(patch.as_str().unwrap().contains("+status: Done"), "{patch}");
+        for rev in [full.as_str(), &full[..8], "HEAD~2", "finished", "finished-branch"] {
+            assert_eq!(field(&["at", "TEST-2", rev], "content"), ticket("Two", "Done"), "{rev}");
+            assert_eq!(field(&["diff", "TEST-2", "--commit", rev], "patch"), patch, "{rev}");
+        }
+
+        // The code commit between the last change and the archive.
+        assert_eq!(field(&["at", "TEST-2", "HEAD~1"], "content"), ticket("Two", "Done"));
+
+        for args in [&["at", "TEST-2", "before"][..], &["diff", "TEST-2", "--commit", "before"]] {
+            let (ok, text) = run(args);
+            assert!(!ok, "{text}");
+            assert!(text.contains("TEST-2 does not exist in commit 'before'"), "{text}");
+        }
+
+        let history = field(&["history", "TEST-2"], "items");
+        let messages: Vec<&str> = history.as_array().unwrap().iter().map(|item| item["message"].as_str().unwrap()).collect();
+        assert_eq!(messages, ["archive 2", "finish 2", "add 2"]);
+    }
+
     /// DEV-217: a freshly initialised repository has no commits yet; its
     /// tasks simply have no history instead of failing.
     #[test]

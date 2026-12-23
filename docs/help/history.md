@@ -14,6 +14,7 @@ lotar task at <TASK_ID> <commit>
 Notes:
 - Project scope defaults to the current repo or configured `default_project`. Pass `--project` (or the fully qualified ID) when multiple prefixes coexist.
 - They read the git repository that holds the tasks directory, also when `--tasks-dir` or `LOTAR_TASKS_DIR` points outside the current folder. A symlinked tasks directory counts as the folder it points to.
+- `<sha>` and `<commit>` take a full or short hash, a branch, a tag or a form such as `HEAD~1`. The task file is found where that commit had it, also when the task was archived or moved since. A commit without the task, such as one from before it was added, is an error.
 - When the tasks directory is in no git repository these commands return an error, even if the current folder is in one.
 
 ## Commands
@@ -42,7 +43,7 @@ lotar task diff 12 --commit abcdef1
 Flags:
 - `--commit <sha>` pins the comparison to a specific commit; otherwise the latest commit for the task file is used.
 - `--fields` emits a structured YAML-aware delta covering `title`, `status`, `priority`, `task_type`, `assignee`, `reporter`, `due_date`, `effort`, `tags`, `description`, `relationships`, `custom_fields`, `sprints`, and `releases`, plus `deleted` or `restored` when the commit deleted or restored the task. The command compares the selected commit with the next older commit in `lotar task history`, also when the file moved in between; when one side is missing (the task's first commit has nothing before it) it falls back to dumping the JSON object for inspection. A commit that isn't in the task's history (it didn't touch the task file, or is a merge commit) is an error.
-- Raw patch mode prints the git diff exactly; JSON output always wraps the payload with `{status, action, id, project, commit, patch}`.
+- Raw patch mode prints the git diff exactly, and nothing for a commit that didn't touch the task file; JSON output always wraps the payload with `{status, action, id, project, commit, patch}`.
 
 ### history-by-field
 Trace changes to a single field by comparing YAML snapshots across commit history.
@@ -65,7 +66,7 @@ Show the task file snapshot at a specific commit.
 lotar task at 12 abcdef1
 ```
 
-Returns the full YAML for that version. JSON mode embeds it under `content` along with the task/project identifiers.
+Returns the full YAML for that version; the commit doesn't have to be one that changed the task. JSON mode embeds it under `content` along with the task/project identifiers.
 
 ## JSON Examples
 

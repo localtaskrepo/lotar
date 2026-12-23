@@ -1,0 +1,64 @@
+title: 'Worktrees of merged tickets stay until the production deploy: 87 on the Builds volume'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T10:41:10.740922+00:00
+modified: 2026-12-24T10:45:02.283690+00:00
+effort: 1.67pt
+relationships:
+  related:
+  - local:LOCA-1493
+comments:
+- date: 2026-12-24T10:41:20.648668+00:00
+  author: claude
+  text: 'Count corrected: 93 worktrees in `Merging`, 87 of them verified as landed (same patch on `main`, `.tasks` left out, nothing uncommitted): all 50 in foundera, 37 of 43 in gairola.'
+description: |-
+  On 2026-12-24, 50 foundera and 43 gairola worktrees belonged to tickets in `Merging`. The work of nearly all of them is on `main` and pushed; the tickets wait for a production deploy (foundera FND-173, gairola G-153). `cleanup_on_done` removes a worktree only when its ticket is done, so they pile up for as long as a deploy waits, each with its `.tasks` copy and often a full `node_modules` (local LOCA-1493: `disk:builds`).
+
+  ## Proposal
+
+  Once a merge job has recorded the branch as landed and no job runs for the ticket, remove the worktree under the checks `cleanup_on_done` already makes (merged, nothing uncommitted, no process inside), also when the ticket isn't done. A later job on the ticket gets a new worktree, as today. Keep the branch until the ticket is done.
+
+  ## Check
+
+  `git -C ~/Development/gairola worktree list` against the tickets still in `Merging` whose merge comment says pushed.
+
+  ## Done when
+
+  - [ ] A landed ticket that waits for its deploy has no worktree, and a job started on it afterwards works
+  - [ ] A worktree with uncommitted or unlanded work, or with a process in it, stays
+tags:
+- health
+- spare
+custom_fields:
+  finding: worktree-size:landed-waiting
+history:
+- at: 2026-12-24T10:41:13.136195+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.67pt
+- at: 2026-12-24T10:41:20.459243+00:00
+  actor: claude
+  changes:
+  - field: title
+    old: 'Worktrees of merged tickets stay until the production deploy: 94 on the Builds volume'
+    new: 'Worktrees of merged tickets stay until the production deploy: 87 on the Builds volume'
+- at: 2026-12-24T10:41:22.000784+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["local:LOCA-1493"]}'
+- at: 2026-12-24T10:45:02.147035+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-24T10:45:02.283690+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

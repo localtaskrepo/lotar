@@ -20,7 +20,8 @@ impl GitHistory {
     /// List commits touching a specific file (relative to repo root),
     /// newest first. Follows renames, so a task moved into a subfolder or the
     /// archive keeps its earlier history; each event carries the file's path
-    /// in that commit (DEV-4).
+    /// in that commit (DEV-4). `--follow` also takes a new file that resembles
+    /// another one for its copy; the other file's commits are left out.
     pub fn list_commits_for_file(repo_root: &Path, file_rel: &Path) -> Result<Vec<FileCommitEvent>, String> {
         let output = crate::utils::git::git_command(repo_root)
             .args(["log", "--no-merges", "--follow", "--name-status"])
@@ -61,6 +62,9 @@ impl GitHistory {
             {
                 // `M\tpath` or `R097\told\tnew`: the file is at the last path.
                 last.path = PathBuf::from(path);
+                if trimmed.starts_with('C') {
+                    break;
+                }
             }
         }
 
@@ -136,14 +140,33 @@ impl GitHistory {
             .collect())
     }
 
-    /// The file's path in `commit`, from a [`Self::list_commits_for_file`]
-    /// result; the current path when the commit is not in the list.
-    pub fn path_at_commit<'a>(events: &'a [FileCommitEvent], commit: &str, current: &'a Path) -> &'a Path {
-        events
-            .iter()
-            .find(|event| event.commit == commit || (commit.len() >= 4 && event.commit.starts_with(commit)))
-            .map(|event| event.path.as_path())
-            .unwrap_or(current)
+    /// The file's path in `commit` (a full hash), from a
+    /// [`Self::list_commits_for_file`] result and the current path. For a
+    /// commit that didn't touch the file, the one of those paths its tree
+    /// holds; `None` when it holds none, such as before the file was created.
+    pub fn path_at_commit(repo_root: &Path, events: &[FileCommitEvent], commit: &str, current: &Path) -> Result<Option<PathBuf>, String> {
+        if let Some(event) = events.iter().find(|event| event.commit == commit) {
+            return Ok(Some(event.path.clone()));
+        }
+        // Newest first, so the latest path wins.
+        let mut paths = vec![Self::git_path_str(current)];
+        for event in events {
+            let path = Self::git_path_str(&event.path);
+            if !paths.contains(&path) {
+                paths.push(path);
+            }
+        }
+        let output = crate::utils::git::git_command(repo_root)
+            .args(["ls-tree", "-r", "-z", "--name-only", "--full-tree", commit, "--"])
+            .args(&paths)
+            .output()
+            .map_err(|e| format!("Failed to run git: {}", e))?;
+        if !output.status.success() {
+            return Err(format!("git ls-tree failed (status {}): {}", output.status, String::from_utf8_lossy(&output.stderr)));
+        }
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let present: Vec<&str> = stdout.split('\0').collect();
+        Ok(paths.into_iter().find(|path| present.contains(&path.as_str())).map(PathBuf::from))
     }
 
     /// The full hash of a commit given as a short hash, branch, tag or `HEAD~2`.

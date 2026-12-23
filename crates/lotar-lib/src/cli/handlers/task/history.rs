@@ -175,8 +175,9 @@ pub fn handle_diff(
     let commit_sha =
         if let Some(c) = commit { c } else { commits.first().map(|c| c.commit.clone()).ok_or_else(|| "No commits for this task file".to_string())? };
 
+    let full_sha = GitHistory::resolve_commit(&context.repo_root, &commit_sha)?;
+
     if fields {
-        let full_sha = GitHistory::resolve_commit(&context.repo_root, &commit_sha)?;
         let index = commits.iter().position(|c| c.commit == full_sha).ok_or_else(|| {
             format!("Commit '{commit_sha}' is not in the history of {id} (merge commits are left out). `lotar task history {id}` lists its commits.")
         })?;
@@ -240,8 +241,9 @@ pub fn handle_diff(
             }
         }
     } else {
-        let path = GitHistory::path_at_commit(&commits, &commit_sha, &context.file_repo_path);
-        let patch = GitHistory::show_file_diff(&context.repo_root, &commit_sha, path)?;
+        let path =
+            GitHistory::path_at_commit(&context.repo_root, &commits, &full_sha, &context.file_repo_path)?.ok_or_else(|| not_in_commit(id, &commit_sha))?;
+        let patch = GitHistory::show_file_diff(&context.repo_root, &full_sha, &path)?;
         match renderer.format {
             crate::output::OutputFormat::Json => {
                 let obj = serde_json::json!({
@@ -295,8 +297,10 @@ pub fn handle_at(id: &str, commit: &str, project: Option<&str>, resolver: &Tasks
     let context = resolve_task_file(id, project, resolver)?;
 
     use crate::services::git_history::GitHistory;
-    let commits = GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path).unwrap_or_default();
-    let content = GitHistory::show_file_at(&context.repo_root, commit, GitHistory::path_at_commit(&commits, commit, &context.file_repo_path))?;
+    let commits = GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
+    let full_sha = GitHistory::resolve_commit(&context.repo_root, commit)?;
+    let path = GitHistory::path_at_commit(&context.repo_root, &commits, &full_sha, &context.file_repo_path)?.ok_or_else(|| not_in_commit(id, commit))?;
+    let content = GitHistory::show_file_at(&context.repo_root, &full_sha, &path)?;
     match renderer.format {
         crate::output::OutputFormat::Json => {
             let obj = serde_json::json!({
@@ -312,6 +316,10 @@ pub fn handle_at(id: &str, commit: &str, project: Option<&str>, resolver: &Tasks
         _ => renderer.emit_raw_stdout(&content),
     }
     Ok(())
+}
+
+fn not_in_commit(id: &str, commit: &str) -> String {
+    format!("{id} does not exist in commit '{commit}': it was added later or on another branch. `lotar task history {id}` lists its commits.")
 }
 
 struct TaskFileContext {

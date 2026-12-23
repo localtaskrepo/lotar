@@ -1,0 +1,66 @@
+title: New worktrees lack npm workspace folders' own node_modules, so agents run npm ci and lose the shared clone
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T10:41:04.177841+00:00
+modified: 2026-12-24T10:45:26.162641+00:00
+effort: 2.36pt
+relationships:
+  related:
+  - local:LOCA-1493
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5e5fb73ad3768486b43d84a81e5505020554b8f0a6e6d7d79583a8c2ba1b1a9
+description: |-
+  Each gairola job worktree ends up with its own 0.83 GB copy of `node_modules`: 34 GB on `/Volumes/Builds` on 2026-12-24, the main reason `disk:builds` came back (local LOCA-1493, after LOCA-1429).
+
+  ## Cause
+
+  `clone_dependencies` (`crates/lotar-agent/src/services/agent_job_service/build_root.rs`) clones `node_modules` only in folders with a tracked lockfile. In an npm workspace the one root lockfile also fills nested folders when versions conflict. gairola's `package-lock.json` has `infra/cloudflare/node_modules/@pulumi/pulumi` and `infra/cloudflare/node_modules/typescript`; the new worktree gets no `infra/cloudflare/node_modules`.
+
+  - G-267 (made 2026-12-24 00:48) has the root clone (0 GB of its own) and no `infra/cloudflare/node_modules`; the main checkout has it.
+  - G-260 and G-261: `typecheck` fails with `Cannot find module '../infra/cloudflare/node_modules/@pulumi/pulumi/index.js'`, the agent runs `npm ci` seconds later, and the clone becomes a full copy. G-257, G-258 and G-259 also ran `npm ci` 1 to 6 minutes after the setup.
+  - standards' `worktree.ts` (STD-1353) sees the root install as complete and rightly doesn't reinstall.
+
+  ## Check
+
+  Make a new gairola job worktree: `infra/cloudflare/node_modules` is there, `npm run -s typecheck` passes without `npm ci`, and `df -k /Volumes/Builds` falls by far less than 0.8 GB.
+
+  ## Done when
+
+  - [ ] A test with an npm workspace whose lockfile nests packages under a workspace folder fails before the fix and passes after: the new worktree has the nested `node_modules`, cloned from the same source as the root's
+  - [ ] A source that lacks a nested folder its lockfile needs isn't used as complete (an earlier worktree without it would pass the gap on)
+  - [ ] pnpm workspaces are checked too (their packages each have a `node_modules` of links)
+  - [ ] The check above passes with the installed lotar
+tags:
+- health
+custom_fields:
+  finding: worktree-size:workspace-node-modules
+history:
+- at: 2026-12-24T10:41:07.578529+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-24T10:41:07.673362+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T10:41:21.124861+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["local:LOCA-1493"]}'
+- at: 2026-12-24T10:45:24.861892+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T10:45:26.162641+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5e5fb73ad3768486b43d84a81e5505020554b8f0a6e6d7d79583a8c2ba1b1a9
