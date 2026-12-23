@@ -650,6 +650,19 @@ fn invalid_env_port_fails_before_bind() {
     assert!(!stdout.contains("URL: http") && !stderr.contains("serving on port"), "no banner, no fallback notice: {stdout} / {stderr}");
 }
 
+/// DEV-1680: `--port` decides, so the unreadable variable is only named.
+#[test]
+fn serve_names_unreadable_variables_once_at_start() {
+    let fixtures = TestFixtures::new();
+    let env = [("LOTAR_PORT", "not-a-port"), ("LOTAR_AUTO_IDENTITY", "0"), ("LOTAR_TEST_SILENT", "0")];
+    let mut serve = spawn_serve_env(fixtures.temp_dir.path(), &["serve", "--host", "127.0.0.1", "--port", "0"], &env);
+    assert!(serve.stop().success());
+    let stderr = serve.stderr_snapshot();
+    for variable in ["LOTAR_PORT", "LOTAR_AUTO_IDENTITY"] {
+        assert_eq!(stderr.matches(&format!("{variable}=")).count(), 1, "{stderr}");
+    }
+}
+
 #[test]
 fn unparseable_global_config_fails_before_bind() {
     let fixtures = TestFixtures::new();

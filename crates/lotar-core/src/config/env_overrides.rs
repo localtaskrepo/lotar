@@ -1,5 +1,5 @@
 use crate::config::operations::apply_field_to_global_config;
-use crate::config::types::{GlobalConfig, ResolvedConfig};
+use crate::config::types::{ConfigError, GlobalConfig, ResolvedConfig};
 use std::collections::{BTreeSet, HashSet};
 
 #[derive(Debug, Clone)]
@@ -100,7 +100,16 @@ pub struct EnvOverrideReport {
 pub struct EnvOverrideError {
     pub key: &'static str,
     pub env_var: &'static str,
+    /// What the variable is set to.
+    pub value: String,
+    /// Why it can't be read, with the accepted values.
     pub message: String,
+}
+
+impl std::fmt::Display for EnvOverrideError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}='{}' is ignored: {}", self.env_var, self.value, self.message)
+    }
 }
 
 pub fn capture_env_override_snapshot() -> EnvOverrideSnapshot {
@@ -123,7 +132,11 @@ pub fn apply_env_overrides(config: &mut GlobalConfig) -> EnvOverrideReport {
                             report.applied_fields.insert(definition.field);
                         }
                         Err(err) => {
-                            report.errors.push(EnvOverrideError { key: definition.key, env_var: env_name, message: err.to_string() });
+                            let message = match err {
+                                ConfigError::ParseError(message) => message,
+                                other => other.to_string(),
+                            };
+                            report.errors.push(EnvOverrideError { key: definition.key, env_var: env_name, value: raw_value, message });
                         }
                     }
                     break;
@@ -131,8 +144,13 @@ pub fn apply_env_overrides(config: &mut GlobalConfig) -> EnvOverrideReport {
                 Err(std::env::VarError::NotPresent) => {
                     continue;
                 }
-                Err(std::env::VarError::NotUnicode(_)) => {
-                    report.errors.push(EnvOverrideError { key: definition.key, env_var: env_name, message: "contains invalid UTF-8".to_string() });
+                Err(std::env::VarError::NotUnicode(raw_value)) => {
+                    report.errors.push(EnvOverrideError {
+                        key: definition.key,
+                        env_var: env_name,
+                        value: raw_value.to_string_lossy().into_owned(),
+                        message: "it contains invalid UTF-8".to_string(),
+                    });
                     break;
                 }
             }

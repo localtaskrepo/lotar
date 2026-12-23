@@ -1,11 +1,10 @@
 title: A guessed tag or CODEOWNERS owner that isn't allowed stops lotar add and lotar status instead of being skipped
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T19:30:40.806083+00:00
-modified: 2026-12-24T00:08:36.529183+00:00
+modified: 2026-12-24T00:55:59.267973+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1648
   - DEV-1668
   - DEV-1694
+  - DEV-1523
 comments:
 - date: 2026-12-23T22:24:10.288391+00:00
   author: claude
@@ -61,9 +61,46 @@ comments:
     - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/codeowners/) | test(/auto_tags_from_path_toggle_test::/) | test(/dev1171_task_writes_through_instance_test::/) | test(/task_intel/)'` passed (18 tests). `npm run lint` and `rustfmt --check` on the changed files passed. `worktree.ts create` ran without output. I didn't rerun the tests against the code before the fix, so their failing then is the fix agent's claim.
     - **Findings:** none. No tickets filed. Not UI work, so no screenshots needed.
   job: job-20261224T000557.145Z-5
+- date: 2026-12-24T00:52:09.295137+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1679` is in `main`.
+
+    - Rebased `agent/DEV-1679` onto `main` (`aab15799f4da`): `4faf8ed81124`
+    - Waited 14 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `4faf8ed81124`: https://github.com/localtaskrepo/lotar/actions/runs/51472708855
+    - Fast-forwarded `main` to `4faf8ed81124`
+    - Amended the pending `.tasks` changes into the merged commit: `53b4bd7559b3`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 53b4bd755
+      what: DEV-1679 A guessed tag or CODEOWNERS owner that isn't allowed stops lotar add and lotar status instead of being skipped
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51472708855'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51472708855'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51472708855'
+- date: 2026-12-24T00:55:52.154724+00:00
+  author: automation
+  text: DEV-1679 is on main (`@localtaskrepo/lotar` at `53b4bd755`, `step lotar` at `53b4bd755`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 53b4bd7559b3cc1cada5a2593231ab59fd5d2728
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed9cbbe8183f9d5d79aee2cfcf4692987068b28c251b67b2947a06c978e200d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5edea4ae17a763fd9f0323b1f0cc0d8349876b9d52f7da59adb6f1e2b9a82479
+releases:
+- 34
 description: |-
   LoTaR guesses a tag from the folder and an owner from `CODEOWNERS`. When the guess isn't allowed, the whole command fails, though the user never typed that value. Found in the spare pass DEV-1675, reproduced on a build of `91d342b06`.
 
@@ -219,5 +256,44 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-24T00:52:13.952959+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-24T00:55:51.959752+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T00:55:52.336810+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T00:55:52.681633+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-24T00:55:53.605568+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T00:55:59.015460+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T00:55:59.267973+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

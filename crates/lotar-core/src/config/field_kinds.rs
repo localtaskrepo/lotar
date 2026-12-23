@@ -298,7 +298,7 @@ pub fn theme_file(_field: &str, value: &str) -> Result<Option<String>, ConfigErr
 }
 
 pub fn port(_field: &str, value: &str) -> Result<u16, ConfigError> {
-    value.parse::<u16>().map_err(|_| ConfigError::ParseError(format!("Invalid port number: {}", value)))
+    value.parse::<u16>().map_err(|_| ConfigError::ParseError(format!("Invalid port number '{}': use a whole number from 1 to 65535", value)))
 }
 
 pub fn public_url(_field: &str, value: &str) -> Result<Option<String>, ConfigError> {
@@ -435,7 +435,10 @@ fn capacity(value: &str, unit: &str) -> Result<Option<u32>, ConfigError> {
     if trimmed.is_empty() {
         return Ok(None);
     }
-    trimmed.parse::<u32>().map(Some).map_err(|err| ConfigError::ParseError(format!("Invalid sprint capacity {unit} '{}': {}", value, err)))
+    trimmed
+        .parse::<u32>()
+        .map(Some)
+        .map_err(|_| ConfigError::ParseError(format!("Invalid sprint capacity {unit} '{value}': use a whole number from 0 to {}", u32::MAX)))
 }
 
 // Checks `config set` runs on the raw value before applying it.
@@ -542,7 +545,10 @@ pub fn check_sprint_capacity(_field: &str, value: &str) -> Result<(), ConfigErro
     if trimmed.is_empty() {
         return Ok(());
     }
-    trimmed.parse::<u32>().map(drop).map_err(|err| ConfigError::ParseError(format!("Invalid sprint capacity value '{}': {}", value, err)))
+    trimmed
+        .parse::<u32>()
+        .map(drop)
+        .map_err(|_| ConfigError::ParseError(format!("Invalid sprint capacity value '{value}': use a whole number from 0 to {}", u32::MAX)))
 }
 
 /// Empty clears the default; anything else must use the sprint grammar

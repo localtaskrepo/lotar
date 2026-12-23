@@ -7,6 +7,7 @@ LoTaR reads environment variables for workspace discovery, configuration overrid
 
 - CLI flags → environment variables → project config (when applicable) → home config (`~/.lotar`) → global config (`.tasks/config.yml`) → built-in defaults. Commands without a project context skip the project step. See [Configuration Reference](./config-reference.md) and [Resolution & Precedence](./precedence.md) for resolver details.
 - Override variables feed directly into the configuration system; provide values in the same shape used in YAML (simple scalars) or JSON/YAML strings for lists and maps.
+- A [config override](#config-overrides-global-config-replacements) LoTaR can't read, such as `LOTAR_AUTO_IDENTITY=0` (only `true` and `false` count) or a set but empty true/false variable, is ignored: the command prints one warning per variable on stderr, with the value and what is accepted, and runs with the value of the next layer. `lotar serve` and `lotar mcp` print it once at start. When a setting has two variables, the first one set decides, also when it is unreadable: the second isn't used. `lotar serve` without `--port` refuses to start on an unreadable `LOTAR_PORT` or `LOTAR_SERVER_PORT`. `--log-level error` hides the warnings.
 - Changes require restarting the CLI/server so the fresh environment is read.
 
 ## Tasks Directory & Config Discovery

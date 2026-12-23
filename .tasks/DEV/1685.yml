@@ -1,11 +1,11 @@
 title: A question option can set a tag the project doesn't allow, and the answer saves it
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T19:58:32.072793+00:00
-modified: 2026-12-24T00:50:15.640834+00:00
+modified: 2026-12-24T00:52:27.595366+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -44,6 +44,21 @@ comments:
 - date: 2026-12-23T23:46:41.528521+00:00
   author: claude
   text: 'Stalled since 2026-12-23T23:14Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-24T00:52:15.332840+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `b570b7a27` (only commit in `main..HEAD`, no newer ticket branch), the ticket, DEV-1683/DEV-1686, AGENTS.md, recent `main` commits to the touched files (none since the branch).
+    - **Asking:** `validate_option_set` in `crates/lotar-tasks/src/services/task_questions.rs:306` checks each non-blank tag; the error names the option and lists the valid tags.
+    - **Answering:** `prepare_answer` runs the same check before any patch, so a stored bad tag is refused and the file is untouched.
+    - **One rule:** `CliValidator::validate_tag` (`crates/lotar-lib/src/cli/validation.rs:48`) now calls `task_validation::validate_tag`; same message, same wildcard handling.
+    - **Wildcard default and `tags=`** are covered in the new test.
+    - **Reproduced by hand:** installed `/opt/homebrew/bin/lotar` accepts `--set "a:tags=bogus"` (bug); branch build refuses asking and answering, ticket file `shasum` unchanged.
+    - **Before fix:** the new test asserts a refusal that `main`'s code doesn't give; confirmed by the installed build above.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev488_question_comments_test::/) | test(/task_questions::/) | test(/validation/)'` 99 passed; `npm run lint` passed. No files changed.
+    - **Findings:** none; no UI change.
+  job: job-20261224T004953.137Z-29
 references:
 - file: crates/lotar-tasks/src/services/task_questions.rs
 - file: crates/lotar-lib/src/cli/validation.rs
@@ -186,4 +201,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67b295de1c1fd84befd448792c791874c67c0f4d22e3679ba52af61556868b8d
+- at: 2026-12-24T00:52:26.400339+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-24T00:52:27.595366+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
 fix_provider: claude

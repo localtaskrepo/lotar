@@ -148,6 +148,7 @@ fn main() {
     // Create output renderer
     let effective_level = if cli.verbose { output::LogLevel::Info } else { cli.log_level };
     let renderer = output::OutputRenderer::new(cli.format, effective_level);
+    warn_unreadable_env(&cli.command, &renderer);
 
     // Execute the command
     let result = match cli.command {
@@ -626,6 +627,22 @@ fn main() {
 
     if let Err(_error) = result {
         std::process::exit(1);
+    }
+}
+
+/// Name each `LOTAR_*` setting with a value LoTaR can't read, once per command:
+/// the config resolves several times and skips it each time (DEV-1680).
+fn warn_unreadable_env(command: &Commands, renderer: &output::OutputRenderer) {
+    // Completions don't read the config, and a shell profile may run them.
+    if matches!(command, Commands::Completions(_)) {
+        return;
+    }
+    // Without `--port`, serve refuses an unreadable port variable itself.
+    let serve_refuses_port = matches!(command, Commands::Serve(args) if args.port.is_none());
+    for error in lotar::config::env_overrides::capture_env_override_snapshot().report.errors {
+        if !(serve_refuses_port && error.key == "server_port") {
+            renderer.log_warn(error);
+        }
     }
 }
 
