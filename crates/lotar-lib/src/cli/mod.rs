@@ -146,7 +146,7 @@ pub enum Commands {
         /// New effort value (e.g., 2d, 5h, 1w, or points as a number). If omitted, shows current effort.
         effort: Option<String>,
         /// Clear effort value
-        #[arg(long)]
+        #[arg(long, conflicts_with = "effort")]
         clear: bool,
         /// Preview the change without saving
         #[arg(long, short = 'n')]

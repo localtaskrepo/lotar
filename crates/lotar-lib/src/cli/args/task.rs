@@ -727,7 +727,7 @@ pub struct TaskEffortArgs {
     /// New effort value (e.g., 2d, 5h, 1w). If omitted, shows current effort.
     pub effort: Option<String>,
     /// Clear effort value
-    #[arg(long)]
+    #[arg(long, conflicts_with = "effort")]
     pub clear: bool,
     /// Preview changes without saving
     #[arg(long)]

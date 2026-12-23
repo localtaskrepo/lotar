@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T19:32:59.372091+00:00
-modified: 2026-12-24T08:57:37.208757+00:00
+modified: 2026-12-24T09:33:28.794491+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -19,6 +19,7 @@ relationships:
   - DEV-1666
   - DEV-1647
   - DEV-1707
+  - DEV-1669
 comments:
 - date: 2026-12-23T21:41:11.506538+00:00
   author: claude
@@ -64,6 +65,36 @@ comments:
     - **Minor, filed as [DEV-1707](https://lotar.pyxzl.net/task/DEV-1707)** (depends on this ticket): in `configured_project` (`crates/lotar-core/src/project.rs:25`), the config file's `default.project` wins over `LOTAR_PROJECT`. `docs/help/precedence.md` puts env above config, and so does `lotar add`. Seen: with `default.project: PL` and `LOTAR_PROJECT=QA`, `stats distribution` covers PL while `add --dry-run` uses QA. The file-first order existed before this change, so the merge can go ahead.
     - **Not run**: the full suites and smoke, which the merge runs. There is no UI change.
   job: job-20261224T084733.022Z-84
+- date: 2026-12-24T09:33:13.134106+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1682` is in `main`.
+
+    - Rebased `agent/DEV-1682` onto `main` (`825f99e7e91a`): `85a31663c012`
+    - Waited 15 min after CI for the merge of DEV-1669 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `85a31663c012`: https://github.com/localtaskrepo/lotar/actions/runs/51550859590
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1682` onto `main` (`bd7bc01f6076`): `556505e637a5`
+    - The CI run passed on `85a31663c012`, and the rebase onto `main` was clean: `556505e637a5` landed without a new run
+    - Fast-forwarded `main` to `556505e637a5`
+    - Amended the pending `.tasks` changes into the merged commit: `73101007fe2b`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: bd7bc01f6
+      what: DEV-1669 sprint add and move accept soft-deleted and archived tickets and report success
+    - hash: 73101007f
+      what: DEV-1682 stats and changelog with --tasks-dir and no default.project take the project from the current folder and come back empty
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51550859590, on `85a31663c012` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51550859590, on `85a31663c012` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51550859590, on `85a31663c012` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96113d909f31cebbd3b93ee850116ee6fac9f59b7c71168ee80372c00298422a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A347d11d12c8e1fbd73fafa1c8ceebbf87faa93e98ab30a3f1a54319fa29a0838
@@ -81,6 +112,7 @@ tags:
 - history
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-23T19:33:14.013704+00:00
   actor: claude
@@ -201,4 +233,15 @@ history:
   - field: tags
     old: history, cli, spare, review-passed
     new: history, cli, spare
+- at: 2026-12-24T09:33:16.969477+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1669"]}'
+- at: 2026-12-24T09:33:28.794491+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: history, cli, spare
+    new: history, cli, spare, live-pending
 fix_provider: claude

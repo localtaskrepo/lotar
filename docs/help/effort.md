@@ -17,7 +17,7 @@ lotar effort <TASK_ID> [NEW_EFFORT] [--clear] [--dry-run] [--explain]
 
 Options
 
-- `--clear` Clear the effort value
+- `--clear` Clear the effort value; refused together with NEW_EFFORT
 - `-n, --dry-run` Preview without saving
 - `-e, --explain` Explain normalization and parsing
 
