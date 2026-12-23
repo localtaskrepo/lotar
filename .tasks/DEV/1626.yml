@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T09:16:13.115906+00:00
-modified: 2026-12-23T09:16:19.649937+00:00
+modified: 2026-12-23T09:20:03.279598+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -27,6 +28,8 @@ description: |-
   - [ ] The result must be a whole word: `x=passing` and `x=maybe` are still refused with today's message, and nothing is saved.
   - [ ] A command that contains `=` itself still works (`FOO=1 npm test=passed`). The last `=` followed by a known result wins, as today.
   - [ ] Tests cover each case, and `docs/help/comment.md` describes them.
+tags:
+- spare
 history:
 - at: 2026-12-23T09:16:16.752845+00:00
   actor: claude
@@ -38,3 +41,14 @@ history:
   changes:
   - field: effort
     new: 3.96pt
+- at: 2026-12-23T09:20:03.035651+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T09:20:03.279598+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

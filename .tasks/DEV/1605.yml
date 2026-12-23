@@ -1,15 +1,48 @@
 title: Effort accepts nan and inf, which breaks the effort totals
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T00:22:33.985583+00:00
-modified: 2026-12-23T09:10:07.847993+00:00
+modified: 2026-12-23T09:28:28.694586+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1592
+  - DEV-1562
+comments:
+- date: 2026-12-23T09:28:17.881027+00:00
+  author: claude
+  text: |-
+    `nan`, `inf` and numbers too large to store are now refused as an effort, and the ticket stays unchanged.
+
+    - **One rule:** it sits in `crates/lotar-core/src/utils/effort.rs`; CLI, REST and MCP all use it. The message gives the reason, and sums that overflow are refused too.
+    - **REST and MCP are stricter:** they used to save any effort text they couldn't read. They now refuse it, as the CLI does.
+    - **Tickets that already hold a bad value:** they load, can be edited, and count as 0 in statistics.
+    - **Automation rules:** a rule that sets an invalid effort skips it and says so in a comment on the ticket. An effort template such as `${{comment.text}}` gives no warning on save or in the preview.
+    - **Also fixed:** very large point values no longer get cut to a smaller number when saved. Sorting in the web UI treats the refused values as no effort.
+    - **Tests first:** the 4 tests in `crates/lotar-lib/tests/dev1605_effort_values_test.rs` failed before the fix.
+    - **Known limit:** several tickets with valid efforts near the largest possible number could still overflow a group total.
+    - **Overlap:** none. Main's one newer commit (`690c0871a`, DEV-1562) touches none of these files, and a trial merge is clean.
+  report:
+    commits:
+    - hash: 6254855c5568939eb9381f6727ec5c7430d7a0e0
+      what: DEV-1605 Effort accepts nan and inf, which breaks the effort totals
+    checks:
+    - command: npm run lint (its seven parts run one by one)
+      result: passed
+    - command: cargo nextest run, tests matching dev1605, effort, automation, set_plan, validation, mcp, question, scan, rest_contract, cli_safety (696 tests)
+      result: passed
+    - command: npm run test:changed -- --no-build (after build:smoke)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review the commit, then merge
+  job: job-20261223T063436.083Z-1167
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f370143c5a5859d86c1029b76c8d01deb91193bec47b1b2a5bd989150d3f833
 description: |-
@@ -87,3 +120,20 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f370143c5a5859d86c1029b76c8d01deb91193bec47b1b2a5bd989150d3f833
+- at: 2026-12-23T09:28:18.373689+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1562"]}'
+- at: 2026-12-23T09:28:28.455052+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T09:28:28.694586+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

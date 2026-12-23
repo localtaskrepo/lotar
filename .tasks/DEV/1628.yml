@@ -1,0 +1,120 @@
+title: lotar scan stops at the first TODO with an invalid attribute, after it already created tickets for earlier ones
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-23T09:18:57.070239+00:00
+modified: 2026-12-23T09:30:22.787119+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1623
+  - DEV-261
+comments:
+- date: 2026-12-23T09:30:12.631977+00:00
+  author: claude
+  text: |-
+    `lotar scan` no longer stops at a bad TODO: it reports the line, handles all the others and exits 1 at the end.
+
+    - **Text:** `❌ src/a.rs:2: Priority 'zzz' is not enabled…`; the bad line stays unchanged and gets no ticket. Moved references and mentions still run.
+    - **`--format json`:** old fields keep their names. New: `summary`, `warnings`, and per finding `status`, `task_id`, `message`. Top-level `status` is `partial` when something failed.
+    - **`--dry-run`:** reports the same bad lines, also exits 1, and no longer saves a detected default project.
+    - **One shared check** (`FindingCheck` in `scan_service.rs`) for CLI and REST, before any ticket is created.
+
+    Behaviour that changes with it:
+    - The REST scan (Scan page) now refuses a bad effort, due date, tag or assignee format, which it used to store as written. `due=tomorrow` is saved as a date.
+    - A TODO with another tracker's key (`EXT-1`) is `skipped` in REST, as in the CLI, not `failed`.
+    - A read-only file, or a line that can't be edited safely, now counts as failed in the CLI (exit 1).
+
+    Not changed: the ticket title still contains the `[priority=high]` text, as before.
+
+    No conflict with `main`. `agent/DEV-1611`, `agent/DEV-1614` and `agent/DEV-1627` add a line at the same place in `crates/lotar-lib/tests/integration.rs`: whichever merges later keeps both lines. Docs: `docs/help/scan.md`.
+  report:
+    commits:
+    - hash: d0be9c3d9
+      what: scan reports a failed line and goes on, CLI and REST share the check
+    checks:
+    - command: npm run lint (all parts, run separately)
+      result: passed
+    - command: cargo nextest, scan/anchor/mention/output/help tests (174)
+      result: passed
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: picks no spec for these files
+    - command: vitest ScanView.spec.ts (15)
+      result: passed
+    - command: smoke ui.scan-reanchor, ui.scan-storage, ui.scan-settings (5)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: left to the merge
+    next: Review and merge
+  job: job-20261223T091949.183Z-1362
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73f8fb917e3563b9f0bd16826bcd0fb27da92091b4a154c5c399a1c32380f7f9
+description: |-
+  One TODO with an attribute the project doesn't accept stops the whole `lotar scan` run. Tickets and source edits made before that line stay, and nothing after it is processed, on every rerun.
+
+  **Seen** (built from `f27a83b1d`, scratch workspace). `src/a.rs`:
+
+  ```
+  // TODO: first thing [priority=high]
+  // FIXME: bad prio [priority=zzz]
+  // TODO: third thing
+  ```
+
+  - `lotar scan --dry-run` previews all three as fine, exit 0.
+  - `lotar scan` creates SC-1 and edits line 1, then ends with "Priority 'zzz' is not enabled for this project", exit 1. The message doesn't name the file or line.
+  - With `--format json` the output is only `{"status":"error","message":...}`: SC-1 isn't mentioned.
+  - A rerun stops at the same line, so the third TODO never gets a ticket. The steps after the loop don't run either: a TODO moved with `git mv` kept its old file reference next to the new one.
+  - `POST /api/scan/run` on the same file does it right: `status: partial`, the bad line is `failed` with its message, the others are created.
+
+  **Cause**: in the apply loop of `crates/lotar-lib/src/cli/handlers/scan_handler.rs`, `AddHandler::execute(...)?` and `validate_source_write(...)?` leave the run. The comment there says one unsafe line must not abort the run (DEV-261), and `docs/help/scan.md` promises "warns and skips it instead of stopping the run". The REST version is in `crates/lotar-lib/src/services/scan_service.rs`.
+
+  ## Done when
+  - [ ] Failing tests come first: with a valid, an invalid and a valid TODO, the CLI creates both valid tickets, leaves the invalid line unchanged and still runs the later steps (moved references, mentions).
+  - [ ] The invalid line is reported with file, line and reason, in text and in `--format json`; the JSON also lists what was created. Existing JSON fields keep their names.
+  - [ ] A run with a failed line exits non-zero after finishing the rest; `docs/help/scan.md` says so.
+  - [ ] `--dry-run` reports the invalid attribute too, and still writes nothing.
+  - [ ] CLI and REST treat the same file the same way, preferably through shared code instead of a second copy of the rule.
+tags:
+- spare
+history:
+- at: 2026-12-23T09:19:01.921570+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-23T09:19:46.530024+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T09:19:46.964023+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-23T09:20:04.181822+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T09:20:10.140973+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73f8fb917e3563b9f0bd16826bcd0fb27da92091b4a154c5c399a1c32380f7f9
+- at: 2026-12-23T09:30:22.787119+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

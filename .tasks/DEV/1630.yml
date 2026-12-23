@@ -1,0 +1,49 @@
+title: Tickets created by scan keep [priority=high] and other attribute blocks in their title
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T09:19:01.694901+00:00
+modified: 2026-12-23T09:20:07.138854+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1623
+description: |-
+  `lotar scan` reads `[key=value]` blocks from a TODO, applies them to the ticket and removes them from the source line, but leaves them in the ticket's title.
+
+  **Seen** (built from `f27a83b1d`, scratch workspace): `// TODO: first thing [priority=high]` becomes a ticket with priority High and the title `first thing [priority=high]`; the source line becomes `// TODO (SC-1): first thing `. After the priority changes, the title is wrong. No existing test or help text was found that asks for this title.
+
+  **Cause**: `coerce_entry_title` only trims the text. The CLI (`crates/lotar-lib/src/cli/handlers/scan_handler.rs`) and REST (`crates/lotar-lib/src/services/scan_service.rs`) both create tickets this way.
+
+  Two small faults in the same command and its help page:
+  - `docs/help/scan.md:76` names `POST /api/scan`, which returns 404; the route is `POST /api/scan/run`.
+  - `lotar scan --include .rs` (with the dot) matches nothing and says "No TODO comments found"; `--include rs` works.
+
+  ## Done when
+  - [ ] Failing tests come first: a TODO with recognised attributes gives a ticket title without those blocks, through the CLI and REST.
+  - [ ] The title is the same with `strip_attributes` on or off; that setting only decides what stays in the source.
+  - [ ] Brackets that aren't attributes (`[not metadata]`, `arr[0]`) stay in the title. A TODO that has only attributes still gets a usable title.
+  - [ ] `--include` and `--exclude` accept an extension with a leading dot.
+  - [ ] `docs/help/scan.md` names the right REST path and says what ends up in the title.
+  - [ ] Titles of existing tickets are not changed.
+tags:
+- spare
+history:
+- at: 2026-12-23T09:19:02.999124+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-23T09:20:06.901190+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T09:20:07.138854+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

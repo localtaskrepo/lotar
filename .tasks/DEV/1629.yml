@@ -1,0 +1,53 @@
+title: REST and MCP save any text as a ticket's due date, so the ticket drops out of the due filters
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T09:19:00.199449+00:00
+modified: 2026-12-23T09:19:54.053743+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1623
+  - DEV-1590
+description: |-
+  The CLI checks a due date and turns `tomorrow` into a real date. REST and MCP save whatever text they get, so a ticket can hold a due date nothing can read.
+
+  **Seen** (built from `f27a83b1d`, scratch workspace):
+  - `POST /api/tasks/update` with `due_date` `tomorrow`, `garbage` or `2026-02-30` succeeds and writes that text to the ticket's YAML.
+  - `POST /api/tasks/add` with `garbage` returns 201.
+  - MCP `task_update` with `patch: {"due_date": "mcpgarbage"}` succeeds and saves it.
+  - Such tickets have `due_bucket: null` and are missing from `due=soon`, `due=later` and `due_within=3`, so a deadline an agent sets as `tomorrow` is never shown as due.
+  - The CLI refuses `garbage` and `2026-02-30`.
+
+  **Cause**: `crates/lotar-tasks/src/services/task_service.rs` stores `due_date` unchecked on create (about line 722) and update (about line 1794). The check is only in the CLI, `parse_due_date` in `crates/lotar-lib/src/cli/validation.rs`. DEV-1590 fixed the same gap for sprint dates in `sprint_service.rs`.
+
+  Not checked: automation `set: due_date` and the `set` of a comment answer. From the code, automation puts the value in the same task patch.
+
+  ## Done when
+  - [ ] Failing tests come first, for REST add and update and for MCP create and update.
+  - [ ] The service that writes tickets does the check, so CLI, REST and MCP share one rule: relative dates (`tomorrow`, `+3d`) are saved as the date they mean, as the CLI does; unreadable text and impossible dates are refused with the CLI's message (REST: a 4xx), and the ticket stays unchanged.
+  - [ ] An empty value still clears the due date where it does now.
+  - [ ] A ticket that already holds an unreadable due date still loads, and other fields can be edited without touching it.
+  - [ ] Automation `set: due_date` and a comment answer's `set` are covered by a test; a bad value gives a clear error in the run's record.
+  - [ ] `docs/openapi.json`, `docs/help/task-model.md` and the MCP tool description say which values are accepted.
+tags:
+- spare
+history:
+- at: 2026-12-23T09:19:02.457248+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-23T09:19:53.806402+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T09:19:54.053743+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -245,6 +245,77 @@ mod git_required {
         assert!(stderr.contains("-> MATCH: id=TEST-1 transitioned into IN_PROGRESS"), "{stderr}");
     }
 
+    /// Only OTH-1 (5h, zed) moved to Done in the window; DEMO-1 stayed Todo.
+    fn workspace_with_one_done_in_oth() -> tempfile::TempDir {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        init_repo(&temp);
+        for (project, status, effort, assignee, date) in [
+            ("DEMO", "Todo", "3h", "amy", "2025-08-10T10:00:00Z"),
+            ("OTH", "Todo", "5h", "zed", "2025-08-10T11:00:00Z"),
+            ("OTH", "Done", "5h", "zed", "2025-08-12T09:00:00Z"),
+        ] {
+            write_file(root, &format!(".tasks/{project}/config.yml"), &format!("project_name: {project}\n"));
+            let task = format!(".tasks/{project}/1.yml");
+            write_file(
+                root,
+                &task,
+                &format!(
+                    "title: One\nassignee: {assignee}\nstatus: {status}\npriority: Medium\neffort: {effort}\ncreated: 2025-08-10T10:00:00Z\nmodified: {date}\n"
+                ),
+            );
+            add_and_commit(root, &task, ("Alice", "alice@example.com"), date, &format!("{project} {status}"));
+        }
+        temp
+    }
+
+    /// `stats effort --transitions Done` over the window, as JSON and as text.
+    fn effort_moved_to_done(root: &std::path::Path, scope: &[&str]) -> (Value, String) {
+        let run = |format: &str| {
+            let output = crate::common::lotar_cmd()
+                .unwrap()
+                .current_dir(root)
+                .args(["--format", format, "stats", "effort", "--transitions", "Done"])
+                .args(["--since", "2025-08-11T00:00:00Z", "--until", "2025-08-13T00:00:00Z"])
+                .args(scope)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{scope:?}: {}", String::from_utf8_lossy(&output.stderr));
+            String::from_utf8(output.stdout).unwrap()
+        };
+        (serde_json::from_str(&run("json")).unwrap(), run("text"))
+    }
+
+    /// DEV-1604: no match in the scope stays empty instead of showing
+    /// tickets of other projects or ones `--filter` excludes.
+    #[test]
+    fn stats_effort_transitions_without_a_match_is_empty() {
+        let temp = workspace_with_one_done_in_oth();
+        for scope in [["--project", "DEMO"].as_slice(), &["--global", "--filter", "assignee:nobody"], &["--project", "OTH", "--filter", "assignee:nobody"]] {
+            let (json, text) = effort_moved_to_done(temp.path(), scope);
+            assert_eq!(json["count"], 0, "{scope:?}: {json}");
+            assert_eq!(json["items"], serde_json::json!([]), "{scope:?}: {json}");
+            assert!(text.contains("No tasks with effort found."), "{scope:?}: {text}");
+            assert!(!text.contains("zed"), "{scope:?}: {text}");
+        }
+    }
+
+    #[test]
+    fn stats_effort_transitions_counts_matches_in_every_scope() {
+        let temp = workspace_with_one_done_in_oth();
+        for scope in
+            [["--project", "OTH"].as_slice(), &["--global"], &["--global", "--filter", "assignee:zed"], &["--project", "OTH", "--filter", "assignee:zed"]]
+        {
+            let (json, text) = effort_moved_to_done(temp.path(), scope);
+            assert_eq!(json["count"], 1, "{scope:?}: {json}");
+            assert_eq!(json["items"][0]["key"], "zed", "{scope:?}: {json}");
+            assert_eq!(json["items"][0]["hours"], 5.0, "{scope:?}: {json}");
+            assert_eq!(json["items"][0]["tasks"], 1, "{scope:?}: {json}");
+            assert!(text.contains("5.00h  zed"), "{scope:?}: {text}");
+        }
+    }
+
     #[test]
     fn stats_changed_and_churn_and_authors() {
         crate::common::require_git();

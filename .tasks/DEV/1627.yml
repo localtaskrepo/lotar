@@ -1,15 +1,50 @@
 title: 'lotar list ''id:A,B'' finds nothing: take several ticket IDs, for one status line per ticket'
-status: Todo
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
+assignee: '@review'
 created: 2026-12-23T09:16:18.031771+00:00
-modified: 2026-12-23T09:16:30.383965+00:00
+modified: 2026-12-23T09:27:12.101975+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1554
   - DEV-1622
+comments:
+- date: 2026-12-23T09:27:03.154915+00:00
+  author: claude
+  text: |-
+    `lotar list 'id:A,B'` now lists each of those tickets, one line each with status and assignee.
+
+    - **Everywhere:** the web UI search, REST `q`, MCP `search` and `automation run --select` find the same tickets. Each ID matches as a single `id:A` does, so old IDs of moved tickets work.
+    - **Missing IDs:** `lotar list` prints `No task with this ID: DEV-99999` on stderr, lists the others and exits 0. Tickets that another filter leaves out, or that are deleted or archived, aren't named. Also with `--all-repos`. A single `id:A` and `-id:A,B` name nothing.
+    - **Also fixed:** `lotar list -id:A` and `-title:draft` as their own argument were read as the short flags `-i` and `-t`, so they found nothing or failed. They now exclude, as `-status:done` does (`crates/lotar-lib/src/cli/preprocess.rs`).
+    - **IDs need commas without spaces:** `id:A, B` still reads `B` as a search word.
+    - **Help:** the example is in `docs/help/list.md`, the `show` section of `docs/help/task.md` and `lotar list --help`.
+    - **Tests:** `dev1627_id_list_search_test.rs` covers the CLI, REST, MCP and automation; `ui.search.smoke.spec.ts` covers the web UI.
+    - **Real backlog:** `id:DEV-1596,DEV-1597,DEV-99999` listed both tickets and named the third.
+    - **Overlap:** none; `main` has no newer commits, and no running ticket is about these files.
+  report:
+    commits:
+    - hash: c9a809ab1
+      what: 'id: takes a comma list of ticket IDs; lotar list names the missing ones'
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: cargo nextest, 433 related tests (search, list, select, preprocess, help, docs, dev1627)
+      result: passed
+    - command: vitest useFilterGrammar.spec.ts
+      result: passed
+    - command: npm run test:changed (ui.search smoke)
+      result: passed
+    - command: npm test and npm run smoke, full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T092005.447Z-1365
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b72996f2c1cb64006bc18da1cf5ddc65239f35cb8adb43c44b05feee3ca0b43
 description: |-
   `lotar list 'id:DEV-1596,DEV-1597'` says `No tasks found`, though both tickets exist. `status:` and other list filters take a comma list, and `id:DEV-1596` alone works. The empty result reads as if the tickets were gone.
 
@@ -31,6 +66,8 @@ description: |-
   - [ ] The web UI search, REST `q`, MCP `search` and `automation run --select` find the same tickets. A test covers each.
   - [ ] A single ID, a partial ID (`id:STD`), a quoted value and a regular expression after `id:` work as today.
   - [ ] `docs/help/list.md` and the `show` section of `docs/help/task.md` give the example `lotar list 'id:A,B'` for the status of several tickets.
+tags:
+- spare
 history:
 - at: 2026-12-23T09:16:20.654845+00:00
   actor: claude
@@ -42,3 +79,35 @@ history:
   changes:
   - field: effort
     new: 3.96pt
+- at: 2026-12-23T09:20:04.865369+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T09:20:05.136753+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-23T09:20:28.444372+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T09:20:44.997313+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b72996f2c1cb64006bc18da1cf5ddc65239f35cb8adb43c44b05feee3ca0b43
+- at: 2026-12-23T09:27:12.101975+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,10 +1,11 @@
 title: stats effort --transitions shows other projects' tickets and ignores --filter when nothing matches
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-23T00:22:31.468411+00:00
-modified: 2026-12-23T08:43:55.251442+00:00
+modified: 2026-12-23T09:24:21.831004+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -39,8 +40,26 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261223T061628.621Z-1120
+- date: 2026-12-23T09:17:45.524259+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T08:43Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T09:24:06.505399+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Work**: one commit `dd9d594d8` (`main..HEAD`; no newer ticket-branch version). It only touches `crates/lotar-lib/src/cli/handlers/stats/effort.rs` (removes the 100-line fallback) and `crates/lotar-lib/tests/stats_git_test.rs` (+71). No stray files. `main` has no newer commits to these files.
+    - **Done when**: every box holds. Text and JSON tests cover `--project DEMO`, `--global --filter assignee:nobody` and `--project OTH --filter assignee:nobody` (`count: 0`, empty `items`, "No tasks with effort found."). Matches still count with `--project`, `--global` and `--filter` (5h, zed).
+    - **Failed before the fix**: with the old `effort.rs` put back and rebuilt, `stats_effort_transitions_without_a_match_is_empty` failed at `stats_git_test.rs:297` (the count). The match test passed. The file is restored; `git status` is clean.
+    - **Listing**: nothing else uses the removed fallback. The fix agent's scratch check that `lotar list` already finds odd-cased, nested and lower-case-folder tickets is believable, and the ticket asked for a listing change only if a test showed one was needed.
+    - **Reran**: `cargo build` then `cargo nextest run --test integration stats_` (22 passed), `cargo clippy -p lotar-lib --all-targets -- -D warnings` (clean), `rustfmt --edition 2024 --check` on both files (clean). `worktree.ts create` ran.
+    - **Note**: with `-p lotar-lib` alone, the stale-binary guard (`tests/common/mod.rs:77`) fails these tests after a checkout. That guard works as designed; it is not a finding.
+    - **Not run**: the full suites and smoke (the merge runs them). No UI review: the change touches no UI.
+    - **Filed**: nothing.
+  job: job-20261223T091908.167Z-380
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ed2b23e9e1bfafc36666b9caacaf4013b68d7c559c7b0f0a07422208b0e2e67
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a9a13e18c0115f11ec497df1d4e4c543b87aad52d6e1a2d8480bb96827e82e3
 description: |-
   `lotar stats effort --transitions <STATUS>` shows other projects' tickets when none in the chosen project match, and it then also ignores `--filter`.
 
@@ -126,4 +145,41 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T09:17:40.678477+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T09:17:41.871314+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-23T09:19:35.704107+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a9a13e18c0115f11ec497df1d4e4c543b87aad52d6e1a2d8480bb96827e82e3
+- at: 2026-12-23T09:24:06.749467+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-23T09:24:21.831004+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

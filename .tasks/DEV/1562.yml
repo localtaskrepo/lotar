@@ -1,11 +1,10 @@
 title: Agent job prompt and skills name only show --comment <N>, not several IDs, comment lists or --last
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T18:50:24.626238+00:00
-modified: 2026-12-23T09:05:03.029388+00:00
+modified: 2026-12-23T09:28:18.373174+00:00
 effort: 3.96pt
 relationships:
   depends_on:
@@ -16,6 +15,9 @@ relationships:
   - DEV-1554
   - DEV-1551
   - DEV-1596
+  - DEV-1584
+  - DEV-1523
+  - DEV-1605
 comments:
 - date: 2026-12-22T22:16:18.551949+00:00
   author: claude
@@ -132,12 +134,50 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51285335986'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T09:17:56.368210+00:00
+  author: claude
+  text: |-
+    Merged and pushed to `main` as `690c0871a`.
+
+    - Rebase conflict in `docs/help/skills/lotar-workflow/SKILL.md` resolved: main (DEV-1584) changed the `list` lines, this branch the `show` lines; both kept, line by line.
+    - `worktree.ts create` passed; CI on `89252657e` passed (lint, test:agent, smoke), `merge/DEV-1562` deleted.
+    - `git merge --ff-only` into the main checkout, then the pending `.tasks` changes amended in. Pushed `f27a83b1d..690c0871a`.
+    - No rule or config files changed: no `lotar trust` needed.
+    - Follow-up check on 2027-01-04 is already DEV-1594; no new ticket.
+  report:
+    commits:
+    - hash: 690c0871a
+      what: DEV-1562 prompt and skills name several IDs, --comment 3,5-7, --last <N> (rebased 89252657e plus .tasks)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51293633297 on 89252657e
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51293633297 on 89252657e
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51293633297 on 89252657e
+    next: 'Check on 2027-01-04: DEV-1594 tracks it'
+  job: job-20261223T082015.509Z-368
+- date: 2026-12-23T09:21:47.819352+00:00
+  author: automation
+  text: DEV-1562 is on main (`@localtaskrepo/lotar` at `690c0871a`, `step lotar` at `690c0871a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 690c0871a33dc42f904cf35706eb32bb9b091fd0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1b2efdd90ea4eb0faaaf7da22d6517fa818a46b9cb023befecad16f61a1eccd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05adba36ec27ff57ee000784c1b28c275b8a92f3c6daca2fada71a06382f4e7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A183b81638ecbf7781afcf8808eea5fc5804528dfdab475dc918ce054e5cb9669
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a73787a041fa4b7568af425af36a572fc6a454ab058f8df0cc30d17f32acb63
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6dfdef66da244be4784c96c8769d934e1dbfdca96bc27288d5b17e096b65a3a
+releases:
+- 34
 description: |-
   DEV-1554 lets `lotar show` take several IDs, `--comment 3,5-7` and `--last <N>`. Agents learn the command from the job prompt and skills, which still name only one ID and `--comment <N>`, so the shell loops DEV-1554 counted keep going.
 
@@ -151,7 +191,6 @@ description: |-
   - [ ] The prompt tests assert the new text.
 tags:
 - spare
-- review-returned
 history:
 - at: 2026-12-22T18:50:25.345867+00:00
   actor: claude
@@ -316,4 +355,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6dfdef66da244be4784c96c8769d934e1dbfdca96bc27288d5b17e096b65a3a
+- at: 2026-12-23T09:17:56.779447+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1584"]}'
+- at: 2026-12-23T09:18:11.906001+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, live-pending
+- at: 2026-12-23T09:21:47.150330+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T09:21:49.299421+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T09:21:50.501298+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T09:21:52.870132+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T09:22:15.523175+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T09:22:16.376037+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-23T09:28:18.373174+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1605"]}'
 fix_provider: claude

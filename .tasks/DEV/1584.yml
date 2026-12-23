@@ -4,7 +4,7 @@ priority: Low
 type: Feature
 reporter: claude
 created: 2026-12-22T21:30:50.434349+00:00
-modified: 2026-12-23T09:06:55.220451+00:00
+modified: 2026-12-23T09:17:56.779945+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -18,6 +18,7 @@ relationships:
   - DEV-1606
   - DEV-1607
   - DEV-1523
+  - DEV-1562
 comments:
 - date: 2026-12-22T23:15:47.864264+00:00
   author: claude
@@ -289,4 +290,9 @@ history:
   - field: tags
     old: backend, spare, live-closing
     new: backend, spare
+- at: 2026-12-23T09:17:56.779945+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1562"]}'
 fix_provider: claude

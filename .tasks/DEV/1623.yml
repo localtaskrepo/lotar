@@ -1,12 +1,67 @@
 title: 'Spare pass (2026-12-22, round 5): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T06:37:57.478039+00:00
-modified: 2026-12-23T09:14:24.824005+00:00
+modified: 2026-12-23T09:19:23.534135+00:00
 effort: 1.39pt
+relationships:
+  related:
+  - DEV-1628
+  - DEV-1629
+  - DEV-1630
+  - DEV-123
+comments:
+- date: 2026-12-23T09:19:11.750821+00:00
+  author: claude
+  text: |-
+    Three bugs found and filed; no code changed, so there is nothing to commit.
+
+    - [DEV-1628](https://lotar.pyxzl.net/task/DEV-1628) (Medium): one TODO with an invalid attribute stops `lotar scan` halfway, after it already created tickets for earlier TODOs.
+    - [DEV-1629](https://lotar.pyxzl.net/task/DEV-1629) (Medium): REST and MCP save any text as a due date (`tomorrow`, `garbage`), and the ticket then drops out of the due filters.
+    - [DEV-1630](https://lotar.pyxzl.net/task/DEV-1630) (Low): tickets made by `scan` keep `[priority=high]` in their title. It also covers a wrong REST path in `docs/help/scan.md` and `--include .rs` finding nothing.
+
+    All three were reproduced in a scratch workspace, the main cases on a build of `f27a83b1d`.
+
+    **Health**
+    - `npm audit` and `cargo deny` are clean. No open Dependabot or code scanning alerts were listed; secret scanning alerts weren't checked.
+    - Updates for the monthly dependency pass: `jscpd`, `jsdom`, `knip`, `vue-router`, `mermaid`. TypeScript 7 waits in [DEV-123](https://lotar.pyxzl.net/task/DEV-123).
+
+    **Seen, not filed**
+    - `.tasks/DEV/automation.yml` is 18 commits behind the copy in standards.
+    - `lotar stats changed --since 99999999999d` crashes instead of giving an error (`parse_since_until` in `crates/lotar-core/src/utils/time.rs`).
+    - `lotar release create` accepts `Spring` next to `spring`; commands then use the first one.
+    - `lotar scan --project NOPE --dry-run` previews tickets for a project that doesn't exist.
+
+    Help pages were compared with the code only for the areas tested, not all of them.
+
+    Filed: DEV-1628, DEV-1629, DEV-1630
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: npx knip --max-issues 22
+      result: not_run
+      reason: ran and listed 8 unused types, under the limit, but the exit code wasn't captured
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: .tasks/DEV/automation.yml is 18 commits behind standards
+    - command: scripts/scorecard.ts
+      result: not_run
+      reason: not reached in this pass
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+  job: job-20261223T063758.834Z-1192
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6cbd2adeac9687d06e24da8db1f61fb59a9a41bb08a371b3e22de4a1c6e15d0
 description: |-
@@ -75,3 +130,32 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6cbd2adeac9687d06e24da8db1f61fb59a9a41bb08a371b3e22de4a1c6e15d0
+- at: 2026-12-23T09:18:59.237100+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1628"]}'
+- at: 2026-12-23T09:19:00.884322+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1629"]}'
+- at: 2026-12-23T09:19:02.263375+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1630"]}'
+- at: 2026-12-23T09:19:12.117025+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-23T09:19:23.534135+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

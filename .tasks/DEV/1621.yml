@@ -1,12 +1,38 @@
 title: An agent assigned while the ticket's last job runs its end rules gets no job
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T05:49:44.578078+00:00
-modified: 2026-12-23T09:08:00.073298+00:00
+modified: 2026-12-23T09:27:26.411722+00:00
 effort: 2.24pt
+comments:
+- date: 2026-12-23T09:27:15.147813+00:00
+  author: claude
+  text: |-
+    **An agent assigned by a command of a job's end rules now gets its job, once, after that job is finished.**
+
+    - **Cause:** confirmed as the ticket guessed. The rule's command is a process of its own, and to it the ending job still looked like it was running.
+    - **Fix:** a job marks when its end rules start (`agent_active_jobs.rs`, `finalize.rs`). `maybe_queue_agent_on_assignment` no longer counts such a job, and the new one waits in the queue until it is gone.
+    - **Unchanged:** while a job really runs, an assignment still says "already has a job" and queues nothing. The existing agent and queue tests, which cover waiting jobs, pass.
+    - **Test:** `dev1621_assignment_during_end_rules_test.rs`. The end-rules test failed before the fix with "TEST-1 already has a job", and passes now.
+    - **Docs:** one sentence in `docs/help/automation.md`.
+    - No conflict with `main`. The `triageStarts` workaround in standards is untouched.
+  report:
+    commits:
+    - hash: 7e4e9d65e
+      what: assignments during end rules queue the agent's job
+    checks:
+    - command: cargo nextest run -E 'test(/^dev1621/)'
+      result: passed
+    - command: cargo nextest run (lotar-agent, agent_automation_integration, agent_safety, dev279/320/322/503/528/592)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Review and merge; the fix takes effect once the new build is installed
+  job: job-20261223T063331.936Z-1159
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a5e117073c516cec216dcaa08d6bcddea484540f9f90c3d28534f4c2d82be35
 description: |-
@@ -89,3 +115,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a5e117073c516cec216dcaa08d6bcddea484540f9f90c3d28534f4c2d82be35
+- at: 2026-12-23T09:27:25.784999+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T09:27:26.411722+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude
