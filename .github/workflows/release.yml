@@ -1366,8 +1366,9 @@ jobs:
     # next.yml then reruns this run's failed jobs, or tags a newer commit
     # (DEV-1641): its schedule comes hours late. A dispatch, because GitHub starts
     # no workflow_run workflow for a run its own token started. It needs every other
-    # job, so the run ends with it. always(): a job that got no runner counts as
-    # cancelled. A run someone stopped gets here too, but next.yml doesn't rerun it.
+    # job, so the run ends with it. 'abandoned' is the result of a job that got no
+    # runner: GitHub doesn't document it, and its API says cancelled (DEV-1665). A run
+    # someone stopped gets here too, but next.yml doesn't rerun it.
     needs:
       - require-qa-green
       - create-release
@@ -1382,7 +1383,7 @@ jobs:
       - move-docker-channel
       - update-homebrew-tap
       - update-scoop-bucket
-    if: ${{ always() && github.ref_type == 'tag' && contains(github.ref_name, '-next.') && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    if: ${{ always() && github.ref_type == 'tag' && contains(github.ref_name, '-next.') && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'abandoned')) }}
     runs-on: ubuntu-latest
     permissions:
       actions: write

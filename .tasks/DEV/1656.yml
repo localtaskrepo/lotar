@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T15:44:32.375356+00:00
-modified: 2026-12-23T19:34:15.214213+00:00
+modified: 2026-12-23T20:47:17.538277+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -63,6 +63,36 @@ comments:
     - **REST message**: tasks outside git now always gives 400 `Not inside a git repository`; before, with cwd in a repo, it said `Tasks directory not inside repository`. Not in `docs/openapi.json` or help docs, so nothing else to update.
     - **Filed** [DEV-1682](https://lotar.pyxzl.net/task/DEV-1682) (Low, depends on this ticket): without `default.project`, stats and changelog still take the project from the current folder, as the fix comment says.
   job: job-20261223T192809.773Z-700
+- date: 2026-12-23T20:47:13.671629+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1656` is in `main`.
+
+    - Rebased `agent/DEV-1656` onto `main` (`6d1d7bea604a`): `e7c04a84f42a`
+    - Waited 53 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `e7c04a84f42a`: https://github.com/localtaskrepo/lotar/actions/runs/51421276389
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1656` onto `main` (`29cb94345aa5`): `32fa201c8173`
+    - The CI run passed on `e7c04a84f42a`, and the rebase onto `main` was clean: `32fa201c8173` landed without a new run
+    - Fast-forwarded `main` to `32fa201c8173`
+    - Amended the pending `.tasks` changes into the merged commit: `cd6fb17dd924`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 29cb94345
+      what: DEV-1659 lotar's merge doesn't push when only a ticket file changed in the main checkout, and starts the merge agent
+    - hash: cd6fb17dd
+      what: DEV-1656 task history, stats and changelog read git of the current folder, not of --tasks-dir, and report no changes
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51421276389, on `e7c04a84f42a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51421276389, on `e7c04a84f42a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51421276389, on `e7c04a84f42a` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a7844dd8f0a5dbcacae36a0734c3f805c9c33aa8479bc6022dd0b5902ead170
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46c9763eba8272975d3c66e4deebf8554aa9bdd085bab4a2e5d0fd86fb8aaad6
@@ -102,6 +132,7 @@ description: |-
   - [ ] `docs/help/history.md`, `stats.md` and `changelog.md` say which repository is read.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-23T15:44:37.802945+00:00
   actor: claude
@@ -242,4 +273,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T20:47:17.538277+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

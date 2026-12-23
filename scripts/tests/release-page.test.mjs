@@ -381,10 +381,11 @@ test('a failed next build starts next.yml from its last job, a stable release ne
     const job = workflow.jobs['retry-next'];
     // After every other job, so the run ends with it and next.yml can rerun it.
     assert.deepEqual(new Set(job.needs), new Set(Object.keys(workflow.jobs).filter((name) => name !== 'retry-next')));
-    // always(): GitHub marks a job without a runner cancelled, which failure() may not count.
+    // A job without a runner has the undocumented result 'abandoned' here, though the
+    // API and the run page call it cancelled: v0.18.0-next.8 was not retried (DEV-1665).
     assert.equal(
         job.if,
-        "${{ always() && github.ref_type == 'tag' && contains(github.ref_name, '-next.') && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}",
+        "${{ always() && github.ref_type == 'tag' && contains(github.ref_name, '-next.') && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'abandoned')) }}",
     );
     assert.deepEqual(job.permissions, { actions: 'write' });
     assert.match(job.steps[0].run, /gh workflow run next\.yml .*--ref main -f after_run="\$GITHUB_RUN_ID"/);
