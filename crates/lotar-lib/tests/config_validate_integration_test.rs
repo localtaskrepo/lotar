@@ -46,7 +46,7 @@ default.status: Todo
 
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(stdout.contains("Validating global configuration"));
-    assert!(stdout.contains("✅ All configurations are valid"));
+    assert!(stdout.contains("✅ No errors in the global configuration\n"));
 }
 
 #[test]
@@ -88,7 +88,7 @@ default.status: Todo
     assert!(stdout.contains("⚠️"));
     assert!(stdout.contains("Port 80 may require elevated privileges"));
     assert!(stdout.contains("Consider using a port >= 1024"));
-    assert!(stdout.contains("✅ All configurations are valid"));
+    assert!(stdout.contains("✅ No errors in the global configuration\n"));
 }
 
 #[test]
@@ -126,7 +126,7 @@ default.priority: Medium
     // Should not show warnings when --errors-only is used
     assert!(!stdout.contains("⚠️"));
     assert!(!stdout.contains("Port 80 may require elevated privileges"));
-    assert!(stdout.contains("✅ All configurations are valid"));
+    assert!(stdout.contains("✅ No errors in the global configuration\n"));
 }
 
 #[test]
@@ -170,7 +170,7 @@ default.assignee: "user@example.com"
 
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(stdout.contains("Validating project configuration for 'Test Project (TEST)'"));
-    assert!(stdout.contains("✅ All configurations are valid"));
+    assert!(stdout.contains("✅ No errors in the configuration of project 'Test Project (TEST)'\n"));
 }
 
 #[test]
@@ -239,7 +239,7 @@ fn test_config_validate_no_config_uses_defaults() {
 
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(stdout.contains("Validating global configuration"));
-    assert!(stdout.contains("✅ All configurations are valid"));
+    assert!(stdout.contains("✅ No errors in the global configuration\n"));
 }
 
 #[test]
@@ -283,7 +283,7 @@ default.assignee: "user@example.com"
 
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(stdout.contains("Validating global configuration"));
-    assert!(stdout.contains("✅ All configurations are valid"));
+    assert!(stdout.contains("✅ No errors in the global configuration\n"));
 }
 
 #[test]
@@ -349,7 +349,7 @@ fn test_config_validate_fails_on_unparsable_home_agent_profile() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success(), "stdout: {stdout}\nstderr: {stderr}");
     assert!(format!("{stdout}{stderr}").contains("Invalid type for config field 'agents.bad.stall_timeout_seconds'"), "stdout: {stdout}\nstderr: {stderr}");
-    assert!(!stdout.contains("All configurations are valid"), "{stdout}");
+    assert!(!stdout.contains("No errors in"), "{stdout}");
     // DEV-893: no success line right after the home config error.
     assert!(!format!("{stdout}{stderr}").contains("Global configuration is valid"), "stdout: {stdout}\nstderr: {stderr}");
 
@@ -530,4 +530,96 @@ fn test_config_validate_named_instance_keeps_own_settings_in_the_folder() {
     }
     let gate = line("agent.worktree.max_parallel_jobs");
     assert!(gate.contains("move it to the instance's") && gate.contains("hub/.tasks/config.yml"), "{gate}\n{all}");
+}
+
+/// DEV-1643: validate said "All configurations are valid!" after checking only the global config, next to a project
+/// config lotar can't read. The closing line now names what was checked, and a hint names the projects left out.
+#[test]
+fn test_config_validate_names_what_it_checked() {
+    let temp_dir = TempDir::new().unwrap();
+    let tasks_dir = temp_dir.path().join(".tasks");
+    fs::create_dir_all(&tasks_dir).unwrap();
+    fs::write(tasks_dir.join("config.yml"), "issue:\n  states: [Todo, Done]\n").unwrap();
+    // A folder without a config has nothing to check, so it is never named.
+    fs::create_dir_all(tasks_dir.join("EMPTY")).unwrap();
+    let project = |prefix: &str, yaml: &str| {
+        fs::create_dir_all(tasks_dir.join(prefix)).unwrap();
+        fs::write(tasks_dir.join(prefix).join("config.yml"), yaml).unwrap();
+    };
+    let run = |args: &[&str]| {
+        let output = Command::new(get_test_binary_path())
+            .args(["config", "validate"])
+            .args(args)
+            .arg("--tasks-dir")
+            .arg(&tasks_dir)
+            .output()
+            .expect("Failed to execute command");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(!stdout.contains("All configurations"), "{args:?}: {stdout}");
+        (output.status.code(), stdout)
+    };
+    let hint = |projects: &str| {
+        format!("Not checked: {projects}. Check one project with `lotar config validate --project=<PREFIX>`, or every project with `lotar verify`")
+    };
+
+    // No projects, so nothing is left out.
+    let (code, stdout) = run(&[]);
+    assert_eq!(code, Some(0), "{stdout}");
+    assert!(stdout.ends_with("✅ No errors in the global configuration\n"), "{stdout}");
+    assert!(!stdout.contains("Not checked"), "{stdout}");
+
+    project("GOOD", "project:\n  name: Good One\n");
+    let (code, stdout) = run(&["--global", "--project=GOOD"]);
+    assert_eq!(code, Some(0), "{stdout}");
+    assert!(stdout.ends_with("✅ No errors in the global configuration and the configuration of project 'Good One (GOOD)'\n"), "{stdout}");
+    assert!(!stdout.contains("Not checked"), "{stdout}");
+
+    project("XYZ", "issue: { states: 5 }\n");
+    for (args, checked, left_out) in [
+        (&[][..], "the global configuration", "GOOD, XYZ"),
+        (&["--global"][..], "the global configuration", "GOOD, XYZ"),
+        (&["--project=GOOD"][..], "the configuration of project 'Good One (GOOD)'", "XYZ"),
+        (&["--global", "--project=GOOD"][..], "the global configuration and the configuration of project 'Good One (GOOD)'", "XYZ"),
+    ] {
+        let (code, stdout) = run(args);
+        assert_eq!(code, Some(0), "{args:?}: {stdout}");
+        assert!(stdout.ends_with(&format!("✅ No errors in {checked}\nℹ️  {}\n", hint(left_out))), "{args:?}: {stdout}");
+
+        let (code, stdout) = run(&[args, &["--format", "json"][..]].concat());
+        assert_eq!(code, Some(0), "{args:?}: {stdout}");
+        let lines: Vec<serde_json::Value> = stdout.lines().map(|line| serde_json::from_str(line).unwrap_or_else(|e| panic!("{e}: {line}"))).collect();
+        let [.., closing, note] = &lines[..] else { panic!("{args:?}: {stdout}") };
+        assert_eq!(*closing, serde_json::json!({"status": "success", "message": format!("No errors in {checked}")}));
+        assert_eq!(*note, serde_json::json!({"status": "info", "message": hint(left_out)}));
+    }
+
+    // A failed run names the projects it left out too.
+    let (code, stdout) = run(&["--project=XYZ"]);
+    assert_eq!(code, Some(1), "{stdout}");
+    assert!(!stdout.contains("No errors in"), "{stdout}");
+    assert!(stdout.contains(&hint("GOOD")), "{stdout}");
+}
+
+/// DEV-1643: with `--format json` the findings were printed as text lines between the JSON ones.
+#[test]
+fn test_config_validate_json_findings_are_json() {
+    let temp_dir = TempDir::new().unwrap();
+    let tasks_dir = temp_dir.path().join(".tasks");
+    fs::create_dir_all(&tasks_dir).unwrap();
+    for (yaml, code, status, message) in [
+        ("server.port: 80\n", 0, "warning", "Port 80 may require elevated privileges"),
+        ("issue:\n  states: []\n", 1, "error", "issue_states: Issue states list cannot be empty\nSuggestion: Add at least one status"),
+    ] {
+        fs::write(tasks_dir.join("config.yml"), yaml).unwrap();
+        let output = Command::new(get_test_binary_path())
+            .args(["config", "validate", "--format", "json"])
+            .arg("--tasks-dir")
+            .arg(&tasks_dir)
+            .output()
+            .expect("Failed to execute command");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(output.status.code(), Some(code), "{stdout}");
+        let lines: Vec<serde_json::Value> = stdout.lines().map(|line| serde_json::from_str(line).unwrap_or_else(|e| panic!("{e}: {line}"))).collect();
+        assert!(lines.iter().any(|line| line["status"] == status && line["message"].as_str().unwrap().contains(message)), "{stdout}");
+    }
 }

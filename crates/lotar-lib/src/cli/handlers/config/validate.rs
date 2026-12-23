@@ -2,8 +2,9 @@ use super::ConfigHandler;
 use crate::config::validation::errors::ValidationError;
 use crate::config::validation::{ConfigValidator, ValidationSeverity};
 use crate::errors::LoTaRResult;
-use crate::output::OutputRenderer;
+use crate::output::{OutputFormat, OutputRenderer};
 use crate::workspace::TasksDirectoryResolver;
+use std::path::Path;
 
 impl ConfigHandler {
     pub(super) fn handle_config_validate(
@@ -31,6 +32,8 @@ impl ConfigHandler {
         let validator = ConfigValidator::new(&resolver.path);
         let mut all_results = Vec::new();
         let mut has_errors = false;
+        // What this run checks, for the closing line.
+        let mut checked = Vec::new();
 
         let resolved_base = match crate::config::resolution::load_and_merge_configs(Some(&resolver.path)) {
             Ok(cfg) => Some(cfg),
@@ -95,6 +98,7 @@ impl ConfigHandler {
 
         if global || project.is_none() {
             renderer.emit_info("Validating global configuration");
+            checked.push("the global configuration".to_string());
             let result = validator.validate_global_config(&global_config);
             let mut result = result;
             if let Some(resolved) = resolved_base.as_ref() {
@@ -114,6 +118,7 @@ impl ConfigHandler {
             let project_display_name = crate::utils::project::project_display_name_from_config(&resolver.path, &project_name);
             let project_label = crate::utils::project::format_project_label(&project_name, project_display_name.as_deref());
             renderer.emit_info(format_args!("Validating project configuration for '{}'", project_label));
+            checked.push(format!("the configuration of project '{project_label}'"));
 
             let project_config_path = crate::utils::paths::project_config_path(&resolver.path, &project_name);
 
@@ -199,24 +204,25 @@ impl ConfigHandler {
                 if errors_only && error.severity != ValidationSeverity::Error {
                     continue;
                 }
-                renderer.emit_raw_stdout(format_args!("{}", error));
+                emit_finding(renderer, error);
                 emit_cli_fix_hint(renderer, &scope, error);
             }
 
             if !errors_only {
                 for warning in &result.warnings {
-                    renderer.emit_raw_stdout(format_args!("{}", warning));
+                    emit_finding(renderer, warning);
                     emit_cli_fix_hint(renderer, &scope, warning);
                 }
 
                 for info in &result.info {
-                    renderer.emit_raw_stdout(format_args!("{}", info));
+                    emit_finding(renderer, info);
                 }
             }
         }
 
         if has_errors {
             renderer.emit_error("Configuration validation failed with errors");
+            emit_unchecked_projects_hint(renderer, &resolver.path, project);
 
             if fix {
                 renderer.emit_warning("Auto-fix functionality not yet implemented");
@@ -225,7 +231,8 @@ impl ConfigHandler {
 
             return Err("Configuration validation failed".into());
         } else {
-            renderer.emit_success("All configurations are valid!");
+            renderer.emit_success(format_args!("No errors in {}", checked.join(" and ")));
+            emit_unchecked_projects_hint(renderer, &resolver.path, project);
         }
 
         Ok(())
@@ -245,6 +252,43 @@ impl ValidationScope {
             ValidationScope::Project(prefix) => format!(" --project={}", prefix),
         }
     }
+}
+
+/// Names the projects with a config that this run left out (DEV-1643), also in JSON: a passed run says nothing about them.
+fn emit_unchecked_projects_hint(renderer: &OutputRenderer, tasks_dir: &Path, checked: Option<&str>) {
+    // The folder's own spelling: on macOS and Windows `--project=demo` checks DEMO.
+    let checked = checked.and_then(|project| crate::utils::project::find_project(project, tasks_dir));
+    let mut unchecked: Vec<String> = crate::utils::filesystem::list_visible_subdirs(tasks_dir)
+        .into_iter()
+        .filter(|(prefix, dir)| {
+            crate::storage::safety::is_valid_project_prefix(prefix) && dir.join("config.yml").exists() && checked.as_deref() != Some(prefix.as_str())
+        })
+        .map(|(prefix, _)| prefix)
+        .collect();
+    if unchecked.is_empty() {
+        return;
+    }
+    unchecked.sort();
+    renderer.emit_notice(format_args!(
+        "Not checked: {}. Check one project with `lotar config validate --project=<PREFIX>`, or every project with `lotar verify`",
+        unchecked.join(", ")
+    ));
+}
+
+/// One finding: its text, or a JSON line like the other messages of the run.
+fn emit_finding(renderer: &OutputRenderer, finding: &ValidationError) {
+    if !matches!(renderer.format, OutputFormat::Json) {
+        renderer.emit_raw_stdout(finding);
+        return;
+    }
+    let field = finding.field.as_ref().map(|field| format!("{field}: ")).unwrap_or_default();
+    let fix = finding.fix_suggestion.as_ref().map(|fix| format!("\nSuggestion: {fix}")).unwrap_or_default();
+    let message = format!("{field}{}{fix}", finding.message);
+    renderer.emit_raw_stdout(match finding.severity {
+        ValidationSeverity::Error => renderer.render_error(message),
+        ValidationSeverity::Warning => renderer.render_warning(message),
+        ValidationSeverity::Info => renderer.render_info(message),
+    });
 }
 
 fn emit_cli_fix_hint(renderer: &OutputRenderer, scope: &ValidationScope, error: &ValidationError) {

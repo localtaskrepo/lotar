@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T14:03:12.464287+00:00
-modified: 2026-12-23T14:03:24.855567+00:00
+modified: 2026-12-23T15:08:06.918735+00:00
 effort: 3.96pt
 relationships:
   depends_on:
@@ -25,6 +26,7 @@ description: |-
 tags:
 - help
 - cli
+- spare
 history:
 - at: 2026-12-23T14:03:13.304136+00:00
   actor: claude
@@ -41,3 +43,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1637"]}'
+- at: 2026-12-23T15:08:06.454381+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: help, cli
+    new: help, cli, spare
+- at: 2026-12-23T15:08:06.918735+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T10:45:23.517177+00:00
-modified: 2026-12-23T14:51:22.972189+00:00
+modified: 2026-12-23T15:12:51.162372+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -46,6 +46,7 @@ comments:
   text: 'Stalled since 2026-12-23T14:20Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdbc7dd2aa0842125695f254518b7eeb12df065d8a0ef47fc80e96bfb2e78e43
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04a5794eed2ed1295b6a70b87aebf1cd179a21edcc0f079cef35d65fe136dc45
 description: |-
   A ticket title may contain line breaks. `lotar list` then prints one ticket over several lines, and the second line can look like another ticket. Agents and scripts that read the list line by line get wrong rows.
 
@@ -175,4 +176,9 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T15:12:51.162372+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04a5794eed2ed1295b6a70b87aebf1cd179a21edcc0f079cef35d65fe136dc45
 fix_provider: claude

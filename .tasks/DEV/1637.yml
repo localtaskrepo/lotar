@@ -1,11 +1,10 @@
 title: 'lotar <command> <subcommand> --help prints the whole command page (240 KB for agent): show only that subcommand'
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T10:34:24.630800+00:00
-modified: 2026-12-23T14:49:04.964231+00:00
+modified: 2026-12-23T15:08:25.378834+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1631
   - DEV-1181
   - DEV-1651
+  - DEV-1523
 comments:
 - date: 2026-12-23T13:23:38.437489+00:00
   author: claude
@@ -91,10 +91,47 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51351157694'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T15:02:43.256776+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `d19071a11` on `main`
+
+    - Rebase conflict in `crates/lotar-lib/tests/integration.rs`: both sides added test modules to the list; kept all three (`dev1627`, `dev1628`, `dev1637`).
+    - Rebased commit `cf418cb78`; CI passed on it (lint, Rust tests, UI unit, smoke): https://github.com/localtaskrepo/lotar/actions/runs/51360594214. `merge/DEV-1637` deleted.
+    - Fast-forwarded main, amended the pending `.tasks` changes into it, pushed `9460529b9..d19071a11`.
+    - No rule or agent profile changes: no `lotar trust` needed.
+    - Follow-up already tracked: [DEV-1651](https://lotar.pyxzl.net/task/DEV-1651).
+  report:
+    commits:
+    - hash: d19071a11
+      what: subcommand help, merged and pushed to main
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51360594214
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51360594214
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51360594214
+  job: job-20261223T140353.260Z-522
+- date: 2026-12-23T15:07:40.622105+00:00
+  author: automation
+  text: DEV-1637 is on main (`@localtaskrepo/lotar` at `d19071a11`, `step lotar` at `d19071a11`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d19071a11551ecc2484028a8920ad0ef8897b30e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47b9760e9f1674fc21ec41e9d83375a99e15100a6a20cf528abcc41e3afde3fa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fd520f3569a2f12ce3208148f9169da213e647c80f15c77e617b2cf31f990e5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa24c63e020b9bb121189de21ab670e58bb5175c69941d8585d693d935c7fd9e4
+releases:
+- 34
 description: |-
   Agents ask for the options of one subcommand and get the help page of the whole command, so they cut the output with `grep` or `head`, or read tens of KB for one flag.
 
@@ -256,4 +293,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa24c63e020b9bb121189de21ab670e58bb5175c69941d8585d693d935c7fd9e4
+- at: 2026-12-23T15:02:57.967427+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T15:07:37.159670+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T15:07:41.703069+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T15:07:47.792521+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T15:07:56.528222+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T15:08:23.845670+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T15:08:25.378834+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

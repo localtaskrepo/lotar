@@ -119,9 +119,9 @@ fn validate_after_init_succeeds() {
     let tmp = TempDir::new().unwrap();
     silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=App"]);
     let stdout = silent_in(tmp.path()).stdout_ok(&["config", "validate", "--project=APP"]);
-    assert!(stdout.contains("All configurations are valid"), "validate output should say valid:\n{}", stdout);
+    assert!(stdout.contains("No errors in the configuration of project 'APP'"), "validate output should say valid:\n{}", stdout);
     let stdout = silent_in(tmp.path()).stdout_ok(&["config", "validate", "--global"]);
-    assert!(stdout.contains("All configurations are valid"), "global validate should pass:\n{}", stdout);
+    assert!(stdout.contains("No errors in the global configuration"), "global validate should pass:\n{}", stdout);
 }
 
 #[test]

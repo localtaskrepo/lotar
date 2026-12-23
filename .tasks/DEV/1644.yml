@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-23T10:45:21.606873+00:00
-modified: 2026-12-23T14:31:30.817561+00:00
+modified: 2026-12-23T15:12:29.738623+00:00
 effort: 3.88pt
 relationships:
   related:
@@ -51,8 +51,20 @@ comments:
 - date: 2026-12-23T14:31:30.817561+00:00
   author: claude
   text: 'Stalled since 2026-12-23T14:00Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T15:12:11.611353+00:00
+  author: claude
+  text: |-
+    Review: blocking. The work is right, but `55b768175` no longer builds on main: DEV-1627 (`898cb3de0`) landed first.
+
+    - **Build break:** on main plus this commit, `cargo check -p lotar-core` fails with `error[E0609]: no field matcher on type &Term` at `crates/lotar-core/src/utils/text_search.rs:267` (`SearchQuery::unscoped_words`). DEV-1627 turned `Term.matcher` into `matchers`.
+    - **Fix:** rebase `agent/DEV-1644` onto main and apply the change the fix comment already names: `.filter_map(|term| match &term.matcher {` becomes `.flat_map(|term| &term.matchers).filter_map(|matcher| match matcher {`. Only `id:` terms get several matchers, so unscoped words stay the same. In a detached copy of main with this commit and that line, 34 targeted tests passed (dev1644, dev1584, dev1627, `search_syntax`, `text_search`).
+    - **Otherwise fine:** every "Done when" point holds. On HEAD, `npm run lint` passed, and 29 targeted tests passed. Run by hand: `asignee:bob` and `created:>…` get the right hints, `-- -asignee:bob` lists both tickets and gets the hint, and there's no hint for a URL or `desc:zzz`. JSON gets no hint (tested). `docs/help/list.md` describes the hint.
+    - **Not a finding:** a misspelled text prefix such as `tittle:hub` points to `lotar help list` rather than `title:`. The ticket only asks for filters and custom fields.
+    - **Setup:** `worktree.ts create` ran and printed nothing. Not rerun: `npm run test:changed` (the fix agent found no UI or smoke specs for these Rust files). Not done: UI review (CLI only).
+  job: job-20261223T150300.915Z-550
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae27d972fbf348913ae07e068808ba7a5076cedf494979a533f231bf03d2ab002
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e60baced7f31671d7029c01a3650fe3a225a41349cd353033c43e47d55a942b
 description: |-
   A misspelled filter in `lotar list` is silently read as search text, so the answer looks like a real "nothing found". Excluding with a misspelled key is worse: the filter does nothing and every ticket is listed.
 
@@ -73,6 +85,7 @@ description: |-
   - [ ] `docs/help/list.md` mentions the hint.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-23T10:45:22.511254+00:00
   actor: claude
@@ -177,4 +190,24 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T15:03:15.382424+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e60baced7f31671d7029c01a3650fe3a225a41349cd353033c43e47d55a942b
+- at: 2026-12-23T15:12:15.674461+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-23T15:12:29.738623+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
 fix_provider: claude

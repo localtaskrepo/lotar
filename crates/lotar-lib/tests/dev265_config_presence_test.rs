@@ -156,7 +156,7 @@ fn a_broken_instance_config_fails_add_without_writing() {
     assert!(!output.status.success(), "validate fails too\n{text}");
     let named = hub.canonicalize().unwrap().join("config.yml");
     assert!(text.contains(&format!("Invalid instance config ({})", named.display())), "names the file\n{text}");
-    assert!(!text.contains("All configurations are valid"), "{text}");
+    assert!(!text.contains("No errors in"), "{text}");
 }
 
 /// DEV-1303: a broken instance config fails a comment before it writes.

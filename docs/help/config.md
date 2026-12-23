@@ -96,9 +96,10 @@ lotar config validate [--project=PREFIX] [--global] [--fix] [--errors-only]
 
 Behavior:
 - With no flags, only the global configuration is validated. Pass `--project=PREFIX` to check a specific project directory, or combine `--global` and `--project` to validate both scopes in one run.
+- The closing line names what was checked (`No errors in the global configuration`). When other projects have a config, a hint names them (`Not checked: BACK, DEMO. ...`), in JSON too, as an `info` line. Check one with `--project=PREFIX`, or every project with [`lotar verify`](./verify.md), which also checks relationships and TODO comments.
 - `--project` expects the canonical project prefix/folder name.
 - Each scope's automation rules file is checked too, as saving it would (see [Automation validation](./automation.md#validation)).
-- `--errors-only` limits the report to validation errors (warnings stay hidden unless a JSON format consumer inspects them separately).
+- `--errors-only` limits the report to validation errors (warnings stay hidden, in JSON too).
 - `--fix` is reserved for future automated remediation. Today it only prints guidance when errors are present—you must still edit files manually.
 
 ### normalize
