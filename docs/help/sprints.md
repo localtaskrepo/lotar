@@ -13,22 +13,36 @@ lotar sprint <command> [OPTIONS]
 When a sprint is locked because its lifecycle timestamps are already set, you can manually override them from the CLI. Run the following command to reopen or adjust the recorded window in one step:
 
 ```bash
-lotar sprint update --sprint <id> --actual-closed-at <iso8601 timestamp> --actual-started-at <iso8601 timestamp>
+lotar sprint update --sprint <id> --actual-closed-at <date> --actual-started-at <date>
 ```
 
 Use an empty string (`""`) for either timestamp when you need to clear it entirely. Pairing both flags lets you resume a sprint by clearing the close time and correcting the start in a single invocation.
 
 ## Sprint lifecycle
 
-- `lotar sprint create [--label <text>] [--goal <text>] [--length <duration> | --ends-at <iso8601>] [--starts-at <iso8601>] [--capacity-points <n>] [--capacity-hours <n>] [--overdue-after <duration>] [--notes <text>] [--no-defaults]` — writes a new sprint file and seeds plan metadata. Unless `--no-defaults` is passed the handler merges your inputs with `sprint_defaults`, trims empty strings, and persists the result under `.tasks/@sprints/<id>.yml`.
+- `lotar sprint create [--label <text>] [--goal <text>] [--length <duration> | --ends-at <date>] [--starts-at <date>] [--capacity-points <n>] [--capacity-hours <n>] [--overdue-after <duration>] [--notes <text>] [--no-defaults]` — writes a new sprint file and seeds plan metadata. Unless `--no-defaults` is passed the handler merges your inputs with `sprint_defaults`, trims empty strings, and persists the result under `.tasks/@sprints/<id>.yml`.
 - `lotar sprint update <id|--sprint <id>> [OPTIONS]` — edits plan or actual metadata in-place. The command aborts if you omit mutation flags. All plan fields from `create` plus `--capacity-points`, `--capacity-hours`, and `--overdue-after` are available, as are `--actual-started-at` / `--actual-closed-at` for lifecycle correction. Supplying both `--length` and `--ends-at` is allowed; canonicalization keeps `plan.ends_at`, drops `plan.length`, and emits a warning so you know what was persisted. Pass an empty string (`""`) to clear any timestamp.
 - `lotar sprint list [--limit N] [--cleanup-missing]` / `lotar sprint show <id>` — inspect pending, active, overdue, or completed sprints. A sprint becomes overdue once it is past its end plus `plan.overdue_after` (for example `12h`); until then it stays active. Without a grace period it is overdue right after its end, and an unreadable value adds a status warning and counts as no grace. `--limit` must be greater than zero, and `--cleanup-missing` optionally runs the integrity cleanup routine before rendering; otherwise the handler surfaces which sprint IDs are still dangling so you can decide when to scrub them.
-- `lotar sprint start [<id>] [--at <iso8601|relative>] [--force] [--no-warn]` — records `actual.started_at`. When no ID is supplied the CLI selects the next pending sprint (preferring ones whose plan says they should already be running) and prints which sprint it chose. `--at` lets you backdate/future-date the start, `--force` overrides existing timestamps or restarts a sprint whose close time has been cleared, and `--no-warn` suppresses overdue/future/overlap notices when you intentionally diverge from the plan. By default the handler warns when other sprints remain active or overdue at the requested instant.
-- `lotar sprint close [<id>] [--at <iso8601|relative>] [--force] [--no-warn] [--review]` — records `actual.closed_at`. Without an explicit ID the handler closes the most recent active sprint. `--force` allows closing an unstarted sprint or resetting a prior close time, while `--review` immediately runs the review renderer after persisting. The handler warns when other sprints are still active and when the close time is overdue; both sets of notices respect the `--no-warn` flag.
+- `lotar sprint start [<id>] [--at <date>] [--force] [--no-warn]` — records `actual.started_at`. When no ID is supplied the CLI selects the next pending sprint (preferring ones whose plan says they should already be running) and prints which sprint it chose. `--at` lets you backdate/future-date the start, `--force` overrides an existing start (which must stay before a recorded close; clear the close time to restart the sprint), and `--no-warn` suppresses overdue/future/overlap notices when you intentionally diverge from the plan. By default the handler warns when other sprints remain active or overdue at the requested instant.
+- `lotar sprint close [<id>] [--at <date>] [--force] [--no-warn] [--review]` — records `actual.closed_at`. Without an explicit ID the handler closes the most recent active sprint. `--force` allows closing an unstarted sprint or resetting a prior close time, while `--review` immediately runs the review renderer after persisting. The handler warns when other sprints are still active and when the close time is overdue; both sets of notices respect the `--no-warn` flag.
 - `lotar sprint delete <id|--sprint <id>> [--force] [--cleanup-missing]` — removes the sprint file after an interactive confirmation (unless `--force`). JSON output and non-interactive input require `--force`; changing output format never confirms deletion. Deleting the file alone does **not** rewrite tasks; references linger until you run `--cleanup-missing` (invokes the same integrity cleanup used elsewhere) or call `lotar sprint cleanup-refs`. Use `--cleanup-missing` here when you want the sprint removal and membership cleanup to happen in one step. When the sprint file is removed but the reference cleanup fails, the command fails with `Sprint #N deleted, but cleaning task references failed: …`; the sprint is gone, so retry with `lotar sprint cleanup-refs N`.
 - `lotar sprint review [<id>]` — prints lifecycle timings, completion counts, and outstanding work. When no ID is supplied the handler picks the most relevant sprint: latest complete sprint, otherwise the active one, then the newest pending entry. Reviews are also available via `--format json`.
 - `lotar sprint stats [<id>]` — surfaces completion percentages, effort totals, and capacity utilisation alongside timeline metrics for the selected sprint. ID selection follows the same heuristic as `review`, and both the table and JSON payloads mirror the REST responses.
 - `lotar sprint summary [<id>]` — emits a concise status digest (started, overdue, blocked, and completion totals) formatted for quick CLI checks or chatops posts. JSON output uses the same payload as the REST/MCP summary endpoints so automated posts do not need to shell out separately.
+
+### Dates and durations
+
+Dates (`--starts-at`, `--ends-at`, `--actual-started-at`, `--actual-closed-at` and `--at`) take:
+
+- a date, `2026-12-20` (local midnight), or a timestamp, `2026-12-20T09:00:00Z` or `2026-12-20 09:00` (local time);
+- a keyword: `now`, `today`, `tomorrow`, `yesterday`, `next week`, `next monday`, `friday`;
+- an offset in days or weeks: `+2w`, `-1d`, `in 3 days`, `3 days ago`, `+1bd` (business days).
+
+`create` and `update` save a date or timestamp as given. A keyword or an offset is saved as the timestamp it means at that moment, so the sprint stays where you put it.
+
+`--length` takes days or weeks (`10d`, `2w`), longer than zero; `--overdue-after` takes hours, days or weeks (`12h`, `1d`), zero included. Both go up to ten years.
+
+A value that can't be read, and an end at or before its start (planned or actual), is an error that names the field and the value, and nothing is saved. The planned end may come before the actual start: that sprint started late. REST answers `400 INVALID_ARGUMENT`, MCP invalid params (`-32602`), and the web form shows the error and keeps what you typed. An update checks only the fields it sets, so a sprint file with an older bad value still loads with a warning and can be renamed or repaired.
 
 ### Lifecycle example
 

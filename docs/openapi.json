@@ -8455,21 +8455,21 @@
               "string",
               "null"
             ],
-            "description": "null is accepted and treated as omitted (no clear)."
+            "description": "Days or weeks, e.g. '2w'. null is accepted and treated as omitted (no clear)."
           },
           "ends_at": {
             "type": [
               "string",
               "null"
             ],
-            "description": "null is accepted and treated as omitted (no clear)."
+            "description": "YYYY-MM-DD, a timestamp, or relative text such as 'tomorrow' or '+2w', which is saved as a timestamp. Must be readable; the end must be after the start. null is accepted and treated as omitted (no clear)."
           },
           "starts_at": {
             "type": [
               "string",
               "null"
             ],
-            "description": "null is accepted and treated as omitted (no clear)."
+            "description": "YYYY-MM-DD, a timestamp, or relative text such as 'tomorrow' or '+2w', which is saved as a timestamp. Must be readable; the end must be after the start. null is accepted and treated as omitted (no clear)."
           },
           "capacity_points": {
             "type": [
@@ -8492,7 +8492,7 @@
               "string",
               "null"
             ],
-            "description": "null is accepted and treated as omitted (no clear)."
+            "description": "Hours, days or weeks, e.g. '12h'. null is accepted and treated as omitted (no clear)."
           },
           "notes": {
             "type": [
@@ -8716,21 +8716,21 @@
               "string",
               "null"
             ],
-            "description": "null is accepted and treated as omitted (no clear)."
+            "description": "Days or weeks, e.g. '2w'. null is accepted and treated as omitted (no clear)."
           },
           "ends_at": {
             "type": [
               "string",
               "null"
             ],
-            "description": "null is accepted and treated as omitted (no clear)."
+            "description": "YYYY-MM-DD, a timestamp, or relative text such as 'tomorrow' or '+2w', which is saved as a timestamp. Must be readable; the end must be after the start. null is accepted and treated as omitted (no clear)."
           },
           "starts_at": {
             "type": [
               "string",
               "null"
             ],
-            "description": "null is accepted and treated as omitted (no clear)."
+            "description": "YYYY-MM-DD, a timestamp, or relative text such as 'tomorrow' or '+2w', which is saved as a timestamp. Must be readable; the end must be after the start. null is accepted and treated as omitted (no clear)."
           },
           "capacity_points": {
             "type": [
@@ -8753,7 +8753,7 @@
               "string",
               "null"
             ],
-            "description": "null is accepted and treated as omitted (no clear)."
+            "description": "Hours, days or weeks, e.g. '12h'. null is accepted and treated as omitted (no clear)."
           },
           "notes": {
             "type": [
@@ -8767,14 +8767,14 @@
               "string",
               "null"
             ],
-            "description": "null clears the stored value; omitted leaves it unchanged."
+            "description": "YYYY-MM-DD, a timestamp, or relative text such as 'tomorrow' or '+2w', which is saved as a timestamp. Must be readable; the end must be after the start. null clears the stored value; omitted leaves it unchanged."
           },
           "actual_closed_at": {
             "type": [
               "string",
               "null"
             ],
-            "description": "null clears the stored value; omitted leaves it unchanged."
+            "description": "YYYY-MM-DD, a timestamp, or relative text such as 'tomorrow' or '+2w', which is saved as a timestamp. Must be readable; the end must be after the start. null clears the stored value; omitted leaves it unchanged."
           }
         },
         "required": [

@@ -43,12 +43,12 @@ pub(super) fn make_sprint_create_tool() -> Value {
             "properties": {
                 "label": {"type": ["string", "null"]},
                 "goal": {"type": ["string", "null"]},
-                "plan_length": {"type": ["string", "null"]},
-                "ends_at": {"type": ["string", "null"]},
-                "starts_at": {"type": ["string", "null"]},
+                "plan_length": {"type": ["string", "null"], "description": "Days or weeks, e.g. 10d or 2w."},
+                "ends_at": {"type": ["string", "null"], "description": "YYYY-MM-DD, an RFC3339 timestamp, or relative (tomorrow, +2w), which is saved as a timestamp."},
+                "starts_at": {"type": ["string", "null"], "description": "YYYY-MM-DD, an RFC3339 timestamp, or relative (tomorrow, +2w), which is saved as a timestamp."},
                 "capacity_points": {"type": ["integer", "null"], "minimum": 0},
                 "capacity_hours": {"type": ["integer", "null"], "minimum": 0},
-                "overdue_after": {"type": ["string", "null"]},
+                "overdue_after": {"type": ["string", "null"], "description": "Hours, days or weeks, e.g. 12h or 1d."},
                 "notes": {"type": ["string", "null"]},
                 "skip_defaults": {"type": "boolean", "description": "Omit for false; null is not supported by the shared request DTO."}
             },
@@ -68,15 +68,15 @@ pub(super) fn make_sprint_update_tool() -> Value {
                 "sprint_id": {"type": ["integer", "null"], "minimum": 1, "description": "Numeric sprint id (preferred)."},
                 "label": {"type": ["string", "null"]},
                 "goal": {"type": ["string", "null"]},
-                "plan_length": {"type": ["string", "null"]},
-                "ends_at": {"type": ["string", "null"]},
-                "starts_at": {"type": ["string", "null"]},
+                "plan_length": {"type": ["string", "null"], "description": "Days or weeks, e.g. 10d or 2w."},
+                "ends_at": {"type": ["string", "null"], "description": "YYYY-MM-DD, an RFC3339 timestamp, or relative (tomorrow, +2w), which is saved as a timestamp."},
+                "starts_at": {"type": ["string", "null"], "description": "YYYY-MM-DD, an RFC3339 timestamp, or relative (tomorrow, +2w), which is saved as a timestamp."},
                 "capacity_points": {"type": ["integer", "null"], "minimum": 0, "description": "Integer sets; null clears; omit leaves unchanged."},
                 "capacity_hours": {"type": ["integer", "null"], "minimum": 0, "description": "Integer sets; null clears; omit leaves unchanged."},
-                "overdue_after": {"type": ["string", "null"]},
+                "overdue_after": {"type": ["string", "null"], "description": "Hours, days or weeks, e.g. 12h or 1d."},
                 "notes": {"type": ["string", "null"]},
-                "actual_started_at": {"type": ["string", "null"], "description": "RFC3339 timestamp, null clears."},
-                "actual_closed_at": {"type": ["string", "null"], "description": "RFC3339 timestamp, null clears."}
+                "actual_started_at": {"type": ["string", "null"], "description": "YYYY-MM-DD, an RFC3339 timestamp, or relative (yesterday, 3 days ago), which is saved as a timestamp; null clears."},
+                "actual_closed_at": {"type": ["string", "null"], "description": "YYYY-MM-DD, an RFC3339 timestamp, or relative (yesterday, 3 days ago), which is saved as a timestamp; null clears."}
             },
             "additionalProperties": false
         }

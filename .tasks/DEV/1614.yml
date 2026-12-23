@@ -1,17 +1,19 @@
 title: CLI writes give up on a busy storage lock after 2 s, so agents lose comments and tickets and retry by hand
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T02:13:56.005254+00:00
-modified: 2026-12-23T06:22:54.293961+00:00
+modified: 2026-12-23T07:11:47.303548+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1599
   - DEV-1265
   - DEV-815
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e13a865aa01def2ee673048462dbbba968e96bc999df595c19837f66c14a4d1
 description: |-
   A `lotar` write from the command line waits 2 s for a busy task or sprint lock (`DEFAULT_STORAGE_LOCK_WAIT` in `crates/lotar-core/src/storage/safety.rs`), then fails with `Storage lock ... is still busy after 2 seconds; ... mutation was not run`. In a script that goes on after the error, that write is simply missing. Automation `run` commands already wait 30 s for this reason (DEV-1265, `RUN_LOCK_WAIT_MS` in `automation_service.rs`); an agent's own commands don't.
 
@@ -49,3 +51,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-23T07:11:35.110128+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T07:11:47.303548+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e13a865aa01def2ee673048462dbbba968e96bc999df595c19837f66c14a4d1

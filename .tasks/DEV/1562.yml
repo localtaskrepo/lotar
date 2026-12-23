@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review'
 created: 2026-12-22T18:50:24.626238+00:00
-modified: 2026-12-23T02:24:58.335528+00:00
+modified: 2026-12-23T07:08:38.482928+00:00
 effort: 3.96pt
 relationships:
   depends_on:
@@ -59,6 +59,7 @@ comments:
     - The text is now 2,597 characters; the test `built_in_instructions_stay_short` allows 2,600. If both tickets add text, whoever lands second has to shorten it.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1b2efdd90ea4eb0faaaf7da22d6517fa818a46b9cb023befecad16f61a1eccd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05adba36ec27ff57ee000784c1b28c275b8a92f3c6daca2fada71a06382f4e7
 description: |-
   DEV-1554 lets `lotar show` take several IDs, `--comment 3,5-7` and `--last <N>`. Agents learn the command from the job prompt and skills, which still name only one ID and `--comment <N>`, so the shell loops DEV-1554 counted keep going.
 
@@ -168,4 +169,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1596"]}'
+- at: 2026-12-23T07:08:38.482928+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05adba36ec27ff57ee000784c1b28c275b8a92f3c6daca2fada71a06382f4e7
 fix_provider: claude

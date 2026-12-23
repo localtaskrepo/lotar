@@ -55,7 +55,106 @@ fn clean_patch_text(value: Option<String>) -> Option<String> {
     })
 }
 
+/// Check a date about to be saved (DEV-1590). An absolute date stays as
+/// given; a relative or keyword one becomes the timestamp it means now, so
+/// the sprint does not move with every read.
+fn check_date(field: &str, value: &mut Option<String>) -> LoTaRResult<()> {
+    let Some(text) = value.as_deref().map(str::trim).filter(|text| !text.is_empty()) else {
+        return Ok(());
+    };
+    let instant = time::parse_human_datetime_to_utc(text).map_err(|err| LoTaRError::ValidationError(format!("{field}: {err}")))?;
+    if time::parse_stored_due(text).is_none() {
+        *value = Some(instant.to_rfc3339());
+    }
+    Ok(())
+}
+
+/// Check a length or grace period about to be saved, by the rules of the
+/// configured defaults (DEV-111).
+fn check_duration(field: &str, value: Option<&str>, parse: fn(&str) -> Result<jiff::SignedDuration, String>) -> LoTaRResult<()> {
+    match value.map(str::trim).filter(|text| !text.is_empty()) {
+        Some(text) => parse(text).map(|_| ()).map_err(|err| LoTaRError::ValidationError(format!("{field}: {err}"))),
+        None => Ok(()),
+    }
+}
+
+/// Refuse an end at or before its start. A side that is missing or, in an
+/// older file, unreadable is not compared.
+fn check_order(start: (&str, Option<&str>), end: (&str, Option<&str>)) -> LoTaRResult<()> {
+    let (Some(start_text), Some(end_text)) = (start.1, end.1) else {
+        return Ok(());
+    };
+    match (time::parse_optional_datetime(start_text), time::parse_optional_datetime(end_text)) {
+        (Some(starts), Some(ends)) if ends <= starts => {
+            Err(LoTaRError::ValidationError(format!("{}: '{end_text}' must be after {} '{start_text}'", end.0, start.0)))
+        }
+        _ => Ok(()),
+    }
+}
+
+fn check_plan_order(sprint: &Sprint) -> LoTaRResult<()> {
+    let plan = sprint.plan.as_ref();
+    check_order(("starts_at", plan.and_then(|plan| plan.starts_at.as_deref())), ("ends_at", plan.and_then(|plan| plan.ends_at.as_deref())))
+}
+
+fn check_actual_order(sprint: &Sprint) -> LoTaRResult<()> {
+    let actual = sprint.actual.as_ref();
+    check_order(
+        ("actual_started_at", actual.and_then(|actual| actual.started_at.as_deref())),
+        ("actual_closed_at", actual.and_then(|actual| actual.closed_at.as_deref())),
+    )
+}
+
+/// Check every date and duration of a sprint about to be created, before the
+/// configured defaults are added: a bad default only warns (DEV-111).
+fn check_new_sprint(sprint: &mut Sprint) -> LoTaRResult<()> {
+    if let Some(plan) = sprint.plan.as_mut() {
+        check_date("starts_at", &mut plan.starts_at)?;
+        check_date("ends_at", &mut plan.ends_at)?;
+        check_duration("plan_length", plan.length.as_deref(), time::parse_sprint_length)?;
+        check_duration("overdue_after", plan.overdue_after.as_deref(), time::parse_sprint_overdue_after)?;
+    }
+    if let Some(actual) = sprint.actual.as_mut() {
+        check_date("actual_started_at", &mut actual.started_at)?;
+        check_date("actual_closed_at", &mut actual.closed_at)?;
+    }
+    check_plan_order(sprint)?;
+    check_actual_order(sprint)
+}
+
 impl SprintMetadataPatch {
+    /// The patch with its dates and durations checked and relative dates
+    /// resolved. Fields it leaves alone are not looked at, so a sprint with
+    /// an old unreadable value can still be edited.
+    fn checked(&self) -> LoTaRResult<Self> {
+        let mut patch = self.clone();
+        for (field, value) in [
+            ("starts_at", &mut patch.starts_at),
+            ("ends_at", &mut patch.ends_at),
+            ("actual_started_at", &mut patch.actual_started_at),
+            ("actual_closed_at", &mut patch.actual_closed_at),
+        ] {
+            if let Some(value) = value {
+                check_date(field, value)?;
+            }
+        }
+        check_duration("plan_length", self.plan_length.as_ref().and_then(Option::as_deref), time::parse_sprint_length)?;
+        check_duration("overdue_after", self.overdue_after.as_ref().and_then(Option::as_deref), time::parse_sprint_overdue_after)?;
+        Ok(patch)
+    }
+
+    /// Check the start and end this patch sets against each other, in
+    /// `target`, the sprint it was applied to.
+    fn check_order_in(&self, target: &Sprint) -> LoTaRResult<()> {
+        if self.starts_at.is_some() || self.ends_at.is_some() {
+            check_plan_order(target)?;
+        }
+        if self.actual_started_at.is_some() || self.actual_closed_at.is_some() {
+            check_actual_order(target)?;
+        }
+        Ok(())
+    }
+
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
     }
@@ -243,6 +342,7 @@ impl SprintService {
     }
 
     pub fn create(storage: &mut Storage, mut sprint: Sprint, defaults: Option<&SprintDefaultsConfig>) -> LoTaRResult<SprintOperationOutcome> {
+        check_new_sprint(&mut sprint)?;
         let applied_defaults = defaults.map(|defaults| apply_sprint_defaults(&mut sprint, defaults)).unwrap_or_default();
         let warnings = sprint.canonicalize();
         let now = time::now_rfc3339();
@@ -260,6 +360,8 @@ impl SprintService {
         Ok(SprintOperationOutcome { record: SprintRecord { id: next_id, sprint }, warnings, applied_defaults, changed: true })
     }
 
+    /// Replace the whole record as given, unchecked. Edits of dates and
+    /// other metadata go through [`Self::update_with_patch`].
     pub fn update(storage: &mut Storage, id: u32, sprint: Sprint) -> LoTaRResult<SprintOperationOutcome> {
         let dir = Sprint::dir(&storage.root_path);
         if !dir.exists() {
@@ -303,6 +405,7 @@ impl SprintService {
             if !path.exists() {
                 return Err(LoTaRError::SprintNotFound(id));
             }
+            let patch = patch.checked()?;
             let (_, current) = Self::load_entry(&path)?;
             // Mirror read canonicalization first so only conflicts the
             // patch itself introduces surface as warnings, matching the
@@ -311,6 +414,7 @@ impl SprintService {
             let _ = baseline.canonicalize();
             let mut candidate = baseline.clone();
             patch.apply_to(&mut candidate);
+            patch.check_order_in(&candidate)?;
             let warnings = candidate.canonicalize();
             if candidate == baseline {
                 return Ok(SprintOperationOutcome { record: SprintRecord { id, sprint: baseline }, warnings, applied_defaults: Vec::new(), changed: false });

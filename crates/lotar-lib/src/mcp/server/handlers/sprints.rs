@@ -244,6 +244,7 @@ pub(crate) fn handle_sprint_create(req: JsonRpcRequest) -> JsonRpcResponse {
     });
     match result {
         Ok(response) => text_result(req.id, &response),
+        Err(LoTaRError::ValidationError(message)) => err(req.id, -32602, &format!("Invalid params: {message}"), None),
         Err(error) => domain_service_error(req.id, "Failed to create sprint", &error),
     }
 }
@@ -278,6 +279,7 @@ pub(crate) fn handle_sprint_update(req: JsonRpcRequest) -> JsonRpcResponse {
     match result {
         Ok(response) => text_result(req.id, &response),
         Err(LoTaRError::SprintNotFound(_)) => err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None),
+        Err(LoTaRError::ValidationError(message)) => err(req.id, -32602, &format!("Invalid params: {message}"), None),
         Err(error) => domain_service_error(req.id, "Failed to update sprint", &error),
     }
 }

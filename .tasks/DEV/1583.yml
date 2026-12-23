@@ -1,11 +1,11 @@
 title: 'lotar list: one search over every registered repo, instead of a shell loop over folders'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-22T21:30:42.935830+00:00
-modified: 2026-12-23T05:32:38.321712+00:00
+modified: 2026-12-23T07:10:48.074266+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -15,6 +15,7 @@ relationships:
   - DEV-1582
   - DEV-1588
   - DEV-1611
+  - DEV-1575
 comments:
 - date: 2026-12-22T23:15:49.697751+00:00
   author: claude
@@ -65,9 +66,51 @@ comments:
     - Skip that invalid root before sibling discovery, or restrict a configless direct tasks folder to its own tickets. Extend the existing `plain` fixture in `dev1583_list_all_repos_test.rs` with an unregistered neighbor and verify its tickets stay out.
     - Reviewed `f8dbc7c68` against `main`, related tickets, help, registry, hub and storage paths. Found this by code inspection. Worktree setup, `npm run lint`, `npm run test:rust` (808 targeted tests), `npm run test:changed` (perf budgets) and `git diff --check` passed. Full suites left for merge.
   job: job-20261223T015945.768Z-177
+- date: 2026-12-23T07:05:26.681543+00:00
+  author: claude
+  text: |-
+    Fixed: a registered checkout without `.tasks` no longer lists tickets of the unregistered repos next to it.
+
+    - **Finding confirmed:** the review read HEAD `f8dbc7c68`. The extended `plain` test failed first, with `plain/PRV-1` in the list.
+    - **Fix:** in `all_repos.rs`, a registered path that isn't a `.tasks` folder lists only its own tickets; the folders beside it are not searched. The warning stays.
+    - **Wider than the finding:** the same leak happened, without a warning, when the checkout had a `config.yml` of another tool. The rule covers that too, and the test checks it.
+    - **Side effect:** a registered tasks folder with another name than `.tasks` no longer brings in workspaces next to it. Register those to list them. The current folder works as before.
+    - **Docs:** `docs/help/list.md` says so.
+  report:
+    commits:
+    - hash: c7cf7975d
+      what: lotar list --all-repos, with the review finding fixed (amended)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar -p lotar-lib dev1583 serve_features
+      result: passed
+    - command: cargo nextest run -p lotar-lib help_module docs_test dev1583
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: left for the merge
+    next: Review again
+  job: job-20261223T070022.076Z-340
+- date: 2026-12-23T07:10:12.676165+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** HEAD `c7cf7975d` (one commit on `main`, no newer ticket branch). I read the diff, the ticket's "Done when", comments #1–#5, `storage/locator.rs` and the hub route.
+    - **Last finding fixed:** `all_repos.rs` `registered()` now finds sibling workspaces only for this folder and for registered `.tasks` folders. A registered checkout, with or without another tool's `config.yml`, lists only its own tickets. The `plain`/`private` fixture in `dev1583_list_all_repos_test.rs` covers both cases. `docs/help/list.md` documents the rule.
+    - **Done when:** every item is met and covered by a test in temporary workspaces. Output without `--all-repos` is unchanged.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` (ok), `npm run lint` (passed), `npm run test:rust -- -E 'test(/dev1583|list|task_list|task_query|serve_features|search|sort|project/)'` (596 passed), `npm run test:changed` (passed). The worktree is still clean. The full suites are left for the merge.
+    - **For the merge:** `main` moved on, and `git merge-tree` reports conflicts in `crates/lotar-lib/src/routes/tasks/mod.rs` and `tests/integration.rs`. DEV-1575 (`4152d34e1`) split the hub loop into `query_folders`, which uses `order_results`, a function this branch removes. The rebase must move `query_folders` onto `run_in_folders` and keep DEV-1575's callers working. The overlap with DEV-1584 from comment #1 still applies.
+    - No new tickets filed.
+  job: job-20261223T070620.742Z-343
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3a7c3a1dd96935b99a2d30ffa0b7b56f896314ad9baf8b9de283f34357ec71
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af38f968a1b3c31c83f19cf8f99c2de73a026b8f520bc7b1a6b2d3507179d52a2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95c60949670b2708634968b0015445cb5751350251de4843e58b4084c00d69ac
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9dd662e5767bc313e2127ad1d27110cb1be65ce63f0042a48303e0163342729
 description: |-
   `lotar list` reads one tasks folder. An agent that asks "is this filed in any repo?" or "what is open everywhere?" writes a shell loop over a hand-typed list of repo folders. From 2026-12-18 to 2026-12-22, about 39 Claude and Codex sessions on this Mac did that (64 calls), and up to 39 more listed several folders one after another in one command (counted by command pattern, so approximate). The typed lists differ, so a repo is easily left out.
 
@@ -205,4 +248,52 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1611"]}'
+- at: 2026-12-23T07:00:41.071222+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T07:00:48.113694+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95c60949670b2708634968b0015445cb5751350251de4843e58b4084c00d69ac
+- at: 2026-12-23T07:06:05.494069+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-23T07:07:10.910624+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9dd662e5767bc313e2127ad1d27110cb1be65ce63f0042a48303e0163342729
+- at: 2026-12-23T07:10:15.025180+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1575"]}'
+- at: 2026-12-23T07:10:16.454012+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare, review-returned
+    new: backend, spare, review-returned, review-passed
+- at: 2026-12-23T07:10:48.074266+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-returned, review-passed
+    new: backend, spare, review-returned
 fix_provider: claude

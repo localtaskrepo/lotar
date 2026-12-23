@@ -46,6 +46,8 @@ function emptyForm(): SprintFormState {
  */
 export function useSprintForm() {
     const form = reactive<SprintFormState>(emptyForm())
+    /** The form as filled from the sprint being edited. */
+    let filled: SprintFormState | null = null
 
     let updatingLengthFromDates = false
     let updatingEndFromLength = false
@@ -107,21 +109,43 @@ export function useSprintForm() {
 
     function resetForm() {
         Object.assign(form, emptyForm())
+        filled = null
     }
 
     function fillFormFromSprint(sprint: SprintListItem) {
-        Object.assign(form, {
+        const starts_at = toDateTimeInputValue(sprint.planned_start)
+        const ends_at = toDateTimeInputValue(sprint.planned_end)
+        const startTs = dateTimeInputToTimestamp(starts_at)
+        const endTs = dateTimeInputToTimestamp(ends_at)
+        // The length the dates give, as the watchers above would set it.
+        const fromDates = startTs !== null && endTs !== null ? planLengthBetween(startTs, endTs) : null
+        filled = {
             label: sprint.label ?? sprint.display_name,
             goal: sprint.goal ?? '',
-            plan_length: sprint.plan_length ?? '',
-            ends_at: toDateTimeInputValue(sprint.planned_end),
-            starts_at: toDateTimeInputValue(sprint.planned_start),
+            plan_length: fromDates ?? sprint.plan_length ?? '',
+            ends_at,
+            starts_at,
             capacity_points: sprint.capacity_points != null ? String(sprint.capacity_points) : '',
             capacity_hours: sprint.capacity_hours != null ? String(sprint.capacity_hours) : '',
             overdue_after: sprint.overdue_after ?? '',
             notes: sprint.notes ?? '',
             skip_defaults: false,
-        } satisfies SprintFormState)
+        }
+        Object.assign(form, filled)
+    }
+
+    /**
+     * The plan length to send. An end date replaces the length, and the
+     * length worked out from the dates ("2w 1d 2h") is not one the server
+     * takes. Text that is no length goes along, so the server refuses it.
+     */
+    function lengthToSend(): string {
+        const length = toTrimmedString(form.plan_length)
+        return form.ends_at && addPlanLength(0, length) !== null ? '' : length
+    }
+
+    function edited(...fields: Array<keyof SprintFormState>): boolean {
+        return fields.some((field) => !filled || form[field] !== filled[field])
     }
 
     /** Create payload with only the fields that were filled in. */
@@ -129,7 +153,7 @@ export function useSprintForm() {
         const payload: SprintCreateRequest = { label }
         const goal = toTrimmedString(form.goal)
         if (goal) payload.goal = goal
-        const planLength = toTrimmedString(form.plan_length)
+        const planLength = lengthToSend()
         if (planLength) payload.plan_length = planLength
         const endsAt = fromDateTimeInputValue(form.ends_at)
         if (endsAt) payload.ends_at = endsAt
@@ -147,20 +171,27 @@ export function useSprintForm() {
         return payload
     }
 
-    /** Update payload for every field; blanks clear the stored value. */
+    /**
+     * Update payload; blanks clear the stored value. Dates and the grace
+     * period are sent only when edited: the server checks what it is sent,
+     * and an older sprint may hold values it would refuse.
+     */
     function updatePayload(sprint: number, label: string): SprintUpdateRequest {
-        return {
+        const payload: SprintUpdateRequest = {
             sprint,
             label,
             goal: toTrimmedString(form.goal),
-            plan_length: toTrimmedString(form.plan_length),
-            ends_at: fromDateTimeInputValue(form.ends_at) ?? '',
-            starts_at: fromDateTimeInputValue(form.starts_at) ?? '',
-            overdue_after: toTrimmedString(form.overdue_after),
             notes: toStringValue(form.notes),
             capacity_points: parseNumberInput(form.capacity_points),
             capacity_hours: parseNumberInput(form.capacity_hours),
         }
+        if (edited('starts_at', 'ends_at', 'plan_length')) {
+            payload.plan_length = lengthToSend()
+            payload.ends_at = fromDateTimeInputValue(form.ends_at) ?? ''
+            payload.starts_at = fromDateTimeInputValue(form.starts_at) ?? ''
+        }
+        if (edited('overdue_after')) payload.overdue_after = toTrimmedString(form.overdue_after)
+        return payload
     }
 
     return { form, resetForm, fillFormFromSprint, createPayload, updatePayload }

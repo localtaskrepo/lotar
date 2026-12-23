@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import type { TaskDTO } from '../api/types'
+import type { SprintListItem, TaskDTO } from '../api/types'
 import { useSprintForm } from '../composables/useSprintForm'
 import {
     addPlanLength,
@@ -133,5 +133,46 @@ describe('useSprintForm', () => {
             ends_at: '',
             capacity_hours: null,
         })
+    })
+
+    it('leaves the length out when an end is sent, and keeps text it cannot read', async () => {
+        const { form, createPayload } = useSprintForm()
+        form.starts_at = '2026-06-01T09:00'
+        form.ends_at = '2026-06-16T11:00'
+        await nextTick()
+        expect(form.plan_length).toBe('2w 1d 2h')
+        expect(createPayload('S1').plan_length).toBeUndefined()
+        expect(createPayload('S1').ends_at).toBeTruthy()
+
+        form.plan_length = 'banana'
+        await nextTick()
+        expect(createPayload('S1').plan_length).toBe('banana')
+    })
+
+    it('sends dates and the grace period only when they were edited', async () => {
+        const { form, fillFormFromSprint, updatePayload } = useSprintForm()
+        fillFormFromSprint({
+            id: 4,
+            display_name: 'Old',
+            label: 'Old',
+            planned_start: '2026-06-15T09:00:30Z',
+            planned_end: '2026-06-01T09:00:00Z',
+            overdue_after: 'xx',
+        } as SprintListItem)
+        await nextTick()
+        form.label = 'Renamed'
+        const renamed = updatePayload(4, 'Renamed')
+        for (const field of ['starts_at', 'ends_at', 'plan_length', 'overdue_after']) {
+            expect(renamed).not.toHaveProperty(field)
+        }
+
+        form.ends_at = '2026-07-01T09:00'
+        form.overdue_after = ''
+        await nextTick()
+        const edited = updatePayload(4, 'Renamed')
+        expect(edited.starts_at).toBeTruthy()
+        expect(edited.ends_at).toBeTruthy()
+        expect(edited.plan_length).toBe('')
+        expect(edited.overdue_after).toBe('')
     })
 })

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T22:09:30.920547+00:00
-modified: 2026-12-23T05:43:52.492530+00:00
+modified: 2026-12-23T07:14:55.420231+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -87,6 +87,48 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20261223T053917.315Z-301
+- date: 2026-12-23T07:14:55.420231+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push` could not run: did not finish within 600s.
+
+    - Rebased `agent/DEV-1590` onto `main` (`82c45eb29b85`): `2a119b096871`
+    - Waited 49 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `2a119b096871`: https://github.com/localtaskrepo/lotar/actions/runs/51261928375
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1590` onto `main` (`c0c4b2b6fbe3`): `3faa6697f54c`
+    - The CI run passed on `2a119b096871`, and the rebase onto `main` was clean: `3faa6697f54c` landed without a new run
+    - Fast-forwarded `main` to `3faa6697f54c`
+    - Amended the pending `.tasks` changes into the merged commit: `5f8af147490f`
+  report:
+    commits:
+    - hash: 363081c37
+      what: 'DEV-1586 Automation: a misspelled event or action key passes config validate, and the rule silently does nothing'
+    - hash: 784756a29
+      what: DEV-1593 T3 Code and Amp jobs pass bans harnessmux can't enforce; the next harnessmux refuses to start them
+    - hash: cb55fc5b1
+      what: 'DEV-1573 Board: has:waiting never loads on the all-projects board, the list looks up each ticket''s folder on disk'
+    - hash: 600bfc0ae
+      what: 'DEV-1596 lotar status: set or clear the assignee in the same command'
+    - hash: db241f346
+      what: DEV-1580 Scan, Config and Automation on a hub don't say which folder they act on
+    - hash: 8dcca57c5
+      what: 'DEV-1587 Automation: saving rules over REST deletes a rule lotar can''t parse, and all comments in the file'
+    - hash: c0c4b2b6f
+      what: DEV-1423 Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
+    - hash: 3faa6697f
+      what: 'DEV-1590 Sprint dates: ''tomorrow'' is saved as text, so the sprint moves every day; unreadable or reversed dates are saved too'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51261928375, on `2a119b096871` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51261928375, on `2a119b096871` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51261928375, on `2a119b096871` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14aac05939891c670d175dd1140d5738f2acde24a6455b7c134f0487b44b47bd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c572e9918aef92d0dac3adbf6c227d48ff329c609b09cbe259e80d05404899e

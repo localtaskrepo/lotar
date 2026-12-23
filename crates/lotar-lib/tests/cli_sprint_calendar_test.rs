@@ -80,16 +80,8 @@ issue.priorities: [Low, Medium, High]
     completed_doc.actual = Some(SprintActual { started_at: Some(completed_start.to_rfc3339()), closed_at: Some(completed_end.to_rfc3339()) });
     SprintService::update(&mut storage, completed_id, completed_doc).expect("close sprint");
 
-    let broken = Sprint {
-        plan: Some(SprintPlan {
-            label: Some("Broken Sprint".to_string()),
-            goal: None,
-            starts_at: Some("not-a-timestamp".to_string()),
-            ..SprintPlan::default()
-        }),
-        ..Sprint::default()
-    };
-    SprintService::create(&mut storage, broken, None).expect("create broken sprint");
+    // A create refuses this date (DEV-1590); older files may still hold it.
+    std::fs::write(fixtures.tasks_root.join("@sprints/4.yml"), "plan:\n  label: Broken Sprint\n  starts_at: not-a-timestamp\n").expect("write broken sprint");
 
     let mut cmd = common::cargo_bin_in(&fixtures);
     let output = cmd.args(["--format", "json", "sprint", "calendar", "--include-complete"]).assert().success().get_output().stdout.clone();

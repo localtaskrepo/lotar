@@ -125,10 +125,10 @@ pub struct SprintCreateArgs {
     /// Planned relative length (e.g. 2w, 10d)
     #[arg(long = "length")]
     pub plan_length: Option<String>,
-    /// Planned end timestamp (ISO8601)
+    /// Planned end date: YYYY-MM-DD, a timestamp, or relative (tomorrow, +2w)
     #[arg(long)]
     pub ends_at: Option<String>,
-    /// Planned start timestamp (ISO8601)
+    /// Planned start date: YYYY-MM-DD, a timestamp, or relative (tomorrow, +2w)
     #[arg(long)]
     pub starts_at: Option<String>,
     /// Planned velocity capacity in points
@@ -165,10 +165,10 @@ pub struct SprintUpdateArgs {
     /// Planned relative length (e.g. 2w, 10d)
     #[arg(long = "length")]
     pub plan_length: Option<String>,
-    /// Planned end timestamp (ISO8601)
+    /// Planned end date: YYYY-MM-DD, a timestamp, or relative (tomorrow, +2w)
     #[arg(long)]
     pub ends_at: Option<String>,
-    /// Planned start timestamp (ISO8601)
+    /// Planned start date: YYYY-MM-DD, a timestamp, or relative (tomorrow, +2w)
     #[arg(long)]
     pub starts_at: Option<String>,
     /// Planned velocity capacity in points
@@ -183,10 +183,10 @@ pub struct SprintUpdateArgs {
     /// Freeform notes captured in the plan
     #[arg(long)]
     pub notes: Option<String>,
-    /// Observed start timestamp (ISO8601)
+    /// Observed start date: YYYY-MM-DD, a timestamp, or relative (yesterday, 3 days ago)
     #[arg(long = "actual-started-at")]
     pub actual_started_at: Option<String>,
-    /// Observed close timestamp (ISO8601)
+    /// Observed close date: YYYY-MM-DD, a timestamp, or relative (yesterday, 3 days ago)
     #[arg(long = "actual-closed-at")]
     pub actual_closed_at: Option<String>,
 }

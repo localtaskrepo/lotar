@@ -139,7 +139,7 @@ pub fn parse_human_datetime_to_utc(s: &str) -> Result<Timestamp, String> {
 
     // Date only YYYY-MM-DD (local midnight)
     if let Ok(d) = Date::strptime("%Y-%m-%d", &lower)
-        && let Some(dt) = local_midnight(d)
+        && let Some(dt) = earliest_local_instant(d)
     {
         return Ok(dt);
     }
@@ -168,17 +168,12 @@ pub fn parse_human_datetime_to_utc(s: &str) -> Result<Timestamp, String> {
     // Relative offsets from now. Whole-day/week offsets use local date
     // arithmetic (snapped to local midnight) so results stay on the same
     // calendar date across DST transitions instead of drifting ±1 day.
-    if let Some(off) = parse_signed_simple_offset(&lower) {
-        return Ok(offset_from_local_today(whole_days(off)));
-    }
-    if let Some(off) = parse_in_offset(&lower) {
-        return Ok(offset_from_local_today(whole_days(off)));
-    }
-    if let Some(off) = parse_ago_offset(&lower) {
-        return Ok(offset_from_local_today(-whole_days(off)));
+    let offset = parse_signed_simple_offset(&lower).or_else(|| parse_in_offset(&lower)).or_else(|| parse_ago_offset(&lower).map(|off| -off));
+    if let Some(dt) = offset.and_then(|off| offset_from_local_today(whole_days(off))) {
+        return Ok(dt);
     }
     if let Some(n) = parse_business_days_offset(&lower)
-        && let Some(dt) = local_midnight(add_business_days(local_today(), n))
+        && let Some(dt) = add_business_days(local_today(), n).and_then(local_midnight)
     {
         return Ok(dt);
     }
@@ -188,9 +183,12 @@ pub fn parse_human_datetime_to_utc(s: &str) -> Result<Timestamp, String> {
 
 /// Whole-day offset from today, computed in local date arithmetic and snapped
 /// to local midnight (DST-safe). Falls back to instant arithmetic if the
-/// resulting local midnight is ambiguous or nonexistent.
-fn offset_from_local_today(n: i64) -> Timestamp {
-    local_midnight(local_today() + days(n)).unwrap_or_else(|| Timestamp::now() + days(n))
+/// resulting local midnight is ambiguous or nonexistent. `None` when the
+/// date is out of range.
+fn offset_from_local_today(n: i64) -> Option<Timestamp> {
+    let offset = try_days(n)?;
+    let date = local_today().checked_add(offset).ok()?;
+    local_midnight(date).or_else(|| Timestamp::now().checked_add(offset).ok())
 }
 
 /// Parse since/until window. Defaults: since=now-30d, until=now.
@@ -421,7 +419,7 @@ fn parse_signed_simple_offset(s: &str) -> Option<Duration> {
     {
         let num_part = &rest[..rest.len() - 1];
         if let Ok(n) = num_part.parse::<i64>() {
-            return Some(if unit == 'd' { days(sign * n) } else { weeks(sign * n) });
+            return if unit == 'd' { try_days(sign * n) } else { try_weeks(sign * n) };
         }
     }
     // spaced: +/-10 day(s), +/-2 week(s)
@@ -431,10 +429,10 @@ fn parse_signed_simple_offset(s: &str) -> Option<Duration> {
     {
         let unit = parts[1].to_lowercase();
         if unit.starts_with("day") {
-            return Some(days(sign * n));
+            return try_days(sign * n);
         }
         if unit.starts_with("week") {
-            return Some(weeks(sign * n));
+            return try_weeks(sign * n);
         }
     }
     None
@@ -449,10 +447,10 @@ fn parse_in_offset(s: &str) -> Option<Duration> {
         {
             let unit = parts[1].to_lowercase();
             if unit.starts_with('d') || unit.starts_with("day") {
-                return Some(days(n));
+                return try_days(n);
             }
             if unit.starts_with('w') || unit.starts_with("week") {
-                return Some(weeks(n));
+                return try_weeks(n);
             }
         }
     }
@@ -494,14 +492,15 @@ fn parse_business_days_offset(s: &str) -> Option<i64> {
     None
 }
 
-fn add_business_days(mut date: Date, mut remaining: i64) -> Date {
+/// `None` when the date is out of range.
+fn add_business_days(mut date: Date, mut remaining: i64) -> Option<Date> {
     while remaining > 0 {
-        date += days(1);
+        date = date.tomorrow().ok()?;
         if !matches!(date.weekday(), Weekday::Saturday | Weekday::Sunday) {
             remaining -= 1;
         }
     }
-    date
+    Some(date)
 }
 
 /// A stored due value in its natural granularity: a bare calendar date or a
@@ -585,6 +584,21 @@ pub fn parse_optional_datetime(raw: &str) -> Option<Timestamp> {
 /// unset, not a number or zero. Lets tests shorten waits and poll intervals.
 pub fn env_millis(var: &str, default: std::time::Duration) -> std::time::Duration {
     std::env::var(var).ok().and_then(|raw| raw.trim().parse::<u64>().ok()).filter(|ms| *ms > 0).map(std::time::Duration::from_millis).unwrap_or(default)
+}
+
+#[cfg(test)]
+mod human_datetime_tests {
+    use super::*;
+
+    #[test]
+    fn offsets_out_of_range_are_errors() {
+        for huge in ["+99999999999999999w", "-99999999999999999 days", "in 9999999 weeks", "99999999d ago", "+99999999bd"] {
+            assert!(parse_human_datetime_to_utc(huge).is_err(), "{huge}");
+        }
+        assert_eq!(parse_human_datetime_to_utc("3 days ago").map(local_date), Ok(local_today() - days(3)));
+        assert_eq!(parse_human_datetime_to_utc("+2w").map(local_date), Ok(local_today() + weeks(2)));
+        assert_eq!(parse_human_datetime_to_utc("-1d").map(local_date), Ok(local_today() - days(1)));
+    }
 }
 
 #[cfg(test)]

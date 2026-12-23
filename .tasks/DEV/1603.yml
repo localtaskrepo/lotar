@@ -1,15 +1,47 @@
 title: task diff --fields --commit compares with the wrong commit, so it shows wrong changes for all but the newest
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T00:22:29.056586+00:00
-modified: 2026-12-23T06:15:58.429183+00:00
+modified: 2026-12-23T07:07:39.211539+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1592
+comments:
+- date: 2026-12-23T07:07:31.240738+00:00
+  author: claude
+  text: |-
+    `lotar task diff <ID> --fields --commit <sha>` now shows what that commit itself changed.
+
+    - **Fix**: `handle_diff` in `crates/lotar-lib/src/cli/handlers/task/history.rs` finds the commit in the task's history and compares it with the next older entry, also across a file move. Short hashes, branches, tags and `HEAD~2` work.
+    - **Commit that isn't in the task's history** (didn't touch the file, or a merge commit): a clear error that points to `lotar task history <ID>`. I chose the error over a comparison, which would mostly say "no changes".
+    - **First commit**: still prints `{}`, as documented for a missing side.
+    - **Without `--commit`**: still the newest commit against the one before it; the two existing tests pass unchanged.
+    - **Test first**: the new test in `crates/lotar-lib/tests/task_diff_fields_test.rs` failed before the fix with the ticket's `priority: High -> Medium`. It covers text and JSON, short hash, move, first commit and unrelated commit.
+    - **Docs**: `docs/help/history.md` describes this; its field list also lacked `releases`, added.
+    - **Overlap with `main`**: none; merges cleanly.
+  report:
+    commits:
+    - hash: 7e76bfb68
+      what: compare the chosen commit with the next older one in the task's history
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -E 'test(task_diff) or test(task_history) or test(git_history) or test(help)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261223T061559.221Z-1117
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88308a07bdca1951b0b0ae07ecf9de7654b66c36f574d3457696e71860e3db94
 description: |-
   `lotar task diff <ID> --fields --commit <sha>` compares the chosen commit with the task's second-newest commit, not with the commit before the chosen one. For any commit but the newest, the result is wrong. `docs/help/history.md` says: "The command loads the selected commit and its parent".
 
@@ -51,3 +83,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-23T07:03:58.400335+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T07:04:08.029652+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88308a07bdca1951b0b0ae07ecf9de7654b66c36f574d3457696e71860e3db94
+- at: 2026-12-23T07:07:39.211539+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

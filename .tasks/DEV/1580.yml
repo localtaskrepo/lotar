@@ -1,16 +1,16 @@
 title: Scan, Config and Automation on a hub don't say which folder they act on
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T21:01:56.323336+00:00
-modified: 2026-12-23T06:58:41.944569+00:00
+modified: 2026-12-23T07:01:32.596836+00:00
 effort: 1.28pt
 relationships:
   related:
   - DEV-1567
   - DEV-1575
+  - DEV-1523
 comments:
 - date: 2026-12-22T23:16:28.391853+00:00
   author: claude
@@ -132,6 +132,16 @@ comments:
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51268706226 on f898352f7
   job: job-20261223T040533.887Z-263
+- date: 2026-12-23T07:01:22.131128+00:00
+  author: automation
+  text: DEV-1580 is on main (`@localtaskrepo/lotar` at `db241f346`, `step lotar` at `c0c4b2b6f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: db241f34653dd15348ba5170c50dbe616b251c8a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8a8e378206bad25a81d707cb58510f0f1b90d03519cdf68c321be97d82aa42e
 - attachment: automation-after-dark-1440.46f4d626567b52e68f128afa307c0c38.png
@@ -173,6 +183,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47cf6c7c2f908abdb0a23870745ed3c58eafce40341b1aec2bc0366c32a225c7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab39bf17fb770f9c2447cd5d41a47c389e2b31aa3e40642eedcd99aab4f362258
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e0a1073ac2b6a8088cf880dd0b3c5c39619ce3dd87cb77761eebc600534929c
+releases:
+- 34
 description: |-
   ## Problem
   On a hub, three pages act on the hub root's folder when no project is picked, without saying so (checked on https://standards.pyxzl.net 2026-12-22):
@@ -188,7 +200,6 @@ description: |-
 tags:
 - web-ui
 - ui
-- live-pending
 history:
 - at: 2026-12-22T21:01:59.524713+00:00
   actor: claude
@@ -467,4 +478,37 @@ history:
   - field: tags
     old: web-ui, ui, job-paused
     new: web-ui, ui, live-pending
+- at: 2026-12-23T07:01:21.819583+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T07:01:22.446533+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T07:01:26.340723+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-closing
+- at: 2026-12-23T07:01:27.314664+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T07:01:32.246392+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T07:01:32.596836+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-closing
+    new: web-ui, ui
 fix_provider: claude
