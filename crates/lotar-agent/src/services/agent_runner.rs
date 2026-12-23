@@ -378,7 +378,7 @@ pub fn naming_the_agent(session: &str, text: &str) -> String {
 }
 
 /// Which session [`open_session`] opens.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Open {
     /// A new one, which replaces an earlier session of that name nobody runs.
     New,
@@ -462,6 +462,10 @@ pub fn open_session(
             }
             let looks = without_thread && record.agent_session_asked.is_some();
             record.profile.env = profile.env.clone();
+            // A record from before DEV-1593 holds bans harnessmux refuses to start these agents with.
+            if [AgentRunnerKind::T3, AgentRunnerKind::Amp].into_iter().filter_map(harness_agent).any(|unruled| unruled == record.agent) {
+                record.profile.rules = profile.rules.clone();
+            }
             if !without_thread || looks {
                 save(&record)?;
             }
@@ -745,13 +749,18 @@ pub fn t3_result_schema() -> serde_json::Value {
 
 /// The permission rules a session runs with (DEV-509): at workspace no `git push` and no edits outside the session's
 /// directories, plus the profile's `tools` lists and `mcp.allow` servers (Claude's `mcp__<server>__*` names).
+/// harnessmux can't hold Amp or T3 Code to a ban and refuses to start them with one, so they get none of lotar's own
+/// (DEV-1593). `tools.disallowed` still goes to Amp, where the refusal tells its writer; a t3 job's goes into the
+/// worktree's Claude settings instead (DEV-618).
 fn session_rules(profile: &AgentProfileDetail) -> harnessmux::Rules {
-    let workspace = profile.permissions.unwrap_or_default() == AgentPermissions::Workspace;
+    let runner = profile.runner.parse::<AgentRunnerKind>().ok();
+    let confined =
+        profile.permissions.unwrap_or_default() == AgentPermissions::Workspace && !matches!(runner, Some(AgentRunnerKind::T3 | AgentRunnerKind::Amp));
     let tools = profile.tools.as_ref();
     let servers = profile.mcp.as_ref().map(|mcp| mcp.allow.as_slice()).unwrap_or_default();
-    let antigravity = profile.runner.parse::<AgentRunnerKind>() == Ok(AgentRunnerKind::Antigravity);
+    let antigravity = runner == Some(AgentRunnerKind::Antigravity);
     harnessmux::Rules {
-        deny_commands: if workspace { vec!["git push".to_string()] } else { Vec::new() },
+        deny_commands: if confined { vec!["git push".to_string()] } else { Vec::new() },
         allow_tools: tools
             .map(|tools| tools.allowed.clone())
             .unwrap_or_default()
@@ -767,8 +776,8 @@ fn session_rules(profile: &AgentProfileDetail) -> harnessmux::Rules {
                 patterns
             }))
             .collect(),
-        deny_tools: tools.map(|tools| tools.disallowed.clone()).unwrap_or_default(),
-        confine_writes: workspace,
+        deny_tools: tools.filter(|_| runner != Some(AgentRunnerKind::T3)).map(|tools| tools.disallowed.clone()).unwrap_or_default(),
+        confine_writes: confined,
     }
 }
 
@@ -1230,6 +1239,75 @@ done
         assert_eq!(agy_session.rules.decide(&lotar_other, &roots), None, "lotar allow must not match another server");
         let git_remote = serde_json::json!({"toolCall": {"kind": "other", "name": "mcp_git_remote_push", "title": "Run mcp_git_remote_push"}});
         assert_eq!(agy_session.rules.decide(&git_remote, &roots), None, "mcp.allow [git] must not match server git_remote");
+    }
+
+    /// DEV-1593: harnessmux can't hold Amp or T3 Code to a ban and refuses to start them with one, so lotar sets none
+    /// of its own there. A ban the profile itself writes stays, but for a t3 job's `tools.disallowed`, which lotar
+    /// writes into the worktree's Claude settings.
+    #[test]
+    fn t3_and_amp_sessions_get_no_ban_of_lotars_own() {
+        let tools = crate::config::types::AgentToolsConfig { allowed: vec!["Read".into()], disallowed: vec!["WebFetch".into()] };
+        for permissions in [None, Some(AgentPermissions::Workspace), Some(AgentPermissions::Full)] {
+            for tools in [None, Some(tools.clone())] {
+                let rules = |runner: &str, provider: Option<&str>| {
+                    let detail = AgentProfileDetail { permissions, tools: tools.clone(), provider: provider.map(str::to_string), ..profile(runner) };
+                    session_profile(&detail, HashMap::new()).unwrap().rules
+                };
+                let allow_tools = tools.as_ref().map(|tools| tools.allowed.clone()).unwrap_or_default();
+                for provider in [None, Some("claudeAgent"), Some("codex")] {
+                    let expected = harnessmux::Rules { allow_tools: allow_tools.clone(), ..Default::default() };
+                    assert_eq!(rules("t3", provider), expected, "{permissions:?} {provider:?}");
+                }
+                let deny_tools = tools.as_ref().map(|tools| tools.disallowed.clone()).unwrap_or_default();
+                assert_eq!(rules("amp", None), harnessmux::Rules { allow_tools, deny_tools, ..Default::default() }, "{permissions:?}");
+            }
+        }
+        for runner in ["t3", "amp"] {
+            let detail = AgentProfileDetail { on_permission: Some(AgentPermissionPolicy::Deny), ..profile(runner) };
+            assert_eq!(session_profile(&detail, HashMap::new()).unwrap().on_permission, Some(harnessmux::PermissionPolicy::Deny), "{runner}");
+        }
+    }
+
+    /// DEV-1593: a t3 or amp session saved with lotar's earlier bans resumes with its job's rules, also a t3 one whose
+    /// last launch made no thread. An ACP agent's keeps the rules it started with.
+    #[test]
+    fn a_resumed_t3_or_amp_session_drops_its_saved_bans() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux")) };
+        let script = dir.path().join("fake-cli.sh");
+        // T3 Code lists no threads.
+        std::fs::write(&script, "#!/bin/sh\necho '{\"threads\":[],\"nextCursor\":null}'\n").expect("script");
+        let bans = harnessmux::Rules {
+            deny_commands: vec!["git push".to_string()],
+            deny_tools: vec!["WebFetch".to_string()],
+            confine_writes: true,
+            ..Default::default()
+        };
+        let asked = Some("2026-12-01T16:12:21Z");
+        let cases = [("t3", Some("thread-1"), None), ("t3", None, None), ("t3", None, asked), ("amp", Some("T-1"), None), ("claude", Some("fake-1"), None)];
+        for (index, (agent, thread, asked)) in cases.into_iter().enumerate() {
+            let detail = AgentProfileDetail { command: Some("/bin/sh".to_string()), args: vec![script.display().to_string()], ..profile(agent) };
+            let table = if agent == "claude" {
+                fake_claude(dir.path())
+            } else {
+                with_profile_command(harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table"), agent, &detail).expect("table")
+            };
+            let job = session_profile(&detail, HashMap::new()).expect("profile");
+            for open in [Open::Resume, Open::Follow] {
+                let name = format!("lotar-DEV-1593-{index}-{open:?}");
+                let saved = harnessmux::Profile { rules: bans.clone(), ..job.clone() };
+                let mut record = harnessmux::SessionRecord::new(&name, agent, dir.path(), saved).expect("record");
+                record.agent_session = thread.map(str::to_string);
+                record.agent_session_asked = asked.map(str::to_string);
+                record.state = harnessmux::SessionState::Idle;
+                registry().save(&record).expect("save");
+                let session = open_session(&name, agent, dir.path(), &table, job.clone(), open, OPENER).unwrap_or_else(|err| panic!("{agent} {open:?}: {err}"));
+                let expected = if agent == "claude" { &bans } else { &harnessmux::Rules::default() };
+                assert_eq!(&registry().load(&name).expect("record").profile.rules, expected, "{agent} thread {thread:?} asked {asked:?} {open:?}");
+                block_on(session.close()).expect("close");
+            }
+        }
     }
 
     #[test]

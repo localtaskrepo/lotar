@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T22:13:41.092646+00:00
-modified: 2026-12-23T04:12:23.000319+00:00
+modified: 2026-12-23T06:04:43.906315+00:00
 effort: 1.28pt
 relationships:
   related:
@@ -91,9 +91,55 @@ comments:
       result: not_run
       reason: merge runs suites; review scope
   job: job-20261223T040718.383Z-264
+- date: 2026-12-23T06:04:40.886347+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1606.yml
+    ```.
+
+    - Rebased `agent/DEV-1593` onto `main` (`da3a16310760`): `742b2ffeaf96`
+    - Waited 99 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `742b2ffeaf96`: https://github.com/localtaskrepo/lotar/actions/runs/51244815964
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1593` onto `main` (`363081c37374`): `e2fa80fdddb3`
+    - The CI run passed on `742b2ffeaf96`, and the rebase onto `main` was clean: `e2fa80fdddb3` landed without a new run
+    - Fast-forwarded `main` to `e2fa80fdddb3`
+    - Amended the pending `.tasks` changes into the merged commit: `e182c186ec7d`
+  report:
+    commits:
+    - hash: e5e6b3e94
+      what: 'DEV-1578 Queue settings: edit the provider, memory/load, disk and planner limits from the UI'
+    - hash: 4152d34e1
+      what: DEV-1575 Releases, Sprints and sync reports on a hub show none of the served folders' records
+    - hash: 5edd1f7f3
+      what: DEV-1582 Rust CLI tests call a fresh lotar binary stale in a new job checkout
+    - hash: 39a89f2a9
+      what: DEV-1574 Waiting-for-you badge counts only the server's own repo, while its board link lists every registered repo
+    - hash: 4fc4fecb7
+      what: DEV-1572 Calendar days show open tickets first; done ones go last and dim, overdue ones stand out
+    - hash: 82c45eb29
+      what: 'DEV-1568 Lint is at its unused-code limit: remove the dead smoke and web code knip lists, and lower the limit'
+    - hash: 363081c37
+      what: 'DEV-1586 Automation: a misspelled event or action key passes config validate, and the rule silently does nothing'
+    - hash: e2fa80fdd
+      what: DEV-1593 T3 Code and Amp jobs pass bans harnessmux can't enforce; the next harnessmux refuses to start them
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51244815964, on `742b2ffeaf96` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51244815964, on `742b2ffeaf96` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51244815964, on `742b2ffeaf96` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa00d13aede9b6cd89b9620b78862ccc2463d49ed16f32da8f4ab6fe2d0a99545
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fd5382415d72c8bc3f732fb0ea6b64495d3d0ce10fb193ac9b9ca1a7e664ed5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7446083af170b5694b7aaf531b345e7d7dfe7c95e7ebcedc5342db82b2dc447c
 description: |-
   harnessmux will refuse to start Amp and T3 Code sessions that carry a ban it can't enforce (HARN-124, owner 2026-12-22: "refuse (Refuse to start, after lotar is adapted)"). lotar puts such bans on every T3 Code and Amp job, so its jobs would stop starting with that harnessmux. This ticket adapts lotar first. HARN-124 is built and waits for it.
 
@@ -233,4 +279,9 @@ history:
   - field: tags
     old: agent, spare, review-passed
     new: agent, spare
+- at: 2026-12-23T06:04:43.906315+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7446083af170b5694b7aaf531b345e7d7dfe7c95e7ebcedc5342db82b2dc447c
 fix_provider: claude

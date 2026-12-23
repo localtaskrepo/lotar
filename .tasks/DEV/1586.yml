@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T21:37:27.568294+00:00
-modified: 2026-12-23T02:15:30.296161+00:00
+modified: 2026-12-23T06:04:26.212841+00:00
 relationships:
   related:
   - DEV-1570
@@ -74,6 +74,50 @@ comments:
       reason: merge only
     next: Merge beb775493
   job: job-20261223T020715.716Z-181
+- date: 2026-12-23T06:04:22.142043+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1586` is in `main`.
+
+    - Rebased `agent/DEV-1586` onto `main` (`df3025a4acce`): `4411ec48d314`
+    - Waited 2 h 3 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `4411ec48d314`: https://github.com/localtaskrepo/lotar/actions/runs/51240989951
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1586` onto `main` (`82c45eb29b85`): `bcf56bd6da31`
+    - The CI run passed on `4411ec48d314`, and the rebase onto `main` was clean: `bcf56bd6da31` landed without a new run
+    - Fast-forwarded `main` to `bcf56bd6da31`
+    - Amended the pending `.tasks` changes into the merged commit: `363081c37374`
+    - Pushed 9 commits to `origin/main`
+  report:
+    commits:
+    - hash: '011460e52'
+      what: DEV-1571 Calendar hover card runs off the screen when a ticket has many attachments
+    - hash: da3a16310
+      what: DEV-1557 sprint normalize --write skips the sprints lock and can overwrite a change made at the same time
+    - hash: e5e6b3e94
+      what: 'DEV-1578 Queue settings: edit the provider, memory/load, disk and planner limits from the UI'
+    - hash: 4152d34e1
+      what: DEV-1575 Releases, Sprints and sync reports on a hub show none of the served folders' records
+    - hash: 5edd1f7f3
+      what: DEV-1582 Rust CLI tests call a fresh lotar binary stale in a new job checkout
+    - hash: 39a89f2a9
+      what: DEV-1574 Waiting-for-you badge counts only the server's own repo, while its board link lists every registered repo
+    - hash: 4fc4fecb7
+      what: DEV-1572 Calendar days show open tickets first; done ones go last and dim, overdue ones stand out
+    - hash: 82c45eb29
+      what: 'DEV-1568 Lint is at its unused-code limit: remove the dead smoke and web code knip lists, and lower the limit'
+    - hash: 363081c37
+      what: 'DEV-1586 Automation: a misspelled event or action key passes config validate, and the rule silently does nothing'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51240989951, on `4411ec48d314` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51240989951, on `4411ec48d314` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51240989951, on `4411ec48d314` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02aca79c2b972cca0748dc8740ff8958387ef51eacb0b9a8aef1b8d4f90464d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1550cd4b70a181056800d2fe7e04cbc6ef7e6fadca57c84c20067a724348be3a
@@ -100,6 +144,7 @@ description: |-
   - [x] The Validation section of `docs/help/automation.md` says so.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-22T21:37:30.948517+00:00
   actor: claude
@@ -198,4 +243,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T06:04:26.212841+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

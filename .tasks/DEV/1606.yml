@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T01:00:18.774801+00:00
-modified: 2026-12-23T04:49:25.123160+00:00
+modified: 2026-12-23T06:04:34.116248+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -138,6 +138,7 @@ references:
 - attachment: board-swimlanes-before-light-1440.599e45cc2ecc1485ad3ccd6ca55c85f9.png
 - attachment: board-swimlanes-before-light-1920.d580451a15850f1a294aac76fb44209e.png
 - attachment: board-swimlanes-before-light-390.a1e3563b3a6169483e3ecd56f85038f2.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a3e91d869de7213d2897100ed91ba7e6ea4a2c365d7e0d658dd0a093b6ee414
 description: |-
   On a board lane that groups several statuses, the header at the top shows only the combined count. To see how many tickets each status holds, you have to scroll down to that status's section, which takes a while when the sections are long. Hovering or focusing the count should show the breakdown.
 
@@ -373,4 +374,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-23T06:04:34.116248+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a3e91d869de7213d2897100ed91ba7e6ea4a2c365d7e0d658dd0a093b6ee414
 fix_provider: claude
