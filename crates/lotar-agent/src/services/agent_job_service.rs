@@ -13,7 +13,7 @@ use crate::services::completion::effective_done_statuses;
 use crate::services::provider_registry::ProviderRegistry;
 use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;
-use crate::utils::git::{clear_repository_env, git_command, verified_common_dir};
+use crate::utils::git::{GIT_RETRY_TIMEOUT, GitCommand, clear_repository_env, verified_common_dir};
 use crate::utils::time::{self, Rfc3339};
 use crate::workspace::TasksDirectoryResolver;
 use jiff::SignedDuration;
@@ -28,6 +28,14 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
+
+/// Git for an agent job: a read-only call that runs out of time is tried
+/// once more, for longer, so a busy machine fails no job (DEV-1619).
+pub fn git_command(root: &std::path::Path) -> GitCommand {
+    let mut git = crate::utils::git::git_command(root);
+    git.retry(GIT_RETRY_TIMEOUT);
+    git
+}
 
 mod activity;
 #[cfg(feature = "machine")]

@@ -4,12 +4,14 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-08T21:36:48.510454+00:00
-modified: 2026-12-09T06:38:53.790032+00:00
+modified: 2026-12-23T10:00:31.176093+00:00
 relationships:
   related:
   - DEV-1244
   - DEV-1234
   - DEV-1204
+  - DEV-1633
+  - DEV-1619
 comments:
 - date: 2026-12-08T23:36:16.564345+00:00
   author: claude
@@ -189,3 +191,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1204"]}'
+- at: 2026-12-23T10:00:12.420274+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1633"]}'
+- at: 2026-12-23T10:00:31.176093+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1619"]}'

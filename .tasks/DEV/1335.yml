@@ -4,7 +4,7 @@ priority: High
 type: Epic
 reporter: claude
 created: 2026-12-11T20:08:49.725599+00:00
-modified: 2026-12-23T05:32:20.446393+00:00
+modified: 2026-12-23T10:00:31.183040+00:00
 relationships:
   depends_on:
   - DEV-1355
@@ -20,6 +20,7 @@ relationships:
   - DEV-1536
   - DEV-1549
   - DEV-1563
+  - DEV-1619
   children:
   - DEV-1336
   - DEV-1337
@@ -240,3 +241,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"children":["DEV-1620"]}'
+- at: 2026-12-23T10:00:31.183040+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1619"]}'

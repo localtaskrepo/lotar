@@ -1040,8 +1040,8 @@ impl Merge<'_> {
 
 /// `git` in `dir`: its trimmed output, or its error output.
 fn git(dir: &Path, args: &[&str]) -> AgentResult<String> {
-    use crate::utils::git::{GitError, GitOpts, git_out};
-    match git_out(dir, args, GitOpts { no_editor: true, ..GitOpts::default() }) {
+    use crate::utils::git::{GIT_RETRY_TIMEOUT, GitError, GitOpts, git_out};
+    match git_out(dir, args, GitOpts { no_editor: true, retry: Some(GIT_RETRY_TIMEOUT), ..GitOpts::default() }) {
         Ok(out) => Ok(out.trim().to_string()),
         Err(GitError::Run(err)) => Err(format!("git {}: {err}", args.join(" ")).into()),
         Err(GitError::Failed(text)) => Err(text.into()),

@@ -1,16 +1,16 @@
 title: Rust test runner exits 1 after dev1188 passes because .lotar-test-scratch remains
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-23T02:20:28.906469+00:00
-modified: 2026-12-23T09:53:42.264834+00:00
+modified: 2026-12-23T09:57:13.740268+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1587
   - DEV-1607
+  - DEV-1523
 comments:
 - date: 2026-12-23T08:47:57.365162+00:00
   author: claude
@@ -84,10 +84,50 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51300564892'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T09:55:11.501865+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `67b515bce`.
+
+    - LoTaR rebased and fast-forwarded; I amended the pending `.tasks` changes (`DEV/1615.yml`, `DEV/1616.yml`) into the merged commit and pushed `bf3627557..67b515bce`.
+    - Checks: lint, test:agent and smoke passed on CI (run 51300564892) on the same code; not rerun.
+    - Finding check rerun: `npm run test:rust:agent -- -E "test(dev118)"`, 22 passed, exit 0, no leftover.
+    - No rules or config changed: `lotar trust` not needed.
+    - No follow-up work left; no new ticket.
+  report:
+    commits:
+    - hash: 67b515bce
+      what: DEV-1616 dev1188 takeover tests wait for their jobs to settle
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51300564892
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51300564892
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51300564892
+    - command: npm run test:rust:agent -- -E "test(dev118)"
+      result: passed
+      reason: 22 passed, exit 0, rerun after merge
+  job: job-20261223T094109.400Z-388
+- date: 2026-12-23T09:56:34.430313+00:00
+  author: automation
+  text: DEV-1616 is on main (`@localtaskrepo/lotar` at `67b515bce`, `step lotar` at `67b515bce`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 67b515bce8fd6dce8a4cc5ea8f93ac31fe448a3e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ecdecd91d5d70c61093d004f789a47bcc7bcf06a0e40cb043245c6ed7ad79e6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26ac79ba84d8b0a2e6ddf8d66a3fb450ae3bdb0192fb02eed8d8c55abbc09002
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8375206ed7aa4ea1c3682c0c7244ad9c112b39706dd26399fa1c26fc16638db1
+releases:
+- 34
 description: |-
   Found reviewing DEV-1587 at eb85c1b5b. The unrelated process tests in `crates/lotar-lib/tests/dev1188_orphaned_processes_test.rs` reproduce this alone.
 
@@ -217,4 +257,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8375206ed7aa4ea1c3682c0c7244ad9c112b39706dd26399fa1c26fc16638db1
+- at: 2026-12-23T09:55:24.451029+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, live-pending
+- at: 2026-12-23T09:56:33.042917+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T09:56:37.561743+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T09:56:40.045388+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-closing
+- at: 2026-12-23T09:56:43.165848+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T09:57:10.362282+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T09:57:13.740268+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-closing
+    new: health, spare, small-diff
 fix_provider: claude

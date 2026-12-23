@@ -1,0 +1,53 @@
+title: Leftover build of a removed worktree stays when a killed test leaves a mode-000 folder in it
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T10:00:10.016505+00:00
+modified: 2026-12-23T10:00:51.469331+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1236
+  - DEV-1583
+  - local:LOCA-1429
+  - DEV-1619
+description: |-
+  Found by LOCA-1429 (2026-12-23): `/Volumes/Builds/jobs/lotar/DEV-1583` (8 GB, 5.3 GB of it unshared) outlived its worktree while the disk gate held jobs. The standards server logged `Could not delete the leftover build …: Permission denied (os error 13)` 22 times, without naming the path inside.
+
+  - Cause: `target/tmp/.tmpyGdbDA/web/.tasks` had mode 000. `crates/lotar-lib/tests/dev1583_list_all_repos_test.rs:211` sets that; the test run ended before it was restored.
+  - `sweep_build_roots` (`crates/lotar-agent/src/services/agent_job_service/build_root.rs`) gives up on the folder at the first such error, on every sweep.
+  - Worked around by `chmod u+rwx` on that folder; the next sweep removed the build.
+
+  ## Done when
+
+  - [ ] The sweep removes a leftover build that holds a folder without owner permissions (make it accessible and retry once), with a test.
+  - [ ] The warning names the path that failed.
+tags:
+- health
+- spare
+custom_fields:
+  finding: build-sweep:unreadable-dir
+history:
+- at: 2026-12-23T10:00:15.056887+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-23T10:00:31.192068+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1619"]}'
+- at: 2026-12-23T10:00:51.163274+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-23T10:00:51.469331+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

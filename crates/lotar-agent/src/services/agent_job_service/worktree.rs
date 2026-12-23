@@ -211,7 +211,7 @@ pub(super) fn run_git_command(repo_root: &std::path::Path, args: &[&str]) -> LoT
 /// What a git command prints, or why it failed.
 pub(super) fn git_stdout(repo_root: &std::path::Path, args: &[&str]) -> LoTaRResult<String> {
     use crate::utils::git::{GitError, GitOpts, git_out};
-    git_out(repo_root, args, GitOpts::default()).map_err(|err| match err {
+    git_out(repo_root, args, GitOpts { retry: Some(GIT_RETRY_TIMEOUT), ..GitOpts::default() }).map_err(|err| match err {
         GitError::Run(err) => LoTaRError::IoError(err),
         GitError::Failed(text) => LoTaRError::ValidationError(format!("git {} failed: {text}", args.join(" "))),
     })

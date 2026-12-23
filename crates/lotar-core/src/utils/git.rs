@@ -49,7 +49,7 @@ pub fn git_command(root: &Path) -> GitCommand {
     let mut command = Command::new("git");
     command.current_dir(root);
     clear_repository_env(&mut command);
-    GitCommand { command, timeout: None }
+    GitCommand { command, timeout: None, retry: None }
 }
 
 /// How long a read-only git call may take (DEV-466). A git that blocks, for
@@ -61,6 +61,16 @@ pub const GIT_TIMEOUT: Duration = Duration::from_secs(20);
 /// runs hooks, network transfers, history rewrites, `add` or `worktree add`
 /// in a large checkout (DEV-812).
 pub const GIT_LONG_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+
+/// How long the second try of a read-only git call may take, for callers
+/// that ask for one ([`GitCommand::retry`]): an agent job must not fail over
+/// one git call a loaded machine slowed down (DEV-1619).
+pub const GIT_RETRY_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// The subcommands [`GitCommand::retry`] runs again: they change nothing a
+/// second run could trip over.
+const READ_SUBCOMMANDS: &[&str] =
+    &["check-ignore", "diff", "for-each-ref", "log", "ls-files", "merge-base", "rev-list", "rev-parse", "show-ref", "status", "symbolic-ref"];
 
 /// The subcommands that get [`GIT_LONG_TIMEOUT`].
 const LONG_SUBCOMMANDS: &[&str] = &["add", "am", "cherry-pick", "clone", "commit", "fetch", "gc", "merge", "pull", "push", "rebase", "worktree"];
@@ -78,6 +88,7 @@ const GIT_TERM_GRACE: Duration = Duration::from_secs(5);
 pub struct GitCommand {
     command: Command,
     timeout: Option<Duration>,
+    retry: Option<Duration>,
 }
 
 impl GitCommand {
@@ -112,21 +123,48 @@ impl GitCommand {
         self
     }
 
+    /// Run a read-only command ([`READ_SUBCOMMANDS`]) that ran out of time
+    /// once more, for up to `timeout` (DEV-1619). Other commands run once.
+    pub fn retry(&mut self, timeout: Duration) -> &mut Self {
+        self.retry = Some(timeout);
+        self
+    }
+
     /// [`output_within`] the command's timeout, except that a git past it
     /// first gets SIGTERM and [`GIT_TERM_GRACE`] to exit and remove its
     /// lock files (DEV-1200). A git that has to be killed instead leaves its
     /// `index.lock` behind: that lock is removed when it was not there before
     /// the command started, so later git calls in the checkout still work.
     pub fn output(&mut self) -> std::io::Result<Output> {
-        let deadline = Instant::now() + self.effective_timeout();
-        self.output_until(|| Instant::now() >= deadline)
+        let timeout = self.effective_timeout();
+        let first = self.output_for(timeout);
+        let Some(retry) = self.retry.filter(|_| self.is_read()) else {
+            return first;
+        };
+        match first {
+            Err(error) if error.kind() == std::io::ErrorKind::TimedOut => self.output_for(retry).map_err(|again| {
+                if again.kind() != std::io::ErrorKind::TimedOut {
+                    return again;
+                }
+                std::io::Error::new(std::io::ErrorKind::TimedOut, format!("{error}, nor within {}s when tried again", retry.as_secs()))
+            }),
+            first => first,
+        }
     }
 
-    fn output_until(&mut self, expired: impl FnMut() -> bool) -> std::io::Result<Output> {
-        let timeout = self.effective_timeout();
+    fn output_for(&mut self, timeout: Duration) -> std::io::Result<Output> {
+        let deadline = Instant::now() + timeout;
+        self.output_until(timeout, || Instant::now() >= deadline)
+    }
+
+    fn output_until(&mut self, timeout: Duration, expired: impl FnMut() -> bool) -> std::io::Result<Output> {
         let lock = self.index_lock();
         let lock_was_there = lock.as_deref().is_some_and(Path::exists);
         output_until(&mut self.command, timeout, expired, |child| stop_git(child, GIT_TERM_GRACE, lock.as_deref().filter(|_| !lock_was_there)))
+    }
+
+    fn is_read(&self) -> bool {
+        self.command.get_args().next().and_then(|arg| arg.to_str()).is_some_and(|subcommand| READ_SUBCOMMANDS.contains(&subcommand))
     }
 
     /// The `index.lock` of the checkout the command runs in, when its
@@ -173,6 +211,9 @@ impl GitCommand {
 pub struct GitOpts {
     /// How long git may take; unset: [`git_command`]'s limit for the subcommand.
     pub timeout: Option<Duration>,
+    /// How long a second try of a read-only command may take; unset: no
+    /// second try ([`GitCommand::retry`]).
+    pub retry: Option<Duration>,
     /// `GIT_EDITOR=true`: a merge, rebase or commit that would open an editor
     /// takes its default message instead.
     pub no_editor: bool,
@@ -204,6 +245,9 @@ pub fn git_out(dir: &Path, args: &[&str], opts: GitOpts) -> Result<String, GitEr
     git.args(args);
     if let Some(timeout) = opts.timeout {
         git.timeout(timeout);
+    }
+    if let Some(retry) = opts.retry {
+        git.retry(retry);
     }
     if opts.no_editor {
         git.env("GIT_EDITOR", "true");
@@ -539,7 +583,7 @@ pub fn is_repository_routing_key(key: &str) -> bool {
 /// Verify discovery did not select a parent/foreign checkout and identify its repo.
 pub fn verified_common_dir(root: &Path) -> std::io::Result<PathBuf> {
     let root = fs::canonicalize(root)?;
-    let output = git_command(&root).args(["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"]).output()?;
+    let output = git_command(&root).args(["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"]).retry(GIT_RETRY_TIMEOUT).output()?;
     if !output.status.success() {
         return Err(std::io::Error::other("Cannot verify Git working directory"));
     }
@@ -851,6 +895,57 @@ mod timeout_tests {
         assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
     }
 
+    /// A repository whose `git status` always takes a second or longer: git
+    /// waits for its fsmonitor hook.
+    fn slow_repo(seconds: u32) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("temp dir");
+        git(dir.path(), &["init", "--quiet"]);
+        let hook = dir.path().join(".git").join("slow-fsmonitor");
+        std::fs::write(&hook, format!("#!/bin/sh\nsleep {seconds}\nprintf 'token\\0/\\0'\n")).expect("hook");
+        assert!(Command::new("chmod").arg("+x").arg(&hook).status().expect("chmod").success());
+        std::fs::write(dir.path().join("file"), "a").expect("file");
+        git(dir.path(), &["add", "file"]);
+        git(dir.path(), &["config", "core.fsmonitor", &hook.to_string_lossy()]);
+        dir
+    }
+
+    /// A read-only git that runs out of time gets its second, longer try
+    /// only when the caller asked for one (DEV-1619).
+    #[test]
+    fn slow_read_is_tried_again() {
+        let repo = slow_repo(1);
+        let opts = super::GitOpts { timeout: Some(Duration::from_millis(200)), ..Default::default() };
+        let args = ["status", "--porcelain"];
+        let Err(super::GitError::Run(error)) = super::git_out(repo.path(), &args, opts) else { panic!("one try must time out") };
+        assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
+        let output = super::git_out(repo.path(), &args, super::GitOpts { retry: Some(Duration::from_secs(120)), ..opts }).expect("second try");
+        assert_eq!(output, "A  file\n");
+    }
+
+    /// A git that hangs on both tries still ends, and says it had two.
+    #[test]
+    fn hanging_read_fails_after_its_second_try() {
+        let repo = slow_repo(600);
+        let error = super::git_command(repo.path())
+            .args(["status", "--porcelain"])
+            .timeout(Duration::from_millis(200))
+            .retry(Duration::from_secs(1))
+            .output()
+            .expect_err("both tries must time out");
+        assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
+        assert_eq!(error.to_string(), "git did not finish within 0s, nor within 1s when tried again");
+    }
+
+    /// A command that changes something is not run twice.
+    #[test]
+    fn only_reads_are_tried_again() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        assert!(super::git_command(dir.path()).args(["status", "--porcelain"]).is_read());
+        for write in ["add", "branch", "commit", "config", "merge", "reset", "update-ref", "worktree"] {
+            assert!(!super::git_command(dir.path()).arg(write).is_read(), "{write}");
+        }
+    }
+
     /// Subcommands that run hooks or transfers get the long limit; the rest
     /// the read-only one (DEV-812).
     #[test]
@@ -890,7 +985,7 @@ mod timeout_tests {
 
         let error = super::git_command(&repo)
             .args(["commit", "--quiet", "--amend", "--no-edit", "--", "file"])
-            .output_until(expires_once(&marker))
+            .output_until(LIMIT, expires_once(&marker))
             .expect_err("the commit must time out");
         assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
         assert!(!repo.join(".git").join("index.lock").exists(), "the stopped commit left index.lock");

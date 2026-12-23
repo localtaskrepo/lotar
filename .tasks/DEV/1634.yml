@@ -1,0 +1,43 @@
+title: 'Every job worktree checks out a full copy of .tasks: 0.2 to 0.5 GB each, about 25 GB on the Builds volume'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T10:00:14.011593+00:00
+modified: 2026-12-23T10:00:56.149982+00:00
+effort: 1.51pt
+relationships:
+  related:
+  - DEV-1257
+  - local:LOCA-1429
+description: |-
+  Found by LOCA-1429 (2026-12-23). `git worktree add` writes its own copy of the tracked `.tasks`, which shares no blocks with other worktrees. Per worktree, measured on one each: `@glitchling/app` 0.52 GB (`@attachments` 489 MB), `lotar` 0.49 GB (`DEV`, 5,265 files in `.tasks`), `foundera` 0.32 GB (`@attachments` 300 MB), `gairola` 0.24 GB (`@attachments` 229 MB). Times 14, 19, 19 and 29 worktrees that is roughly 29 GB.
+
+  Ideas, not decisions: leave `@attachments` out with a sparse checkout, or clone unchanged files from an earlier worktree as `clone_dependencies` does for `node_modules`. Jobs may commit ticket files, so `git status` and the merge must stay correct.
+
+  ## Done when
+
+  - [ ] A new job worktree's own disk use for `.tasks` is under 50 MB in these repos (measure with `df`, not `du`), and jobs still commit ticket changes.
+tags:
+- health
+- spare
+custom_fields:
+  finding: worktree-size:tasks-folder
+history:
+- at: 2026-12-23T10:00:20.225124+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.51pt
+- at: 2026-12-23T10:00:53.542845+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-23T10:00:56.149982+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -53,6 +53,56 @@ fn git_ok(dir: &std::path::Path, args: &[&str]) {
     assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
 }
 
+/// A slow `git status` at a job's end is tried again, and the work the agent
+/// left is still committed; when it stays slow, the failure says that the
+/// agent had finished (DEV-1619). Git is slow here through its fsmonitor hook.
+#[cfg(unix)]
+#[test]
+fn a_slow_git_at_the_jobs_end_is_tried_again_before_the_job_fails() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempdir().unwrap();
+    let repo = tmp.path();
+    git_ok(repo, &["init", "--quiet"]);
+    for (key, value) in [("user.name", "Agent Tests"), ("user.email", "agent-tests@example.com"), ("commit.gpgsign", "false")] {
+        git_ok(repo, &["config", key, value]);
+    }
+    fs::write(repo.join("file"), "a").unwrap();
+    git_ok(repo, &["add", "file"]);
+    git_ok(repo, &["commit", "--quiet", "-m", "init"]);
+    let hook = repo.join(".git").join("slow-fsmonitor");
+    fs::write(&hook, "#!/bin/sh\nsleep 1\nprintf 'token\\0/\\0'\n").unwrap();
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    git_ok(repo, &["config", "core.fsmonitor", &hook.to_string_lossy()]);
+    fs::write(repo.join("file"), "b").unwrap();
+    // Reads get a first limit shorter than the hook; add and commit keep theirs.
+    let git = |retry: Duration| {
+        move |root: &std::path::Path, args: &[&str]| {
+            let mut git = git_command(root);
+            git.args(args).retry(retry);
+            if args[0] == "status" {
+                git.timeout(Duration::from_millis(200));
+            }
+            git
+        }
+    };
+
+    let error = commit_leftovers(repo, "TKO-1", None, git(Duration::from_millis(200))).unwrap_err().to_string();
+    assert!(error.starts_with("The agent finished, but LoTaR could not check "), "{error}");
+    assert!(error.ends_with("git status --porcelain: git did not finish within 0s, nor within 0s when tried again"), "{error}");
+
+    let note = commit_leftovers(repo, "TKO-1", None, git(Duration::from_secs(120))).unwrap();
+    assert_eq!(note.as_deref(), Some("Committed changes the agent left uncommitted: TKO-1: changes from the agent"));
+}
+
+/// A `git status` that fails is no clean worktree (DEV-1619).
+#[test]
+fn a_worktree_git_cant_read_at_the_jobs_end_fails_the_job() {
+    let tmp = tempdir().unwrap();
+    fs::write(tmp.path().join(".git"), "gitdir: /nowhere\n").unwrap();
+    let error = commit_leftovers(tmp.path(), "TKO-1", None, job_git).unwrap_err().to_string();
+    assert!(error.starts_with("The agent finished, but LoTaR could not check "), "{error}");
+}
+
 /// A repository with `files` tracked files under `files/` and a ticket
 /// worktree on `agent/T-1` that lost all of them.
 fn half_deleted_worktree(files: usize) -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {

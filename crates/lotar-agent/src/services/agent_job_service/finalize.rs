@@ -63,9 +63,32 @@ pub(super) fn commit_leftover_work(job_id: &str) -> AgentResult<Option<String>> 
     if !worktree.is_dir() {
         return Ok(None);
     }
-    let git = |args: &[&str]| git_command(&worktree).args(args).output().map_err(|err| format!("git {}: {err}", args.join(" ")));
-    let status = git(&["status", "--porcelain"])?;
-    if !status.status.success() || status.stdout.is_empty() {
+    commit_leftovers(&worktree, &ticket_id, profile.as_deref(), job_git)
+}
+
+pub(super) fn job_git(root: &std::path::Path, args: &[&str]) -> GitCommand {
+    let mut git = git_command(root);
+    git.args(args);
+    git
+}
+
+/// [`commit_leftover_work`] in `worktree`, with the git its test slows down.
+pub(super) fn commit_leftovers(
+    worktree: &std::path::Path,
+    ticket_id: &str,
+    profile: Option<&str>,
+    git_for: impl Fn(&std::path::Path, &[&str]) -> GitCommand,
+) -> AgentResult<Option<String>> {
+    let git = |args: &[&str]| git_for(worktree, args).output().map_err(|err| format!("git {}: {err}", args.join(" ")));
+    // The agent is done here: the failure must not read as its own (DEV-1619).
+    let unchecked = |why: String| {
+        format!("The agent finished, but LoTaR could not check {} for changes it left uncommitted, so the job counts as failed: {why}", worktree.display())
+    };
+    let status = git(&["status", "--porcelain"]).map_err(unchecked)?;
+    if !status.status.success() {
+        return Err(unchecked(format!("git status --porcelain: {}", String::from_utf8_lossy(&status.stderr).trim())).into());
+    }
+    if status.stdout.is_empty() {
         return Ok(None);
     }
     let failed = |output: std::process::Output| {
@@ -73,7 +96,7 @@ pub(super) fn commit_leftover_work(job_id: &str) -> AgentResult<Option<String>> 
     };
     // A mass deletion the agent didn't commit is a worktree that lost its
     // files, not work: committing it would wipe main at the merge (DEV-1037).
-    let deleted = deleted_files(&worktree)?;
+    let deleted = deleted_files(worktree).map_err(|err| unchecked(err.to_string()))?;
     if deleted.len() > MASS_DELETION {
         return Err(format!(
             "The agent left {} tracked files deleted and uncommitted in {}; LoTaR doesn't commit a deletion that large. Commit it yourself if it is the agent's work, else restore the files (git restore --source=HEAD --staged --worktree .).",
@@ -85,7 +108,7 @@ pub(super) fn commit_leftover_work(job_id: &str) -> AgentResult<Option<String>> 
     if !added.status.success() {
         return Err(failed(added).into());
     }
-    let message = match profile.as_deref() {
+    let message = match profile {
         Some(profile) => format!("{ticket_id}: changes from the {profile} agent"),
         None => format!("{ticket_id}: changes from the agent"),
     };

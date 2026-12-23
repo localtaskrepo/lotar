@@ -5,13 +5,17 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T04:10:16.014661+00:00
-modified: 2026-12-23T09:45:13.702122+00:00
+modified: 2026-12-23T10:00:34.610109+00:00
 effort: 2.22pt
 relationships:
   related:
   - staff:STAF-191
   - DEV-1511
   - DEV-1581
+  - DEV-1236
+  - DEV-1335
+  - DEV-1583
+  - DEV-1633
 comments:
 - date: 2026-12-23T05:49:47.147864+00:00
   author: claude
@@ -81,9 +85,49 @@ comments:
       result: not_run
       reason: Rust-only diff, no UI
   job: job-20261223T094203.889Z-392
+- date: 2026-12-23T10:00:30.399027+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: amending the pending `.tasks` changes into `cbd684690932` failed: warning [config/automation_questionable] DEV: automation: Automation action sets unknown type 'Task'.
+    warning [config/automation_questionable] DEV: automation: Automation condition references unknown type 'Change'.
+    warning [config/automation_questionable] DEV: automation: Automation condition references unknown type 'Change'.
+    warning [config/automation_questionable] DEV: automation: Automation condition references unknown type 'Change'.
+    blocking [relationships/incomplete]: The relationship check is incomplete: a linked task is missing, or a task file is unreadable or ambiguous
+    blocking [relationships/missing] DEV-1236 DEV-1633: Relationship endpoint 'DEV-1633' is missing
+    blocking [relationships/missing_mirror] DEV-1236 DEV-1633: Missing DEV-1633.related = DEV-1236
+    blocking [relationships/missing] DEV-1583 DEV-1633: Relationship endpoint 'DEV-1633' is missing
+    blocking [relationships/missing_mirror] DEV-1583 DEV-1633: Missing DEV-1633.related = DEV-1583
+    warning [relationships/deleted] DEV-1335 DEV-1612: Relationship endpoint 'DEV-1612' is deleted
+    ❌ Verify failed, staged changes: 5 error(s), 5 warning(s), 5 blocking.
+
+    - Rebased `agent/DEV-1619` onto `main` (`bf3627557fa1`): `ec1535baccad`
+    - Waited 3 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `ec1535baccad`: https://github.com/localtaskrepo/lotar/actions/runs/51301541106
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1619` onto `main` (`67b515bce8fd`): `cbd684690932`
+    - The CI run passed on `ec1535baccad`, and the rebase onto `main` was clean: `cbd684690932` landed without a new run
+    - Fast-forwarded `main` to `cbd684690932`
+  report:
+    commits:
+    - hash: 67b515bce
+      what: DEV-1616 Rust test runner exits 1 after dev1188 passes because .lotar-test-scratch remains
+    - hash: cbd684690
+      what: DEV-1619 A finished job fails when git status takes over 20 s at its end, though the agent's work is done
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51301541106, on `ec1535baccad` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51301541106, on `ec1535baccad` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51301541106, on `ec1535baccad` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef930598d009859639e2bad17be50ebb88f81d252f6b09a5496588fb8dad66c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A113dfb6d7f05dd4b12195ae16d90a24689f02a8601e2be092002c627773ab08d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93b4f037483c15d4cd828ac82bc0150d9199b0b3f758fd45c094cd06c33119ff
 description: |-
   One slow `git status --porcelain` at the end of a job marks the whole job failed, and the ticket goes to the owner with a question although nothing is wrong with the work.
 
@@ -211,4 +255,14 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-23T10:00:31.189417+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1236","DEV-1335","DEV-1583","DEV-1633"]}'
+- at: 2026-12-23T10:00:34.610109+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93b4f037483c15d4cd828ac82bc0150d9199b0b3f758fd45c094cd06c33119ff
 fix_provider: claude

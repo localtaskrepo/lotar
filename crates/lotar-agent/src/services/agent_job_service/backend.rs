@@ -13,6 +13,7 @@ pub use super::run::{WAITS_FOR_ANSWER, start_job, worktree_context_at};
 pub mod run_inputs {
     pub use super::super::run_inputs::{agent_profile_of, record, takeover_inputs};
 }
+pub use super::git_command;
 pub use super::saved::{job_log_dirs, saved_events, saved_job, saved_job_summaries, workspace_root_of};
 pub use super::session::{MILESTONE, SessionLaunch};
 pub use super::transcript::recorded_thread;
@@ -29,4 +30,3 @@ pub use crate::services::agent_queue_service::{JobScope, PauseReason, QueuePause
 pub use crate::services::agent_runner::block_on;
 pub use crate::services::task_service::TaskService;
 pub use crate::storage::manager::Storage;
-pub use crate::utils::git::git_command;

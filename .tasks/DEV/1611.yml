@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T02:00:54.370436+00:00
-modified: 2026-12-23T08:56:53.736248+00:00
+modified: 2026-12-23T09:55:12.619560+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -99,9 +99,16 @@ comments:
     - **Not rerun:** `npm run test:changed` and the hub smoke specs (the fix agent ran them, and there's no UI change). I didn't run the test against the code before the fix: its counters don't exist there.
     - No UI change, so no screenshots needed. No minor findings filed.
   job: job-20261223T053251.752Z-1088
+- date: 2026-12-23T09:55:09.489612+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1611` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1611` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc4b49bf0f4f06886a0d768061f41696850d69d17b2fde82e7071570817a5857
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2858ff0b15c8230b33ccfb4d4d8090be0df3c105ffc167c3a696ce8cb27fb931
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad08d352b46848b834eb94e32728cc3708260af412fbecd358849b3f901f8d3e1
 description: |-
   The Agents page waits on `GET /api/jobs`, and on the standards hub server it takes about 3 s per call even for the smallest page. Owner 2026-12-22: "it shouldn't take 10+ seconds for data to show up … this info shouldn't be that much effort to fetch."
 
@@ -219,4 +226,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1618"]}'
+- at: 2026-12-23T09:55:12.619560+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad08d352b46848b834eb94e32728cc3708260af412fbecd358849b3f901f8d3e1
 fix_provider: claude
