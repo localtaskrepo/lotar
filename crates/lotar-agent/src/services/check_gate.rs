@@ -72,6 +72,10 @@ pub trait CheckGate: Sync {
     /// in line. `None` when it would take it at once.
     fn waits(&self, ticket_id: &str, cores: Option<usize>, named: bool, join: bool) -> Option<String>;
 
+    /// Whether the process `pid`, or one below it, waits in line for the
+    /// gate: a push's time limit stands still meanwhile (DEV-1673).
+    fn waits_below(&self, pid: u32) -> bool;
+
     /// What a merge agent reads about taking the gate for its checks, on
     /// this machine or the agent host `host`; `None` when it takes none.
     fn agent_note(&self, cores: Option<usize>, host: Option<&str>) -> Option<String>;
@@ -120,6 +124,10 @@ impl CheckGate for Open {
 
     fn waits(&self, _ticket_id: &str, _cores: Option<usize>, _named: bool, _join: bool) -> Option<String> {
         None
+    }
+
+    fn waits_below(&self, _pid: u32) -> bool {
+        false
     }
 
     fn agent_note(&self, _cores: Option<usize>, _host: Option<&str>) -> Option<String> {

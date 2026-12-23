@@ -40,7 +40,7 @@
 //! round (DEV-1161) and a run of `scripts/check-lock.mjs`, which reads the
 //! same settings.
 
-use super::check_watch::{Limits, catch_signals, run_in, signalled};
+use super::check_watch::{Limits, catch_signals, process_tree_pids, run_in, signalled};
 use crate::errors::AgentResult;
 use crate::services::check_gate::{CheckGate, CheckHold, ForJob, HolderLine};
 use crate::services::text::duration_text;
@@ -75,6 +75,10 @@ impl CheckGate for MachineLock {
     fn waits(&self, ticket_id: &str, cores: Option<usize>, named: bool, join: bool) -> Option<String> {
         let own = queued_merge(ticket_id, join);
         taken_by(cores, named, own.as_deref()).map(|taken| format!("waiting for the machine's check lock, {taken}"))
+    }
+
+    fn waits_below(&self, pid: u32) -> bool {
+        waits_below(&crate::services::state_dir::check_lock_line(port()), pid)
     }
 
     fn agent_note(&self, cores: Option<usize>, host: Option<&str>) -> Option<String> {
@@ -365,6 +369,23 @@ fn taken_on(ports: Ports, cores: usize, queue: &Path, named: bool, own: Option<&
         return Some(format!("held by {holder}"));
     }
     first_in_line(queue, own).map(|first| format!("{first} waits for it first"))
+}
+
+/// Whether `root` or a process below it waits in the line `queue`
+/// (DEV-1673): a waiting run's file names its pid ([`Entry::join`], and
+/// `scripts/check-lock.mjs`). The process list is read only when a run waits.
+pub(super) fn waits_below(queue: &Path, root: u32) -> bool {
+    let now = SystemTime::now();
+    let waiting: Vec<u32> = std::fs::read_dir(queue)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|item| item.metadata().and_then(|meta| meta.modified()).is_ok_and(|at| now.duration_since(at).unwrap_or_default() < STALE))
+        .filter_map(|item| item.file_name().to_str()?.split('-').nth(1)?.parse().ok())
+        // A queued merge's file, which no run holds yet, has pid 0.
+        .filter(|pid| *pid != 0)
+        .collect();
+    !waiting.is_empty() && process_tree_pids(root).iter().any(|pid| waiting.contains(pid))
 }
 
 /// The place in line a queued merge of `ticket_id` keeps for its job
@@ -752,6 +773,37 @@ pub(crate) fn free_test_port() -> u16 {
 mod tests {
     use super::super::check_watch::{CACHE_CLIENT, ENDED};
     use super::*;
+
+    /// DEV-1673: a run in line is found by the pid in its file's name, below
+    /// the process that started it only, and while its file is fresh.
+    #[test]
+    #[cfg(unix)]
+    fn a_waiting_run_is_found_below_the_process_that_started_it() {
+        let queue = tempfile::tempdir().expect("queue");
+        let start = || std::process::Command::new("sh").args(["-c", "sleep 60 & wait"]).spawn().expect("sh");
+        let (mut parent, mut other) = (start(), start());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let child = loop {
+            if let Some(child) = process_tree_pids(parent.id()).into_iter().find(|pid| *pid != parent.id()) {
+                break child;
+            }
+            assert!(Instant::now() < deadline, "sh started its child");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let below = |root: u32| waits_below(queue.path(), root);
+        assert!(!below(parent.id()), "nobody waits");
+        std::fs::write(queue.path().join("000000000000001-0000000000-merge-T-1"), "").expect("queued merge");
+        assert!(!below(parent.id()), "a queued merge is no process");
+        let file = queue.path().join(format!("000000000000002-{child:010}-0000"));
+        std::fs::write(&file, "").expect("waiting run");
+        assert!(below(parent.id()) && below(child) && !below(other.id()));
+        std::fs::File::options().write(true).open(&file).expect("file").set_modified(SystemTime::now() - STALE * 2).expect("old");
+        assert!(!below(parent.id()), "a file no run touches is no wait");
+        for sh in [&mut parent, &mut other] {
+            crate::utils::git::kill_process_tree(sh.id());
+            let _ = sh.wait();
+        }
+    }
 
     /// The ports of a lock with `budget` cores (at most 7) that no run
     /// holds: a block of 8 picked at random below the ephemeral range, so

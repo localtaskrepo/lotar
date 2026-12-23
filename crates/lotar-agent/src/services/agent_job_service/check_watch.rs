@@ -113,12 +113,8 @@ struct Tree {
     compiling: bool,
 }
 
-/// The CPU time of `root` and every process below it, with that of the
-/// children they waited for: a check that runs one short process after
-/// another spends its CPU in processes no sample sees (DEV-1322). Also
-/// whether one of them is a [`CACHE_CLIENT`]; `None` without a process list.
-fn process_tree(system: &mut sysinfo::System, root: u32) -> Option<Tree> {
-    system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing().with_cpu());
+/// `root` and every process below it in `system`'s process list, `root` first.
+fn tree_pids(system: &sysinfo::System, root: u32) -> Vec<sysinfo::Pid> {
     let mut tree = vec![sysinfo::Pid::from_u32(root)];
     let mut found = 0;
     while found < tree.len() {
@@ -126,6 +122,24 @@ fn process_tree(system: &mut sysinfo::System, root: u32) -> Option<Tree> {
         found += 1;
         tree.extend(system.processes().iter().filter(|(_, process)| process.parent() == Some(parent)).map(|(pid, _)| *pid));
     }
+    tree
+}
+
+/// The pids of `root` and every process below it now; none without a process list.
+#[cfg(feature = "machine")]
+pub(super) fn process_tree_pids(root: u32) -> Vec<u32> {
+    let Ok(mut system) = sysinfo::System::new() else { return Vec::new() };
+    system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing());
+    tree_pids(&system, root).into_iter().map(sysinfo::Pid::as_u32).collect()
+}
+
+/// The CPU time of `root` and every process below it, with that of the
+/// children they waited for: a check that runs one short process after
+/// another spends its CPU in processes no sample sees (DEV-1322). Also
+/// whether one of them is a [`CACHE_CLIENT`]; `None` without a process list.
+fn process_tree(system: &mut sysinfo::System, root: u32) -> Option<Tree> {
+    system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing().with_cpu());
+    let tree = tree_pids(system, root);
     system.process(tree[0])?;
     let processes: Vec<_> = tree.iter().filter_map(|pid| system.process(*pid)).collect();
     Some(Tree {

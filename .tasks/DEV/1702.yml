@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-24T06:42:51.640516+00:00
-modified: 2026-12-24T06:42:53.035507+00:00
+modified: 2026-12-24T07:18:59.767252+00:00
 effort: 2.34pt
 relationships:
   related:
@@ -17,6 +18,7 @@ description: |-
   Done when: `config show` prints every value `--config` sets, and `--explain` names `cli` as its source, with a test that failed before.
 tags:
 - health
+- spare
 custom_fields:
   finding: cli:config-show-hides-config-overrides
 history:
@@ -25,3 +27,14 @@ history:
   changes:
   - field: effort
     new: 2.34pt
+- at: 2026-12-24T07:18:59.657326+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-24T07:18:59.767252+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

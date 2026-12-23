@@ -42,6 +42,13 @@ const LOCKFILES: &[&str] = &["package-lock.json", "pnpm-lock.yaml", "yarn.lock"]
 const CI_BRANCH_PREFIX: &str = "merge/";
 /// How long deleting that branch may take; it runs also after a cancel (DEV-1098).
 const CI_DELETE_LIMIT: Duration = Duration::from_secs(30);
+/// How long one try of the push after landing may take with its pre-push
+/// hook, not counting the hook's wait for the check lock (DEV-1673).
+const PUSH_LIMIT: Duration = crate::utils::git::GIT_LONG_TIMEOUT;
+/// How long asking the remote for the pushed branch may take.
+const REMOTE_LIMIT: Duration = Duration::from_mins(1);
+/// How often a running push is looked at for a wait for the check lock.
+const PUSH_WAIT_POLL: Duration = Duration::from_millis(500);
 /// How long the CI wait gives Actions to start the push's run.
 const CI_START_LIMIT: Duration = Duration::from_mins(5);
 /// How often the CI wait asks GitHub about the run: first after
@@ -1157,17 +1164,12 @@ impl Merge<'_> {
                 first_lines(&others, 10)
             )));
         }
-        let mut push = git_command(&root);
-        push.args(["push", "--quiet"]).env("GIT_TERMINAL_PROMPT", "0");
-        match run_process(Some(self.job_id), push.into_command(), Some(crate::utils::git::GIT_LONG_TIMEOUT), None)? {
-            Ok((true, _)) => {
-                let count = ours.lines().count();
-                self.done.push(format!("Pushed {count} commit{} to `{upstream}`", if count == 1 { "" } else { "s" }));
-                Ok(())
-            }
-            Ok((false, output)) => Err(hand_off(format!("`git push` was refused:\n```\n{}\n```", last_lines(&output, OUTPUT_TAIL_LINES)))),
-            Err(err) => Err(hand_off(format!("`git push` could not run: {err}"))),
-        }
+        let waits = |pid| crate::services::check_gate::gate().waits_below(pid);
+        let note = push_head(Some(self.job_id), &root, PUSH_LIMIT, &waits, &|line| self.progress(line))?;
+        let count = ours.lines().count();
+        let note = note.map(|note| format!(" ({note})")).unwrap_or_default();
+        self.done.push(format!("Pushed {count} commit{} to `{upstream}`{note}", if count == 1 { "" } else { "s" }));
+        Ok(())
     }
 
     /// For a ticket with finding keys: the finding check must no longer
@@ -1263,6 +1265,100 @@ fn head_is_pushed(root: &Path) -> AgentResult<bool> {
         return Ok(false);
     }
     Ok(git(root, &["rev-list", "-n", "1", "@{u}..HEAD"])?.is_empty())
+}
+
+/// Push the main checkout's branch, each try within `limit`; time a process
+/// of the push `waits` for the check lock doesn't count (DEV-1673). A try
+/// that runs past it is stopped with its hook's processes. When the remote
+/// has the commit then, it is pushed; else the push is tried once more. A
+/// refused push isn't. What the comment says about a try that timed out.
+fn push_head(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(u32) -> bool, progress: &dyn Fn(&str)) -> Result<Option<String>, Stop> {
+    let mut first = None;
+    loop {
+        let (why, output) = match push_once(job_id, root, limit, waits)? {
+            PushTry::Pushed => return Ok(first.map(|why| format!("on the second try; the first {why}"))),
+            PushTry::Refused(output) => return Err(hand_off(format!("`git push` was refused:\n```\n{}\n```", last_lines(&output, OUTPUT_TAIL_LINES)))),
+            PushTry::NotRun(err) => return Err(hand_off(format!("`git push` could not run: {err}"))),
+            PushTry::TimedOut { why, output } => (why, output),
+        };
+        if remote_has_head(job_id, root)? {
+            return Ok(Some(format!("the push {why}, but the remote has the commit")));
+        }
+        if first.is_some() {
+            let output = last_lines(&output, OUTPUT_TAIL_LINES);
+            let output = if output.is_empty() { "it printed nothing".to_string() } else { format!("its last output:\n```\n{output}\n```") };
+            return Err(hand_off(format!("`git push`, with the pre-push hook, timed out twice; the second try {why}, {output}")));
+        }
+        progress(&format!("`git push` {why}: trying once more"));
+        first = Some(why);
+    }
+}
+
+/// How a try to push ended.
+enum PushTry {
+    Pushed,
+    /// The hook or the remote refused it: its output.
+    Refused(String),
+    /// Git couldn't start.
+    NotRun(String),
+    /// Stopped at its limit, with every process it started: how long it
+    /// took, and its output until then.
+    TimedOut {
+        why: String,
+        output: String,
+    },
+}
+
+fn push_once(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(u32) -> bool) -> Result<PushTry, Stop> {
+    use crate::services::process_runner::Ended;
+    use crate::services::text::duration_text;
+    let mut push = git_command(root);
+    push.args(["push", "--quiet"]).env("GIT_TERMINAL_PROMPT", "0");
+    let running = match start_step(push.into_command()) {
+        Ok(running) => running,
+        Err(err) => return Ok(PushTry::NotRun(err.to_string())),
+    };
+    // Recorded while it runs, so a takeover ends it should this process die (DEV-1188).
+    let _marked = job_id.map(|job_id| MarkedCheck::new(job_id, running.pid()));
+    let mut looked = std::time::Instant::now();
+    let (mut ran, mut waited) = (Duration::ZERO, Duration::ZERO);
+    let finished = running.wait(|pid| {
+        if job_id.is_some_and(should_stop_job) {
+            return Some(Stop::Cancelled);
+        }
+        let since = looked.elapsed();
+        if since < PUSH_WAIT_POLL {
+            return None;
+        }
+        looked = std::time::Instant::now();
+        *(if waits(pid) { &mut waited } else { &mut ran }) += since;
+        (ran >= limit).then(|| {
+            let besides = if waited.is_zero() { String::new() } else { format!(", besides {} waiting for the machine's check lock", duration_text(waited)) };
+            Stop::HandOff(format!("did not finish within {}{besides}", duration_text(limit)))
+        })
+    });
+    Ok(match finished {
+        Err(err) => PushTry::NotRun(err.to_string()),
+        Ok(finished) => match finished.ended {
+            Ended::Exited(status) if status.success() => PushTry::Pushed,
+            Ended::Exited(_) => PushTry::Refused(finished.stdout.text()),
+            Ended::Stopped(Stop::HandOff(why)) => PushTry::TimedOut { why, output: finished.stdout.text() },
+            Ended::Stopped(stop) => return Err(stop),
+        },
+    })
+}
+
+/// Whether the upstream branch has `HEAD` by now, asked of the remote: a
+/// push stopped after its transfer didn't update the tracking branch. A
+/// remote that doesn't answer within [`REMOTE_LIMIT`] counts as without it.
+fn remote_has_head(job_id: Option<&str>, root: &Path) -> Result<bool, Stop> {
+    let Ok(branch) = git(root, &["symbolic-ref", "HEAD"]) else { return Ok(false) };
+    let upstream = git(root, &["for-each-ref", "--format=%(upstream:remotename) %(upstream:remoteref)", &branch]).unwrap_or_default();
+    let Some((remote, theirs)) = upstream.split_once(' ').filter(|(remote, theirs)| !remote.is_empty() && !theirs.is_empty()) else { return Ok(false) };
+    let mut fetch = git_command(root);
+    fetch.args(["fetch", "--quiet", "--no-tags", remote, theirs]).env("GIT_TERMINAL_PROMPT", "0");
+    let fetched = run_process(job_id, fetch.into_command(), Some(REMOTE_LIMIT), None)?;
+    Ok(matches!(fetched, Ok((true, _))) && head_is_pushed(root).unwrap_or(false))
 }
 
 /// Whether `before..after` changes a lockfile anywhere in the tree.
@@ -1473,17 +1569,8 @@ fn run_process_status(
     limit: Option<Duration>,
     mut watch: Option<&mut Watch>,
 ) -> Result<Result<(std::process::ExitStatus, String), String>, Stop> {
-    use crate::services::process_runner::{Ended, ProcessRunner};
-    let running = match ProcessRunner::new(cmd)
-        .tail(OUTPUT_TAIL_BYTES)
-        .merged_output()
-        .grace(super::process::TERMINATE_GRACE)
-        // What the command left running in its group is stopped after
-        // `OUTPUT_DRAIN_LIMIT`, or one dev server a check starts holds up
-        // every later merge; a shared sccache server stays (DEV-1226).
-        .sweep_leftovers(super::OUTPUT_DRAIN_LIMIT, sweep)
-        .spawn()
-    {
+    use crate::services::process_runner::Ended;
+    let running = match start_step(cmd) {
         Ok(running) => running,
         Err(err) => return Ok(Err(err.to_string())),
     };
@@ -1509,6 +1596,19 @@ fn run_process_status(
             Ended::Stopped(stopped) => stopped.map(Err),
         },
     }
+}
+
+/// Start a merge step, keeping its output's tail.
+fn start_step(cmd: Command) -> std::io::Result<crate::services::process_runner::Running> {
+    crate::services::process_runner::ProcessRunner::new(cmd)
+        .tail(OUTPUT_TAIL_BYTES)
+        .merged_output()
+        .grace(super::process::TERMINATE_GRACE)
+        // What the command left running in its group is stopped after
+        // `OUTPUT_DRAIN_LIMIT`, or one dev server a check starts holds up
+        // every later merge; a shared sccache server stays (DEV-1226).
+        .sweep_leftovers(super::OUTPUT_DRAIN_LIMIT, sweep)
+        .spawn()
 }
 
 /// What a merge step left running in its process group.
@@ -1635,6 +1735,136 @@ mod tests {
         let ran = run_shell("DEV-1190-test", "sleep 60", dir.path(), &[], Some(&mut watch));
         let Ok(Err(why)) = ran else { panic!("the step was not ended: {ran:?}") };
         assert_eq!(why, "it was ended after 1 s: it ran past LOTAR_CHECK_LOCK_MAX (1 s)");
+    }
+
+    /// A main checkout with one commit its bare remote lacks, and `hook` as
+    /// its pre-push hook.
+    #[cfg(unix)]
+    fn unpushed_checkout(hook: &str) -> tempfile::TempDir {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("dir");
+        let run = |cwd: &Path, args: &[&str]| git(cwd, args).unwrap_or_else(|err| panic!("git {args:?}: {err}"));
+        run(dir.path(), &["init", "--quiet", "--bare", "remote.git"]);
+        run(dir.path(), &["init", "--quiet", "-b", "main", "root"]);
+        let root = dir.path().join("root");
+        for (key, value) in [("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false"), ("core.hooksPath", ".git/hooks")] {
+            run(&root, &["config", key, value]);
+        }
+        run(&root, &["remote", "add", "origin", "../remote.git"]);
+        run(&root, &["commit", "--quiet", "--allow-empty", "-m", "first"]);
+        run(&root, &["push", "--quiet", "-u", "origin", "main"]);
+        run(&root, &["commit", "--quiet", "--allow-empty", "-m", "landed"]);
+        let path = root.join(".git/hooks/pre-push");
+        std::fs::create_dir_all(path.parent().expect("hooks")).expect("hooks folder");
+        std::fs::write(&path, format!("#!/bin/sh\necho try >> '{}/tries'\n{hook}\n", dir.path().display())).expect("hook");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("executable hook");
+        dir
+    }
+
+    /// Whether the remote has the checkout's commit, and how often the hook ran.
+    #[cfg(unix)]
+    fn pushed(dir: &Path) -> (bool, usize) {
+        let remote = git(&dir.join("remote.git"), &["rev-parse", "main"]).expect("remote main");
+        let tries = std::fs::read_to_string(dir.join("tries")).unwrap_or_default().lines().count();
+        (remote == git(&dir.join("root"), &["rev-parse", "HEAD"]).expect("HEAD"), tries)
+    }
+
+    #[cfg(unix)]
+    fn push_within(dir: &Path, limit: Duration) -> Result<Option<String>, Stop> {
+        push_head(None, &dir.join("root"), limit, &|_| false, &|_| {})
+    }
+
+    /// DEV-1673: a push whose hook runs past the limit is stopped with every
+    /// process the hook started, then tried once more.
+    #[test]
+    #[cfg(unix)]
+    fn a_push_that_times_out_is_tried_once_more_without_its_first_hook() {
+        let dir = unpushed_checkout(
+            r#"d=$(git rev-parse --show-toplevel)/..
+if [ -e "$d/pid" ]; then kill -0 "$(cat "$d/pid")" 2>/dev/null && touch "$d/overlap"; exit 0; fi
+sh -c 'trap "" TERM; echo $$ > "$0/pid"; while :; do sleep 1; done' "$d" & wait"#,
+        );
+        let note = push_within(dir.path(), Duration::from_secs(3)).expect("the second try pushes").expect("the comment says it was tried twice");
+        assert!(note.contains("second try") && note.contains("did not finish within 3 s"), "{note}");
+        assert_eq!(pushed(dir.path()), (true, 2));
+        assert!(!dir.path().join("overlap").exists(), "the first hook's process was gone before the second try");
+    }
+
+    /// DEV-1673: a push that got through before its limit ended it counts as pushed.
+    #[test]
+    #[cfg(unix)]
+    fn a_push_that_times_out_counts_when_the_remote_has_the_commit() {
+        let dir = unpushed_checkout("git push --quiet --no-verify origin HEAD:main; git update-ref refs/remotes/origin/main HEAD~1; exec sleep 60");
+        let note = push_within(dir.path(), Duration::from_secs(3)).expect("the remote has the commit").expect("the comment says how it ended");
+        assert!(note.contains("the remote has the commit"), "{note}");
+        assert_eq!(pushed(dir.path()), (true, 1), "no second try");
+    }
+
+    /// DEV-1673: the second timeout hands off with the hook's last output.
+    #[test]
+    #[cfg(unix)]
+    fn a_push_that_times_out_twice_hands_off_with_its_output() {
+        let dir = unpushed_checkout("echo 'running the suite'; echo 'test 7 of 90' >&2; exec sleep 60");
+        let Err(Stop::HandOff(why)) = push_within(dir.path(), Duration::from_secs(2)) else { panic!("the push didn't hand off") };
+        // Stdout and stderr are separate pipes: either line can come first.
+        assert!(why.contains("timed out twice") && why.contains("running the suite") && why.contains("test 7 of 90"), "{why}");
+        assert_eq!(pushed(dir.path()), (false, 2));
+        let silent = unpushed_checkout("exec sleep 60");
+        let Err(Stop::HandOff(why)) = push_within(silent.path(), Duration::from_secs(1)) else { panic!("the push didn't hand off") };
+        assert!(why.contains("printed nothing"), "{why}");
+    }
+
+    /// DEV-1673: a push the hook refuses isn't tried again.
+    #[test]
+    #[cfg(unix)]
+    fn a_refused_push_hands_off_at_once() {
+        let dir = unpushed_checkout("echo 'lint failed'; exit 1");
+        let Err(Stop::HandOff(why)) = push_within(dir.path(), Duration::from_secs(60)) else { panic!("the push didn't hand off") };
+        assert!(why.contains("`git push` was refused") && why.contains("lint failed"), "{why}");
+        assert_eq!(pushed(dir.path()), (false, 1));
+    }
+
+    /// DEV-1673: while the hook waits in the check lock's line, the push's
+    /// limit stands still.
+    #[test]
+    #[cfg(all(unix, feature = "machine"))]
+    fn a_hooks_wait_for_the_check_lock_does_not_count() {
+        let dir = unpushed_checkout(
+            r#"q=$(git rev-parse --show-toplevel)/../line; mkdir "$q"
+f=$q/$(printf '%015d-%010d-0000' 1 $$); touch "$f"; sleep 5; rm "$f""#,
+        );
+        let queue = dir.path().join("line");
+        let waits = |pid| super::super::check_lock::waits_below(&queue, pid);
+        let note = push_head(None, &dir.path().join("root"), Duration::from_secs(3), &waits, &|_| {}).expect("the push gets through");
+        assert_eq!((note, pushed(dir.path())), (None, (true, 1)));
+    }
+
+    /// DEV-1673: cancelling the job ends the push and its hook's wait for the lock.
+    #[test]
+    #[cfg(unix)]
+    fn cancelling_the_job_ends_the_push_and_its_wait() {
+        let dir = unpushed_checkout("echo $$ > \"$(git rev-parse --show-toplevel)/../pid\"; exec sleep 60");
+        let job = "DEV-1673-cancel";
+        JOB_REGISTRY.lock().expect("registry").jobs.insert(job.to_string(), super::super::test_support::unit_job_state(job));
+        let pid = dir.path().join("pid");
+        let cancel = {
+            let pid = pid.clone();
+            std::thread::spawn(move || {
+                while std::fs::read_to_string(&pid).unwrap_or_default().trim().is_empty() {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                let mut registry = JOB_REGISTRY.lock().expect("registry");
+                registry.jobs.get_mut(job).expect("job").record.status = crate::services::agent_job_service::AgentJobStatus::Cancelled;
+            })
+        };
+        let started = std::time::Instant::now();
+        let ended = push_head(Some(job), &dir.path().join("root"), Duration::from_secs(60), &|_| true, &|_| {});
+        cancel.join().expect("cancelled");
+        JOB_REGISTRY.lock().expect("registry").jobs.remove(job);
+        assert!(matches!(ended, Err(Stop::Cancelled)), "{ended:?}");
+        assert!(started.elapsed() < Duration::from_secs(30), "not when the hook ended");
+        assert!(!process_alive(std::fs::read_to_string(&pid).expect("pid").trim()), "the hook was stopped");
+        assert_eq!(pushed(dir.path()), (false, 1));
     }
 
     /// Whether `pid` still runs, giving launchd a moment to reap a killed orphan.
