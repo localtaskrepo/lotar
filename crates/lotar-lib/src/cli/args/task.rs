@@ -502,13 +502,29 @@ pub struct TaskReferenceAddArgs {
 #[derive(Subcommand, Deserialize, Debug)]
 pub enum TaskReferenceKindAdd {
     /// Add a link reference (URL)
-    Link { id: String, url: String },
+    Link {
+        /// Task ID (with or without project prefix)
+        id: String,
+        /// The link's URL
+        url: String,
+    },
     /// Add a file reference (repo-relative path)
-    File { id: String, path: String },
+    File {
+        /// Task ID (with or without project prefix)
+        id: String,
+        /// File path relative to the repository
+        path: String,
+    },
     /// Add a managed attachment reference (stored attachments blob name)
-    Attachment { id: String, name: String },
+    Attachment {
+        /// Task ID (with or without project prefix)
+        id: String,
+        /// Stored name of the attachment
+        name: String,
+    },
     /// Upload local files into the attachments store and attach them
     Upload {
+        /// Task ID (with or without project prefix)
         id: String,
         /// Local files, attached in this order; if one can't be uploaded, none is
         #[arg(required = true, value_name = "FILE")]
@@ -519,7 +535,12 @@ pub enum TaskReferenceKindAdd {
         replace: Vec<String>,
     },
     /// Add a code reference (e.g. src/lib.rs#10-12)
-    Code { id: String, code: String },
+    Code {
+        /// Task ID (with or without project prefix)
+        id: String,
+        /// File and lines, as PATH#LINE or PATH#LINE-LINE
+        code: String,
+    },
 }
 
 #[derive(Args, Deserialize, Debug)]
@@ -531,13 +552,33 @@ pub struct TaskReferenceRemoveArgs {
 #[derive(Subcommand, Deserialize, Debug)]
 pub enum TaskReferenceKindRemove {
     /// Remove a link reference (URL)
-    Link { id: String, url: String },
+    Link {
+        /// Task ID (with or without project prefix)
+        id: String,
+        /// The link's URL
+        url: String,
+    },
     /// Remove a file reference (repo-relative path)
-    File { id: String, path: String },
+    File {
+        /// Task ID (with or without project prefix)
+        id: String,
+        /// File path relative to the repository
+        path: String,
+    },
     /// Remove a managed attachment reference (stored attachments blob name)
-    Attachment { id: String, name: String },
+    Attachment {
+        /// Task ID (with or without project prefix)
+        id: String,
+        /// Stored name of the attachment
+        name: String,
+    },
     /// Remove a code reference (e.g. src/lib.rs#10-12)
-    Code { id: String, code: String },
+    Code {
+        /// Task ID (with or without project prefix)
+        id: String,
+        /// File and lines, as PATH#LINE or PATH#LINE-LINE
+        code: String,
+    },
 }
 
 #[derive(Args, Deserialize, Debug)]
@@ -561,10 +602,13 @@ pub enum TaskRelationshipsAction {
     Check,
     /// Preview conservative repairs, or apply a revision-guarded preview
     Repair {
+        /// Write the repairs; needs the preview's --expected-revision and the same --project and --issue-id
         #[arg(long, conflicts_with = "dry_run", requires = "expected_revision")]
         apply: bool,
+        /// Preview the repairs without writing (default)
         #[arg(long, conflicts_with = "apply")]
         dry_run: bool,
+        /// Revision the preview printed; --apply is refused when the tasks changed since
         #[arg(long, requires = "apply")]
         expected_revision: Option<String>,
         /// Select exact diagnostic IDs; omitted repairs all safe findings
@@ -574,16 +618,20 @@ pub enum TaskRelationshipsAction {
     },
     /// Read a bounded canonical relationship graph
     Graph {
+        /// Task the graph starts from; omitted shows the whole project
         #[arg(long)]
         root: Option<String>,
+        /// Links to follow from the root or the matching tasks (0-8)
         #[arg(long, default_value_t = 3)]
         depth: usize,
+        /// Most tasks the graph holds; the result says when it was cut
         #[arg(long, default_value_t = 200, value_parser = parse_positive_usize)]
         max_nodes: usize,
         /// Canonical edge kinds (repeat); omitted includes every kind
         #[arg(long = "relationship-kind", value_parser = ["dependency", "hierarchy", "related", "fixes", "duplicate"])]
         #[serde(default)]
         relationship_kinds: Vec<String>,
+        /// Whether to include tasks without links
         #[arg(long, action = clap::ArgAction::Set)]
         include_isolated: Option<bool>,
         /// Only tasks matching this query, in the web search syntax (e.g. 'status:todo tag:ui')
@@ -595,6 +643,7 @@ pub enum TaskRelationshipsAction {
     /// reciprocals: targets of one --kind, or link flags of any kinds.
     /// Several links are stored all or none
     Add {
+        /// The task whose relationships change (with or without project prefix)
         id: String,
         /// Tasks to link with --kind
         #[arg(value_name = "TARGET")]
@@ -612,19 +661,27 @@ pub enum TaskRelationshipsAction {
     },
     /// Remove a relationship and its reciprocal where applicable
     Remove {
+        /// The task whose relationships change (with or without project prefix)
         id: String,
+        /// The task at the other end
         target: String,
+        /// Kind of the relationship to remove
         #[arg(long, value_enum)]
         kind: RelationshipKind,
     },
     /// Change a relationship field relative to the same source and target tasks
     Move {
+        /// The task whose relationships change (with or without project prefix)
         id: String,
+        /// The task at the other end
         target: String,
+        /// Current kind of the relationship
         #[arg(long, value_enum)]
         from: RelationshipKind,
+        /// New kind of the relationship
         #[arg(long, value_enum)]
         to: RelationshipKind,
+        /// The parent or duplicate the change replaces
         #[arg(long)]
         expected_current: Option<String>,
     },

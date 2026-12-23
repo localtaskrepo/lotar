@@ -11,7 +11,7 @@ lotar tasks <ACTION> [OPTIONS]   # alias
 ```
 
 - All global flags (`--project/-p`, `--tasks-dir`, `--format`, `--log-level`, `--verbose`) behave exactly as they do for the top-level commands because this mode reuses the same workspace/project detection logic.
-- Running `lotar task` (or `lotar tasks`) with no action lists the available actions.
+- Running `lotar task` (or `lotar tasks`) with no action lists the available actions; `lotar task <ACTION> --help` shows one action's arguments and options.
 - Numeric task IDs are expanded to full IDs using the same project detection chain described in `docs/help/precedence.md`.
 
 ## Actions at a glance

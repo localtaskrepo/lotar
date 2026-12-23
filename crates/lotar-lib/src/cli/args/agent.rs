@@ -18,16 +18,23 @@ pub enum AgentAction {
     /// Run an agent job for a ticket
     Run(AgentRunArgs),
     /// Show job status
-    Status { id: String },
+    Status {
+        /// Job ID, as `lotar agent list-jobs` prints it
+        id: String,
+    },
     /// Show job log entries
     Logs {
+        /// Job ID, as `lotar agent list-jobs` prints it
         id: String,
         /// Show the prompt and settings the job's run started with instead
         #[arg(long)]
         inputs: bool,
     },
     /// Cancel a job
-    Cancel { id: String },
+    Cancel {
+        /// Job ID, as `lotar agent list-jobs` prints it
+        id: String,
+    },
     /// Check for in-progress agent work (useful for git hooks)
     Check(AgentCheckArgs),
     /// List running agent jobs

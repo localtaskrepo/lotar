@@ -5,12 +5,20 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T14:30:42.343434+00:00
-modified: 2026-12-23T14:31:34.472830+00:00
+modified: 2026-12-23T14:54:29.616155+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1636
   - DEV-1646
+comments:
+- date: 2026-12-23T14:54:29.616155+00:00
+  author: claude
+  text: |-
+    DEV-1636 (`cae603662` on `agent/DEV-1636`, not merged yet) changes the same file, `crates/lotar-lib/src/cli/handlers/stats/effort.rs`.
+
+    - Groups are now a `Group` struct instead of a tuple, and a text row can end with `(too large, capped)` after the group name.
+    - The group key lookup this ticket is about is unchanged.
 description: "`lotar stats effort --by asignee` exits 0 and prints the effort of all tickets as one row without a name, so a typo looks like a result.\n\n**Seen** (scratch workspace, built from `e490a8723`, one ticket with 3h, default config):\n\n```text\n$ lotar stats effort --by asignee\n    3.00h  \n$ lotar list --sort-by asignee\nInvalid --sort-by 'asignee': not a builtin key or declared custom field (use field:asignee for any custom field)\n```\n\n`docs/help/stats.md` says `--by` takes the built-in keys, declared custom fields, or `field:<name>`.\n\nTickets without a value are also an unnamed row (`    0.00h  `) in text output, for example with `--by assignee`. `stats comments-by-author` prints `(no author)` there.\n\n**Cause**: `crates/lotar-lib/src/cli/handlers/stats/effort.rs` turns a key it can't resolve into an empty group (`unwrap_or_else(|| vec![String::new()])`). The check `--sort-by` uses is `sort_key` in `crates/lotar-lib/src/cli/handlers/task/search.rs`.\n\n## Done when\n- [ ] Failing tests come first.\n- [ ] `--by` with a name that is neither a built-in key nor a declared custom field exits 1 with a message like the one of `--sort-by`, which names `field:<name>` as the way to use an undeclared field. Share the check with `--sort-by` where it fits.\n- [ ] With `--global`, a field declared in any of the counted projects is accepted.\n- [ ] `field:<name>` is always accepted, also when no ticket has the field. Every built-in key in the docs still works, in any letter case that works today.\n- [ ] In text output the row of tickets without a value says so, such as `(none)`. JSON keeps `\"key\": \"\"`, so scripts don't break.\n- [ ] `docs/help/stats.md` says both."
 tags:
 - spare

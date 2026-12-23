@@ -1,17 +1,18 @@
 title: lotar scan stops at the first TODO with an invalid attribute, after it already created tickets for earlier ones
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T09:18:57.070239+00:00
-modified: 2026-12-23T14:33:23.344853+00:00
+modified: 2026-12-23T14:51:28.040989+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1623
   - DEV-261
   - DEV-1630
+  - DEV-1629
+  - DEV-1523
 comments:
 - date: 2026-12-23T09:30:12.631977+00:00
   author: claude
@@ -71,10 +72,51 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1628` onto `main` conflicts in `crates/lotar-lib/src/cli/handlers/scan_handler.rs`, `crates/lotar-lib/src/services/scan_service.rs`, `crates/lotar-lib/tests/integration.rs`, `docs/help/scan.md`; lotar aborted the rebase, `agent/DEV-1628` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T14:48:48.643175+00:00
+  author: claude
+  text: |-
+    Merged: DEV-1628 is on `main` and pushed (`9460529b9`).
+
+    - **Rebase conflicts resolved** with DEV-1630 (scan titles drop `[key=value]` blocks) and DEV-1629 (due-date docs):
+      - `scan_handler.rs`, `scan_service.rs`: kept the branch's `FindingCheck` rewrite; switched its `coerce_entry_title` calls to main's 3-argument form, so new titles drop attribute blocks.
+      - `dev1628_scan_failed_line_test.rs`: expected title `first thing [priority=high]` is now `first thing` (the review's merge note).
+      - `docs/help/scan.md`: kept main's due-format link and title paragraph; replaced "scan stops with an error at a bad `due`" with the branch's rule: the line is reported as failed and the run goes on.
+      - `tests/integration.rs`: kept both sides' `mod` lines.
+    - **Checks:** locally `cargo nextest run -E 'test(/scan|anchor|mention|reference|title|dev1629/)'`: 222 passed. CI on the rebased commit `7c96d29c7`: all jobs passed (lint, Rust, UI unit, smoke): https://github.com/localtaskrepo/lotar/actions/runs/51357774729. Removed `merge/DEV-1628` afterwards.
+    - `worktree.ts create` ran fine. `.tasks` changes amended into the merged commit. No rule or profile files changed, so no `lotar trust` needed.
+    - Nothing left over for a new ticket.
+  report:
+    commits:
+    - hash: 9460529b9
+      what: DEV-1628 scan reports a failed line and goes on (rebased onto main, conflicts resolved)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51357774729 on 7c96d29c7
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51357774729 on 7c96d29c7
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51357774729 on 7c96d29c7
+    next: 'None: merged and pushed'
+  job: job-20261223T105348.708Z-1478
+- date: 2026-12-23T14:51:14.961418+00:00
+  author: automation
+  text: DEV-1628 is on main (`@localtaskrepo/lotar` at `9460529b9`, `step lotar` at `9460529b9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9460529b920eef9f85276994c0ff4d41c22447e0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73f8fb917e3563b9f0bd16826bcd0fb27da92091b4a154c5c399a1c32380f7f9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ca342edeb100acd9167346d2872cafcf82d97da5b7e6dd519de36ad8f964db7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0717032c14f43c1db9ecd23ec3ff312c09bc93b3fe3c709b0d881313ef3e8101
+releases:
+- 34
 description: |-
   One TODO with an attribute the project doesn't accept stops the whole `lotar scan` run. Tickets and source edits made before that line stay, and nothing after it is processed, on every rerun.
 
@@ -172,4 +214,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0717032c14f43c1db9ecd23ec3ff312c09bc93b3fe3c709b0d881313ef3e8101
+- at: 2026-12-23T14:48:49.009795+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1629"]}'
+- at: 2026-12-23T14:49:03.782495+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T14:51:14.582189+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T14:51:15.417020+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T14:51:19.999126+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T14:51:20.923134+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T14:51:27.745545+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T14:51:28.040989+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

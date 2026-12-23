@@ -1,11 +1,11 @@
 title: 'Releases: two can share a label, so lotar release delete <label> can delete the wrong one'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T10:41:36.004540+00:00
-modified: 2026-12-23T14:21:32.141332+00:00
+modified: 2026-12-23T15:00:01.724781+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -45,8 +45,42 @@ comments:
 - date: 2026-12-23T14:21:32.141332+00:00
   author: claude
   text: 'Stalled since 2026-12-23T13:49Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T14:59:46.329483+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `6dc3c0c16` on `agent/DEV-1640`, the only commit after `main`. `main` hasn't touched `release_service.rs` or `releases.md` since the branch started.
+    - **Done when, all met:**
+      - Create and relabel refuse a clashing label in `ensure_free_label` (`crates/lotar-tasks/src/services/release_service.rs`). CLI, REST and MCP use this one check.
+      - `resolve_in` and `ReleaseFilter::resolve` both look a name up as ID, then exact version, then label, then range.
+      - A shared label gives an error listing the releases by ID and version.
+      - An unchanged label is not checked again, so old release files with such labels can still be edited.
+    - **Tests first:** I put `main`'s `release_service.rs` and `routes/releases.rs` back for one run. All 5 tests in `dev1640_release_labels_test.rs` failed, then I restored the branch's files.
+    - **Claims checked:** automation's `apply_release_change` (`resolve_in(..).ok()`) and `automation_matching.rs:679` (`resolve(..).is_ok_and`) treat the new error as "no match / skip", as `docs/help/automation.md` now says. The hub's `is_known` picks the folder that holds a shared label, so the error lists that folder's releases.
+    - **Reading accepted:** `release:0.15` is a range, also when a release has exactly the version `0.15`. The range includes that release, so it still finds every 0.15.x, as the ticket asks.
+    - **Docs:** `releases.md`, `mcp-tools.md`, `api-quick-reference.md` and `openapi.json` agree with the code. The branch has no stray files and no UI change.
+    - **Setup:** `worktree.ts create` ran without errors.
+    - No minor findings, so no tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run -E 'test(/dev1640_release_labels_test::/) | test(/release/)'
+      result: passed
+      reason: 42 tests
+    - command: dev1640 tests on main's release_service.rs and routes/releases.rs
+      result: passed
+      reason: all 5 fail before the fix
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: smoke
+      result: not_run
+      reason: no UI change, merge runs it
+  job: job-20261223T145505.793Z-544
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24e4b1183f2b482edb2ef319696007b81f93e80559f253a20febd79c77e5cc20
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ecb383003daf2caa4c3dada7127750778a812381b0364a3bc012602f263d4af
 description: |-
   Two releases can have the same label, and a label can look like another release's version or ID. Commands then act on the first match without a word, and `lotar release delete` can delete the wrong release.
 
@@ -144,4 +178,27 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T14:55:19.930033+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ecb383003daf2caa4c3dada7127750778a812381b0364a3bc012602f263d4af
+- at: 2026-12-23T15:00:01.105267+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T15:00:01.724781+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

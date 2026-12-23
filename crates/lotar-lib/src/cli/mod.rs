@@ -13,6 +13,7 @@ pub use args::{
     parse_key_value,
 };
 pub mod preprocess;
+pub mod subcommand_help;
 
 #[derive(Parser)]
 #[command(name = "lotar")]
@@ -20,36 +21,36 @@ pub mod preprocess;
 #[command(version, author)]
 pub struct Cli {
     /// Global project context (overrides auto-detection)
-    #[arg(long, short = 'p', global = true)]
+    #[arg(long, short = 'p', global = true, help_heading = "Global options")]
     pub project: Option<String>,
 
     /// Inline configuration overrides (KEY=VALUE). Applies to this invocation only.
     #[arg(
         long = "config",
         value_name = "KEY=VALUE",
-        global = true,
+        global = true, help_heading = "Global options",
         value_parser = crate::cli::args::parse_key_value
     )]
     pub config_overrides: Vec<(String, String)>,
 
     /// Tasks directory path (overrides default)
-    #[arg(long, global = true)]
+    #[arg(long, global = true, help_heading = "Global options")]
     pub tasks_dir: Option<String>,
 
     /// Output format
-    #[arg(long, short = 'f', global = true, value_parser = crate::output::parse_output_format, default_value = "text")]
+    #[arg(long, short = 'f', global = true, help_heading = "Global options", value_parser = crate::output::parse_output_format, default_value = "text")]
     pub format: OutputFormat,
 
     /// Log level (controls diagnostic verbosity)
-    #[arg(long, short = 'l', global = true, value_parser = args::common::choice::<LogLevel>(&LogLevel::NAMES), default_value = "warn")]
+    #[arg(long, short = 'l', global = true, help_heading = "Global options", value_parser = args::common::choice::<LogLevel>(&LogLevel::NAMES), default_value = "warn")]
     pub log_level: LogLevel,
 
     /// Backward-compat verbose flag (maps to Info level)
-    #[arg(long, short = 'v', global = true, hide = true)]
+    #[arg(long, short = 'v', global = true, help_heading = "Global options", hide = true)]
     pub verbose: bool,
 
     /// Allow this command to change archived tasks, which are read-only otherwise
-    #[arg(long, global = true)]
+    #[arg(long, global = true, help_heading = "Global options")]
     pub force_archived: bool,
 
     #[command(subcommand)]

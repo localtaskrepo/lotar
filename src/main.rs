@@ -1,4 +1,4 @@
-use clap::{CommandFactory, Parser};
+use clap::Parser;
 use std::env;
 
 use lotar::cli::handlers::assignee::{AssigneeArgs, AssigneeHandler};
@@ -11,6 +11,7 @@ use lotar::cli::handlers::{
     StatsHandler, SyncHandler, TaskHandler,
 };
 use lotar::cli::preprocess::normalize_args;
+use lotar::cli::subcommand_help::{self, HelpRequest};
 use lotar::cli::{Cli, Commands, ConfigAction, SyncCommandAction, TaskAction};
 use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
 use lotar::services::sync_service::SyncDirection;
@@ -23,11 +24,6 @@ fn resolve_tasks_directory_with_override(override_path: Option<&str>) -> Result<
         override_path,
         None, // Use default .tasks folder name
     )
-}
-
-/// Whether `command` names a subcommand or one of its aliases.
-fn is_valid_command(command: &str) -> bool {
-    Cli::command().find_subcommand(command).is_some()
 }
 
 fn main() {
@@ -55,20 +51,16 @@ fn main() {
         renderer.emit_raw_stdout(format_args!("{}", lotar::version_line(lotar::VERSION)));
         return;
     }
-    if command_word == Some("help") {
-        match command_idx.and_then(|idx| args.get(idx + 1)) {
-            Some(topic) => show_command_help(topic),
-            None => show_enhanced_help(),
-        }
+    if let Some(idx) = command_idx
+        && args[idx] == "help"
+    {
+        show_help(subcommand_help::for_topic(&args[idx + 1..]));
         return;
     }
     let before_separator = args.iter().position(|arg| arg == "--").unwrap_or(args.len());
     let has_help_flag = args[1..before_separator].iter().any(|arg| arg == "--help" || arg == "-h");
     if has_help_flag {
-        match command_word {
-            Some(command) if is_valid_command(command) => show_command_help(command),
-            _ => show_enhanced_help(),
-        }
+        show_help(command_idx.map_or(HelpRequest::Overview, |idx| subcommand_help::for_flag(&args[idx], &args[idx + 1..])));
         return;
     }
     // Group commands without a subcommand show their overview page.
@@ -631,6 +623,19 @@ fn main() {
 
     if let Err(_error) = result {
         std::process::exit(1);
+    }
+}
+
+fn show_help(request: HelpRequest) {
+    let renderer = output::OutputRenderer::new(output::OutputFormat::Text, output::LogLevel::Warn);
+    match request {
+        HelpRequest::Page(topic) => show_command_help(&topic),
+        HelpRequest::Overview => show_enhanced_help(),
+        HelpRequest::Subcommand(text) => renderer.emit_raw_stdout(&text),
+        HelpRequest::UnknownSubcommand(message) => {
+            renderer.emit_error(&message);
+            std::process::exit(1);
+        }
     }
 }
 

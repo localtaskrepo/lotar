@@ -76,6 +76,11 @@ static HELP_ALIASES: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::n
     ])
 });
 
+/// The page that covers `command`: its own name unless an alias names another.
+pub fn page_name(command: &str) -> &str {
+    HELP_ALIASES.get(command).copied().unwrap_or(command)
+}
+
 pub struct HelpSystem {
     renderer: OutputRenderer,
 }
@@ -95,9 +100,7 @@ impl HelpSystem {
             return self.render_help_file(command, &file);
         }
 
-        if let Some(alias) = HELP_ALIASES.get(command)
-            && let Some(file) = self.fetch_help_file(alias)
-        {
+        if let Some(file) = self.fetch_help_file(page_name(command)) {
             return self.render_help_file(command, &file);
         }
 
