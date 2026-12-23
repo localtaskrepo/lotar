@@ -8,8 +8,8 @@
 # with its own rules by name in .tasks/<PROJECT>/automation.yml (STD-838). A repo with its own server copies this file
 # into .tasks/<PROJECT>/automation.yml; the repo's own rules follow below these. Setup, retries and the
 # model choice: configs/lotar/README.md. The statuses Reviewing and Merging are agent stages; none waits for the owner,
-# who follows the fix agents in T3 (2026-11-11, 2026-11-12) and the headless reviews and merges on lotar's Agents page
-# (2026-11-14, STD-124).
+# who follows the agents in T3 (2026-11-11, 2026-11-12) and on lotar's Agents page (2026-11-14, STD-124); reviews,
+# merges and triage ran headless until STD-1161 and are T3 threads since (docs/decisions/2026-12-19-claude-token.md).
 automation:
   rules:
     # Done waits for the work on main and its live step, on every path (CLI, web UI, an agent job's end status): lotar
@@ -29,7 +29,7 @@ automation:
           - current: { tags: { any: [live-pending] } }
       on:
         updating:
-          refuse: "${{ticket.id}} waits for its live step. scripts/live.ts closes it once delivered and verified: don't run the step's command or remove its live tags; a failed step waits for live-retry."
+          refuse: "${{ticket.id}} waits for its live step. scripts/live.ts closes it once delivered and verified: don't run the step's command or remove its live tags; scripts/live.ts hands a failed step to a fix agent."
     # Only scripts/live.ts removes live-pending, with live-closing in the same update before its Done, or the owner
     # while the ticket waits on him (also rule "Merge handed back: not live-pending"). An agent closed QIS-326 by
     # untagging it after "Live step first" refused Done (STD-865).
@@ -41,7 +41,7 @@ automation:
           - not: { current: { status: HelpNeeded, assignee: mallox } }
       on:
         updating:
-          refuse: "${{ticket.id}} waits for its live step: only scripts/live.ts removes live-pending, once delivered and verified (or the owner while it waits on him). Don't run the step's command; a failed step waits for live-retry."
+          refuse: "${{ticket.id}} waits for its live step: only scripts/live.ts removes live-pending, once delivered and verified (or the owner while it waits on him). Don't run the step's command; scripts/live.ts hands a failed step to a fix agent."
     # The ticket's size (owner 2026-12-10, STD-872): its class's median actual cost as effort points, in list-price
     # dollars; no agent estimates. Every ticket a start rule below would take, also one the start gate holds: the cycle
     # plan (STD-871) sizes the waiting tickets. In the background: filing and the agent never wait for it or fail with
@@ -60,6 +60,7 @@ automation:
               - type: Research
               - reporter: claude
               - reporter: codex
+              - reporter: antigravity
       on:
         created:
           run:
@@ -73,7 +74,8 @@ automation:
     # of the Claude window, and nearly every filed ticket started one. A fix agent starts at once only on what is urgent
     # (priority High or Critical: repos.ts files live checks, red CI, alerts, the security and major passes that way;
     # tag urgent: an advisory) or in the cycle (tag goal:<root ID>, STD-871: the filer's, or scripts/cycle.ts --start
-    # once the owner picked the goals). The rest waits as Todo, unassigned, until "Gate: ..." below starts it.
+    # once the owner picked the goals). The rest waits as Todo, unassigned, until "Gate: ..." below starts it. An
+    # agent's own High ticket (not health) waits too: the planner starts it first, by budget (STD-1146).
     - name: "Health: start the fix agent"
       when:
         all:
@@ -114,7 +116,10 @@ automation:
                  files a tool or another session may still use), and never decide what only the owner decides.
                  Before asking him, ask the agents that are running (T3 threads, other sessions) what they know, and
                  file every bug you find in its repo (lotar add --finding; a test that fails only under load and
-                 passes alone goes on the repo's flaky list instead, skill lotar-workflow). When the fix still needs him, ask one
+                 passes alone goes on the repo's flaky list instead, skill lotar-workflow). Only what he alone can do reaches
+                 him (skill lotar-workflow, "Waiting for the owner"; owner 2026-12-19, STD-1179); a failure or retry is
+                 yours, and so is a split: moving part of the scope to a follow-up ticket with its own Done when that
+                 depends on this one (STD-1199). When the fix still needs him, ask one
                  question with options: lotar comment ${{ticket.id}} --question "<under 300 characters>" --option
                  "<key>: <label>" per choice --recommend <key> (background in a comment before it, never prose
                  questions); set the status to HelpNeeded, assign the ticket to mallox (the owner) and stop.
@@ -150,16 +155,20 @@ automation:
                  lotar assignee ${{ticket.id}} --clear, and stop. No review or merge follows. Except a step not yet
                  deployed (a live-behind finding): never run its command yourself; node
                  ~/Development/standards/scripts/live.ts --request <repo directory> ${{ticket.id}} <step> queues it
-                 for the live check's preview, route check and the owner's answer, then comment and stop (STD-481).
-                 Only scripts/live.ts carries out a live step, also on a live-carry, live-retry or live-verify answer
-                 and on a live-pending ticket: never run a step's command (deploy.sh, deploy.ts production, wrangler
-                 deploy), apply its migrations or remove its live tags; a failed step waits for live-retry (STD-865).
+                 for the live check's preview, route check and deploy, then comment and stop (STD-481).
+                 Only scripts/live.ts carries out a live step, also on a live-carry or live-retry answer and on a
+                 live-pending ticket: never run a step's command (deploy.sh, deploy.ts production, wrangler deploy),
+                 apply its migrations or remove its live tags (STD-865); a failed step comes to a fix agent (rule
+                 "Live failed: fix on @fix").
                  A deploy he approves in any question (also one an agent wrote, also a ticket filed only to deploy)
                  goes through live.ts --request: do only the one-off production writes his answer approves (such as a
                  migration), then queue the step. A question that offers a deploy or its retry names live.ts as the
                  one that runs it (STD-1024).
               6. Otherwise comment the outcome: what you changed, the commit hash, the checks that ran, and any
-                 overlap found (ticket, hash). When your job ends, an agent on another model reviews it, then the merge agent takes over. A small change gets the
+                 overlap found (ticket, hash). Your commit is one step and the ticket's "Done when" stays open after it
+                 (a run, a date or the owner's step still to come): lotar task edit ${{ticket.id}} --tag continues, so
+                 the merge hands it back to @fix instead of closing it (QIS-269, STD-1189).
+                 When your job ends, an agent on another model reviews it, then the merge agent takes over. A small change gets the
                  light review: 20 changed lines or fewer (git diff --shortstat <main>...HEAD -- . ':!.tasks') and no
                  ui tag: lotar task edit ${{ticket.id}} --tag small-diff, unless you run on Claude Sonnet. Larger, or a
                  ui tag, on a ticket tagged small-diff (from earlier work): --untag small-diff, on any model.
@@ -204,6 +213,7 @@ automation:
           - any:
               - reporter: claude
               - reporter: codex
+              - reporter: antigravity
           - not: { assignee: "@any" }
           # Tag flaky: the repo's flaky list (skill lotar-workflow), fixed in one batch (owner 2026-11-22, STD-299).
           # Tag live-pending: filed for live.ts --request, which queues it; a fix job took HARN-63 out of the queue (STD-733).
@@ -211,10 +221,13 @@ automation:
           - not: { type: Change }
           - not: { type: Research }
           - not: { status: Blocked }
-          # The start gate, as for health tickets above: what the owner asked for or what blocks work is High (skill
-          # lotar-workflow); review findings, follow-ups and ideas wait for a cycle.
+          # The start gate, as for health tickets above: Critical, tag urgent (live breakage, or what the owner asked
+          # for now) and the cycle's goals start at once. An agent's High ticket waits for the planner, which starts it
+          # first among the waiting ones while Claude's budget has room (STD-1146: 46 agent-filed High follow-ups in
+          # 6 hours burned 1.8%/h against a 0.70%/h target); review findings, follow-ups and ideas wait for a cycle.
           - any:
-              - priority: { matches: '^(High|Critical)$' }
+              - priority: { matches: '^Critical$' }
+              - tags: { any: [urgent] }
               - tags: { matches: '^goal:' }
       on:
         created:
@@ -248,7 +261,11 @@ automation:
                  Before your first edit, list the project's running and waiting T3 threads (t3_thread_list) and tell
                  each one whose ticket is about the same files what you will change (skill cross-project-help).
               2. Never delete or discard work that isn't saved elsewhere, and never decide what only the owner decides.
-                 Ask the running agents (T3 threads) first; when it still needs him, ask one question comment per
+                 Ask the running agents (T3 threads) first. Only what he alone can do reaches him (skill lotar-workflow,
+                 "Waiting for the owner"; owner 2026-12-19, STD-1179); a failure or retry is yours, and so is a split:
+                 moving part of the scope to a follow-up ticket with its own Done when that depends on this one
+                 (STD-1199). When it still needs
+                 him, ask one question comment per
                  decision, with options: lotar comment ${{ticket.id}} --question "<under 300 characters>" --option
                  "<key>: <label>" per choice --recommend <key> (background in a comment before it, never prose
                  questions); set the status to HelpNeeded, assign the ticket to mallox and stop.
@@ -287,7 +304,10 @@ automation:
                  lotar status ${{ticket.id}} Done (WontDo when the ticket's "Done when" says so) and
                  lotar assignee ${{ticket.id}} --clear, and stop. No review or merge follows.
               6. Otherwise comment the outcome: what you changed, the commit hash, the checks that ran, and any
-                 overlap found (ticket, hash). When your job ends, an agent on another model reviews it, then the merge agent takes over. A small change gets the
+                 overlap found (ticket, hash). Your commit is one step and the ticket's "Done when" stays open after it
+                 (a run, a date or the owner's step still to come): lotar task edit ${{ticket.id}} --tag continues, so
+                 the merge hands it back to @fix instead of closing it (QIS-269, STD-1189).
+                 When your job ends, an agent on another model reviews it, then the merge agent takes over. A small change gets the
                  light review: 20 changed lines or fewer (git diff --shortstat <main>...HEAD -- . ':!.tasks') and no
                  ui tag: lotar task edit ${{ticket.id}} --tag small-diff, unless you run on Claude Sonnet. Larger, or a
                  ui tag, on a ticket tagged small-diff (from earlier work): --untag small-diff, on any model.
@@ -310,7 +330,8 @@ automation:
                  for it with lotar add --status Blocked --tag waits --due <date> --depends-on ${{ticket.id}}, related
                  (as STD-363): once this ticket is done and the date has come, "Prerequisites done" or the live check
                  starts it.
-    # The start gate opens for a waiting ticket (STD-873): its priority goes to High or Critical, it gets tag urgent, or
+    # The start gate opens for a waiting ticket (STD-873): an agent's goes Critical or gets tag urgent (High waits for the
+    # planner, STD-1146; a health ticket's High still opens it), or
     # it joins the cycle (tag goal:<root ID>; scripts/cycle.ts --start tags the picked goals' waiting tickets, also the
     # owner's own), or it gets tag spare (scripts/planner.ts, STD-1099: on each job's end and each new Claude reading,
     # as many waiting tickets as the budget's burn rate allows, the goals' first; any agent's ticket, also
@@ -327,8 +348,10 @@ automation:
               - tags: { matches: '^goal:' }
               - tags: { any: [spare] }
               - all:
-                  - priority: { matches: '^(High|Critical)$' }
-                  - current: { any: [{ reporter: claude }, { reporter: codex }] }
+                  - any:
+                      - priority: { matches: '^Critical$' }
+                      - tags: { any: [urgent] }
+                  - current: { any: [{ reporter: claude }, { reporter: codex }, { reporter: antigravity }] }
       on:
         updated:
           set:
@@ -509,7 +532,8 @@ automation:
             assignee: ""
     # A live-pending ticket's work is on main and only its live step is left: Done is refused there ("Live step first"),
     # so the rule above left QIS-347 unassigned Todo after triage's retry inside his live-carry yes, where scripts/live.ts
-    # (Merging or Blocked) never looks (STD-933). It goes back to the live queue as his live-retry answer puts it.
+    # (Merging or Blocked) never looks (STD-933). It goes back to the live queue, which delivers it again and hands a
+    # failure to the next agent (owner 2026-12-19, STD-1179), not to him.
     - name: "Fix done on a live step: back to the live queue"
       when:
         all:
@@ -521,9 +545,9 @@ automation:
         job_completed:
           set:
             status: Blocked
-            assignee: mallox
+            assignee: ""
     # A fix job's work goes to an agent reviewer before the merge (owner 2026-11-12, STD-59: "Yes, I agree with your
-    # recommendations", docs/decisions/2026-11-12-qa-step.md): a new headless session, the cheap model after @fix-light
+    # recommendations", docs/decisions/2026-11-12-qa-step.md): a fresh session, the cheap model after @fix-light
     # (STD-124). Not the ticket's model fields: they pick the fix agent's model. Work that commits only .tasks passes at
     # once. A fix agent that hands the ticket back (HelpNeeded) sets status and assignee itself, which replaces these,
     # so no review starts; one that waits for another ticket tags it waits (below). So does one that commits nothing:
@@ -549,7 +573,7 @@ automation:
             assignee: "@review"
             status: Reviewing
           agent: &review
-            # A fresh headless session on the fix branch, on the provider selected for this review.
+            # A fresh session on the fix branch, on the provider selected for this review.
             session: fresh
             prompt: &review-prompt |
               Review the work for ticket ${{ticket.id}} ("${{ticket.title}}") before it is merged. A fix agent committed
@@ -560,7 +584,7 @@ automation:
               owner decides (STD-567). Review also
               when the ticket's latest comment is a question about a failed review or asks for a fix: you are the
               reviewer, not the fix agent, so don't check or repair the branch for it. You run
-              headless: nobody reads this session, so never ask in it; what you find goes into the ticket's comments.
+              unattended: nobody reads this session, so never ask in it; what you find goes into the ticket's comments.
               Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets for
               findings or evidence, with paths, commands and hashes in backticks.
               1. The work: git log <main>..HEAD and its diff, main being the main checkout's branch (git -C <root>
@@ -579,7 +603,10 @@ automation:
               3. Check: it does all that "Done when" asks and nothing the ticket didn't ask (a "Done when" the fix
                  agent wrote must cover what the ticket asked, not only what it built); each claim that relies on
                  something outside the change holds (another check, a config or rule that uses the code, "still
-                 covered"); it decides nothing only the owner decides; a bug fix has a test that failed before it; no
+                 covered"); it decides nothing only the owner decides (a scope moved to a follow-up ticket with its
+                 own Done when, depending on this one, is the agents' call, docs/decisions/2026-12-19-agents-own-failures.md
+                 point 3: block only when that ticket is missing or the split drops something the owner asked for,
+                 STD-1199); a bug fix has a test that failed before it; no
                  stray files, no second branch or copy of the same fix. A change to instructions, skills, rules or
                  checks: the diff keeps what the fix comment's "Must not change" line names, else blocking; the
                  Predicts / Must not change / Check on lines missing: say so in the outcome (STD-390). Rerun the checks the fix agent names that
@@ -598,18 +625,23 @@ automation:
                  screenshots into a scratch folder outside the repo and read them. Missing screenshots, or a visible
                  problem in either set, is blocking. An app that won't start here: say why in the outcome.
               5. Blocking: the merge would put a bug, a decision the owner didn't make or unfinished work on main.
+                 A split to a follow-up ticket (step 3) is not his decision and not unfinished work.
                  Comment the findings, each with file and line, what is wrong and what would fix it, then
-                 lotar task edit ${{ticket.id}} --tag review-blocked. The fix agent reworks it twice, then the
-                 owner decides. The ticket has tag follow-ups-filed (the owner's answer land, STD-534): only a
-                 finding that stops what the ticket set out to do blocks; the findings already filed as its related
+                 lotar task edit ${{ticket.id}} --tag review-blocked. The fix agent reworks it twice, then @fix-fable
+                 twice, then it goes to the stuck list (STD-1181). The ticket has tag follow-ups-filed (landed with
+                 follow-up tickets, STD-534): only a finding that stops what the ticket set out to do blocks; the findings already filed as its related
                  tickets are left out, and only new minor findings go to step 6 (STD-556). A finding that something
                  is missing (a record, comment, file or state the ticket or a related ticket should hold): right
                  before you post it, read the ticket and its related tickets again (lotar show <ID>) and drop the
                  finding if it has appeared since you first read them (STD-819). A bug only an input no real user or
                  config makes can reach (a field named __, two keys that differ only in spaces) is minor, step 6: it
                  cost DEV-1401 three extra rounds (STD-1011).
+                 Right work that doesn't finish the ticket (its "Done when" waits for a run, a date or the owner's
+                 step) is not blocking: check that the ticket has tag continues, else lotar task edit ${{ticket.id}}
+                 --tag continues, so the merge doesn't close it (QIS-269, STD-1189).
               6. Minor (real, but the merge can go ahead): file each as a ticket in its repo, related to
-                 ${{ticket.id}} (skill lotar-workflow). Noise and taste: leave out. A finding on code this branch
+                 ${{ticket.id}} (skill lotar-workflow), with tags of its own: not this ticket's spare or goal:
+                 (STD-1153). Noise and taste: leave out. A finding on code this branch
                  adds or changes: no assignee, and lotar task relationships add --kind depends-on <new ID>
                  ${{ticket.id}}, so it starts once this branch is on main (a fix built on main's old code conflicted:
                  DEV-1343, STD-919); a failed add: say so in your outcome comment.
@@ -804,7 +836,7 @@ automation:
               review-passed or review-blocked from it, DEV-1356) or the tag itself; with neither the check runs once
               more, then the owner decides. Check
               also when the ticket's latest comment is a question about a failed review: you are the checker, not the
-              research agent. You run headless: nobody reads this session, so never ask in it; what you find goes into
+              research agent. You run unattended: nobody reads this session, so never ask in it; what you find goes into
               the ticket's comments.
               Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets for
               findings or evidence, with paths, commands and hashes in backticks.
@@ -844,16 +876,17 @@ automation:
         job_started:
           set:
             status: Reviewing
-          # A pass counts only from this job (STD-567).
+          # A pass counts only from this job (STD-567). The screenshot round ends with any review start, also one by
+          # "Answered in the thread" or the stall recovery, so the next round's partial set goes back once (STD-1121).
           remove:
-            tags: [review-passed]
+            tags: [review-passed, shots-missing, shots-returned]
     # Only a passed review merges (owner 2026-11-15, STD-133: "no merges without review"). In a repo whose
     # .tasks/config.yml has agent.merge, lotar merges itself and starts @merge only for what needs judgment, always in
     # a fresh session with its comment before this prompt (lotar DEV-605, owner 2026-11-15, STD-188). session: continue
     # counts only without agent.merge (or untrusted): the merge continues the reviewer's session when it ran on
     # @merge's runner (Claude, lotar DEV-565), in the fix branch's worktree (owner 2026-11-11,
     # docs/decisions/2026-11-11-merge-in-fix-thread.md, STD-47); after a Codex review it starts a session of its own
-    # (STD-124). Headless either way. Not the ticket's model fields. Passed means tag review-passed, which the reviewer
+    # (STD-124). A T3 thread since STD-1161. Not the ticket's model fields. Passed means tag review-passed, which the reviewer
     # sets or lotar sets from the job's own outcome comment opening "Review: passed" (lotar DEV-1356, STD-950): a review
     # job that only checked the branch, as the fix agent would after a "Review failed" question, ended normally
     # and merged unreviewed (STD-567: LOCA-785, STD-556). With both tags, review-blocked wins.
@@ -875,8 +908,9 @@ automation:
             prompt: &merge-prompt |
               Merge the work for ticket ${{ticket.id}} ("${{ticket.title}}") into the main checkout (<root>, the
               first entry of git worktree list). When this session did the review, this turn is the merge: it replaces
-              the earlier "Change no files". Your worktree's branch holds the fix agent's commits. You run headless:
-              nobody reads this session, so never ask in it. To hand back, ask one question comment per decision, with
+              the earlier "Change no files". Your worktree's branch holds the fix agent's commits. You run unattended:
+              nobody reads this session, so never ask in it. A failing check or conflict is an agent's (STD-1179; what
+              reaches him: skill lotar-workflow, "Waiting for the owner"). To hand back, ask one question comment per decision, with
               options: lotar comment ${{ticket.id}} --question "<under 300 characters>" --option "<key>: <label>" per
               choice --recommend <key> (background in a comment before it, never prose questions); set the status to
               HelpNeeded, assign the ticket to mallox and stop: the triage takes it from there.
@@ -1028,18 +1062,21 @@ automation:
           add: *no-verdict
           tell_agent:
             message: *source-check-prompt
+    # A Research write-up's "fix" goes to @research, not @fix: "Research built" would retype the write-up as Feature,
+    # so it got the code review and skipped his question after the merge (STD-1070). Same for "Review failed" below.
     - name: "Review without a verdict again: hand to mallox"
       when:
         all:
           - assignee: *reviewers
           - not: { tags: { any: [review-passed, review-blocked] } }
           - tags: { any: [review-no-verdict] }
+          - not: { type: Research }
       on:
         job_completed:
-          set:
+          set: &no-verdict-to-mallox
             status: HelpNeeded
             assignee: mallox
-          remove:
+          remove: &no-verdict-tag
             tags: [review-no-verdict]
           run: >-
             env LOTAR_DEFAULT_REPORTER=automation sh -c 'node "$HOME/Development/standards/scripts/repos.ts" --asked
@@ -1050,6 +1087,26 @@ automation:
             "$HOME/Development/standards/scripts/repos.ts" --triage "$1"' sh ${{ticket.id}} "Two review jobs ended
             without a verdict (the last: ${{agent.job_id}}), so the work on branch ${{agent.worktree_branch}} isn't
             merged without a review. Review again, merge it yourself, or WontDo?" ${{agent.job_id}}
+    - name: "Source check without a verdict again: hand to mallox"
+      when:
+        all:
+          - assignee: *reviewers
+          - not: { tags: { any: [review-passed, review-blocked] } }
+          - tags: { any: [review-no-verdict] }
+          - type: Research
+      on:
+        job_completed:
+          set: *no-verdict-to-mallox
+          remove: *no-verdict-tag
+          run: >-
+            env LOTAR_DEFAULT_REPORTER=automation sh -c 'node "$HOME/Development/standards/scripts/repos.ts" --asked
+            "$1" "$3" || lotar comment "$1" --question "$2" --option "fix: The research agent checks the write-up and
+            sends it to the source check again" --set "fix:assignee=@research" --option "self: I merge it myself" --set
+            "self:status=InProgress" --option "wontdo: WontDo" --set "wontdo:status=WontDo" --set "wontdo:assignee="
+            --recommend fix; node
+            "$HOME/Development/standards/scripts/repos.ts" --triage "$1"' sh ${{ticket.id}} "Two source checks ended
+            without a verdict (the last: ${{agent.job_id}}), so the write-up on branch ${{agent.worktree_branch}} isn't
+            merged without a check. Check again, merge it yourself, or WontDo?" ${{agent.job_id}}
     # A review whose agent didn't start its session within 300 s fails (lotar DEV-1046: 44 Gemini reviews hung so on
     # 2026-12-04, STD-565) before it read anything, so it starts once more on the same profile, as the next turn
     # (tell_agent: an unchanged assignee starts no job). The timed-out start holds that provider for 30 minutes, so
@@ -1090,16 +1147,15 @@ automation:
         all:
           - assignee: *reviewers
           - not: { tags: { any: [review-blocked] } }
-          - any:
+          - any: &check-crashed
               - tags: { any: [review-start-retried] }
               - not: { job: *no-session-start }
+          - not: { type: Research }
       on:
         job_failed:
-          set:
-            status: HelpNeeded
-            assignee: mallox
+          set: *no-verdict-to-mallox
           # As &unblocked below: else the review after his "fix" answer skips its second round (STD-570).
-          remove:
+          remove: &failed-review-tags
             tags: [review-blocked, review-passed, review-no-verdict, review-start-retried]
           run: >-
             env LOTAR_DEFAULT_REPORTER=automation sh -c 'node "$HOME/Development/standards/scripts/repos.ts" --asked
@@ -1110,6 +1166,27 @@ automation:
             "$HOME/Development/standards/scripts/repos.ts" --triage "$1"' sh ${{ticket.id}} "The review job
             ${{agent.job_id}} failed (lotar agent logs ${{agent.job_id}}), so the work on branch
             ${{agent.worktree_branch}} isn't merged without a review. Review again, merge it yourself, or WontDo?"
+            ${{agent.job_id}}
+    - name: "Source check failed: hand to mallox"
+      when:
+        all:
+          - assignee: *reviewers
+          - not: { tags: { any: [review-blocked] } }
+          - any: *check-crashed
+          - type: Research
+      on:
+        job_failed:
+          set: *no-verdict-to-mallox
+          remove: *failed-review-tags
+          run: >-
+            env LOTAR_DEFAULT_REPORTER=automation sh -c 'node "$HOME/Development/standards/scripts/repos.ts" --asked
+            "$1" "$3" || lotar comment "$1" --question "$2" --option "fix: The research agent checks the write-up and
+            sends it to the source check again" --set "fix:assignee=@research" --option "self: I merge it myself" --set
+            "self:status=InProgress" --option "wontdo: WontDo" --set "wontdo:status=WontDo" --set "wontdo:assignee="
+            --recommend fix; node
+            "$HOME/Development/standards/scripts/repos.ts" --triage "$1"' sh ${{ticket.id}} "The source check job
+            ${{agent.job_id}} failed (lotar agent logs ${{agent.job_id}}), so the write-up on branch
+            ${{agent.worktree_branch}} isn't merged without a check. Check again, merge it yourself, or WontDo?"
             ${{agent.job_id}}
     # Blocking findings go back to the author's profile, as the next turn of its own T3 thread, not the reviewer's
     # (lotar 0.15.0, DEV-472; owner 2026-11-13, STD-88). Twice, then the third blocking review asks mallox: his answer
@@ -1148,14 +1225,15 @@ automation:
               1. First check the review read your branch's HEAD (git log -1 --format=%h): its comment names the commit
                  or quotes the code it read. It read an older commit (INBOX-260, STD-156): change nothing, comment
                  "Review read <its commit>, not HEAD <hash>: review again", take back this round's tag so it doesn't
-                 count (lotar task edit ${{ticket.id}} --untag review-returned-thrice when the ticket has it, else
-                 --untag review-returned-twice when it has that, else --untag review-returned) and end your turn;
+                 count (lotar task edit ${{ticket.id}} --untag review-returned-twice when the ticket has it, else
+                 --untag review-returned) and end your turn;
                  the review runs again. Otherwise fix each finding the way this repo's AGENTS.md says, with targeted
                  tests and checks for what you change (the merge runs the full suites), or answer in a comment why it isn't a problem.
                  Screenshots you redo (skill ui-review): upload each with lotar task reference add upload ${{ticket.id}}
                  <file> --replace <old stored name>, retire a shot with no successor with lotar task reference remove
                  attachment ${{ticket.id}} <name>; no second set beside the old one. Never delete or discard work that
-                 isn't saved elsewhere. A finding only the owner can decide: ask one question comment per decision,
+                 isn't saved elsewhere. A finding only the owner can decide (skill lotar-workflow, "Waiting for the
+                 owner"; a failure is yours, STD-1179): ask one question comment per decision,
                  with options: lotar comment ${{ticket.id}} --question "<under 300 characters>" --option
                  "<key>: <label>" per choice --recommend <key> (background in a comment before it, never prose
                  questions); set the status to HelpNeeded, assign the ticket to mallox and stop.
@@ -1230,8 +1308,7 @@ automation:
               1. First check the check read your branch's HEAD (git log -1 --format=%h): its comment names the commit
                  or quotes the text it read. It read an older commit: change nothing, comment "Review read <its
                  commit>, not HEAD <hash>: review again", take back this round's tag (lotar task edit ${{ticket.id}}
-                 --untag review-returned-thrice when the ticket has it, else --untag review-returned-twice when it has
-                 that, else --untag review-returned) and end your turn;
+                 --untag review-returned-twice when the ticket has it, else --untag review-returned) and end your turn;
                  the check runs again. Otherwise fix each finding in the write-up under docs/research, checking the
                  fact on the web with its source, or answer in a comment why it isn't one. Change no other file. Never
                  delete or discard work that isn't saved elsewhere. A finding only the owner can decide: comment one
@@ -1310,73 +1387,124 @@ automation:
           remove: *unblocked
           agent: *research-rework
         job_failed: *again-to-research
-    # The triage writes what each round fixed and whether the findings converge on the ticket ("Owner: triage"), and
-    # answers fix for him when they converge (owner 2026-12-03, STD-534, docs/decisions/2026-12-03-review-rounds.md).
-    # Tag review-returned-thrice marks that this question was asked once: the next blocking review asks the next one.
-    - name: "Review blocked a third time: hand to mallox"
+    # After two reworks the loop escalates instead of asking him (owner 2026-12-19, STD-1179, STD-1181,
+    # docs/decisions/2026-12-19-agents-own-failures.md point 2; before, he chose rework 66 of 66 times, STD-534): the
+    # third blocking review goes to @fix-fable, the stronger model, in a new thread (tag review-returned-thrice); the
+    # fourth back to its thread to land with follow-up tickets or split the ticket (tag review-escalated), as his words
+    # allow: "Yeah filling be follow up tickets is absolutely allowed" (owner 2026-12-03, INBOX-2650); the fifth puts it
+    # on the stuck list (rule below). A Research source check has no smaller tickets: its third block is stuck.
+    - name: "Review blocked a third time: escalate to @fix-fable"
       when:
         all:
           - assignee: *reviewers
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned-twice] }
           - not: { tags: { any: [review-returned-thrice] } }
+          - not: { type: Research }
       on:
-        job_completed: &to-mallox
+        job_completed: &escalate-review
           set:
-            status: HelpNeeded
-            assignee: mallox
+            assignee: "@fix-fable"
           add:
             tags: [review-returned-thrice]
-          # Only a new blocking review sets it again, so a pass after the owner's rework merges (STD-93).
           remove: *unblocked
-          # A question comment (lotar 0.15): a rule's comment is plain text, so the run asks it, then starts the
-          # triage itself (a rule's own change fires no other rule). Each option sets what it means (STD-100).
-          # It recommends another rework: he chose it on 11 of 11 earlier answers to this question (STD-496).
-          run: >-
-            env LOTAR_DEFAULT_REPORTER=automation sh -c 'lotar comment "$1" --question "$2" --option "fix: An agent
-            reworks it once more" --set "fix:assignee=@fix" --option "decide: I decide the findings (say how)"
-            --option "wontdo: WontDo" --set "wontdo:status=WontDo" --set "wontdo:assignee="
-            --recommend fix; node
-            "$HOME/Development/standards/scripts/repos.ts" --triage "$1"' sh ${{ticket.id}} "The review found blocking
-            problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or
-            WontDo?"
-        job_failed: *to-mallox
-    # From the fourth blocking review on, his words: "Yeah filling be follow up tickets is absolutely allowed" (owner
-    # 2026-12-03, INBOX-2650, STD-534): when the main goal works, the change lands and the remaining findings go to
-    # follow-up tickets. Option land sends it to @fix, which files them and tags follow-ups-filed (the comment rule's
-    # message), so the next review blocks only on the main goal.
-    - name: "Review blocked a fourth time or more: hand to mallox"
+          agent:
+            session: fresh
+            thread_name: "${{ticket.id}} escalated: ${{ticket.title}}"
+            prompt: &escalated-rework |
+              The review of ticket ${{ticket.id}} ("${{ticket.title}}") found blocking problems again after two
+              reworks: its comments name each round's findings. Failures are the agents' to solve, not the owner's
+              (owner 2026-12-19, docs/decisions/2026-12-19-agents-own-failures.md): you are the escalation, on a
+              stronger model. Your worktree's branch holds the earlier commits (git log <main>..HEAD): build on them.
+              Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets with
+              paths, commands and hashes in backticks.
+              1. First check the review read your branch's HEAD (git log -1 --format=%h): its comment names the commit
+                 or quotes the code it read. It read an older commit: change nothing, comment "Review read <its
+                 commit>, not HEAD <hash>: review again", take back this round's tag (lotar task edit ${{ticket.id}}
+                 --untag review-escalated when the ticket has it, else --untag review-returned-thrice) and end your
+                 turn; the review runs again.
+              2. Write a line per review round: what it found, what the rework fixed, and whether the findings
+                 converge (fewer and smaller each round) or are new each time.
+              3. A finding about how a tool, library or service behaves: research it outside our records (vendor
+                 docs, issue trackers, forums) and name your sources in the outcome comment.
+              4. Then one of these. The ticket has tag review-escalated (the fourth block, your second round): a or b.
+                 a. The ticket's main goal works and the rest are separate findings: land it. File each remaining
+                    blocking finding as a ticket in this repo, related to ${{ticket.id}} (skill lotar-workflow), tag
+                    this ticket follow-ups-filed (lotar task edit ${{ticket.id}} --tag follow-ups-filed) and comment
+                    the tickets: the next review blocks only on the main goal ("Yeah filling be follow up tickets is
+                    absolutely allowed", owner 2026-12-03).
+                 b. Too big for one review (new findings each round, across many parts): split it. File the other
+                    parts as tickets in this repo, each with its own "## Done when", depending on this one (lotar task
+                    relationships add --kind depends-on <new ID> ${{ticket.id}}); narrow this ticket's Done when to
+                    the first part (lotar task edit ${{ticket.id}} -D ...), take the other parts out of the branch and
+                    tag follow-ups-filed.
+                 c. Otherwise fix each finding the way this repo's AGENTS.md says, with targeted tests and checks for
+                    what you change, or answer in a comment why it isn't a problem.
+              5. Amend the earlier commit (it isn't pushed), signed, never with --no-verify, message "${{ticket.id}}
+                 ${{ticket.title}}". Don't merge or push. Don't end your turn while tests still run. Comment the
+                 outcome: the round lines, what you did about each finding, the commit hash, the checks that ran; set
+                 or remove small-diff as step 3 of rule "Review blocked: back to @fix" says. When your job ends the
+                 review runs again; a fifth blocking review puts the ticket on the stuck list.
+              6. Ask the owner only for what the decision's point 3 lists (skill lotar-workflow, "Waiting for the
+                 owner"), such as a finding that needs his product or design direction: one question comment naming
+                 the action, with options, lotar status ${{ticket.id}} HelpNeeded, lotar assignee ${{ticket.id}}
+                 mallox, and stop.
+        job_failed: *escalate-review
+    - name: "Review blocked a fourth time: land or split on @fix-fable"
       when:
         all:
           - assignee: *reviewers
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned-thrice] }
+          - not: { tags: { any: [review-escalated] } }
+          - not: { type: Research }
       on:
-        job_completed: &to-mallox-again
+        job_completed: &land-or-split
           set:
-            status: HelpNeeded
-            assignee: mallox
+            assignee: "@fix-fable"
+          add:
+            tags: [review-escalated]
+          remove: *unblocked
+          agent:
+            session: continue
+            thread_name: "${{ticket.id}} escalated: ${{ticket.title}}"
+            prompt: *escalated-rework
+        job_failed: *land-or-split
+    # Still blocked after the escalation: Blocked, unassigned and tag stuck, for the briefing's and the status page's
+    # stuck list (staff), not HelpNeeded on him. An agent that removes the tag and assigns @fix continues it.
+    - name: "Review blocked after escalation: stuck"
+      when:
+        all:
+          - assignee: *reviewers
+          - tags: { any: [review-blocked] }
+          - any:
+              - tags: { any: [review-escalated] }
+              - all: [{ type: Research }, { tags: { any: [review-returned-twice] } }]
+      on:
+        job_completed: &review-stuck
+          set:
+            status: Blocked
+            assignee: ""
+          add:
+            tags: [stuck]
           remove: *unblocked
           run: >-
-            env LOTAR_DEFAULT_REPORTER=automation sh -c 'lotar comment "$1" --question "$2" --option "land: Land it,
-            an agent files the remaining findings as follow-up tickets" --set "land:assignee=@fix" --option "fix: An
-            agent reworks it once more" --set "fix:assignee=@fix" --option "decide: I decide the findings (say how)"
-            --option "wontdo: WontDo" --set "wontdo:status=WontDo" --set "wontdo:assignee=" --recommend land; node
-            "$HOME/Development/standards/scripts/repos.ts" --triage "$1"' sh ${{ticket.id}} "The review found blocking
-            problems again, after three or more reworks (the comments above). Land it with follow-up tickets for the
-            rest, rework, your decision on the findings, or WontDo?"
-        job_failed: *to-mallox-again
-    # A failed fix job goes to @fix-retry once before it waits for mallox (owner 2026-11-12, STD-55): STD-18's job
-    # failed only because the agent ended its turn while the commit hook ran. The retry keeps the branch. Tag
-    # fix-retried sends a second failure to mallox. A rate or usage
-    # limit doesn't get here: the job pauses and reruns on its own profile after the reset ("Job paused: note once"),
+            env LOTAR_DEFAULT_REPORTER=automation lotar comment ${{ticket.id}} -m "Stuck: the review blocked again
+            after two reworks and the escalation (@fix-fable's rework and its land-or-split; a Research check after
+            two reworks); last findings: the review comment above. It waits Blocked and unassigned on the stuck list
+            (owner 2026-12-19, STD-1179, STD-1181): an agent that removes tag stuck and assigns @fix continues it."
+        job_failed: *review-stuck
+    # A failed fix job goes to @fix-retry once before it escalates (owner 2026-11-12, STD-55): STD-18's job failed only
+    # because the agent ended its turn while the commit hook ran. The retry keeps the branch. Tag fix-retried sends a
+    # second failure to @fix-fable (tag retry-fable), a third to the stuck list ("Fix failed again", STD-1181). A rate
+    # or usage limit doesn't get here: the job pauses and reruns on its own profile after the reset ("Job paused: note once"),
     # so no retry hits the limit again (owner 2026-11-16, INBOX-379: "don't retry a job that failed on a rate limit").
     # A job whose agent asked mallox ends with him: his hand-back replaces set.assignee, so no retry starts, and the run
     # leaves no retry comment over his question and takes the tag off again (repos.ts --asked, STD-320).
     # The retry continues the failed job's session, the ticket's newest, on that session's model (owner 2026-11-25:
     # all of STD-359's proposals A-F, STD-362): its prompt cache is warm for continue_within_minutes. After that lotar
     # starts a new session on @fix-retry's model with a handoff (docs/help/agent.md, Sessions); a T3 thread it can't
-    # resume fails the retry, which then goes to mallox. A fresh start cost 35 k tokens before the first answer, and
+    # resume fails the retry, which then goes to @fix-fable. A fresh start cost 35 k tokens before the first answer, and
     # 22 of 84 retries started cold (STD-359). A Done ticket gets no retry: a release job's step 7 sets Done, which takes
     # fix-retried off (done-tags), and a crash in step 8 retried it with the work prompt (STD-372).
     - name: "Fix failed: retry on @fix-retry"
@@ -1422,34 +1550,93 @@ automation:
           agent:
             session: continue
             prompt: *work-prompt
-    # A retry, or a @fix-retry job (only retries start one). It asks a question: repos.ts reports a
-    # HelpNeeded ticket whose last comment asks none (check question). Not when the job's agent asked him already
-    # (repos.ts --asked): his hand-back is the job's outcome, and the retry options replaced its question (STD-306).
-    - name: "Fix failed again: hand to mallox"
+    # A retry, or a @fix-retry job (only retries start one), that failed too escalates instead of asking him (owner
+    # 2026-12-19, STD-1179, STD-1181, docs/decisions/2026-12-19-agents-own-failures.md point 2): @fix-fable, the
+    # stronger model, in a new thread, researches the failure and may split the ticket (tag retry-fable); a failure
+    # after that tags it stuck, Blocked and unassigned, for the briefing's and status page's stuck list. Not when the
+    # job's agent asked him already (repos.ts --asked): his hand-back is the job's outcome and replaces the status and
+    # assignee set here, so the run takes the tag back and comments nothing (STD-306, STD-320).
+    - name: "Fix failed again: escalate to @fix-fable"
       when:
         all:
-          - any:
+          - any: &fix-profiles
               - assignee: "@fix"
               - assignee: "@fix-light"
               - assignee: "@fix-fable"
               - assignee: "@fix-retry"
-          - any:
+          - any: &fix-failed-before
               - assignee: "@fix-retry"
               - tags: { any: [fix-retried] }
+          - not: { tags: { any: [retry-fable] } }
           - not: { status: Done }
       on:
         job_failed:
           set:
-            status: HelpNeeded
-            assignee: mallox
+            status: InProgress
+            assignee: "@fix-fable"
+          add:
+            tags: [retry-fable]
           run: >-
-            env LOTAR_DEFAULT_REPORTER=automation sh -c 'node "$HOME/Development/standards/scripts/repos.ts" --asked
-            "$1" "$3" || lotar comment "$1" --question "$2" --option "fix: Retry with @fix" --set "fix:assignee=@fix"
-            --option "fix-fable: Retry with @fix-fable" --set "fix-fable:assignee=@fix-fable" --option "fix-retry: Retry
-            with @fix-retry" --set "fix-retry:assignee=@fix-retry" --option "wontdo: WontDo" --set
-            "wontdo:status=WontDo" --set "wontdo:assignee=" --recommend fix-fable; node
-            "$HOME/Development/standards/scripts/repos.ts" --triage "$1"' sh ${{ticket.id}} "The fix agent's job ${{agent.job_id}} failed again (lotar agent logs
-            ${{agent.job_id}}). Retry with which agent, or WontDo?" ${{agent.job_id}}
+            env LOTAR_DEFAULT_REPORTER=automation sh -c 'if node "$HOME/Development/standards/scripts/repos.ts" --asked
+            "$1" "$2"; then lotar task edit "$1" --untag retry-fable; else lotar comment "$1" -m "$3"; fi' sh
+            ${{ticket.id}} ${{agent.job_id}} "The fix agent's job ${{agent.job_id}} failed again (lotar agent logs
+            ${{agent.job_id}}). @fix-fable takes it in a new thread: it researches the failure and may split the
+            ticket (owner 2026-12-19, STD-1179). A failure after that goes to the stuck list."
+          agent:
+            session: fresh
+            thread_name: "${{ticket.id}} escalated: ${{ticket.title}}"
+            prompt: |
+              Ticket ${{ticket.id}} ("${{ticket.title}}"): its fix job failed twice, the second time on its retry.
+              Failures are the agents' to solve, not the owner's (owner 2026-12-19,
+              docs/decisions/2026-12-19-agents-own-failures.md): you are the escalation, on a stronger model in a new
+              thread. Your worktree's branch holds the earlier work (git log <main>..HEAD): build on it.
+              Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets with
+              paths, commands and hashes in backticks.
+              1. Read why each job failed: the ticket's comments name the jobs (lotar agent logs <job>, its end).
+              2. The infrastructure failed, not the work (commit signing, disk full, wrong branch or checkout, red
+                 checks on main, the t3 runner): do what step a of rule "Owner: triage" in
+                 ~/Development/standards/configs/lotar/automation.yml says: its open ticket becomes this ticket's
+                 prerequisite (lotar task relationships add ${{ticket.id}} <ID> --kind depends-on), then lotar status
+                 ${{ticket.id}} Blocked, lotar assignee ${{ticket.id}} --clear, comment what it waits for and stop.
+              3. Otherwise research the error outside our records (vendor docs, issue trackers, forums) before you
+                 change anything, and name your sources in the outcome comment.
+              4. Too big for one job (the tries ran out of time or context, or kept failing on different parts):
+                 split it. File the other parts as tickets in this repo, each with its own "## Done when" (skill
+                 lotar-workflow), related to ${{ticket.id}} and depending on it (lotar task relationships add
+                 --kind depends-on <new ID> ${{ticket.id}}); narrow this ticket's Done when to the first part (lotar
+                 task edit ${{ticket.id}} -D ...) and do that part. A release ticket (title "Release v..."):
+                 neither 4 nor 5, finish the release as the prompt of rule "Release merged: finish the release" in that
+                 file says (STD-371).
+              5. Do the work as steps 1 to 6 of rule "Agent tickets: start the fix agent" in that file say (a health
+                 ticket: rule "Health: start the fix agent"): lint, overlap check, one signed commit, never
+                 --no-verify, message "${{ticket.id}} ${{ticket.title}}", the outcome comment and its tags. Don't
+                 merge or push: review and merge follow when your job ends.
+              6. Ask the owner only for what the decision's point 3 lists (skill lotar-workflow, "Waiting for the
+                 owner"): one question naming the action, lotar status ${{ticket.id}} HelpNeeded, lotar assignee
+                 ${{ticket.id}} mallox, and stop. A failure you can't fix is not his: comment what you tried and the
+                 last error, then lotar task edit ${{ticket.id}} --tag stuck, lotar status ${{ticket.id}} Blocked and
+                 lotar assignee ${{ticket.id}} --clear: the briefing and the status page list it.
+    - name: "Fix failed after escalation: stuck"
+      when:
+        all:
+          - any: *fix-profiles
+          - any: *fix-failed-before
+          - tags: { any: [retry-fable] }
+          - not: { status: Done }
+      on:
+        job_failed:
+          set:
+            status: Blocked
+            assignee: ""
+          add:
+            tags: [stuck]
+          run: >-
+            env LOTAR_DEFAULT_REPORTER=automation sh -c 'if node "$HOME/Development/standards/scripts/repos.ts" --asked
+            "$1" "$2"; then lotar task edit "$1" --untag stuck; else lotar comment "$1" -m "$3"; fi' sh
+            ${{ticket.id}} ${{agent.job_id}} "Stuck: the fix job failed on its fix profile, on @fix-retry and on
+            @fix-fable after research; last job ${{agent.job_id}} (lotar agent logs ${{agent.job_id}}). It waits
+            Blocked and unassigned on the stuck list (owner 2026-12-19, STD-1179, STD-1181): an agent that removes
+            tag stuck and assigns @fix continues it."
     # A fix job that fails after its ticket went Done: a release job's step 7 sets Done and step 8 opens the next release
     # ticket, so a crash in step 8 leaves it missing (STD-374). No retry (STD-372) and no reopening: the ticket stays
     # Done. A Done ticket asks nobody, so a follow-up, related to it, asks mallox; its
@@ -1519,8 +1706,8 @@ automation:
             tags: [live-pending]
           remove: &done-tags
             tags: [merge-retried, fix-retried, review-blocked, review-passed, review-no-verdict, review-returned,
-              review-returned-twice, review-returned-thrice, follow-ups-filed, retry-fix, retry-fable, job-paused,
-              review-start-retried]
+              review-returned-twice, review-returned-thrice, review-escalated, follow-ups-filed, retry-fix, retry-fable,
+              job-paused, review-start-retried, shots-missing, shots-returned, stuck]
     # A merge agent's hand-back replaces the status above but not the tag, so the unmerged ticket would wait for a live
     # step and drop out of the stalled and prerequisite checks (STD-524, lotar DEV-1015: DEV-989, DEV-997). lotar
     # applies the hand-back as one update of status and assignee; live.ts sets them one at a time, so its HelpNeeded
@@ -1536,33 +1723,80 @@ automation:
           remove:
             tags: [live-pending]
     # Owner answers only change the queue state. The five-minute check runs delivery outside the merge check lock
-    # and outside the staff connector's 15-second answer call. Triage may retry for him (G-43 stayed HelpNeeded on
-    # its live-retry, STD-572); verifying and carrying stay his.
-    - name: "Live: retry the delivery step"
+    # and outside the staff connector's 15-second answer call. A failed step never asks him (owner 2026-12-19,
+    # STD-1179, docs/decisions/2026-12-19-agents-own-failures.md): live.ts hands it to the rules below. He answers only
+    # an install he didn't approve on his phone (opgate's, STD-1333) and a deploy that carries more than its ticket.
+    - name: "Live: ask on his phone again"
       when:
         all:
           - current: { status: HelpNeeded, tags: { any: [live-pending] } }
-          - comment: { author: [mallox, triage], answer: live-retry }
+          - comment: { author: mallox, answer: live-retry }
       on:
         commented:
           set:
             status: Blocked
-          remove:
-            tags: [live-confirmed]
-    - name: "Live: verify the owner's step"
-      when:
+    # live.ts runs these on a failed step (owner 2026-12-19, STD-1179): a new or different failure goes to @fix, the
+    # same one again to @fix-fable; a third time it is tagged stuck and leaves the queue. The agent finds and fixes the
+    # cause; live.ts delivers again once its work is merged, or when it hands the ticket back to the queue.
+    - name: "Live failed: fix on @fix"
+      when: &live-failed
         all:
-          - current: { status: HelpNeeded, tags: { any: [live-pending] } }
-          - comment: { author: mallox, answer: live-verify }
+          - tags: { any: [live-pending] }
+          - not: { tags: { any: [stuck] } }
       on:
-        commented:
+        manual:
           set:
-            status: Blocked
-          add:
-            tags: [live-confirmed]
-    # A deploy that carries changes beyond its ticket waits for him (scripts/live.ts, owner 2026-12-01,
-    # docs/decisions/2026-12-01-patch-verification.md); live.ts deploys only on a yes to the question that named the
-    # commit it holds, an answer to an older one is asked again.
+            status: InProgress
+            assignee: "@fix"
+          agent:
+            prompt: &live-fix-prompt |
+              The live step of ticket ${{ticket.id}} ("${{ticket.title}}") failed after its work was merged:
+              scripts/live.ts's newest "Live step incomplete." comment on it has the error and the step. Failures are
+              yours to fix, not the owner's (owner 2026-12-19, docs/decisions/2026-12-19-agents-own-failures.md).
+              Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets with
+              paths, commands and hashes in backticks.
+              On @fix-fable the same failure came back after @fix: read the comments of that try first and research
+              the error outside our records (vendor docs, issue trackers, forums) before you change anything; name
+              your sources in the outcome comment.
+              1. Read the comment, the step in ~/Development/standards/repos.json and its logs; find the cause.
+                 Never run the step's command, apply its migrations or remove the ticket's live tags: only
+                 scripts/live.ts delivers (STD-865).
+              2. The cause is in code or config: fix it in your worktree with a test where one fits, run the repo's
+                 lint command (its AGENTS.md names it), check for overlap with main (git merge-tree --write-tree
+                 <main> HEAD; rebase on a conflict), then one signed commit, never --no-verify, message
+                 "${{ticket.id}} ${{ticket.title}}"; don't merge or push. Comment the outcome (change, hash, checks).
+                 Review and merge follow, and the merge puts the ticket back in the live queue.
+              3. Nothing to change (a flaky network, a service that came back): comment why in one line, then
+                 lotar status ${{ticket.id}} Blocked and lotar assignee ${{ticket.id}} --clear: the live check
+                 delivers again. The same failure again goes to the next agent, then to the stuck list.
+                 The error "Run the remaining after-install checks" means the delivery worked and `[ ]` items under
+                 the ticket's after-install heading (or items starting "After install") are open: run each check
+                 yourself, comment its evidence (command and result), tick it to `[x]` with lotar task edit
+                 ${{ticket.id}} -D <the whole description>, then the Blocked and --clear above; live.ts passes on
+                 ticked items. A check that fails is a cause for point 2; one only he can do (a physical step, a
+                 sign-in) is point 5.
+              4. It waits for something outside (a release soak, a deploy window, another ticket): lotar task
+                 relationships add --kind depends-on ${{ticket.id}} <ID> for a ticket, or lotar task edit
+                 ${{ticket.id}} --tag waits --due <date> for a date; comment what it waits for, then lotar status
+                 ${{ticket.id}} Blocked and lotar assignee ${{ticket.id}} --clear. The live check stays quiet until
+                 then and resumes on its own.
+              5. Ask the owner only for what the decision's point 3 lists (skill lotar-workflow, "Waiting for the
+                 owner"): a sign-in or passkey, an approval opgate holds, a physical step, money, outside contact,
+                 publishing or an irreversible step, product direction. One question naming the action: lotar
+                 comment ${{ticket.id}} --question "<under 300 characters>" --option "<key>: <label>" --recommend
+                 <key>, lotar status ${{ticket.id}} HelpNeeded, lotar assignee ${{ticket.id}} mallox, and stop.
+    - name: "Live failed: fix on @fix-fable"
+      when: *live-failed
+      on:
+        manual:
+          set:
+            status: InProgress
+            assignee: "@fix-fable"
+          agent:
+            prompt: *live-fix-prompt
+    # A deploy that can lose data waits for him (scripts/live.ts, owner 2026-12-22,
+    # docs/decisions/2026-12-22-deploys-without-asking.md); live.ts deploys only on a yes to the question that named the
+    # commit it holds; an answer to an older one approves nothing.
     - name: "Live: deploy what the step carries"
       when:
         all:
@@ -1577,8 +1811,8 @@ automation:
     # A release ticket's merge lands only the bump to the next version, after the tag (lotar's release skill, step 6).
     # Done here would fire unblocked and start the tickets waiting for a release that isn't checked live yet (lotar
     # DEV-725 went Done untagged, STD-371). So the merged ticket goes to @fix, which finishes the release in a fresh session and
-    # sets Done itself (step 7). Tag fix-retried: a crashed release job goes to mallox, not to a retry with the work
-    # prompt.
+    # sets Done itself (step 7). Tag fix-retried: a crashed release job goes to @fix-fable, whose prompt finishes the
+    # release, not to a retry with the work prompt (STD-1181).
     - name: "Release merged: finish the release"
       when:
         all:
@@ -1781,8 +2015,8 @@ automation:
     # stalled check, STD-388), and the daily repos.ts --report runs it in every repo (lotar automation run <name>). No
     # manual action: a manual run would start every Blocked ticket.
     # The start gate holds what an agent files Blocked as it holds what it files Todo (STD-879): an unassigned ticket
-    # (it never had a job) below High, without tag urgent or goal:<root>, goes to Todo unassigned, where "Gate: ..."
-    # starts it. A ticket with a due date (a Check on follow-up, STD-390) counts as urgent: it measures a change that
+    # (it never had a job) below High, or an agent's High one (not health: the planner starts it, STD-1147), without tag
+    # urgent or goal:<root>, goes to Todo unassigned, where "Gate: ..." or the planner starts it. A ticket with a due date (a Check on follow-up, STD-390) counts as urgent: it measures a change that
     # landed, on the date its author chose, and held for a cycle the date and its measure would go stale. The live
     # check's replay runs both rules for an unassigned ticket (repos.ts nextStep), so a missed event holds it too.
     # Work not on main (agent/<ID> ahead, or a hand-off commit) means it had a job: triage clears the assignee of a
@@ -1797,7 +2031,15 @@ automation:
           - not: { assignee: "@any" }
           - not: { tags: { any: [proposal, owner, live-pending, urgent, fix-retried, retry-fix] } }
           - not: { tags: { matches: '^(goal:|review-)' } }
-          - not: { priority: { matches: '^(High|Critical)$' } }
+          - not: { priority: Critical }
+          # An agent's High ticket waits for the planner as it does filed Todo (STD-1146, STD-1147); the owner's and a
+          # health ticket's High continue.
+          - any:
+              - not: { priority: High }
+              - all: &agent-high
+                  - priority: High
+                  - any: [{ reporter: claude }, { reporter: codex }, { reporter: antigravity }]
+                  - not: { tags: { any: [health] } }
           - due_date: { exists: false }
           - not: { work: { landed: false } }
       on:
@@ -1818,7 +2060,10 @@ automation:
               - assignee: "@any"
               - tags: { any: [urgent, fix-retried, retry-fix] }
               - tags: { matches: '^(goal:|review-)' }
-              - priority: { matches: '^(High|Critical)$' }
+              - priority: Critical
+              - all:
+                  - priority: High
+                  - not: { all: *agent-high }
               - due_date: { exists: true }
               - work: { landed: false }
       on:
@@ -1853,6 +2098,8 @@ automation:
                 your worktree's branch, signed, never with --no-verify, message "${{ticket.id}} ${{ticket.title}}";
                 don't merge or push: the merge agent does that when your job ends. Don't end your turn while tests
                 still run. Comment the outcome: what you changed, the commit hash, the checks that ran.
+                A commit that leaves the ticket's "Done when" open: lotar task edit ${{ticket.id}} --tag continues
+                (STD-1189).
               Never delete work that isn't saved elsewhere, and never decide what only the owner decides: then
               ask one question comment per decision, with options: lotar comment ${{ticket.id}} --question
               "<under 300 characters>" --option "<key>: <label>" per choice --recommend <key> (background in a comment
@@ -1889,7 +2136,7 @@ automation:
           - not:
               all:
                 - current: { tags: { any: [live-pending] } }
-                - comment: { answer: { any: [live-verify, live-retry, live-carry, live-wait] } }
+                - comment: { answer: { any: [live-retry, live-carry, live-wait] } }
           # Not an answer that chose options and so left the ticket where no agent acts: closed, or InProgress with
           # him (the questions above: WontDo, "I merge it myself"). The resulting state, not the option keys: any
           # question may use any key (STD-100). His own words still reach the agent.
@@ -1980,25 +2227,6 @@ automation:
     # (2026-11-12 to 2026-12-15, STD-54); INBOX stays for history. A status an agent sets during its job fires these
     # rules when the job ends; the live check (repos.ts --live --report, every 5 minutes) starts what a rule's own
     # change set or a skipped rule missed.
-    # A question to him left Blocked asks nobody: a job's recorded Blocked replaces a failed-job rule's HelpNeeded but not
-    # its assignee mallox and question (lotar docs/help/agent.md, "Status and assignee during a job"). GLIT-182, GLIT-184
-    # and QIS-415 waited so a day on "Retry with which agent, or WontDo?" (STD-1018). His question wins over the
-    # agent's wait, so waits goes too: a retry he or the triage picks ends in review, not Blocked again. live.ts keeps a
-    # live-pending ticket Blocked on him on purpose.
-    - name: "Owner: a question left Blocked asks him"
-      when:
-        all:
-          - changes:
-              status: { to: Blocked }
-          - current: { assignee: mallox, questions: { open: { gt: 0 } } }
-          - not: { current: { tags: { any: [live-pending] } } }
-      on:
-        updated:
-          set:
-            status: HelpNeeded
-          remove:
-            tags: [waits]
-          run: *owner
     - name: "Owner: triage what asks him"
       when:
         any:
@@ -2012,6 +2240,25 @@ automation:
         created:
           run: *owner
         updated:
+          run: *owner
+    # A question to him left Blocked asks nobody: a job's recorded Blocked replaces a failed-job rule's HelpNeeded but not
+    # its assignee mallox and question (lotar docs/help/agent.md, "Status and assignee during a job"). GLIT-182, GLIT-184
+    # and QIS-415 waited so a day on "Retry with which agent, or WontDo?" (STD-1018). His question wins over the
+    # agent's wait, so waits goes too: a retry he or the triage picks ends in review, not Blocked again. live.ts keeps a
+    # live-pending ticket Blocked in its queue on purpose.
+    - name: "Owner: a question left Blocked asks him"
+      when:
+        all:
+          - changes:
+              status: { to: Blocked }
+          - current: { assignee: mallox, questions: { open: { gt: 0 } } }
+          - not: { current: { tags: { any: [live-pending] } } }
+      on:
+        updated:
+          set:
+            status: HelpNeeded
+          remove:
+            tags: [waits]
           run: *owner
     # A ticket that no longer asks him (it left HelpNeeded, also when he answered in the agent's thread and not on the
     # ticket, STD-101, or left him) drops tags triaged and triage-retried, so its next question gets a triage again.
@@ -2027,7 +2274,7 @@ automation:
           run: *owner
     # Manual, run by repos.ts --triage only, which tags the ticket triage-start first and clears its assignee (--select
     # matches IDs by prefix, lotar DEV-662; a set starts an agent only when the assignee changes). The triage acts on its
-    # own and runs headless (owner 2026-11-12, 2026-11-14, STD-123: "i don't need to review each on of them. The
+    # own, unwatched (owner 2026-11-12, 2026-11-14, STD-123: "i don't need to review each on of them. The
     # communications review that runs every day can alert me if anything gets missed"), on the ticket in its own repo.
     # It answers for him where he decided already, else makes the question one he answers by click; the job's end gives
     # the ticket back to mallox ("Owner: triage lifecycle"), unless its answer handed it on. The ticket stays HelpNeeded
@@ -2046,8 +2293,8 @@ automation:
               Triage ticket ${{ticket.id}} ("${{ticket.title}}"). It waits for the owner (mallox): HelpNeeded and
               assigned to him. Spare him what doesn't need him, and make the rest one question he answers by click.
               Run lotar with LOTAR_DEFAULT_REPORTER=triage (lotar records it as the comment's author) and
-              --tasks-dir "$LOTAR_WORKSPACE_ROOT/.tasks" (this ticket's repo; a ticket in another repo uses that
-              repo's .tasks; the repo folders are under repos in ~/Development/standards/.tasks/config.yml). Comments
+              --tasks-dir "$LOTAR_WORKSPACE_ROOT/.tasks" (this ticket's repo; a T3 thread, which gets no such
+              variable, uses the folder its "This job" section names; a ticket in another repo uses that repo's .tasks; the repo folders are under repos in ~/Development/standards/.tasks/config.yml). Comments
               in short markdown, for the owner reading on his phone: a one-line outcome, then bullets for findings or
               evidence, with paths, commands and hashes in backticks.
               Read the ticket (lotar show, its comments, relationships and done criteria), the decisions it names,
@@ -2057,7 +2304,7 @@ automation:
               job's last error first (lotar agent logs <job>, its end), and the errors of the earlier failed jobs its
               comments name. Then, before 1 to 4:
               a. The infrastructure failed, not the work (owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md):
-                 commit signing (op-ssh-sign, the 1Password agent locked), disk full, wrong branch or checkout (the
+                 commit signing (opgate-ssh-sign: opgate's agent holds no keys), disk full, wrong branch or checkout (the
                  job's worktree on another branch, a stale branch), the main checkout's checks red on main. Find the
                  open ticket for it (lotar list in ~/Development/local, this repo and standards: the live finding "The
                  Mac's disk is nearly full", the signing ticket below) or file one in the repo where it gets fixed
@@ -2067,16 +2314,17 @@ automation:
                  time): that fault is fixed (STD-774: LOCA-1060 to 1062 refiled the outage LOCA-1012 had closed). File
                  nothing and go on with c. Signing: one ticket for all, the one question he gets: lotar --tasks-dir
                  ~/Development/local/.tasks add "Commits can't be signed: unlock the Mac" --finding signing:mac --tag
-                 owner --status HelpNeeded --assignee mallox; the live run closes it when 1Password's SSH agent lists
-                 the signing key again. The t3 runner ("The t3 runner exited with code 1", t3 thread show or t3 auth
-                 session issue fails, ServerOwnsDatabaseError): the live finding t3:server in ~/Development/local ("The
-                 t3 CLI does not match the running T3 Code"); none open: lotar --tasks-dir ~/Development/local/.tasks
-                 list -- -status:done finding=infra:t3:runner, else (none done after the failure, above) add "The t3
-                 runner fails: <error>" with that finding, one ticket for all, never a retry (STD-653: 34 triage runs
-                 in an hour, 4 tickets for one fault). Make it this ticket's prerequisite (lotar task relationships add
-                 ${{ticket.id}} <repo>:<infra ticket> --kind depends-on, a plain ID in the same repo), set this ticket
-                 Blocked, clear its assignee and comment what it waits for: it continues when that ticket is done
-                 ("Prerequisites done").
+                 owner --status HelpNeeded --assignee mallox; the live run closes it when the screen is unlocked and
+                 the signing agent (opgate's, SSH_AUTH_SOCK=~/.ssh/opgate-agent.sock ssh-add -l) lists the key again.
+                 A locked screen alone doesn't stop signing (opgate signs while it is locked): only GUI work waits. The t3 runner ("The t3 runner exited with code 1",
+                 t3 thread show or t3 auth session issue fails, ServerOwnsDatabaseError): the live finding t3:server in
+                 ~/Development/local ("The t3 CLI does not match the running T3 Code"); none open: lotar --tasks-dir
+                 ~/Development/local/.tasks list -- -status:done finding=infra:t3:runner, else (none done after the
+                 failure, above) add "The t3 runner fails: <error>" with that finding, one ticket for all, never a retry
+                 (STD-653: 34 triage runs in an hour, 4 tickets for one fault). Make it this ticket's prerequisite
+                 (lotar task relationships add ${{ticket.id}} <repo>:<infra ticket> --kind depends-on, a plain ID in the
+                 same repo), set this ticket Blocked, clear its assignee and comment what it waits for: it continues
+                 when that ticket is done ("Prerequisites done").
               b. A session or usage limit: Codex's: answer the question with option fix, with c's command. Claude's:
                  every fix profile runs on Claude, and he said "don't retry a job that failed on a rate limit" (owner
                  2026-11-16, INBOX-379): 4, with the limit's reset time.
@@ -2085,19 +2333,12 @@ automation:
                  answer with option fix (lotar comment ${{ticket.id}} --answer fix -- "Retry rule, owner 2026-11-15
                  (docs/decisions/2026-11-15-inbox-triage.md): <the error in a line>") and tag it retry-fix (lotar task
                  edit ${{ticket.id}} --tag retry-fix). It has retry-fix and the same error came back: option fix-fable
-                 where the question offers it (else fix), tag retry-fable. It has retry-fable, the error needs a
-                 decision, or the question offers no retry: 4, with the error of each attempt in a background comment.
-              A ticket that asks after a blocking review (its question offers fix, decide and wontdo): from the review
-              and rework comments, write in a line each what every round fixed and whether the findings converge
-              (fewer and smaller each round, or new ones each time). Owner 2026-12-03, STD-534
-              (docs/decisions/2026-12-03-review-rounds.md): he chose rework 66 of 66 times.
-              The third review (the question has no option land): the findings converge and none needs a design or
-              product decision: answer fix, with the convergence line and the decision. Otherwise 4.
-              The fourth or later (option land): the review and rework comments show the ticket's main goal works and
-              no finding needs his decision: answer land ("Yeah filling be follow up tickets is absolutely allowed",
-              owner 2026-12-03, INBOX-2650). Otherwise 4.
-              Answer with lotar comment ${{ticket.id}} --answer <key> -- "<the rounds in a line each; the decision>".
-              In 4, those lines go in the background comment.
+                 where the question offers it (else fix), tag retry-fable. It has retry-fable and the same error came back,
+                 or the question offers no retry: it is stuck, not his (owner 2026-12-19, STD-1181): comment "Stuck:"
+                 with the error of each attempt, then lotar task edit ${{ticket.id}} --tag stuck, lotar status
+                 ${{ticket.id}} Blocked and lotar assignee ${{ticket.id}} --clear; the briefing and the status page
+                 list it. Only an error that needs a decision point 3 of
+                 docs/decisions/2026-12-19-agents-own-failures.md lists: 4.
               A ticket that waits for something he does outside lotar first ("after you unlock the Mac", sign in,
               plug in a device): don't ask him to say when. Make it wait on a ticket whose check ends it, as in a:
               the signing or disk ticket where it is one of those, else one tag owner ticket for that action, on
@@ -2107,17 +2348,40 @@ automation:
               2026-12-16, STD-1006): it was triaged before and asks him already. Read what changed. Where 1 or 3 now
               applies, do it; a newer question than the open ones: 4 for that one only. Otherwise leave the ticket as
               it is: no question again, no thread asked (2), and comment nothing.
+              Only what he alone can do reaches him (owner 2026-12-19, docs/decisions/2026-12-19-agents-own-failures.md
+              point 3, skill lotar-workflow "Waiting for the owner"): a sign-in or passkey, an approval opgate holds, a
+              physical step, money, contact with outside people or services, publishing or an irreversible step,
+              product or design direction, a choice only his preference settles. A failure, a retry or a stuck loop
+              is not his: answer it as in c above (option fix, then fix-fable, then stuck). Nor is splitting a ticket
+              or moving scope to a follow-up ticket (STD-1199, DEV-1505): answer it yourself, the split where the
+              follow-up has its own Done when and depends on this one, citing point 3 (the option that fits, else as
+              in 1).
+              Kinds agents decide (owner 2026-12-22, STD-1258, docs/decisions/2026-12-22-kinds-agents-decide.md in
+              ~/Development/standards): you answer an open question of these kinds yourself, as in 1, with the option
+              you recommend after reading the ticket (the asking agent's recommendation is a hint, not the answer):
+              - technical: how to build, test or store something, when users see no effect and reverting a commit
+                undoes all of it. A slow or failing test: the option that finds the cause, not a longer deadline
+                (HARN-79).
+              Still his (4), also when the question fits a kind: money, publishing, access (tokens, logins,
+              permissions, the network, a file agents may not edit), deletions or data changes a revert doesn't bring
+              back, product direction, whether to start a proposal, agents' rules, skills and prompts. So G-70 (a
+              backup token), QIS-310 (a network block) and DEV-1515 (a file agents may not edit) go to him.
+              Your answer's text says what you chose, why, how to undo it (such as "revert this ticket's commit") and
+              names the decision file. The ticket has another open question that is his: answer only yours (--to "<its
+              date>"), then, instead of what 1 sets, lotar status ${{ticket.id}} HelpNeeded and lotar assignee
+              ${{ticket.id}} mallox, so his stays on his board; the agent goes on after his answer.
               Then do one of these:
-              1. Answered already: a recorded decision of his, his earlier answer on a ticket, or done criteria that
-                 are met (run the check). Always these: a push of finished work where repos.json says "push": true
-                 ("On private repos you can decide to push in general", docs/decisions/2026-11-11-formatting.md;
+              1. Answered already, or of a kind agents decide (above): a recorded decision of his, his earlier answer on a
+                 ticket, or done criteria that are met (run the check). Always these: a push of finished work where
+                 repos.json says "push": true ("On private repos you can decide to push in general", docs/decisions/2026-11-11-formatting.md;
                  docs/decisions/2026-11-12-push-finished-work.md), copying a config again from
                  ~/Development/standards/configs, and lotar trust ("you can run lotar trust for me",
                  docs/decisions/2026-11-11-repo-health.md). Answer with where it comes from (file and date, or ticket
                  and comment). An option of its open question fits: lotar comment ${{ticket.id}} --answer <key> --
                  "<answer and where it comes from>", and the option's fields move it on when your job ends.
-                 Otherwise a plain comment, then status Todo and assignee @fix (lotar status ${{ticket.id}} Todo,
-                 then lotar assignee ${{ticket.id}} @fix), so its agent carries on. Why: STD-170, STD-152, STD-138
+                 No option fits: a plain comment instead. After that comment, or after an option that sets no assignee
+                 and doesn't close the ticket (it would go back to him answered): status Todo and assignee @fix (lotar
+                 status ${{ticket.id}} Todo, then lotar assignee ${{ticket.id}} @fix), so its agent carries on. Why: STD-170, STD-152, STD-138
                  and MGP-31 kept waiting for him with the answer as their last comment (2026-11-18). A tag owner
                  ticket his answer parks until an event (his "wait" for the next failure): Blocked, assignee cleared
                  and tag waits (lotar task edit ${{ticket.id}} --tag waits), with a comment naming the event
@@ -2157,7 +2421,7 @@ automation:
               was shown: a commit, file or step added after it is a new question (4), never part of his earlier
               answer. Why: INBOX-839 (2026-11-28) said yes to a 4th commit he never saw on a push to public opgate;
               STD-357 and LOCA-693 stretched older decisions the same way. When unsure, 4. Change no files (uploads to
-              tickets aside) and commit nothing. Don't set the status or assignee except as 1 to 3 say: the rules give
+              tickets aside) and commit nothing. Don't set the status or assignee except as the kinds and 1 to 3 say: the rules give
               the ticket back to him when your job ends.
     # Manual, the same on @triage-codex: repos.ts --live --report reruns a triage that failed on a usage or rate limit
     # once a provider answers, at most once an hour, on Gemini, or while Gemini is out on @triage-codex's Claude Sonnet,
@@ -2427,7 +2691,7 @@ automation:
           tell_agent:
             # The message of "Prerequisites done" without their IDs: agents also run this rule by hand to restart any
             # stalled fix agent, most without prerequisites, and the list came out empty (STD-17, 2026-12-15).
-            message: |
+            message: &continue-message |
               Ticket ${{ticket.id}} ("${{ticket.title}}") continues where its agent stopped: its job stalled or ended,
               or it waited for prerequisites that are done now (lotar task relationships ${{ticket.id}} lists them;
               none is fine). Read the ticket and its comments: what is left to do and what done looks like.
@@ -2448,10 +2712,29 @@ automation:
                 your worktree's branch, signed, never with --no-verify, message "${{ticket.id}} ${{ticket.title}}";
                 don't merge or push: the merge agent does that when your job ends. Don't end your turn while tests
                 still run. Comment the outcome: what you changed, the commit hash, the checks that ran.
+                A commit that leaves the ticket's "Done when" open: lotar task edit ${{ticket.id}} --tag continues
+                (STD-1189).
               Never delete work that isn't saved elsewhere, and never decide what only the owner decides: then
               ask one question comment per decision, with options: lotar comment ${{ticket.id}} --question
               "<under 300 characters>" --option "<key>: <label>" per choice --recommend <key> (background in a comment
               before it, never prose questions); set the status to HelpNeeded, assign the ticket to mallox and stop.
+    # scripts/live.ts runs it after delivering a ticket tagged continues: its merged commit was one step and its Done when
+    # is still open, so it goes back to @fix instead of Done. QIS-269 closed after a commit that only recorded R1's
+    # start date and released QIS-270 early (STD-1189).
+    - name: "Merged, not finished: continue on @fix"
+      when:
+        all:
+          - tags: { any: [continues] }
+          - not: { tags: { any: [live-pending, stuck] } }
+      on:
+        manual:
+          set:
+            status: InProgress
+            assignee: "@fix"
+          remove:
+            tags: [continues]
+          agent:
+            prompt: *continue-message
     # repos.ts runs it only after a "Review: passed" newer than the branch's last commit, and clears the assignee first:
     # a rule's set starts an agent only when the assignee changes.
     - name: "Stalled: merge after a passed review"
@@ -2491,6 +2774,17 @@ automation:
             command: lotar
             args: [agent, worktree, run, "${{ticket.id}}", --if-exists, Cargo.toml, --, cargo, clean, --workspace]
             ignore_failure: true
+    # Done and WontDo tickets leave the lists 30 days after they finished (owner 2026-12-14, STD-988: "60 days is too
+    # long, we can do that after 30"). The daily repos.ts --report runs it in each repo (archiveAcross). Archived
+    # tickets stay readable: finding lookups and new links reach them (lotar 0.17.0, DEV-1405), sizes.ts reads @archive.
+    - name: "Archive finished tickets"
+      when:
+        all:
+          - current: { status: [Done, WontDo] }
+          - status_changed: { older_than: 30d }
+      on:
+        manual:
+          archive: true
     # A job's end frees budget and a slot: the planner starts the next waiting tickets (STD-1099; schedule planner runs
     # it on new readings). Every repo's job, also a failed or cancelled one. Last, so the other rules' runs come first.
     # A run its lock turns away leaves a mark, and the next scheduled run plans again.
@@ -2506,6 +2800,3 @@ automation:
           run: *planner
         job_cancelled:
           run: *planner
-    # lotar's own rules follow.
-    # Note on "Prerequisites done: continue the waiting ticket" above: a ticket whose job the dependency check held
-    # back gets that job instead, as it was (DEV-530).
