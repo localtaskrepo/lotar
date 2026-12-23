@@ -157,3 +157,78 @@ issue.priorities: [Low, High]
         .stdout(predicate::str::contains("Calendar Sprint"))
         .stdout(predicate::str::contains("starts"));
 }
+
+fn store_sprint(storage: &mut Storage, label: &str, plan: SprintPlan, actual: Option<SprintActual>) {
+    let sprint = Sprint { plan: Some(SprintPlan { label: Some(label.to_string()), ..plan }), actual, ..Sprint::default() };
+    SprintService::create(storage, sprint, None).expect("create sprint");
+}
+
+fn assert_left_out(entry: &Value, keys: &[&str]) {
+    for key in keys {
+        assert!(entry.get(key).is_none(), "expected no {key} in {entry}");
+    }
+}
+
+/// DEV-1591: the time a sprint's file was created or changed is not its date.
+#[test]
+fn sprint_calendar_leaves_missing_dates_out() {
+    let fixtures = common::TestFixtures::new();
+    let mut storage = Storage::new(&fixtures.tasks_root.clone());
+    let now = Timestamp::now();
+    let started_at = now - time::days(3);
+    let started = || Some(SprintActual { started_at: Some(started_at.to_rfc3339()), closed_at: None });
+    let closed_at = now - time::days(20);
+
+    store_sprint(&mut storage, "Undated", SprintPlan::default(), None);
+    // A create refuses this date (DEV-1590); older files may still hold it.
+    std::fs::write(fixtures.tasks_root.join("@sprints/2.yml"), "plan:\n  label: Unreadable\n  starts_at: not-a-timestamp\n").expect("write unreadable sprint");
+    store_sprint(&mut storage, "End only", SprintPlan { ends_at: Some((now + time::days(1)).to_rfc3339()), ..SprintPlan::default() }, None);
+    store_sprint(&mut storage, "Open end", SprintPlan::default(), started());
+    store_sprint(&mut storage, "With length", SprintPlan { length: Some("2w".to_string()), ..SprintPlan::default() }, started());
+    store_sprint(
+        &mut storage,
+        "Closed",
+        SprintPlan::default(),
+        Some(SprintActual { started_at: Some((closed_at - time::days(7)).to_rfc3339()), closed_at: Some(closed_at.to_rfc3339()) }),
+    );
+
+    let mut json_cmd = common::cargo_bin_in(&fixtures);
+    let output = json_cmd.args(["--format", "json", "sprint", "calendar", "--include-complete"]).assert().success().get_output().stdout.clone();
+    let payload: Value = serde_json::from_slice(&output).expect("parse calendar json");
+    let entries = payload["sprints"].as_array().expect("sprints array");
+
+    let labels: Vec<_> = entries.iter().map(|entry| entry["summary"]["label"].as_str().unwrap_or_default()).collect();
+    assert_eq!(labels, ["Closed", "Open end", "With length", "Undated", "Unreadable", "End only"], "sprints without a start come last, by ID");
+
+    let entry = |label: &str| entries.iter().find(|entry| entry["summary"]["label"] == label).expect("find sprint");
+    let date = |value: Timestamp| value.strftime("%Y-%m-%d").to_string();
+
+    for label in ["Undated", "Unreadable"] {
+        assert_eq!(entry(label)["window"], "window pending");
+        assert_eq!(entry(label)["relative"], "start date tbd");
+        assert_left_out(entry(label), &["start", "end", "duration_days", "time_until_start_days", "time_until_end_days"]);
+    }
+    assert_eq!(entry("Unreadable")["status_warnings"][0]["code"], "unparseable_timestamp");
+
+    assert_eq!(entry("End only")["window"], format!("? -> {}", date(now + time::days(1))));
+    assert_eq!(entry("End only")["relative"], "start date tbd");
+    assert_left_out(entry("End only"), &["start", "time_until_start_days"]);
+
+    assert_eq!(entry("Open end")["window"], format!("{} -> ?", date(started_at)));
+    assert_eq!(entry("Open end")["relative"], "in progress");
+    assert_eq!(entry("Open end")["start"], started_at.to_rfc3339());
+    assert_left_out(entry("Open end"), &["end", "duration_days", "time_until_end_days"]);
+
+    assert_eq!(entry("With length")["end"], (started_at + time::days(14)).to_rfc3339());
+    assert_eq!(entry("Closed")["end"], closed_at.to_rfc3339());
+    assert_eq!(entry("Closed")["relative"], "ended 20d ago");
+
+    let mut text_cmd = common::cargo_bin_in(&fixtures);
+    text_cmd
+        .args(["sprint", "calendar"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(format!("{:<20} {:<10} {:<30} start date tbd", "Undated", "pending", "window pending")))
+        .stdout(predicate::str::contains(format!("{:<20} {:<10} {:<30} in progress", "Open end", "active", format!("{} -> ?", date(started_at)))))
+        .stdout(predicate::str::contains("overdue").not());
+}

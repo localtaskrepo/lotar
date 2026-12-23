@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T21:30:50.434349+00:00
-modified: 2026-12-23T07:50:27.702452+00:00
+modified: 2026-12-23T09:03:46.485888+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -15,6 +15,9 @@ relationships:
   - DEV-1441
   - DEV-1583
   - DEV-1611
+  - DEV-1597
+  - DEV-1606
+  - DEV-1607
 comments:
 - date: 2026-12-22T23:15:47.864264+00:00
   author: claude
@@ -68,6 +71,32 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1584` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1584` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T09:03:26.305922+00:00
+  author: claude
+  text: |-
+    Merged and pushed to `main` as `949885fdd`.
+
+    - **Conflicts:** first `integration.rs` (the `mod` list: kept both). After DEV-1583 landed, also `search.rs`: DEV-1583 moved paging into `print_page`/`Extras`. The hint now goes through a new `Extras.any_word` field, and `any_word_command` adds `--all-repos` as the fix comment planned. A new test covers it (`dev1584_any_word_hint_test.rs`).
+    - **Local checks:** `cargo clippy -p lotar-lib --all-targets` was clean. `cargo nextest run --workspace -E 'test(dev1584) | test(dev1583) | test(any_word) | test(/search|list/)'`: 293 passed.
+    - **CI:** main moved four times (DEV-1583, DEV-1597, DEV-1606/1577, DEV-1607). Each time I rebased and reran CI; every run passed. The last run is https://github.com/localtaskrepo/lotar/actions/runs/51290636110 on `46f08c4a4`.
+    - `.tasks` changes from the main checkout were amended into the commit. No rule or config files changed, so `lotar trust` wasn't needed. `merge/DEV-1584` was deleted.
+    - No follow-up tickets: the check on 2027-01-19 is in DEV-1601.
+  report:
+    commits:
+    - hash: 949885fdd
+      what: lotar list hint for any of several words (rebased onto DEV-1583, with --all-repos kept in the hint)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51290636110 on 46f08c4a4 (949885fdd only adds .tasks files)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51290636110 on 46f08c4a4
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51290636110 on 46f08c4a4
+    next: 'None: the result check is tracked in DEV-1601 (2027-01-19)'
+  job: job-20261223T075000.113Z-358
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15d465c8606bbd5e8d447d1ae2af9d58f414285abb78911aca7fc7566b2d6321
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85063c21eca9efe130b3890e65a62a280255e7c7f3bc19502dc9b518b2bd32f9
@@ -91,6 +120,7 @@ description: |-
 tags:
 - backend
 - spare
+- live-pending
 history:
 - at: 2026-12-22T21:30:54.987294+00:00
   actor: claude
@@ -204,4 +234,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A69aa0d29a0d8eefadc5bb1102bf808e011abed5e8b573e5af20caf92a4549be1
+- at: 2026-12-23T09:03:26.848976+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1597","DEV-1606","DEV-1607"]}'
+- at: 2026-12-23T09:03:46.485888+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
 fix_provider: claude

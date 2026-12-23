@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-23T01:00:18.774801+00:00
-modified: 2026-12-23T08:32:45.791267+00:00
+modified: 2026-12-23T09:03:26.849617+00:00
 effort: 3.96pt
 relationships:
   blocks:
@@ -18,6 +18,7 @@ relationships:
   - DEV-1557
   - DEV-1568
   - DEV-1523
+  - DEV-1584
 comments:
 - date: 2026-12-23T04:04:12.890328+00:00
   author: claude
@@ -499,4 +500,9 @@ history:
   - field: tags
     old: ui, live-closing
     new: ui
+- at: 2026-12-23T09:03:26.849617+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1584"]}'
 fix_provider: claude

@@ -186,8 +186,8 @@ pub fn compute_velocity(
 
         let summary = SprintSummary::from_record(record, &lifecycle);
         let lifecycle_payload = SprintReviewLifecyclePayload::from_status(&lifecycle);
-        let start = resolve_calendar_start(record, &lifecycle);
-        let end = resolve_calendar_end(record, &lifecycle);
+        let start = resolve_calendar_start(&lifecycle);
+        let end = resolve_calendar_end(&lifecycle);
         let duration = match (start, end) {
             (Some(begin), Some(finish)) if finish > begin => Some(finish - begin),
             _ => None,

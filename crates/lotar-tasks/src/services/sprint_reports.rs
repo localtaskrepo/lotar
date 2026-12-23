@@ -254,7 +254,6 @@ pub struct SprintCalendarEntry {
     pub actual_end: Option<Timestamp>,
     pub duration: Option<SignedDuration>,
     pub relative: String,
-    pub sort_key: i64,
     pub warnings: Vec<SprintStatusWarningPayload>,
 }
 
@@ -581,15 +580,13 @@ pub fn compute_sprint_calendar(records: &[SprintRecord], include_complete: bool,
 
         let summary = SprintSummary::from_record(record, &lifecycle);
         let lifecycle_payload = SprintReviewLifecyclePayload::from_status(&lifecycle);
-        let start = resolve_calendar_start(record, &lifecycle);
-        let end = resolve_calendar_end(record, &lifecycle);
+        let start = resolve_calendar_start(&lifecycle);
+        let end = resolve_calendar_end(&lifecycle);
         let duration = match (start, end) {
             (Some(begin), Some(finish)) if finish > begin => Some(finish - begin),
             _ => None,
         };
         let relative = format_calendar_relative(&lifecycle, start, end, now);
-        let sort_source = start.or(end);
-        let sort_key = sort_source.map(|dt| dt.as_second()).unwrap_or_else(|| i64::MAX - record.id as i64);
         let warning_payloads = to_status_warning_payloads(&lifecycle.warnings);
 
         entries.push(SprintCalendarEntry {
@@ -602,12 +599,12 @@ pub fn compute_sprint_calendar(records: &[SprintRecord], include_complete: bool,
             actual_end: lifecycle.actual_end,
             duration,
             relative,
-            sort_key,
             warnings: warning_payloads,
         });
     }
 
-    entries.sort_by(|a, b| a.sort_key.cmp(&b.sort_key).then(a.summary.id.cmp(&b.summary.id)));
+    // By start, then ID; sprints without a start come last.
+    entries.sort_by_key(|entry| (entry.start.is_none(), entry.start.map(|dt| dt.as_second()), entry.id));
 
     let mut truncated = false;
     if let Some(limit) = limit

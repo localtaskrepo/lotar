@@ -1,5 +1,4 @@
 use crate::errors::LoTaRResult;
-use jiff::SignedDuration;
 use jiff::Timestamp;
 use std::path::Path;
 
@@ -8,9 +7,8 @@ use crate::cli::handlers::sprint::shared::truncate;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::sprint_reports::{SprintCalendarContext, compute_sprint_calendar};
 use crate::services::sprint_service::SprintService;
+use crate::services::sprint_timing::format_calendar_window;
 use crate::storage::manager::Storage;
-
-use super::helpers::format_duration;
 
 pub(crate) fn handle_calendar(calendar_args: &SprintCalendarArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     if let Some(limit) = calendar_args.limit
@@ -78,20 +76,4 @@ fn render_calendar_text(renderer: &OutputRenderer, context: &SprintCalendarConte
             }
         }
     }
-}
-
-fn format_calendar_window(start: Option<Timestamp>, end: Option<Timestamp>, duration: Option<SignedDuration>) -> String {
-    match (start, end) {
-        (Some(begin), Some(finish)) => {
-            let duration_text = duration.map(format_duration).unwrap_or_else(|| "n/a".to_string());
-            format!("{} -> {} ({})", format_calendar_date(begin), format_calendar_date(finish), duration_text)
-        }
-        (Some(begin), None) => format!("{} -> ?", format_calendar_date(begin)),
-        (None, Some(finish)) => format!("? -> {}", format_calendar_date(finish)),
-        (None, None) => "window pending".to_string(),
-    }
-}
-
-fn format_calendar_date(value: Timestamp) -> String {
-    value.strftime("%Y-%m-%d").to_string()
 }

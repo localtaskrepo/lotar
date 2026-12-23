@@ -150,3 +150,41 @@ issue.priorities: [Low, Medium, High]
         .stdout(predicate::str::contains("Sprint Gamma"))
         .stderr(predicate::str::is_empty());
 }
+
+/// DEV-1591: a started sprint without an end or length is in progress, not
+/// overdue since its file last changed.
+#[test]
+fn sprint_velocity_leaves_a_missing_end_out() {
+    let fixtures = common::TestFixtures::new();
+    let mut storage = Storage::new(&fixtures.tasks_root.clone());
+    let create = |storage: &mut Storage, label: &str, started_at: &str, closed_at: Option<&str>| {
+        let sprint = Sprint {
+            plan: Some(SprintPlan { label: Some(label.to_string()), ..SprintPlan::default() }),
+            actual: Some(SprintActual { started_at: Some(started_at.to_string()), closed_at: closed_at.map(str::to_string) }),
+            ..Sprint::default()
+        };
+        SprintService::create(storage, sprint, None).expect("create sprint");
+    };
+    create(&mut storage, "Open end", "2025-10-20T09:00:00Z", None);
+    create(&mut storage, "Closed", "2025-10-01T09:00:00Z", Some("2025-10-15T15:00:00Z"));
+
+    let mut json_cmd = common::cargo_bin_in(&fixtures);
+    let output = json_cmd.args(["--format", "json", "sprint", "velocity", "--include-active"]).assert().success().get_output().stdout.clone();
+    let payload: Value = serde_json::from_slice(&output).expect("parse velocity json");
+
+    let open = &payload["entries"][0];
+    assert_eq!(open["summary"]["label"], "Open end");
+    assert_eq!(open["window"], "2025-10-20 -> ?");
+    assert_eq!(open["relative"], "in progress");
+    assert!(open.get("end").is_none(), "expected no end in {open}");
+    assert!(open.get("duration_days").is_none(), "expected no duration in {open}");
+    assert_eq!(payload["entries"][1]["window"], "2025-10-01 -> 2025-10-15 (14d 6h)");
+
+    let mut text_cmd = common::cargo_bin_in(&fixtures);
+    text_cmd
+        .args(["sprint", "velocity", "--include-active"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(format!("{:<20} - ", "Open end")))
+        .stdout(predicate::str::contains("in progress"));
+}

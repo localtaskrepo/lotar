@@ -82,23 +82,15 @@ pub fn duration_to_days(duration: SignedDuration) -> f64 {
     duration.as_secs() as f64 / 86_400.0
 }
 
-pub fn resolve_calendar_start(record: &SprintRecord, lifecycle: &SprintLifecycleStatus) -> Option<Timestamp> {
-    lifecycle
-        .actual_start
-        .or(lifecycle.planned_start)
-        .or_else(|| record.sprint.actual.as_ref().and_then(|actual| actual.started_at.as_deref()).and_then(time::parse_optional_datetime))
-        .or_else(|| record.sprint.plan.as_ref().and_then(|plan| plan.starts_at.as_deref()).and_then(time::parse_optional_datetime))
-        .or_else(|| record.sprint.created.as_deref().and_then(time::parse_optional_datetime))
+/// The sprint's actual start, else its planned one. None when neither is set
+/// or readable.
+pub fn resolve_calendar_start(lifecycle: &SprintLifecycleStatus) -> Option<Timestamp> {
+    lifecycle.actual_start.or(lifecycle.planned_start)
 }
 
-pub fn resolve_calendar_end(record: &SprintRecord, lifecycle: &SprintLifecycleStatus) -> Option<Timestamp> {
-    lifecycle
-        .actual_end
-        .or(lifecycle.computed_end)
-        .or(lifecycle.planned_end)
-        .or_else(|| record.sprint.actual.as_ref().and_then(|actual| actual.closed_at.as_deref()).and_then(time::parse_optional_datetime))
-        .or_else(|| record.sprint.plan.as_ref().and_then(|plan| plan.ends_at.as_deref()).and_then(time::parse_optional_datetime))
-        .or_else(|| record.sprint.modified.as_deref().and_then(time::parse_optional_datetime))
+/// The sprint's actual end, else its planned one or the one its length gives.
+pub fn resolve_calendar_end(lifecycle: &SprintLifecycleStatus) -> Option<Timestamp> {
+    lifecycle.actual_end.or(lifecycle.computed_end)
 }
 
 pub fn format_calendar_relative(lifecycle: &SprintLifecycleStatus, start: Option<Timestamp>, end: Option<Timestamp>, now: Timestamp) -> String {
