@@ -81,6 +81,74 @@ fn a_lone_dash_reads_the_comment_from_stdin() {
     assert!(!yaml.contains("text: '-'") && !yaml.contains("text: -\n"), "{yaml}");
 }
 
+/// DEV-1652: a text that was given but came out blank is no request to list the comments.
+#[test]
+fn a_blank_comment_text_is_refused() {
+    let fixtures = workspace();
+    let blank_file = fixtures.get_temp_path().join("blank.txt");
+    std::fs::write(&blank_file, " \n\n").unwrap();
+    let blank_file = blank_file.to_str().unwrap();
+    let sources = [&[""][..], &["  \n "], &["-m", ""], &["-m", " "], &["-F", blank_file], &["-F", "-"], &["-"], &["", "--dry-run"], &["", "--next", "ship it"]];
+    for command in [&["comment"][..], &["c"], &["task", "comment"]] {
+        for source in sources {
+            for stdin in ["", " \n"] {
+                let args = [command, &["SAFE-1"], source].concat();
+                let out = lotar_in(fixtures.get_temp_path()).write_stdin(stdin).output_of(&args);
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                assert_eq!(out.status.code(), Some(1), "{args:?}: {stderr}");
+                assert!(stderr.contains("comment on SAFE-1 was not saved") && stderr.contains("Leave the text out to list"), "{args:?}: {stderr}");
+                assert!(out.stdout.is_empty(), "{args:?}: {}", String::from_utf8_lossy(&out.stdout));
+            }
+        }
+    }
+    let yaml = std::fs::read_to_string(fixtures.tasks_root.join("SAFE").join("1.yml")).unwrap();
+    assert!(!yaml.contains("comments:"), "{yaml}");
+}
+
+#[test]
+fn a_blank_comment_text_has_the_json_error_of_other_comment_errors() {
+    let fixtures = workspace();
+    let error = |args: &[&str]| {
+        let out = lotar_in(fixtures.get_temp_path()).write_stdin("").output_of(&[&["--format", "json", "comment", "SAFE-1"], args].concat());
+        assert_eq!(out.status.code(), Some(1), "{args:?}");
+        let (stdout, stderr) = (String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        let on_stdout = !stdout.trim().is_empty();
+        let printed = if on_stdout { stdout } else { stderr };
+        let value: serde_json::Value = serde_json::from_str(printed.trim()).unwrap_or_else(|e| panic!("{args:?}: {e}: {printed}"));
+        let keys: Vec<String> = value.as_object().unwrap().keys().cloned().collect();
+        (on_stdout, keys, value.to_string())
+    };
+    let (blank, other) = (error(&["-m", ""]), error(&["--edit", "1", ""]));
+    assert_eq!((blank.0, &blank.1), (other.0, &other.1), "{} / {}", blank.2, other.2);
+    assert!(blank.2.contains("comment on SAFE-1 was not saved"), "{}", blank.2);
+}
+
+/// DEV-1652: without a text, and where a blank one never was a new comment, nothing changed.
+#[test]
+fn blank_text_keeps_its_meaning_elsewhere() {
+    let fixtures = workspace();
+    let run = |stdin: &str, args: &[&str]| {
+        let out = lotar_in(fixtures.get_temp_path()).write_stdin(stdin).output_of(&[&["comment", "SAFE-1"], args].concat());
+        (out.status.success(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+    };
+    for (stdin, args) in [("", &[][..]), (" \n", &[]), ("", &["--deleted"]), ("", &["--deleted", ""])] {
+        let (ok, printed) = run(stdin, args);
+        assert!(ok && printed.contains("No comments for SAFE-1"), "{args:?}: {printed}");
+    }
+    for args in [
+        &["--question", "Ship?", "--option", "yes: Yes", ""][..],
+        &["--answer", "yes", "--", ""],
+        &["--review", "pass", "-m", ""],
+        &["--delete", "3", ""],
+        &["--restore", "3", ""],
+    ] {
+        let (ok, printed) = run("", args);
+        assert!(ok, "{args:?}: {printed}");
+    }
+    let (ok, printed) = run("", &["--edit", "3", ""]);
+    assert!(!ok && printed.contains("--edit needs the new text"), "{printed}");
+}
+
 #[test]
 fn delete_without_force_fails_when_it_cannot_ask() {
     let fixtures = workspace();

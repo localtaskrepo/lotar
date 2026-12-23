@@ -31,7 +31,8 @@ lotar comment <TASK_ID> --deleted
 ```
 
 - `-F -` reads the comment from stdin, and so does a lone `-` as TEXT. A file that can't be read is an error (exit 1), never a silent listing.
-- If neither TEXT, -m, nor -F are provided, the command reads from stdin when piped and data arrives within a moment; otherwise (a terminal, or a pipe that stays silent, as in many agent and CI harnesses) it lists existing comments for the task right away.
+- An empty text (nothing, or only spaces and line breaks) given as TEXT, `-m`, `-F <file>`, `-F -` or `-` is an error too (exit 1, also with `--dry-run`): `The comment on AUTH-1 was not saved: its text is empty.` So a script whose variable, file or heredoc came out empty notices. Leave the text out to list the comments.
+- If neither TEXT, -m, nor -F are provided, the command reads from stdin when piped and data arrives within a moment; otherwise (a terminal, or a pipe that stays silent, as in many agent and CI harnesses) it lists existing comments for the task right away. An empty pipe without `-F -` or `-` lists them too.
 - Give the text one way: TEXT, -m/--message or -F/--file. More than one of them (also `-m <text> -`) is an error (exit 1) with a hint, so no text is silently dropped.
 
 ## Examples

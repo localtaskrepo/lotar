@@ -1,10 +1,11 @@
 title: REST and MCP save any text as assignee or reporter, and add it to the project's members
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-23T14:30:41.088769+00:00
-modified: 2026-12-23T16:34:54.119786+00:00
+modified: 2026-12-23T17:47:46.825944+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +14,7 @@ relationships:
   - DEV-1652
   - DEV-1641
   - DEV-1648
+  - DEV-1634
 comments:
 - date: 2026-12-23T16:34:34.085929+00:00
   author: claude
@@ -52,8 +54,44 @@ comments:
       reason: full suite, the merge runs it
     next: Review commit 916f0134b on agent/DEV-1653
   job: job-20261223T143132.197Z-1569
+- date: 2026-12-23T17:06:26.793019+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T16:34Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T17:47:31.945231+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `916f0134b` (only commit in `main..HEAD`, no newer ticket branch), the ticket and its Done when, comment #1, AGENTS.md. `main` moved on by `641dc01aa` (DEV-1634), which touches none of these files.
+    - **One check:** `PersonCheck` in `crates/lotar-tasks/src/services/task_validation.rs` runs in `TaskService::create_with` and `update_with_context`, so REST and MCP get it. The CLI's `validate_member_value` calls it too. `task move` and question options check names as well; automation `set:` skips a bad name and comments.
+    - **Done when:** each item is covered by `crates/lotar-lib/tests/dev1653_member_names_test.rs`: accepted names on every surface, refusals with 400 `INVALID_ARGUMENT`, `-32602` and exit 1 that leave no files changed, `strict_members`, an unusual name kept on edit, clearing with empty text, null or blank, and your own name.
+    - **Exempt, as the ticket asks:** sync pulls (`any_person` in `sync_service/pull.rs`, tested in `provider_tests.rs`) and lotar's own updates (`TaskUpdateContext::automation_disabled`, epic close).
+    - **Abstract profile:** the CLI error is unchanged. REST and MCP never had it, so "every surface that has it" holds.
+    - **Docs:** `docs/openapi.json`, `assignee.md`, `api-quick-reference.md`, `mcp.md` and `mcp-tools.md` list the accepted values. No REST shape change.
+    - **Not a UI change:** the ticket's tag is `spare` and no pages change, so no screenshots were needed.
+    - **Findings:** none blocking, none filed.
+  report:
+    checks:
+    - command: 'cargo nextest run (157 tests: dev1653, member, assignee, reporter, question, email)'
+      result: passed
+    - command: 'cargo nextest run (1139 tests: automation, sync, mcp, move, agent_job, scan, finding, epic, validation)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: fix agent ran it; no UI change in the diff
+    - command: npm run test:agent
+      result: not_run
+      reason: full suite, the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: full suite, the merge runs it
+    next: Merge 916f0134b; keep both mod lines in crates/lotar-lib/tests/integration.rs if DEV-1648 lands first
+  job: job-20261223T173952.814Z-627
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abe7601c0e1561f79b04d74359169679f490071fcfcf277b5dd95b3586ad6baf6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a0af642be83157993c8229f85e9c235d7bdcc3ad33baf86ec90cb1882d219b2
 description: |-
   The CLI refuses an assignee or reporter that is no username, email address or `@directive`. REST and MCP save any text, and with the default settings the text also becomes a project member that is offered from then on.
 
@@ -162,4 +200,46 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T17:06:23.629564+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T17:06:23.970964+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-23T17:40:05.805380+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a0af642be83157993c8229f85e9c235d7bdcc3ad33baf86ec90cb1882d219b2
+- at: 2026-12-23T17:47:32.347969+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1634"]}'
+- at: 2026-12-23T17:47:32.713412+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T17:47:46.825944+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

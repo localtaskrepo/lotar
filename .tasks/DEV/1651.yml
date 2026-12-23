@@ -1,17 +1,47 @@
 title: lotar help relationships, reference and timeline say "No help available"; lotar task help edit skips the full-page line
-status: Todo
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T14:03:12.464287+00:00
-modified: 2026-12-23T16:08:29.552028+00:00
+modified: 2026-12-23T17:48:42.612131+00:00
 effort: 3.96pt
 relationships:
   depends_on:
   - DEV-1637
   related:
   - DEV-1637
+comments:
+- date: 2026-12-23T17:48:22.744333+00:00
+  author: claude
+  text: |-
+    `lotar help relationships`, `reference` and `timeline` now print that `lotar task` subcommand's help, and `lotar <group> help <subcommand>` prints the same as `--help`.
+
+    - A word that is neither a command nor a page is looked up below `task`, so `lotar help delete` and `lotar help reference add` work too. A page still wins: `lotar help history` prints its page.
+    - `lotar task help edit` ends with `Full page: lotar help task`. The tests compare it with `--help` for every subcommand of every group, nested ones included.
+    - `lotar task help nope` now lists the known subcommands and exits with 1, as `lotar task nope --help` does.
+    - Unchanged: `lotar task help` alone prints the short list of subcommands, and `lotar task add help` still creates a ticket titled "help".
+    - Code: `crates/lotar-lib/src/cli/subcommand_help.rs`, `crates/lotar-lib/src/help/mod.rs`, `src/main.rs`; documented in `docs/help/main.md`.
+    - No overlap with `main`, and no running thread works on these files.
+  report:
+    commits:
+    - hash: b5d4a18e3
+      what: help for task subcommands as topics, and the group help word
+    checks:
+    - command: npm run lint (its seven parts, run in parallel)
+      result: passed
+    - command: 'cargo nextest: dev1637_subcommand_help_test, help_module_unit_test, dev281_cli_preprocessing_test (21 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T150809.355Z-1580
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf55a1d85070072be5e5fd82383c128bc85108c82b49f6deddade772c15a75d7
 description: |-
   Found in the review of DEV-1637 (its evidence, left out of its Done when).
 
@@ -20,9 +50,9 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar help relationships|reference|timeline` print the help of `lotar task relationships|reference|timeline` (or the task page).
-  - [ ] `lotar <group> help <subcommand>` prints the same as `lotar <group> <subcommand> --help`.
-  - [ ] Tests cover both.
+  - [x] `lotar help relationships|reference|timeline` print the help of `lotar task relationships|reference|timeline` (or the task page).
+  - [x] `lotar <group> help <subcommand>` prints the same as `lotar <group> <subcommand> --help`.
+  - [x] Tests cover both.
 tags:
 - help
 - cli
@@ -66,3 +96,43 @@ history:
   - field: tags
     old: help, cli
     new: help, cli, spare
+- at: 2026-12-23T17:11:27.480263+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: help, cli, spare
+    new: help, cli
+- at: 2026-12-23T17:11:27.841404+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: help, cli
+    new: help, cli, spare
+- at: 2026-12-23T17:45:55.069055+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T17:45:57.899526+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf55a1d85070072be5e5fd82383c128bc85108c82b49f6deddade772c15a75d7
+- at: 2026-12-23T17:48:28.925504+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-23T17:48:36.626727+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T17:48:42.612131+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

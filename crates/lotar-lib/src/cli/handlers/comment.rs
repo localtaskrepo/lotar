@@ -145,9 +145,12 @@ impl CommandHandler for CommentHandler {
                 report = None;
             }
         }
-        let comment = CommentKind::from_args(text.filter(|candidate| !candidate.trim().is_empty()), ask)?;
+        let blank_given = text.as_deref().is_some_and(|given| given.trim().is_empty());
+        let comment = CommentKind::from_args(text.filter(|_| !blank_given), ask)?;
+        // A blank text was meant as a comment, not as a request to list them (DEV-1652).
+        let blank_comment = blank_given && comment.is_none() && !include_deleted;
         // A report goes with a plain comment, whose text is the prose summary.
-        if report.is_some() && !matches!(comment, Some(CommentKind::Plain(_))) {
+        if report.is_some() && !blank_comment && !matches!(comment, Some(CommentKind::Plain(_))) {
             return Err("A report comment needs its text, the prose summary, and goes without --question, --answer, --review, --edit, --delete or --restore"
                 .to_string()
                 .into());
@@ -169,6 +172,10 @@ impl CommandHandler for CommentHandler {
             full_id,
             if project_prefix.trim().is_empty() { "-" } else { project_prefix.as_str() }
         ));
+
+        if blank_comment {
+            return Err(format!("The comment on {full_id} was not saved: its text is empty. Leave the text out to list the comments.").into());
+        }
 
         let resolved_project = ctx
             .resolved_project_name()
@@ -538,8 +545,10 @@ fn insert_optional_string(payload: &mut Map<String, Value>, key: &str, value: Op
 /// An unreadable file is an error with its path (DEV-282: it used to fall back to listing comments
 /// with exit 0). Piped stdin is only read when data shows up promptly, so
 /// listing comments never hangs on a pipe that stays open with nothing in
-/// it (agents, CI, `ssh -T`).
-pub fn resolve_comment_text(file: Option<String>, message: Option<String>, text: Option<String>) -> LoTaRResult<String> {
+/// it (agents, CI, `ssh -T`). `None` when no text was given, which a silent or
+/// blank pipe without `-F -` counts as; a blank text given explicitly is
+/// returned, so the caller can refuse it (DEV-1652).
+pub fn resolve_comment_text(file: Option<String>, message: Option<String>, text: Option<String>) -> LoTaRResult<Option<String>> {
     use std::io::Read;
     let trim = |s: String| s.trim_end_matches(['\n', '\r']).to_string();
     let given: Vec<&str> =
@@ -558,17 +567,11 @@ pub fn resolve_comment_text(file: Option<String>, message: Option<String>, text:
         if path == "-" {
             let mut buffer = String::new();
             std::io::stdin().read_to_string(&mut buffer).map_err(|e| format!("Failed to read the comment from stdin: {e}"))?;
-            return Ok(trim(buffer));
+            return Ok(Some(trim(buffer)));
         }
-        return std::fs::read_to_string(&path).map(trim).map_err(|e| format!("Failed to read --file '{path}': {e}").into());
+        return std::fs::read_to_string(&path).map(|content| Some(trim(content))).map_err(|e| format!("Failed to read --file '{path}': {e}").into());
     }
-    if let Some(message) = message {
-        return Ok(message);
-    }
-    if let Some(text) = text {
-        return Ok(text);
-    }
-    Ok(read_piped_stdin().map(trim).unwrap_or_default())
+    Ok(message.or(text).or_else(|| read_piped_stdin().map(trim).filter(|piped| !piped.trim().is_empty())))
 }
 
 /// Stdin when it is a file or a pipe that delivers data within a moment;

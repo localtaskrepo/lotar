@@ -1,16 +1,18 @@
 title: lotar comment with an empty text lists the comments and exits 0, so a lost comment looks saved
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-23T14:30:40.103549+00:00
-modified: 2026-12-23T16:24:11.254658+00:00
+modified: 2026-12-23T17:02:40.693663+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1646
   - DEV-1649
   - DEV-1653
+  - DEV-1634
 comments:
 - date: 2026-12-23T16:24:00.021192+00:00
   author: claude
@@ -42,8 +44,24 @@ comments:
       reason: the merge runs the full suites
     next: review agent checks the branch
   job: job-20261223T143127.621Z-1568
+- date: 2026-12-23T16:56:19.359067+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T16:24Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T17:02:15.953499+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `a8679ebad` against `main...HEAD` (main has one newer commit, DEV-1634, which doesn't touch these files): `comment.rs`, `task/mod.rs`, `src/main.rs`, `dev282_cli_safety_test.rs`, `docs/help/comment.md`, `docs/help/task.md`
+    - `resolve_comment_text` now returns `None` only when no text was given (a silent or blank pipe without `-F -`). An explicit blank text reaches the handler and is refused once the task has loaded. `--deleted`, `--question`, `--answer`, `--review`, `--delete` and `--restore` still take their old paths, and `--edit` still gives its own error
+    - The new tests cover TEXT, `-m`, `-F <file>`, `-F -`, `-`, `--dry-run`, `--next`, and `comment`, `c` and `task comment`, with an empty and a blank stdin. The JSON error is checked to have the same shape as the `--edit` error
+    - Reran: `cargo nextest run --cargo-profile dev -E 'test(/^dev282_cli_safety_test::/) | test(/comment/)'`: 158 passed. `npm run lint`: passed
+    - Checked by hand in a scratch workspace: `printf '' | lotar comment ACME-1 -F -` and `lotar comment ACME-1 ''` exit 1 with the message. A silent pipe and `</dev/null` without a text still list, exit 0. `--format json -m ' '` gives `{"status":"error","message":…}`. A real text still saves
+    - Not a UI change (no pages or styles touched), so no screenshots are needed. No minor findings, no tickets filed
+  job: job-20261223T165941.247Z-609
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0634a63ed3f0ae7b69eaa530a972c0a4052655fcba7ea4d8911d860c01302542
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2da1a8f434ddbbc3d19112a99e3fe763342fe4dc7926da206bd1f6628484448
 description: |-
   `lotar comment <ID>` with an explicitly given but empty text saves nothing, prints the existing comments and exits 0. A script or agent whose variable, file or heredoc came out empty thinks its comment was saved.
 
@@ -127,4 +145,46 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T16:56:16.689680+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T16:56:16.996060+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-23T17:00:16.517559+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2da1a8f434ddbbc3d19112a99e3fe763342fe4dc7926da206bd1f6628484448
+- at: 2026-12-23T17:02:16.367419+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1634"]}'
+- at: 2026-12-23T17:02:16.776392+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T17:02:40.693663+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

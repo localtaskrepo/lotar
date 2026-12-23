@@ -330,8 +330,7 @@ fn main() {
                     std::process::exit(1);
                 }
             };
-            let text_value = if resolved_text.trim().is_empty() { None } else { Some(resolved_text) };
-            let args = CommentArgs::new(id, text_value, None, dry_run, explain).with_ask(ask).with_report(report.into_report());
+            let args = CommentArgs::new(id, resolved_text, None, dry_run, explain).with_ask(ask).with_report(report.into_report());
             match CommentHandler::execute(args, cli.project.as_deref(), &resolver, &renderer) {
                 Ok(()) => {
                     renderer.log_info("END COMMENT status=ok");

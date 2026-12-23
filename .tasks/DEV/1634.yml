@@ -1,16 +1,19 @@
 title: 'Every job worktree checks out a full copy of .tasks: 0.2 to 0.5 GB each, about 25 GB on the Builds volume'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T10:00:14.011593+00:00
-modified: 2026-12-23T14:30:34.656644+00:00
+modified: 2026-12-23T17:51:00.409531+00:00
 effort: 1.51pt
 relationships:
   related:
   - DEV-1257
   - local:LOCA-1429
+  - DEV-1523
+  - DEV-1652
+  - DEV-1653
+  - DEV-1659
 comments:
 - date: 2026-12-23T10:48:32.819511+00:00
   author: claude
@@ -57,9 +60,48 @@ comments:
     - **Not tested:** no real agent job has run with the new build yet.
     - **Findings:** none blocking, no minor tickets filed.
   job: job-20261223T104842.336Z-1469
+- date: 2026-12-23T16:54:21.249710+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1634` is in `main`.
+
+    - Rebased `agent/DEV-1634` onto `main` (`e8c79a0c8482`): `ed726153161c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `ed726153161c`: https://github.com/localtaskrepo/lotar/actions/runs/51384740999
+    - Fast-forwarded `main` to `ed726153161c`
+    - Amended the pending `.tasks` changes into the merged commit: `641dc01aa338`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[worktree-size:tasks-folder]`
+  report:
+    commits:
+    - hash: 641dc01aa
+      what: 'DEV-1634 Every job worktree checks out a full copy of .tasks: 0.2 to 0.5 GB each, about 25 GB on the Builds volume'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51384740999'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51384740999'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51384740999'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-23T16:56:15.168557+00:00
+  author: automation
+  text: DEV-1634 is on main (`@localtaskrepo/lotar` at `641dc01aa`, `step lotar` at `641dc01aa`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 641dc01aa3387a9e41efd75165cd7fb858ea98e8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01949b0caf5eba2b2494a52aa5c6a86652c26f477c40704874929117a0d4e88b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa57def65dac06a30d0e94e9b69dc5c6e544a66c74724b30fa8945b2390141fcb
+releases:
+- 34
 description: |-
   Found by LOCA-1429 (2026-12-23). `git worktree add` writes its own copy of the tracked `.tasks`, which shares no blocks with other worktrees. Per worktree, measured on one each: `@glitchling/app` 0.52 GB (`@attachments` 489 MB), `lotar` 0.49 GB (`DEV`, 5,265 files in `.tasks`), `foundera` 0.32 GB (`@attachments` 300 MB), `gairola` 0.24 GB (`@attachments` 229 MB). Times 14, 19, 19 and 29 worktrees that is roughly 29 GB.
 
@@ -133,4 +175,58 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-23T16:54:22.791297+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-23T16:56:14.846834+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T16:56:15.456+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T16:56:16.013034+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-23T16:56:16.942368+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T16:56:22.025114+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T16:56:22.312832+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
+- at: 2026-12-23T17:02:16.367130+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1652"]}'
+- at: 2026-12-23T17:47:32.347680+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1653"]}'
+- at: 2026-12-23T17:51:00.409531+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1659"]}'
 fix_provider: claude
