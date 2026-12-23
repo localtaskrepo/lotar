@@ -1,11 +1,11 @@
 title: A failed commit hook while lotar amends ticket files starts the merge agent for work that already landed
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T15:45:30.334959+00:00
-modified: 2026-12-23T21:51:16.513007+00:00
+modified: 2026-12-23T22:06:31.799689+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -67,10 +67,39 @@ comments:
 
     - `docs/help/agent.md` conflicts in "lotar's own merge", in step 5 and in the hand-off paragraph. Whichever lands second keeps both texts: step 5 gets this ticket's sentences about the failed hook, and the hand-off list needs both "an amend that fails on commit signing or a full disk" and "no upstream, a refused push or one that timed out twice".
     - `merge.rs` merges cleanly.
+- date: 2026-12-23T22:06:21.480064+00:00
+  author: claude
+  text: |-
+    Ready for review: a commit hook that fails while lotar amends ticket files no longer starts the merge agent, and the push now goes through too.
+
+    - **Rebased** onto main with DEV-1659 (`f063b3e85`). The one conflict was step 5 in `docs/help/agent.md`; it keeps both texts.
+    - **New test:** `tracked_tickets_a_failed_amend_leaves_pending_dont_stop_the_push`. The hook fails, a tracked ticket file stays pending, and lotar still pushes the unchanged merged commit. This was the open gap.
+    - **Merge comment:** the failed amend now reads ``Kept the merged commit as it was: amending the pending `.tasks` changes into … failed, so they stay in the working tree``, plus the end of the output. The push then lists the files it left, so the two lines no longer say the same.
+    - **Still starts the merge agent:** a signing failure, a full disk, or a main tip that moved during the amend.
+    - **Overlap:** DEV-1671 and DEV-1673 aren't on main yet and conflict in `docs/help/agent.md` (DEV-1671 also in the test file). Whichever lands second keeps both sides.
+  report:
+    commits:
+    - hash: 413c921b8
+      what: a failed amend of ticket files doesn't stop the merge
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev605_merge_without_agent_test::/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/merge|help|docs/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261223T203139.559Z-1793
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaed30c8c5a47b356ae156dfb4cfa2d66546ee94a0c23cf5402ac747ad98dbc15
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39c9304aea234a36d7153d0eb802b5f7d63c5e5d45ed193051ed4473a3024f21
 description: |-
   After landing a merge, lotar amends pending ticket files into the merged commit. That commit runs the repository's commit hook, often the full test gate, and when the hook fails lotar starts the merge agent although the work is landed and its checks passed. In the four days to 2026-12-23 this happened 23 times in 7 repositories (G 12, QIS 6, five others once each). In the G cases read (G-216 to G-224) the hook failed on browser or unit tests that timed out, not always the same ones. The amend only adds ticket files.
 
@@ -191,4 +220,18 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1678"]}'
+- at: 2026-12-23T22:02:33.010761+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39c9304aea234a36d7153d0eb802b5f7d63c5e5d45ed193051ed4473a3024f21
+- at: 2026-12-23T22:06:31.799689+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

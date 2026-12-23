@@ -57,6 +57,13 @@ pub fn resolve_task_filter_values<T: TaskFilterSource>(id: &str, task: &T, key: 
 /// canonical field name if so.
 pub fn resolve_filter_name(raw_key: &str, config: &ResolvedConfig) -> Option<String> {
     let trimmed = raw_key.trim();
+    declared_name(trimmed, config).or_else(|| (!trimmed.is_empty() && config.custom_fields.has_wildcard()).then(|| trimmed.to_string()))
+}
+
+/// The custom field `raw_key` names: `field:<name>`, or the bare name of a
+/// declared one. The `*` wildcard alone declares none, so a typo is caught.
+pub fn declared_name(raw_key: &str, config: &ResolvedConfig) -> Option<String> {
+    let trimmed = raw_key.trim();
     if trimmed.is_empty() {
         return None;
     }
@@ -73,11 +80,10 @@ pub fn resolve_filter_name(raw_key: &str, config: &ResolvedConfig) -> Option<Str
 
     // `finding` and `finding_seen` are LoTaR's own fields (DEV-317,
     // DEV-321), declared or not.
-    if config.custom_fields.has_wildcard()
-        || trimmed.eq_ignore_ascii_case(FINDING_FIELD)
+    if trimmed.eq_ignore_ascii_case(FINDING_FIELD)
         || trimmed.eq_ignore_ascii_case(FINDING_SEEN_FIELD)
         || trimmed.eq_ignore_ascii_case(FINDING_BUNDLE_FIELD)
-        || config.custom_fields.values.iter().any(|value| value.eq_ignore_ascii_case(trimmed))
+        || config.custom_fields.values.iter().any(|value| value != "*" && value.eq_ignore_ascii_case(trimmed))
     {
         return Some(trimmed.to_string());
     }

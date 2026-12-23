@@ -1,14 +1,48 @@
 title: lotar agent list-jobs shows running jobs as unknown, while agent status says running
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-23T21:51:06.719331+00:00
-modified: 2026-12-23T21:51:09.133729+00:00
+modified: 2026-12-23T22:07:37.647397+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1678
+  - DEV-1668
+comments:
+- date: 2026-12-23T22:07:30.116165+00:00
+  author: claude
+  text: |-
+    `lotar agent list-jobs` now shows a job that a live process runs as `running`, in the table and in JSON, also with `--ticket`.
+
+    - **Fix** (`crates/lotar-lib/src/cli/handlers/agent/run.rs`): a job without an end in its log is `running` when its registry record names a live process, else `unknown`. An end in the log always wins.
+    - **Kept**: a job whose process is gone stays `unknown`, with or without a leftover record, so `repos.ts` in standards still restarts its ticket. This includes a `t3` job whose lotar process died while its thread goes on; `list-running` still lists that one.
+    - **Timing**: the registry is read after the list of logs and before their ends, so a job that starts or ends meanwhile isn't shown as `unknown`.
+    - **Tests** (`dev1690_list_jobs_running_test.rs`): one for a job in another live process and a logged end with a leftover record; it failed before the fix with `unknown`. One for dead processes, with and without a record; it passes before and after.
+    - **Live on this Mac**: the 5 running jobs, this one included, were `unknown` with the installed lotar and `running` with the new build.
+    - **Help**: `docs/help/agent.md` names the states and says what `unknown` means.
+    - **Overlap**: DEV-1668 also changes `run.rs`, in another place; it merges cleanly with this commit, and so does main.
+  report:
+    commits:
+    - hash: 9c4e08b20
+      what: list-jobs shows running jobs as running, with tests and help
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev(1690|1544|763|604|584|510|1184|503)_/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261223T220029.883Z-1849
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35424f6c583d23bbb20c05a8523bd3bf21e1f93ccb4ad014747fe08285a7a330
 description: |-
   `lotar agent list-jobs` shows a job that is still running as `unknown`, in the table and in `--format json`. `lotar agent status <job>` and the web UI show the same job as `running`.
 
@@ -29,9 +63,48 @@ description: |-
   - [ ] An end recorded in the log wins over a leftover registry record.
   - [ ] `docs/help/agent.md` names the states `list-jobs` shows and says what `unknown` means.
   - [ ] A test that fails before the fix covers a job running in another process; a second one covers a job whose process died.
+tags:
+- spare
 history:
 - at: 2026-12-23T21:51:09.133729+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.30pt
+- at: 2026-12-23T22:00:29.286506+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T22:00:29.485247+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-23T22:00:42.863427+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T22:00:44.582981+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35424f6c583d23bbb20c05a8523bd3bf21e1f93ccb4ad014747fe08285a7a330
+- at: 2026-12-23T22:07:30.621063+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1668"]}'
+- at: 2026-12-23T22:07:37.647397+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

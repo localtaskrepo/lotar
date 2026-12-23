@@ -9,8 +9,12 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use crate::api_types::TaskDTO;
+use crate::config::resolution::config_for_project;
+use crate::config::types::ResolvedConfig;
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
+use crate::utils::filesystem::list_visible_subdirs;
 use crate::workspace::TasksDirectoryResolver;
 
 /// Project a stats query covers: `None` with `--global`, otherwise the
@@ -20,6 +24,18 @@ pub(crate) fn scope_project(global: bool, project: Option<&str>, resolver: &Task
         return None;
     }
     project.map(|p| crate::utils::resolve_project_input(p, resolver.path.as_path())).or_else(|| Some(crate::project::get_effective_project_name(resolver)))
+}
+
+/// The configurations of the projects a stats query covers. With `--global`
+/// the workspace's own comes first, then each project's.
+pub(crate) fn scope_configs(scope_project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<Vec<ResolvedConfig>> {
+    let mut configs = vec![config_for_project(&resolver.path, scope_project).map_err(|e| format!("Failed to load config: {e}"))?];
+    // The counted tickets also come from the workspaces nested next to this one.
+    for root in StorageLocator::candidate_task_roots(&resolver.path) {
+        let projects = list_visible_subdirs(&root).into_iter().map(|(name, _)| name);
+        configs.extend(projects.filter(|name| scope_project.is_none_or(|scope| scope == name)).filter_map(|name| config_for_project(&root, Some(&name)).ok()));
+    }
+    Ok(configs)
 }
 
 /// Current task snapshot for the scope (all projects when `None`).

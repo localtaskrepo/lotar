@@ -1,15 +1,57 @@
 title: Assigning @me without a known identity removes the present assignee and reports success
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T19:30:45.782486+00:00
-modified: 2026-12-23T21:38:55.833206+00:00
+modified: 2026-12-23T22:09:48.518754+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1675
+  - DEV-1654
+comments:
+- date: 2026-12-23T22:09:37.098073+00:00
+  author: claude
+  text: |-
+    `@me` is now refused when lotar can't tell who you are; the ticket keeps its assignee and nothing is saved.
+
+    - **CLI**: every command in the table, also with `--dry-run`, exits 1 with `Assignee validation failed: Could not resolve @me: no identity configured (…)` (or `Reporter …`). `lotar status … --assignee @me` leaves the status alone too.
+    - **REST / MCP**: 400 `INVALID_ARGUMENT` / invalid params, on create and update.
+    - **Unchanged**: `--clear` and an empty value clear; a configured default of `@me` leaves the field empty and `lotar add` works.
+    - **Fix**: one check, `PersonCheck::check_me` in `task_validation.rs`, used by the task service and the CLI. `lotar add` now looks up `@me` in the project it picks.
+    - **Tests**: `dev1681_unresolved_me_test.rs`; its CLI, REST, MCP and question cases failed before the fix.
+    - **Docs**: `assignee.md`, `identity.md`, `openapi.json`.
+
+    Also changed, same check:
+    - `task move --assignee @me` is refused; from the code, it would have saved the text `@me`.
+    - A TODO comment with `[assignee=@me]` is refused by `lotar scan` (no test of its own).
+    - A question may still offer `@me`; answering it without an identity is refused and the question stays open.
+    - Automation rules that set `@me` behave as before: the field stays as it is.
+
+    Overlap: DEV-1654 (merging now) also edits `cli/handlers/mod.rs`, elsewhere in the file; a trial merge has no conflict. I told its thread after my edit, not before.
+  report:
+    commits:
+    - hash: 3396638ec
+      what: refuse an assignee or reporter @me that can't be resolved
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run -E 'test(/^dev1681_|openapi/)'
+      result: passed
+    - command: cargo nextest run, 1349 related tests (assignee, edit, add, scan, REST, MCP, automation)
+      result: passed
+      reason: 1348 passed; the one timeout was a deadlock in the new question test, fixed and passing since
+    - command: npm run test:changed
+      result: not_run
+      reason: it picked no UI or smoke spec for these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261223T193341.204Z-1757
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A841e83bb8fe3d87c5fc017999156fd9c870b7fdf8affda3ca234f561d051da52
 description: |-
   When LoTaR can't tell who the current user is (no `default.reporter`, no git user in the repository, no `USER`, such as in a container or CI job), `@me` counts as "nobody". Setting the assignee to `@me` then removes the present assignee, and the command reports success. Found in the spare pass DEV-1675, reproduced on a build of `91d342b06`.
 
@@ -96,3 +138,31 @@ history:
   - field: tags
     old: cli
     new: cli, spare
+- at: 2026-12-23T21:58:36.028171+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T21:58:39.042422+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A841e83bb8fe3d87c5fc017999156fd9c870b7fdf8affda3ca234f561d051da52
+- at: 2026-12-23T22:09:37.587763+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1654"]}'
+- at: 2026-12-23T22:09:48.288517+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T22:09:48.518754+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

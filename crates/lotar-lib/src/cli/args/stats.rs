@@ -169,7 +169,7 @@ pub enum StatsAction {
 
     /// Aggregate effort estimates across tasks (snapshot)
     Effort {
-        /// Grouping key (built-ins: assignee|type|project|status|priority|reporter|tag|field:<name>)
+        /// Grouping key (built-ins: assignee|type|project|status|priority|reporter|tag; a declared custom field; field:<name> for any other)
         #[arg(long = "by", default_value = "assignee")]
         by: String,
         /// Only tasks matching this query, in the web search syntax (e.g. 'status:todo tag:ui area=billing')

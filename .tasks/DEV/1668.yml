@@ -1,11 +1,11 @@
 title: 'A bare ticket number finds different tickets per command: due-date 3 works, due-date 3 --clear says not found, sprint add ignores --project'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T18:50:59.037204+00:00
-modified: 2026-12-23T21:37:13.247362+00:00
+modified: 2026-12-23T22:07:30.620758+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -13,6 +13,8 @@ relationships:
   - DEV-1221
   - DEV-1689
   - DEV-1661
+  - DEV-1657
+  - DEV-1690
 comments:
 - date: 2026-12-23T21:05:22.039117+00:00
   author: claude
@@ -45,8 +47,29 @@ comments:
 - date: 2026-12-23T21:37:13.247362+00:00
   author: claude
   text: 'Stalled since 2026-12-23T21:05Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T22:01:24.213476+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `af9f4f76f` (the only commit on the branch), the ticket's Done when, the fix comment and DEV-1221/DEV-1689. The branch holds the newest version: `git log HEAD..agent/DEV-1668` is empty.
+    - **One lookup:** `resolve_number` in `crates/lotar-core/src/storage/identity.rs` with `NumberScope::Only/Prefer`. `ProjectResolver::get_full_task_id` and sprint `resolve_task_identifier` use it, and the old `resolve_numeric_id`/`find_task_by_numeric_id` are removed. The remaining callers of `get_full_task_id`/`resolve_full_task_id` (MCP references, edit, archive, move, renumber, agent run, history, timeline, stats) all go through it. Only `task move --record` is left out, as the hand-off says.
+    - **Before/after**, on a scratch AAA/BBB/CCC workspace: `/opt/homebrew/bin/lotar` (main) fails `due-date 3 --clear` and `task timeline 3` with "AAA-3 not found", and `-p AAA sprint add --sprint 1 1` with "matches multiple storage locations". The branch build does all three.
+    - **Done when:** all points are covered. The tests cover each listed command plus unarchive, sprint move/remove and agent run, then a number in several projects (exit 1, no files changed), `--project`, `sprint add 1 3` (DEV-1221) and moved tickets. All eight help pages state the rule.
+    - **Reran:** `cargo nextest run` for `dev1668_bare_number_test`, `cli_project_resolver_unit_test`, `dev56_task_identity_test`, `storage::identity` and the sprint/relationship/numeric tests: 336 passed. `npm run lint` passed. `npm run test:changed` found 0 UI or smoke specs. `worktree.ts create` ran without errors.
+    - **Merge note:** `git merge-tree` shows a conflict in `crates/lotar-lib/tests/integration.rs` with DEV-1661 (`670d899bb`). Main now registers test files on its own, so the rebase drops the `mod dev1668_bare_number_test;` line. `history.rs` merges cleanly with DEV-1657.
+    - No stray files, no second branch. No minor findings filed.
+  job: job-20261223T215751.200Z-777
+- date: 2026-12-23T22:04:37.440782+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1668` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1668` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97d11c6900d0dd88719627ee1213c3427eb8a4a98216c14e67f942559e5cc2a7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c3731b2730ba9c6f4ff4f8606333048f2ec7993089eb60de645180f7260fb2e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d1780a3844286cb06d8712c381fe4ea265e497a156282889bab4cf41fcf9009
 description: |-
   Found by the spare pass DEV-1663 (build of `eb39dc1e0`, scratch workspace with projects `AAA` (default, `AAA-1` only) and `BBB` (`BBB-1` to `BBB-3`)).
 
@@ -151,4 +174,42 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T21:59:03.415179+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c3731b2730ba9c6f4ff4f8606333048f2ec7993089eb60de645180f7260fb2e
+- at: 2026-12-23T22:01:24.894617+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1657"]}'
+- at: 2026-12-23T22:01:39.936427+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T22:01:47.021742+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-23T22:04:48.383045+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d1780a3844286cb06d8712c381fe4ea265e497a156282889bab4cf41fcf9009
+- at: 2026-12-23T22:07:30.620758+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1690"]}'
 fix_provider: claude

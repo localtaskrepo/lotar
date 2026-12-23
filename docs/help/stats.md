@@ -248,6 +248,8 @@ Aggregate effort estimates across tasks (snapshot). Effort strings support h (ho
 
 Options:
 - `--by <key>` grouping key. Built-ins: assignee, reporter, type, status, priority, project, tag. Declared custom fields are accepted directly (e.g., `--by sprint`). You can also use `field:<name>` explicitly. Default: `assignee`.
+  - Any other name is an error, so a typo is not taken for a result. A bare name must be declared in `custom.fields` of a project the command covers (with `--global`, any of them); the default `*` wildcard does not count. `field:<name>` groups by any custom field, declared or not.
+  - Tickets without a value are the row `(none)` in text output, and have `"key": ""` in JSON.
 - `--filter <query>` aggregates only the tasks matching a query in the [web search syntax](./list.md#filters-in-the-query), e.g. `--filter 'status:todo tag:ui area=billing'`. It runs the same query as `lotar list`, so the two always agree. (Replaces `--where`.)
 - `--unit hours|days|weeks|points|auto` select output unit; auto picks hours if any present, else points. Default: `hours`.
 - `--since <date>` / `--until <date>` window filters (RFC3339 or relative like `14d`, `yesterday`, weekday names).

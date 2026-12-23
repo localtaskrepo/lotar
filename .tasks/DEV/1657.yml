@@ -1,11 +1,10 @@
 title: lotar changelog says 'No task changes' for edited descriptions, comments, links and custom fields, and for every ticket in a folder with a space
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T15:44:35.999942+00:00
-modified: 2026-12-23T21:41:08.351018+00:00
+modified: 2026-12-23T22:01:24.894144+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -16,6 +15,8 @@ relationships:
   - DEV-1666
   - DEV-1654
   - DEV-1682
+  - DEV-1523
+  - DEV-1668
 comments:
 - date: 2026-12-23T18:42:26.390722+00:00
   author: automation
@@ -99,10 +100,47 @@ comments:
 
     - It changes how the project is picked without `--project`: `scope_project` in `stats/common.rs`, the `project_filter` block in `changelog.rs`, and the scope lines in `docs/help/stats.md` and `changelog.md`.
     - `git merge-tree` finds no conflict with the branches of DEV-1654 and DEV-1657.
+- date: 2026-12-23T21:53:52.325931+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `f063b3e85` is on main (`4ee3c491a..f063b3e85`)
+
+    - Rebase conflicts with DEV-1656 resolved as comment #4 says. `utils/git.rs` keeps both `tasks_repository` and `parse_status`. `changelog.rs` keeps the `-z` code and the `tasks_repository` lookup, and leaves the empty pathspec out of `git diff`. `docs/help/changelog.md` keeps both sets of lines and drops the old "Outside a git repository" line
+    - `worktree.ts create` passed. Local `cargo nextest … test(/changelog/)`: 12 passed
+    - CI on `eea1f6bef`: all jobs passed ([run](https://github.com/localtaskrepo/lotar/actions/runs/51444365923)). `merge/DEV-1657` deleted
+    - `.tasks` changes amended into the merge commit. No rule or config files changed, so no `lotar trust`
+  report:
+    commits:
+    - hash: f063b3e85
+      what: DEV-1657 rebased onto main (conflicts with DEV-1656 resolved)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51444365923
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51444365923
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51444365923
+    next: 'None: delivery runs from the completion rule; DEV-1666 is already open'
+  job: job-20261223T213719.945Z-769
+- date: 2026-12-23T21:56:10.163848+00:00
+  author: automation
+  text: DEV-1657 is on main (`@localtaskrepo/lotar` at `f063b3e85`, `step lotar` at `f063b3e85`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f063b3e85e7b81a89f49dacf7790cc3220d444a7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e93292ecb731ef11d6527bbebd8b8167004ca5045bf984e5b92e3423806b9c4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65356a59f4a66c771bbd1324de43b6cdddee5734f68bd4a61086cf74e2a6772f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79e66b75a8eec15f2a185b9b9d2c61a379a235205d222f13bedc4baa21c47fa7
+releases:
+- 34
 description: |-
   `lotar changelog` prints "No task changes." although git shows changed ticket files, in two cases.
 
@@ -271,4 +309,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1682"]}'
+- at: 2026-12-23T21:54:22.089775+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T21:56:09.894028+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T21:56:10.494557+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T21:56:10.848694+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T21:56:11.821625+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T21:56:23.718859+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T21:56:23.957591+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-23T22:01:24.894144+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1668"]}'
 fix_provider: claude

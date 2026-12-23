@@ -53,6 +53,18 @@ pub use sync::SyncHandler;
 pub use task::TaskHandler;
 // effort handler re-export not strictly needed, used via module path in task
 
+/// The custom field a flag's value names, as `field:<name>`. A bare name must
+/// be declared in one of `configs`; the default `*` wildcard alone would let
+/// every typo pass (DEV-282). `field:<name>` reaches any custom field.
+pub(crate) fn custom_field_key(flag: &str, value: &str, configs: &[&ResolvedConfig]) -> LoTaRResult<String> {
+    let key = value.trim();
+    if let Some(name) = configs.iter().find_map(|config| crate::utils::custom_fields::declared_name(key, config)) {
+        return Ok(format!("field:{name}"));
+    }
+    let name = if key.is_empty() || key.eq_ignore_ascii_case("field:") { "<name>" } else { key };
+    Err(format!("Invalid {flag} '{key}': not a builtin key or declared custom field (use field:{name} for any custom field)").into())
+}
+
 pub(crate) fn emit_subcommand_overview(renderer: &OutputRenderer, command_path: &[&str]) {
     let display = command_path.join(" ");
     match collect_subcommand_names(command_path) {

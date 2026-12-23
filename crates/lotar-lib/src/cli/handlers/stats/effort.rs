@@ -23,6 +23,16 @@ impl Group {
     }
 }
 
+/// The key to group by: a built-in one, else a custom field as
+/// `field:<name>`. Any other name is an error (DEV-1654).
+fn group_key(by: &str, scope_project: Option<&str>, resolver: &crate::workspace::TasksDirectoryResolver) -> LoTaRResult<String> {
+    if let Some(key @ ("assignee" | "reporter" | "type" | "status" | "priority" | "project" | "tags")) = crate::utils::fields::is_reserved_field(by.trim()) {
+        return Ok(key.to_string());
+    }
+    let configs = super::common::scope_configs(scope_project, resolver)?;
+    crate::cli::handlers::custom_field_key("--by", by, &configs.iter().collect::<Vec<_>>())
+}
+
 #[expect(
     clippy::too_many_arguments,
     clippy::needless_pass_by_value,
@@ -42,6 +52,7 @@ pub(crate) fn run(
     renderer: &crate::output::OutputRenderer,
 ) -> LoTaRResult<()> {
     let scope_project = super::common::scope_project(global, project, resolver);
+    let group_key = group_key(by, scope_project.as_deref(), resolver)?;
 
     // The tasks to aggregate: the scope plus `--filter` (DEV-232/238).
     let mut tasks = super::common::list_tasks(scope_project.as_deref(), resolver, filter)?;
@@ -103,12 +114,6 @@ pub(crate) fn run(
         renderer.log_debug(format_args!("[END] tasks_post={}", tasks.len()));
     }
 
-    // Unified field resolver: returns optional grouping key for a task given a key pattern
-    let resolve_group_key = |id: &str, t: &crate::api_types::TaskDTO, key: &str, cfg: &crate::config::types::ResolvedConfig| -> Option<Vec<String>> {
-        crate::utils::custom_fields::resolve_task_filter_values(id, t, key, cfg)
-    };
-
-    // Custom field keys for grouping resolve against the base configuration.
     let cfg = crate::config::resolution::load_and_merge_configs(Some(resolver.path.as_path())).map_err(|e| format!("Failed to load config: {}", e))?;
 
     // Aggregate: keep both time hours and points totals to support unit modes
@@ -127,15 +132,11 @@ pub(crate) fn run(
             (0.0, 0.0, "none".to_string())
         };
 
-        // Use literal assignee value for grouping and filtering
-        // Config for resolving custom field grouping key
-        let mut keys = resolve_group_key(&id, &t, by, &cfg).unwrap_or_else(|| vec![String::new()]);
-        if by.trim().to_lowercase() == "assignee"
-            && let Some(a) = &t.assignee
-        {
-            keys = vec![a.clone()];
+        // A ticket without a value counts under an empty key.
+        let mut keys = crate::utils::custom_fields::resolve_task_filter_values(&id, &t, &group_key, &cfg).unwrap_or_default();
+        if keys.is_empty() {
+            keys.push(String::new());
         }
-        let keys = if keys.is_empty() { vec![String::new()] } else { keys };
         for key in &keys {
             renderer.log_debug(format_args!("group: id={}, assignee={:?}, effort={:?}, kind={}, group_key={:?}", id, t.assignee, t.effort, effort_kind, key));
         }
@@ -209,7 +210,7 @@ pub(crate) fn run(
                 renderer.emit_success("No tasks with effort found.");
             } else {
                 for r in &rows {
-                    let key = r["key"].as_str().unwrap_or("");
+                    let key = r["key"].as_str().filter(|key| !key.trim().is_empty()).unwrap_or("(none)");
                     let (val_str, suffix) = match unit {
                         crate::cli::args::stats::StatsEffortUnit::Hours => (format!("{:.2}", r["hours"].as_f64().unwrap_or(0.0)), "h"),
                         crate::cli::args::stats::StatsEffortUnit::Days => (format!("{:.2}", r["days"].as_f64().unwrap_or(0.0)), "d"),

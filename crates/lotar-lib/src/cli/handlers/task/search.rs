@@ -219,7 +219,7 @@ impl SearchHandler {
     /// `sort_by=` in the query wins.
     fn sort_by_flag(args: &TaskSearchArgs, input: &mut TaskQueryInput, configs: &[&ResolvedConfig]) -> LoTaRResult<()> {
         if let Some(key) = args.sort_by.as_deref() {
-            let key = first_ok(configs, |config| Self::sort_key(key, config))?;
+            let key = Self::sort_key(key, configs)?;
             input.sort_by.get_or_insert(key);
         }
         Ok(())
@@ -292,18 +292,11 @@ impl SearchHandler {
 
     /// `--sort-by` for the shared query. The CLI also accepts a bare declared
     /// (or wildcard) custom field name; any other unknown key is an error.
-    fn sort_key(sort_key: &str, config: &ResolvedConfig) -> LoTaRResult<String> {
+    fn sort_key(sort_key: &str, configs: &[&ResolvedConfig]) -> LoTaRResult<String> {
         if crate::services::task_query::parse_sort_by(sort_key).is_ok() {
             return Ok(sort_key.to_string());
         }
-        // A bare name must be a declared custom field; the default `*`
-        // wildcard alone would turn every typo into an unsorted list
-        // (DEV-282). `field:<name>` reaches any custom field.
-        let key = sort_key.trim();
-        if !key.is_empty() && config.custom_fields.values.iter().any(|v| v != "*" && v.eq_ignore_ascii_case(key)) {
-            return Ok(format!("field:{key}"));
-        }
-        Err(format!("Invalid --sort-by '{key}': not a builtin key or declared custom field (use field:{key} for any custom field)").into())
+        crate::cli::handlers::custom_field_key("--sort-by", sort_key, configs)
     }
 
     /// Order when `order=` is not given: descending (newest first, best
