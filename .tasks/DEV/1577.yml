@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T20:42:46.356996+00:00
-modified: 2026-12-23T07:25:57.974907+00:00
+modified: 2026-12-23T08:26:42.621690+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -126,6 +126,36 @@ comments:
     - **Fix agent's screenshots:** all 24 are attached. I looked at loading-after light 1440, error-after dark 390 and loading-before dark 1920, which shows the old `0`s. They match what I saw.
     - **Minor findings:** none filed. **Guidance:** no durable finding.
   job: job-20261223T050559.764Z-1083
+- date: 2026-12-23T08:26:41.128284+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1577` is in `main`.
+
+    - Rebased `agent/DEV-1577` onto `main` (`e3a71ecf218a`): `902c76d31274`
+    - Waited 2 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `902c76d31274`: https://github.com/localtaskrepo/lotar/actions/runs/51284013217
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1577` onto `main` (`b20d54b4355c`): `37afcd7b5cb5`
+    - The CI run passed on `902c76d31274`, and the rebase onto `main` was clean: `37afcd7b5cb5` landed without a new run
+    - Fast-forwarded `main` to `37afcd7b5cb5`
+    - Amended the pending `.tasks` changes into the merged commit: `e1744ee46efd`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: b20d54b43
+      what: 'DEV-1597 task relationships add: several links and kinds in one call'
+    - hash: e1744ee46
+      what: DEV-1577 Agents page says Nothing waits while the queue is still loading
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51284013217, on `902c76d31274` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51284013217, on `902c76d31274` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51284013217, on `902c76d31274` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c1d8934c5f07ce15616e7ea93b3f7f0d8110e37e68e924c4812d5316c0c48df
 - attachment: agents-error-after-dark-1440.f8cf66af08c2c9373625e221a867a28b.png
@@ -165,7 +195,7 @@ description: |-
 tags:
 - web-ui
 - ui
-- review-returned
+- live-pending
 history:
 - at: 2026-12-22T20:43:09.502578+00:00
   actor: claude
@@ -677,4 +707,10 @@ history:
   - field: tags
     old: web-ui, ui, review-returned, review-passed
     new: web-ui, ui, review-returned
+- at: 2026-12-23T08:26:42.621690+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned
+    new: web-ui, ui, live-pending
 fix_provider: claude

@@ -185,6 +185,31 @@ describe('Board done statuses load capped (DEV-1355)', () => {
         wrapper.unmount()
     })
 
+    it("counts unloaded done tickets in a stacked lane's count card (DEV-1606)", async () => {
+        localStorage.setItem('lotar.boardGroupBy::ACME', 'assignee')
+        localStorage.setItem(
+            'lotar.boardColumns::ACME',
+            JSON.stringify({
+                version: 2,
+                columns: [{ statuses: ['todo'] }, { statuses: ['doing', 'done'] }],
+                hidden: [],
+            }),
+        )
+        const wrapper = mount(Board, { global: { stubs: { teleport: true } } })
+        await flushPromises()
+        const count = wrapper.get('.lane-header--stacked .lane-header__count')
+        await count.trigger('mouseenter')
+        await flushPromises()
+        const numbers = (part: string) => wrapper.findAll(`[data-part="${part}"] dd`).map((dd) => Number(dd.text()))
+        const total = Number(count.get('button').text())
+        const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
+        expect(numbers('status')[1]).toBe(DONE_TOTAL)
+        expect(sum(numbers('status'))).toBe(total)
+        expect(numbers('unloaded')[0]).toBeGreaterThan(0)
+        expect(sum(numbers('swimlane')) + numbers('unloaded')[0]!).toBe(total)
+        wrapper.unmount()
+    })
+
     it('asks for no done status a status filter leaves out', async () => {
         const wrapper = mount(Board)
         await flushPromises()

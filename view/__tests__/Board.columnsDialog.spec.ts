@@ -290,4 +290,73 @@ describe('Board columns dialog: order, stacking, hiding, WIP and card rules (DEV
         expect(setStatusMock).toHaveBeenLastCalledWith('ACME-2', 'Done')
         wrapper.unmount()
     })
+
+    describe("a stacked lane's count card (DEV-1606)", () => {
+        const stackLanes = (groupBy: string) => {
+            localStorage.setItem(
+                'lotar.boardColumns::ACME',
+                JSON.stringify({
+                    version: 2,
+                    columns: [
+                        { statuses: ['todo'] },
+                        { statuses: ['doing'] },
+                        { statuses: ['wontdo', 'review', 'done'] },
+                    ],
+                    hidden: [],
+                }),
+            )
+            localStorage.setItem('lotar.boardGroupBy::ACME', groupBy)
+        }
+        async function openCard(header: string) {
+            const wrapper = mountBoard()
+            await flushPromises()
+            const count = wrapper.get(`${header}.lane-header--stacked .lane-header__count`)
+            await count.trigger('mouseenter')
+            await flushPromises()
+            const rows = (part: string) => wrapper.findAll(`[data-part="${part}"]`).map((row) => row.text())
+            return { wrapper, count, rows }
+        }
+
+        it('lists each status in board order, adding up to the count', async () => {
+            stackLanes('none')
+            const { wrapper, count, rows } = await openCard('.col-header')
+            expect(count.get('button').text()).toBe('4')
+            expect(rows('status')).toEqual(['WontDo2', 'Review1', 'Done1'])
+            expect(rows('total')).toEqual(['Total4'])
+            expect(rows('limit')).toEqual([])
+            expect(rows('swimlane')).toEqual([])
+            // Lanes with one status have a plain count.
+            expect(wrapper.findAll('.lane-header button.lane-count')).toHaveLength(1)
+            wrapper.unmount()
+        })
+
+        it('adds the count per swimlane when grouped', async () => {
+            stackLanes('priority')
+            const { wrapper, rows } = await openCard('.board-col-header')
+            expect(rows('status')).toEqual(['WontDo2', 'Review1', 'Done1'])
+            expect(rows('swimlane')).toEqual(['High2', 'Low2'])
+            expect(rows('more')).toEqual([])
+            expect(wrapper.text()).not.toContain('in several swimlanes')
+            wrapper.unmount()
+        })
+
+        it('cuts a long swimlane list and explains counts that overlap', async () => {
+            stackLanes('field:area')
+            const tasks = [
+                baseTask({
+                    id: 'ACME-1',
+                    status: 'Review',
+                    custom_fields: { area: Array.from({ length: 12 }, (_, i) => `a${i + 10}`) },
+                }),
+            ]
+            taskMap.value = new Map(tasks.map((t) => [t.id, t]))
+            taskVersion.value++
+            const { wrapper, rows } = await openCard('.board-col-header')
+            expect(rows('total')).toEqual(['Total1'])
+            expect(rows('swimlane')).toHaveLength(10)
+            expect(rows('more')).toEqual(['+2 more swimlanes'])
+            expect(wrapper.text()).toContain('Some tickets are in several swimlanes.')
+            wrapper.unmount()
+        })
+    })
 })

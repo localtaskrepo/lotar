@@ -31,7 +31,19 @@
       @touchend="onSwipeEnd"
     >
       <div class="row board-compact__head">
-        <span class="muted">{{ activeLaneIndex + 1 }} of {{ boardLanes.length }}</span>
+        <span class="row muted board-compact__position">
+          {{ activeLaneIndex + 1 }} of {{ boardLanes.length }}
+          <!-- The tab's count can't hold a control, so a stacked lane repeats it here with its hover card. -->
+          <BoardLaneCount
+            v-if="activeLane.stacked"
+            :title="activeLane.title"
+            :count="laneCount(activeLane)"
+            :limit="laneLimit(activeLane)"
+            :over-limit="laneOverLimit(activeLane)"
+            :breakdown="laneBreakdown(activeLane)"
+            unit
+          />
+        </span>
         <UiButton
           variant="ghost"
           type="button"
@@ -134,13 +146,14 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import type { TaskDTO } from '../../api/types'
 import type { BoardCardFields } from '../../composables/board/useBoardCardFields'
-import { kindAttr, type BoardColumns, type BoardLane } from '../../composables/board/useBoardColumns'
+import { kindAttr, type BoardColumns } from '../../composables/board/useBoardColumns'
 import type { BoardCompactLanes } from '../../composables/board/useBoardCompactLanes'
 import type { BoardPaging } from '../../composables/board/useBoardPaging'
 import type { BoardSwimlanes } from '../../composables/board/useBoardSwimlanes'
 import BoardCard from '../BoardCard.vue'
 import IconGlyph from '../IconGlyph.vue'
 import UiButton from '../UiButton.vue'
+import BoardLaneCount from './BoardLaneCount.vue'
 import BoardSwimlaneHeader from './BoardSwimlaneHeader.vue'
 
 /** Compact phone board (DEV-419): one lane at a time, picked by tab or a sideways swipe. */
@@ -169,7 +182,8 @@ const {
   nextDonePageSize,
   loadNextDonePage,
 } = props.columns
-const { groupBy, allGroupLabels, collapsedGroups, toggleGroup, groupLabel, groupedColumnTasks } = props.swimlanes
+const { groupBy, allGroupLabels, collapsedGroups, toggleGroup, groupLabel, laneGroupCount, laneBreakdown } =
+  props.swimlanes
 const { visibleGroupedTasks, hiddenGroupedCount, showMoreInGroup, visibleFlatTasks, hiddenFlatCount, showMore } =
   props.paging
 const { selectedTaskId, cardCover, taskDueInfo, taskModifiedInfo, cardProjectName, boardSprintHelpers } = props.cards
@@ -206,9 +220,6 @@ function onSwipeEnd(event: TouchEvent) {
   stepLane(dx < 0 ? 1 : -1)
 }
 
-function laneGroupCount(lane: BoardLane, group: string): number {
-  return lane.columns.reduce((sum, col) => sum + groupedColumnTasks(col, group).length, 0)
-}
 /** Groups with at least one task in the shown lane. */
 const compactGroups = computed(() => {
   const lane = activeLane.value
@@ -289,6 +300,10 @@ const compactGroups = computed(() => {
   justify-content: space-between;
   align-items: center;
   font-size: var(--text-sm, 0.875rem);
+}
+
+.board-compact__position {
+  gap: 8px;
 }
 
 .board-compact .col-cards {

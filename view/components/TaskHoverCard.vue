@@ -1,6 +1,6 @@
 <template>
   <Teleport v-if="external" to="body">
-    <div ref="cardRef" :class="cardClasses" role="tooltip" :style="teleportStyle">
+    <div ref="cardRef" :class="cardClasses" role="tooltip" :style="cardStyle">
       <TaskHoverCardBody :task="task" :fields="fields" />
     </div>
   </Teleport>
@@ -8,10 +8,10 @@
     v-else
     ref="triggerRef"
     :class="rootClasses"
-    @mouseenter="handleTriggerEnter"
-    @mouseleave="handleTriggerLeave"
-    @focusin="handleTriggerEnter"
-    @focusout="handleTriggerLeave"
+    @mouseenter="enterTrigger"
+    @mouseleave="leaveTrigger"
+    @focusin="enterTrigger"
+    @focusout="leaveTrigger"
   >
     <slot />
 
@@ -20,12 +20,12 @@
         ref="cardRef"
         :class="cardClasses"
         role="tooltip"
-        :style="teleportStyle"
+        :style="cardStyle"
         :aria-hidden="open ? 'false' : 'true'"
-        @mouseenter="handleCardEnter"
-        @mouseleave="handleCardLeave"
-        @focusin="handleCardEnter"
-        @focusout="handleCardLeave"
+        @mouseenter="enterCard"
+        @mouseleave="leaveCard"
+        @focusin="enterCard"
+        @focusout="leaveCard"
       >
         <TaskHoverCardBody :task="task" :fields="fields" />
       </div>
@@ -38,8 +38,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { TaskDTO } from '../api/types'
+import { useHoverCard } from '../composables/useHoverCard'
 import TaskHoverCardBody from './TaskHoverCardBody.vue'
 
 const props = withDefaults(
@@ -98,129 +99,24 @@ const props = withDefaults(
 )
 
 const triggerRef = ref<HTMLElement | null>(null)
-const cardRef = ref<HTMLElement | null>(null)
-const open = ref(false)
-const hoveringTrigger = ref(false)
-const hoveringCard = ref(false)
-let closeTimer: number | null = null
-
 const external = computed(() => props.anchor !== undefined)
 const teleportToBody = computed(() => external.value || Boolean(props.teleportToBody))
 
-const teleportPos = ref<{ top: number; left: number }>({ top: 0, left: 0 })
-
-const teleportStyle = computed(() => {
-  if (!teleportToBody.value) return undefined
-  return {
-    top: `${teleportPos.value.top}px`,
-    left: `${teleportPos.value.left}px`,
-  } as Record<string, string>
+const { cardRef, open, cardStyle, show, close, enterTrigger, leaveTrigger, enterCard, leaveCard } = useHoverCard({
+  trigger: () => (external.value ? props.anchor : triggerRef.value),
+  placement: () => props.placement,
+  enabled: () => teleportToBody.value,
 })
-
-function clearCloseTimer() {
-  if (closeTimer !== null) {
-    window.clearTimeout(closeTimer)
-    closeTimer = null
-  }
-}
-
-function scheduleClose() {
-  if (!teleportToBody.value) return
-  clearCloseTimer()
-  closeTimer = window.setTimeout(() => {
-    if (!hoveringTrigger.value && !hoveringCard.value) {
-      open.value = false
-    }
-  }, 80)
-}
-
-function updateTeleportPosition() {
-  if (!teleportToBody.value) return
-  const trigger = external.value ? props.anchor : triggerRef.value
-  const card = cardRef.value
-  if (!trigger || !card) return
-
-  const margin = 8
-  const triggerRect = trigger.getBoundingClientRect()
-  const cardRect = card.getBoundingClientRect()
-
-  // Prefer placing beside the trigger so it doesn't cover list items above/below.
-  // `placement` here is interpreted as which side has room:
-  // - 'left' means "open to the right" (common when trigger is on the left half)
-  // - 'right' means "open to the left" (common when trigger is on the right half)
-  const preferRight = props.placement === 'left'
-  const rightX = triggerRect.right + margin
-  const leftX = triggerRect.left - margin - cardRect.width
-
-  let left = preferRight ? rightX : leftX
-  if (preferRight && left + cardRect.width > window.innerWidth - margin) {
-    left = leftX
-  } else if (!preferRight && left < margin) {
-    left = rightX
-  }
-  left = Math.min(Math.max(margin, left), window.innerWidth - margin - cardRect.width)
-
-  // The top margin wins over the bottom one, so a tall card shows its start.
-  const top = Math.max(margin, Math.min(triggerRect.top, window.innerHeight - margin - cardRect.height))
-
-  teleportPos.value = { top, left }
-}
-
-async function handleTriggerEnter() {
-  if (!teleportToBody.value) return
-  hoveringTrigger.value = true
-  clearCloseTimer()
-  open.value = true
-  await nextTick()
-  updateTeleportPosition()
-}
-
-function handleTriggerLeave() {
-  if (!teleportToBody.value) return
-  hoveringTrigger.value = false
-  scheduleClose()
-}
-
-function handleCardEnter() {
-  if (!teleportToBody.value) return
-  hoveringCard.value = true
-  clearCloseTimer()
-}
-
-function handleCardLeave() {
-  if (!teleportToBody.value) return
-  hoveringCard.value = false
-  scheduleClose()
-}
-
-function handleWindowChange() {
-  if (!teleportToBody.value) return
-  if (!open.value) return
-  updateTeleportPosition()
-}
 
 watch(
   () => [props.anchor, props.task] as const,
-  async ([anchor]) => {
+  ([anchor]) => {
     if (!external.value) return
-    open.value = Boolean(anchor)
-    if (!anchor) return
-    await nextTick()
-    updateTeleportPosition()
+    if (anchor) void show()
+    else close()
   },
   { immediate: true },
 )
-
-onMounted(() => {
-  window.addEventListener('resize', handleWindowChange)
-  window.addEventListener('scroll', handleWindowChange, true)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('resize', handleWindowChange)
-  window.removeEventListener('scroll', handleWindowChange, true)
-  clearCloseTimer()
-})
 
 const rootClasses = computed(() => ({
   'task-hover': true,

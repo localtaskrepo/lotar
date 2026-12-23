@@ -7,12 +7,24 @@ import { fieldLabels, projectOf } from '../../utils/text'
 import { compareVersionText } from '../../utils/versions'
 import { useProjectNames } from '../useProjectNames'
 import { useTaskStore } from '../useTaskStore'
-import type { BoardColumnDescriptor, BoardColumns } from './useBoardColumns'
+import type { BoardColumnDescriptor, BoardColumns, BoardLane } from './useBoardColumns'
 
 // `field:<name>` groups by a custom field (DEV-394).
 // `parent` groups by the parent task (DEV-1061).
 // `project` groups the all-projects board by project (DEV-1291).
 type GroupByMode = 'none' | 'assignee' | 'priority' | 'type' | 'parent' | 'project' | `field:${string}`
+
+export type LaneCount = { key: string; label: string; count: number }
+/** What a stacked lane's count is made of. */
+export type LaneBreakdown = {
+    statuses: LaneCount[]
+    /** The lane's tickets per swimlane, without empty swimlanes; none when the board isn't grouped. */
+    swimlanes: LaneCount[]
+    /** Counted done tickets the board hasn't loaded, so their swimlane is unknown. */
+    unloaded: number
+    /** A ticket shows in several swimlanes (a custom field with a list), so they add up to more than the count. */
+    overlapping: boolean
+}
 
 export type BoardSwimlanes = ReturnType<typeof useBoardSwimlanes>
 
@@ -26,7 +38,7 @@ export function useBoardSwimlanes(options: {
     columns: BoardColumns
 }) {
     const { project, priorities, types, versionFields, availableCustomFields } = options
-    const { boardColumns, columnTasks } = options.columns
+    const { boardColumns, columnTasks, countOf, unloadedCount } = options.columns
     const store = useTaskStore()
     const { projectLabel } = useProjectNames()
 
@@ -206,6 +218,27 @@ export function useBoardSwimlanes(options: {
         return count
     }
 
+    /** A lane's tickets in one swimlane. */
+    function laneGroupCount(lane: BoardLane, group: string): number {
+        return lane.columns.reduce((sum, col) => sum + groupedColumnTasks(col, group).length, 0)
+    }
+
+    /** The parts of a stacked lane's count; a lane with one status has none. */
+    function laneBreakdown(lane: BoardLane): LaneBreakdown | null {
+        if (!lane.stacked) return null
+        const statuses = lane.columns.map((col) => ({ key: col.key, label: col.label, count: countOf(col) }))
+        const swimlanes = allGroupLabels.value
+            .map((group) => ({ key: group, label: groupLabel(group), count: laneGroupCount(lane, group) }))
+            .filter((group) => group.count > 0)
+        const loaded = lane.columns.reduce((sum, col) => sum + columnTasks(col).length, 0)
+        return {
+            statuses,
+            swimlanes,
+            unloaded: lane.columns.reduce((sum, col) => sum + unloadedCount(col), 0),
+            overlapping: swimlanes.reduce((sum, group) => sum + group.count, 0) > loaded,
+        }
+    }
+
     watch(groupBy, () => {
         saveGroupBy()
         collapsedGroups.value = loadCollapsed()
@@ -236,5 +269,7 @@ export function useBoardSwimlanes(options: {
         groupLabel,
         groupedColumnTasks,
         groupTotalCount,
+        laneGroupCount,
+        laneBreakdown,
     }
 }

@@ -43,18 +43,24 @@
           </button>
         </div>
       </details>
-      <span class="muted lane-header__count" :class="{ warn: overLimit }">
-        <template v-if="limit > 0">{{ count }} / {{ limit }}</template>
-        <template v-else>{{ count }}</template>
-      </span>
+      <BoardLaneCount
+        class="lane-header__count"
+        :title="lane.title"
+        :count="count"
+        :limit="limit"
+        :over-limit="overLimit"
+        :breakdown="breakdown"
+      />
     </span>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { BoardLane } from '../../composables/board/useBoardColumns'
+import type { LaneBreakdown } from '../../composables/board/useBoardSwimlanes'
 import IconGlyph from '../IconGlyph.vue'
 import UiButton from '../UiButton.vue'
+import BoardLaneCount from './BoardLaneCount.vue'
 
 /** A lane's title, "add task" control and count (against its WIP limit, when it has one). */
 defineProps<{
@@ -62,6 +68,8 @@ defineProps<{
   count: number
   limit: number
   overLimit: boolean
+  /** A stacked lane's count per status, for the count's hover card. */
+  breakdown: LaneBreakdown | null
   /** On a board with swimlanes the header is a grid cell of its own above them. */
   grouped?: boolean
 }>()
@@ -105,10 +113,6 @@ function closeMenu(event: Event) {
   border-top-right-radius: var(--radius-base);
   z-index: var(--z-sticky);
 }
-.col-header .warn {
-  color: var(--color-danger-strong);
-  font-weight: 600;
-}
 .board-col-header {
   position: sticky;
   top: 0;
@@ -120,20 +124,11 @@ function closeMenu(event: Event) {
   order: -1;
 }
 
-.board-col-header .warn {
-  color: var(--color-danger-strong);
-  font-weight: 600;
-}
-
 .lane-header__title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.lane-header__count.warn {
-  color: var(--color-danger-strong);
-  font-weight: 600;
 }
 .column.over-limit > .lane-header,
 .board-col-header.lane-header:has(.warn) {

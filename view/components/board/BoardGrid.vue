@@ -103,6 +103,7 @@
         :count="laneCount(lane)"
         :limit="laneLimit(lane)"
         :over-limit="laneOverLimit(lane)"
+        :breakdown="laneBreakdown(lane)"
         :data-status="lane.stacked ? undefined : statusAttr(lane.lead)"
         :data-column-kind="lane.stacked ? 'stack' : kindAttr(lane.lead)"
         @create="emit('create', $event)"
@@ -130,6 +131,7 @@
           :count="laneCount(lane)"
           :limit="laneLimit(lane)"
           :over-limit="laneOverLimit(lane)"
+          :breakdown="laneBreakdown(lane)"
           @create="emit('create', $event)"
         />
         <!-- One section per status; a single-status lane renders its cards directly -->
@@ -226,8 +228,16 @@ const {
   nextDonePageSize,
   loadNextDonePage,
 } = props.columns
-const { groupBy, allGroupLabels, collapsedGroups, toggleGroup, groupLabel, groupTotalCount, groupedColumnTasks } =
-  props.swimlanes
+const {
+  groupBy,
+  allGroupLabels,
+  collapsedGroups,
+  toggleGroup,
+  groupLabel,
+  groupTotalCount,
+  groupedColumnTasks,
+  laneBreakdown,
+} = props.swimlanes
 const { visibleGroupedTasks, hiddenGroupedCount, showMoreInGroup, visibleFlatTasks, hiddenFlatCount, showMore } =
   props.paging
 const { selectedTaskId, selectTask, cardCover, taskDueInfo, taskModifiedInfo, cardProjectName, boardSprintHelpers } =
