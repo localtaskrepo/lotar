@@ -1,16 +1,18 @@
 title: 'Automation: a huge time span passes config validate, then crashes lotar serve on every ticket change; 12h is refused though documented'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T10:41:33.741751+00:00
-modified: 2026-12-23T11:45:11.069839+00:00
+modified: 2026-12-23T11:56:10.387671+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1632
   - DEV-1590
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ab6aa6c1ce4a26b84a003a72520168cbd953a33bc756449422f04162a6b61a8
 description: |-
   An automation rule with a very large time span passes `lotar config validate`, then crashes lotar on every ticket change it is checked against. In a release build that ends `lotar serve`. The same validator refuses `12h`, which the docs and its own error message recommend.
 
@@ -68,3 +70,14 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T11:56:04.995834+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T11:56:10.387671+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ab6aa6c1ce4a26b84a003a72520168cbd953a33bc756449422f04162a6b61a8

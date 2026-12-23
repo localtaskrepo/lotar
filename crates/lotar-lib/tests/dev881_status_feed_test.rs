@@ -251,3 +251,56 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     let swap = &jobs["profiles"]["swap"];
     assert_eq!((swap["finished"].as_u64(), swap["cancelled"].as_u64(), swap["cost_usd"].as_f64()), (Some(1), Some(0), Some(1.25)), "{jobs}");
 }
+
+/// DEV-1600: a hub serves several folders' feeds in one process. A feed of
+/// another folder made the next one read every job log and ticket again.
+#[test]
+fn another_folders_feed_leaves_the_kept_logs_and_tickets() {
+    use lotar::services::status_feed;
+    let (first, second) = (common::TestFixtures::new(), common::TestFixtures::new());
+    let created = (jiff::Timestamp::now() - jiff::SignedDuration::from_mins(5)).to_string();
+    // Each folder: a ticket waiting for someone, and a job log.
+    let fill = |fixtures: &common::TestFixtures| {
+        let config = "default:\n  project: TEST\nissue:\n  states: [Todo, HelpNeeded, Done]\n  waiting_states: [HelpNeeded]\n";
+        std::fs::write(fixtures.tasks_root.join("config.yml"), config).unwrap();
+        for args in [["add", "before", ""], ["status", "TEST-1", "HelpNeeded"]] {
+            let args = args.iter().filter(|arg| !arg.is_empty());
+            let out = common::cargo_bin_silent().current_dir(fixtures.get_temp_path()).args(args).output().unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        }
+        let logs = fixtures.tasks_root.join("@agent-logs");
+        std::fs::create_dir_all(&logs).unwrap();
+        let header = json!({"type": "header", "job_id": "job-1", "ticket_id": "TEST-1", "runner": "command", "agent_profile": "before", "created_at": created});
+        std::fs::write(logs.join("job-1.jsonl"), format!("{header}\n")).unwrap();
+        fixtures.tasks_root.canonicalize().unwrap()
+    };
+    let (first_dir, second_dir) = (fill(&first), fill(&second));
+    // The waiting ticket's title and the job's profile, as the feed has them.
+    let read = |dir: &std::path::Path| {
+        let feed = status_feed::build(dir, "http://127.0.0.1");
+        (feed.waiting[0].title.clone(), feed.jobs_24h.profiles.keys().cloned().collect::<Vec<_>>())
+    };
+    let before = ("before".to_string(), vec!["before".to_string()]);
+    assert_eq!(read(&first_dir), before);
+
+    // New contents without a new file date or an event: only a feed that reads the files again shows them.
+    let replace = |path: &std::path::Path| {
+        let modified = std::fs::metadata(path).unwrap().modified().unwrap();
+        std::fs::write(path, std::fs::read_to_string(path).unwrap().replace("before", "after!")).unwrap();
+        std::fs::File::options().write(true).open(path).unwrap().set_modified(modified).unwrap();
+    };
+    replace(&first_dir.join("@agent-logs/job-1.jsonl"));
+    replace(&first_dir.join("TEST/1.yml"));
+    assert_eq!(read(&second_dir), before);
+    assert_eq!(read(&first_dir), before, "the first folder's logs and tickets were read again");
+
+    // An event names a ticket, not its folder: each folder reads it again, whichever feed comes first.
+    replace(&second_dir.join("TEST/1.yml"));
+    lotar::api_events::emit(&lotar::api_events::ApiEvent { kind: "task_updated".into(), data: json!({"id": "TEST-1"}) });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while read(&second_dir).0 != "after!" {
+        assert!(std::time::Instant::now() < deadline, "the event reached no feed");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(read(&first_dir).0, "after!");
+}

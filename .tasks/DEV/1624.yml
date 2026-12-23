@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T07:48:17.228099+00:00
-modified: 2026-12-23T10:59:23.589331+00:00
+modified: 2026-12-23T11:53:53.027106+00:00
 effort: 1.39pt
 relationships:
   depends_on:
@@ -51,6 +51,40 @@ comments:
     - Reran `cargo nextest run -E 'test(/^config_normalize_and_ticket_patterns_test::/)'` (with `RUSTC_WRAPPER=`): 11 passed. `rustfmt --check` is clean.
     - No findings, no tickets filed.
   job: job-20261223T105826.848Z-442
+- date: 2026-12-23T11:53:49.389701+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1624` is in `main`.
+
+    - Rebased `agent/DEV-1624` onto `main` (`10f6e9c7e9ee`): `e44216f38a1e`
+    - Waited 38 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `e44216f38a1e`: https://github.com/localtaskrepo/lotar/actions/runs/51315604930
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1624` onto `main` (`9c8923b511f6`): `e5e81d9bbe95`
+    - The CI run passed on `e44216f38a1e`, and the rebase onto `main` was clean: `e5e81d9bbe95` landed without a new run
+    - Fast-forwarded `main` to `e5e81d9bbe95`
+    - Amended the pending `.tasks` changes into the merged commit: `fb65f3b02d85`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: afa726102
+      what: DEV-1605 Effort accepts nan and inf, which breaks the effort totals
+    - hash: 8fe92fc98
+      what: 'DEV-1576 Agents page counts disagree: 13 running when 4 run, holds listed once per folder'
+    - hash: 9c8923b51
+      what: 'DEV-1608 UI instructions: show the details behind totals and short labels in a hover card'
+    - hash: fb65f3b02
+      what: 'DEV-1624 config normalize: skipping a project folder with an invalid prefix has no test'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51315604930, on `e44216f38a1e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51315604930, on `e44216f38a1e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51315604930, on `e44216f38a1e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade5ac89372d84dd320d7167dd404a4f39ed9028453feffdfb5630da1da8dc1cc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A217cf1f6929d95ae3c21b5c305d149ffc81b836a8f862278dca8baacf81e641d
@@ -65,6 +99,7 @@ description: |-
 tags:
 - spare
 - small-diff
+- live-pending
 history:
 - at: 2026-12-23T07:48:19.062655+00:00
   actor: claude
@@ -187,4 +222,10 @@ history:
   - field: tags
     old: spare, small-diff, review-passed
     new: spare, small-diff
+- at: 2026-12-23T11:53:53.027106+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, live-pending
 fix_provider: claude

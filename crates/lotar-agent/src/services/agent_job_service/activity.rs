@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::SystemTime;
 
 /// Bytes before `read` compared to tell an append from a rewrite.
@@ -80,7 +80,12 @@ struct LineType<'a> {
     kind: &'a str,
 }
 
-static LOGS: LazyLock<Mutex<HashMap<PathBuf, CachedLog>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+type FolderLogs = Arc<Mutex<HashMap<PathBuf, CachedLog>>>;
+
+/// The logs read so far, per tasks directory: one process serves a hub's
+/// folders in turn, and reading a folder's logs again takes seconds
+/// (DEV-1600). Each folder has its own lock, so a first read delays no other.
+static LOGS: LazyLock<Mutex<HashMap<PathBuf, FolderLogs>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn running_jobs_in_memory(tasks_dir: &Path) -> Vec<AgentJob> {
     let root = crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir);
@@ -113,7 +118,8 @@ pub fn job_activity(tasks_dir: &Path, base: &str, now: Timestamp) -> StatusJobAc
     }
     let root = workspace_root_of(tasks_dir);
     let dirs = job_log_dirs(tasks_dir);
-    let mut guard = LOGS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let logs = LOGS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).entry(tasks_dir.to_path_buf()).or_default().clone();
+    let mut guard = logs.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut previous = std::mem::take(&mut *guard);
     let mut current = HashMap::new();
     for dir in dirs {
