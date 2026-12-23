@@ -1,8 +1,9 @@
 use crate::api_types::TaskDTO;
 use crate::cli::TaskSearchArgs;
-use crate::cli::handlers::CommandHandler;
+use crate::cli::handlers::stats::common::scope_configs;
 use crate::cli::handlers::task::all_repos::AllRepos;
 use crate::cli::handlers::task::context::TaskCommandContext;
+use crate::cli::handlers::{CommandHandler, custom_field_key};
 use crate::cli::project::ProjectResolver;
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
@@ -21,10 +22,10 @@ impl CommandHandler for SearchHandler {
     type Args = TaskSearchArgs;
     type Result = LoTaRResult<()>;
 
-    fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &crate::output::OutputRenderer) -> Self::Result {
+    fn execute(mut args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &crate::output::OutputRenderer) -> Self::Result {
         renderer.log_info("list: begin");
         if args.all_repos {
-            return Self::list_all_repos(&args, project, resolver, renderer);
+            return Self::list_all_repos(args, project, resolver, renderer);
         }
         let ctx = TaskCommandContext::for_reading(resolver, project, None)?;
         let project_prefix = project.map(|p| ctx.project_prefix_for(Some(p)));
@@ -33,6 +34,7 @@ impl CommandHandler for SearchHandler {
         // Enums and fields validate against the context's configuration (the
         // detected project's when there is one), as the CLI always has.
         let query = input.resolve(&ctx.config, resolver.path.as_path()).map_err(|e| e.cli_message())?;
+        Self::check_sums(&mut args, || scope_configs(query.filter.project.as_deref(), resolver))?;
 
         renderer.log_debug("list: executing search");
         let tasks = crate::services::task_list::run(&ctx.storage, &query, Timestamp::now());
@@ -65,7 +67,7 @@ struct Extras {
 impl SearchHandler {
     /// `--all-repos`: this folder and every registered repo as one list.
     fn list_all_repos(
-        args: &TaskSearchArgs,
+        mut args: TaskSearchArgs,
         project: Option<&str>,
         resolver: &TasksDirectoryResolver,
         renderer: &crate::output::OutputRenderer,
@@ -74,7 +76,7 @@ impl SearchHandler {
             // Refuses a malformed name, as without the flag.
             ProjectResolver::new(resolver)?.resolve_project("", project)?;
         }
-        let mut input = Self::query_input(args, project.map(str::to_string))?;
+        let mut input = Self::query_input(&args, project.map(str::to_string))?;
         let wanted = input.project.take().map(|name| name.trim().to_string()).filter(|name| !name.is_empty());
         let mut repos = AllRepos::open(resolver, wanted.as_deref())?;
         // Before the query, whose error may come from a repo left out.
@@ -83,7 +85,8 @@ impl SearchHandler {
                 renderer.emit_warning(warning);
             }
         }
-        Self::sort_by_flag(args, &mut input, &repos.configs())?;
+        Self::sort_by_flag(&args, &mut input, &repos.configs())?;
+        Self::check_sums(&mut args, || repos.project_configs())?;
         let rows_of = |repos: &AllRepos, input: &TaskQueryInput| -> LoTaRResult<Vec<ListRow>> {
             Ok(repos.run(input)?.into_iter().map(|found| ListRow { repo: Some(found.repo), id: found.id, task: found.task }).collect())
         };
@@ -92,7 +95,7 @@ impl SearchHandler {
         // Every repo again, also those a `project` filter left out.
         Self::warn_missing_ids(search.as_ref(), &rows, renderer, |input| rows_of(&AllRepos::open(resolver, None)?, &input));
         let warnings = std::mem::take(&mut repos.warnings);
-        Self::print_page(args, project, resolver, renderer, rows, &repos.configs(), Some(warnings))
+        Self::print_page(&args, project, resolver, renderer, rows, &repos.configs(), Some(warnings))
     }
 
     /// Name the IDs of an `id:A,B` list that no task has (DEV-1627). `find`
@@ -144,7 +147,7 @@ impl SearchHandler {
         let total_matching = rows.len();
         // Totals over every matching task, not just this page (DEV-13).
         let tasks: Vec<&TaskDTO> = rows.iter().map(|row| &row.task).collect();
-        let sums = args.sum.iter().map(|field| first_ok(configs, |config| sum_field(&tasks, field, config))).collect::<Result<Vec<_>, _>>()?;
+        let sums = args.sum.iter().map(|field| sum_field(&tasks, field)).collect::<Result<Vec<_>, _>>()?;
         let (offset, limit) = Self::resolve_pagination(args)?;
         let (start, end) = crate::utils::pagination::slice_bounds(total_matching, offset, limit);
         let page = rows.into_iter().skip(start).take(end - start).collect();
@@ -221,6 +224,23 @@ impl SearchHandler {
         if let Some(key) = args.sort_by.as_deref() {
             let key = Self::sort_key(key, configs)?;
             input.sort_by.get_or_insert(key);
+        }
+        Ok(())
+    }
+
+    /// Name the custom fields of `--sum` as `field:<name>`. A bare name must
+    /// be declared in one of the listed projects, whose configurations
+    /// `configs` loads; any other is an error, not a total of 0 (DEV-1658).
+    fn check_sums(args: &mut TaskSearchArgs, configs: impl FnOnce() -> LoTaRResult<Vec<ResolvedConfig>>) -> LoTaRResult<()> {
+        // `sum_field` takes `effort` and refuses the other builtin fields.
+        let mut custom = args.sum.iter_mut().filter(|field| crate::utils::fields::is_reserved_field(field.trim()).is_none()).peekable();
+        if custom.peek().is_none() {
+            return Ok(());
+        }
+        let configs = configs()?;
+        let configs: Vec<&ResolvedConfig> = configs.iter().collect();
+        for field in custom {
+            *field = custom_field_key("--sum", field, &configs)?;
         }
         Ok(())
     }
@@ -504,10 +524,4 @@ impl SearchHandler {
             }
         }
     }
-}
-
-/// The first configuration's answer that is no error, else the first error.
-fn first_ok<T, E>(configs: &[&ResolvedConfig], mut answer: impl FnMut(&ResolvedConfig) -> Result<T, E>) -> Result<T, E> {
-    let (first, others) = configs.split_first().expect("a listing has a configuration");
-    answer(first).or_else(|err| others.iter().find_map(|config| answer(config).ok()).ok_or(err))
 }

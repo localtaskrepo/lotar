@@ -184,10 +184,10 @@ pub enum StatsAction {
         /// Span all projects (default: current project only)
         #[arg(long)]
         global: bool,
-        /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z")
+        /// Start of the --transitions window (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z"; default 30 days ago)
         #[arg(long)]
         since: Option<String>,
-        /// Until (defaults to now)
+        /// End of the --transitions window (defaults to now)
         #[arg(long)]
         until: Option<String>,
         /// Transitions: only include tasks that changed into this status within the window

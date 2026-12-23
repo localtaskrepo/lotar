@@ -16,7 +16,7 @@ fn workspace() -> Workspace {
     let tmp = tempfile::tempdir().unwrap();
     let tasks_dir = tmp.path().join(".tasks");
     std::fs::create_dir_all(tasks_dir.join("RS")).unwrap();
-    std::fs::write(tasks_dir.join("config.yml"), "default:\n  project: RS\nissue:\n  custom_fields: [estimate]\n").unwrap();
+    std::fs::write(tasks_dir.join("config.yml"), "default:\n  project: RS\ncustom_fields: [estimate]\n").unwrap();
     // (number, days since modified, extra YAML)
     for (num, age, extra) in [
         (1, 2, "effort: 4h\ncustom_fields:\n  estimate: '2.5'\n"),
@@ -111,4 +111,60 @@ fn sum_totals_every_matching_task() {
     // Fields that are not numbers cannot be summed.
     let err = cli(&ws, &["list", "--sum", "title"]).unwrap_err();
     assert!(err.contains("Cannot sum 'title'"), "{err}");
+}
+
+/// DEV-1658: a name that is no field used to print a total of 0.
+#[test]
+fn sum_refuses_a_name_that_is_no_field() {
+    let ws = workspace();
+    let list = |args: &[&str]| cli(&ws, &[&["list"], args].concat());
+    // The default `*` wildcard does not count as a declaration.
+    for config in ["default:\n  project: RS\ncustom_fields: [estimate]\n", "default:\n  project: RS\n"] {
+        std::fs::write(ws.tasks_dir.join("config.yml"), config).unwrap();
+        let err = list(&["--sum", "efort"]).unwrap_err();
+        assert!(err.contains("Invalid --sum 'efort': not a builtin key or declared custom field (use field:efort for any custom field)"), "{err}");
+        // Also after a valid one, and when nothing matches.
+        assert!(list(&["--sum", "effort", "--sum", "efort"]).is_err());
+        assert!(list(&["nothing-has-this-word", "--sum", "efort"]).is_err());
+        for empty in ["", "field:"] {
+            let err = list(&["--sum", empty]).unwrap_err();
+            assert!(err.contains("(use field:<name> for any custom field)"), "{err}");
+        }
+        assert_eq!(list(&["--sum", "field:estimate"]).unwrap()["sums"][0]["total"], 5.5);
+        assert_eq!(list(&["--sum", "field:efort"]).unwrap()["sums"][0]["missing"], 4);
+        assert_eq!(list(&["--sum", " Effort "]).unwrap()["sums"][0]["hours"], 12.0);
+    }
+    let mut cmd = common::cargo_bin_silent();
+    cmd.env("LOTAR_TASKS_DIR", &ws.tasks_dir).current_dir(ws.tasks_dir.parent().unwrap());
+    let out = cmd.args(["list", "--sum", "efort"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("Sum of"), "{out:?}");
+}
+
+/// DEV-1658: `points` is declared by project `OT` alone.
+#[test]
+fn sum_takes_a_field_any_listed_project_declares() {
+    let ws = workspace();
+    std::fs::create_dir_all(ws.tasks_dir.join("OT")).unwrap();
+    std::fs::write(ws.tasks_dir.join("OT/config.yml"), "custom_fields: [points]\n").unwrap();
+    std::fs::write(ws.tasks_dir.join("OT/1.yml"), "title: O\nstatus: Todo\npriority: Medium\ntype: Feature\ncustom_fields:\n  points: '7'\n").unwrap();
+    for args in [["list", "--sum", "points"].as_slice(), &["list", "--sum", "Points", "--project", "OT"], &["list", "project:OT", "--sum", "points"]] {
+        let out = cli(&ws, args).unwrap();
+        assert_eq!(out["sums"][0]["total"], 7.0, "{args:?}: {out}");
+    }
+    for args in [["list", "--sum", "points", "--project", "RS"].as_slice(), &["list", "project:RS", "--sum", "points"]] {
+        let err = cli(&ws, args).unwrap_err();
+        assert!(err.contains("Invalid --sum 'points'"), "{args:?}: {err}");
+    }
+
+    // `--all-repos`: declared by a project of another repo.
+    let here = tempfile::tempdir().unwrap();
+    let tasks = here.path().join(".tasks");
+    std::fs::create_dir_all(tasks.join("HE")).unwrap();
+    std::fs::write(tasks.join("config.yml"), format!("default:\n  project: HE\nrepos:\n  other: {}\n", ws.tasks_dir.parent().unwrap().display())).unwrap();
+    let here = Workspace { _tmp: here, tasks_dir: tasks };
+    let out = cli(&here, &["list", "--all-repos", "--sum", "points"]).unwrap();
+    assert_eq!(out["sums"][0]["total"], 7.0, "{out}");
+    let err = cli(&here, &["list", "--all-repos", "--sum", "efort"]).unwrap_err();
+    assert!(err.contains("Invalid --sum 'efort'"), "{err}");
 }

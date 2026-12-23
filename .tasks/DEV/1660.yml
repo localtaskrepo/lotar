@@ -1,11 +1,11 @@
 title: A failed commit hook while lotar amends ticket files starts the merge agent for work that already landed
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T15:45:30.334959+00:00
-modified: 2026-12-23T22:06:31.799689+00:00
+modified: 2026-12-23T22:50:28.703357+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -95,11 +95,29 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261223T203139.559Z-1793
+- date: 2026-12-23T22:50:15.481006+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `413c921b8`, the only commit on `main..HEAD`. It changes `merge.rs` `amend_tasks`, `dev605_merge_without_agent_test.rs` and step 5 of `docs/help/agent.md`. It merges cleanly onto the current main (`f235a4051`).
+    - **Done when, point by point:**
+      - A failed hook keeps the merged commit, and trust, push and the finding check still run. Covered by `a_commit_hook_that_fails_the_amend_doesnt_stop_the_merge`, and with pending tracked tickets (DEV-1659) by `tracked_tickets_a_failed_amend_leaves_pending_dont_stop_the_push`.
+      - lotar unstages what it staged and keeps what someone else staged. The fix saves the index with `git write-tree` and runs `git reset <tree> -- .tasks` when the amend fails. Covered by `a_failed_amend_leaves_what_others_staged`.
+      - The comment quotes the end of the output (`OUTPUT_TAIL_LINES`).
+      - A signing failure, a full disk or a moved tip still starts the merge agent (`pause_cause_in`). Covered by `an_amend_that_cant_be_signed_or_finds_the_disk_full_still_hands_off`.
+      - The help page says what happens when the amend fails, and it still says `--no-verify` is never passed.
+    - **Test fails before the fix:** I put main's `merge.rs` back on the branch. `cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/^dev605_merge_without_agent_test::/)'` then failed in 2 of the new tests before nextest's fail-fast stopped the run. I restored the file, and the tree is clean.
+    - **Reran:** the same nextest filter, 56 of 56 passed, and `npm run lint`, which passed.
+    - **Not run:** `npm run test:changed`, because the branch changes no UI. The full suites run at the merge.
+    - **Findings:** none. No stray files and no second copy of the fix.
+  job: job-20261223T220632.238Z-1853
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaed30c8c5a47b356ae156dfb4cfa2d66546ee94a0c23cf5402ac747ad98dbc15
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39c9304aea234a36d7153d0eb802b5f7d63c5e5d45ed193051ed4473a3024f21
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7292f46e36ddca292d90bba8909972ffff4ee4ce12fe77dd6b3bfe0b9798d8e6
 description: |-
   After landing a merge, lotar amends pending ticket files into the merged commit. That commit runs the repository's commit hook, often the full test gate, and when the hook fails lotar starts the merge agent although the work is landed and its checks passed. In the four days to 2026-12-23 this happened 23 times in 7 repositories (G 12, QIS 6, five others once each). In the G cases read (G-216 to G-224) the hook failed on browser or unit tests that timed out, not always the same ones. The amend only adds ticket files.
 
@@ -234,4 +252,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-23T22:47:02.471950+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7292f46e36ddca292d90bba8909972ffff4ee4ce12fe77dd6b3bfe0b9798d8e6
+- at: 2026-12-23T22:50:28.431526+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-23T22:50:28.703357+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
 fix_provider: claude

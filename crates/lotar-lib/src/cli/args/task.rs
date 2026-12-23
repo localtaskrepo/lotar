@@ -1092,7 +1092,7 @@ pub struct TaskSearchArgs {
     #[serde(default)]
     pub details: bool,
 
-    /// Add totals of a field over every matching task: effort or a numeric custom field (repeatable)
+    /// Add totals of a field over every matching task: effort, a declared numeric custom field, or field:<name> for any other (repeatable)
     #[arg(long = "sum", value_name = "FIELD")]
     #[serde(default)]
     pub sum: Vec<String>,

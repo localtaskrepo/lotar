@@ -865,9 +865,9 @@ pub struct FieldSum {
     pub invalid: usize,
 }
 
-/// Sum `field` (`effort`, or a custom field by name or `field:<name>`) over
-/// `tasks`. Other builtin fields are not numbers and are rejected.
-pub fn sum_field(tasks: &[&TaskDTO], field: &str, config: &ResolvedConfig) -> Result<FieldSum, String> {
+/// Sum `field` (`effort` or `field:<name>`) over `tasks`. Other builtin
+/// fields are not numbers and are rejected, as is a bare custom field name.
+pub fn sum_field(tasks: &[&TaskDTO], field: &str) -> Result<FieldSum, String> {
     let field = field.trim();
     if field.eq_ignore_ascii_case("effort") {
         let mut sum = FieldSum { field: "effort".to_string(), total: None, hours: Some(0.0), points: Some(0.0), counted: 0, missing: 0, invalid: 0 };
@@ -889,11 +889,10 @@ pub fn sum_field(tasks: &[&TaskDTO], field: &str, config: &ResolvedConfig) -> Re
         }
         return Ok(sum);
     }
-    let name = if crate::utils::fields::is_reserved_field(field).is_some() { None } else { crate::utils::custom_fields::resolve_filter_name(field, config) }
-        .ok_or_else(|| format!("Cannot sum '{field}': use effort or a numeric custom field (field:<name>)"))?;
+    let name = field.strip_prefix("field:").ok_or_else(|| format!("Cannot sum '{field}': use effort or a numeric custom field (field:<name>)"))?;
     let mut sum = FieldSum { field: format!("field:{name}"), total: Some(0.0), hours: None, points: None, counted: 0, missing: 0, invalid: 0 };
     for task in tasks {
-        let value = crate::utils::custom_fields::extract_value_strings(&task.custom_fields, &name)
+        let value = crate::utils::custom_fields::extract_value_strings(&task.custom_fields, name)
             .and_then(|values| values.into_iter().next())
             .filter(|v| !v.trim().is_empty());
         match value.map(|v| v.trim().parse::<f64>()) {

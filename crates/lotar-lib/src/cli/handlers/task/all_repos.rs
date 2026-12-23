@@ -1,6 +1,7 @@
 //! `lotar list --all-repos` (DEV-1583): one query over this folder and every
 //! folder registered in its `repos` setting. Only reads.
 use crate::api_types::TaskDTO;
+use crate::cli::handlers::stats::common::scope_configs;
 use crate::cli::project::ProjectResolver;
 use crate::config::persistence::load_global_config;
 use crate::config::types::ResolvedConfig;
@@ -71,6 +72,16 @@ impl AllRepos {
 
     pub(super) fn configs(&self) -> Vec<&ResolvedConfig> {
         self.folders.iter().map(|folder| &folder.config).collect()
+    }
+
+    /// The configurations of every project the listing covers.
+    pub(super) fn project_configs(&self) -> LoTaRResult<Vec<ResolvedConfig>> {
+        let mut configs = Vec::new();
+        for folder in &self.folders {
+            let resolver = TasksDirectoryResolver { path: folder.root.clone(), source: TasksDirectorySource::CommandLineFlag };
+            configs.extend(scope_configs(folder.project.as_deref(), &resolver)?);
+        }
+        Ok(configs)
     }
 
     pub(super) fn run(&self, input: &TaskQueryInput) -> LoTaRResult<Vec<RepoTask>> {

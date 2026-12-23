@@ -151,7 +151,7 @@ lotar list --all-repos 'status:todo "login redirect"'
 
 ## Totals
 
-`--sum <field>` adds a total over every task the query matches (all pages): `effort`, or a numeric custom field (`--sum estimate` or `--sum field:estimate`). Repeat it for several totals.
+`--sum <field>` adds a total over every task the query matches (all pages): `effort`, or a numeric custom field (`--sum estimate` or `--sum field:estimate`). Repeat it for several totals. Any other name is an error, so a typo is not taken for a total of 0: a bare name must be declared in `custom.fields` of a project the list covers (the default `*` wildcard does not count), while `field:<name>` sums any custom field, declared or not.
 
 ```bash
 lotar list status:todo sprint:4 --sum effort

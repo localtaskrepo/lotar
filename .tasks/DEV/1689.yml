@@ -1,15 +1,28 @@
 title: agent usage, agent queue, agent worktree run and sprint order don't accept a bare ticket number
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T21:05:09.559765+00:00
-modified: 2026-12-23T22:08:11.657462+00:00
+modified: 2026-12-23T22:47:50.601336+00:00
 effort: 2.30pt
 relationships:
+  depends_on:
+  - DEV-1668
   related:
   - DEV-1668
+comments:
+- date: 2026-12-23T22:47:32.454982+00:00
+  author: claude
+  text: |-
+    **Waits for DEV-1668: its shared number lookup is not on `main` yet.** No code changed here.
+
+    - The fix calls `ProjectResolver::get_full_task_id` as DEV-1668 rewrote it (`200a452dc` on `agent/DEV-1668`). On `main` that function still only adds the default project's prefix, so building now would give these commands the old rule.
+    - DEV-1668 passed review and its merge agent is running. It is rebasing a conflict in `crates/lotar-lib/tests/integration.rs`, so its commit will still change.
+    - Then: failing tests first, then `agent usage --ticket`, `agent queue move/remove`, `agent worktree run` and `sprint order`, plus their help pages.
+  job: job-20261223T210553.152Z-1822
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e3fd634e7058e57e553c3979e0536131bc88bc843b73feb125f2c1587a47aef
 description: |-
   Some commands that name a ticket still take only the full ID, while all others accept a number (DEV-1668). Found by reading the code in DEV-1668, not by running each command.
 
@@ -30,6 +43,7 @@ description: |-
   - [ ] The help pages of these commands say so
 tags:
 - spare
+- waits
 history:
 - at: 2026-12-23T21:05:11.378655+00:00
   actor: claude
@@ -59,3 +73,37 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T22:47:12.180515+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T22:47:13.638766+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e3fd634e7058e57e553c3979e0536131bc88bc843b73feb125f2c1587a47aef
+- at: 2026-12-23T22:47:31.797314+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1668"]}'
+- at: 2026-12-23T22:47:32.222728+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, waits
+- at: 2026-12-23T22:47:50.305157+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-23T22:47:50.601336+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

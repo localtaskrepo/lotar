@@ -252,7 +252,7 @@ Options:
   - Tickets without a value are the row `(none)` in text output, and have `"key": ""` in JSON.
 - `--filter <query>` aggregates only the tasks matching a query in the [web search syntax](./list.md#filters-in-the-query), e.g. `--filter 'status:todo tag:ui area=billing'`. It runs the same query as `lotar list`, so the two always agree. (Replaces `--where`.)
 - `--unit hours|days|weeks|points|auto` select output unit; auto picks hours if any present, else points. Default: `hours`.
-- `--since <date>` / `--until <date>` window filters (RFC3339 or relative like `14d`, `yesterday`, weekday names).
+- `--since <date>` / `--until <date>` the window of `--transitions` (RFC3339 or relative like `14d`, `yesterday`, weekday names; default: the last 30 days). Without `--transitions` they are an error: effort is a snapshot without a date of its own.
 - `--transitions <STATUS>` include only tasks that transitioned into STATUS within the window (requires git).
   - Window semantics: a task is included if a commit inside [since, until] shows its status changed into STATUS. Commits outside the window are ignored for this filter.
 - `--limit <N>` cap number of groups (default 20); `--global` to span all projects.
@@ -261,7 +261,7 @@ Examples:
 ```bash
 lotar stats effort --by assignee --unit hours
 lotar stats effort --by sprint --filter 'field:"sprint"=2025-W35'
-lotar stats effort --by field:sprint --filter status:todo --since 14d
+lotar stats effort --by field:sprint --transitions Done --since 14d
 ```
 
 Tip: Use an RFC3339 window like `--since 2025-08-11T00:00:00Z --until 2025-08-13T00:00:00Z` to precisely target a day when testing transitions.

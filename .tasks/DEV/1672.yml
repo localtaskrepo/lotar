@@ -1,11 +1,10 @@
 title: A CI job GitHub never gave a runner counts as failed checks and starts the merge agent with an empty log
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T18:51:50.360606+00:00
-modified: 2026-12-23T21:33:24.496575+00:00
+modified: 2026-12-23T22:46:26.031+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1684
   - DEV-1671
   - DEV-1673
+  - DEV-1523
 comments:
 - date: 2026-12-23T20:38:02.503115+00:00
   author: claude
@@ -84,11 +84,48 @@ comments:
     - **UI:** none: no pages or styles changed, and the ticket has no `ui` tag.
     - **Findings:** none blocking, none filed. Step 3 of `docs/help/agent.md` says lotar asks about the jobs "when it fails again", but it also asks after the first failure. Too small to file.
   job: job-20261223T203818.971Z-1801
+- date: 2026-12-23T22:42:40.678360+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1672` is in `main`.
+
+    - Rebased `agent/DEV-1672` onto `main` (`4a21871765d4`): `3a5fcdd0ae2c`
+    - Waited 33 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `3a5fcdd0ae2c`: https://github.com/localtaskrepo/lotar/actions/runs/51453566884
+    - Fast-forwarded `main` to `3a5fcdd0ae2c`
+    - Amended the pending `.tasks` changes into the merged commit: `f235a4051a32`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f235a4051
+      what: DEV-1672 A CI job GitHub never gave a runner counts as failed checks and starts the merge agent with an empty log
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51453566884'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51453566884'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51453566884'
+- date: 2026-12-23T22:46:16.708969+00:00
+  author: automation
+  text: DEV-1672 is on main (`@localtaskrepo/lotar` at `f235a4051`, `step lotar` at `f235a4051`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f235a4051a32af9cd0d8529351d64a1a2d9aedf4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade965fd333854f49f9d5a3dad02e4ccd759ff5ae658f0cf02e75f02b8302693e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2964cea0a0bf5995026fcb6c782cedd735bebaee16ac51dda5e36f52b4602eb5
+releases:
+- 34
 description: |-
   When GitHub finds no runner for one job of a merge's CI run, lotar reports every check as failed and starts the merge agent with an empty log. The code was fine each time and the other jobs had passed. It happened on HARN-119, HARN-129 and HARN-152 on 2026-12-22 and 2026-12-23, and each cost an agent run. Found in the friction pass DEV-1662.
 
@@ -211,5 +248,44 @@ history:
     new: '@merge'
   - field: tags
     old: agent, spare, review-passed
+    new: agent, spare
+- at: 2026-12-23T22:42:41.993332+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
+- at: 2026-12-23T22:46:16.438482+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T22:46:17.028987+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T22:46:19.531813+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-23T22:46:20.300765+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T22:46:25.687305+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T22:46:26.031+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
     new: agent, spare
 fix_provider: claude

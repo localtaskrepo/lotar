@@ -316,6 +316,32 @@ mod git_required {
         }
     }
 
+    /// DEV-1658: without `--transitions` the window was ignored, also a
+    /// value that is no date.
+    #[test]
+    fn stats_effort_window_needs_transitions() {
+        let temp = workspace_with_one_done_in_oth();
+        let run =
+            |args: &[&str]| crate::common::lotar_cmd().unwrap().current_dir(temp.path()).args(["stats", "effort", "--global"]).args(args).output().unwrap();
+        for window in [["--since", "14d"].as_slice(), &["--until", "garbage"], &["--since", "2025-08-11", "--until", "2025-08-13"]] {
+            let out = run(window);
+            assert_eq!(out.status.code(), Some(1), "{window:?}: {out:?}");
+            assert!(String::from_utf8_lossy(&out.stderr).contains("--transitions <STATUS>"), "{window:?}: {out:?}");
+            assert!(!String::from_utf8_lossy(&out.stdout).contains("5.00h"), "{window:?}: {out:?}");
+        }
+        assert!(String::from_utf8_lossy(&run(&[]).stdout).contains("5.00h  zed"));
+
+        // `--transitions` alone covers the last 30 days: DEMO-1 is done now, OTH-1 long ago.
+        let task = ".tasks/DEMO/1.yml";
+        let done = std::fs::read_to_string(temp.path().join(task)).unwrap().replace("status: Todo", "status: Done");
+        write_file(temp.path(), task, &done);
+        add_and_commit(temp.path(), task, ("Alice", "alice@example.com"), &jiff::Timestamp::now().to_string(), "DEMO Done");
+        let out = run(&["--transitions", "Done"]);
+        assert!(out.status.success(), "{out:?}");
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.contains("3.00h  amy") && !text.contains("zed"), "{text}");
+    }
+
     #[test]
     fn stats_changed_and_churn_and_authors() {
         crate::common::require_git();
