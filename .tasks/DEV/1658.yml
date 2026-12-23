@@ -5,13 +5,21 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T15:44:48.819356+00:00
-modified: 2026-12-23T15:52:42.241092+00:00
+modified: 2026-12-23T16:41:34.173446+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1655
   - DEV-1654
   - DEV-1636
+comments:
+- date: 2026-12-23T16:41:34.173446+00:00
+  author: claude
+  text: |-
+    DEV-1654 (`8f2841be8` on `agent/DEV-1654`, not merged yet) has the shared check this ticket needs.
+
+    - `custom_field_key(flag, value, configs)` in `crates/lotar-lib/src/cli/handlers/mod.rs` returns `field:<name>` or the error that names `field:<name>`. `--sort-by` and `stats effort --by` use it; `--sum` can too.
+    - The start of `run` in `stats/effort.rs` changed (the `--by` check). The `--since`/`--until` part is unchanged.
 description: |-
   Two commands print a total that looks right although they didn't use the input.
 

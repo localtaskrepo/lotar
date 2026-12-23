@@ -1,17 +1,20 @@
 title: lotar agent queue --format json leaves out jobs queued in lotar serve, so scripts think those tickets have no job
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T12:53:40.645432+00:00
-modified: 2026-12-23T16:06:36.815165+00:00
+modified: 2026-12-23T16:24:00.592255+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-871
   - DEV-1638
   - DEV-1648
+  - DEV-1576
+  - DEV-1633
+  - DEV-1652
 comments:
 - date: 2026-12-23T15:33:54.839267+00:00
   author: claude
@@ -45,8 +48,31 @@ comments:
 - date: 2026-12-23T16:06:36.815165+00:00
   author: claude
   text: 'Stalled since 2026-12-23T15:34Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T16:18:36.147779+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1648 (`b655f9add` on `agent/DEV-1648`): both change `docs/help/agent.md` and the code for jobs queued in `lotar serve`.
+
+    - A trial merge of the two branches has no text conflict; it wasn't compiled.
+    - DEV-1648 adds no calls to `register_queued`, so its new parameters need no change there.
+    - Whoever merges second reruns the `dev1648` and `dev1611` tests.
+- date: 2026-12-23T16:20:40.714321+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `10ee7b305` (the only commit on `main..HEAD`, nothing newer on the branch), the ticket, its comments, DEV-1648 overlap note, recent `main` commits to the touched files (DEV-1576, DEV-1633: nothing the fix relies on changed).
+    - **Done when:** all four hold. JSON `queued_in_memory` has ticket, job ID, agent, `queued_at`, `owner_pid`, `waits_for`; `pending` unchanged; text gets its own table also beside queue-file entries; `docs/help/agent.md` names the field and `lotar list agent:queued`.
+    - **Count agrees with the list:** `queued_jobs` now comes from the same `queued_in_memory` reading (`agent_queue_service.rs:1105`), instead of own count plus `queued_elsewhere`.
+    - **Record format:** the `.queued` record now stores `agent` (same value, `req.agent`, as this process's own `agent_profile`) and the job's own `queued_at`. No `deny_unknown_fields`, so an older lotar still reads it.
+    - **Test first:** `queue_names_the_jobs_another_process_holds_in_memory` starts a real `lotar serve` and reads it from the CLI; the field didn't exist before, so it fails on `main`.
+    - **Reran:** `cargo nextest` on the new test file, `agent_active_jobs`, `status_feed`, the two changed callers and `agent_queue_service` (132 tests): passed. `npm run lint`: passed. `worktree.ts create`: ran, no output.
+    - **Nit, not filed:** the docs dropped the sentence that the `reason` line counts in-memory jobs when the queue file is empty; `held_in_memory` still does that. Harmless now that they're listed.
+    - **Not run:** full suites and smoke (the merge runs them). No UI change.
+  job: job-20261223T161851.558Z-586
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40db70b5ad9985d5cfa4681333c0254f4adfd6fb304948c41fd1761d91ade24c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cdffe525628f9372db1e491881be342850337651aa0ecee5dba45f0a653d0e0
 description: |-
   `lotar agent queue --format json` counts the jobs `lotar serve` holds in memory but never names them. A script that reads `pending` concludes those tickets have no job.
 
@@ -162,4 +188,37 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T16:19:03.867340+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cdffe525628f9372db1e491881be342850337651aa0ecee5dba45f0a653d0e0
+- at: 2026-12-23T16:20:41.063611+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1576","DEV-1633"]}'
+- at: 2026-12-23T16:20:56.448829+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T16:20:58.725143+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-23T16:24:00.592255+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1652"]}'
 fix_provider: claude

@@ -1646,7 +1646,7 @@ fn a_new_worktree_clones_the_main_checkouts_build() {
     let root = fixture.get_temp_path();
     if cfg!(target_os = "macos") {
         assert_eq!(cloned_app(&job).as_deref(), Some("main"));
-        assert_eq!(job_note(&job, "Cloned target/"), Some(format!("Cloned target/ from {} (copy-on-write).", root.display())), "the job log names the source");
+        assert!(job_note(&job, &format!("Cloned target/ from {} (copy-on-write).", root.display())).is_some(), "the job log names the source");
         assert!(!fs::symlink_metadata(Path::new(job.worktree_path.as_deref().unwrap()).join("target")).unwrap().is_symlink(), "no build root, no link");
     } else {
         assert_eq!(cloned_app(&job), None, "no full copy without clonefile");
@@ -1749,6 +1749,58 @@ fn a_new_worktree_clones_node_modules_where_the_lockfile_matches() {
     assert!(root.join("node_modules/dep/index.js").exists(), "the source stays");
 }
 
+/// DEV-1634: a new worktree's tracked ticket files are clones of an earlier
+/// checkout's (a clone keeps the modification time), and the worktree is
+/// still what git checks out: a file that differs there comes from the
+/// branch, and nothing untracked comes along.
+#[test]
+fn a_new_worktree_clones_the_tracked_ticket_files() {
+    common::require_git();
+    let (fixture, ticket) = setup("exit 0", true);
+    let root = fixture.get_temp_path();
+    let tasks = fixture.tasks_root.strip_prefix(root).unwrap();
+    let attachments = tasks.join("SAFE/@attachments");
+    fs::create_dir_all(root.join(&attachments)).unwrap();
+    for name in ["shot.png", "changed.md"] {
+        fs::write(root.join(&attachments).join(name), "committed").unwrap();
+    }
+    fs::write(root.join("source.rs"), "source").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "Add attachments"]);
+    let elsewhere = tempfile::tempdir().unwrap();
+    let hook = elsewhere.path().join("post-checkout");
+    let ran = elsewhere.path().join("hook.log");
+    fs::write(&hook, format!("#!/bin/sh\necho \"$@\" >> '{}'\n", ran.display())).unwrap();
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    git(root, &["config", "core.hooksPath", elsewhere.path().to_str().unwrap()]);
+    let old = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+    fs::write(root.join(&attachments).join("changed.md"), "edited, not committed").unwrap();
+    fs::write(root.join(&attachments).join("untracked.md"), "untracked").unwrap();
+    for file in [attachments.join("shot.png"), attachments.join("changed.md"), "source.rs".into()] {
+        fs::File::options().write(true).open(root.join(file)).unwrap().set_modified(old).unwrap();
+    }
+
+    let job = run_build_output_job(&fixture, &ticket);
+    assert_eq!(job.status, "completed", "{:?}", job.last_message);
+    let worktree = Path::new(job.worktree_path.as_deref().unwrap());
+    let modified = |file: &Path| fs::metadata(worktree.join(file)).unwrap().modified().unwrap();
+    let cloned = cfg!(target_os = "macos");
+    assert_eq!(modified(&attachments.join("shot.png")) == old, cloned, "an unchanged ticket file is a clone");
+    assert_ne!(modified(Path::new("source.rs")), old, "a source file gets a new modification time, which builds go by");
+    assert_eq!(fs::read_to_string(worktree.join(&attachments).join("changed.md")).unwrap(), "committed");
+    assert!(!worktree.join(&attachments).join("untracked.md").exists());
+    let status = Command::new("git").args(["status", "--porcelain"]).current_dir(worktree).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&status.stdout), "", "the new worktree is clean");
+    assert_eq!(job_note(&job, "tracked files in the tasks folder (copy-on-write)").is_some(), cloned);
+    let head = Command::new("git").args(["rev-parse", "HEAD"]).current_dir(worktree).output().unwrap();
+    let head = String::from_utf8_lossy(&head.stdout).trim().to_string();
+    assert_eq!(fs::read_to_string(&ran).unwrap(), format!("{} {head} 1\n", "0".repeat(head.len())), "the hook runs as after git worktree add");
+
+    fs::write(worktree.join(&attachments).join("shot.png"), "changed by the job").unwrap();
+    git(worktree, &["commit", "-am", "Change a ticket file"]);
+    assert_eq!(fs::read_to_string(root.join(&attachments).join("shot.png")).unwrap(), "committed", "the source stays");
+}
+
 /// DEV-780: the ticket's folder left with only `target/` (a test run's
 /// report written after its worktree was removed) is cleared, so the job
 /// gets its worktree; a folder holding anything else stays and fails setup.
@@ -1811,7 +1863,7 @@ fn a_build_root_holds_the_worktrees_build_until_the_worktree_goes() {
     if cfg!(target_os = "macos") {
         assert_eq!(fs::read_to_string(dir.join("debug/app")).unwrap(), "main", "cloned within one volume");
         let cloned = format!("Cloned target/ from {} into {} (copy-on-write).", root.display(), dir.display());
-        assert_eq!(job_note(&job, "Cloned target/").as_deref(), Some(cloned.as_str()));
+        assert!(job_note(&job, &cloned).is_some());
     } else {
         assert!(dir.is_dir() && !dir.join("debug/app").exists(), "no full copy without clonefile");
     }

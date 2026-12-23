@@ -1,0 +1,45 @@
+title: Check on GitHub that next builds without a macOS runner are retried (DEV-1641 live proof)
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T16:19:07.235289+00:00
+modified: 2026-12-23T16:22:26.247552+00:00
+effort: 1.55pt
+relationships:
+  related:
+  - DEV-1641
+description: |-
+  DEV-1641 (merged `e8c79a0c8`) retries a next build's Release run when GitHub gives it no runner, also when main has newer commits. The tests only cover the script. Still needs a live run on GitHub:
+
+  ## Done when
+  - [ ] After a Release run of a next tag fails with no hosted runner, `retry-next` in `next.yml` starts by itself (`workflow_run`), without waiting for the schedule.
+  - [ ] A next build someone cancelled is not rerun.
+  - [ ] No newer tag is made while a retry is running or due; after the 3rd attempt the next tag goes ahead.
+  - [ ] Three attempts are enough to get a free macOS runner; if not, ask the owner (no paid or self-hosted runners).
+  - Check with `gh run list -w "Next Prerelease"` and `gh run list -w Release`.
+tags:
+- spare
+history:
+- at: 2026-12-23T16:19:07.746605+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1641"]}'
+- at: 2026-12-23T16:19:08.300699+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.55pt
+- at: 2026-12-23T16:22:25.855725+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T16:22:26.247552+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

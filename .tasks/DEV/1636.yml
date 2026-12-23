@@ -1,11 +1,10 @@
 title: Effort totals of several huge valid efforts overflow to null in stats effort
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T10:10:10.710560+00:00
-modified: 2026-12-23T16:17:57.674972+00:00
+modified: 2026-12-23T16:22:03.474405+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1654
   - DEV-1658
   - DEV-1664
+  - DEV-1523
 comments:
 - date: 2026-12-23T14:54:29.241160+00:00
   author: claude
@@ -96,10 +96,22 @@ comments:
       reason: https://github.com/localtaskrepo/lotar/actions/runs/51376312422
     next: 'Follow-up DEV-1664: cap the web Insights effort totals'
   job: job-20261223T160151.235Z-574
+- date: 2026-12-23T16:21:50.183955+00:00
+  author: automation
+  text: DEV-1636 is on main (`@localtaskrepo/lotar` at `d01efa5a2`, `step lotar` at `e8c79a0c8`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d01efa5a2a329f723a4b02cd8512787705cfb4d2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A629927345e922718ad8abe116ba6713e45a3f1a111be8ca3324c6f5fe4706b2c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1abb91d80defcb467bf6b5d0ea151b58767760efa5a43be3f56d9361daae079b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af23bc68df2cc3f1f3822f603cb6382dfc5858fa3d48cc076627f58ba906cb5dc
+releases:
+- 34
 description: |-
   Found in the DEV-1605 review: each effort is now finite, but `lotar stats effort` (`crates/lotar-lib/src/cli/handlers/stats/effort.rs`, the `agg` sums) adds them without a check, so two tickets of `1e308pt` give an infinite group total that JSON prints as `null`. Only absurd values reach it.
 
@@ -114,7 +126,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-23T10:10:12.931074+00:00
   actor: claude
@@ -268,4 +279,37 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, live-pending
+- at: 2026-12-23T16:21:49.701833+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T16:21:50.670510+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T16:21:53.945224+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-23T16:21:55.175174+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T16:22:02.979862+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T16:22:03.474405+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

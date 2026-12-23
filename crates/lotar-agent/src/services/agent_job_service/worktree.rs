@@ -98,15 +98,14 @@ pub(super) fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, con
 
     let cleared = clear_leftover_build_output(&worktree_path)?;
     std::fs::create_dir_all(&worktree_root).map_err(LoTaRError::IoError)?;
-    let worktree_arg = worktree_path.to_string_lossy().to_string();
-    run_git_command(&repo_root, &["worktree", "add", &worktree_arg, &branch])?;
+    let tasks_cloned = add_worktree(&repo_root, tasks_dir, &worktree_path, &branch)?;
     if verified_common_dir(&worktree_path).map_err(LoTaRError::IoError)? != repo_common {
         return Err(LoTaRError::ValidationError("Worktree belongs to a different repository".into()));
     }
     let build_dir = build_root.map(|root| root.join(repo_root.file_name().unwrap_or_default()).join(&ticket_token));
     let cloned = clone_build_output(&repo_root, &config.agent().agent_worktree.branch_prefix, &branch, &worktree_path, build_dir.as_deref());
     let cloned = join_notes(Some(cloned), clone_dependencies(&repo_root, &worktree_path));
-    context.note = join_notes(cleared, cloned);
+    context.note = join_notes(join_notes(cleared, tasks_cloned), cloned);
 
     context.working_dir = worktree_path.clone();
     context.worktree_path = Some(worktree_path);

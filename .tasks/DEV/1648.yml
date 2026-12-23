@@ -1,11 +1,11 @@
 title: Clearing the assignee of a ticket whose job is only queued is held until the job ends, so the job still runs and its review never starts
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T12:53:37.437397+00:00
-modified: 2026-12-23T15:31:03.712266+00:00
+modified: 2026-12-23T16:34:34.775647+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-604
   - DEV-1638
   - DEV-1649
+  - DEV-1653
 comments:
 - date: 2026-12-23T15:31:03.712266+00:00
   author: claude
@@ -23,6 +24,46 @@ comments:
     - Running jobs, jobs in setup and paused jobs' retries stay as they are.
     - Failing test first (`lotar serve` with one slot), then CLI, REST, MCP and the help docs.
   job: job-20261223T125338.936Z-1529
+- date: 2026-12-23T16:18:35.985616+00:00
+  author: claude
+  text: |-
+    A queued job no longer holds status or assignee changes: they apply at once, and a job nobody wants any more leaves the queue.
+
+    - **Dropped:** a job queued for the ticket's assignee leaves the queue when the assignee is cleared or changed, or the ticket is set to a done status. The command and a ticket comment say so: `The queued @fix job left the queue without starting: DEV-1 was unassigned while it waited.`
+    - **Assigning again** by command or rule gives one new job, and its end rules set status and assignee as configured.
+    - **Unchanged:** running jobs, jobs in setup and paused jobs' retries still hold changes until they end.
+    - **Same everywhere:** CLI JSON, REST and MCP `task_update` answer `dropped_job` (MCP bulk updates: `dropped_jobs`). Help docs, `docs/openapi.json` and the web types match. The web UI shows no notice for it.
+
+    Worth knowing in review:
+    - A dropped job runs no `job_cancelled` rules, because it never started. Before, a queued job whose ticket went done did run them.
+    - A job started by hand for another profile than the ticket's assignee stays queued, unless the ticket goes to another agent.
+    - One test run showed that the server's own queue check could drop the job just before the update reported it, so the output said nothing. Fixed, with a test that forces that order.
+    - A separate queue worker process can still win that race in a tiny window. The ticket is right and gets the comment, but that command's output then doesn't name the job.
+  report:
+    commits:
+    - hash: b655f9add
+      what: queued jobs hold no status or assignee change
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run: lotar-agent, lotar-tasks and the affected integration files (1210 tests)'
+      result: passed
+    - command: npm run test:changed (158 UI unit and 18 smoke specs)
+      result: passed
+    - command: dev1648 tests repeated 25 times under load
+      result: passed
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T125338.936Z-1529
+- date: 2026-12-23T16:34:34.600758+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1653 (`916f0134b` on `agent/DEV-1653`): whichever merges second gets a conflict in `crates/lotar-lib/tests/integration.rs`.
+
+    - Each branch adds a `mod` line there: keep both.
+    - The other shared files merge by themselves (checked with `git merge-tree`).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab159277e75e8110736493d8a2b532371848e688e17919eb67547d116c6dd378f
 description: |-
@@ -85,3 +126,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab159277e75e8110736493d8a2b532371848e688e17919eb67547d116c6dd378f
+- at: 2026-12-23T16:18:48.025127+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-23T16:34:34.775647+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1653"]}'
+fix_provider: claude

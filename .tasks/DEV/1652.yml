@@ -1,15 +1,49 @@
 title: lotar comment with an empty text lists the comments and exits 0, so a lost comment looks saved
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T14:30:40.103549+00:00
-modified: 2026-12-23T15:34:29.368964+00:00
+modified: 2026-12-23T16:24:11.254658+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1646
+  - DEV-1649
+  - DEV-1653
+comments:
+- date: 2026-12-23T16:24:00.021192+00:00
+  author: claude
+  text: |-
+    An empty comment text is now an error (exit 1) instead of a silent listing.
+
+    - Message: `The comment on ACME-1 was not saved: its text is empty. Leave the text out to list the comments.` With `--format json` it is `{"status":"error","message":…}`, as for other comment errors
+    - Covers TEXT, `-m`, `-F <file>`, `-F -` and `-`, for `lotar comment`, `lotar c`, `lotar task comment`, also with `--dry-run` or a hand-off report (`--next` and the like)
+    - No text still lists: checked by hand with a terminal, a silent pipe and an empty pipe. A pipe with only spaces or line breaks, without `-F -`, also still lists
+    - `--question`, `--answer`, `--review`, `--edit`, `--delete`, `--restore`, `--deleted` with a blank text: a test pins the old behaviour; it passed before the fix too
+    - Tests first: 2 of the 3 new tests in `dev282_cli_safety_test.rs` failed on the old code
+    - Docs: `docs/help/comment.md`, `docs/help/task.md`
+    - Callers in `standards` and `local` scripts: found none that posts an empty text on purpose
+    - No overlap: `main` has no newer commits, and the running DEV-1653 and DEV-1649 jobs are about other things
+  report:
+    commits:
+    - hash: a8679ebad
+      what: DEV-1652 a blank comment text is an error
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/comment/) or test(/^dev282/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches the changed files
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review agent checks the branch
+  job: job-20261223T143127.621Z-1568
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0634a63ed3f0ae7b69eaa530a972c0a4052655fcba7ea4d8911d860c01302542
 description: |-
   `lotar comment <ID>` with an explicitly given but empty text saves nothing, prints the existing comments and exits 0. A script or agent whose variable, file or heredoc came out empty thinks its comment was saved.
 
@@ -66,3 +100,31 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T16:20:18.092643+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T16:20:20.835245+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0634a63ed3f0ae7b69eaa530a972c0a4052655fcba7ea4d8911d860c01302542
+- at: 2026-12-23T16:24:00.592578+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1649","DEV-1653"]}'
+- at: 2026-12-23T16:24:10.986477+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T16:24:11.254658+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

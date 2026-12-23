@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T15:45:30.334959+00:00
-modified: 2026-12-23T16:00:00.773292+00:00
+modified: 2026-12-23T16:33:47.289639+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -46,6 +46,13 @@ comments:
       reason: the merge runs the full suites
     next: 'When DEV-1659 is on main: rebase, add a test that pushes with tracked ticket changes left by a failed amend, then review'
   job: job-20261223T155233.207Z-1609
+- date: 2026-12-23T16:33:47.289639+00:00
+  author: claude
+  text: |-
+    DEV-1659 is committed as `da1c8d3ce` on `agent/DEV-1659`, waiting for review and merge.
+
+    - **Conflict to expect on the rebase:** only step 5 in `docs/help/agent.md`; keep both additions. `merge.rs` and the tests merge cleanly.
+    - **After a failed amend:** the push ignores the ticket files, staged or not, and adds its own line ``Left pending `.tasks` changes in the working tree for the next commit``. Your comment line says nearly the same, so check that the two read well together.
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md

@@ -1,11 +1,10 @@
 title: 'Next prereleases have no files since next.2: a build GitHub gave no macOS runner is not retried when main has a newer commit'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T10:41:37.118466+00:00
-modified: 2026-12-23T16:18:13.172953+00:00
+modified: 2026-12-23T16:34:34.280096+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -14,6 +13,8 @@ relationships:
   - DEV-1555
   - DEV-1561
   - DEV-1639
+  - DEV-1665
+  - DEV-1653
 comments:
 - date: 2026-12-23T13:42:17.493245+00:00
   author: claude
@@ -192,6 +193,43 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51371095920, on `be93d7c951f8` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T16:19:17.737770+00:00
+  author: claude
+  text: |-
+    Merged and pushed to `main` as `e8c79a0c8`.
+
+    - LoTaR had fast-forwarded `main` and amended `.tasks` into `7b02d1096`; it stopped because `.tasks/DEV/1653.yml` (and this ticket) were still uncommitted.
+    - Amended those `.tasks` changes into the merge commit: `e8c79a0c8`. The main checkout is now clean.
+    - Pushed `d01efa5a2..e8c79a0c8` to `origin/main`; it was the only unpushed commit.
+    - Checks: CI passed on `be93d7c951f8` (run 51371095920); the rebase onto `d01efa5a2` was clean, so no new run.
+    - No rule or config files changed, so `lotar trust` was not needed.
+    - Live proof that the retry works on GitHub is tracked in DEV-1665.
+  report:
+    commits:
+    - hash: e8c79a0c8
+      what: DEV-1641 retry next builds GitHub gave no runner (with pending .tasks changes)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on be93d7c951f8, https://github.com/localtaskrepo/lotar/actions/runs/51371095920; clean rebase after
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+    next: 'Live proof on GitHub: DEV-1665'
+  job: job-20261223T153739.991Z-562
+- date: 2026-12-23T16:21:28.546490+00:00
+  author: automation
+  text: DEV-1641 is on main (`@localtaskrepo/lotar` at `e8c79a0c8`, `step lotar` at `e8c79a0c8`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e8c79a0c848250a458a87d12b04296ae0b83f79d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af36ddc900bfac80fbf89b04043bbb940935d1f26e1bad11e9c79bc41ec3a4061
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff679d6492a9556d9ebe3585a0174456b1e2f33594ba8ad4aa18a65168723eb0
@@ -199,6 +237,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb0a66f4acaa3c0054d300323abdcdbf22067fc265c96f64001ff4c1b294fd21
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a9b66f4df71d316df70f0cdb72879c589fac323a6e6b8a150ff90eae6ecf400
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad35a0646d142a029ff2df022d6b1221fadad2516a5cfd0427eebe74e0391dbdc
+releases:
+- 34
 description: |-
   The last four finished prereleases (`v0.18.0-next.3` to `next.6`) are public without a single file. The newest usable build is `next.2` from 2026-12-22 01:40 UTC. The release ticket DEV-1523 (due 2026-12-28) needs a next build that has served for 24 hours.
 
@@ -222,7 +262,6 @@ description: |-
   - [x] The hand-off says what still needs a live run on GitHub to prove it.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-23T10:41:38.045314+00:00
   actor: claude
@@ -400,4 +439,42 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad35a0646d142a029ff2df022d6b1221fadad2516a5cfd0427eebe74e0391dbdc
+- at: 2026-12-23T16:19:07.745981+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1665"]}'
+- at: 2026-12-23T16:21:27.789435+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T16:21:29.768162+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T16:21:31.653935+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T16:21:45.857619+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T16:21:46.477678+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-23T16:34:34.280096+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1653"]}'
 fix_provider: claude

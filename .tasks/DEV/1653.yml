@@ -1,16 +1,57 @@
 title: REST and MCP save any text as assignee or reporter, and add it to the project's members
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T14:30:41.088769+00:00
-modified: 2026-12-23T16:18:12.504424+00:00
+modified: 2026-12-23T16:34:54.119786+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1629
   - DEV-1646
+  - DEV-1652
+  - DEV-1641
+  - DEV-1648
+comments:
+- date: 2026-12-23T16:34:34.085929+00:00
+  author: claude
+  text: |-
+    REST and MCP now refuse a made-up assignee or reporter, as the CLI does, and save nothing then.
+
+    - **One check:** `PersonCheck` in `crates/lotar-tasks/src/services/task_validation.rs`, used by create and update in the CLI, REST and MCP.
+    - **Accepted:** what the ticket lists, so `--reporter "Bob Smith"` works once lotar knows that name.
+    - **Beyond the ticket's list:** the project's default assignee and reporter are accepted, and either name already on the ticket works in both fields (handing back to the reporter).
+    - **Also checked:** `task move`, the fields a question's options set, and automation `set:`. A rule with a bad name skips only that field and says so in a comment.
+    - **Not checked:** sync pulls, and changes lotar applies itself, such as a job's outcome.
+    - **Stricter in the CLI too:** `Bob <bob@example.com>` counted as an email address; text with spaces no longer does.
+    - **Abstract agent profiles:** unchanged. From reading the code (not run), REST and MCP still save `@<abstract profile>` as a plain name; only the CLI refuses it.
+    - **Tests:** written first and seen failing, in `crates/lotar-lib/tests/dev1653_member_names_test.rs`, plus one each for automation and sync.
+    - **Rebase:** moved onto `main` (`e8c79a0c8`), which dropped an outdated copy of the DEV-1641 commit. Only `.tasks` files changed by that, so the checks weren't repeated.
+    - **Overlap:** none with `main`. `agent/DEV-1648` conflicts in `crates/lotar-lib/tests/integration.rs`, one new `mod` line each: keep both.
+  report:
+    commits:
+    - hash: 916f0134b
+      what: DEV-1653 one name check for CLI, REST and MCP
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (1314 tests on members, automation, sync, moves, questions, MCP, agent jobs)
+      result: passed
+      reason: one test failed first (its reporter 'Sam Example' was no member); fixed and passed in the final run
+    - command: 'cargo nextest run (final code, 523 tests: new ones, automation, validation, members, questions, MCP, docs)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 76 smoke tests in 9 files
+    - command: npm run test:agent
+      result: not_run
+      reason: full suite, the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: full suite, the merge runs it
+    next: Review commit 916f0134b on agent/DEV-1653
+  job: job-20261223T143132.197Z-1569
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abe7601c0e1561f79b04d74359169679f490071fcfcf277b5dd95b3586ad6baf6
 description: |-
@@ -30,14 +71,14 @@ description: |-
   **Plan**: one shared check for every surface, which also accepts full names lotar already knows.
 
   ## Done when
-  - [ ] Failing tests come first: CLI, REST and MCP, for create and update.
-  - [ ] One shared check accepts: a username, an email address, `@me`, `@<agent profile>`, `@<username>`, the current user's own resolved name, and a name already in the project's `members` (`Bob Smith` in both cases). Anything else is refused: exit 1 in the CLI, 400 `INVALID_ARGUMENT` in REST, invalid params in MCP. Nothing is saved then, neither the ticket nor `members`.
-  - [ ] `strict_members` keeps its rules and wins: a name it refuses today stays refused.
-  - [ ] A ticket that already holds an unusual name still loads, and an update that sends that name back unchanged passes, so other edits aren't blocked.
-  - [ ] Empty text or `null` still clears the field on update.
-  - [ ] Sync pulls don't fail over a name; they keep saving what they save today.
-  - [ ] The abstract agent profile error stays as it is on every surface that has it.
-  - [ ] `docs/openapi.json` and the help pages for assignee, REST and MCP say which values are accepted, where they describe the fields.
+  - [x] Failing tests come first: CLI, REST and MCP, for create and update.
+  - [x] One shared check accepts: a username, an email address, `@me`, `@<agent profile>`, `@<username>`, the current user's own resolved name, and a name already in the project's `members` (`Bob Smith` in both cases). Anything else is refused: exit 1 in the CLI, 400 `INVALID_ARGUMENT` in REST, invalid params in MCP. Nothing is saved then, neither the ticket nor `members`.
+  - [x] `strict_members` keeps its rules and wins: a name it refuses today stays refused.
+  - [x] A ticket that already holds an unusual name still loads, and an update that sends that name back unchanged passes, so other edits aren't blocked.
+  - [x] Empty text or `null` still clears the field on update.
+  - [x] Sync pulls don't fail over a name; they keep saving what they save today.
+  - [x] The abstract agent profile error stays as it is on every surface that has it.
+  - [x] `docs/openapi.json` and the help pages for assignee, REST and MCP say which values are accepted, where they describe the fields.
 tags:
 - spare
 history:
@@ -90,3 +131,35 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abe7601c0e1561f79b04d74359169679f490071fcfcf277b5dd95b3586ad6baf6
+- at: 2026-12-23T16:24:00.592802+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1652"]}'
+- at: 2026-12-23T16:34:34.280792+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1641"]}'
+- at: 2026-12-23T16:34:34.775841+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1648"]}'
+- at: 2026-12-23T16:34:43.806168+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-23T16:34:53.927545+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T16:34:54.119786+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -143,6 +143,84 @@ pub(super) fn clone_build_output(
     }
 }
 
+/// `git worktree add` for `branch`, with the tracked files of the tasks
+/// folder as copy-on-write clones (DEV-1634): a checkout writes its own copy
+/// of them, attachments included. Each file comes from the first checkout on
+/// the worktree's volume that has it: the main one, then the other
+/// worktrees, the newest first. Git then compares every clone with the branch
+/// and writes the files that differ or are missing, so the worktree is what a
+/// plain checkout gives. Only the tasks folder: a clone keeps its source's
+/// modification time, by which build tools would take changed source files for
+/// built. Without a checkout to clone from it is the plain `git worktree
+/// add`. Returns the note for the job log.
+pub(super) fn add_worktree(repo_root: &std::path::Path, tasks_dir: &std::path::Path, worktree: &std::path::Path, branch: &str) -> LoTaRResult<Option<String>> {
+    let arg = worktree.to_string_lossy();
+    let volume = worktree.parent().unwrap_or(worktree);
+    let mut others: Vec<_> = linked_worktrees(repo_root).unwrap_or_default().into_iter().map(|(path, _)| path).collect();
+    // Git writes a worktree's `.git` file when it adds it.
+    others.sort_by_key(|path| std::cmp::Reverse(fs::metadata(path.join(".git")).and_then(|meta| meta.modified()).ok()));
+    let sources: Vec<_> = std::iter::once(repo_root.to_path_buf()).chain(others).filter(|path| same_volume(path, volume)).collect();
+    let files = if cfg!(target_os = "macos") && !sources.is_empty() { tracked_task_files(repo_root, tasks_dir, branch) } else { Vec::new() };
+    if files.is_empty() {
+        run_git_command(repo_root, &["worktree", "add", &arg, branch])?;
+        return Ok(None);
+    }
+    run_git_command(repo_root, &["worktree", "add", "--no-checkout", &arg, branch])?;
+    let mut cloned = 0;
+    let mut used = std::collections::BTreeSet::new();
+    for file in &files {
+        let to = worktree.join(file);
+        if to.parent().is_none_or(|parent| fs::create_dir_all(parent).is_err()) {
+            continue;
+        }
+        let source = sources.iter().find(|source| {
+            let from = source.join(file);
+            fs::symlink_metadata(&from).is_ok_and(|meta| meta.is_file()) && clonefile(&from, &to).is_ok()
+        });
+        if let Some(source) = source {
+            cloned += 1;
+            used.insert(source.display().to_string());
+        }
+    }
+    if let Err(err) = check_out_over_clones(worktree) {
+        // As `git worktree add` does when its checkout fails: a half worktree
+        // would pass for the ticket's on the next job.
+        let _ = run_git_command(repo_root, &["worktree", "remove", "--force", &arg]);
+        return Err(err);
+    }
+    let from = if used.is_empty() { String::new() } else { format!(" from {}", used.into_iter().collect::<Vec<_>>().join(", ")) };
+    Ok(Some(format!("Cloned {cloned} of {} tracked files in the tasks folder (copy-on-write){from}; git wrote the others and those that differ.", files.len())))
+}
+
+/// The files `branch` tracks in the tasks folder, relative to the
+/// repository; none when the folder is ignored or outside it.
+fn tracked_task_files(repo_root: &std::path::Path, tasks_dir: &std::path::Path, branch: &str) -> Vec<String> {
+    let (Ok(root), Ok(tasks)) = (fs::canonicalize(repo_root), fs::canonicalize(tasks_dir)) else { return Vec::new() };
+    let Some(folder) = tasks.strip_prefix(&root).ok().and_then(std::path::Path::to_str).filter(|folder| !folder.is_empty()) else { return Vec::new() };
+    let listed = git_stdout(repo_root, &["ls-tree", "-r", "-z", "--name-only", "--full-tree", &format!("refs/heads/{branch}"), "--", folder]);
+    listed.unwrap_or_default().split('\0').filter(|path| !path.is_empty()).map(str::to_string).collect()
+}
+
+/// The checkout `git worktree add --no-checkout` left out, over files that
+/// are there already: the refresh reads each one and marks those equal to the
+/// index, and the reset writes only the rest.
+fn check_out_over_clones(worktree: &std::path::Path) -> LoTaRResult<()> {
+    use crate::utils::git::GIT_LONG_TIMEOUT;
+    let git = |args: &[&str]| git_command(worktree).args(args).timeout(GIT_LONG_TIMEOUT).output().map_err(LoTaRError::IoError);
+    git(&["read-tree", "HEAD"])?;
+    // Exits 1 when files differ; the reset writes those.
+    git(&["update-index", "-q", "--refresh"])?;
+    let reset = git(&["reset", "--hard", "--quiet", "--no-recurse-submodules"])?;
+    if !reset.status.success() {
+        return Err(LoTaRError::ValidationError(format!("git reset failed in the new worktree: {}", String::from_utf8_lossy(&reset.stderr).trim())));
+    }
+    // `--no-checkout` skips this hook; as there, its result doesn't matter.
+    if let Some(head) = rev_parse(worktree, "HEAD") {
+        let _ = git(&["hook", "run", "--ignore-missing", "post-checkout", "--", &"0".repeat(head.len()), &head, "1"]);
+    }
+    Ok(())
+}
+
 /// Lockfiles whose folder gets a `node_modules` (DEV-1257).
 const NODE_LOCKFILES: &[&str] = &["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"];
 
