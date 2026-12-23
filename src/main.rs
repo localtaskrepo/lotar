@@ -116,6 +116,12 @@ fn main() {
     // Archived tasks are read-only unless the command was forced (DEV-4).
     let _archived_writes = lotar::storage::operations::allow_archived_writes(cli.force_archived);
 
+    // Nobody sends a refused command again, so it waits longer for a busy
+    // storage lock than the processes that serve others (DEV-1614).
+    if !cli.command.serves_others() {
+        lotar::storage::safety::wait_as_command();
+    }
+
     // Resolve tasks directory
     let relationship_command = matches!(&cli.command, Commands::Task { action: Some(TaskAction::Relationships(_)) } | Commands::Verify(_));
     let verify_command = matches!(cli.command, Commands::Verify(_));

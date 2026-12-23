@@ -142,7 +142,7 @@ All rows below are defined inside the same override table and map directly to th
 | `LOTAR_STATS_EFFORT_CAP` | Integer | Caps how many tasks `lotar stats effort` aggregates (default 20000). |
 | `LOTAR_MCP_AUTORELOAD` | `0`/`1` (default `1`) | When the binary changes, the MCP stdio server exits (status 0) for the host to relaunch it; `0` turns that off. It watches the path `lotar` was started from, so an upgrade behind the same symlink (Homebrew) counts. |
 | `LOTAR_BINARY_WATCH_INTERVAL_MS` | Integer milliseconds (default 2000) | How often `lotar mcp` and `lotar serve --exit-on-upgrade` check whether the `lotar` binary was replaced. |
-| `LOTAR_STORAGE_LOCK_WAIT_MS` | Integer milliseconds (default 2000) | How long a change waits for a task, sprint or attachment lock another process holds before it fails with "still busy". An automation `run` command gets 30000 when it is unset. |
+| `LOTAR_STORAGE_LOCK_WAIT_MS` | Integer milliseconds (default 30000 for a command, 2000 for the web UI, REST, MCP and the queue worker) | How long a change waits in total for a task, sprint or attachment lock another process holds before it fails with "still busy". Through a running instance, a command sends the refused change again until its own wait is over; each try takes as long as the instance waits. |
 | `LOTAR_MCP_WATCH_INTERVAL_MS` | Integer milliseconds (default 2000) | How often `lotar mcp` checks the tasks folder for changes that alter its tool list, when file-system events don't arrive. |
 | `LOTAR_MCP_TOOLS` | comma-separated tool names | Limits which tools the MCP server lists and runs; unset means all. Agent jobs with `mcp.lotar` use it. |
 | `LOTAR_DOCS_BASE_URL` | URL | Overrides the base used when rendering hyperlinks inside `lotar help`. |

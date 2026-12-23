@@ -1,0 +1,53 @@
+title: config validate says 'All configurations are valid' while a project config can't be read
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T10:45:20.531724+00:00
+modified: 2026-12-23T10:46:05.521279+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1642
+description: |-
+  `lotar config validate` without flags checks only the global config, yet ends with "All configurations are valid!" and exit code 0. A project config that lotar can't read goes unnoticed, so a person or a CI step that runs the command gets a false all-clear.
+
+  **Seen** (scratch workspace, built from `a0d07f09b`): `.tasks/XYZ/config.yml` holds `issue: { states: 5 }`.
+  - `lotar config validate` prints "Global configuration is valid" and "All configurations are valid!", exit 0. `--format json` says the same.
+  - `lotar config validate --project XYZ` fails with "Invalid type for config field 'issue.states'", exit 1.
+
+  **Cause**: `crates/lotar-lib/src/cli/handlers/config/validate.rs` prints the fixed closing line whatever scopes it checked. `docs/help/config.md` does say that no flags means global only, and `lotar verify` checks every project.
+
+  **Plan**: keep the documented scope, make the message true.
+
+  ## Done when
+  - [ ] A failing test comes first: a broken project config next to a valid global one.
+  - [ ] The closing line names only what was checked, for global, one project and both, in text and JSON. It never says "All" when a project was left out.
+  - [ ] When projects exist that the run didn't check, a hint points to `--project=<PREFIX>` and `lotar verify` (which checks every project). With no project left out, there is no hint.
+  - [ ] Which scopes each flag checks and the exit codes stay as they are; JSON output stays parseable.
+  - [ ] Existing tests that expect the old line are updated, and `docs/help/config.md` matches.
+tags:
+- spare
+history:
+- at: 2026-12-23T10:45:22.043190+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-23T10:45:34.350307+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1642"]}'
+- at: 2026-12-23T10:46:05.325882+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T10:46:05.521279+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

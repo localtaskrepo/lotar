@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T00:22:33.985583+00:00
-modified: 2026-12-23T10:10:45.319761+00:00
+modified: 2026-12-23T10:32:33.235677+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -63,9 +63,31 @@ comments:
     - **Not rerun:** the full `npm test` and `npm run smoke`. The merge runs them.
     - **Minor, filed:** [DEV-1636](https://lotar.pyxzl.net/task/DEV-1636). Several valid efforts near the largest number can still overflow a group total to `null`. This is the fix agent's known limit; only absurd values reach it. It depends on DEV-1605 and has no assignee.
   job: job-20261223T100302.079Z-406
+- date: 2026-12-23T10:32:30.416883+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1605` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1605` is unchanged.
+
+    - Rebased `agent/DEV-1605` onto `main` (`216016d501e9`): `f8addbb8332c`
+    - Waited 7 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `f8addbb8332c`: https://github.com/localtaskrepo/lotar/actions/runs/51306204161
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51306204161'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51306204161'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51306204161'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f370143c5a5859d86c1029b76c8d01deb91193bec47b1b2a5bd989150d3f833
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4946df19dcf5c3ec0adc867af5a3cba1f315d4c2c685fddbbb1a73806c8e9306
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab81c717907ee66989f7f549fcb3e1f33572b900957a558322a38c37cc04f69db
 description: |-
   An effort of `nan` or `inf` is accepted and saved, and it breaks the totals of every ticket in the same group.
 
@@ -204,4 +226,9 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-23T10:32:33.235677+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab81c717907ee66989f7f549fcb3e1f33572b900957a558322a38c37cc04f69db
 fix_provider: claude

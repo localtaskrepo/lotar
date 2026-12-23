@@ -7,7 +7,8 @@
 //! ([`crate::services::instance::instance_url`]). No running instance, or
 //! one that refuses the connection: the change is written to the files here,
 //! as before. A request the instance received and failed is not written
-//! again here: that could apply it twice.
+//! again here: that could apply it twice. Only a refusal over a busy storage
+//! lock, which says nothing was written, is sent again by a command (DEV-1614).
 
 use crate::api_types::{
     ApiErrorDetails, JobOutcome, TaskCommentResponse, TaskCreate, TaskDTO, TaskDeleteResponse, TaskMoveRequest, TaskMoveResponse, TaskUpdate,
@@ -18,16 +19,19 @@ use crate::services::finding_service::{AddOptions, Added, FindingService};
 use crate::services::task_questions::{AddedComment, CommentRequest};
 use crate::services::task_service::{TaskService, TaskUpdateContext, TaskUpdateReceipt};
 use crate::storage::manager::Storage;
+use crate::storage::safety;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// How long the instance may take to accept the connection before the
 /// change is written to the files instead.
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
 /// A write runs the instance's automation rules before it answers.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
+/// Pause before a request refused over a busy storage lock is sent again.
+const BUSY_PAUSE: Duration = Duration::from_millis(100);
 /// How often a description edit is made again because the task changed
 /// between reading and writing it.
 const EDIT_ATTEMPTS: usize = 50;
@@ -76,8 +80,29 @@ fn reachable(url: &str) -> bool {
 }
 
 impl Instance {
-    /// POST `body` to `path`; the answer's JSON, or the error it names.
+    /// POST `body` to `path`; the answer's JSON, or the error it names. The
+    /// instance waits only briefly for a busy storage lock, to keep its
+    /// request threads free; a command sends the refused request again until
+    /// its own wait is over (DEV-1614).
     fn post(&self, path: &str, body: &serde_json::Value) -> LoTaRResult<serde_json::Value> {
+        let start = Instant::now();
+        loop {
+            let answer = self.post_once(path, body);
+            let Some(wait) = safety::command_lock_wait() else { return answer };
+            let error = match answer {
+                Err(error) => error,
+                answer => return answer,
+            };
+            let Some(lock) = refusing_lock(&error) else { return Err(error) };
+            if start.elapsed() >= wait {
+                safety::gave_up_on_lock();
+                return Err(LoTaRError::IoError(std::io::Error::new(std::io::ErrorKind::WouldBlock, safety::busy_lock_message(&lock, start.elapsed()))));
+            }
+            std::thread::sleep(BUSY_PAUSE);
+        }
+    }
+
+    fn post_once(&self, path: &str, body: &serde_json::Value) -> LoTaRResult<serde_json::Value> {
         let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(REQUEST_TIMEOUT)).http_status_as_error(false).build().into();
         let mut request = agent.post(format!("{}{path}", self.url));
         if let Some(actor) = &self.actor {
@@ -132,6 +157,18 @@ impl Instance {
 #[expect(clippy::needless_pass_by_value, reason = "used as a map_err function")]
 fn json_error(err: serde_json::Error) -> LoTaRError {
     LoTaRError::SerializationError(err.to_string())
+}
+
+/// The busy storage lock that made the instance refuse the request before it
+/// wrote anything.
+fn refusing_lock(error: &LoTaRError) -> Option<String> {
+    let message = match error {
+        LoTaRError::IoError(err) if err.kind() == std::io::ErrorKind::WouldBlock => err.to_string(),
+        // The attachment store's lock.
+        LoTaRError::ValidationError(message) => message.clone(),
+        _ => return None,
+    };
+    safety::refusing_lock(&message).map(str::to_string)
 }
 
 /// The error a REST answer names, as the service here would have returned it:

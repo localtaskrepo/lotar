@@ -1,12 +1,39 @@
 title: 'Spare pass (2026-12-22, round 5): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T09:20:30.874134+00:00
-modified: 2026-12-23T10:23:06.306339+00:00
+modified: 2026-12-23T10:34:46.236008+00:00
 effort: 1.51pt
+relationships:
+  related:
+  - DEV-1637
+  - DEV-1542
+  - DEV-1614
+  - DEV-1615
+  - DEV-1626
+comments:
+- date: 2026-12-23T10:34:34.618907+00:00
+  author: claude
+  text: |-
+    One lotar ticket filed: help for a subcommand prints far too much. No code changed, nothing to commit.
+
+    - Read `session-corrections.md`, `communication.md` and `scorecard.ts`, then went through this Mac's Claude sessions active in the last 4 days (about 2,000 mention lotar). Counts come from text patterns, so they are approximate.
+    - [DEV-1637](https://lotar.pyxzl.net/task/DEV-1637) (Low): `lotar task edit --help` prints the whole 41 KB page for `task`, and `lotar agent list-jobs --help` the whole 240 KB page for `agent`. 595 sessions asked for help, and 418 of them had to filter the output.
+    - Already fixed or filed: the other frequent failures (another repo's ticket, a busy lock, `--next` given twice, Rust test filters) are DEV-1542, DEV-1614, DEV-1626 and DEV-1615.
+    - Not filed: reading the new ticket's ID out of `lotar add --format json` (49 sessions) and finding screenshot files (120 sessions). Both work today with one short command.
+    - Not covered: Codex and Antigravity sessions, and outside sources.
+
+    Filed: DEV-1637
+  report:
+    checks:
+    - command: code checks
+      result: not_run
+      reason: no code changed
+  job: job-20261223T092045.473Z-1368
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae7a561881baecd963b8eec3fc620c23fa6db7a935a56c061af30c64f07e0fbc
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -49,3 +76,33 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-23T10:31:45.122628+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T10:31:49.487230+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae7a561881baecd963b8eec3fc620c23fa6db7a935a56c061af30c64f07e0fbc
+- at: 2026-12-23T10:34:26.547192+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1637"]}'
+- at: 2026-12-23T10:34:35.297973+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1542","DEV-1614","DEV-1615","DEV-1626"]}'
+- at: 2026-12-23T10:34:46.236008+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

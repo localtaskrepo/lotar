@@ -1,15 +1,16 @@
 title: An agent assigned while the ticket's last job runs its end rules gets no job
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T05:49:44.578078+00:00
-modified: 2026-12-23T10:09:09.184972+00:00
+modified: 2026-12-23T10:40:37.121714+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1619
+  - DEV-1523
+  - DEV-1629
 comments:
 - date: 2026-12-23T09:27:15.147813+00:00
   author: claude
@@ -54,9 +55,55 @@ comments:
     - `worktree.ts create` ran and printed nothing.
     - **Noted, no ticket filed (too small):** a `.ending` file stays behind if the owner process dies during its end rules, because `records_in` gives it no TTL. It's an empty file that nothing reads once the record is gone.
   job: job-20261223T100225.756Z-405
+- date: 2026-12-23T10:32:21.604477+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1621` is in `main`.
+
+    - Rebased `agent/DEV-1621` onto `main` (`ffc9c1aa420e`): `3ef9e2b7f79c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `3ef9e2b7f79c`: https://github.com/localtaskrepo/lotar/actions/runs/51305986393
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1621` onto `main` (`32ec9887ae21`): `a73690333061`
+    - The CI run passed on `3ef9e2b7f79c`, and the rebase onto `main` was clean: `a73690333061` landed without a new run
+    - Fast-forwarded `main` to `a73690333061`
+    - Amended the pending `.tasks` changes into the merged commit: `a0d07f09bee7`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[job-end:assignment-starts-no-job]`
+  report:
+    commits:
+    - hash: 216016d50
+      what: 'DEV-1615 Rust tests: agents pick a test file with --test or binary() and get ''no test target''; put the right filter where they look'
+    - hash: 32ec9887a
+      what: DEV-1611 GET /api/jobs takes 3 s in a hub server even with limit=10 or active=true
+    - hash: a0d07f09b
+      what: DEV-1621 An agent assigned while the ticket's last job runs its end rules gets no job
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51305986393, on `3ef9e2b7f79c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51305986393, on `3ef9e2b7f79c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51305986393, on `3ef9e2b7f79c` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-23T10:37:25.406275+00:00
+  author: automation
+  text: DEV-1621 is on main (`@localtaskrepo/lotar` at `a0d07f09b`, `step lotar` at `a0d07f09b`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a0d07f09bee70b7c5c7adf753a8b34fd2f849613
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a5e117073c516cec216dcaa08d6bcddea484540f9f90c3d28534f4c2d82be35
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bff068b24761ec0a1ea8fae3cff746028d0aa4910faa332fa4b45c179390a7c
+releases:
+- 34
 description: |-
   A rule that assigns an agent while the ticket's previous job is still running its `job_failed` rules sets the assignee, but no job starts and nothing on the ticket says so.
 
@@ -190,4 +237,48 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-23T10:32:26.801252+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-23T10:37:24.835155+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T10:37:25.868868+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T10:37:26.823547+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-23T10:37:28.799319+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T10:37:41.003069+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T10:37:41.467759+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
+- at: 2026-12-23T10:40:37.121714+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1629"]}'
 fix_provider: claude

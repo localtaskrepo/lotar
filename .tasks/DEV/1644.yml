@@ -1,0 +1,60 @@
+title: 'lotar list: a misspelled filter such as asignee:bob is searched as text without a hint, so it finds nothing'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T10:45:21.606873+00:00
+modified: 2026-12-23T10:46:10.070794+00:00
+effort: 3.88pt
+relationships:
+  related:
+  - DEV-1584
+  - DEV-1642
+description: |-
+  A misspelled filter in `lotar list` is silently read as search text, so the answer looks like a real "nothing found". Excluding with a misspelled key is worse: the filter does nothing and every ticket is listed.
+
+  **Seen** (scratch workspace, built from `a0d07f09b`; `ABC-1` is assigned to bob):
+  - `lotar list assignee:bob` finds `ABC-1`; `lotar list asignee:bob` says "No tasks found matching the search criteria", exit 0.
+  - `lotar list -- '-asignee:bob'` lists every ticket, `ABC-1` included.
+  - `lotar list 'created:>2026-01-01'` finds nothing either; there is no `created` filter.
+
+  That an unknown key stays search text is documented (`docs/help/list.md`, "Rules") and stays: words such as `http://...` or `error:42` must remain searchable. Only a hint is missing, like the one DEV-1584 added for several plain words (`crates/lotar-lib/src/cli/handlers/task/search.rs`, `any_word`). Filter keys are parsed in `crates/lotar-core/src/utils/search_syntax.rs`.
+
+  ## Done when
+  - [ ] Failing tests come first for the cases below.
+  - [ ] No ticket matches and the query has a `key:value` word with an unknown key: text output adds a hint that `key` is no filter and was searched as text. It names the closest filter key or declared custom field if one is close (`asignee` → `assignee`); for `created` it points to `lotar help list`.
+  - [ ] An excluded word with an unknown key close to a real one (`-asignee:bob`) gets the hint also when tickets are found.
+  - [ ] No hint for URLs, quoted phrases, regular expressions, or known keys and text prefixes (`title:`, `id:`, `ref:` and the others in the help).
+  - [ ] When this hint and DEV-1584's both apply, only this one is printed.
+  - [ ] Which tickets match, exit codes and JSON output don't change.
+  - [ ] `docs/help/list.md` mentions the hint.
+tags:
+- spare
+history:
+- at: 2026-12-23T10:45:22.511254+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1584"]}'
+- at: 2026-12-23T10:45:24.002524+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-23T10:45:34.772525+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1642"]}'
+- at: 2026-12-23T10:46:09.759412+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T10:46:10.070794+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

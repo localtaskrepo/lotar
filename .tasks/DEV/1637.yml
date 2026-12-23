@@ -1,0 +1,65 @@
+title: 'lotar <command> <subcommand> --help prints the whole command page (240 KB for agent): show only that subcommand'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T10:34:24.630800+00:00
+modified: 2026-12-23T10:38:33.211691+00:00
+effort: 3.88pt
+relationships:
+  related:
+  - DEV-1631
+  - DEV-1181
+description: |-
+  Agents ask for the options of one subcommand and get the help page of the whole command, so they cut the output with `grep` or `head`, or read tens of KB for one flag.
+
+  ## Evidence (2026-12-23, `lotar 0.18.0-next.2`)
+
+  - `lotar task edit --help`, `lotar edit --help`, `lotar show --help` and `lotar task reference add --help` all print the same 41 KB `task` page.
+  - `lotar agent list-jobs --help` and `lotar agent check-lock --help` print the same 240 KB `agent` page. Each `lotar automation <x> --help` prints 68 KB.
+  - 595 Claude sessions active in the last 4 days ran a `--help` (approximate, from command patterns); 418 of them piped it into a filter. 177 sessions asked for `task edit --help`, about 250 for any `task <x> --help`.
+  - `lotar help relationships`, `lotar help reference` and `lotar help timeline` fail with "No help available", and `lotar help task edit` ignores `edit`.
+
+  ## Cause
+
+  `src/main.rs` passes only the first command word to `show_command_help` when it sees `--help` or `-h`. `HELP_ALIASES` in `crates/lotar-lib/src/help/mod.rs` maps `edit`, `show`, `view` and `update` to the `task` page. The clap definitions in `crates/lotar-lib/src/cli/args/` already hold usage and doc comments per subcommand, but are never shown.
+
+  ## Proposal
+
+  For a subcommand, print clap's own help (usage, arguments, options), then one line naming the full page, such as `Full page: lotar help task`. The pages in `docs/help/` stay as they are.
+
+  ## Done when
+
+  - [ ] `lotar <group> <subcommand> --help` and `-h` print only that subcommand's usage, arguments and options, plus the line naming the full page. This covers every group (`task`, `agent`, `automation`, `sprint`, `config` and the rest) and nested ones such as `task relationships add` and `task reference add upload`.
+  - [ ] `lotar edit`, `update`, `show` and `view` with `--help` do the same instead of printing the `task` page.
+  - [ ] `lotar help <group> <subcommand>` prints the same as `lotar <group> <subcommand> --help`.
+  - [ ] Every option shown has a description; missing ones are added as doc comments in `cli/args`. Hidden options stay hidden.
+  - [ ] Unchanged: `lotar help <topic>`, `lotar <command> --help` for a command with its own page (`add`, `list`, `comment`), and `lotar task --help` or `lotar agent --help` without a subcommand.
+  - [ ] An unknown subcommand with `--help` names it as unknown and prints the group's list of subcommands, with a non-zero exit code. An unknown command keeps today's overview (DEV-1181).
+  - [ ] Global options before or after the subcommand don't change which help is shown, and `--help` after `--` stays a value.
+  - [ ] Tests cover each case above, and `docs/help/` says how to get one subcommand's help.
+tags:
+- spare
+history:
+- at: 2026-12-23T10:34:27.022315+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1181"]}'
+- at: 2026-12-23T10:34:29.546463+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-23T10:38:32.857695+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T10:38:33.211691+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

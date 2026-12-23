@@ -157,12 +157,13 @@ fn is_busy(err: &LoTaRError) -> bool {
 /// Run a job end's write again while the storage lock stays busy: many jobs
 /// ending at once can hold it past its 2-second wait, and the rules and the
 /// agent's recorded outcome were lost (DEV-467). A busy lock means the write
-/// was not run; the action re-reads the ticket, so a rerun is safe.
+/// was not run; the action re-reads the ticket, so a rerun is safe. A
+/// command's write waited long enough by itself (DEV-1614).
 fn retry_while_busy<T>(mut write: impl FnMut() -> LoTaRResult<T>) -> LoTaRResult<T> {
     let mut retries = 0;
     loop {
         match write() {
-            Err(err) if is_busy(&err) && retries < BUSY_RETRIES => {
+            Err(err) if is_busy(&err) && retries < BUSY_RETRIES && crate::storage::safety::command_lock_wait().is_none() => {
                 retries += 1;
                 std::thread::sleep(std::time::Duration::from_millis(500));
             }
@@ -2593,7 +2594,7 @@ fn prepare_run(
 
     let cwd = resolve_run_cwd(tasks_dir, cwd.as_deref())?;
     let mut merged_env = build_automation_env(task, config, tasks_dir, context);
-    // A command's own writes wait longer for a busy lock than a person's
+    // A command's own writes wait long for a busy lock, whatever it runs
     // (DEV-1265): a write that gives up leaves the command half done.
     if std::env::var_os(crate::storage::safety::STORAGE_LOCK_WAIT_ENV).is_none() {
         merged_env.insert(crate::storage::safety::STORAGE_LOCK_WAIT_ENV.to_string(), RUN_LOCK_WAIT_MS.to_string());

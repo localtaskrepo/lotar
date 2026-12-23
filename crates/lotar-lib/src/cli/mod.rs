@@ -287,6 +287,14 @@ pub enum Commands {
     Completions(CompletionsArgs),
 }
 
+impl Commands {
+    /// Whether the process stays and answers others (web UI, REST, MCP, the
+    /// job queue) instead of making one change and ending.
+    pub fn serves_others(&self) -> bool {
+        matches!(self, Self::Serve(_) | Self::Mcp | Self::Agent(AgentArgs { action: AgentAction::Worker(_) }))
+    }
+}
+
 pub mod handlers;
 pub mod project;
 pub mod validation;
@@ -297,4 +305,17 @@ static CLI_TEMPLATE: LazyLock<clap::Command> = LazyLock::new(Cli::command);
 #[inline]
 pub fn base_command() -> clap::Command {
     CLI_TEMPLATE.clone()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The processes that serve others keep the short wait for a busy lock (DEV-1614).
+    #[test]
+    fn only_serve_mcp_and_the_queue_worker_serve_others() {
+        let serves = |args: &[&str]| Cli::try_parse_from([&["lotar"], args].concat()).unwrap_or_else(|err| panic!("{err}")).command.serves_others();
+        assert!(serves(&["serve"]) && serves(&["mcp"]) && serves(&["agent", "worker"]));
+        assert!(!serves(&["add", "a title"]) && !serves(&["comment", "DEV-1", "text"]) && !serves(&["agent", "queue"]));
+    }
 }

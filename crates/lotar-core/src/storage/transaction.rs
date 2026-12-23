@@ -37,7 +37,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::storage::safety::{StorageLock, acquire_storage_lock, atomic_write_bytes, atomic_write_file};
+use crate::storage::safety::{LockBudget, StorageLock, acquire_storage_lock, acquire_storage_lock_briefly, atomic_write_bytes, atomic_write_file};
 
 pub const JOURNAL_FILE_NAME: &str = ".txn-pending.json";
 const JOURNAL_VERSION: u32 = 1;
@@ -195,6 +195,13 @@ pub struct MultiFileTransaction {
     committed: bool,
 }
 
+/// What came of taking a transaction's locks.
+enum Begun {
+    Locked(Box<MultiFileTransaction>),
+    /// This project's task lock is busy and the command can wait longer.
+    Busy(PathBuf),
+}
+
 impl MultiFileTransaction {
     /// Acquire the coordinated locks and recover any pending journal from a
     /// crashed earlier transaction. `project_prefixes` are the task project
@@ -207,11 +214,24 @@ impl MultiFileTransaction {
     /// which journals are created), so recovery itself never restores a file
     /// whose task lock this transaction does not hold (review M1).
     pub fn begin(root: &Path, project_prefixes: &[String]) -> LoTaRResult<Self> {
+        Self::begin_coordinated(root, || Ok(project_prefixes.to_vec()))
+    }
+
+    /// Take the sprints lock, then the task locks of the projects `select`
+    /// names under it. A command waits long for a busy task lock (DEV-1614),
+    /// but not while it holds the sprints lock, which other writers wait for:
+    /// it lets go, waits for the task lock alone and starts over.
+    fn begin_coordinated(root: &Path, mut select: impl FnMut() -> LoTaRResult<Vec<String>>) -> LoTaRResult<Self> {
         let sprints_dir = crate::storage::sprint::Sprint::dir(root);
         fs::create_dir_all(&sprints_dir)?;
-        let locks = vec![acquire_storage_lock(&sprints_dir, crate::storage::safety::sprint_lock_name())?];
-
-        Self::begin_locked(root, project_prefixes, locks)
+        let _budget = LockBudget::share();
+        loop {
+            let locks = vec![acquire_storage_lock(&sprints_dir, crate::storage::safety::sprint_lock_name())?];
+            match Self::begin_locked(root, &select()?, locks)? {
+                Begun::Locked(txn) => return Ok(*txn),
+                Begun::Busy(project_dir) => drop(acquire_storage_lock(&project_dir, "task")?),
+            }
+        }
     }
 
     /// Relationship validation needs the entire local graph, including incoming
@@ -223,16 +243,16 @@ impl MultiFileTransaction {
 
     /// Select the projects a relationship write can touch while the
     /// coordinator excludes other graph transactions.
-    pub fn begin_selecting_projects(root: &Path, extra: &[String], select: impl FnOnce(&[String]) -> Vec<String>) -> LoTaRResult<Self> {
-        let sprints_dir = crate::storage::sprint::Sprint::dir(root);
-        fs::create_dir_all(&sprints_dir)?;
-        let locks = vec![acquire_storage_lock(&sprints_dir, crate::storage::safety::sprint_lock_name())?];
-        let projects = Self::project_prefixes(root)?;
-        // Recovery can restore a move stub, changing the destination chosen
-        // by a relationship writer. Lock all projects when recovery is pending.
-        let mut selected = if root.join(JOURNAL_FILE_NAME).try_exists()? { projects.clone() } else { select(&projects) };
-        selected.extend_from_slice(extra);
-        let mut txn = Self::begin_locked(root, &selected, locks)?;
+    pub fn begin_selecting_projects(root: &Path, extra: &[String], select: impl Fn(&[String]) -> Vec<String>) -> LoTaRResult<Self> {
+        let mut projects = Vec::new();
+        let mut txn = Self::begin_coordinated(root, || {
+            projects = Self::project_prefixes(root)?;
+            // Recovery can restore a move stub, changing the destination chosen
+            // by a relationship writer. Lock all projects when recovery is pending.
+            let mut selected = if root.join(JOURNAL_FILE_NAME).try_exists()? { projects.clone() } else { select(&projects) };
+            selected.extend_from_slice(extra);
+            Ok(selected)
+        })?;
         txn.unlocked_prefixes = projects.into_iter().filter(|project| !txn.locked_prefixes.contains(project)).collect();
         Ok(txn)
     }
@@ -258,7 +278,7 @@ impl MultiFileTransaction {
         Ok(projects)
     }
 
-    fn begin_locked(root: &Path, project_prefixes: &[String], mut locks: Vec<StorageLock>) -> LoTaRResult<Self> {
+    fn begin_locked(root: &Path, project_prefixes: &[String], mut locks: Vec<StorageLock>) -> LoTaRResult<Begun> {
         let journal_path = root.join(JOURNAL_FILE_NAME);
         let mut sorted: BTreeSet<String> = BTreeSet::new();
         for prefix in project_prefixes {
@@ -271,12 +291,18 @@ impl MultiFileTransaction {
         for prefix in &sorted {
             let project_dir = root.join(prefix);
             fs::create_dir_all(&project_dir)?;
-            locks.push(acquire_storage_lock(&project_dir, "task")?);
+            match acquire_storage_lock_briefly(&project_dir, "task") {
+                Ok(lock) => locks.push(lock),
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock && LockBudget::left().is_some_and(|left| !left.is_zero()) => {
+                    return Ok(Begun::Busy(project_dir));
+                }
+                Err(error) => return Err(error.into()),
+            }
         }
 
         recover_pending_journal(root, &journal_path)?;
 
-        Ok(Self {
+        Ok(Begun::Locked(Box::new(Self {
             root: root.to_path_buf(),
             journal_path,
             _locks: locks,
@@ -284,7 +310,7 @@ impl MultiFileTransaction {
             unlocked_prefixes: BTreeSet::new(),
             staged: Vec::new(),
             committed: false,
-        })
+        })))
     }
 
     pub fn ensure_no_unexpected_projects(&self) -> LoTaRResult<()> {
@@ -755,6 +781,35 @@ mod tests {
         let root = tmp.path().join(".tasks");
         fs::create_dir_all(&root).unwrap();
         (tmp, root)
+    }
+
+    /// DEV-1614: a command waits long for a busy task lock, but lets others
+    /// take the sprints lock meanwhile, and its refusal names the whole wait.
+    #[test]
+    fn a_command_waits_for_a_task_lock_without_the_sprints_lock() {
+        let (_tmp, root) = workspace();
+        let _lock_wait = crate::test_env::EnvVarGuard::set(crate::storage::safety::STORAGE_LOCK_WAIT_ENV, "5000");
+        crate::storage::safety::wait_as_command();
+        let sprints = crate::storage::sprint::Sprint::dir(&root);
+        fs::create_dir_all(root.join("DEV")).unwrap();
+        fs::create_dir_all(&sprints).unwrap();
+        let busy = acquire_storage_lock(&root.join("DEV"), "task").unwrap();
+
+        let waiting = {
+            let root = root.clone();
+            std::thread::spawn(move || MultiFileTransaction::begin(&root, &["DEV".to_string()]).map(drop))
+        };
+        // It holds the sprints lock for its first 2 s only.
+        std::thread::sleep(Duration::from_millis(500));
+        drop(crate::storage::safety::acquire_storage_lock_within(&sprints, "sprints", Duration::from_secs(3)).expect("the sprints lock is free meanwhile"));
+        let refused = waiting.join().unwrap().unwrap_err().to_string();
+        assert!(refused.contains("DEV/.task.lock is still busy after 5 seconds"), "{refused}");
+
+        // The command gave up once; a set wait still wins for its next write.
+        let waiting = std::thread::spawn(move || MultiFileTransaction::begin(&root, &["DEV".to_string()]).map(drop));
+        std::thread::sleep(Duration::from_secs(3));
+        drop(busy);
+        waiting.join().unwrap().expect("the lock freed within the wait");
     }
 
     fn stage_all(txn: &mut MultiFileTransaction, writes: &[(&Path, &str)]) {

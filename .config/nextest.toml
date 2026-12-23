@@ -111,6 +111,10 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=services::agent_hosts::tests::a_hung_probe_expires)
 + test(=services::agent_runner::tests::a_job_waits_until_the_sessions_last_owner_lets_go)
 + test(=services::agent_job_service::check_lock::tests::a_busy_check_runs_to_its_end)
++ test(=dev1614_busy_lock_cli_test::a_command_waits_out_a_busy_lock_on_the_files)
++ test(=dev1614_busy_lock_cli_test::a_command_waits_out_a_busy_lock_through_the_instance)
++ test(=dev1614_busy_lock_cli_test::a_set_wait_ends_the_command_on_both_paths)
++ test(=storage::transaction::tests::a_command_waits_for_a_task_lock_without_the_sprints_lock)
 + test(=services::agent_job_service::check_lock::tests::the_holder_answers_within_a_few_milliseconds)
 + test(=services::agent_job_service::tests::terminate_child_kills_a_runner_that_ignores_sigterm_with_its_children)
 """

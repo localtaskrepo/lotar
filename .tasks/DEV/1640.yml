@@ -1,0 +1,49 @@
+title: 'Releases: two can share a label, so lotar release delete <label> can delete the wrong one'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T10:41:36.004540+00:00
+modified: 2026-12-23T10:44:04.028934+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1632
+description: |-
+  Two releases can have the same label, and a label can look like another release's version or ID. Commands then act on the first match without a word, and `lotar release delete` can delete the wrong release.
+
+  **Seen** (scratch workspace, built from `a0d07f09b`):
+  - `release create 1.0.0 --label spring`, then `release create 1.1.0 --label Spring`: both are accepted. `lotar release delete Spring --force` deletes 1.0.0 and takes it off its tickets.
+  - `release create 1.2.0 --label 1.0.0` is accepted. With ABC-1 in release 1.0.0, `lotar release show 1.0.0` lists it, but `lotar list release:1.0.0` finds nothing: it searches release 1.2.0.
+  - A release labelled `none` or `3` can't be reached by its label in a search: `release:none` means no release, `3` is an ID. (These two were seen on `0.18.0-next.2`.)
+
+  **Cause** (`crates/lotar-tasks/src/services/release_service.rs`): `create` and `update` check only that the version is unique. `resolve_in` (commands) tries version, then label; `ReleaseFilter::resolve` (search) tries label, then version. Both take the first match.
+
+  `docs/help/releases.md` says a label names a release in any case, and doesn't say what happens when two match.
+
+  ## Done when
+  - [ ] Failing tests come first for each case above.
+  - [ ] Creating a release, or changing its label, refuses a label another release has (ignoring case) and a label that reads as an ID, a version or `none`. The message names the clash. CLI, REST and MCP share the check in the service.
+  - [ ] Commands and the `release:` search use one order: ID, then exact version, then label, then version range. `release:0.15` still finds every 0.15.x.
+  - [ ] Existing release files with such labels still load, and their other fields can be edited. A label that matches several releases gives an error listing them by ID and version; nothing is changed or deleted.
+  - [ ] `docs/help/releases.md` states the order and the rule for labels.
+tags:
+- spare
+history:
+- at: 2026-12-23T10:41:37.648481+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-23T10:44:03.716650+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T10:44:04.028934+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

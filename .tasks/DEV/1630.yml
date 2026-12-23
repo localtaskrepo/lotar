@@ -1,15 +1,47 @@
 title: Tickets created by scan keep [priority=high] and other attribute blocks in their title
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T09:19:01.694901+00:00
-modified: 2026-12-23T10:20:54.739450+00:00
+modified: 2026-12-23T10:53:35.817772+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1623
+  - DEV-1628
+comments:
+- date: 2026-12-23T10:30:52.295770+00:00
+  author: claude
+  text: |-
+    Tickets made by `lotar scan` no longer carry `[priority=high]` and other attribute blocks in their title, from the CLI and REST alike.
+
+    - **Title**: the comment's text without its `[key=value]` blocks, the same with `strip_attributes` on or off. `[not metadata]` and `arr[0]` stay. The fix is in `coerce_entry_title` (`scan_service.rs`), which both surfaces use.
+    - **Only attributes, no text**: the title is `TODO in <file>:<line>`. REST now also uses this for an empty `// TODO:`; before, its title was the bare `TODO:`. The CLI did this already.
+    - **Extensions**: `--include .rs` and `--exclude .rs` work like `rs`, also in the REST request.
+    - **Help**: `docs/help/scan.md` names `POST /api/scan/run` and says what ends up in the title.
+    - **Unchanged**: existing tickets' titles, and the findings a scan lists (JSON, REST, Scan page), which still show the comment as written. The help page says so.
+    - **Tests**: two new ones in `scanner_features_test.rs`, both failed before the fix. A real run with `--include .rs` gave the title `first thing` with priority High.
+    - **Overlap**: none with `main`; no running thread works on these files.
+  report:
+    commits:
+    - hash: bc65ad38e
+      what: scan titles without attribute blocks, dotted extensions, help page
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan/) | test(/relocation|mentions_toggle|help_module|windows_reg/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T092007.666Z-1366
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a3b36193f5e27647538fcb53146bd8b6f28c6aa3f5d59414c8c298bd4c21c68
 description: |-
   `lotar scan` reads `[key=value]` blocks from a TODO, applies them to the ticket and removes them from the source line, but leaves them in the ticket's title.
 
@@ -59,3 +91,31 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T10:25:24.095075+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T10:25:29.018126+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a3b36193f5e27647538fcb53146bd8b6f28c6aa3f5d59414c8c298bd4c21c68
+- at: 2026-12-23T10:31:04.904398+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T10:31:05.417683+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-23T10:53:35.817772+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1628"]}'
+fix_provider: claude

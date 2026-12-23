@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
@@ -75,6 +75,7 @@ thread_local! {
 pub struct StorageLock {
     file: File,
     tracked: Option<PathBuf>,
+    _budget: LockBudget,
 }
 
 impl StorageLock {
@@ -82,7 +83,7 @@ impl StorageLock {
     /// relationship snapshot's shared locks), tracked like a task or sprint lock.
     pub fn tracked(file: File, path: PathBuf) -> Self {
         HELD_LOCKS.with(|held| held.borrow_mut().push(path.clone()));
-        Self { file, tracked: Some(path) }
+        Self { file, tracked: Some(path), _budget: LockBudget::share() }
     }
 }
 
@@ -130,13 +131,89 @@ pub fn check_no_storage_lock(what: &str) {
 }
 
 /// Overrides how long [`acquire_storage_lock`] waits for a busy lock
-/// (milliseconds); used by tests.
+/// (milliseconds), in a command too.
 pub const STORAGE_LOCK_WAIT_ENV: &str = "LOTAR_STORAGE_LOCK_WAIT_MS";
 const DEFAULT_STORAGE_LOCK_WAIT: Duration = Duration::from_secs(2);
 
-/// How long [`acquire_storage_lock`] waits for a busy lock.
+/// How long a command's write waits (DEV-1614): nobody sends it again.
+const COMMAND_LOCK_WAIT: Duration = Duration::from_secs(30);
+
+/// How long [`acquire_storage_lock`] waits for a busy lock in a process that
+/// serves others (web UI, REST, MCP, the queue worker).
 pub fn storage_lock_wait() -> Duration {
     crate::utils::time::env_millis(STORAGE_LOCK_WAIT_ENV, DEFAULT_STORAGE_LOCK_WAIT)
+}
+
+/// This process runs one command and ends.
+static IS_COMMAND: AtomicBool = AtomicBool::new(false);
+/// A write of this command gave up on a busy lock. Its later writes wait the
+/// ordinary time, so an edit of many tasks doesn't wait 30 s for each.
+static GAVE_UP: AtomicBool = AtomicBool::new(false);
+
+/// From now on writes wait as a command's do ([`command_lock_wait`]).
+pub fn wait_as_command() {
+    IS_COMMAND.store(true, Ordering::Relaxed);
+}
+
+/// How long one write of this command waits for busy locks in total; `None`
+/// in a process that serves others.
+pub fn command_lock_wait() -> Option<Duration> {
+    let default = if GAVE_UP.load(Ordering::Relaxed) { DEFAULT_STORAGE_LOCK_WAIT } else { COMMAND_LOCK_WAIT };
+    IS_COMMAND.load(Ordering::Relaxed).then(|| crate::utils::time::env_millis(STORAGE_LOCK_WAIT_ENV, default))
+}
+
+/// A write of this command waited its whole [`command_lock_wait`] in vain.
+pub fn gave_up_on_lock() {
+    GAVE_UP.store(true, Ordering::Relaxed);
+}
+
+thread_local! {
+    /// How many [`LockBudget`]s this thread holds, and how long it waited for
+    /// locks since the first.
+    static WAITED: std::cell::Cell<(usize, Duration)> = const { std::cell::Cell::new((0, Duration::ZERO)) };
+}
+
+/// While one is held, the waits of this thread count together against
+/// [`command_lock_wait`]. Every [`StorageLock`] holds one, so a write that
+/// takes several locks waits that long in total, not for each.
+#[derive(Debug)]
+pub struct LockBudget(());
+
+impl LockBudget {
+    pub fn share() -> Self {
+        WAITED.with(|cell| {
+            let (held, waited) = cell.get();
+            cell.set((held + 1, waited));
+        });
+        Self(())
+    }
+
+    /// What is left of a command's wait; `None` in a process that serves others.
+    pub fn left() -> Option<Duration> {
+        command_lock_wait().map(|wait| wait.saturating_sub(WAITED.get().1))
+    }
+}
+
+impl Drop for LockBudget {
+    fn drop(&mut self) {
+        let _ = WAITED.try_with(|cell| {
+            let (held, waited) = cell.get();
+            cell.set(if held > 1 { (held - 1, waited) } else { (0, Duration::ZERO) });
+        });
+    }
+}
+
+/// The refusal of a write whose lock at `path` stayed busy for `waited`.
+pub fn busy_lock_message(path: &str, waited: Duration) -> String {
+    let waited = if waited < Duration::from_secs(1) { format!("{} ms", waited.as_millis()) } else { format!("{} seconds", waited.as_secs()) };
+    format!("Storage lock {path} is still busy after {waited}; retry after the other writer finishes; mutation was not run")
+}
+
+/// The lock a refusal ([`busy_lock_message`]) names. `None` for any other
+/// text, also one that quotes a refusal: that write may have run in part.
+pub fn refusing_lock(message: &str) -> Option<&str> {
+    let (path, rest) = message.strip_prefix("Storage lock ")?.split_once(" is still busy after ")?;
+    rest.ends_with("; mutation was not run").then_some(path)
 }
 
 /// Whether `text` (a command's output) holds a write a busy storage lock
@@ -146,13 +223,46 @@ pub fn names_busy_storage_lock(text: &str) -> bool {
 }
 
 /// Acquire an exclusive advisory directory lock, retrying contention for up
-/// to two seconds. The returned file owns the lock; dropping it releases the
+/// to [`storage_lock_wait`], or what is left of a command's longer wait
+/// ([`LockBudget::left`]). The returned file owns the lock; dropping it releases the
 /// lock on success, error, or panic. Only [`remove_unused_lock_file`] removes a
 /// lock file: a lock taken on a file it removed is taken again on the new one.
 /// Do not sweep atomic-write temp files here: other writers need not hold this
 /// lock, so even an exclusive lock does not prove that their temp files are orphaned.
 pub fn acquire_storage_lock(target_dir: &Path, lock_name: &str) -> std::io::Result<StorageLock> {
-    acquire_storage_lock_within(target_dir, lock_name, storage_lock_wait())
+    match LockBudget::left() {
+        Some(left) => acquire_from_budget(target_dir, lock_name, left),
+        None => acquire_storage_lock_within(target_dir, lock_name, storage_lock_wait()),
+    }
+}
+
+/// [`acquire_storage_lock`] for a thread that holds another lock: a command
+/// too waits only the ordinary time, so the other lock's writers get their turn.
+pub fn acquire_storage_lock_briefly(target_dir: &Path, lock_name: &str) -> std::io::Result<StorageLock> {
+    match LockBudget::left() {
+        Some(left) => acquire_from_budget(target_dir, lock_name, left.min(DEFAULT_STORAGE_LOCK_WAIT)),
+        None => acquire_storage_lock_within(target_dir, lock_name, storage_lock_wait()),
+    }
+}
+
+/// Wait for the lock and count the time against the command's budget; a
+/// refusal names all the time this write waited.
+fn acquire_from_budget(target_dir: &Path, lock_name: &str, wait: Duration) -> std::io::Result<StorageLock> {
+    let _budget = LockBudget::share();
+    let start = Instant::now();
+    let result = acquire_storage_lock_within(target_dir, lock_name, wait);
+    let (held, before) = WAITED.get();
+    let waited = before + start.elapsed();
+    WAITED.set((held, waited));
+    result.map_err(|error| match refusing_lock(&error.to_string()) {
+        Some(path) => {
+            if LockBudget::left().is_some_and(|left| left.is_zero()) {
+                gave_up_on_lock();
+            }
+            std::io::Error::new(error.kind(), busy_lock_message(path, waited))
+        }
+        None => error,
+    })
 }
 
 /// [`acquire_storage_lock`] with its own wait for a busy lock.
@@ -182,18 +292,11 @@ pub fn acquire_storage_lock_within(target_dir: &Path, lock_name: &str, wait: Dur
             Ok(()) if !is_current_lock_file(&file, &lock_path) => file = open()?,
             Ok(()) => {
                 let shared = matches!(lock_name, "task" | SPRINT_LOCK_NAME);
-                return Ok(if shared { StorageLock::tracked(file, lock_path) } else { StorageLock { file, tracked: None } });
+                return Ok(if shared { StorageLock::tracked(file, lock_path) } else { StorageLock { file, tracked: None, _budget: LockBudget::share() } });
             }
             Err(e) if is_lock_contention(&e, contention_code) => {
                 if start.elapsed() >= wait {
-                    return Err(std::io::Error::new(
-                        std::io::ErrorKind::WouldBlock,
-                        format!(
-                            "Storage lock {} is still busy after {} seconds; retry after the other writer finishes; mutation was not run",
-                            lock_path.display(),
-                            wait.as_secs()
-                        ),
-                    ));
+                    return Err(std::io::Error::new(std::io::ErrorKind::WouldBlock, busy_lock_message(&lock_path.display().to_string(), start.elapsed())));
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }

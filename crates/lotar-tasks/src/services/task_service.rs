@@ -2161,8 +2161,9 @@ impl TaskService {
         if hard {
             let task = storage.get(&canonical, &derived).ok_or_else(|| LoTaRError::TaskNotFound(canonical.clone()))?;
             let mut warnings = Self::hard_delete_warnings(storage, &canonical, &task);
+            Self::refuse_if_busy(storage, &derived)?;
             Self::fire_deleted(storage, &canonical, &derived);
-            let removed = storage.delete(&canonical, &derived)?;
+            let removed = storage.delete(&canonical, &derived).map_err(|err| Self::after_rules("deleted", err))?;
             if !removed {
                 return Err(LoTaRError::TaskNotFound(canonical.clone()));
             }
@@ -2187,6 +2188,7 @@ impl TaskService {
             return Ok((TaskDeleteResponse { deleted: true, hard: true, warnings }, true));
         }
 
+        Self::refuse_if_busy(storage, &derived)?;
         Self::fire_deleted(storage, &canonical, &derived);
         // Soft delete: locked read-modify-write over the freshest state so a
         // concurrent edit can never be lost, and a tombstone never overwrites
@@ -2206,9 +2208,28 @@ impl TaskService {
             });
             task.deleted_at = Some(now);
             Ok(true)
-        })?;
+        });
+        let outcome = outcome.map_err(|err| Self::after_rules("deleted", err))?;
 
         Ok((TaskDeleteResponse { deleted: true, hard: false, warnings: Vec::new() }, outcome.changed))
+    }
+
+    /// Refuse a busy project before the rules of a deletion or archiving run,
+    /// so a command that sends the request again doesn't run them twice (DEV-1614).
+    fn refuse_if_busy(storage: &Storage, project: &str) -> LoTaRResult<()> {
+        drop(crate::storage::safety::acquire_storage_lock(&storage.root_path.join(project), "task")?);
+        Ok(())
+    }
+
+    /// A lock that turned busy while the rules ran: the refusal no longer
+    /// means that nothing happened, so it must not read as one to send again.
+    fn after_rules(event: &str, err: LoTaRError) -> LoTaRError {
+        match err {
+            LoTaRError::IoError(io) if io.kind() == std::io::ErrorKind::WouldBlock => {
+                LoTaRError::IoError(std::io::Error::new(io.kind(), format!("The `{event}` rules ran, but the task was not changed: {io}")))
+            }
+            err => err,
+        }
     }
 
     /// Fire `deleted` rules on a ticket that isn't deleted yet, while its
@@ -2360,15 +2381,19 @@ impl TaskService {
         }
 
         // `archived` rules run while the file is still writable (DEV-1038).
+        let mut rules_ran = false;
         if archive
             && !crate::hooks::task_events_paused()
             && let Some(stored) = storage.get(&canonical, &derived)
             && !stored.archived
         {
+            Self::refuse_if_busy(storage, &derived)?;
             let dto = Self::dto_from_task(storage, &canonical, stored);
             crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Archived, &dto, None, &[]);
+            rules_ran = true;
         }
-        let moved = StorageOperations::move_archive(storage.root_path.as_path(), &canonical, archive)?;
+        let moved = StorageOperations::move_archive(storage.root_path.as_path(), &canonical, archive)
+            .map_err(|err| if rules_ran { Self::after_rules("archived", err) } else { err })?;
         let changed = moved.is_some();
         let task = if changed {
             // The history entry lands in the moved file, archived or not.
@@ -2384,7 +2409,8 @@ impl TaskService {
                         changes: vec![TaskChange { field: field.into(), old: None, new: None }],
                     });
                     Ok(true)
-                })?
+                })
+                .map_err(|err| LoTaRError::Message(format!("{canonical} was moved, but its history entry was not written: {err}")))?
                 .after
         } else {
             storage.get(&canonical, &derived).ok_or_else(|| LoTaRError::TaskNotFound(canonical.clone()))?

@@ -86,7 +86,7 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
     let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
     with_cache(&cache, |cache| {
         let external = external_locks(storage, cache)?;
-        let mut txn = begin_related(&storage.root_path, &parsed.project, std::iter::once(id).chain(mentioned.iter().map(String::as_str)))?;
+        let mut txn = begin_related(&storage.root_path, &parsed.project, &std::iter::once(id).chain(mentioned.iter().map(String::as_str)))?;
         let inventory = external.load(storage)?;
         let source = inventory.active_local(&storage.root_path, id)?;
         let before: BTreeSet<_> = inventory.assertions().keys().cloned().collect();

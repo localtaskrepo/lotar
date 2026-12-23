@@ -1,0 +1,60 @@
+title: 'Next prereleases have no files since next.2: a build GitHub gave no macOS runner is not retried when main has a newer commit'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T10:41:37.118466+00:00
+modified: 2026-12-23T10:44:02.284574+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1632
+  - DEV-1523
+  - DEV-1555
+  - DEV-1561
+description: |-
+  The last four finished prereleases (`v0.18.0-next.3` to `next.6`) are public without a single file. The newest usable build is `next.2` from 2026-12-22 01:40 UTC. The release ticket DEV-1523 (due 2026-12-28) needs a next build that has served for 24 hours.
+
+  **Seen** (2026-12-23, `gh run view`):
+  - In the Release runs of all four, GitHub cancelled the macOS arm64 build after about 15 minutes: "The job was not acquired by Runner of type hosted even after multiple attempts". In `next.3` the macOS x64 build too. Signing and publishing were then skipped. `next.4` failed this way on attempt 2.
+  - `next.7` was still running at 10:40 UTC. One macOS build had a runner, the other was queued. Check how it ended first.
+
+  **Cause**
+  - `next.yml` is meant to run hourly, but GitHub started it only every 4 to 8 hours (`gh run list -w "Next Prerelease"`).
+  - By then `main` usually has a newer green commit. `planNext` in `.github/scripts/next-prerelease.mjs` then makes a new tag and doesn't rerun the failed one (DEV-1561, on purpose). So a build usually gets one try at a macOS runner. The three attempts from DEV-1555 rarely happen.
+
+  Possible fix, not tested: also start the retry when a Release run completes (`workflow_run`), not only on the schedule.
+
+  ## Done when
+  - [ ] Failing tests come first, in `scripts/tests/next-prerelease.test.mjs`.
+  - [ ] A next build's Release run that failed because GitHub gave no runner is retried without waiting for the schedule, at most 3 attempts per tag, also when `main` has newer commits.
+  - [ ] Two Release runs don't compete for macOS runners: while a retry is running or due, no newer tag is made. After the last attempt the next new tag goes ahead.
+  - [ ] A run someone cancelled, and a stable release's run, are never retried by this.
+  - [ ] No paid or self-hosted runner is added; if free runners turn out not to be enough, that is a question for the owner.
+  - [ ] `docs/release-guide.md` (Failed next builds) and the comments in `next.yml` match.
+  - [ ] The hand-off says what still needs a live run on GitHub to prove it.
+tags:
+- spare
+history:
+- at: 2026-12-23T10:41:38.045314+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523","DEV-1555","DEV-1561"]}'
+- at: 2026-12-23T10:41:38.803005+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-23T10:44:02.136536+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T10:44:02.284574+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

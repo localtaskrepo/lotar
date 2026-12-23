@@ -50,16 +50,16 @@ pub(crate) fn begin_create(root: &Path, project: &str, links: &TaskRelationships
     if links.is_empty() {
         MultiFileTransaction::begin(root, &[project.to_string()])
     } else if links.extra.is_empty() && field_values(links).iter().all(|(field, values)| *field == "related" || values.is_empty()) {
-        begin_related(root, project, links.related.iter().map(String::as_str))
+        begin_related(root, project, &links.related.iter().map(String::as_str))
     } else {
         MultiFileTransaction::begin_all(root, &[project.to_string()])
     }
 }
 
-fn begin_related<'a>(root: &Path, project: &str, ids: impl IntoIterator<Item = &'a str>) -> LoTaRResult<MultiFileTransaction> {
+fn begin_related<'a>(root: &Path, project: &str, ids: &(impl Iterator<Item = &'a str> + Clone)) -> LoTaRResult<MultiFileTransaction> {
     MultiFileTransaction::begin_selecting_projects(root, &[project.to_string()], |projects| {
         let mut selected = Vec::new();
-        for raw in ids {
+        for raw in ids.clone() {
             // Moves take the coordinator too, so a chain followed here stays
             // put. Only the task it ends at is written; a missing task is not.
             let target = match crate::storage::moves::follow(root, raw) {

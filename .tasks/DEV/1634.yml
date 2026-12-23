@@ -1,16 +1,51 @@
 title: 'Every job worktree checks out a full copy of .tasks: 0.2 to 0.5 GB each, about 25 GB on the Builds volume'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T10:00:14.011593+00:00
-modified: 2026-12-23T10:00:56.149982+00:00
+modified: 2026-12-23T10:48:41.838239+00:00
 effort: 1.51pt
 relationships:
   related:
   - DEV-1257
   - local:LOCA-1429
+comments:
+- date: 2026-12-23T10:48:32.819511+00:00
+  author: claude
+  text: |-
+    New job worktrees now share their `.tasks` files with an existing worktree instead of writing a full copy.
+
+    - **How:** `add_worktree` in `build_root.rs` clones each tracked ticket file (APFS copy-on-write) from the main checkout or the newest worktree on the same volume. Git then checks every file against the branch and writes those that differ or are missing.
+    - **Disk for a whole new worktree** (`df`, on a separate test volume): `app` 11 MiB, `lotar` 35, `foundera` 40, `gairola` 11. A plain `lotar` worktree took about 500 MiB on `Builds`.
+    - **`.tasks` alone:** 0 MB in three repos, 34.7 MB in `foundera` (128 files no worktree there had yet; later worktrees can share them).
+    - **Why a separate volume:** other sessions write to `Builds`, and `df` there moved by up to 278 MiB while idle.
+    - **Commits:** `git status` is clean in all four. The new test changes and commits a ticket file, and the source stays as it was. It failed before the fix.
+    - **Limits:** existing worktrees keep their copies until they are removed. The first worktree on a volume still writes everything. Worktrees on a remote host are unchanged.
+    - **Side effect:** none on hooks; `post-checkout` still runs as before.
+    - **Overlap with `main`:** none.
+  report:
+    commits:
+    - hash: 69ae6aec0
+      what: clone tracked ticket files into new job worktrees
+    checks:
+    - command: npm run lint (its seven parts, run separately)
+      result: passed
+    - command: 'nextest: agent_safety_test, worktree, help and docs tests'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: agent job with the new build in the four real repos
+      result: not_run
+      reason: needs the release; measured the worktree function itself
+    next: Review, then merge
+  job: job-20261223T100056.443Z-1408
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01949b0caf5eba2b2494a52aa5c6a86652c26f477c40704874929117a0d4e88b
 description: |-
   Found by LOCA-1429 (2026-12-23). `git worktree add` writes its own copy of the tracked `.tasks`, which shares no blocks with other worktrees. Per worktree, measured on one each: `@glitchling/app` 0.52 GB (`@attachments` 489 MB), `lotar` 0.49 GB (`DEV`, 5,265 files in `.tasks`), `foundera` 0.32 GB (`@attachments` 300 MB), `gairola` 0.24 GB (`@attachments` 229 MB). Times 14, 19, 19 and 29 worktrees that is roughly 29 GB.
 
@@ -41,3 +76,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-23T10:39:01.470438+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T10:39:02.937413+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01949b0caf5eba2b2494a52aa5c6a86652c26f477c40704874929117a0d4e88b
+- at: 2026-12-23T10:48:41.838239+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

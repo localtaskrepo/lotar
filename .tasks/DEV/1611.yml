@@ -1,11 +1,10 @@
 title: GET /api/jobs takes 3 s in a hub server even with limit=10 or active=true
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T02:00:54.370436+00:00
-modified: 2026-12-23T10:22:43.076672+00:00
+modified: 2026-12-23T10:28:34.338507+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -23,6 +22,7 @@ relationships:
   - DEV-1610
   - DEV-1615
   - DEV-1619
+  - DEV-1523
   parent: DEV-1335
 comments:
 - date: 2026-12-23T02:01:57.983097+00:00
@@ -135,10 +135,22 @@ comments:
       reason: https://github.com/localtaskrepo/lotar/actions/runs/51305849585 on a5bb1172f
     next: 'DEV-1620: measure under 300 ms on the standards server after the next release'
   job: job-20261223T075104.221Z-1276
+- date: 2026-12-23T10:27:45.119162+00:00
+  author: automation
+  text: DEV-1611 is on main (`@localtaskrepo/lotar` at `32ec9887a`, `step lotar` at `a0d07f09b`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 32ec9887ae216d42df1b28b7bfbe0b5695b913eb
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc4b49bf0f4f06886a0d768061f41696850d69d17b2fde82e7071570817a5857
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2858ff0b15c8230b33ccfb4d4d8090be0df3c105ffc167c3a696ce8cb27fb931
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad08d352b46848b834eb94e32728cc3708260af412fbecd358849b3f901f8d3e1
+releases:
+- 34
 description: |-
   The Agents page waits on `GET /api/jobs`, and on the standards hub server it takes about 3 s per call even for the smallest page. Owner 2026-12-22: "it shouldn't take 10+ seconds for data to show up … this info shouldn't be that much effort to fetch."
 
@@ -167,8 +179,6 @@ description: |-
   - [ ] `GET /api/jobs?active=true&limit=50&tickets=true` and `GET /api/jobs?limit=50` answer in under 300 ms on the standards server at load about 40, measured as above and written here.
   - [x] `active=true` does not read ended jobs' logs.
   - [x] A test or perf budget check guards the result.
-tags:
-- live-pending
 history:
 - at: 2026-12-23T02:01:03.094362+00:00
   actor: claude
@@ -274,4 +284,37 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-23T10:27:44.537293+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T10:27:45.674258+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T10:27:47.372140+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-23T10:27:49.440191+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T10:28:33.723192+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T10:28:34.338507+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
+    new: ''
 fix_provider: claude

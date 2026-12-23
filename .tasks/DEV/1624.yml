@@ -1,17 +1,42 @@
 title: 'config normalize: skipping a project folder with an invalid prefix has no test'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T07:48:17.228099+00:00
-modified: 2026-12-23T10:22:04.461268+00:00
+modified: 2026-12-23T10:24:35.922673+00:00
 effort: 1.39pt
 relationships:
   depends_on:
   - DEV-1588
   related:
   - DEV-1588
+comments:
+- date: 2026-12-23T10:24:19.722400+00:00
+  author: claude
+  text: |-
+    A test now covers `lotar config normalize --write` skipping a folder whose name is not a valid project prefix.
+
+    - `normalize_skips_a_folder_whose_name_is_not_a_project_prefix` in `crates/lotar-lib/tests/config_normalize_and_ticket_patterns_test.rs`: `bad name/config.yml` next to `DEMO/config.yml`. It checks the warning, that the bad folder's file is unchanged, and that `DEMO` is normalized and the only file counted.
+    - With the skip temporarily taken out of `normalize.rs`, the test fails, so it does reach that branch. Only the test file changed.
+    - No overlap with `main` or with running threads.
+  report:
+    commits:
+    - hash: dbc7ea67f
+      what: test for the skipped folder
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^config_normalize_and_ticket_patterns_test::/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Light review, then merge
+  job: job-20261223T090817.358Z-1358
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade5ac89372d84dd320d7167dd404a4f39ed9028453feffdfb5630da1da8dc1cc
 description: |-
@@ -21,9 +46,10 @@ description: |-
 
   ## Done when
 
-  - [ ] A test in `crates/lotar-lib/tests/config_normalize_and_ticket_patterns_test.rs` puts `config.yml` in a folder named `bad name` next to a valid project, runs `lotar config normalize --write`, and checks the warning, that the bad folder's file is unchanged, and that the valid project is normalized.
+  - [x] A test in `crates/lotar-lib/tests/config_normalize_and_ticket_patterns_test.rs` puts `config.yml` in a folder named `bad name` next to a valid project, runs `lotar config normalize --write`, and checks the warning, that the bad folder's file is unchanged, and that the valid project is normalized.
 tags:
 - spare
+- small-diff
 history:
 - at: 2026-12-23T07:48:19.062655+00:00
   actor: claude
@@ -90,3 +116,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade5ac89372d84dd320d7167dd404a4f39ed9028453feffdfb5630da1da8dc1cc
+- at: 2026-12-23T10:24:19.499753+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: spare
+    new: spare, small-diff
+- at: 2026-12-23T10:24:35.450927+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T10:24:35.922673+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

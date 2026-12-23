@@ -1,0 +1,59 @@
+title: Titles accept line breaks, so lotar list prints one ticket over several lines
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T10:45:23.517177+00:00
+modified: 2026-12-23T10:46:14.475370+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1642
+description: |-
+  A ticket title may contain line breaks. `lotar list` then prints one ticket over several lines, and the second line can look like another ticket. Agents and scripts that read the list line by line get wrong rows.
+
+  **Seen** (scratch workspace, built from `a0d07f09b`): a title of `One`, a line break, then `ABC-9 - Fake [Done] (High)` is saved by `lotar add`. `lotar list` prints:
+
+  ```text
+    ABC-2 - One
+  ABC-9 - Fake [Done] (High) [Todo] (Medium) | type: Feature | assignee: unassigned
+  ```
+
+  `lotar task edit <ID> --title` and `POST /api/tasks/add` save such titles too. MCP and sync pulls weren't tried.
+
+  **Cause**: `create` and `update` in `crates/lotar-tasks/src/services/task_service.rs` check only that the title isn't empty.
+
+  **Plan**: turn each run of line breaks and tabs (with the spaces around it) into one space instead of refusing the title, so a pull from Jira or GitHub or an agent's `add` never fails over it.
+
+  ## Done when
+  - [ ] Failing tests come first: add and edit in the CLI, REST and MCP.
+  - [ ] A new or changed title is saved on one line, through the shared service, so every way of writing gets it. `\n`, `\r\n` and tabs count; a title without them is saved unchanged.
+  - [ ] A title of only line breaks and spaces is still refused as empty.
+  - [ ] Saving the same multi-line title twice records no second change in the history.
+  - [ ] A ticket file that already holds a multi-line title still loads and isn't rewritten by reading it; `lotar list` shows it on one line.
+  - [ ] Descriptions and comments keep their line breaks.
+tags:
+- spare
+history:
+- at: 2026-12-23T10:45:24.776051+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-23T10:45:35.214538+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1642"]}'
+- at: 2026-12-23T10:46:14.208311+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T10:46:14.475370+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

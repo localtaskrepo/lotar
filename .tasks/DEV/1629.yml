@@ -1,16 +1,79 @@
 title: REST and MCP save any text as a ticket's due date, so the ticket drops out of the due filters
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T09:19:00.199449+00:00
-modified: 2026-12-23T10:22:08.409143+00:00
+modified: 2026-12-23T10:41:41.250458+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1623
   - DEV-1590
+  - DEV-1626
+  - DEV-1621
+comments:
+- date: 2026-12-23T10:40:36.797665+00:00
+  author: claude
+  text: |-
+    Every way of writing a ticket now reads due dates as the CLI does: relative dates are saved as the date they mean, unreadable ones are refused and change nothing.
+
+    - **Rule:** `resolve_due_date` in `crates/lotar-tasks/src/services/task_validation.rs`, used by create and update; the CLI uses the same parser and message. REST answers 400, MCP `-32602`. Empty still clears.
+    - **Old values:** a ticket with an unreadable due date loads and stays editable, also when a client sends that value back unchanged. A stored `tomorrow` that is set again becomes a date.
+    - **Automation:** a bad `set: due_date` is skipped, the rule's other fields apply, and the ticket comment and run notes give the reason. The preview and config validation warn too, except for templates, whose value is known only at the run.
+    - **Answers:** an option's `due_date` is checked when asked and when answered. `+3d` counts from the day of the answer.
+    - **Side effect:** `lotar scan` now stops at a comment with an unreadable `due`, as it does at an unknown priority; `docs/help/scan.md` says so.
+    - **Tests:** new `crates/lotar-lib/tests/dev1629_due_date_test.rs`, three more in `dev118_automation_set_plan_test.rs`; they failed before the fix. The run-notes line has no assertion of its own, the ticket comment with the same text does.
+    - **Overlap:** rebased onto `a0d07f09b` (DEV-1621); one conflict in `crates/lotar-lib/tests/integration.rs`, both test modules kept. Merges cleanly with main.
+  report:
+    commits:
+    - hash: febee1c69
+      what: due dates are checked in the ticket service
+    checks:
+    - command: npm run lint (its parts, run side by side)
+      result: passed
+    - command: 'cargo nextest: due date, automation, question, MCP, scan and API tests (1058)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: maps no UI specs to this change
+    - command: npm run test:agent and smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge
+  job: job-20261223T091954.361Z-1363
+  deleted_at: 2026-12-23T10:41:31.923215+00:00
+- date: 2026-12-23T10:41:32.038574+00:00
+  author: claude
+  text: |-
+    Every way of writing a ticket now reads due dates as the CLI does: relative dates are saved as the date they mean, unreadable ones are refused and change nothing.
+
+    - **Rule:** `resolve_due_date` in `crates/lotar-tasks/src/services/task_validation.rs`, used by create and update; the CLI uses the same parser and message. REST answers 400, MCP `-32602`. Empty still clears.
+    - **Old values:** a ticket with an unreadable due date loads and stays editable, also when a client sends that value back unchanged. A stored `tomorrow` that is set again becomes a date.
+    - **Automation:** a bad `set: due_date` is skipped, the rule's other fields apply, and the ticket comment and run notes give the reason. The preview and config validation warn too, except for templates, whose value is known only at the run.
+    - **Answers:** an option's `due_date` is checked when asked and when answered. `+3d` counts from the day of the answer.
+    - **Side effect:** `lotar scan` now stops at a comment with an unreadable `due`, as it does at an unknown priority; `docs/help/scan.md` says so.
+    - **Tests:** new `crates/lotar-lib/tests/dev1629_due_date_test.rs` and three more in `dev118_automation_set_plan_test.rs`, failing before the fix; a unit test for the run notes, added after it.
+    - **Overlap:** rebased onto `a0d07f09b` (DEV-1621); one conflict in `crates/lotar-lib/tests/integration.rs`, both test modules kept. Merges cleanly with main.
+  report:
+    commits:
+    - hash: eaffbf193
+      what: due dates are checked in the ticket service
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run side by side
+    - command: 'cargo nextest: due date, automation, question, MCP, scan and API tests'
+      result: passed
+      reason: 1058, before a last amend that only added one unit test; that test and the set_due_date tests pass on the final commit
+    - command: npm run test:changed
+      result: passed
+      reason: maps no UI specs to this change
+    - command: npm run test:agent and smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge
+  job: job-20261223T091954.361Z-1363
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae11240f5d8f13f15955eacf9ddf4be4cb0f9dd9b84011544d6760f6bf879f055
 description: |-
@@ -28,12 +91,12 @@ description: |-
   Not checked: automation `set: due_date` and the `set` of a comment answer. From the code, automation puts the value in the same task patch.
 
   ## Done when
-  - [ ] Failing tests come first, for REST add and update and for MCP create and update.
-  - [ ] The service that writes tickets does the check, so CLI, REST and MCP share one rule: relative dates (`tomorrow`, `+3d`) are saved as the date they mean, as the CLI does; unreadable text and impossible dates are refused with the CLI's message (REST: a 4xx), and the ticket stays unchanged.
-  - [ ] An empty value still clears the due date where it does now.
-  - [ ] A ticket that already holds an unreadable due date still loads, and other fields can be edited without touching it.
-  - [ ] Automation `set: due_date` and a comment answer's `set` are covered by a test; a bad value gives a clear error in the run's record.
-  - [ ] `docs/openapi.json`, `docs/help/task-model.md` and the MCP tool description say which values are accepted.
+  - [x] Failing tests come first, for REST add and update and for MCP create and update.
+  - [x] The service that writes tickets does the check, so CLI, REST and MCP share one rule: relative dates (`tomorrow`, `+3d`) are saved as the date they mean, as the CLI does; unreadable text and impossible dates are refused with the CLI's message (REST: a 4xx), and the ticket stays unchanged.
+  - [x] An empty value still clears the due date where it does now.
+  - [x] A ticket that already holds an unreadable due date still loads, and other fields can be edited without touching it.
+  - [x] Automation `set: due_date` and a comment answer's `set` are covered by a test; a bad value gives a clear error in the run's record.
+  - [x] `docs/openapi.json`, `docs/help/task-model.md` and the MCP tool description say which values are accepted.
 tags:
 - spare
 history:
@@ -76,3 +139,35 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae11240f5d8f13f15955eacf9ddf4be4cb0f9dd9b84011544d6760f6bf879f055
+- at: 2026-12-23T10:29:42.980594+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1626"]}'
+- at: 2026-12-23T10:40:37.122064+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1621"]}'
+- at: 2026-12-23T10:41:23.282227+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-23T10:41:31.923215+00:00
+  actor: claude
+  changes:
+  - field: comment#1.deleted_at
+    new: 2026-12-23T10:41:31.923215+00:00
+- at: 2026-12-23T10:41:40.977392+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T10:41:41.250458+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -1,0 +1,58 @@
+title: 'Automation: a huge time span passes config validate, then crashes lotar serve on every ticket change; 12h is refused though documented'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T10:41:33.741751+00:00
+modified: 2026-12-23T10:43:59.483455+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1632
+  - DEV-1590
+description: |-
+  An automation rule with a very large time span passes `lotar config validate`, then crashes lotar on every ticket change it is checked against. In a release build that ends `lotar serve`. The same validator refuses `12h`, which the docs and its own error message recommend.
+
+  **Seen** (scratch workspace, built from `a0d07f09b` unless noted):
+  - Rule `when: { created: { older_than: 99999999999d } }`, `on: updated`: `config validate` says the rules are valid. `lotar priority ABC-1 High` saves the change, then panics ("subtracting signed duration from timestamp overflowed").
+  - `when: { due_date: { within: 99999999999d } }` panics the same way once the ticket has a due date.
+  - `POST /api/tasks/update` with the first rule: the request gets no answer. The installed `0.18.0-next.2` server exits with code 134, because `[profile.release]` sets `panic = "abort"`.
+  - `lotar stats changed --since 99999999999d` panics too.
+  - `older_than: 12h` is refused: "unreadable older_than '12h'; use a number and a unit, such as 12h, 7d or 2w". `docs/help/automation.md:169` also promises `h`.
+
+  **Cause**
+  - Unchecked `now - duration`, `today + duration` and `today - duration` in `matches_past_moment` and `matches_date_conditions` (`crates/lotar-agent/src/services/automation_matching.rs`), and `now - off` in `parse_since_until` (`crates/lotar-core/src/utils/time.rs`). DEV-1590 already made `offset_from_local_today` there safe.
+  - `parse_duration_like` reads only days and weeks. Sprint lengths use it too (`sprint_status.rs`, `sprint_timing.rs`).
+
+  ## Done when
+  - [ ] Failing tests come first: `older_than`, `within` on a past moment and on `due_date`, `--since`, and `12h`.
+  - [ ] `lotar config validate` and saving rules over REST refuse a span too large to compute with, naming the field and the value.
+  - [ ] A rule file that already holds such a span never panics: the condition doesn't match, the ticket change is saved and the other rules still run.
+  - [ ] `lotar stats ... --since` with such a span gives a normal error and exit code 1.
+  - [ ] `12h` works in `older_than` and `within` for `created`, `modified` and `status_changed`, as documented. For `due_date`, which is compared by day, the docs say what hours do or validation refuses them.
+  - [ ] Which sprint lengths are accepted doesn't change.
+tags:
+- spare
+history:
+- at: 2026-12-23T10:41:35.479287+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1590"]}'
+- at: 2026-12-23T10:41:36.546742+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-23T10:43:59.326302+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T10:43:59.483455+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,16 +1,17 @@
 title: lotar scan stops at the first TODO with an invalid attribute, after it already created tickets for earlier ones
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T09:18:57.070239+00:00
-modified: 2026-12-23T09:30:22.787119+00:00
+modified: 2026-12-23T10:53:48.496522+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1623
   - DEV-261
+  - DEV-1630
 comments:
 - date: 2026-12-23T09:30:12.631977+00:00
   author: claude
@@ -51,8 +52,22 @@ comments:
       reason: left to the merge
     next: Review and merge
   job: job-20261223T091949.183Z-1362
+- date: 2026-12-23T10:53:35.385691+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `d0be9c3d9` (diff against the merge base: `scan_handler.rs`, `scan_service.rs`, new `dev1628_scan_failed_line_test.rs`, `docs/help/scan.md`), the ticket's Done when, DEV-1623, DEV-261 (comment kept in the help text) and AGENTS.md. Main hasn't changed these files since the branch point.
+    - **Failing first:** the 5 new tests fail on the merge base with real assertions (run in a detached copy, since removed) and pass here.
+    - **Done when, all met:** in a scratch workspace, `lotar scan` makes SC-1 and SC-2, leaves line 2 as it was, prints `❌ …/a.rs:2: Priority 'zzz' is not enabled…` and exits 1. `--format json` gives one object on stdout with `status: partial`, `summary`, and `status`/`task_id`/`message` per finding, old field names kept; the error envelope goes to stderr. `--dry-run` reports the same line, exits 1 and writes nothing. The test covers moved references and mentions.
+    - **Shared check:** CLI and REST both use `FindingCheck`, and the test compares what each one stores for 14 attribute cases. The REST response shape is unchanged, so `openapi.json` and the types don't need edits.
+    - **Reran:** `cargo nextest run -E 'test(/scan|anchor|mention|reference/)'` (193 passed), `cargo clippy -p lotar-lib --all-targets -D warnings`, `rustfmt --check` and `prettier --check` on the changed files, the 3 scan smoke specs (5 passed). `worktree.ts create` ran fine. Tree is clean afterwards.
+    - **Merge note:** DEV-1630 (in review) removes attribute blocks from scan titles. This branch's test `an_invalid_line_is_reported_and_the_later_steps_still_run` expects the title `first thing [priority=high]`. Whichever branch merges second must update that line.
+    - No new tickets filed.
+  job: job-20261223T093023.324Z-1372
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73f8fb917e3563b9f0bd16826bcd0fb27da92091b4a154c5c399a1c32380f7f9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ca342edeb100acd9167346d2872cafcf82d97da5b7e6dd519de36ad8f964db7
 description: |-
   One TODO with an attribute the project doesn't accept stops the whole `lotar scan` run. Tickets and source edits made before that line stay, and nothing after it is processed, on every rerun.
 
@@ -117,4 +132,32 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-23T10:46:06.025430+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ca342edeb100acd9167346d2872cafcf82d97da5b7e6dd519de36ad8f964db7
+- at: 2026-12-23T10:53:35.817570+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1630"]}'
+- at: 2026-12-23T10:53:36.215363+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T10:53:48.496522+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

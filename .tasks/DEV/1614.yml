@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T02:13:56.005254+00:00
-modified: 2026-12-23T09:16:31.308033+00:00
+modified: 2026-12-23T10:40:02.536996+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -16,6 +16,7 @@ relationships:
   - DEV-1590
   - DEV-1595
   - DEV-1622
+  - DEV-1631
 comments:
 - date: 2026-12-23T07:25:59.457894+00:00
   author: claude
@@ -79,9 +80,16 @@ comments:
       - Through an instance, a bundled finding that is sent again can message its job twice, as the fix agent said.
     - **UI:** no UI change, so no screenshots were needed.
   job: job-20261223T072614.963Z-1236
+- date: 2026-12-23T10:40:01.466821+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1614` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1614` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e13a865aa01def2ee673048462dbbba968e96bc999df595c19837f66c14a4d1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86d6bb03a13ae45e8d7ef50726edc3f49dc5102eb1671eeecb3e86d2f18ba7ae
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A382c5012b3e534b05730000606ffb84ae353d40225e8a8543be8c686b11e2a5c
 description: |-
   A `lotar` write from the command line waits 2 s for a busy task or sprint lock (`DEFAULT_STORAGE_LOCK_WAIT` in `crates/lotar-core/src/storage/safety.rs`), then fails with `Storage lock ... is still busy after 2 seconds; ... mutation was not run`. In a script that goes on after the error, that write is simply missing. Automation `run` commands already wait 30 s for this reason (DEV-1265, `RUN_LOCK_WAIT_MS` in `automation_service.rs`); an agent's own commands don't.
 
@@ -182,4 +190,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1622"]}'
+- at: 2026-12-23T10:34:35.296399+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1631"]}'
+- at: 2026-12-23T10:40:02.536996+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A382c5012b3e534b05730000606ffb84ae353d40225e8a8543be8c686b11e2a5c
 fix_provider: claude
