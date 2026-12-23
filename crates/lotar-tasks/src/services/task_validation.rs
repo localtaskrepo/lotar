@@ -38,6 +38,20 @@ pub fn parse_effort(raw: &str, current: Option<&str>) -> LoTaRResult<Option<Stri
     }
 }
 
+/// Check a tag against the project's `issue.tags` and return it trimmed.
+pub fn validate_tag(tag: &str, config: &ResolvedConfig) -> Result<String, String> {
+    let tag = tag.trim();
+    if tag.is_empty() {
+        return Err("Tag cannot be empty or whitespace".to_string());
+    }
+    let allowed = &config.tags.values;
+    if config.tags.has_wildcard() || allowed.iter().any(|value| value == tag) {
+        return Ok(tag.to_string());
+    }
+    let suggestion = find_closest_match(tag, allowed).map(|closest| format!(" Did you mean '{closest}'?")).unwrap_or_default();
+    Err(format!("Tag '{tag}' is not allowed in this project. Valid tags: {}.{suggestion}", allowed.join(", ")))
+}
+
 /// Validate a custom field name against project configuration, returning the
 /// canonical configured name when recognized.
 pub fn validate_custom_field_name(field_name: &str, config: &ResolvedConfig) -> Result<String, String> {

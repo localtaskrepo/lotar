@@ -243,3 +243,43 @@ fn rejected_answer_keeps_question_open_and_task_unchanged() {
     assert_eq!(std::fs::read(&path).unwrap(), before, "failed routing must not close the question");
     lotar(dir, "mallox").stdout_ok(&["comment", id, "--answer", "--", "Let me decide later"]);
 }
+
+/// An option sets only tags `lotar edit --tag` accepts too (DEV-1685).
+#[test]
+fn option_tags_outside_the_project_are_refused_when_asked_and_answered() {
+    let tf = TestFixtures::new();
+    let dir = tf.get_temp_path();
+    let created: Value = serde_json::from_str(&lotar(dir, "claude").stdout_ok(&["--format", "json", "add", "Tag it"])).unwrap();
+    let id = created["task"]["id"].as_str().unwrap();
+    let ask = |prompt: &'static str, set: &'static str| ["comment", id, "--question", prompt, "--option", "a: A", "--set", set];
+    let refused = |reporter: &str, args: &[&str]| {
+        let out = lotar(dir, reporter).output_of(args);
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(!out.status.success(), "{args:?} must be refused");
+        assert!(stderr.contains("Tag 'bogus' is not allowed in this project. Valid tags: frontend, backend."), "{stderr}");
+        stderr
+    };
+
+    // Any tag is allowed by default, so this question is stored.
+    lotar(dir, "claude").stdout_ok(&ask("Old?", "a:tags=frontend,bogus"));
+    let project = id.split_once('-').unwrap().0;
+    std::fs::write(dir.join(".tasks").join(project).join("config.yml"), "issue.tags: [frontend, backend]\n").unwrap();
+    let path = task_file(dir, id);
+    let before = std::fs::read(&path).unwrap();
+
+    refused("mallox", &["comment", id, "--answer", "a"]);
+    assert!(refused("claude", &ask("New?", "a:tags=backend,bogus")).contains("option 'a'"), "the option is named");
+    refused("claude", &["edit", id, "--tag", "bogus"]);
+    assert_eq!(std::fs::read(&path).unwrap(), before, "nothing was asked, answered or tagged");
+
+    lotar(dir, "mallox").stdout_ok(&["comment", id, "--answer", "--", "Neither"]);
+    lotar(dir, "claude").stdout_ok(&ask("Listed?", "a:tags=backend"));
+    lotar(dir, "mallox").stdout_ok(&["comment", id, "--answer", "a"]);
+    let shown: Value = serde_json::from_str(&lotar(dir, "claude").stdout_ok(&["--format", "json", "show", id])).unwrap();
+    assert_eq!(shown.get("task").unwrap_or(&shown)["tags"], json!(["backend"]), "{shown}");
+
+    // `tags=` clears the tags; no tag is checked.
+    lotar(dir, "claude").stdout_ok(&ask("Clear?", "a:tags="));
+    lotar(dir, "mallox").stdout_ok(&["comment", id, "--answer", "a"]);
+    assert!(!lotar(dir, "claude").stdout_ok(&["show", id]).contains("Tags:"), "the tags are cleared");
+}

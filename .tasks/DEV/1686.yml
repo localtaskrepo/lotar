@@ -1,11 +1,11 @@
 title: Editing an open question's text drops its options from lotar show and lotar comment
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T19:58:33.711698+00:00
-modified: 2026-12-23T23:47:26.550086+00:00
+modified: 2026-12-24T01:06:42.670449+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -47,11 +47,24 @@ comments:
 - date: 2026-12-23T23:46:43.918558+00:00
   author: claude
   text: 'Stalled since 2026-12-23T23:11Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-24T01:06:21.961862+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `32783a947` (one commit on `agent/DEV-1686`, merges cleanly with main `0d4c30fe6`), the ticket's Done when, the fix comment, `docs/help/comment.md`, the web UI editor (`view/composables/useTaskComments.ts` sends the full text, which the server now strips and rebuilds).
+    - **Done when:** all met. The shared `apply_comment_edit` in `task_questions.rs` is used by `update_comment_with_receipt`, which the CLI, REST (`routes/tasks/comments.rs`), MCP and `instance_writes.rs` all call. Options, recommended mark and "Several options may be chosen." are kept once; plain comments still get the text as sent; answers and reviews keep their stored data.
+    - **Failing test first:** in a detached copy with `crates/lotar-tasks/src` from the parent commit, `cli_edit_of_a_question_keeps_its_options` and `rest_and_mcp_edits_of_a_question_keep_its_options` both fail; they pass on the branch.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev809_comment_delete_test::/) | test(/task_questions::/) | test(/task_reviews::/) | test(/comment/)'`: 169 passed. `cargo clippy -p lotar-tasks -p lotar-lib --all-targets -D warnings`: clean. `rustfmt --check` on the changed files: clean.
+    - **Not run:** full `npm run lint` and the suites (the merge runs them). No UI file changed, so no browser check.
+    - **Findings:** none blocking, no minor tickets filed. No stray files; the docs in `comment.md`, `api-quick-reference.md` and `mcp-tools.md` match the behavior.
+  job: job-20261224T010306.992Z-41
 references:
 - file: crates/lotar-tasks/src/services/task_service.rs
 - file: crates/lotar-tasks/src/services/task_questions.rs
 - file: view/utils/questions.ts
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A142438c036c15715052503ccca9bb38bcc2d857e20e2c0943048df5642c04db5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c0bdfee93564b833186f9aec84b95f69364571f9044298775619fc36bfdca00
 description: |-
   Editing the text of an open question removes its options from `lotar comment` and `lotar show`. The question still accepts only those options, so an agent or person reading it in the terminal can't see what to answer. Found in DEV-1683 with a build of `6d1d7bea6`.
 
@@ -193,4 +206,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1694"]}'
+- at: 2026-12-24T01:03:47.114878+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c0bdfee93564b833186f9aec84b95f69364571f9044298775619fc36bfdca00
+- at: 2026-12-24T01:06:37.558453+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-24T01:06:42.670449+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
 fix_provider: claude

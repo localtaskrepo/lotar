@@ -46,25 +46,7 @@ impl<'a> CliValidator<'a> {
 
     /// Validate tag against project configuration
     pub fn validate_tag(&self, tag: &str) -> LoTaRResult<String> {
-        let normalized = tag.trim();
-        if normalized.is_empty() {
-            return Err("Tag cannot be empty or whitespace".into());
-        }
-
-        if self.config.tags.has_wildcard() {
-            // Any tag is allowed
-            Ok(normalized.to_string())
-        } else if self.config.tags.values.contains(&normalized.to_string()) {
-            Ok(normalized.to_string())
-        } else {
-            let suggestion = crate::services::task_validation::find_closest_match(normalized, &self.config.tags.values);
-            let suggestion_text = match suggestion {
-                Some(s) => format!(" Did you mean '{}'?", s),
-                None => String::new(),
-            };
-
-            Err(format!("Tag '{}' is not allowed in this project. Valid tags: {}.{}", normalized, self.config.tags.values.join(", "), suggestion_text).into())
-        }
+        crate::services::task_validation::validate_tag(tag, self.config).map_err(Into::into)
     }
 
     /// Validate custom field name against project configuration

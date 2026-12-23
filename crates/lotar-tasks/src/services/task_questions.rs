@@ -303,6 +303,10 @@ fn validate_option_set(key: &str, set: &OptionSet, config: &ResolvedConfig) -> L
     if let Some(effort) = set.effort.as_deref().filter(|effort| !effort.trim().is_empty()) {
         crate::utils::effort::parse_effort(effort).map_err(|err| invalid(format!("effort: {err}")))?;
     }
+    // Blank tags are dropped when the set is applied, so `tags=` clears them.
+    for tag in set.tags.iter().flatten().filter(|tag| !tag.trim().is_empty()) {
+        validation::validate_tag(tag, config).map_err(invalid)?;
+    }
     Ok(())
 }
 
