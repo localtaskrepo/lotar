@@ -1,0 +1,52 @@
+title: stats and changelog with --tasks-dir and no default.project take the project from the current folder and come back empty
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-23T19:32:59.372091+00:00
+modified: 2026-12-23T19:33:47.735654+00:00
+effort: 2.30pt
+relationships:
+  depends_on:
+  - DEV-1656
+  related:
+  - DEV-1656
+description: |-
+  Found reviewing DEV-1656, also named in its fix comment.
+
+  `get_effective_project_name` in `crates/lotar-core/src/project.rs:7` falls back to `detect_project_name()`, which reads the current folder. With `--tasks-dir` or `LOTAR_TASKS_DIR` pointing at another workspace without `default.project`, `lotar stats changed` and `lotar changelog` filter on a prefix made from the wrong folder and answer empty with exit 0.
+
+  ## Done when
+  - [ ] A failing test first: tasks dir in repo w1 without `default.project`, command run in another folder.
+  - [ ] Without `--project` or `default.project`, stats and changelog take the project from the tasks directory's workspace (or span all projects when it has several), not from the current folder.
+  - [ ] `--project` and `default.project` still win.
+  - [ ] `docs/help/stats.md` and `changelog.md` say which project is used.
+tags:
+- history
+- cli
+history:
+- at: 2026-12-23T19:33:14.013704+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1656"]}'
+- at: 2026-12-23T19:33:15.813388+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T19:33:36.028562+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1656"]}'
+- at: 2026-12-23T19:33:45.092012+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"blocks":["DEV-1656"]}'
+- at: 2026-12-23T19:33:47.735654+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1656"]}'

@@ -1,0 +1,69 @@
+title: 'Unreadable LOTAR_* variables are ignored without a warning: LOTAR_AUTO_IDENTITY=0 leaves identity detection on'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T19:30:43.986368+00:00
+modified: 2026-12-23T19:33:13.567938+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1675
+description: |-
+  A `LOTAR_*` variable with a value LoTaR can't read is ignored without a word, so the setting the user turned on or off keeps its old value. Found in the spare pass DEV-1675, reproduced on a build of `91d342b06`.
+
+  ## Found
+
+  - `LOTAR_AUTO_IDENTITY=0` and `=off` leave identity detection on; `lotar whoami` still answers from git. Only `false` turns it off.
+  - `LOTAR_STRICT_MEMBERS=yes` or `=maybe`, `LOTAR_PORT=abc` (outside `serve`) and `LOTAR_SPRINTS_DEFAULT_CAPACITY_POINTS=x`: the command runs, exits 0 and prints no warning.
+  - The same mistake as a flag is refused: `lotar --config strict_members=maybe list` exits 1 with `strict_members must be 'true' or 'false', got 'maybe'`. `lotar serve` also refuses `LOTAR_PORT=abc`.
+
+  ## Cause
+
+  `apply_env_overrides` in `crates/lotar-core/src/config/env_overrides.rs` collects these errors in `EnvOverrideReport.errors`. Only `crates/lotar-lib/src/cli/handlers/serve_handler.rs` (about line 122) reads them, and only for `server_port`.
+
+  ## Fix
+
+  Warn, don't refuse: a variable in a shell profile applies to every command, so one typo shouldn't stop all of them.
+
+  ## Done when
+
+  - [ ] A CLI command that loads the config prints one warning per unreadable variable on stderr, with its name, the value it got and the accepted values. It then runs with the value of the next layer (project, home, global, default) and keeps its exit code.
+  - [ ] The warning appears once per command, though the config is resolved several times. Stdout stays the same, so `--format json` output still parses.
+  - [ ] `lotar serve` and `lotar mcp` print the warnings once at start, on stderr. `lotar serve` still refuses an unreadable `LOTAR_PORT`.
+  - [ ] A readable value gives no warning, and neither does a variable that isn't set.
+  - [ ] When a setting has two variables (`LOTAR_PORT`, `LOTAR_SERVER_PORT`), the first one set still decides: if it is unreadable, the second isn't used.
+  - [ ] `docs/help/environment.md` says what happens with an unreadable value.
+  - [ ] Tests cover a true/false variable, a number and the JSON output, and failed before the fix.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-23T19:30:44.819255+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1675"]}'
+- at: 2026-12-23T19:30:46.413064+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T19:30:58.790329+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: cli
+- at: 2026-12-23T19:33:12.996680+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-23T19:33:13.567938+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

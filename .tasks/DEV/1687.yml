@@ -1,0 +1,82 @@
+title: 'Archived tickets: lotar task at fails and task diff is empty when the commit is given as HEAD~1'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T19:58:34.608192+00:00
+modified: 2026-12-23T19:59:06.161038+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1683
+references:
+- file: crates/lotar-lib/src/services/git_history/commits.rs
+- file: crates/lotar-lib/src/cli/handlers/task/history.rs
+- file: crates/lotar-lib/tests/task_history_git_test.rs
+description: |-
+  For an archived ticket, `lotar task at` fails and `lotar task diff` prints nothing (exit 0) when the commit is given as `HEAD~1` instead of a hash from `lotar task history`. The empty diff reads as "nothing changed". Found in DEV-1683 with a build of `6d1d7bea6`.
+
+  ## Reproduce
+
+  Commit ticket DEMO-4, commit a status change, then `lotar task archive 4` and commit that:
+
+  ```sh
+  lotar task at 4 HEAD~1                    # git show failed: path '.tasks/DEMO/@archive/4.yml' exists on disk, but not in 'HEAD~1'
+  lotar task at 4 <hash of HEAD~1>          # works
+  lotar task diff 4 --commit HEAD~1         # empty, exit 0
+  lotar task diff 4 --commit <same hash>    # shows the status change
+  ```
+
+  `task at` also fails with a full hash when that commit didn't touch the ticket, for example a code commit made before the archive. For tickets that never moved, `HEAD~1` works.
+
+  ## Cause
+
+  `path_at_commit` in `crates/lotar-lib/src/services/git_history/commits.rs` finds the file's old path by comparing the text you typed with the hashes that touched the ticket. Anything else falls back to today's path, in `@archive/`. `resolve_commit` in the same file already turns `HEAD~1`, a branch or a tag into a full hash. For a commit that didn't touch the ticket, the path is the one from the last ticket commit before it.
+
+  ## Done when
+
+  - [ ] `task at` and `task diff --commit` give the same result for `HEAD~1`, a branch, a tag, a short hash and the full hash, for archived tickets.
+  - [ ] `task at` shows an archived ticket at an earlier commit that didn't touch it.
+  - [ ] A commit from before the ticket existed gives a clear error, not git's raw message.
+  - [ ] Tests that failed before the fix cover the first two points.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-23T19:58:35.115108+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1683"]}'
+- at: 2026-12-23T19:58:35.724774+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T19:58:36.972605+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-lib/src/services/git_history/commits.rs
+- at: 2026-12-23T19:58:37.093566+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-lib/src/cli/handlers/task/history.rs
+- at: 2026-12-23T19:58:37.218878+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-lib/tests/task_history_git_test.rs
+- at: 2026-12-23T19:59:05.938851+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-23T19:59:06.161038+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

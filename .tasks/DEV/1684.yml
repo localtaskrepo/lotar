@@ -1,0 +1,118 @@
+title: 'Next builds get too few free macOS runners: three attempts are not enough'
+status: HelpNeeded
+priority: Medium
+type: Bug
+reporter: claude
+assignee: mallox
+created: 2026-12-23T19:45:02.529991+00:00
+modified: 2026-12-23T19:46:42.199141+00:00
+relationships:
+  related:
+  - DEV-1665
+  - DEV-1641
+  - DEV-1523
+  - DEV-1672
+comments:
+- date: 2026-12-23T19:45:12.678279+00:00
+  author: claude
+  text: |-
+    Background for the question below: every option except the paid one is free, and none is proven yet.
+
+    - **Intel:** GitHub's staff say the shortage hits the arm64 Macs and Intel only occasionally. Our two Intel jobs on 2026-12-21 started within seconds, but that is a small sample. Building is slower there.
+    - **More attempts:** each one blocks newer builds for about 15 minutes or more. GitHub's staff say rerunning doesn't reliably help.
+    - **Wait:** GitHub expects roughly normal service over January and February. Until then many next builds, and perhaps v0.18.0, come late.
+    - **Paid:** larger macOS runners cost money per minute; I did not look up the price.
+- date: 2026-12-23T19:45:13.584682+00:00
+  author: claude
+  text: |-
+    GitHub has too few free macOS runners: next.7 failed all three attempts. How should next builds get theirs?
+
+    Options:
+    - intel: Try GitHub's free Intel Macs (recommended)
+    - attempts: Stay on arm64, allow more attempts
+    - wait: Change nothing until GitHub adds Macs
+    - paid: Pay for larger GitHub runners
+  question:
+    options:
+    - key: intel
+      label: Try GitHub's free Intel Macs
+    - key: attempts
+      label: Stay on arm64, allow more attempts
+    - key: wait
+      label: Change nothing until GitHub adds Macs
+    - key: paid
+      label: Pay for larger GitHub runners
+    recommended: intel
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c65f444277e8bfd6d2bb675cfef06a0ead8766b810480d134ad867e3661b4e2
+description: |-
+  Split from DEV-1665. `v0.18.0-next.7` used all three attempts on 2026-12-23 and still has no files: GitHub had no free macOS runner. The last usable next build is `next.2` (2026-12-22), and DEV-1523 (due 2026-12-28) needs one that has served for a day.
+
+  **Seen**
+  - From `next.1` to attempt 1 of `next.8`, 14 of 26 macOS jobs that started looking for a runner got none within 15 minutes. All ask for `macos-latest` (arm64).
+  - GitHub's own answers call it a shortage of arm64 Macs; more machines are due in January and February: https://github.com/orgs/community/discussions/211885 and https://github.com/actions/runner-images/issues/15291
+  - A build needs four macOS jobs: two builds, then two signings.
+
+  **Rule:** no paid or self-hosted runners unless the owner says so (DEV-1641).
+
+  ## Done when
+  - [ ] The owner has chosen how next builds get their macOS runners (question below).
+  - [ ] `release.yml` / `next-prerelease.mjs`, their tests and `docs/release-guide.md` match the choice.
+  - [ ] With Intel runners: both macOS binaries are built and signed there, and run on their own architecture; stable releases use the same jobs.
+  - [ ] A next build after the change has all its files, checked with `gh run list -w Release`. If runners are still missing, ask again with the new numbers.
+tags:
+- triaged
+history:
+- at: 2026-12-23T19:45:08.708340+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triage-start
+- at: 2026-12-23T19:45:09.528331+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: triage-start
+    new: ''
+- at: 2026-12-23T19:45:29.013736+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+- at: 2026-12-23T19:45:29.573227+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triage-start
+- at: 2026-12-23T19:45:29.917651+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: triage-start
+    new: ''
+- at: 2026-12-23T19:46:19.376313+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ''
+    new: triaged
+- at: 2026-12-23T19:46:26.066415+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c65f444277e8bfd6d2bb675cfef06a0ead8766b810480d134ad867e3661b4e2
+- at: 2026-12-23T19:46:42.199141+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox

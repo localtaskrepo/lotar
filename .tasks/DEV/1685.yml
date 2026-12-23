@@ -1,0 +1,82 @@
+title: A question option can set a tag the project doesn't allow, and the answer saves it
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T19:58:32.072793+00:00
+modified: 2026-12-23T19:58:59.572128+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1683
+references:
+- file: crates/lotar-tasks/src/services/task_questions.rs
+- file: crates/lotar-lib/src/cli/validation.rs
+- file: crates/lotar-lib/tests/dev488_question_comments_test.rs
+description: |-
+  A question option can set a tag the project doesn't allow. lotar accepts it when the question is asked, and the answer then saves the tag on the ticket. `lotar edit --tag` refuses the same tag. Found in DEV-1683 with a build of `6d1d7bea6`.
+
+  ## Reproduce
+
+  In a scratch project with `issue.tags` set to `frontend, backend`:
+
+  ```sh
+  lotar comment DEMO-1 --question "Tag?" --option "a: A" --set "a:tags=bogus"   # accepted
+  lotar comment DEMO-1 --answer a                                              # accepted, saves tag bogus
+  lotar edit DEMO-1 --tag bogus                                                # refused: Tag 'bogus' is not allowed
+  ```
+
+  `docs/help/comment.md` says "values the project does not allow are refused when you ask". A wrong status is refused that way.
+
+  ## Cause
+
+  `validate_option_set` in `crates/lotar-tasks/src/services/task_questions.rs` checks status, priority, type, due date and effort, but not `tags`. The tag check is `validate_tag` in `crates/lotar-lib/src/cli/validation.rs`, which `lotar-tasks` can't call as it stands.
+
+  ## Done when
+
+  - [ ] Asking a question whose option sets a tag outside `issue.tags` fails, names the option and lists the valid tags, as for a wrong status.
+  - [ ] Answering a question already stored with such a tag fails too and leaves the ticket unchanged.
+  - [ ] A project that allows any tag (the default) works as before.
+  - [ ] The CLI and this check share one tag rule, not two copies.
+  - [ ] A test that failed before the fix covers asking and answering.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-23T19:58:33.270042+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1683"]}'
+- at: 2026-12-23T19:58:34.039739+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T19:58:35.471234+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-tasks/src/services/task_questions.rs
+- at: 2026-12-23T19:58:35.619806+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-lib/src/cli/validation.rs
+- at: 2026-12-23T19:58:35.772339+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-lib/tests/dev488_question_comments_test.rs
+- at: 2026-12-23T19:58:59.391335+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-23T19:58:59.572128+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

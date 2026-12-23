@@ -1,10 +1,11 @@
 title: 'Web UI Insights: effort totals of several huge valid efforts become Infinity'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-23T16:17:31.434272+00:00
-modified: 2026-12-23T19:16:53.958400+00:00
+modified: 2026-12-23T20:10:06.588515+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -52,6 +53,23 @@ comments:
       reason: the merge runs them
     next: Review by an agent on another model, then merge
   job: job-20261223T161836.757Z-1630
+- date: 2026-12-23T19:52:22.571565+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T19:16Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T20:08:51.763273+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `e636b397c` (only commit on `agent/DEV-1664`; no newer ticket branch). 6 files: `view/utils/insightsMetrics.ts`, `insightsContext.ts`, `SprintMeta.vue`, `StatTile.vue`, two specs.
+    - Done when: totals cap at `Number.MAX_VALUE` for points and hours (`addCapped`, same as `add_capped`'s upper clamp); the new `roundTenth` stops `value * 10` from overflowing again; every caller of `effortTotals`/`effortText` is covered (Planning tile and its breakdown, Team Open effort, sprint Estimated row). Normal totals still round to one decimal (existing tests pass).
+    - Test first: I ran the new specs against `main`'s code and they failed (`Infinity`, `EstimatedInfinity of 4 pts`). On the branch, `npx vitest run --config view/vitest.config.ts` on both specs: 17 passed.
+    - Lint on the changed code: `npm run lint:frontend`, `oxlint`, `eslint view`, and `prettier --check` on the changed files all passed. Rust is unchanged.
+    - UI: I read the fix agent's 48 before/after screenshots. Then I served this branch's web build (`lotar serve --web-ui-path`) on a scratch workspace with two `1e308pt` tickets and took my own: Planning, Team and Sprints, light and dark, at 1920, 1440 and 390 px. All 18 show `1.7976931348623157e+308`, none shows `Infinity`, and no page scrolls sideways (`scrollWidth` equals the viewport width).
+    - Side note, no finding: `lotar add --effort 1e308pt` stores `9223372036854775807pt`, so only an effort written straight into the YAML can reach this path. A single field like `1e308pt 1e308pt` parses as no estimate (`finishEffort`), not `Infinity`.
+    - The shortened hover label ("Estim…") the fix agent noted only appears next to absurd numbers. I didn't file it.
+    - No minor findings, and no tickets filed.
+  job: job-20261223T200339.814Z-725
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50c5dd8ddc88067b1774b733d9df74ea33fa582e00efb9ecafd1897da408846a
 - attachment: insights-breakdown-after-dark-1440.47a94ab8e932289de6669ad1a2c3f985.png
@@ -102,6 +120,7 @@ references:
 - attachment: sprints-capacity-before-light-1440.cec8033bc94a91a36c5123aee4d393f0.png
 - attachment: sprints-capacity-before-light-1920.8acc099629d5257a874b1548d72faa48.png
 - attachment: sprints-capacity-before-light-390.3bc613d9088fe3f3efd2fd3aea6c0050.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeefd4d970c69ffcf9409fffd19b12d993e4b4de5e939c2acc8246df143986454
 description: |-
   Left over from DEV-1636: the CLI and sprint totals now cap a total that would not be finite at the largest number, but the web Insights page adds efforts in the browser (`view/utils/insightsMetrics.ts`) without a cap. Only absurd values (two tickets at `1e308pt`) reach it.
 
@@ -434,4 +453,41 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T19:52:19.790144+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T19:52:20.070119+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-23T20:04:13.703183+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeefd4d970c69ffcf9409fffd19b12d993e4b4de5e939c2acc8246df143986454
+- at: 2026-12-23T20:09:43.499220+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-23T20:10:06.588515+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

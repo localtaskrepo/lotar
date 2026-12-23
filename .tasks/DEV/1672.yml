@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T18:51:50.360606+00:00
-modified: 2026-12-23T18:53:59.956350+00:00
+modified: 2026-12-23T19:45:06.069949+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1641
   - DEV-1662
+  - DEV-1684
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
@@ -79,3 +80,8 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-23T19:45:06.069949+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1684"]}'

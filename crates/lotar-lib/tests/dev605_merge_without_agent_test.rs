@@ -570,6 +570,114 @@ fn a_tracked_change_in_the_main_checkout_still_hands_off_the_push() {
     assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
 }
 
+/// Commit the tasks directory `tasks` with a second ticket, push it and leave
+/// a pending change in that ticket for the merge to amend. The amend's commit
+/// then changes the ticket again, as another session's comment does. The
+/// ticket's path in the repository.
+fn ticket_changed_after_the_amend(repo: &Repo, tasks: &str) -> String {
+    let other = TaskService::create(
+        &mut repo.fixtures.create_storage(),
+        TaskCreate { title: "Another ticket".to_string(), project: Some("MRG".to_string()), reporter: Some("Agent Tests".to_string()), ..Default::default() },
+    )
+    .expect("create task");
+    assert_eq!(other.id, "MRG-2");
+    git(repo.root(), &["add", "."]);
+    git(repo.root(), &["commit", "-qm", "Track tasks"]);
+    git(repo.root(), &["push", "-q"]);
+    git(repo.fix_worktree(), &["merge", "-q", "--ff-only", &repo.main]);
+    repo.commit_fix("feature.txt", "feature\n");
+    let ticket = format!("{tasks}/MRG/2.yml");
+    let path = repo.root().join(&ticket);
+    fs::write(&path, format!("{}# pending change\n", fs::read_to_string(&path).expect("ticket"))).expect("write ticket");
+    let hook = repo.root().join(".git/hooks/post-commit");
+    fs::create_dir_all(hook.parent().expect("hooks")).expect("hooks dir");
+    fs::write(&hook, format!("#!/bin/sh\necho '# late change' >> '{}'\n", path.display())).expect("write hook");
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).expect("chmod");
+    ticket
+}
+
+/// The merge pushed past `ticket`, changed after the amend, without an agent.
+fn assert_pushed_past(repo: &Repo, tasks: &str, ticket: &str) {
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    let committed = git(repo.root(), &["show", &format!("HEAD:{ticket}")]);
+    assert!(committed.contains("pending change") && !committed.contains("late change"), "only the change before the amend is committed: {committed}");
+    assert!(fs::read_to_string(repo.root().join(ticket)).expect("ticket").contains("late change"), "the late change is kept");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(
+        merged.text.contains(&format!("Left pending `{tasks}` changes in the working tree for the next commit")) && merged.text.contains(ticket),
+        "{}",
+        merged.text
+    );
+}
+
+/// DEV-1659: a ticket file another session changed after the amend can't be
+/// in the pushed commits: lotar pushes and leaves the change for the next one.
+#[test]
+fn a_ticket_changed_after_the_amend_doesnt_stop_the_push() {
+    let repo = Repo::new(CHECKS);
+    let ticket = ticket_changed_after_the_amend(&repo, ".tasks");
+    assert_pushed_past(&repo, ".tasks", &ticket);
+}
+
+/// DEV-1659: the tasks directory is the configured one, not a folder named
+/// `.tasks` at the top; `[` in its name is no pattern.
+#[test]
+fn a_ticket_changed_in_a_renamed_tasks_subfolder_doesnt_stop_the_push() {
+    let mut repo = Repo::new(CHECKS);
+    let tasks = "planning/[work] tickets";
+    let tasks_root = repo.root().join(tasks);
+    fs::create_dir_all(repo.root().join("planning")).expect("folder");
+    fs::rename(&repo.fixtures.tasks_root, &tasks_root).expect("move the tasks directory");
+    repo.fixtures.tasks_root = tasks_root;
+    let ticket = ticket_changed_after_the_amend(&repo, tasks);
+    assert_pushed_past(&repo, tasks, &ticket);
+}
+
+/// DEV-1659: a tracked change outside the tasks directory holds the push back
+/// also when ticket files changed; the hand-off names only that change.
+#[test]
+fn a_tracked_change_next_to_a_changed_ticket_still_hands_off_the_push() {
+    let repo = Repo::new(CHECKS);
+    let ticket = ticket_changed_after_the_amend(&repo, ".tasks");
+    fs::write(repo.root().join("README.md"), "edited in the main checkout\n").expect("write");
+    let pushed = repo.remote_head();
+
+    let (_, prompt) = repo.merge();
+
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("the main checkout has uncommitted changes, so lotar didn't push") && prompt.contains("README.md"), "{prompt}");
+    assert!(!prompt.contains(&ticket), "the ticket file doesn't hold the push back: {prompt}");
+    assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
+}
+
+/// DEV-1659: with the tickets kept outside the repository (`.tasks` is a
+/// link), their changes aren't in it: a clean checkout is pushed without a
+/// word about them, and a tracked change still holds the push back.
+#[test]
+fn a_tasks_directory_outside_the_repository_changes_nothing_for_the_push() {
+    for dirty in [false, true] {
+        let repo = Repo::new(CHECKS);
+        let elsewhere = repo.outside.path().join("tickets");
+        fs::rename(&repo.fixtures.tasks_root, &elsewhere).expect("move the tasks directory");
+        std::os::unix::fs::symlink(&elsewhere, &repo.fixtures.tasks_root).expect("link");
+        ticket_changed_after_the_amend(&repo, ".tasks");
+        if dirty {
+            fs::write(repo.root().join("README.md"), "edited in the main checkout\n").expect("write");
+        }
+
+        let (_, prompt) = repo.merge();
+
+        assert_eq!(prompt.is_some_and(|prompt| prompt.contains("uncommitted changes, so lotar didn't push")), dirty);
+        assert_eq!(repo.remote_head() == git(repo.root(), &["rev-parse", "HEAD"]), !dirty, "pushed only from a clean checkout");
+        assert!(!repo.comments().iter().any(|comment| comment.text.contains("Left pending")), "no ticket change to name");
+    }
+}
+
 /// DEV-1199: lotar's merge hands off before landing (the ticket's worktree
 /// holds uncommitted changes) and the merge agent leaves the fast-forward to
 /// lotar. lotar's fallback fast-forward then pushes, as its own merge would.

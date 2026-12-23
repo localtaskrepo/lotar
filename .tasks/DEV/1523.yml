@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-21T08:33:06.308156+00:00
-modified: 2026-12-23T18:37:01.324762+00:00
+modified: 2026-12-23T19:45:06.066072+00:00
 due_date: 2026-12-28
 relationships:
   blocks:
@@ -111,6 +111,8 @@ relationships:
   - DEV-1649
   - DEV-1653
   - DEV-1626
+  - DEV-1651
+  - DEV-1684
 releases:
 - 34
 description: |-
@@ -641,3 +643,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1626"]}'
+- at: 2026-12-23T19:32:27.869831+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1651"]}'
+- at: 2026-12-23T19:45:06.066072+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1684"]}'

@@ -1,17 +1,18 @@
 title: lotar help relationships, reference and timeline say "No help available"; lotar task help edit skips the full-page line
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T14:03:12.464287+00:00
-modified: 2026-12-23T19:27:18.939256+00:00
+modified: 2026-12-23T19:32:54.473333+00:00
 effort: 3.96pt
 relationships:
   depends_on:
   - DEV-1637
   related:
   - DEV-1637
+  - DEV-1675
+  - DEV-1523
 comments:
 - date: 2026-12-23T17:48:22.744333+00:00
   author: claude
@@ -93,10 +94,47 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51406254588, on `c403c1261483` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T19:27:52.956563+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `6d1d7bea6`
+
+    - LoTaR fast-forwarded `main` to `91d342b06` and amended `.tasks`; I amended the later `.tasks` edits (`1651`, `1661`, `1675`) into it: `6d1d7bea6`.
+    - Pushed `eb39dc1e0..6d1d7bea6` to `origin/main`; the main checkout is clean.
+    - No rule or agent profile files changed: `lotar trust` not needed.
+    - Checks: lint, test:agent, smoke passed on CI (run above); I reran none.
+    - No next steps left by the fix or review comments: no follow-up ticket.
+  report:
+    commits:
+    - hash: 6d1d7bea6
+      what: DEV-1651 help topics for task subcommands, group help matches --help
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51406254588 on c403c1261 (clean rebase to 91d342b06, same tree change)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51406254588
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51406254588
+  job: job-20261223T182442.510Z-664
+- date: 2026-12-23T19:32:25.822760+00:00
+  author: automation
+  text: DEV-1651 is on main (`@localtaskrepo/lotar` at `6d1d7bea6`, `step lotar` at `6d1d7bea6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6d1d7bea604acd89db30023c0a438b78136c7f4a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf55a1d85070072be5e5fd82383c128bc85108c82b49f6deddade772c15a75d7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af531d6c88c9982f349368696312ea53d722572f8aff1bcd6e7aa07a066b98c5e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af605b7d2510b63bf711e2f0adfbe39d842e0aa1341e0e5cdb79b6af430aba1f6
+releases:
+- 34
 description: |-
   Found in the review of DEV-1637 (its evidence, left out of its Done when).
 
@@ -232,4 +270,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af605b7d2510b63bf711e2f0adfbe39d842e0aa1341e0e5cdb79b6af430aba1f6
+- at: 2026-12-23T19:28:07.178485+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: help, cli, spare
+    new: help, cli, spare, live-pending
+- at: 2026-12-23T19:31:00.476531+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1675"]}'
+- at: 2026-12-23T19:32:24.869566+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T19:32:27.870917+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T19:32:48.103342+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: help, cli, spare, live-pending
+    new: help, cli, spare, live-closing
+- at: 2026-12-23T19:32:50.654824+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T19:32:53.529404+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T19:32:54.473333+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: help, cli, spare, live-closing
+    new: help, cli, spare
 fix_provider: claude

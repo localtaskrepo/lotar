@@ -1,0 +1,74 @@
+title: Assigning @me without a known identity removes the present assignee and reports success
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T19:30:45.782486+00:00
+modified: 2026-12-23T19:33:39.113994+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1675
+description: |-
+  When LoTaR can't tell who the current user is (no `default.reporter`, no git user in the repository, no `USER`, such as in a container or CI job), `@me` counts as "nobody". Setting the assignee to `@me` then removes the present assignee, and the command reports success. Found in the spare pass DEV-1675, reproduced on a build of `91d342b06`.
+
+  ## Found
+
+  Ticket assigned to `bob`, no identity:
+
+  | Command | Result |
+  | --- | --- |
+  | `lotar assignee 1 @me` | exit 0, `assignee changed: bob -> -` |
+  | `lotar assignee 1 @me --dry-run` | `Would change ACME-1 assignee from bob to @me` |
+  | `lotar status 1 inprogress --assignee @me` | exit 0, `assignee cleared (was bob)` |
+  | MCP `task_update` with `assignee: "@me"` | success, assignee removed |
+  | `lotar task edit 1 --assignee @me` (or `--reporter @me`) | `updated successfully`, nothing changed |
+  | `lotar add me1 --assignee @me` | created without an assignee, no warning |
+
+  `lotar list assignee:@me` already does it right: exit 1, `Could not resolve @me: no identity configured (default_reporter, git user.name, or USER env)`.
+
+  ## Cause
+
+  `resolve_me_alias_for_project` in `crates/lotar-core/src/utils/identity.rs` returns `None` for an unknown user, and callers take `None` as "clear" or "leave out": `crates/lotar-tasks/src/services/task_service.rs` (create about line 715, update about lines 1689 and 1799), `crates/lotar-lib/src/cli/handlers/task/edit.rs` (about lines 151 and 165) and `crates/lotar-lib/src/cli/handlers/mod.rs` (about line 264).
+
+  ## Done when
+
+  - [ ] Every command in the table, also with `--dry-run`, exits 1 with the message `lotar list` gives, and saves nothing: with `lotar status ... --assignee @me` the status doesn't change either.
+  - [ ] MCP returns invalid params and REST 400 `INVALID_ARGUMENT` for an assignee or reporter `@me` that can't be resolved, on create and on update. (REST wasn't tried in the pass; it uses the same service.)
+  - [ ] `--clear` and an empty value still clear the assignee.
+  - [ ] A configured `default.assignee: "@me"` or `default.reporter: "@me"` that can't be resolved doesn't stop `lotar add`: the field stays empty, as now. Only a value given with the command or request is refused.
+  - [ ] With an identity, `@me` works as before.
+  - [ ] Tests cover the CLI, REST and MCP cases and failed before the fix.
+  - [ ] `docs/help/assignee.md` says that `@me` is refused when no identity is found.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-23T19:30:46.648799+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1675"]}'
+- at: 2026-12-23T19:30:47.953194+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T19:30:59.396593+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: cli
+- at: 2026-12-23T19:33:38.468877+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-23T19:33:39.113994+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

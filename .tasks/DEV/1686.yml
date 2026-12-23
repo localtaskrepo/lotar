@@ -1,0 +1,82 @@
+title: Editing an open question's text drops its options from lotar show and lotar comment
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T19:58:33.711698+00:00
+modified: 2026-12-23T19:59:04.360507+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1683
+references:
+- file: crates/lotar-tasks/src/services/task_service.rs
+- file: crates/lotar-tasks/src/services/task_questions.rs
+- file: view/utils/questions.ts
+description: |-
+  Editing the text of an open question removes its options from `lotar comment` and `lotar show`. The question still accepts only those options, so an agent or person reading it in the terminal can't see what to answer. Found in DEV-1683 with a build of `6d1d7bea6`.
+
+  ## Reproduce
+
+  ```sh
+  lotar comment DEMO-4 --question "Which color?" --option "a: Red" --option "b: Blue" --no-other
+  lotar comment DEMO-4 --edit 1 "Which colour?"
+  lotar show DEMO-4     # [open question] ann: Which colour?   (no options)
+  ```
+
+  `docs/help/comment.md` says the comment's `text` "keeps the question with its options" so that `lotar show`, older lotar versions and agents reading the YAML see everything. The options are still stored under `question.options`.
+
+  ## Cause
+
+  `update_comment_with_receipt` in `crates/lotar-tasks/src/services/task_service.rs` replaces the whole text. The options are part of that text: `question_text` in `task_questions.rs` appends them when the question is asked.
+
+  Not checked: how the web UI's comment editor and REST or MCP edits behave. From the code, `questionPrompt` in `view/utils/questions.ts` cuts the options off for display.
+
+  ## Done when
+
+  - [ ] After `--edit` with a new question text, `lotar show` and `lotar comment` still list the options, the recommended one and "Several options may be chosen."
+  - [ ] An edit whose text already contains the options list doesn't list them twice.
+  - [ ] REST, MCP and the web UI give the same result.
+  - [ ] Editing an ordinary comment is unchanged. Check answers and reviews too: their text also carries stored data, so fix them here if an edit drops it, or say in the outcome comment why not.
+  - [ ] A test that failed before the fix covers the question edit.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-23T19:58:34.182171+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1683"]}'
+- at: 2026-12-23T19:58:34.891663+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T19:58:36.229798+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-tasks/src/services/task_service.rs
+- at: 2026-12-23T19:58:36.358362+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-tasks/src/services/task_questions.rs
+- at: 2026-12-23T19:58:36.488020+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/utils/questions.ts
+- at: 2026-12-23T19:59:04.136928+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-23T19:59:04.360507+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

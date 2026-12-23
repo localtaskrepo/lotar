@@ -1,28 +1,84 @@
 title: Check on GitHub that next builds without a macOS runner are retried (DEV-1641 live proof)
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-23T16:19:07.235289+00:00
-modified: 2026-12-23T19:09:35.462063+00:00
+modified: 2026-12-23T20:20:49.521051+00:00
 effort: 1.55pt
 relationships:
   related:
   - DEV-1641
+  - DEV-1684
+comments:
+- date: 2026-12-23T19:45:34.325776+00:00
+  author: claude
+  text: |-
+    The live check found a bug: a next build without a macOS runner was not retried by itself. Fixed in `c653b200c`, not yet seen live.
+
+    - **Bug:** `next.8` got no macOS runner, and its last job `retry-next` was skipped (run `51418186308`).
+    - **Cause:** GitHub gives such a job the result `abandoned` in `needs.*.result`, which its docs don't list; the API says `cancelled`. `retry-next` only looked for `failure` and `cancelled`. I saw the value in another public repo's log (`markuplint`, run `51190111598`); our own run doesn't log it.
+    - **Fix:** one more condition in `.github/workflows/release.yml`. The changed test in `scripts/tests/release-page.test.mjs` failed before it.
+
+    **Seen live on GitHub**
+    - **Retry before newer commits:** `next.7` was rerun although `main` had newer green commits (`51400950846`).
+    - **No newer tag during a retry:** a start while attempt 3 was queued made none (`51415101966`).
+    - **After attempt 3:** the next start tagged `next.8` (`51418074134`).
+    - **Stopped build:** I cancelled attempt 2 of `next.8`. `retry-next` started `next.yml` by itself, which did not rerun it and tagged `next.9` (`51422019598`).
+    - **Three attempts are not enough:** `next.7` failed all three. The question for the owner is in DEV-1684.
+
+    **Left on GitHub**
+    - I started `next.yml` by hand four times instead of waiting for the schedule. `next.7` and `next.8` stay public without files; `next.9` was queued when I last looked.
+    - `next.9` was tagged before the fix, so if it gets no runner, its retry waits for the schedule.
+
+    No overlap with `main` in the two changed files. The ticket named `workflow_run`; I corrected that to the dispatch DEV-1641 built.
+  report:
+    commits:
+    - hash: c653b200ceaf1586e9e06c2ce74e39ad098872fe
+      what: retry-next also starts after a job that got no runner
+    checks:
+    - command: npm run test:release
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: its parts, run in parallel
+    - command: npm run test:changed
+      result: passed
+    - command: live retry with the fix
+      result: not_run
+      reason: needs the merge and a next tag made after it
+    next: 'Review, then merge. Then @fix checks the first next tag made after the merge that gets no macOS runner: retry-next must run, and next.yml must start attempt 2'
+  job: job-20261223T162227.553Z-1635
+- date: 2026-12-23T20:16:10.239573+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T19:45Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: light review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T20:20:39.838470+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `c653b200c`: one more `abandoned` condition in `retry-next` (`.github/workflows/release.yml`), test updated in `scripts/tests/release-page.test.mjs`. Nothing beyond the ticket.
+    - Reran `node --test scripts/tests/release-page.test.mjs`: 23 passed.
+    - Ticket keeps tag `continues`: the first Done-when box still needs a live run after merge. The `abandoned` value is seen only in another repo's log, so the live proof matters.
+    - Not run: the full suites (the merge runs them).
+  job: job-20261223T201955.686Z-727
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7643d6dfa42a19e5398fd25c1e11bf42f66a7e7866be6f8785023486621eae20
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2f6e43ebf56e8a3c5a3528e3437ba604a4f35f08b8b26230efd1b5e91d9968d
 description: |-
   DEV-1641 (merged `e8c79a0c8`) retries a next build's Release run when GitHub gives it no runner, also when main has newer commits. The tests only cover the script. Still needs a live run on GitHub:
 
   ## Done when
-  - [ ] After a Release run of a next tag fails with no hosted runner, its last job `retry-next` (`release.yml`) starts `next.yml` by itself (a dispatch, not `workflow_run`: see DEV-1641 comment 1), without waiting for the schedule. Only tags made after `e8c79a0c8` have that job, so `v0.18.0-next.8` is the first that can show it.
-  - [ ] A next build someone cancelled is not rerun.
-  - [ ] No newer tag is made while a retry is running or due; after the 3rd attempt the next tag goes ahead.
-  - [ ] Three attempts are enough to get a free macOS runner; if not, ask the owner (no paid or self-hosted runners).
+  - [ ] After a Release run of a next tag fails with no hosted runner, its last job `retry-next` (`release.yml`) starts `next.yml` by itself (a dispatch, not `workflow_run`: see DEV-1641 comment 1), without waiting for the schedule. `next.8` showed that it did not: the job was skipped. `c653b200c` fixes that; to be seen live on the first next tag made after its merge that gets no runner.
+  - [x] A next build someone cancelled is not rerun (`next.8`, attempt 2).
+  - [x] No newer tag is made while a retry is running or due; after the 3rd attempt the next tag goes ahead (`next.7`, then `next.8`).
+  - [x] Three attempts are enough to get a free macOS runner; if not, ask the owner (no paid or self-hosted runners). They are not enough (`next.7`): asked in DEV-1684.
   - Check with `gh run list -w "Next Prerelease"` and `gh run list -w Release`.
 tags:
 - spare
+- continues
+- small-diff
 history:
 - at: 2026-12-23T16:19:07.746605+00:00
   actor: claude
@@ -85,3 +141,65 @@ history:
   changes:
   - field: description
     new: +1 -1 lines
+- at: 2026-12-23T19:45:06.069586+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1684"]}'
+- at: 2026-12-23T19:45:33.866705+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+  - field: tags
+    old: spare
+    new: spare, continues, small-diff
+- at: 2026-12-23T19:45:55.626030+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T19:45:55.903650+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-23T20:16:06.974876+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T20:16:07.293878+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-light'
+- at: 2026-12-23T20:20:34.770333+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2f6e43ebf56e8a3c5a3528e3437ba604a4f35f08b8b26230efd1b5e91d9968d
+- at: 2026-12-23T20:20:40.042661+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, continues, small-diff
+    new: spare, continues, small-diff, review-passed
+- at: 2026-12-23T20:20:49.521051+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: spare, continues, small-diff, review-passed
+    new: spare, continues, small-diff
+fix_provider: claude

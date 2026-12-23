@@ -1,12 +1,63 @@
 title: 'Spare pass (2026-12-22, round 11): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T18:53:27.643611+00:00
-modified: 2026-12-23T19:27:12.916399+00:00
+modified: 2026-12-23T19:31:38.736751+00:00
 effort: 1.55pt
+relationships:
+  related:
+  - DEV-1679
+  - DEV-1680
+  - DEV-1681
+  - DEV-123
+  - DEV-1651
+comments:
+- date: 2026-12-23T19:31:00.097391+00:00
+  author: claude
+  text: |-
+    Spare pass done: three confirmed bugs filed. No code changed, so there is nothing to commit.
+
+    - DEV-1679 (Medium): a tag guessed from the folder, or a `CODEOWNERS` line with a comment at its end, makes `lotar add` or `lotar status` fail. The docs say a guessed tag that isn't allowed is skipped.
+    - DEV-1680 (Medium): a `LOTAR_*` variable with an unreadable value is ignored without a warning. `LOTAR_AUTO_IDENTITY=0` leaves identity detection on.
+    - DEV-1681 (Low): without a known identity, `lotar assignee <ID> @me` removes the present assignee and reports success.
+
+    **Seen, not filed**
+    - `docs/help/precedence.md` ("Automation semantics") says a project's `default.reporter` wins over `LOTAR_DEFAULT_REPORTER`. The variable wins, as `identity.md` says.
+    - `AGENTS.md` is just over 8 KB; `repos.ts` reports it itself.
+    - Newer versions of `dompurify`, `jscpd`, `jsdom`, `knip`, `vue-router`, `vue-tsc` and `mermaid` (13): for the monthly dependency pass. TypeScript 7 waits in DEV-123.
+    - CI on `main` was still running for the newest commit (DEV-1651); the one before, `eb39dc1e0`, is green.
+
+    **Looked at this round**: environment variables, `--config`, identity, `CODEOWNERS`, guesses from branch and folder, project setup and list paging. Help pages were compared with the code only for the areas with findings; test coverage wasn't measured.
+
+    Filed: DEV-1679, DEV-1680, DEV-1681
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 22
+      result: passed
+    - command: GitHub Dependabot, code scanning and secret scanning alerts
+      result: passed
+      reason: none open
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: AGENTS.md size
+    - command: scratch workspace reproduction of the three findings
+      result: passed
+      reason: built from 91d342b06
+    - command: scripts/scorecard.ts
+      result: not_run
+      reason: it measures ticket flow, not this repo's code
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+  job: job-20261223T185332.412Z-1701
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab99c861f44ebd6c8b780759361aa7ba88bc0d280300c14452b77ff60e14ec756
 description: |-
@@ -51,3 +102,32 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab99c861f44ebd6c8b780759361aa7ba88bc0d280300c14452b77ff60e14ec756
+- at: 2026-12-23T19:30:43.194465+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1679"]}'
+- at: 2026-12-23T19:30:44.819118+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1680"]}'
+- at: 2026-12-23T19:30:46.648667+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1681"]}'
+- at: 2026-12-23T19:31:00.476990+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1651"]}'
+- at: 2026-12-23T19:31:38.736751+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

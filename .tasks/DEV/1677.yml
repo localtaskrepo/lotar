@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T19:25:53.997576+00:00
-modified: 2026-12-23T19:25:59.796338+00:00
+modified: 2026-12-23T19:28:15.672248+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -31,9 +32,22 @@ description: |-
   - [ ] A misspelled option without a space (`--prioritty`) is still refused, with today's suggestion.
   - [ ] Options with attached values (`-pHigh`, `--type=Bug`, `--description="two words"`) and arguments after `--` work as today.
   - [ ] The help of `lotar add` and `lotar comment` gives an example of text that starts with a dash.
+tags:
+- spare
 history:
 - at: 2026-12-23T19:25:59.796338+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.30pt
+- at: 2026-12-23T19:28:15.476722+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T19:28:15.672248+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

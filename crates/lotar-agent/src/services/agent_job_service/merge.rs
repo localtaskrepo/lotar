@@ -896,10 +896,9 @@ impl Merge<'_> {
     /// just merged while it is still main's tip and unpushed: they belong to
     /// no ticket (owner 2026-11-12, the merge prompt's step 4; DEV-1393).
     fn amend_tasks(&mut self, merged: &str) -> Result<(), Stop> {
-        let Some(tasks) = std::path::absolute(self.tasks_dir).ok().and_then(|tasks| tasks.strip_prefix(&self.repo_root).ok().map(Path::to_path_buf)) else {
+        let Some(tasks) = self.tasks_in_repo() else {
             return Ok(());
         };
-        let tasks = tasks.to_string_lossy().to_string();
         let root = self.repo_root.clone();
         if git(&root, &["status", "--porcelain", "--", &tasks]).map_err(hand_off)?.is_empty() || rev_parse(&root, "HEAD").as_deref() != Some(merged) {
             return Ok(());
@@ -913,6 +912,14 @@ impl Merge<'_> {
             .map_err(|err| hand_off(format!("amending the pending `{tasks}` changes into `{}` failed: {err}", short(merged))))?;
         self.done.push(format!("Amended the pending `{tasks}` changes into the merged commit: `{}`", short(&rev_parse(&root, "HEAD").unwrap_or_default())));
         Ok(())
+    }
+
+    /// The tasks directory's path in the repository; `None` when it isn't a
+    /// folder in it.
+    fn tasks_in_repo(&self) -> Option<String> {
+        let tasks = std::path::absolute(self.tasks_dir).ok()?;
+        let tasks = tasks.strip_prefix(&self.repo_root).ok()?.to_string_lossy().to_string();
+        (!tasks.is_empty()).then_some(tasks)
     }
 
     /// Trust the merged rules and agent profiles again, as the merge
@@ -940,7 +947,8 @@ impl Merge<'_> {
 
     /// Push only finished work (owner 2026-11-12): a clean main checkout
     /// whose unpushed commits are all this merge's. Untracked files can't
-    /// be in the pushed commits, so they don't count (DEV-1199).
+    /// be in the pushed commits, so they don't count (DEV-1199), and neither
+    /// do ticket changes, which other sessions write at any time (DEV-1659).
     fn push(&mut self, main_before: &str) -> Result<(), Stop> {
         let root = self.repo_root.clone();
         if head_is_pushed(&root).map_err(hand_off)? {
@@ -948,9 +956,19 @@ impl Merge<'_> {
             self.done.push(format!("`{}` is already on `{upstream}`: nothing to push", self.main));
             return Ok(());
         }
-        let changes = git(&root, &["status", "--porcelain", "--untracked-files=no"]).map_err(hand_off)?;
+        let tasks = self.tasks_in_repo();
+        let but_tasks = tasks.as_ref().map(|tasks| format!(":(top,exclude,literal){tasks}"));
+        let mut status = vec!["status", "--porcelain", "--untracked-files=no", "--", "."];
+        status.extend(but_tasks.as_deref());
+        let changes = git(&root, &status).map_err(hand_off)?;
         if !changes.is_empty() {
             return Err(hand_off(format!("the main checkout has uncommitted changes, so lotar didn't push:\n```\n{}\n```", first_lines(&changes, 10))));
+        }
+        if let Some(tasks) = tasks {
+            let pending = git(&root, &["status", "--porcelain", "--untracked-files=all", "--", &format!(":(top,literal){tasks}")]).map_err(hand_off)?;
+            if !pending.is_empty() {
+                self.done.push(format!("Left pending `{tasks}` changes in the working tree for the next commit:\n```\n{}\n```", first_lines(&pending, 10)));
+            }
         }
         let upstream = git(&root, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
             .map_err(|_| hand_off(format!("`{}` has no upstream, so lotar didn't push", self.main)))?;

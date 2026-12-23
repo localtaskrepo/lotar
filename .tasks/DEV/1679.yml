@@ -1,0 +1,70 @@
+title: A guessed tag or CODEOWNERS owner that isn't allowed stops lotar add and lotar status instead of being skipped
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T19:30:40.806083+00:00
+modified: 2026-12-23T19:32:49.108149+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1675
+description: |-
+  LoTaR guesses a tag from the folder and an owner from `CODEOWNERS`. When the guess isn't allowed, the whole command fails, though the user never typed that value. Found in the spare pass DEV-1675, reproduced on a build of `91d342b06`.
+
+  ## Found
+
+  **Tag from the folder.** `docs/help/add.md` says a guessed tag that isn't allowed is skipped. With `issue.tags: [a]`, in `apps/web`:
+
+  - `lotar add "from web"` exits 1: `Tag validation failed for 'web': Tag 'web' is not allowed in this project`.
+  - MCP `task_create` from the same folder does the opposite: it saves the ticket with the forbidden tag `web`.
+
+  **Owner from `CODEOWNERS`.** A comment at the end of a line is read as owners. With `* @org/team # core` or `*  # nobody yet`, the first `lotar status <ID> InProgress` of an unassigned ticket exits 1 (`Assignee validation failed: Assignee must be a username, ...`) and the status doesn't change.
+
+  ## Cause
+
+  - `crates/lotar-lib/src/cli/handlers/mod.rs` (about line 224) adds the guessed tag to the default tags and validates them together, so a bad guess is an error.
+  - `crates/lotar-tasks/src/services/task_service.rs` (about line 759) adds it too; the MCP result above shows it isn't checked there. `crates/lotar-lib/src/services/instance_writes.rs` (about line 309) has a third copy.
+  - `parse_rules` in `crates/lotar-core/src/utils/codeowners.rs` skips only lines that start with `#`, so `#` and the words after it become owners. `resolve_auto_assign_candidate` in `crates/lotar-lib/src/cli/handlers/status.rs` uses the first one unchecked.
+
+  ## Done when
+
+  - [ ] `lotar add` in `apps/web` with `issue.tags: [a]` creates the ticket without a tag and exits 0. The same holds for MCP `task_create`, and for `lotar add` through a running `lotar serve`.
+  - [ ] With `web` allowed (or any tag allowed), the guessed tag is still added.
+  - [ ] A tag the user typed, or one from `default.tags`, that isn't allowed is still an error.
+  - [ ] In `CODEOWNERS`, everything from a `#` that follows whitespace is a comment. `* @carol # default` gives `carol`; `* @org/team # core` and `*  # nobody yet` give no owner, so the current user is assigned as without a `CODEOWNERS` file.
+  - [ ] An owner from `CODEOWNERS` that isn't a valid assignee is skipped the same way; the status change is saved.
+  - [ ] Each case has a test that failed before the fix.
+  - [ ] The example in `docs/help/add.md` under "Auto Tags from Monorepo Paths" ("does NOT add tag (fails validation)") says that the ticket is created without the tag.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-23T19:30:43.194603+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1675"]}'
+- at: 2026-12-23T19:30:44.559382+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T19:30:58.195004+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: cli
+- at: 2026-12-23T19:32:48.493759+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-23T19:32:49.108149+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

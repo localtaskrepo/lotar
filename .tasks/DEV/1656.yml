@@ -1,19 +1,22 @@
 title: task history, stats and changelog read git of the current folder, not of --tasks-dir, and report no changes
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T15:44:32.375356+00:00
-modified: 2026-12-23T19:21:26.254200+00:00
+modified: 2026-12-23T19:34:15.214213+00:00
 effort: 2.28pt
 relationships:
+  blocks:
+  - DEV-1682
   related:
   - DEV-1655
   - DEV-1657
   - DEV-1661
   - DEV-1654
   - DEV-1658
+  - DEV-1682
 comments:
 - date: 2026-12-23T18:46:34.679265+00:00
   author: claude
@@ -48,8 +51,21 @@ comments:
 - date: 2026-12-23T19:21:26.254200+00:00
   author: claude
   text: 'Stalled since 2026-12-23T18:49Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T19:33:56.439095+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed** `174542a7c` (only commit on `agent/DEV-1656`, merges cleanly with main `6d1d7bea6`). One helper `tasks_repository` in `crates/lotar-core/src/utils/git.rs:640` now serves CLI, REST and `task timeline`; every "Done when" point is met.
+    - **Failing test first**: with the branch's test file on the parent commit, 7 of 8 tests in `dev1656_history_repository_test` fail (outside git, other repo, linked worktree, symlink, hub, tasks dir as repo root); `hooks_install_acts_on_the_current_folder` passes on both, as a guard.
+    - **Hub**: before the fix `/api/activity/series?project=SECOND` gave 400 `Unknown project` (project dir checked relative to the cwd); `resolve_project_pathspec` now joins `repo_root`, so it works.
+    - **Reran**: `cargo nextest run --cargo-profile dev -E 'test(/dev1656_history_repository_test::/)'` 8 passed; history/changelog/stats/timeline/activity/git filter 127 passed; `npm run lint:agent` clean; `npm run test:changed` passed.
+    - **REST message**: tasks outside git now always gives 400 `Not inside a git repository`; before, with cwd in a repo, it said `Tasks directory not inside repository`. Not in `docs/openapi.json` or help docs, so nothing else to update.
+    - **Filed** [DEV-1682](https://lotar.pyxzl.net/task/DEV-1682) (Low, depends on this ticket): without `default.project`, stats and changelog still take the project from the current folder, as the fix comment says.
+  job: job-20261223T192809.773Z-700
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a7844dd8f0a5dbcacae36a0734c3f805c9c33aa8479bc6022dd0b5902ead170
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46c9763eba8272975d3c66e4deebf8554aa9bdd085bab4a2e5d0fd86fb8aaad6
 description: |-
   Commands that read git history look for the repository of the current folder, not the one that holds the tasks directory. With `--tasks-dir` or `LOTAR_TASKS_DIR` (how agent jobs call lotar) they fail, or answer "no changes" from the wrong repository with exit 0.
 
@@ -183,4 +199,47 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T19:28:20.121838+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46c9763eba8272975d3c66e4deebf8554aa9bdd085bab4a2e5d0fd86fb8aaad6
+- at: 2026-12-23T19:33:14.013259+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1682"]}'
+- at: 2026-12-23T19:33:36.028203+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1682"]}'
+- at: 2026-12-23T19:33:45.091738+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-1682"]}'
+- at: 2026-12-23T19:33:47.734881+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1682"]}'
+- at: 2026-12-23T19:34:11.223512+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T19:34:15.214213+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

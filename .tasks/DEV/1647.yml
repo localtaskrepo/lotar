@@ -1,11 +1,11 @@
 title: Removing a worktree without build_root stops at a mode-000 folder a killed test left in its target/
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T12:39:15.855573+00:00
-modified: 2026-12-23T19:12:40.806664+00:00
+modified: 2026-12-23T19:35:54.288234+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -70,8 +70,23 @@ comments:
 - date: 2026-12-23T19:12:40.806664+00:00
   author: claude
   text: 'Stalled since 2026-12-23T18:38Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T19:35:20.066509+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `8726523bb` (only commit in `main..HEAD`; the ticket branch has nothing newer). Its files have no newer commits on `main`.
+    - Done when is met: the trash folder (`worktree.rs:493`), old trash beside it (:484), git's entry and pruned trash (:528/:532) now go through `remove_tree`. `remove_tree` uses `symlink_metadata` and deletes a link as a file, so a `target` link into the build root is never followed.
+    - Extra fixes in `build_root.rs` (leftover folder, `relink_build_root_dir`) and `remove_path` have the same flaw and the same fix. They are small and covered by the extended tests.
+    - Reran `cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/^agent_safety_test::/)'`: 51 passed.
+    - Failed before the fix: with `main`'s `agent_job_service/` source, the new `a_folder_without_permissions_in_target_goes_with_its_worktree` and the three extended tests fail. The source is put back and `git status` is clean.
+    - The DEV-721 test now uses a path too long to delete instead of a read-only folder. It still checks that a deletion cut off part way leaves trash and no git entry, and that the next removal clears it.
+    - `rustfmt --check` on the 3 files and `cargo clippy -p lotar-agent -p lotar-lib --all-targets -D warnings` are clean. Full suites not run; the merge runs them.
+    - No UI change, no stray files, no minor findings filed.
+  job: job-20261223T192920.638Z-702
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca6af41308f6dd8c5de75b045ea97c8116f80aad312414b459ec2a8ff81d82c0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac010ec3dd81537fe7635f28eea9ff1b14f8ebb135bfcbc13f57f34e17e8476b7
 description: |-
   Found reviewing DEV-1633 (2026-12-23). DEV-1633 makes build-root deletes open folders without owner permissions (`remove_tree`, `build_root.rs`). The renamed worktree folder still goes with plain `fs::remove_dir_all(&trash)` (`crates/lotar-agent/src/services/agent_job_service/worktree.rs:494`, also :529/:533), so a worktree that keeps its build inside (no `agent.worktree.build_root`) and holds a mode-000 folder under `target/tmp` fails removal on every cleanup.
 
@@ -173,4 +188,27 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T19:30:16.934291+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac010ec3dd81537fe7635f28eea9ff1b14f8ebb135bfcbc13f57f34e17e8476b7
+- at: 2026-12-23T19:35:51.277725+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-23T19:35:54.288234+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude
