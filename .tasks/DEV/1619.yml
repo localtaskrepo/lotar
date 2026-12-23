@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T04:10:16.014661+00:00
-modified: 2026-12-23T10:00:34.610109+00:00
+modified: 2026-12-23T10:01:41.257505+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -124,6 +124,31 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51301541106, on `ec1535baccad` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T10:01:25.141079+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `4cc515536` on origin.
+
+    - **Where the merge stopped:** amending `.tasks` into `cbd684690` failed because the new ticket `DEV-1633` was still untracked, so the relationships from `DEV-1236` and `DEV-1583` pointed to a missing file. After `git add .tasks` the verify passed (warnings only) and the amend went through. Ticket edits that came in later were amended in too.
+    - **Checks:** lotar's merge ran them on CI (lint:agent, test:agent, smoke passed in run `51301541106`). The second rebase was clean, so I didn't run them again.
+    - **Trust:** no rule or config files changed, so `lotar trust` wasn't needed.
+    - **Health check:** `lotar agent logs job-20261223T005425.435Z-158` can't be run again: the fix comment says that job's events are gone. The retry tests cover the finding instead.
+    - **Follow-ups:** none left open. `DEV-1633` is already filed and linked as related.
+  report:
+    commits:
+    - hash: 4cc515536
+      what: DEV-1619 retry read-only git once at job end, merge and worktree setup
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51301541106 on ec1535baccad; clean rebase to cbd684690
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+  job: job-20261223T094559.079Z-395
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef930598d009859639e2bad17be50ebb88f81d252f6b09a5496588fb8dad66c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A113dfb6d7f05dd4b12195ae16d90a24689f02a8601e2be092002c627773ab08d
@@ -148,6 +173,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: job-end:git-status-timeout
 history:
@@ -265,4 +291,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93b4f037483c15d4cd828ac82bc0150d9199b0b3f758fd45c094cd06c33119ff
+- at: 2026-12-23T10:01:41.257505+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

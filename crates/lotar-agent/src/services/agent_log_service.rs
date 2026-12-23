@@ -12,9 +12,10 @@
 //! (`agent_usage_history`, DEV-1293).
 
 use crate::errors::{LoTaRError, LoTaRResult};
+use crate::services::jsonl;
 use serde::{Deserialize, Serialize};
-use std::fs::{self, File, OpenOptions};
-use std::io::{BufRead, BufReader, Write};
+use std::fs::{self, File};
+use std::io::{BufReader, Write};
 use std::path::{Component, Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -196,7 +197,7 @@ pub fn prune_job_logs(
 
 /// A log's header line, `None` when the first line is no header.
 fn read_header(path: &Path) -> Option<JobLogHeader> {
-    let line = BufReader::new(File::open(path).ok()?).lines().next()?.ok()?;
+    let line = jsonl::lines(BufReader::new(File::open(path).ok()?)).next()?.ok()?;
     match serde_json::from_str::<JobLogLine>(&line).ok()? {
         JobLogLine::Header(header) => Some(header),
         _ => None,
@@ -244,15 +245,15 @@ impl AgentLogService {
         if !path.exists() {
             return Ok(());
         }
-        let text = fs::read_to_string(&path)?;
-        let (first, rest) = text.split_once('\n').unwrap_or((text.as_str(), ""));
-        let Ok(JobLogLine::Header(mut header)) = serde_json::from_str::<JobLogLine>(first) else {
+        let log = fs::read(&path)?;
+        let (first, rest) = log.split_at(log.iter().position(|byte| *byte == b'\n').map_or(log.len(), |end| end + 1));
+        let Ok(JobLogLine::Header(mut header)) = serde_json::from_slice::<JobLogLine>(first) else {
             return Ok(());
         };
         change(&mut header);
         let line = serde_json::to_string(&JobLogLine::Header(header)).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
         let staged = path.with_extension("header.tmp");
-        fs::write(&staged, format!("{line}\n{rest}"))?;
+        fs::write(&staged, [line.as_bytes(), b"\n", rest].concat())?;
         fs::rename(&staged, &path)?;
         Ok(())
     }
@@ -272,11 +273,8 @@ impl AgentLogService {
 
         let entry = JobLogLine::Event(entry);
 
-        let mut file = OpenOptions::new().append(true).open(&path)?;
-        let mut line = serde_json::to_string(&entry).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
-        // One write per event: a runner can print thousands of lines (DEV-358).
-        line.push('\n');
-        file.write_all(line.as_bytes())?;
+        let line = serde_json::to_string(&entry).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
+        jsonl::append(&path, false, &line)?;
         Ok(())
     }
 
@@ -325,9 +323,8 @@ impl AgentLogService {
 
         let status_line = JobLogLine::Status(status_line);
 
-        let mut file = OpenOptions::new().append(true).open(&path)?;
         let line = serde_json::to_string(&status_line).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
-        writeln!(file, "{}", line)?;
+        jsonl::append(&path, false, &line)?;
         // The job's line in the usage history, which outlives the log (DEV-1293); a failed write costs only
         // that line, not the job's end.
         if let Err(err) = crate::services::agent_usage_history::record_job_end(&path) {
@@ -345,9 +342,8 @@ impl AgentLogService {
         if !path.exists() {
             return Ok(());
         }
-        let mut line = serde_json::to_string(&JobLogLine::RunInputs(Box::new(inputs))).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
-        line.push('\n');
-        OpenOptions::new().append(true).open(&path)?.write_all(line.as_bytes())?;
+        let line = serde_json::to_string(&JobLogLine::RunInputs(Box::new(inputs))).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
+        jsonl::append(&path, false, &line)?;
         Ok(())
     }
 
@@ -362,7 +358,7 @@ impl AgentLogService {
         let reader = BufReader::new(file);
         let mut events = Vec::new();
 
-        for line in reader.lines() {
+        for line in jsonl::lines(reader) {
             let line = line?;
             if line.trim().is_empty() {
                 continue;
@@ -381,7 +377,7 @@ impl AgentLogService {
         if !path.exists() {
             return Ok(None);
         }
-        for line in BufReader::new(File::open(&path)?).lines() {
+        for line in jsonl::lines(BufReader::new(File::open(&path)?)) {
             let line = line?;
             if line.starts_with(r#"{"type":"run_inputs""#)
                 && let Ok(JobLogLine::RunInputs(inputs)) = serde_json::from_str::<JobLogLine>(&line)
@@ -402,7 +398,7 @@ impl AgentLogService {
         let file = File::open(&path)?;
         let reader = BufReader::new(file);
 
-        for line in reader.lines() {
+        for line in jsonl::lines(reader) {
             let line = line?;
             if line.trim().is_empty() {
                 continue;
@@ -428,7 +424,7 @@ impl AgentLogService {
         let reader = BufReader::new(file);
         let mut last_status: Option<JobStatusLine> = None;
 
-        for line in reader.lines() {
+        for line in jsonl::lines(reader) {
             let line = line?;
             if line.trim().is_empty() {
                 continue;
@@ -632,7 +628,7 @@ fn read_log(path: &Path) -> (Option<SavedJob>, bool) {
     let mut events = Vec::new();
     let mut status = None;
     let mut whole = true;
-    for line in BufReader::new(file).lines() {
+    for line in jsonl::lines(BufReader::new(file)) {
         let Ok(line) = line else {
             whole = false;
             break;
@@ -1058,6 +1054,61 @@ mod tests {
         assert!(failed.is_empty());
 
         assert_eq!(listed_message(root).as_deref(), Some("hello"));
+    }
+
+    /// Adds an event line cut inside its `é`, as a full disk or a power loss leaves it.
+    fn cut_line(root: &Path, job_id: &str) {
+        let line = serde_json::to_string(&JobLogLine::Event(entry("agent_job_message", "now", Some("caf\u{e9}")))).unwrap();
+        let path = resolve_log_path(root, "logs", job_id).unwrap();
+        let mut log = fs::read(&path).unwrap();
+        log.extend_from_slice(&line.as_bytes()[..=line.find('\u{e9}').unwrap()]);
+        fs::write(&path, log).unwrap();
+    }
+
+    /// DEV-1618: each append after a cut line starts its own line, and every reader skips only the cut lines.
+    #[test]
+    fn a_line_cut_inside_a_character_hides_only_itself() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        AgentLogService::init_log(root, Some("logs"), header("job-1", "T-1")).unwrap();
+        cut_line(root, "job-1");
+        AgentLogService::append_event(root, Some("logs"), "job-1", entry("agent_job_message", "now", Some("hi"))).unwrap();
+        cut_line(root, "job-1");
+        let inputs = crate::api_types::AgentJobRunInputs {
+            at: "now".to_string(),
+            prompt: "go".to_string(),
+            sections: Vec::new(),
+            instructions_source: Default::default(),
+            settings: Default::default(),
+            env: Vec::new(),
+        };
+        AgentLogService::append_run_inputs(root, Some("logs"), "job-1", inputs.clone()).unwrap();
+        cut_line(root, "job-1");
+        AgentLogService::write_status(root, Some("logs"), "job-1", "completed", "now", Some(0), None).unwrap();
+        AgentLogService::update_header(root, Some("logs"), "job-1", |header| header.host = Some("dyson".to_string())).unwrap();
+
+        let events = AgentLogService::load_events(root, "logs", "job-1").unwrap();
+        assert_eq!(events.iter().map(|event| event.message.as_deref()).collect::<Vec<_>>(), [Some("hi")]);
+        assert_eq!(AgentLogService::load_run_inputs(root, "logs", "job-1").unwrap(), Some(inputs));
+        assert_eq!(AgentLogService::load_status(root, "logs", "job-1").unwrap().unwrap().status, "completed");
+        assert_eq!(AgentLogService::load_header(root, "logs", "job-1").unwrap().unwrap().host.as_deref(), Some("dyson"));
+        let (saved, whole) = read_log(&resolve_log_path(root, "logs", "job-1").unwrap());
+        let saved = saved.unwrap();
+        assert_eq!((saved.events.len(), saved.status.unwrap().status.as_str(), whole), (1, "completed", true));
+    }
+
+    /// A real read error is still reported: a folder opens like a file but can't be read.
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_read_is_reported() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        let path = resolve_log_path(root, "logs", "job-1").unwrap();
+        fs::create_dir_all(&path).unwrap();
+        assert!(!read_log(&path).1);
+        assert!(AgentLogService::load_events(root, "logs", "job-1").is_err());
+        assert!(AgentLogService::load_status(root, "logs", "job-1").is_err());
+        assert!(AgentLogService::load_run_inputs(root, "logs", "job-1").is_err());
     }
 
     #[test]

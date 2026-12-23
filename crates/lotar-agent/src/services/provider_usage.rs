@@ -23,6 +23,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::config::types::{AgentProfileDetail, AgentUsageReader};
+use crate::services::jsonl;
 use crate::services::provider_registry::{ProviderRegistry, ProviderSpec, UsageSource as Source};
 
 /// An unchanged reading rewrites the file at most this often: Claude sends
@@ -477,10 +478,8 @@ pub fn history_path() -> PathBuf {
 }
 
 fn append_history(path: &std::path::Path, reading: &UsageReading) -> AgentResult<()> {
-    use std::io::Write;
     let line = serde_json::to_string(reading).map_err(|err| err.to_string())?;
-    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path).map_err(|err| format!("Cannot open {}: {err}", path.display()))?;
-    writeln!(file, "{line}").map_err(|err| format!("Cannot write {}: {err}", path.display()).into())
+    jsonl::append(path, true, &line).map_err(|err| format!("Cannot write {}: {err}", path.display()).into())
 }
 
 /// The stored readings, oldest first: only `provider`'s when given, only
@@ -492,13 +491,14 @@ pub fn history(registry: &ProviderRegistry, provider: Option<&str>, since: Optio
 }
 
 fn history_in(path: &std::path::Path, provider: Option<&str>, since: Option<Timestamp>) -> AgentResult<Vec<UsageReading>> {
-    let content = match std::fs::read_to_string(path) {
-        Ok(content) => content,
+    let read = std::fs::File::open(path).and_then(|file| jsonl::lines(std::io::BufReader::new(file)).collect::<Result<Vec<_>, _>>());
+    let lines = match read {
+        Ok(lines) => lines,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(err) => return Err(format!("Cannot read {}: {err}", path.display()).into()),
     };
-    Ok(content
-        .lines()
+    Ok(lines
+        .iter()
         .filter_map(|line| serde_json::from_str::<UsageReading>(line).ok())
         .filter(|reading| provider.is_none_or(|provider| reading.provider.eq_ignore_ascii_case(provider)))
         .filter(|reading| since.is_none_or(|since| reading.read_at.parse::<Timestamp>().is_ok_and(|at| at >= since)))
@@ -864,8 +864,12 @@ mod tests {
         let since = "2026-12-18T10:30:00Z".parse().ok();
         let recent: Vec<_> = history_in(&history_file, None, since).unwrap().into_iter().map(|r| r.provider).collect();
         assert_eq!(recent, ["codex", "antigravity"]);
-        std::fs::write(&history_file, format!("{}\n{{\"cut", std::fs::read_to_string(&history_file).unwrap())).unwrap();
-        assert_eq!(history_in(&history_file, None, None).unwrap().len(), 4, "a cut-short line is skipped");
+        let mut cut = std::fs::read(&history_file).unwrap();
+        cut.extend_from_slice(b"{\"provider\":\"caf\xc3");
+        std::fs::write(&history_file, cut).unwrap();
+        assert_eq!(history_in(&history_file, None, None).unwrap().len(), 4, "a line cut inside a character is skipped");
+        append_history(&history_file, &reading("codex", 50.0, week, "2026-12-20T00:02:00Z")).unwrap();
+        assert_eq!(history_in(&history_file, None, None).unwrap().len(), 5, "the next reading starts its own line");
         assert!(history_in(&dir.path().join("none.jsonl"), None, None).unwrap().is_empty());
     }
 

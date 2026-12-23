@@ -18,10 +18,11 @@ use crate::api_types::{AgentUsageReport, AgentUsageRow, AgentUsageTotals};
 use crate::config::AgentConfigExt;
 use crate::errors::AgentResult;
 use crate::services::agent_log_service::{JobLogLine, is_job_log};
+use crate::services::jsonl;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fs::{self, File, OpenOptions};
-use std::io::{BufRead, BufReader, Write};
+use std::fs::{self, File};
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
 /// The history's file name in the logs folder.
@@ -101,7 +102,7 @@ pub fn record_from_log(path: &Path) -> Option<UsageRecord> {
     let mut inputs = None;
     let mut stalled = false;
     let mut started_event = None;
-    for line in BufReader::new(file).lines() {
+    for line in jsonl::lines(BufReader::new(file)) {
         let Ok(line) = line else { break };
         // Cheap checks first: a log holds thousands of events.
         if line.starts_with(r#"{"type":"event""#) {
@@ -187,10 +188,8 @@ pub fn record_job_end(log: &Path) -> std::io::Result<()> {
 }
 
 fn append(dir: &Path, record: &UsageRecord) -> std::io::Result<()> {
-    let mut line = serde_json::to_string(record).map_err(std::io::Error::other)?;
-    line.push('\n');
-    // One write per line, so lines from several processes don't interleave.
-    OpenOptions::new().create(true).append(true).open(history_path(dir))?.write_all(line.as_bytes())
+    let line = serde_json::to_string(record).map_err(std::io::Error::other)?;
+    jsonl::append(&history_path(dir), true, &line)
 }
 
 /// Write the folder's history from the job logs on disk, oldest end first,
@@ -229,8 +228,8 @@ pub fn load(dir: &Path) -> Vec<UsageRecord> {
     };
     let mut by_job: HashMap<String, usize> = HashMap::new();
     let mut records: Vec<UsageRecord> = Vec::new();
-    for line in BufReader::new(file).split(b'\n').map_while(Result::ok) {
-        let Ok(record) = serde_json::from_slice::<UsageRecord>(&line) else { continue };
+    for line in jsonl::lines(BufReader::new(file)).map_while(Result::ok) {
+        let Ok(record) = serde_json::from_str::<UsageRecord>(&line) else { continue };
         let record = corrected(record);
         match by_job.get(&record.job_id) {
             Some(&index) => records[index] = record,
@@ -816,6 +815,25 @@ mod tests {
         let mut history = b"{\"job_id\":\"caf\xc3\n".to_vec();
         history.extend(fs::read(logs.join(HISTORY_FILE)).unwrap());
         fs::write(logs.join(HISTORY_FILE), history).unwrap();
+        assert_eq!(load(&logs).iter().map(|record| record.job_id.as_str()).collect::<Vec<_>>(), ["job-a", "job-b"]);
+    }
+
+    /// DEV-1618: a cut line in the job's log doesn't hide its end, and one in the history doesn't take the next job's line.
+    #[test]
+    fn a_job_ending_after_a_cut_line_is_counted() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let logs = root.join("logs");
+        let cut = |path: &Path| {
+            let mut text = fs::read(path).unwrap();
+            text.extend_from_slice(b"{\"type\":\"caf\xc3");
+            fs::write(path, text).unwrap();
+        };
+        run_job(root, "job-a", "DEV-1", "fix", ended("completed", "2026-12-01T10:00:00Z", None));
+        cut(&logs.join(HISTORY_FILE));
+        AgentLogService::init_log(root, Some("logs"), header("job-b", "DEV-2", "fix")).unwrap();
+        cut(&logs.join("job-b.jsonl"));
+        AgentLogService::write_status_with_usage(root, Some("logs"), "job-b", ended("completed", "2026-12-02T10:00:00Z", None)).unwrap();
         assert_eq!(load(&logs).iter().map(|record| record.job_id.as_str()).collect::<Vec<_>>(), ["job-a", "job-b"]);
     }
 

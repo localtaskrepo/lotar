@@ -7,11 +7,12 @@
 use crate::config::AgentConfigExt;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_log_service::{effective_logs_dir, prepare_logs_dir, resolve_logs_dir};
+use crate::services::jsonl;
 use crate::services::task_service::{CommentContext, TaskService};
 use crate::storage::manager::Storage;
 use serde::{Deserialize, Serialize};
-use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::fs::{self, File};
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -55,8 +56,7 @@ pub fn append(tasks_dir: &Path, ticket_id: &str, text: &str) -> LoTaRResult<()> 
     }
     let event = TicketEvent { at: crate::utils::time::now_rfc3339(), actor: Some("automation".to_string()), text: text.to_string() };
     let line = serde_json::to_string(&event).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
-    // One write per line, so notes of two processes don't interleave.
-    OpenOptions::new().create(true).append(true).open(&path)?.write_all(format!("{line}\n").as_bytes())?;
+    jsonl::append(&path, true, &line)?;
     Ok(())
 }
 
@@ -66,7 +66,10 @@ pub fn load(tasks_dir: &Path, ticket_id: &str) -> Vec<TicketEvent> {
     let Ok(Some(path)) = log_path(tasks_dir, ticket_id) else {
         return Vec::new();
     };
-    fs::read_to_string(path).map(|text| text.lines().filter_map(|line| serde_json::from_str(line).ok()).collect()).unwrap_or_default()
+    let Ok(file) = File::open(path) else {
+        return Vec::new();
+    };
+    jsonl::lines(BufReader::new(file)).map_while(Result::ok).filter_map(|line| serde_json::from_str(&line).ok()).collect()
 }
 
 /// A status note of lotar's on the ticket: an event in its log, or, when the
@@ -103,6 +106,18 @@ mod tests {
         let automation = Some("automation".to_string());
         assert_eq!(texts, vec![(automation.clone(), "first".to_string()), (automation, "second".to_string())]);
         assert!(load(&tasks, "PX-3").is_empty());
+    }
+
+    #[test]
+    fn a_line_cut_inside_a_character_hides_only_itself() {
+        let (_dir, tasks) = workspace();
+        append(&tasks, "PX-1", "first").unwrap();
+        let path = tasks.join("@agent-logs/ticket-PX-1.jsonl");
+        let mut log = fs::read(&path).unwrap();
+        log.extend_from_slice(b"{\"text\":\"caf\xc3");
+        fs::write(&path, log).unwrap();
+        append(&tasks, "PX-1", "second").unwrap();
+        assert_eq!(load(&tasks, "PX-1").into_iter().map(|event| event.text).collect::<Vec<_>>(), ["first", "second"]);
     }
 
     #[test]
