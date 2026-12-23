@@ -1,16 +1,18 @@
 title: REST and MCP save any text as assignee or reporter, and add it to the project's members
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T14:30:41.088769+00:00
-modified: 2026-12-23T15:34:22.464308+00:00
+modified: 2026-12-23T16:18:12.504424+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1629
   - DEV-1646
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abe7601c0e1561f79b04d74359169679f490071fcfcf277b5dd95b3586ad6baf6
 description: |-
   The CLI refuses an assignee or reporter that is no username, email address or `@directive`. REST and MCP save any text, and with the default settings the text also becomes a project member that is offered from then on.
 
@@ -77,3 +79,14 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T16:18:08.999781+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T16:18:12.504424+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abe7601c0e1561f79b04d74359169679f490071fcfcf277b5dd95b3586ad6baf6

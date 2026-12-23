@@ -1360,3 +1360,35 @@ jobs:
           git add bucket/lotar.json
           git commit -m "Update lotar manifest to v${VERSION}" || echo "No changes"
           git push
+
+  retry-next:
+    name: Retry a failed next build
+    # next.yml then reruns this run's failed jobs, or tags a newer commit
+    # (DEV-1641): its schedule comes hours late. A dispatch, because GitHub starts
+    # no workflow_run workflow for a run its own token started. It needs every other
+    # job, so the run ends with it. always(): a job that got no runner counts as
+    # cancelled. A run someone stopped gets here too, but next.yml doesn't rerun it.
+    needs:
+      - require-qa-green
+      - create-release
+      - build
+      - sign-macos
+      - build-and-release
+      - package-linux
+      - publish-npm
+      - publish-crates
+      - update-release-page
+      - publish-docker-image
+      - move-docker-channel
+      - update-homebrew-tap
+      - update-scoop-bucket
+    if: ${{ always() && github.ref_type == 'tag' && contains(github.ref_name, '-next.') && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start next.yml
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run next.yml --repo "$GITHUB_REPOSITORY" --ref main -f after_run="$GITHUB_RUN_ID"

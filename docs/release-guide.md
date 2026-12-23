@@ -68,15 +68,15 @@ Two channels, so a fix reaches this Mac within the hour and users once a week (o
   Assurance run succeeded, that carries main's `Cargo.toml` version X.Y.Z and that no `v*` tag
   holds yet, tags it `vX.Y.Z-next.N` (N one more than the last), and dispatches `release.yml` on
   the tag. The tag is created with the workflow token, which starts no workflow by itself. The
-  same hourly run, when it makes no new tag, retries the newest one ([Failed next builds](#failed-next-builds)). The
+  same run retries the newest tag when its build failed ([Failed next builds](#failed-next-builds)). The
   build is a [prerelease](#prereleases): `brew install lotar-next`, npm and Docker `next`. It reports its tag: `lotar --version` prints `lotar X.Y.Z-next.N (prerelease from
   main, not a release)` and the web UI `LoTaR vX.Y.Z-next.N · prerelease` (the build sets
   `LOTAR_BUILD_VERSION`; DEV-1469), and each start of `lotar serve` logs it with the time it started
   serving (`Build: lotar X.Y.Z-next.N, serving since <UTC>`, once the socket is bound), which
   the release skill reads from the service's log (`~/Library/Logs/lotar-services/standards.log`)
   with the uptime of the process launchd runs as `net.pyxzl.lotar.standards` (`ps -o etime`) to
-  see that a build has served a day without a restart. Release runs overlap (one takes
-  over an hour) and can be rerun, so a next build moves the `next` pointers (npm `next`, Docker
+  see that a build has served a day without a restart. Release runs can overlap (a stable
+  release, a rerun by hand), so a next build moves the `next` pointers (npm `next`, Docker
   `next`, `Formula/lotar-next.rb`) only past an older next build: each pointer's job reads the
   version it names now (`.github/scripts/next-channel.mjs`) and writes in the same job, one next
   run at a time (a concurrency group per pointer; the npm job waits until the registry shows its
@@ -110,19 +110,24 @@ build that holds a ticket's commit ([STD-1002](https://standards.pyxzl.net/task/
 
 ### Failed next builds
 
-Each hourly `next.yml` run that makes no new tag looks at the newest next tag's Release run (DEV-1555):
+`next.yml` retries the newest next tag, or tags a newer green commit, never both in one run: two
+builds would compete for GitHub's few macOS runners (DEV-1561, DEV-1641). It starts hourly, though
+GitHub often runs the schedule hours late, and when a next build fails: the last job of its Release
+run, `retry-next`, dispatches it, and it waits for that run to end. What it does depends on the
+newest tag's Release run:
 
-| Release run | What happens |
-| --- | --- |
-| never started (a failed dispatch) | dispatched again |
-| failed or timed out | its failed jobs are rerun, `gh run rerun <id> --failed`, at most twice (three attempts in all) |
-| running, successful, or cancelled by someone | nothing |
+| Release run | No newer green commit | A newer green commit |
+| --- | --- | --- |
+| queued or running, also a rerun | nothing | nothing, the commit waits |
+| failed because GitHub gave a job no runner | failed jobs rerun | failed jobs rerun, the commit waits |
+| failed otherwise, or timed out | failed jobs rerun | new tag |
+| failed on its third attempt | nothing | new tag |
+| never started (a failed dispatch) | dispatched again | new tag |
+| successful, or cancelled by someone | nothing | new tag |
 
-The usual failure is GitHub having no macOS runner ("The job was not acquired by Runner of type
-hosted"). Only the newest tag is retried, and a failed one holds nothing back: a newer green commit
-gets its own tag in the same hour. That run retries nothing, neither a rerun nor a dispatch, because
-the new build contains the failed one's commits and needs the macOS runners (DEV-1561). From then on
-only the new tag is retried.
+A rerun is `gh run rerun <id> --failed`, at most twice (three attempts in all). No runner is the usual
+failure ("The job was not acquired by Runner of type hosted"). If GitHub refuses the rerun, a newer
+commit gets its tag at once. Older tags and stable releases are never retried.
 
 A rerun is safe after some publish steps have finished. It repeats only the jobs that did not
 succeed and those that depend on them, so archives are never rebuilt once a later job has published

@@ -1,0 +1,31 @@
+title: 'Web UI Insights: effort totals of several huge valid efforts become Infinity'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-23T16:17:31.434272+00:00
+modified: 2026-12-23T16:17:32.980795+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1636
+description: |-
+  Left over from DEV-1636: the CLI and sprint totals now cap a total that would not be finite at the largest number, but the web Insights page adds efforts in the browser (`view/utils/insightsMetrics.ts`) without a cap. Only absurd values (two tickets at `1e308pt`) reach it.
+
+  ## Done when
+  - [ ] A failing unit test first: two efforts of `1e308pt` in one group.
+  - [ ] Insights totals cap at `Number.MAX_VALUE` like `add_capped` in `crates/lotar-core/src/utils/effort.rs`.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-23T16:17:32.329094+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1636"]}'
+- at: 2026-12-23T16:17:32.980795+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

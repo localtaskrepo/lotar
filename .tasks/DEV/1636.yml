@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T10:10:10.710560+00:00
-modified: 2026-12-23T16:02:14.845797+00:00
+modified: 2026-12-23T16:17:57.674972+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1605
   - DEV-1654
   - DEV-1658
+  - DEV-1664
 comments:
 - date: 2026-12-23T14:54:29.241160+00:00
   author: claude
@@ -69,6 +70,32 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1636` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1636` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T16:17:39.537112+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `d01efa5a2`.
+
+    - **Rebase:** one conflict in `crates/lotar-lib/tests/integration.rs`, two new `mod` lines; kept both.
+    - **Checks:** lint, tests and smoke passed on GitHub Actions for the rebased commit `7dd9da4d4`: https://github.com/localtaskrepo/lotar/actions/runs/51376312422. The `merge/DEV-1636` branch is deleted.
+    - **Main checkout:** fast-forwarded, the pending `.tasks` changes amended into the commit, then pushed (`220750747..d01efa5a2`).
+    - **Trust:** not needed, no rule or config files changed.
+    - **Follow-up:** the web Insights page still adds efforts without a cap: filed DEV-1664 (Low), related.
+  report:
+    commits:
+    - hash: d01efa5a2
+      what: DEV-1636 cap effort totals that would not be finite (rebased onto main, pushed)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51376312422
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51376312422
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51376312422
+    next: 'Follow-up DEV-1664: cap the web Insights effort totals'
+  job: job-20261223T160151.235Z-574
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A629927345e922718ad8abe116ba6713e45a3f1a111be8ca3324c6f5fe4706b2c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1abb91d80defcb467bf6b5d0ea151b58767760efa5a43be3f56d9361daae079b
@@ -87,6 +114,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-23T10:10:12.931074+00:00
   actor: claude
@@ -229,4 +257,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af23bc68df2cc3f1f3822f603cb6382dfc5858fa3d48cc076627f58ba906cb5dc
+- at: 2026-12-23T16:17:32.328781+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1664"]}'
+- at: 2026-12-23T16:17:57.674972+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude

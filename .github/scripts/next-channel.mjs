@@ -1,6 +1,6 @@
 // release.yml asks this before it moves a channel pointer (npm and Docker
 // `next`, Formula/lotar-next.rb) for a prerelease (DEV-1412). Release runs
-// overlap (one takes over an hour, next.yml tags hourly) and can be rerun, so
+// can overlap (a stable release, a rerun of an older tag by hand), so
 // an older run that finishes last would move `next` backwards. The step reads
 // the version the pointer names now and passes it here; a next build moves the
 // pointer only past an older next build. Each pointer's check and write run in

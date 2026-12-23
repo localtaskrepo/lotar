@@ -377,6 +377,22 @@ test('next.yml dispatches the release on its tag, which only a tag ref publishes
     assert.equal(workflow.jobs['require-qa-green'].if, "${{ github.ref_type == 'tag' }}");
 });
 
+test('a failed next build starts next.yml from its last job, a stable release never (DEV-1641)', () => {
+    const job = workflow.jobs['retry-next'];
+    // After every other job, so the run ends with it and next.yml can rerun it.
+    assert.deepEqual(new Set(job.needs), new Set(Object.keys(workflow.jobs).filter((name) => name !== 'retry-next')));
+    // always(): GitHub marks a job without a runner cancelled, which failure() may not count.
+    assert.equal(
+        job.if,
+        "${{ always() && github.ref_type == 'tag' && contains(github.ref_name, '-next.') && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}",
+    );
+    assert.deepEqual(job.permissions, { actions: 'write' });
+    assert.match(job.steps[0].run, /gh workflow run next\.yml .*--ref main -f after_run="\$GITHUB_RUN_ID"/);
+    const next = parse(readFileSync(new URL('../../.github/workflows/next.yml', import.meta.url), 'utf8'));
+    assert.ok('after_run' in next.on.workflow_dispatch.inputs);
+    assert.equal(next.jobs['tag-next'].steps.at(-1).env.AFTER_RUN, '${{ inputs.after_run }}');
+});
+
 test('Docker pushes the version, then moves the channel npm uses for its dist-tag', () => {
     const push = workflow.jobs['publish-docker-image'].steps.find((step) =>
         step.uses?.startsWith('docker/build-push-action@'),

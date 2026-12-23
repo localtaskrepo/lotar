@@ -2,9 +2,13 @@ name: Next Prerelease
 
 # Tags the newest main commit whose Quality Assurance run succeeded and that
 # carries main's Cargo version X.Y.Z as vX.Y.Z-next.N and starts the Release
-# workflow for it, hourly, without a person (DEV-1412). Without a new
-# tag the newest one is retried: dispatched again when its Release run never
+# workflow for it, hourly, without a person (DEV-1412). GitHub often starts the
+# schedule hours late, so a failed next build also dispatches this workflow from
+# its last job (retry-next in release.yml, DEV-1641).
+# The newest tag is retried: dispatched again when its Release run never
 # started, its failed jobs rerun at most twice when the run failed (DEV-1555).
+# A newer green commit gets its tag instead, but waits while the newest tag
+# still builds or is due a rerun because GitHub gave it no runner.
 # The prerelease reaches the `next`
 # channels only: npm and Docker `next`, the lotar-next Homebrew formula
 # (docs/release-guide.md, Prereleases).
@@ -12,6 +16,11 @@ on:
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
+    inputs:
+      after_run:
+        description: The failed Release run that starts this one; waits until it has ended
+        required: false
+        type: string
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -45,10 +54,11 @@ jobs:
           node-version: '26'
           package-manager-cache: false
 
-      # The newest commit with main's Cargo version gets the tag; without one, the
-      # newest tag's Release run is retried when it never started or failed (.github/scripts/next-prerelease.mjs).
+      # Retries the newest tag's Release run or tags the newest green commit with
+      # main's Cargo version, never both (.github/scripts/next-prerelease.mjs).
       - name: Tag the newest green commit and start its release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          AFTER_RUN: ${{ inputs.after_run }}
         run: node .github/scripts/next-prerelease.mjs

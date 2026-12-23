@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T10:41:37.118466+00:00
-modified: 2026-12-23T15:24:46.437758+00:00
+modified: 2026-12-23T16:18:13.172953+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -157,12 +157,48 @@ comments:
     - **Still needs a live run on GitHub after the merge:** `retry-next` starts after a missing runner. A stopped next build is not rerun. Three attempts are enough to get a free macOS runner.
     - No new findings, no tickets filed.
   job: job-20261223T152325.022Z-560
+- date: 2026-12-23T16:18:10.446435+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1653.yml
+    ```.
+
+    - Rebased `agent/DEV-1641` onto `main` (`95b2f1e310a9`): `be93d7c951f8`
+    - Waited 28 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `be93d7c951f8`: https://github.com/localtaskrepo/lotar/actions/runs/51371095920
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1641` onto `main` (`d01efa5a2a32`): `221560621dfe`
+    - The CI run passed on `be93d7c951f8`, and the rebase onto `main` was clean: `221560621dfe` landed without a new run
+    - Fast-forwarded `main` to `221560621dfe`
+    - Amended the pending `.tasks` changes into the merged commit: `7b02d1096990`
+  report:
+    commits:
+    - hash: '220750747'
+      what: DEV-1645 Titles accept line breaks, so lotar list prints one ticket over several lines
+    - hash: d01efa5a2
+      what: DEV-1636 Effort totals of several huge valid efforts overflow to null in stats effort
+    - hash: '221560621'
+      what: 'DEV-1641 Next prereleases have no files since next.2: a build GitHub gave no macOS runner is not retried when main has a newer commit'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51371095920, on `be93d7c951f8` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51371095920, on `be93d7c951f8` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51371095920, on `be93d7c951f8` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af36ddc900bfac80fbf89b04043bbb940935d1f26e1bad11e9c79bc41ec3a4061
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff679d6492a9556d9ebe3585a0174456b1e2f33594ba8ad4aa18a65168723eb0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ca8ce22c526fb136f9c8478f980c12f3184efd2f41e898b188d12e3ccec7e1c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb0a66f4acaa3c0054d300323abdcdbf22067fc265c96f64001ff4c1b294fd21
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a9b66f4df71d316df70f0cdb72879c589fac323a6e6b8a150ff90eae6ecf400
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad35a0646d142a029ff2df022d6b1221fadad2516a5cfd0427eebe74e0391dbdc
 description: |-
   The last four finished prereleases (`v0.18.0-next.3` to `next.6`) are public without a single file. The newest usable build is `next.2` from 2026-12-22 01:40 UTC. The release ticket DEV-1523 (due 2026-12-28) needs a next build that has served for 24 hours.
 
@@ -359,4 +395,9 @@ history:
   - field: tags
     old: spare, live-pending, review-passed
     new: spare, live-pending
+- at: 2026-12-23T16:18:13.172953+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad35a0646d142a029ff2df022d6b1221fadad2516a5cfd0427eebe74e0391dbdc
 fix_provider: claude

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
-import { cargoVersion, planNext } from '../../.github/scripts/next-prerelease.mjs';
+import { fileURLToPath } from 'node:url';
+import { cargoVersion, gotNoRunner, planNext } from '../../.github/scripts/next-prerelease.mjs';
 
 const commit = (sha, version = '0.17.0', tagged = false) => ({ sha, version, tagged });
 const releaseRun = (overrides) => ({ id: 7, status: 'completed', conclusion: 'success', attempt: 1, ...overrides });
@@ -88,23 +93,179 @@ test('leaves the failed Release run of an older next tag alone', () => {
     assert.equal(result.rerun, null);
 });
 
-test('a new tag replaces the last one: its Release run is neither rerun nor dispatched (DEV-1561)', () => {
+const newerCommit = {
+    commits: [commit('c2'), commit('c1', '0.17.0', true)],
+    green: new Set(['c2', 'c1']),
+    tags: ['v0.17.0-next.1'],
+};
+
+test('a new tag replaces a last one that failed otherwise, spent its attempts, was stopped or never started (DEV-1561)', () => {
     for (const run of [
+        releaseRun(),
         releaseRun({ conclusion: 'failure', attempt: 1 }),
-        releaseRun({ conclusion: 'failure', attempt: 3 }),
+        releaseRun({ conclusion: 'failure', attempt: 3, noRunner: true }),
+        // Someone stopped it while a job waited for a runner.
+        releaseRun({ conclusion: 'cancelled', noRunner: true }),
         // Never started.
         undefined,
     ]) {
-        const result = plan({
-            commits: [commit('c2'), commit('c1', '0.17.0', true)],
-            green: new Set(['c2', 'c1']),
-            tags: ['v0.17.0-next.1'],
-            releaseRun: () => run,
-        });
+        const result = plan({ ...newerCommit, releaseRun: () => run });
         assert.deepEqual(
             result,
             { retry: null, rerun: null, target: 'c2', tag: 'v0.17.0-next.2' },
             JSON.stringify(run),
         );
     }
+});
+
+test('a build GitHub gave no runner is retried before a newer commit gets a tag (DEV-1641)', () => {
+    for (const attempt of [1, 2]) {
+        const run = releaseRun({ conclusion: 'failure', attempt, noRunner: true });
+        assert.deepEqual(plan({ ...newerCommit, releaseRun: () => run }), {
+            retry: null,
+            rerun: { tag: 'v0.17.0-next.1', id: 7, attempt: attempt + 1 },
+            target: null,
+            tag: null,
+        });
+    }
+});
+
+test('no newer tag while the newest one is still building (DEV-1641)', () => {
+    for (const status of ['queued', 'in_progress']) {
+        const run = releaseRun({ status, conclusion: '', attempt: 2 });
+        assert.deepEqual(plan({ ...newerCommit, releaseRun: () => run }), {
+            retry: null,
+            rerun: null,
+            target: null,
+            tag: null,
+        });
+    }
+});
+
+test('gotNoRunner tells a missing runner from a failed job', () => {
+    const job = (conclusion, runner_id = 5) => ({ conclusion, runner_id });
+    assert.equal(gotNoRunner([job('success'), job('cancelled', 0), job('skipped', null)]), true);
+    // fail-fast stops the waiting matrix job when the other one fails.
+    assert.equal(gotNoRunner([job('failure'), job('cancelled', 0)]), false);
+    assert.equal(gotNoRunner([job('timed_out'), job('cancelled', 0)]), false);
+    assert.equal(gotNoRunner([job('cancelled'), job('skipped', null)]), false);
+    assert.equal(gotNoRunner([job('success')]), false);
+});
+
+// Runs the script in a scratch clone: v0.17.0-next.1 on the first commit, a
+// green commit after it. A stub `gh` answers from `state` and logs its calls. A
+// preload sends the script's `gh` calls to it: Windows starts no script by name.
+function runScript(state, env = {}) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'lotar-next-'));
+    try {
+        const git = (...args) =>
+            execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+                cwd: dir,
+                encoding: 'utf8',
+            }).trim();
+        git('init', '-q');
+        writeFileSync(path.join(dir, 'Cargo.toml'), 'version = "0.17.0"\n');
+        git('add', 'Cargo.toml');
+        git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'one');
+        git('update-ref', 'refs/tags/v0.17.0-next.1', 'HEAD');
+        git('-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'two');
+        const head = git('rev-parse', 'HEAD');
+        writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ polls: ['completed'], ...state, head }));
+        writeFileSync(
+            path.join(dir, 'gh.cjs'),
+            `const fs = require('node:fs');
+const args = process.argv.slice(2);
+const state = JSON.parse(fs.readFileSync('state.json', 'utf8'));
+const line = args.join(' ');
+fs.appendFileSync('calls.log', line + '\\n');
+if (line.includes('ci.yml')) console.log(state.head);
+else if (line.startsWith('run list')) console.log(JSON.stringify([state.run]));
+else if (line.includes('/jobs')) console.log(JSON.stringify(state.jobs));
+else if (line.startsWith('api repos/o/r/actions/runs/')) {
+    console.log(state.polls.length > 1 ? state.polls.shift() : state.polls[0]);
+    fs.writeFileSync('state.json', JSON.stringify(state));
+} else if (line.startsWith('run rerun') && state.refuse) process.exit(1);
+`,
+        );
+        writeFileSync(
+            path.join(dir, 'preload.cjs'),
+            `const childProcess = require('node:child_process');
+const { execFileSync } = childProcess;
+childProcess.execFileSync = (command, args, options) =>
+    command === 'gh'
+        ? execFileSync(process.execPath, [require.resolve('./gh.cjs'), ...args], options)
+        : execFileSync(command, args, options);
+require('node:module').syncBuiltinESMExports();
+`,
+        );
+        const result = spawnSync(
+            process.execPath,
+            [
+                '--require',
+                path.join(dir, 'preload.cjs'),
+                fileURLToPath(new URL('../../.github/scripts/next-prerelease.mjs', import.meta.url)),
+            ],
+            {
+                cwd: dir,
+                encoding: 'utf8',
+                env: {
+                    ...process.env,
+                    GITHUB_REPOSITORY: 'o/r',
+                    GITHUB_STEP_SUMMARY: '',
+                    AFTER_RUN: '',
+                    POLL_SECONDS: '0',
+                    ...env,
+                },
+            },
+        );
+        const calls = readFileSync(path.join(dir, 'calls.log'), 'utf8').trim().split('\n');
+        return {
+            ...result,
+            calls,
+            writes: calls.filter((call) => /^run rerun|^workflow run|git\/refs/.test(call)),
+            head,
+        };
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+const failedRun = {
+    databaseId: 7,
+    headBranch: 'v0.17.0-next.1',
+    status: 'completed',
+    conclusion: 'failure',
+    attempt: 1,
+};
+const noRunnerJobs = [
+    { conclusion: 'success', runner_id: 5 },
+    { conclusion: 'cancelled', runner_id: 0 },
+];
+const newTag = (head) => [
+    `api repos/o/r/git/refs -f ref=refs/tags/v0.17.0-next.2 -f sha=${head}`,
+    'workflow run release.yml --repo o/r --ref v0.17.0-next.2',
+];
+
+test('the script waits for the Release run that started it, then reruns it', () => {
+    const result = runScript(
+        { run: failedRun, jobs: noRunnerJobs, polls: ['in_progress', 'in_progress', 'completed'] },
+        { AFTER_RUN: '7' },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const polls = result.calls.filter((call) => call === 'api repos/o/r/actions/runs/7 --jq .status');
+    assert.equal(polls.length, 3);
+    assert.deepEqual(result.writes, ['run rerun 7 --repo o/r --failed']);
+});
+
+test('the script tags the newer commit when the failed run had its runners', () => {
+    const result = runScript({ run: failedRun, jobs: [{ conclusion: 'failure', runner_id: 5 }] });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.writes, newTag(result.head));
+});
+
+test('a rerun GitHub refuses does not hold the newer commit back', () => {
+    const result = runScript({ run: failedRun, jobs: noRunnerJobs, refuse: true });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /::warning::/);
+    assert.deepEqual(result.writes, ['run rerun 7 --repo o/r --failed', ...newTag(result.head)]);
 });

@@ -1,10 +1,15 @@
 // next.yml's tagger (DEV-1412): tags the newest main commit whose Quality
 // Assurance run succeeded as vX.Y.Z-next.N and dispatches release.yml on the
 // tag. X.Y.Z is main's Cargo version, and only a commit that carries it is
-// tagged, so release.yml's tag check passes. The newest next tag is retried
-// within the hour, unless this run makes a newer one: dispatched again when its
-// Release run never started, its failed jobs rerun when the run failed
-// (DEV-1555). Older tags are left alone.
+// tagged, so release.yml's tag check passes. The newest next tag is retried:
+// dispatched again when its Release run never started, its failed jobs rerun
+// when the run failed (DEV-1555). A newer commit's tag replaces that retry
+// (DEV-1561), except when GitHub gave a job no runner: that build is retried
+// first, and no tag is made while the newest one still builds, so two builds
+// never compete for macOS runners (DEV-1641). Older tags are left alone.
+//
+// AFTER_RUN: the failed Release run that dispatched next.yml from its last job;
+// the script waits until that run has ended, as only an ended run can be rerun.
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
@@ -25,6 +30,16 @@ function failed(run) {
     return run.status === 'completed' && ['failure', 'timed_out'].includes(run.conclusion);
 }
 
+// jobs: the jobs of a failed run's last attempt. GitHub cancels a job it finds
+// no runner for. A failed job next to it means the build itself failed:
+// fail-fast also cancels a matrix job that still waits for its runner.
+export function gotNoRunner(jobs) {
+    return (
+        jobs.some((job) => job.conclusion === 'cancelled' && job.runner_id === 0) &&
+        !jobs.some((job) => ['failure', 'timed_out'].includes(job.conclusion))
+    );
+}
+
 function nextNumbers(tags, version) {
     const prefix = `v${version}-next.`;
     return tags
@@ -36,8 +51,9 @@ function nextNumbers(tags, version) {
 // { sha, version, tagged } (tagged: a v* tag holds it).
 // green: the shas whose Quality Assurance run succeeded.
 // tags: every tag name. releaseRun(tag): the tag's newest Release run,
-// { id, status, conclusion, attempt }, or undefined.
-export function planNext({ version, commits, green, tags, releaseRun }) {
+// { id, status, conclusion, attempt, noRunner }, or undefined.
+// rerunRefused: GitHub refused the planned rerun, so plan without one.
+export function planNext({ version, commits, green, tags, releaseRun, rerunRefused = false }) {
     if (tags.includes(`v${version}`)) {
         return {
             waiting: `v${version} is released already: no next build until main's Cargo.toml carries the next version (docs/release-guide.md, Release channels).`,
@@ -58,16 +74,15 @@ export function planNext({ version, commits, green, tags, releaseRun }) {
     }
     let retry = null;
     let rerun = null;
-    // A new tag's build contains the last one's commits: retrying that too would
-    // only take macOS runners from it (DEV-1561).
-    if (last && !target) {
+    if (last) {
         const tag = `v${version}-next.${last}`;
         const release = releaseRun(tag);
-        if (!release) {
-            retry = tag;
-        } else if (failed(release) && release.attempt < MAX_ATTEMPTS) {
-            rerun = { tag, id: release.id, attempt: release.attempt + 1 };
-        }
+        const canRerun = release && failed(release) && release.attempt < MAX_ATTEMPTS && !rerunRefused;
+        // Still building, or due another try at a runner: a newer tag waits.
+        if (release && (release.status !== 'completed' || (canRerun && release.noRunner))) target = null;
+        // Otherwise a new tag's build, which contains the last one's commits, replaces its retry.
+        if (!target && !release) retry = tag;
+        if (!target && canRerun) rerun = { tag, id: release.id, attempt: release.attempt + 1 };
     }
     return { retry, rerun, target, tag: target ? `v${version}-next.${last + 1}` : null };
 }
@@ -80,10 +95,24 @@ function lines(text) {
     return text.split('\n').filter(Boolean);
 }
 
+// The run ends seconds after its last job. After five minutes the plan goes on
+// without waiting: it then sees a running build and leaves it to the next run.
+function waitForEnd(status) {
+    const seconds = Number(process.env.POLL_SECONDS ?? 5);
+    for (let poll = 0; poll < 60 && status() !== 'completed'; poll += 1) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
+    }
+}
+
 function main() {
     const repo = process.env.GITHUB_REPOSITORY;
     const git = (...args) => run('git', args);
     const gh = (...args) => run('gh', args);
+    const afterRun = process.env.AFTER_RUN;
+    if (afterRun) {
+        if (!/^[0-9]+$/.test(afterRun)) throw new Error(`AFTER_RUN is not a run id: ${afterRun}`);
+        waitForEnd(() => gh('api', `repos/${repo}/actions/runs/${afterRun}`, '--jq', '.status'));
+    }
     const version = cargoVersion(git('show', 'HEAD:Cargo.toml'));
     const releaseRuns = JSON.parse(
         gh(
@@ -126,7 +155,7 @@ function main() {
             ),
         ),
     );
-    const plan = planNext({
+    const state = {
         version,
         commits,
         green,
@@ -134,9 +163,22 @@ function main() {
         // Newest first; headBranch is the tag a Release run was started on.
         releaseRun: (tag) => {
             const found = releaseRuns.find((entry) => entry.headBranch === tag);
-            return found && { ...found, id: found.databaseId };
+            if (!found) return undefined;
+            const release = { ...found, id: found.databaseId };
+            if (failed(release)) {
+                // One page holds them: release.yml has about 25 jobs.
+                const jobs = gh(
+                    'api',
+                    `repos/${repo}/actions/runs/${release.id}/jobs?filter=latest&per_page=100`,
+                    '--jq',
+                    '[.jobs[] | {conclusion, runner_id}]',
+                );
+                release.noRunner = gotNoRunner(JSON.parse(jobs));
+            }
+            return release;
         },
-    });
+    };
+    let plan = planNext(state);
     if (plan.waiting) {
         // Expected between a stable tag and the merged version bump: stay green,
         // so the repo health check does not report CI failing on main.
@@ -144,8 +186,26 @@ function main() {
         return;
     }
     const summary = [];
+    if (plan.rerun) {
+        const { tag, id, attempt } = plan.rerun;
+        console.log(`The Release run of ${tag} (${id}) failed: rerunning its failed jobs`);
+        try {
+            gh('run', 'rerun', String(id), '--repo', repo, '--failed');
+            summary.push(
+                `### ${tag}`,
+                `Its Release run failed: started attempt ${attempt} of ${MAX_ATTEMPTS} for the failed jobs.`,
+            );
+        } catch (error) {
+            // Such as a run too old to rerun: it must not hold newer commits back.
+            plan = planNext({ ...state, rerunRefused: true });
+            if (!plan.target) throw error;
+            console.log(`::warning::GitHub refused to rerun the Release run of ${tag} (${id}): ${error.message}`);
+        }
+    }
     if (!plan.target) {
-        console.log(`No green commit on main with version ${version} newer than the last tag.`);
+        console.log(
+            `No new tag: ${plan.rerun ? 'the last one is retried' : 'no newer green commit, or the last tag still builds'}.`,
+        );
     } else {
         console.log(`Tagging ${plan.target} as ${plan.tag}`);
         gh('api', `repos/${repo}/git/refs`, '-f', `ref=refs/tags/${plan.tag}`, '-f', `sha=${plan.target}`);
@@ -156,15 +216,6 @@ function main() {
         console.log(`${plan.retry} has no Release run: dispatching it again`);
         gh('workflow', 'run', 'release.yml', '--repo', repo, '--ref', plan.retry);
         summary.push(`### ${plan.retry}`, 'Its Release run had not started: dispatched it again.');
-    }
-    if (plan.rerun) {
-        const { tag, id, attempt } = plan.rerun;
-        console.log(`The Release run of ${tag} (${id}) failed: rerunning its failed jobs`);
-        gh('run', 'rerun', String(id), '--repo', repo, '--failed');
-        summary.push(
-            `### ${tag}`,
-            `Its Release run failed: started attempt ${attempt} of ${MAX_ATTEMPTS} for the failed jobs.`,
-        );
     }
     if (summary.length && process.env.GITHUB_STEP_SUMMARY) {
         appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary.join('\n')}\n`);
