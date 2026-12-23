@@ -2339,6 +2339,10 @@ automation:
                  ${{ticket.id}} Blocked and lotar assignee ${{ticket.id}} --clear; the briefing and the status page
                  list it. Only an error that needs a decision point 3 of
                  docs/decisions/2026-12-19-agents-own-failures.md lists: 4.
+                 The option you answered in b or c sets no assignee (lotar show ${{ticket.id}} --format json: no assignee
+                 in its set): move the ticket yourself, or it goes back to him answered (LOCA-1355, STD-1356). The option
+                 names a ticket to finish first that isn't done: make it the prerequisite as in a (--kind depends-on),
+                 this ticket Blocked and its assignee cleared. Else Todo and @fix, as in 1.
               A ticket that waits for something he does outside lotar first ("after you unlock the Mac", sign in,
               plug in a device): don't ask him to say when. Make it wait on a ticket whose check ends it, as in a:
               the signing or disk ticket where it is one of those, else one tag owner ticket for that action, on
@@ -2421,8 +2425,8 @@ automation:
               was shown: a commit, file or step added after it is a new question (4), never part of his earlier
               answer. Why: INBOX-839 (2026-11-28) said yes to a 4th commit he never saw on a push to public opgate;
               STD-357 and LOCA-693 stretched older decisions the same way. When unsure, 4. Change no files (uploads to
-              tickets aside) and commit nothing. Don't set the status or assignee except as the kinds and 1 to 3 say: the rules give
-              the ticket back to him when your job ends.
+              tickets aside) and commit nothing. Don't set the status or assignee except as the kinds, a to c and 1 to 3 say: the
+              rules give the ticket back to him when your job ends.
     # Manual, the same on @triage-codex: repos.ts --live --report reruns a triage that failed on a usage or rate limit
     # once a provider answers, at most once an hour, on Gemini, or while Gemini is out on @triage-codex's Claude Sonnet,
     # then @triage's usage_fallback Codex (owner 2026-11-18, STD-196, docs/decisions/2026-11-17-provider-limits.md;
