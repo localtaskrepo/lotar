@@ -1,0 +1,48 @@
+title: list --sum with a misspelled field totals 0, and stats effort ignores --since and --until without --transitions
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-23T15:44:48.819356+00:00
+modified: 2026-12-23T15:44:53.047189+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1655
+  - DEV-1654
+  - DEV-1636
+description: |-
+  Two commands print a total that looks right although they didn't use the input.
+
+  **Seen** (scratch workspace, two tickets with 5h and 3h, built from `95b2f1e31`):
+
+  ```text
+  $ lotar list --sum efort
+    Sum of efort: 0 over 0 task(s) (2 without a value)      (exit 0)
+  $ lotar list --sort-by nope
+  ❌ Invalid --sort-by 'nope': not a builtin key or declared custom field (use field:nope for any custom field)
+
+  $ lotar stats effort --since 2099-01-01     # also: --since nope, --until garbage
+      5.00h  mallox
+      3.00h                                                 (exit 0, same as without the flag)
+  ```
+
+  `docs/help/stats.md` calls `--since`/`--until` window filters of `stats effort` and has the example `--filter status:todo --since 14d`. The code reads them only with `--transitions`.
+
+  **Cause**: `sum_field` in `crates/lotar-tasks/src/services/task_list.rs` takes any name as a custom field. `crates/lotar-lib/src/cli/handlers/stats/effort.rs` calls `parse_since_until` only inside `if let Some(trans_status) = transitions`.
+
+  DEV-1654 adds the same check for `stats effort --by`, and DEV-1636 changes both places: read their branches first and share the check.
+
+  ## Done when
+  - [ ] Failing tests come first.
+  - [ ] `list --sum <name>` with a name that is neither `effort` nor a declared custom field exits 1 with a message like the one of `--sort-by`, which names `field:<name>` as the way to use an undeclared field.
+  - [ ] `--sum field:<name>` is always accepted. In a list over several projects, a field declared in any of them is accepted.
+  - [ ] `stats effort` with `--since` or `--until` but no `--transitions` exits 1 and says that the window needs `--transitions <STATUS>`. Effort is a snapshot without a date of its own, so there is nothing else to filter by.
+  - [ ] `--transitions` with a window works as today, and so does `--transitions` alone (last 30 days).
+  - [ ] `docs/help/stats.md` and `docs/help/list.md` say so, and the `--since 14d` example uses `--transitions`.
+history:
+- at: 2026-12-23T15:44:53.047189+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

@@ -1,6 +1,7 @@
 //! Pull: apply remote issues to local tasks.
 
 use super::*;
+use crate::storage::task::single_line_title;
 
 pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, client: &SyncClient, sinks: SyncSinks<'_>) -> LoTaRResult<()> {
     let SyncTarget { resolver, remote, task_id, dry_run } = target;
@@ -352,7 +353,8 @@ pub(super) fn build_task_update_from_issue(
     }
     let custom_fields = local.custom_fields.map(|fields| merge_custom_fields(existing.map(|task| &task.custom_fields), fields));
     let mut update = TaskUpdate {
-        title: local.title,
+        // On one line, as it is saved: unchanged, it is no change.
+        title: local.title.map(single_line_title),
         status: local.status.map(|status| status.to_string()),
         priority: local.priority.map(|priority| priority.to_string()),
         task_type: local.task_type.map(|task_type| task_type.to_string()),
@@ -413,7 +415,7 @@ pub(super) fn build_task_create_from_issue(
 ) -> LoTaRResult<TaskCreate> {
     let local = map_issue_to_local_fields(provider, remote, issue, None, config);
     let title = local.title.or_else(|| default_title_from_issue(provider, issue));
-    let Some(title) = title else {
+    let Some(title) = title.map(single_line_title) else {
         return Err(LoTaRError::ValidationError("Remote issue missing title".to_string()));
     };
     let create = TaskCreate {

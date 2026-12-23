@@ -29,7 +29,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// Bump when [`TaskSummary`] or the metadata key changes: older index files
 /// are then ignored and rebuilt. An index another lotar release wrote is
 /// rebuilt too, since it may parse task files differently.
-const INDEX_VERSION: u32 = 2;
+const INDEX_VERSION: u32 = 3;
 
 /// Files changed this recently before they were read are read again next
 /// time instead of trusted.

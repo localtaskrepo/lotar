@@ -3523,7 +3523,7 @@ impl<'a> SetPlan<'a> {
                 Err(_) => plan.rejected.push((CheckedField::Type, value)),
             }
         }
-        plan.title = set.title.as_deref().map(&mut expand);
+        plan.title = set.title.as_deref().map(&mut expand).map(crate::storage::task::single_line_title);
         plan.description = set.description.as_deref().map(&mut expand);
         if let Some(value) = set.due_date.as_deref() {
             let value = expand(value);

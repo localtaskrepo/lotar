@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T10:45:23.517177+00:00
-modified: 2026-12-23T15:16:35.581707+00:00
+modified: 2026-12-23T15:45:34.204321+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1630
   - DEV-1628
   - DEV-1637
+  - DEV-1661
 comments:
 - date: 2026-12-23T14:20:25.442561+00:00
   author: claude
@@ -59,9 +60,31 @@ comments:
     - **Not run:** `npm run test:changed`, since the branch changes no UI. The full suites are left to the merge.
     - **Findings:** none. No tickets filed.
   job: job-20261223T151233.230Z-552
+- date: 2026-12-23T15:37:34.735556+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1645` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1645` is unchanged.
+
+    - Rebased `agent/DEV-1645` onto `main` (`40195ef7abf2`): `3845965d9d46`
+    - Waited 5 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `3845965d9d46`: https://github.com/localtaskrepo/lotar/actions/runs/51366544424
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51366544424'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51366544424'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51366544424'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdbc7dd2aa0842125695f254518b7eeb12df065d8a0ef47fc80e96bfb2e78e43
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04a5794eed2ed1295b6a70b87aebf1cd179a21edcc0f079cef35d65fe136dc45
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A241dfd339e81fa73499f760b94393573f2f12e384fa3d9d9ff514c8eab2128f8
 description: |-
   A ticket title may contain line breaks. `lotar list` then prints one ticket over several lines, and the second line can look like another ticket. Agents and scripts that read the list line by line get wrong rows.
 
@@ -219,4 +242,14 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T15:37:37.567923+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A241dfd339e81fa73499f760b94393573f2f12e384fa3d9d9ff514c8eab2128f8
+- at: 2026-12-23T15:45:34.204321+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1661"]}'
 fix_provider: claude

@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T12:39:15.855573+00:00
-modified: 2026-12-23T12:39:28.366379+00:00
+modified: 2026-12-23T15:44:17.404820+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -19,6 +20,7 @@ description: |-
   - [ ] Removing such a worktree deletes it (use `remove_tree` for the trash folder), with a test that fails before.
 tags:
 - health
+- spare
 history:
 - at: 2026-12-23T12:39:16.789646+00:00
   actor: claude
@@ -35,3 +37,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1633"]}'
+- at: 2026-12-23T15:44:16.868536+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-23T15:44:17.404820+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,0 +1,68 @@
+title: lotar's merge doesn't push when only a ticket file changed in the main checkout, and starts the merge agent
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-23T15:45:27.927837+00:00
+modified: 2026-12-23T15:45:44.922718+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1199
+  - DEV-1633
+  - DEV-1660
+  - DEV-1650
+references:
+- code: crates/lotar-agent/src/services/agent_job_service/merge.rs
+- file: docs/help/agent.md
+description: |-
+  lotar's own merge stops before the push and starts the merge agent when a ticket file in the main checkout changes after lotar amended the pending ones. In the four days to 2026-12-23 this happened 28 times in 7 repositories (DEV 13, G 4, QIS 4, others 7), and in all 28 the listed changes were only files of the tasks directory, usually one other ticket, such as ` M .tasks/DEV/1523.yml` on DEV-1633. The merge had landed and its checks had passed; an agent run was spent on a push.
+
+  ## Cause
+  - `Merge::push` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` refuses to push when `git status --porcelain --untracked-files=no` prints anything.
+  - `amend_tasks` runs just before it, but other sessions and jobs write tickets all the time. A comment saved during the amend's commit hook or `lotar trust` is enough.
+  - An uncommitted ticket change can't be in the pushed commits. Untracked files are ignored for that reason (DEV-1199), and step 5 of "lotar's own merge" in `docs/help/agent.md` already leaves late ticket changes in the working tree for the next commit.
+
+  ## Fix
+  Proposal: leave the tasks directory out of that check, push, and name in the merge comment what stayed pending. Any other tracked change still stops the push.
+
+  ## Done when
+  - [ ] A ticket file changed after the amend doesn't stop the push: lotar pushes, starts no merge agent, and the file keeps its change uncommitted
+  - [ ] The merge comment says that ticket changes stay in the working tree for the next commit
+  - [ ] A tracked change outside the tasks directory still hands off with today's message, also when ticket files changed too
+  - [ ] It works for a tasks directory with another name or in a subfolder; one outside the repository changes nothing
+  - [ ] A test fails before the fix and passes after it, next to `a_tracked_change_in_the_main_checkout_still_hands_off_the_push`
+  - [ ] Steps 5 and 7 in `docs/help/agent.md` say this
+tags:
+- agent
+history:
+- at: 2026-12-23T15:45:29.122867+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1199","DEV-1633"]}'
+- at: 2026-12-23T15:45:32.208403+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-23T15:45:35.194543+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-agent/src/services/agent_job_service/merge.rs
+- at: 2026-12-23T15:45:35.385289+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:docs/help/agent.md
+- at: 2026-12-23T15:45:36.435046+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1660"]}'
+- at: 2026-12-23T15:45:44.922718+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1650"]}'

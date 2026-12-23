@@ -1,0 +1,67 @@
+title: A failed commit hook while lotar amends ticket files starts the merge agent for work that already landed
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-23T15:45:30.334959+00:00
+modified: 2026-12-23T15:45:44.922921+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-604
+  - DEV-1659
+  - DEV-1650
+references:
+- code: crates/lotar-agent/src/services/agent_job_service/merge.rs
+- file: docs/help/agent.md
+description: |-
+  After landing a merge, lotar amends pending ticket files into the merged commit. That commit runs the repository's commit hook, often the full test gate, and when the hook fails lotar starts the merge agent although the work is landed and its checks passed. In the four days to 2026-12-23 this happened 23 times in 7 repositories (G 12, QIS 6, five others once each). In the G cases read (G-216 to G-224) the hook failed on browser or unit tests that timed out, not always the same ones. The amend only adds ticket files.
+
+  ## Cause
+  `Merge::amend_tasks` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` hands off on any failure of `git commit --amend -- <tasks dir>`. The merge's checks get one rerun; this hook run gets none.
+
+  ## Fix
+  Proposal: the amend is housekeeping, so a failed one doesn't stop the merge. lotar keeps the merged commit as it was, leaves the ticket changes in the working tree for the next commit, says so in the merge comment with the end of the hook's output, and goes on with trust, push and the finding check. Never pass `--no-verify`.
+
+  The push then has pending ticket files in the main checkout, so it needs the related ticket about ticket changes stopping the push.
+
+  ## Done when
+  - [ ] A commit hook that fails during the amend starts no merge agent: the merged commit is unchanged, and trust, push and the finding check still run
+  - [ ] The ticket changes are still in the working tree, and what lotar staged for the amend is unstaged; what someone else had staged stays staged
+  - [ ] The merge comment names the failed amend and quotes the end of its output
+  - [ ] A signing failure or a full disk is still handled as today (DEV-604)
+  - [ ] A test with a failing commit hook fails before the fix and passes after it
+  - [ ] `docs/help/agent.md` ("lotar's own merge") says what happens when the amend fails
+tags:
+- agent
+history:
+- at: 2026-12-23T15:45:31.506831+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-604"]}'
+- at: 2026-12-23T15:45:33.642336+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-23T15:45:35.532280+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-agent/src/services/agent_job_service/merge.rs
+- at: 2026-12-23T15:45:35.678329+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:docs/help/agent.md
+- at: 2026-12-23T15:45:36.435167+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1659"]}'
+- at: 2026-12-23T15:45:44.922921+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1650"]}'

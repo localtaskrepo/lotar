@@ -1717,7 +1717,7 @@ impl TaskService {
         }
         let mut changes: Vec<TaskChange> = Vec::new();
 
-        if let Some(v) = patch.title {
+        if let Some(v) = patch.title.map(crate::storage::task::single_line_title) {
             if v.trim().is_empty() {
                 return Err(LoTaRError::ValidationError("Title cannot be empty.".to_string()));
             }

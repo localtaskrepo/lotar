@@ -291,6 +291,8 @@ impl FindingService {
     /// ticket, and naming the open tickets with a similar title.
     pub fn add(storage: &mut Storage, mut req: TaskCreate, options: AddOptions) -> LoTaRResult<Added> {
         let AddOptions { finding, bundle, project_name } = options;
+        // A bundle also puts it in a heading and in the fix job's message.
+        req.title = crate::storage::task::single_line_title(req.title);
         let bundle = bundle.as_deref().map(Self::validate_bundle).transpose()?;
         let Some(key) = finding.as_deref().map(Self::validate_key).transpose()? else {
             if bundle.is_some() {

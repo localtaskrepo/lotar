@@ -1,0 +1,62 @@
+title: lotar changelog says 'No task changes' for edited descriptions, comments, links and custom fields, and for every ticket in a folder with a space
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-23T15:44:35.999942+00:00
+modified: 2026-12-23T15:45:04.129075+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1655
+  - DEV-1656
+description: |-
+  `lotar changelog` prints "No task changes." although git shows changed ticket files, in two cases.
+
+  **Seen** (scratch workspace, built from `95b2f1e31`):
+
+  1. Only some fields are compared. After changing the description, a custom field and adding a comment on `PL-2`:
+
+     ```text
+     $ git status --porcelain
+      M plain/.tasks/PL/2.yml
+     $ lotar changelog
+     ✅ No task changes.
+     ```
+
+  2. A tasks directory under a path with a space. After `lotar status 2 Done`:
+
+     ```text
+     $ git status --porcelain
+      M "my app/.tasks/APP/2.yml"
+     $ lotar changelog
+     ✅ No task changes.
+     ```
+
+     After the commit, `lotar changelog HEAD~1` does show such a change, so this one is about the working tree. `git diff --name-only` also quotes paths with non-ASCII letters, so in a folder `büro` the range form `lotar changelog HEAD~1` misses the change too (tried).
+
+  **Cause** (`crates/lotar-lib/src/cli/handlers/changelog.rs`): it reads `git status --porcelain` and `git diff --name-only` without `-z`, so git quotes such paths. Its field list stops at `tags`; `lotar task diff --fields` also compares `description`, `relationships`, `custom_fields`, `sprints` and `releases` (`docs/help/history.md`).
+
+  ## Done when
+  - [ ] Failing tests come first, one per case.
+  - [ ] Paths are read with `-z`: a tasks directory under a folder with a space or a non-ASCII letter works for the working tree and for `lotar changelog <ref>`. Renamed files still show under their new path.
+  - [ ] `changelog` compares every field `task diff --fields` compares, through the same code, plus comments and references. JSON keeps the field names it has now.
+  - [ ] In text output a long value (description, comments, references) is a short note such as `description: changed` or `comments: +1`, so a ticket stays on one line. JSON has the old and new values.
+  - [ ] A changed ticket file in which none of these fields differ (for example only `modified` or `history`) is still left out.
+  - [ ] `docs/help/changelog.md` lists the fields.
+history:
+- at: 2026-12-23T15:44:39.841807+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-23T15:45:03.275542+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-23T15:45:04.129075+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1656"]}'

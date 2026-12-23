@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T14:30:42.343434+00:00
-modified: 2026-12-23T14:54:29.616155+00:00
+modified: 2026-12-23T15:44:50.336731+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1636
   - DEV-1646
+  - DEV-1658
 comments:
 - date: 2026-12-23T14:54:29.616155+00:00
   author: claude
@@ -49,3 +50,8 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-23T15:44:50.336731+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1658"]}'

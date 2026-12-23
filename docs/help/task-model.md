@@ -22,7 +22,7 @@ Field | Type | Notes
 ----- | ---- | -----
 `id` | `string` | Canonical task identifier (`PROJECT-N`).
 `url` | `string?` | The task's web link `<server.public_url>/task/<ID>`; present only while the workspace sets [`server.public_url`](./config-reference.md). Computed, never stored in task YAML.
-`title` | `string` | Required summary/title.
+`title` | `string` | Required summary/title, on one line: a run of line breaks and tabs (with the spaces around it) is saved and shown as one space.
 `status` | `TaskStatus` | Validated against `config.issue_states` (see below). Stored as user-provided casing.
 `priority` | `Priority` | Validated against `config.issue_priorities`.
 `task_type` | `TaskType` | Validated against `config.issue_types`.

@@ -1,12 +1,38 @@
 title: 'Spare pass (2026-12-22, round 7): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T12:54:38.067513+00:00
-modified: 2026-12-23T14:59:00.961091+00:00
+modified: 2026-12-23T15:46:00.716088+00:00
 effort: 1.51pt
+relationships:
+  related:
+  - DEV-1659
+  - DEV-1660
+  - DEV-1661
+comments:
+- date: 2026-12-23T15:45:44.352514+00:00
+  author: claude
+  text: |-
+    Filed 3 tickets, all about lotar's own merge starting the merge agent for things that need no judgment. No code changed, nothing to commit.
+
+    - **DEV-1659:** a ticket file saved in the main checkout stops the push. 28 times in 4 days, in 7 repos; only ticket files were pending every time.
+    - **DEV-1660:** a commit hook that fails while lotar amends ticket files stops a merge that already landed. 23 times in 4 days, 12 of them in G, where slow tests timed out.
+    - **DEV-1661:** each new Rust test file adds a line to the same list, `crates/lotar-lib/tests/integration.rs`. 16 of lotar's 33 rebase conflicts in 4 days named it.
+    - **Looked at:** `session-corrections.md`, `communication.md`, the scorecard, 14 days of `lotar` calls in Claude transcripts, 4 days of automation comments in 12 repos, and the merge code on main.
+    - **Not looked at:** Codex and Antigravity transcripts, outside sources.
+    - **Not filed:** most command-line friction already has tickets from earlier rounds. `CHANGELOG.md` caused all 11 rebase conflicts in HARN; that is for harnessmux to fix.
+
+    Filed: DEV-1659, DEV-1660, DEV-1661
+  report:
+    checks:
+    - command: code checks
+      result: not_run
+      reason: no code changed
+  job: job-20261223T125439.329Z-1532
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44742efcf2c876b3ff88dfc7a0a5960481ec7c4a4c537e7c8e8d87feb48492fb
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -61,3 +87,28 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-23T15:41:10.916158+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T15:41:17.361943+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44742efcf2c876b3ff88dfc7a0a5960481ec7c4a4c537e7c8e8d87feb48492fb
+- at: 2026-12-23T15:45:44.922371+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1659","DEV-1660","DEV-1661"]}'
+- at: 2026-12-23T15:46:00.716088+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -1,12 +1,64 @@
 title: 'Spare pass (2026-12-22, round 9): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T14:31:38.976594+00:00
-modified: 2026-12-23T15:34:21.621493+00:00
+modified: 2026-12-23T15:45:22.964802+00:00
 effort: 1.54pt
+relationships:
+  related:
+  - DEV-1656
+  - DEV-1657
+  - DEV-1658
+  - DEV-123
+  - DEV-1623
+comments:
+- date: 2026-12-23T15:45:09.214458+00:00
+  author: claude
+  text: |-
+    Spare pass done: three confirmed bugs filed. No code changed, so there is nothing to commit.
+
+    - [DEV-1656](https://lotar.pyxzl.net/task/DEV-1656) (Medium): `task history`, `stats` and `changelog` read git of the current folder, not of `--tasks-dir`. From another repo they say "No history" or "No task changes" and exit 0. Three REST routes fail for the same reason.
+    - [DEV-1657](https://lotar.pyxzl.net/task/DEV-1657) (Medium): `lotar changelog` says "No task changes" after edits to a description, comments or custom fields. In a folder with a space or an umlaut in its path it misses every change to uncommitted tickets.
+    - [DEV-1658](https://lotar.pyxzl.net/task/DEV-1658) (Low): `lotar list --sum efort` totals 0 instead of giving an error, and `stats effort` ignores `--since` and `--until` without `--transitions`.
+
+    **Seen, not filed**
+    - `lotar task reference add link` saves any text as a link, such as `not a url`. `javascript:` links are refused.
+    - `AGENTS.md` is just over 8 KB; `repos.ts` reports it itself.
+    - Newer versions of `dompurify`, `jscpd`, `jsdom`, `knip`, `vue-router`, `vue-tsc` and `mermaid` (13): for the monthly dependency pass. TypeScript 7 waits in DEV-123.
+    - CI on `main` was still running for the newest commit, `95b2f1e31`.
+    - The `--since 99999999999d` crash from DEV-1623 is fixed on `main`.
+
+    **Looked at this round**: changelog, git history, stats windows, references, moving tickets, project templates, `verify`, and wrong input to MCP. Help pages were compared with the code only for the areas with findings; test coverage wasn't measured.
+
+    Filed: DEV-1656, DEV-1657, DEV-1658
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: npx knip --max-issues 22
+      result: passed
+    - command: GitHub Dependabot, code scanning and secret scanning alerts
+      result: passed
+      reason: none open
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: AGENTS.md size
+    - command: scratch workspace reproduction of the three findings
+      result: passed
+      reason: built from 95b2f1e31
+    - command: scripts/scorecard.ts
+      result: not_run
+      reason: it measures ticket flow, not this repo's code
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+  job: job-20261223T143142.351Z-1571
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa32dd7d772f4efd20e4d39b01bfc58c52536f732c10c3afff18451937b8fe3ff
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -50,3 +102,43 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-23T15:41:28.714920+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T15:41:30.186952+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa32dd7d772f4efd20e4d39b01bfc58c52536f732c10c3afff18451937b8fe3ff
+- at: 2026-12-23T15:44:34.791475+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1656"]}'
+- at: 2026-12-23T15:44:37.609507+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1657"]}'
+- at: 2026-12-23T15:44:50.336891+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1658"]}'
+- at: 2026-12-23T15:45:09.923543+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1623"]}'
+- at: 2026-12-23T15:45:22.964802+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

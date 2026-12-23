@@ -1,0 +1,55 @@
+title: Every new Rust test file conflicts in tests/integration.rs, so parallel tickets need the merge agent
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-23T15:45:32.761326+00:00
+modified: 2026-12-23T15:45:44.923091+00:00
+effort: 1.54pt
+relationships:
+  related:
+  - DEV-1645
+  - DEV-1650
+references:
+- file: crates/lotar-lib/tests/integration.rs
+description: |-
+  Two tickets that each add a Rust test file conflict in `crates/lotar-lib/tests/integration.rs`, because both add a `mod <file>;` line at the same place in one sorted list. The second merge then needs the merge agent. In the four days to 2026-12-23, 16 of this repository's 33 merge hand-offs for a rebase conflict named this file, and in 13 it was the only file (for example DEV-1645). No other file comes near: the next one has 4.
+
+  ## Context
+  - `autotests = false` and the hand-kept list exist since DEV-302, so that all tests build into one binary. That stays.
+  - New files are named after their ticket (`dev1640_…`, `dev1644_…`), so tickets worked on at the same time land on neighbouring lines.
+  - `crates/lotar-lib` already has a `build.rs`. `crates/lotar-agent/tests/integration.rs` has the same kind of list, 39 lines long in total.
+
+  ## Fix
+  Proposal: generate the list from the files in `tests/` at build time and include it, so that adding a test file changes no shared line. `merge=union` in `.gitattributes` is smaller, but it covers the whole file, which also holds tests. If generating costs noticeable build time or breaks editor support, move the list to a file of its own with `merge=union`.
+
+  ## Done when
+  - [ ] Two branches that each add a test file rebase onto each other without a conflict
+  - [ ] A new file in `tests/` runs without being registered by hand; the three separate binaries (`nextest_guard_test`, `performance_test`, `windows_regressions`) stay separate
+  - [ ] `cargo nextest list` shows the same test names before and after, so `-E 'test(/^<file>::/)'` still works
+  - [ ] Adding, renaming or deleting a test file triggers the rebuild, and an unchanged tree doesn't rebuild
+  - [ ] `cargo fmt --check` and Clippy still cover every test file
+  - [ ] The comment at the top of `integration.rs`, and any guidance that says to add the line by hand, describe the new way
+tags:
+- backend
+history:
+- at: 2026-12-23T15:45:34.204744+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1645"]}'
+- at: 2026-12-23T15:45:35.860807+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-lib/tests/integration.rs
+- at: 2026-12-23T15:45:35.988167+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.54pt
+- at: 2026-12-23T15:45:44.923091+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1650"]}'

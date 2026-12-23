@@ -414,6 +414,23 @@ mod targeted_pull {
     }
 
     #[test]
+    fn a_multi_line_remote_title_is_pulled_once_as_one_line() {
+        let (_temp, resolver, remote) = workspace(SyncProvider::Github);
+        let remote = titled_remote(remote);
+        let task = task_with_reference(&resolver, Some("org/repo#7"));
+        let api = MockApi::start(|_| ok(json!({"number": 7, "title": "Remote\r\ntitle", "state": "open"})));
+
+        let (result, recorder) = pull_one(&resolver, &remote, &api, &task.id, false);
+        result.unwrap();
+        assert_eq!(recorder.summary.updated, 1);
+        assert_eq!(title(&resolver, &task.id), "Remote title");
+
+        let (result, recorder) = pull_one(&resolver, &remote, &api, &task.id, false);
+        result.unwrap();
+        assert_eq!(recorder.summary.updated, 0);
+    }
+
+    #[test]
     fn applies_the_remote_issue_and_then_has_nothing_to_do() {
         let (_temp, resolver, remote) = workspace(SyncProvider::Github);
         let remote = titled_remote(remote);

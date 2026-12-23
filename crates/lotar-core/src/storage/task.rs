@@ -8,6 +8,7 @@ use std::path::PathBuf;
 pub struct Task {
     // Built-in standard fields (special handling in UI)
     // Note: ID is no longer stored in file - it's derived from folder+filename
+    #[serde(deserialize_with = "deserialize_title")]
     pub title: String,
     #[serde(skip_serializing_if = "TaskStatus::is_empty", default)]
     pub status: TaskStatus,
@@ -92,6 +93,36 @@ pub struct Task {
     pub archived: bool,
 }
 
+/// A title on one line (DEV-1645): each run of whitespace that holds a line
+/// break or a tab becomes one space, or nothing at the title's start or end.
+/// A title without them stays as it is.
+pub fn single_line_title(title: String) -> String {
+    // Tabs, line breaks and the Unicode line and paragraph separators.
+    let is_break = |ch: char| ch.is_whitespace() && (ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}'));
+    if !title.contains(is_break) {
+        return title;
+    }
+    let mut line = String::with_capacity(title.len());
+    let mut rest = title.as_str();
+    while !rest.is_empty() {
+        let (gap, after) = rest.split_at(rest.find(|ch: char| !ch.is_whitespace()).unwrap_or(rest.len()));
+        let (word, next) = after.split_at(after.find(char::is_whitespace).unwrap_or(after.len()));
+        if !gap.contains(is_break) {
+            line.push_str(gap);
+        } else if !line.is_empty() && !word.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(word);
+        rest = next;
+    }
+    line
+}
+
+/// A file may hold a title of several lines, saved before DEV-1645 or by hand.
+fn deserialize_title<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    String::deserialize(deserializer).map(single_line_title)
+}
+
 fn is_builtin_key(key: &str) -> bool {
     matches!(
         key,
@@ -139,7 +170,7 @@ fn serialize_extra_fields<S: serde::Serializer>(fields: &BTreeMap<String, serde_
 
 impl Task {
     pub fn new(_root_path: PathBuf, title: String, priority: Priority) -> Self {
-        Self { title, priority, created: crate::utils::time::now_rfc3339(), ..Self::default() }
+        Self { title: single_line_title(title), priority, created: crate::utils::time::now_rfc3339(), ..Self::default() }
     }
 }
 

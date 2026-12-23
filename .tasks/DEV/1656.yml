@@ -1,0 +1,71 @@
+title: task history, stats and changelog read git of the current folder, not of --tasks-dir, and report no changes
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T15:44:32.375356+00:00
+modified: 2026-12-23T15:51:20.255584+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1655
+  - DEV-1657
+description: |-
+  Commands that read git history look for the repository of the current folder, not the one that holds the tasks directory. With `--tasks-dir` or `LOTAR_TASKS_DIR` (how agent jobs call lotar) they fail, or answer "no changes" from the wrong repository with exit 0.
+
+  **Seen** (scratch workspaces, built from `95b2f1e31`; `PL-1` has two commits in repo `w1`):
+
+  ```text
+  # in w2, another git repository
+  $ lotar --tasks-dir w1/plain/.tasks task history PL-1
+  ✅ No history for this task.                          (exit 0)
+  $ lotar --tasks-dir w1/plain/.tasks changelog
+  ✅ No task changes.                                   (exit 0, PL-2 is modified)
+  $ lotar --tasks-dir w1/plain/.tasks stats changed --since 1d
+  ✅ No tickets changed in the selected window.         (exit 0)
+  $ lotar --tasks-dir w1/plain/.tasks stats churn --since 1d
+  ❌ Unknown project: 'PL'
+  # in a folder outside git
+  $ lotar --tasks-dir w1/plain/.tasks task history PL-1
+  ❌ Not in a git repository
+  ```
+
+  `task diff`, `task history-field`, `task at`, `stats authors` and `stats activity` fail the same way. `task timeline PL-1` is right in both folders.
+
+  REST has it too: `lotar --tasks-dir w1/plain/.tasks serve` started in `w2` answers 400 `Tasks directory not inside repository` for `/api/tasks/history`, `/api/activity/feed` and `/api/activity/series`.
+
+  **Cause**: `find_repo_root(&cwd)` in `crates/lotar-lib/src/cli/handlers/`: `changelog.rs`, `task/history.rs`, `stats/common.rs` (`git_window`), `stats/effort.rs` (`--transitions`), and `resolve_repo_tasks_paths` in `crates/lotar-lib/src/routes/mod.rs`. `services/task_timeline.rs` starts from the tasks directory.
+
+  ## Done when
+  - [ ] Failing tests come first: from a folder outside git, and from another git repository.
+  - [ ] The commands and REST routes above use the repository that holds the tasks directory. It wins over the current folder's repository when both exist.
+  - [ ] When the tasks directory is in no git repository, each command keeps today's message and exit code, also when the current folder is in one.
+  - [ ] A symlinked tasks path, a linked git worktree and a request scoped to a hub folder work as today.
+  - [ ] One helper finds the repository and the relative tasks path for the CLI and REST, instead of a copy per command.
+  - [ ] `lotar git hooks install` still acts on the current folder's repository.
+  - [ ] `docs/help/history.md`, `stats.md` and `changelog.md` say which repository is read.
+tags:
+- spare
+history:
+- at: 2026-12-23T15:44:37.802945+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-23T15:45:04.128868+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1657"]}'
+- at: 2026-12-23T15:51:19.938043+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T15:51:20.255584+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,11 +1,10 @@
 title: Leftover build of a removed worktree stays when a killed test leaves a mode-000 folder in it
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T10:00:10.016505+00:00
-modified: 2026-12-23T15:36:49.554567+00:00
+modified: 2026-12-23T15:45:29.122428+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -16,6 +15,8 @@ relationships:
   - local:LOCA-1429
   - DEV-1619
   - DEV-1647
+  - DEV-1523
+  - DEV-1659
 comments:
 - date: 2026-12-23T12:02:43.539394+00:00
   author: claude
@@ -127,10 +128,48 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51334484049, on `3db6f8de3ded` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T15:37:16.851823+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1633 is on `main` as `95b2f1e31`.
+
+    - LoTaR had fast-forwarded `main` and amended `.tasks`; new `.tasks` edits (`DEV-1523`, `DEV-1633`, `DEV-1644`) appeared since, so I amended them in too: `cdc31dd8d` → `95b2f1e31`.
+    - Pushed `main` (`2a4a63d46..95b2f1e31`); the pre-push hook passed. Main checkout clean.
+    - No rules or config changed: no `lotar trust` needed.
+    - Checks: not rerun; LoTaR's CI run passed and the rebase after it was clean.
+    - Health: the ticket names no check command to rerun.
+    - Follow-up already tracked: [DEV-1647](https://lotar.pyxzl.net/task/DEV-1647) (renamed worktree folder still uses plain delete).
+  report:
+    commits:
+    - hash: 95b2f1e31
+      what: DEV-1633 sweep deletes builds holding mode-000 folders; warning names the path
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51334484049 on 3db6f8de3ded; clean rebase to 282141852a43
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+  job: job-20261223T123943.529Z-495
+- date: 2026-12-23T15:41:51.911376+00:00
+  author: automation
+  text: DEV-1633 is on main (`@localtaskrepo/lotar` at `95b2f1e31`, `step lotar` at `95b2f1e31`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 95b2f1e310a9ab0b9edd52134776df7b178931e6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c548fb49be52b6f06f8d659d79de20d793cb3bea8af65562df8dd0d2ca1c60b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A725c1b799585e92ac077e2df707688fb249c65aaf268b6b875253d244ff20b5c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af500c3af09437650e98e9265a1d14adb8ee9d06b5c5b118b70cd686009b4fada
+releases:
+- 34
 description: |-
   Found by LOCA-1429 (2026-12-23): `/Volumes/Builds/jobs/lotar/DEV-1583` (8 GB, 5.3 GB of it unshared) outlived its worktree while the disk gate held jobs. The standards server logged `Could not delete the leftover build …: Permission denied (os error 13)` 22 times, without naming the path inside.
 
@@ -255,4 +294,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af500c3af09437650e98e9265a1d14adb8ee9d06b5c5b118b70cd686009b4fada
+- at: 2026-12-23T15:37:32.205109+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-23T15:41:51.565702+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T15:41:52.153420+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T15:41:52.618766+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-23T15:41:53.704623+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T15:42:03.440961+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T15:42:03.714981+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
+- at: 2026-12-23T15:45:29.122428+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1659"]}'
 fix_provider: claude
