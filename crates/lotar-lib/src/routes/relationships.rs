@@ -1,5 +1,5 @@
 use super::*;
-use crate::api_types::{RelationshipGraphRequest, RelationshipMutationRequest, RelationshipRepairRequest};
+use crate::api_types::{RelationshipAddRequest, RelationshipGraphRequest, RelationshipMutationRequest, RelationshipRepairRequest};
 use crate::services::relationships;
 use crate::storage::manager::Storage;
 
@@ -120,6 +120,21 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(response) => return response,
         };
         match relationships::mutate(&storage, &request) {
+            Ok(response) => ok_json(200, json!({"data": response})),
+            Err(error) => map_lotar_error(error),
+        }
+    });
+
+    api_server.register_handler("POST", "/api/relationships/add", |req| {
+        let request: RelationshipAddRequest = match serde_json::from_slice(&req.body) {
+            Ok(request) => request,
+            Err(error) => return bad_request(format!("Invalid relationship request: {error}")),
+        };
+        let storage = match storage() {
+            Ok(storage) => storage,
+            Err(response) => return response,
+        };
+        match relationships::add_links(&storage, &request) {
             Ok(response) => ok_json(200, json!({"data": response})),
             Err(error) => map_lotar_error(error),
         }

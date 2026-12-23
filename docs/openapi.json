@@ -88,6 +88,23 @@
         }
       }
     },
+    "/api/relationships/add": {
+      "post": {
+        "summary": "Add several relationships of one task, all or none",
+        "description": "Adds every link of source in one write, with the reciprocal assertions /api/relationships/mutate maintains. When one is refused (missing or unresolved task, self-link, cycle, a second parent or duplicate_of), none is stored and the error message names every refused link and why. A link that exists already is reported with added: false. Replacing a parent or duplicate_of needs /api/relationships/mutate with expected_current.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RelationshipAddRequest" } } } },
+        "responses": {
+          "200": {
+            "description": "Change receipt with one entry per link",
+            "content": { "application/json": { "schema": {
+              "type": "object", "properties": { "data": { "$ref": "#/components/schemas/RelationshipAddResponse" } }, "required": ["data"]
+            } } }
+          },
+          "400": { "description": "No links, or at least one refused link; nothing was stored" },
+          "500": { "description": "Storage or serialization failure" }
+        }
+      }
+    },
     "/api/relationships/repair": {
       "post": {
         "summary": "Preview or explicitly apply conservative relationship repairs",
@@ -7163,6 +7180,41 @@
           "revision": { "type": "string" }
         },
         "required": ["changed", "changed_tasks", "revision"]
+      },
+      "RelationshipAddRequest": {
+        "type": "object",
+        "properties": {
+          "source": { "type": "string" },
+          "links": {
+            "type": "array", "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": { "kind": { "$ref": "#/components/schemas/RelationshipField" }, "target": { "type": "string", "description": "A task ID, or repo:ID for a task in another repo" } },
+              "required": ["kind", "target"]
+            }
+          }
+        },
+        "required": ["source", "links"]
+      },
+      "RelationshipAddResponse": {
+        "type": "object",
+        "properties": {
+          "changed": { "type": "boolean" }, "changed_tasks": { "type": "array", "items": { "type": "string" } },
+          "revision": { "type": "string" },
+          "links": {
+            "type": "array", "description": "The requested links in order, each once",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": { "$ref": "#/components/schemas/RelationshipField" },
+                "target": { "type": "string", "description": "As stored: the current task ID, or repo:ID" },
+                "added": { "type": "boolean", "description": "False when the link existed already" }
+              },
+              "required": ["kind", "target", "added"]
+            }
+          }
+        },
+        "required": ["changed", "changed_tasks", "revision", "links"]
       },
       "RelationshipRepairRequest": {
         "type": "object",

@@ -1,11 +1,11 @@
 title: 'Sprint calendar and velocity make up dates: a sprint without dates shows today and ''starts overdue by 0m'''
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T22:09:36.384960+00:00
-modified: 2026-12-23T07:56:00.256155+00:00
+modified: 2026-12-23T08:12:36.659991+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -66,6 +66,33 @@ comments:
     - **Rest of the change is right:** `resolve_calendar_end` loses only `planned_end`, but `computed_end` already holds it (`sprint_status.rs:106`). Calendar sorting puts sprints without a start last, by ID. One `format_calendar_window` is left. The burndown is untouched. The `start`, `end` and `time_until_*` fields were already optional in serde, OpenAPI and TS. The help text is accurate.
     - **Also checked:** the velocity test and the other sprint calendar and velocity tests pass after the rebase. I did not rerun lint. This is not UI work, so no screenshots were needed.
   job: job-20261223T073225.606Z-350
+- date: 2026-12-23T08:12:23.037086+00:00
+  author: claude
+  text: |-
+    Review finding fixed: the calendar test passes on main with DEV-1590 in.
+
+    - **Finding:** `sprint_calendar_leaves_missing_dates_out` created the "Unreadable" sprint with `SprintService::create`, which now refuses its date.
+    - **Fix:** rebased onto main `92dfa8bb3`; the test writes that sprint to `@sprints/2.yml` instead, so the ID order it expects stays the same.
+    - **Unchanged:** only the test differs from the reviewed `01b8623ba`; the rest of the change is as reviewed.
+    - **Main moved on since the rebase:** the branch still merges without a conflict (`git merge-tree`).
+  report:
+    commits:
+    - hash: 104cac0d9
+      what: sprint calendar and velocity leave missing dates out, rebased onto main 92dfa8bb3
+    checks:
+    - command: npm run lint (all its parts, run in parallel)
+      result: passed
+    - command: cargo nextest run -E 'test(/sprint/)'
+      result: passed
+      reason: 150 of 150
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches the changes
+    - command: full test:agent and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+  job: job-20261223T075514.213Z-361
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f3d9908e7ada2d1dad0d3de2bd38d4cd601762c7f10c7813f0ce65f82b3aba6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41f6118812a05c2524c456fc717c9bf110ae4a4aa8ccb0906126cfa2e5417bb7
@@ -201,4 +228,13 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A101490a4c2e60b44cebc767fe61955de6aa047c423f1de3a116f8d5ba3ddbb74
+- at: 2026-12-23T08:12:36.659991+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

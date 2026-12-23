@@ -114,6 +114,14 @@ export interface RelationshipMutationResponse {
     changed_tasks: string[]
     revision: string
 }
+/** Several links of one task, added all or none (`POST /api/relationships/add`). */
+export interface RelationshipAddRequest {
+    source: string
+    links: { kind: RelationshipField; target: string }[]
+}
+export interface RelationshipAddResponse extends RelationshipMutationResponse {
+    links: { kind: RelationshipField; target: string; added: boolean }[]
+}
 export interface RelationshipRepairRequest {
     project?: string
     issue_ids?: string[]

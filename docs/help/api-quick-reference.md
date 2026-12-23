@@ -23,6 +23,7 @@ Endpoints with quick examples. For full schema see [OpenAPI](../openapi.json).
 - GET /api/relationships/check[?project=PREFIX] -> { data: RelationshipCheckResponse }; read-only findings and snapshot revision
 - GET /api/relationships/cross-repo?refs=REPO:ID[,REPO:ID...] -> { data: { [ref]: CrossRepoTask } }; tasks in another repo's LoTaR that `depends_on` and `related` name, read now: `reference`, `title`, `status`, `done` and `url`, or `unresolved` with the reason. Keyed by each reference as requested; at most 100.
 - POST /api/relationships/mutate (RelationshipMutationRequest) -> { data: RelationshipMutationResponse }; one atomic add/remove/change-kind operation, maintaining reciprocals without replacing unrelated categories
+- POST /api/relationships/add (RelationshipAddRequest: `source`, `links` of `{ kind, target }`) -> { data: RelationshipAddResponse }; adds several links of one task, all or none: a 400 names every refused link and why, and a link that exists already has `added: false`
 - POST /api/relationships/repair (RelationshipRepairRequest) -> { data: RelationshipRepairResponse }; preview by default; applying conservative repairs requires `apply: true` and the unchanged preview `revision`
 - POST /api/tasks/references/file/add (FileReferenceAddRequest) -> { data: FileReferenceAddResponse }; 400 when the path resolves inside the managed attachments store
 - POST /api/tasks/references/file/remove (FileReferenceRemoveRequest) -> { data: FileReferenceRemoveResponse }; repository files are never deleted

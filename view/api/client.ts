@@ -78,6 +78,8 @@ import type {
     RelationshipGraphRequest,
     RelationshipGraphResponse,
     RelationshipCheckResponse,
+    RelationshipAddRequest,
+    RelationshipAddResponse,
     RelationshipMutationRequest,
     RelationshipMutationResponse,
     RelationshipRepairRequest,
@@ -298,6 +300,9 @@ export const api = {
     },
     relationshipMutate(payload: RelationshipMutationRequest): Promise<RelationshipMutationResponse> {
         return post('/api/relationships/mutate', payload)
+    },
+    relationshipAdd(payload: RelationshipAddRequest): Promise<RelationshipAddResponse> {
+        return post('/api/relationships/add', payload)
     },
     relationshipRepair(payload: RelationshipRepairRequest): Promise<RelationshipRepairResponse> {
         return post('/api/relationships/repair', payload)

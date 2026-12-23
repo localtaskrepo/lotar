@@ -269,7 +269,7 @@ fn mutate_cross_repo(storage: &Storage, request: &RelationshipMutationRequest, r
     let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
     with_cache(&cache, |cache| {
         let external = external_locks(storage, cache)?;
-        let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
+        let txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
         let inventory = external.load(storage)?;
         let source = inventory.active_local(&storage.root_path, &request.source)?;
         let mut tasks = BTreeMap::new();
@@ -309,14 +309,7 @@ fn mutate_cross_repo(storage: &Storage, request: &RelationshipMutationRequest, r
                 list.push(reference.to_string());
             }
         }
-        let changed_tasks = stage_tasks(&mut txn, storage, &inventory, tasks)?;
-        let changed = !changed_tasks.is_empty();
-        let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
-        let revision = external.scan(storage)?.inventory.revision;
-        drop(locks);
-        drop(external);
-        emit_counterparts(storage, &changed_tasks);
-        Ok(RelationshipMutationResponse { changed, changed_tasks, revision })
+        commit_edit(txn, external, storage, &inventory, tasks)
     })
 }
 
@@ -399,6 +392,24 @@ pub(crate) fn emit_counterparts(storage: &Storage, ids: &[String]) {
     }
 }
 
+/// Write the edited `tasks`, release the locks and emit their events.
+fn commit_edit(
+    mut txn: MultiFileTransaction,
+    external: ExternalSnapshot,
+    storage: &Storage,
+    inventory: &Inventory,
+    tasks: BTreeMap<String, Task>,
+) -> LoTaRResult<RelationshipMutationResponse> {
+    let changed_tasks = stage_tasks(&mut txn, storage, inventory, tasks)?;
+    let changed = !changed_tasks.is_empty();
+    let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
+    let revision = external.scan(storage)?.inventory.revision;
+    drop(locks);
+    drop(external);
+    emit_counterparts(storage, &changed_tasks);
+    Ok(RelationshipMutationResponse { changed, changed_tasks, revision })
+}
+
 pub fn mutate(storage: &Storage, request: &RelationshipMutationRequest) -> LoTaRResult<RelationshipMutationResponse> {
     let cross_repo =
         crate::services::external_tasks::canonical(&request.target).or_else(|| crate::services::external_tasks::qualify(&storage.root_path, &request.target));
@@ -408,7 +419,7 @@ pub fn mutate(storage: &Storage, request: &RelationshipMutationRequest) -> LoTaR
     let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
     with_cache(&cache, |cache| {
         let external = external_locks(storage, cache)?;
-        let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
+        let txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
         let inventory = external.load(storage)?;
         let source = if request.operation == RelationshipOperation::Remove {
             inventory.key(&request.source)
@@ -486,13 +497,135 @@ pub fn mutate(storage: &Storage, request: &RelationshipMutationRequest) -> LoTaR
         if request.operation != RelationshipOperation::Remove && !before.contains(&e) {
             apply_edge(&inventory, &storage.root_path, &mut tasks, &e, Some(request_source.as_str()))?;
         }
-        let changed_tasks = stage_tasks(&mut txn, storage, &inventory, tasks)?;
-        let changed = !changed_tasks.is_empty();
-        let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
-        let revision = external.scan(storage)?.inventory.revision;
-        drop(locks);
-        drop(external);
-        emit_counterparts(storage, &changed_tasks);
-        Ok(RelationshipMutationResponse { changed, changed_tasks, revision })
+        commit_edit(txn, external, storage, &inventory, tasks)
     })
+}
+
+/// Add several links to one task in one write (DEV-1597). When any is
+/// refused none is stored, and the error names each refused one; a link
+/// that exists already is reported and stops nothing.
+pub fn add_links(storage: &Storage, request: &RelationshipAddRequest) -> LoTaRResult<RelationshipAddResponse> {
+    use crate::services::external_tasks;
+
+    // Other repos are read before the storage locks: `Some` for a link to
+    // one, with why it is refused, if it is.
+    let mut wanted: Vec<(RelationshipLink, Option<Result<(), String>>)> = Vec::new();
+    for link in &request.links {
+        let reference = external_tasks::canonical(&link.target).or_else(|| external_tasks::qualify(&storage.root_path, &link.target));
+        let foreign = reference.is_some();
+        let link = RelationshipLink { kind: link.kind, target: reference.unwrap_or_else(|| link.target.clone()) };
+        if wanted.iter().any(|(other, _)| *other == link) {
+            continue;
+        }
+        let checked = foreign.then(|| {
+            if !CROSS_REPO_FIELDS.contains(&link.kind.name()) {
+                return Err(format!("a task in another repo can only be in {CROSS_REPO_FIELD_NAMES}"));
+            }
+            external_tasks::resolve(&storage.root_path, &link.target).map(|_| ()).map_err(|reason| format!("cross-repo task is unresolved: {reason}"))
+        });
+        wanted.push((link, checked));
+    }
+    if wanted.is_empty() {
+        return Err(invalid("No links to add"));
+    }
+    let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
+    with_cache(&cache, |cache| {
+        let external = external_locks(storage, cache)?;
+        let txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
+        let inventory = external.load(storage)?;
+        let source = inventory.active_local(&storage.root_path, &request.source)?;
+        let before: BTreeSet<_> = inventory.assertions().keys().cloned().collect();
+        let mut after = before.clone();
+        let mut tasks = BTreeMap::new();
+        let mut links: Vec<RelationshipLinkResult> = Vec::new();
+        let mut added: Vec<(Edge, RelationshipLink)> = Vec::new();
+        let mut refused: Vec<(RelationshipLink, String)> = Vec::new();
+        for (link, foreign) in &wanted {
+            let outcome = match foreign {
+                Some(Err(reason)) => Err(reason.clone()),
+                Some(Ok(())) => {
+                    let task = edited_task(&mut tasks, &inventory, &source)?;
+                    add_cross_repo(task, &source, link, &after).map(|added| (link.target.clone(), added))
+                }
+                None => match inventory.active_local(&storage.root_path, &link.target) {
+                    Err(LoTaRError::ValidationError(reason)) => Err(reason),
+                    Err(error) => return Err(error),
+                    Ok(target) => {
+                        let e = field_edge(source.clone(), target.clone(), link.kind);
+                        if before.contains(&e) {
+                            Ok((target, false))
+                        } else if after.contains(&e) {
+                            // An old and a new ID of one moved task.
+                            continue;
+                        } else if let Some(reason) = occupied(&e, &after, &inventory, &tasks) {
+                            Err(reason)
+                        } else {
+                            after.insert(e.clone());
+                            added.push((e, link.clone()));
+                            Ok((target, true))
+                        }
+                    }
+                },
+            };
+            match outcome {
+                Ok((target, added)) => links.push(RelationshipLinkResult { kind: link.kind, target, added }),
+                Err(reason) => refused.push((link.clone(), reason)),
+            }
+        }
+        let conflicting = conflicting_edges(&after);
+        refused.extend(added.iter().filter(|(e, _)| conflicting.contains(e)).map(|(_, link)| (link.clone(), "creates a self-link or cycle".to_string())));
+        if !refused.is_empty() {
+            let lines: String = refused.iter().map(|(link, reason)| format!("\n- {} {}: {reason}", link.kind.name(), link.target)).collect();
+            return Err(invalid(format!("No link was added to {source}; refused {} of {}:{lines}", refused.len(), wanted.len())));
+        }
+        validate_additions(&inventory, &storage.root_path, &before, &after)?;
+        for (e, _) in &added {
+            apply_edge(&inventory, &storage.root_path, &mut tasks, e, Some(&source))?;
+        }
+        let RelationshipMutationResponse { changed, changed_tasks, revision } = commit_edit(txn, external, storage, &inventory, tasks)?;
+        Ok(RelationshipAddResponse { changed, changed_tasks, revision, links })
+    })
+}
+
+/// Add a link to a task in another repo to `task`, the edited `source`:
+/// whether it is new, or why it is refused.
+fn add_cross_repo(task: &mut Task, source: &str, link: &RelationshipLink, edges: &BTreeSet<Edge>) -> Result<bool, String> {
+    let same = |raw: &String| crate::services::external_tasks::canonical(raw).as_ref() == Some(&link.target);
+    if link.kind == RelationshipField::Parent {
+        if task.relationships.parent.as_ref().is_some_and(same) {
+            return Ok(false);
+        }
+        let local = edges.iter().find(|e| e.2 == RelationshipKind::Hierarchy && e.1 == source).map(|e| &e.0);
+        if let Some(current) = local.or(task.relationships.parent.as_ref()) {
+            return Err(has_already(source, "parent", current));
+        }
+        task.relationships.parent = Some(link.target.clone());
+        return Ok(true);
+    }
+    let list = cross_repo_values(&mut task.relationships, link.kind.name());
+    let new = !list.iter().any(same);
+    if new {
+        list.push(link.target.clone());
+    }
+    Ok(new)
+}
+
+/// Why the new parent or duplicate link `e` is refused: its task has
+/// another one, stored or added before it in the same request (`tasks`
+/// holds a new parent in another repo).
+fn occupied(e: &Edge, edges: &BTreeSet<Edge>, inventory: &Inventory, tasks: &BTreeMap<String, Task>) -> Option<String> {
+    match e.2 {
+        RelationshipKind::Hierarchy => {
+            let local = edges.iter().find(|other| other.2 == e.2 && other.1 == e.1).map(|other| other.0.clone());
+            let task = tasks.get(&e.1).or_else(|| inventory.unique(&e.1).and_then(|record| record.task.as_deref()));
+            let current = local.or_else(|| task?.relationships.parent.as_deref().and_then(crate::services::external_tasks::canonical))?;
+            Some(has_already(&e.1, "parent", &current))
+        }
+        RelationshipKind::Duplicate => edges.iter().find(|other| other.2 == e.2 && other.0 == e.0).map(|other| has_already(&e.0, "duplicate_of", &other.1)),
+        _ => None,
+    }
+}
+
+fn has_already(id: &str, field: &str, current: &str) -> String {
+    format!("{id} already has {field} {current}; replace it in a call of its own that names the expected current one")
 }

@@ -591,14 +591,24 @@ pub enum TaskRelationshipsAction {
         #[serde(default)]
         filter: Vec<String>,
     },
-    /// Add a relationship relative to the source task, including its reciprocal
+    /// Add relationships relative to the source task, including their
+    /// reciprocals: targets of one --kind, or link flags of any kinds.
+    /// Several links are stored all or none
     Add {
         id: String,
-        target: String,
-        #[arg(long, value_enum)]
-        kind: RelationshipKind,
+        /// Tasks to link with --kind
+        #[arg(value_name = "TARGET")]
+        #[serde(default)]
+        targets: Vec<String>,
+        /// Kind of the links to every TARGET
+        #[arg(long, value_enum, required_unless_present = "AddRelationshipArgs")]
+        kind: Option<RelationshipKind>,
+        /// The parent or duplicate a single link replaces
         #[arg(long)]
         expected_current: Option<String>,
+        #[command(flatten)]
+        #[serde(default)]
+        links: AddRelationshipArgs,
     },
     /// Remove a relationship and its reciprocal where applicable
     Remove {

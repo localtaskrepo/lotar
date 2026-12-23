@@ -222,6 +222,37 @@ pub struct RelationshipMutationResponse {
     pub revision: String,
 }
 
+/// Several links of one task, added all or none (DEV-1597).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RelationshipAddRequest {
+    pub source: String,
+    pub links: Vec<RelationshipLink>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RelationshipLink {
+    pub kind: RelationshipField,
+    pub target: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RelationshipAddResponse {
+    pub changed: bool,
+    pub changed_tasks: Vec<String>,
+    pub revision: String,
+    /// The requested links in order, each once.
+    pub links: Vec<RelationshipLinkResult>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RelationshipLinkResult {
+    pub kind: RelationshipField,
+    /// The target as stored: its current ID, or `repo:ID`.
+    pub target: String,
+    /// False when the link existed already.
+    pub added: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct RelationshipRepairRequest {
     pub project: Option<String>,

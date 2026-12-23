@@ -1,11 +1,11 @@
 title: Agent job prompt and skills name only show --comment <N>, not several IDs, comment lists or --last
-status: InProgress
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T18:50:24.626238+00:00
-modified: 2026-12-23T07:52:15.723605+00:00
+modified: 2026-12-23T08:08:16.265744+00:00
 effort: 3.96pt
 relationships:
   depends_on:
@@ -69,6 +69,35 @@ comments:
     - Otherwise the work does what "Done when" asks: the prompt's comments line (`prompt.rs:460`), the built-in prompt and both skills name several IDs, `--comment 3,5-7` and `--last <N>`, and the tests assert the new text. The fix comment has its Predicts, Must not change and Check on lines, and the diff keeps what Must not change names.
     - Not run: `worktree.ts create`, because the review needed only Rust tests and no Node checks. I didn't rerun lint.
   job: job-20261223T070751.102Z-344
+- date: 2026-12-23T08:07:52.038619+00:00
+  author: claude
+  text: |-
+    The built-in job prompt fits its limit again: rebased onto `main` with DEV-1596, it is 2,594 characters (limit 2,600).
+
+    - Review finding fixed: `docs/help/agent-instructions.md` line 8 now says `# takes several IDs; comments in full: --comment 3,5-7, --last <N>; also: …`. The assertion in `tests/mod.rs` matches.
+    - The review's example wording alone would have left about 2,612 characters. So I also cut "with the repository and a shell" from the first sentence, which tells an agent nothing it doesn't see.
+    - DEV-1596's `status … --assignee` line is unchanged.
+    - `built_in_instructions_stay_short` and the three prompt tests pass: 806 of 806 in `lotar-agent`, 76 of 76 in the smoke specs `test:changed` picked.
+
+    Predicts: fewer shell loops over `lotar show`; DEV-1551 counted about 660 of 2,059 sessions with several tickets and about 260 with repeated `--comment` calls.
+    Must not change: `--brief` stays the way to read a ticket first; the prompt still names the timeline, relationships and all other commands.
+    Check on: 2027-01-04, a week after v0.18.0 is due; DEV-1594, which depends on this ticket, does it.
+  report:
+    commits:
+    - hash: c57fda494
+      what: rebased onto main, built-in job prompt shortened to 2,594 characters
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: review again
+  job: job-20261223T075140.631Z-359
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1b2efdd90ea4eb0faaaf7da22d6517fa818a46b9cb023befecad16f61a1eccd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05adba36ec27ff57ee000784c1b28c275b8a92f3c6daca2fada71a06382f4e7
@@ -214,4 +243,13 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A183b81638ecbf7781afcf8808eea5fc5804528dfdab475dc918ce054e5cb9669
+- at: 2026-12-23T08:08:16.265744+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

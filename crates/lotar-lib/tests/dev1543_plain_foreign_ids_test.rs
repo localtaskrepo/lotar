@@ -108,6 +108,58 @@ fn a_hub_stores_a_plain_id_of_another_served_folder_on_the_focused_ticket_only()
     assert!(read(&repos.app, "APP/1.yml").contains("- OPS-1") && read(&repos.app, "OPS/1.yml").contains("- APP-1"));
 }
 
+/// DEV-1597: several links in one call, one of them refused first.
+fn several_links(hub: bool) {
+    let repos = repos();
+    let _server = hub.then(|| serve(&repos.hub, &repos.queue));
+    let link = |args: &[&str]| run(&repos, &repos.app, hub, &[&["task", "relationships", "add", "APP-1"][..], args].concat());
+
+    let before = tickets(&repos);
+    let (ok, text) = link(&["--related", "OPS-1", "--blocks", "LIB-1", "--related", "DUP-1", "--depends-on", "lib:LIB-9", "--fixes", "OPS-9"]);
+    assert!(!ok, "{text}");
+    for line in [
+        "refused 4 of 5",
+        "- blocks lib:LIB-1: a task in another repo can only be in",
+        "- related DUP-1: Relationship task 'DUP-1' is missing",
+        "- depends_on lib:LIB-9: cross-repo task is unresolved",
+        "- fixes OPS-9: Relationship task 'OPS-9' is missing",
+    ] {
+        assert!(text.contains(line), "{line}: {text}");
+    }
+    assert_eq!(tickets(&repos), before);
+
+    let args = ["--related", "OPS-1", "--depends-on", "LIB-1", "--depends-on", "lib:LIB-1", "--parent", "lib:LIB-1"];
+    for outcome in ["added", "exists already"] {
+        let (ok, text) = link(&args);
+        assert!(ok, "{text}");
+        for line in ["APP-1 related OPS-1", "APP-1 depends-on lib:LIB-1", "APP-1 parent lib:LIB-1"] {
+            assert_eq!(text.matches(&format!("{line}: {outcome}")).count(), 1, "{line}: {text}");
+        }
+    }
+    let task = read(&repos.app, "APP/1.yml");
+    assert!(task.contains("- lib:LIB-1") && task.contains("parent: lib:LIB-1") && task.contains("- OPS-1"), "{task}");
+    assert!(read(&repos.app, "OPS/1.yml").contains("- APP-1"));
+    assert!(!read(&repos.lib, "LIB/1.yml").contains("relationships"));
+
+    // A parent in another repo counts as one, also for the new child's side.
+    let before = tickets(&repos);
+    let (ok, text) = link(&["--parent", "OPS-1", "--related", "OPS-1"]);
+    assert!(!ok && text.contains("- parent OPS-1: APP-1 already has parent lib:LIB-1"), "{text}");
+    let (ok, text) = run(&repos, &repos.app, hub, &["task", "relationships", "add", "OPS-1", "APP-1", "LIB-1", "--kind", "children"]);
+    assert!(!ok && text.contains("- children APP-1: APP-1 already has parent lib:LIB-1"), "{text}");
+    assert_eq!(tickets(&repos), before);
+}
+
+#[test]
+fn several_links_without_a_server() {
+    several_links(false);
+}
+
+#[test]
+fn several_links_through_a_hub() {
+    several_links(true);
+}
+
 fn add_takes_plain_ids(hub: bool) {
     let repos = repos();
     let _server = hub.then(|| serve(&repos.hub, &repos.queue));

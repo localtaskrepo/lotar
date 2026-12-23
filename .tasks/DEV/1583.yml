@@ -1,11 +1,10 @@
 title: 'lotar list: one search over every registered repo, instead of a shell loop over folders'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T21:30:42.935830+00:00
-modified: 2026-12-23T07:29:11.621404+00:00
+modified: 2026-12-23T08:02:07.175678+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -16,6 +15,9 @@ relationships:
   - DEV-1588
   - DEV-1611
   - DEV-1575
+  - DEV-1448
+  - DEV-1595
+  - DEV-1523
 comments:
 - date: 2026-12-22T23:15:49.697751+00:00
   author: claude
@@ -112,12 +114,49 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1583` onto `main` conflicts in `crates/lotar-lib/src/routes/tasks/mod.rs`, `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1583` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T07:59:48.168357+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1583 is on `main` as `e3a71ecf2`.
+
+    - **Conflict resolved:** DEV-1575 had split the hub loop into `query_folders`, which releases and sprints also call; this branch had replaced the loop with `run_in_folders`. Now `query_folders` builds on a new `task_list::query_in_folders`, which is `run_in_folders` without the final sort. It hands back the merged order, so the sprint backlog keeps each folder's manual order, and `TaskQueryOptions::order_results` sorts for the list and release callers. `integration.rs` keeps every test module from both sides.
+    - **Checks:** clippy and 172 targeted tests passed locally (hub, DEV-1575, DEV-1583, DEV-1448, sprint, release, query). The full CI ran twice on GitHub: `51276987577` on `e301eedef`, then `51279373399` on `35927edc1` after `main` moved again (DEV-1595, clean rebase). Both passed.
+    - **Landing:** fast-forwarded `main` and amended the pending `.tasks` changes into the commit (`35927edc1` → `e3a71ecf2`), then pushed. No rule or config files changed, so no `lotar trust`.
+    - **Follow-ups:** no new tickets. The overlap with DEV-1584 is already tracked there.
+  report:
+    commits:
+    - hash: e3a71ecf2
+      what: DEV-1583 lotar list --all-repos, rebased onto main (DEV-1575 conflict resolved) and pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/51279373399 on 35927edc1
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/51279373399 on 35927edc1
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/51279373399 on 35927edc1
+    next: 'None: delivery runs from repos.json'
+  job: job-20261223T072847.181Z-346
+- date: 2026-12-23T08:01:53.850817+00:00
+  author: automation
+  text: DEV-1583 is on main (`@localtaskrepo/lotar` at `e3a71ecf2`, `step lotar` at `e3a71ecf2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e3a71ecf218a7e29bb28cc1bb3aa8e0df960becd
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3a7c3a1dd96935b99a2d30ffa0b7b56f896314ad9baf8b9de283f34357ec71
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af38f968a1b3c31c83f19cf8f99c2de73a026b8f520bc7b1a6b2d3507179d52a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95c60949670b2708634968b0015445cb5751350251de4843e58b4084c00d69ac
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9dd662e5767bc313e2127ad1d27110cb1be65ce63f0042a48303e0163342729
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A435238cffab9643b6a0a0c9e9c8d216fc51285ebf9d0b1c28ef59706e17d2bee
+releases:
+- 34
 description: |-
   `lotar list` reads one tasks folder. An agent that asks "is this filed in any repo?" or "what is open everywhere?" writes a shell loop over a hand-typed list of repo folders. From 2026-12-18 to 2026-12-22, about 39 Claude and Codex sessions on this Mac did that (64 calls), and up to 39 more listed several folders one after another in one command (counted by command pattern, so approximate). The typed lists differ, so a repo is easily left out.
 
@@ -144,7 +183,6 @@ description: |-
 tags:
 - backend
 - spare
-- review-returned
 history:
 - at: 2026-12-22T21:30:50.797326+00:00
   actor: claude
@@ -308,4 +346,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A435238cffab9643b6a0a0c9e9c8d216fc51285ebf9d0b1c28ef59706e17d2bee
+- at: 2026-12-23T07:59:49.266523+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1448","DEV-1595"]}'
+- at: 2026-12-23T08:01:23.986451+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, review-returned
+    new: backend, spare, live-pending
+- at: 2026-12-23T08:01:53.463557+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T08:01:54.340047+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T08:01:55.067438+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-23T08:01:56.528947+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T08:02:06.686440+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T08:02:07.175678+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
+    new: backend, spare
 fix_provider: claude

@@ -221,7 +221,25 @@ lotar task relationships add APP-42 APP-9 --kind depends-on
 lotar task relationships move APP-42 APP-9 --from depends-on --to blocks
 lotar task relationships remove APP-42 APP-9 --kind blocks
 lotar task relationships add APP-42 APP-8 --kind parent --expected-current APP-7
+
+# Several links in one call
+lotar task relationships add APP-42 --depends-on APP-9 --related APP-10 --related lotar:DEV-374
+# APP-42 depends-on APP-9: added
+# APP-42 related APP-10: exists already
+# APP-42 related lotar:DEV-374: added
+lotar task relationships add APP-42 APP-11 APP-12 --kind blocks
 ```
+
+`add` takes either targets of one `--kind`, or the link flags of
+[`lotar add`](./add.md#relationships) (`--depends-on`, `--blocks`, `--related`
+and `--fixes`, each repeatable, `--parent` and `--duplicate-of` once), not both.
+Several links are stored all or none: when one is refused (a missing task, a
+cycle, a second parent), the command fails, nothing is written, and the error
+names every refused link and why. A link that exists already is reported and
+doesn't stop the others. The output has one line per link; `--format json` lists
+them in `links` (`kind`, `target`, `added`) next to `changed`, `changed_tasks`
+and `revision`, the fields a call with a single link answers. `--expected-current`
+works with a single link only. REST: `POST /api/relationships/add`.
 
 Kinds are relative to the first, focused task. Adding Depends on maintains the
 target's Blocks assertion; changing Depends on to Blocks reverses dependency

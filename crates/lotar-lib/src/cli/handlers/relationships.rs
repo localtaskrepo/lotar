@@ -15,7 +15,9 @@ pub fn execute_action(
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
-    use crate::api_types::{RelationshipGraphRequest, RelationshipMutationRequest, RelationshipOperation, RelationshipRepairRequest};
+    use crate::api_types::{
+        RelationshipAddRequest, RelationshipGraphRequest, RelationshipLink, RelationshipMutationRequest, RelationshipOperation, RelationshipRepairRequest,
+    };
     use crate::cli::args::task::TaskRelationshipsAction as Action;
     use crate::services::relationships;
 
@@ -66,9 +68,32 @@ pub fn execute_action(
             let report = repair(&storage, &request, &|note| renderer.log_info(note))?;
             render_report(renderer, &report)?;
         }
+        Action::Add { targets, kind, links, .. } if link_count(&[], &links) > 0 && (kind.is_some() || !targets.is_empty()) => {
+            return Err("Name the links either as <TARGET>... --kind <KIND> or with link flags such as --blocks <ID>, not both".into());
+        }
+        Action::Add { id, targets, kind, expected_current, links } if link_count(&targets, &links) > 1 => {
+            if expected_current.is_some() {
+                return Err("--expected-current works with a single link; replace a parent or duplicate in a call of its own".into());
+            }
+            let source = resolve_id(&id, project.as_deref(), resolver)?;
+            let source_project = crate::storage::TaskId::parse(&source).map_err(|e| e.to_string())?.project;
+            let links = requested_links(targets, kind, links)
+                .into_iter()
+                .map(|(kind, raw)| RelationshipLink {
+                    kind: relationship_field(kind),
+                    // An ID that is none goes on as given: the refusal names it with the others.
+                    target: resolve_target(&raw, &source_project, resolver).unwrap_or(raw),
+                })
+                .collect();
+            let report = add_links(&storage, &RelationshipAddRequest { source: source.clone(), links }, &|note| renderer.log_info(note))?;
+            render_added(renderer, &source, &report);
+        }
         action => {
             let (id, target, kind, operation, from_kind, expected) = match action {
-                Action::Add { id, target, kind, expected_current } => (id, target, kind, RelationshipOperation::Add, None, expected_current),
+                Action::Add { id, targets, kind, expected_current, links } => {
+                    let (kind, target) = requested_links(targets, kind, links).pop().ok_or("Name a task to link: <TARGET>... --kind <KIND>")?;
+                    (id, target, kind, RelationshipOperation::Add, None, expected_current)
+                }
                 Action::Remove { id, target, kind } => (id, target, kind, RelationshipOperation::Remove, None, None),
                 Action::Move { id, target, from, to, expected_current } => (id, target, to, RelationshipOperation::ChangeKind, Some(from), expected_current),
                 _ => unreachable!(),
@@ -94,6 +119,52 @@ pub fn execute_action(
         }
     }
     Ok(())
+}
+
+fn link_count(targets: &[String], links: &AddRelationshipArgs) -> usize {
+    let AddRelationshipArgs { depends_on, blocks, related, parent, fixes, duplicate_of } = links;
+    targets.len() + depends_on.len() + blocks.len() + related.len() + fixes.len() + usize::from(parent.is_some()) + usize::from(duplicate_of.is_some())
+}
+
+/// The links `relationships add` names, as given: `targets` of one `kind`,
+/// or the link flags.
+fn requested_links(targets: Vec<String>, kind: Option<RelationshipKind>, links: AddRelationshipArgs) -> Vec<(RelationshipKind, String)> {
+    let AddRelationshipArgs { depends_on, blocks, related, parent, fixes, duplicate_of } = links;
+    let flags = [
+        (RelationshipKind::DependsOn, depends_on),
+        (RelationshipKind::Blocks, blocks),
+        (RelationshipKind::Related, related),
+        (RelationshipKind::Parent, parent.into_iter().collect()),
+        (RelationshipKind::Fixes, fixes),
+        (RelationshipKind::DuplicateOf, duplicate_of.into_iter().collect()),
+    ];
+    kind.map(|kind| (kind, targets)).into_iter().chain(flags).flat_map(|(kind, ids)| ids.into_iter().map(move |id| (kind, id))).collect()
+}
+
+/// [`crate::services::relationships::add_links`], through the running
+/// instance when one serves the folder.
+fn add_links(
+    storage: &crate::storage::manager::Storage,
+    request: &crate::api_types::RelationshipAddRequest,
+    note: &dyn Fn(&str),
+) -> LoTaRResult<crate::api_types::RelationshipAddResponse> {
+    let body = serde_json::to_value(request).map_err(|e| crate::errors::LoTaRError::SerializationError(e.to_string()))?;
+    let project = crate::storage::TaskId::parse(&request.source).ok().map(|id| id.project);
+    crate::services::instance_writes::forward(&storage.root_path, project.as_deref(), note, "/api/relationships/add", &body, || {
+        crate::services::relationships::add_links(storage, request)
+    })
+}
+
+/// One line per link.
+fn render_added(renderer: &OutputRenderer, source: &str, report: &crate::api_types::RelationshipAddResponse) {
+    if matches!(renderer.format, OutputFormat::Json) {
+        renderer.emit_json(report);
+        return;
+    }
+    for link in &report.links {
+        let outcome = if link.added { "added" } else { "exists already" };
+        renderer.emit_raw_stdout(format_args!("{source} {} {}: {outcome}", link.kind.name().replace('_', "-"), link.target));
+    }
 }
 
 /// [`crate::services::relationships::mutate`], through the running instance
