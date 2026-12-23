@@ -146,7 +146,7 @@ export function sortByToColKey(sortBy: TaskSortBy): ColKey | null {
 }
 
 // ---------------------------------------------------------------------------
-// Effort parsing (parity with src/utils/effort.rs)
+// Effort parsing (parity with crates/lotar-core/src/utils/effort.rs)
 // ---------------------------------------------------------------------------
 
 export interface EffortParsed {
@@ -227,7 +227,8 @@ function trimFloat(n: number): string {
     return Number.isInteger(n) ? String(n) : n.toFixed(2)
 }
 
-function finishEffort(kind: 'hours' | 'points', value: number): EffortParsed {
+function finishEffort(kind: 'hours' | 'points', value: number): EffortParsed | null {
+    if (!Number.isFinite(value)) return null
     return kind === 'hours'
         ? { kind, value, canonical: `${value.toFixed(2)}h` }
         : { kind, value, canonical: `${trimFloat(value)}pt` }

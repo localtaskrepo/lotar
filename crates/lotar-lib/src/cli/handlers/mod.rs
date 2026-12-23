@@ -263,15 +263,7 @@ impl AddHandler {
         task.assignee = validated_assignee
             .and_then(|a| crate::utils::identity::resolve_me_alias_for_project(&a, Some(resolver.path.as_path()), Some(&project_for_storage)));
         task.due_date = validated_due_date;
-        // Normalize effort on write to canonical form (e.g., hours with 2 decimals or Npt)
-        task.effort = if let Some(e) = validated_effort {
-            match crate::utils::effort::parse_effort(&e) {
-                Ok(parsed) => Some(parsed.canonical),
-                Err(_) => Some(e), // should not happen after validation; keep original if it does
-            }
-        } else {
-            None
-        };
+        task.effort = validated_effort;
         task.description = args.description;
         task.tags = validated_tags;
         // Stored in the creating write, so `created` rules see them (DEV-494).

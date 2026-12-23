@@ -13,6 +13,7 @@ lotar effort <TASK_ID> [NEW_EFFORT] [--clear] [--dry-run] [--explain]
   - Time: h (hours), d (days=8h), w (weeks=40h). Examples: 5h, 2d, 1w.
   - Points: plain numbers are treated as story points. Example: 3 (-> 3pt).
 - Values are normalized on write (e.g., 1d -> 8.00h; 3 -> 3pt).
+- Negative values, `nan`, `inf`, numbers too large to store and text that is no effort are refused, here as in the REST API and MCP; the ticket stays unchanged. A ticket whose file already holds such a value can still be edited, and counts as 0 in totals.
 
 Options
 

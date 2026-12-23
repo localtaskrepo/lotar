@@ -21,6 +21,20 @@ pub fn parse_task_type(raw: &str, config: &ResolvedConfig) -> LoTaRResult<TaskTy
     TaskType::parse_with_config(raw, config).map_err(LoTaRError::ValidationError)
 }
 
+/// The canonical form of an effort. `current` is what the ticket holds: sent
+/// back unchanged it stays, also when nobody could set it today.
+pub fn parse_effort(raw: &str, current: Option<&str>) -> LoTaRResult<Option<String>> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return Ok(None);
+    }
+    match crate::utils::effort::parse_effort(raw) {
+        Ok(parsed) => Ok(Some(parsed.canonical)),
+        Err(_) if current.is_some_and(|current| current.trim() == raw) => Ok(current.map(str::to_string)),
+        Err(reason) => Err(LoTaRError::ValidationError(format!("Effort '{raw}' is not valid: {reason}. Use for example 2h, 1.5d, 1d 4h, 1w or 5pt."))),
+    }
+}
+
 /// Validate a custom field name against project configuration, returning the
 /// canonical configured name when recognized.
 pub fn validate_custom_field_name(field_name: &str, config: &ResolvedConfig) -> Result<String, String> {

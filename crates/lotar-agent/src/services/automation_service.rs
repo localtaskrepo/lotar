@@ -1695,7 +1695,11 @@ fn simulate_action(
     if let Some(set) = action.set.as_ref() {
         let plan = SetPlan::parse(set, config, |value| preview.expand(value));
         for (field, value) in &plan.rejected {
-            preview.warn(format!("Unknown {} '{}' would be skipped", set_enum_label(*field), value));
+            if field.is_left_to_run(value) {
+                simulated.effort = Some(value.clone());
+                continue;
+            }
+            preview.warn(format!("Unknown {} '{}' would be skipped", field.label(), value));
         }
         if let Some(status) = plan.status {
             simulated.status = status;
@@ -1716,8 +1720,7 @@ fn simulate_action(
             simulated.due_date = (!due_date.trim().is_empty()).then_some(due_date);
         }
         if let Some(effort) = plan.effort {
-            simulated.effort =
-                if effort.is_empty() { None } else { Some(crate::utils::effort::parse_effort(&effort).map(|parsed| parsed.canonical).unwrap_or(effort)) };
+            simulated.effort = (!effort.is_empty()).then_some(effort);
         }
         if let Some(value) = plan.assignee.as_deref() {
             if is_runtime_assignee(value) {
@@ -1763,14 +1766,6 @@ fn simulate_action(
     simulated.task_state = Some(crate::services::completion::compute_task_state(&simulated.status, simulated.due_date.as_deref(), config, Timestamp::now()));
 
     simulated
-}
-
-fn set_enum_label(field: SetEnumField) -> &'static str {
-    match field {
-        SetEnumField::Status => "status",
-        SetEnumField::Priority => "priority",
-        SetEnumField::Type => "type",
-    }
 }
 
 /// Look up the action for a specific task event from the `on` block.
@@ -3262,15 +3257,10 @@ fn apply_action_steps(
         ));
     }
 
-    // A value the project doesn't configure changes nothing: the ticket
+    // A value the ticket can't take changes nothing: the ticket
     // says so before the rule's comment reads as if it had (DEV-1452).
     for (field, value) in rejected {
-        let text = format!(
-            "Automation rule '{}' didn't set {} '{value}' on {}: the project doesn't configure it. `lotar config validate` lists the rule.",
-            action_context.rule,
-            set_enum_label(field),
-            current.id
-        );
+        let text = format!("Automation rule '{}' didn't set {} '{value}' on {}: {}.", action_context.rule, field.label(), current.id, field.refusal());
         note_run(text.clone());
         append_automation_comment(storage, &current.id, &text)?;
     }
@@ -3437,12 +3427,38 @@ fn apply_job_outcome(storage: &mut Storage, ticket_id: &str, config: &ResolvedCo
     AutomationService::apply_task_update(storage, Some(&base), &receipt.dto, config, outcome.keep_assignee && outcome.assignee.is_some())
 }
 
-/// Enum fields of a `set` block, named as in automation YAML.
+/// Fields of a `set` block whose values are checked, named as in automation YAML.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SetEnumField {
+pub(crate) enum CheckedField {
     Status,
     Priority,
     Type,
+    Effort,
+}
+
+impl CheckedField {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Status => "status",
+            Self::Priority => "priority",
+            Self::Type => "type",
+            Self::Effort => "effort",
+        }
+    }
+
+    /// An effort whose template only the run can expand: neither the check on
+    /// save nor the preview can judge it.
+    pub(crate) fn is_left_to_run(self, value: &str) -> bool {
+        self == Self::Effort && value.contains("${{")
+    }
+
+    /// Why a value was skipped, for the ticket's comment.
+    fn refusal(self) -> &'static str {
+        match self {
+            Self::Status | Self::Priority | Self::Type => "the project doesn't configure it. `lotar config validate` lists the rule",
+            Self::Effort => "it is not a valid effort such as 2h or 5pt",
+        }
+    }
 }
 
 /// Typed view of an action's `set` block, parsed once and shared by apply,
@@ -3451,8 +3467,9 @@ pub(crate) enum SetEnumField {
 ///
 /// Text values are passed through `expand` (template expansion on apply,
 /// identity elsewhere). Enum values that do not parse against the project
-/// config are skipped and reported in `rejected`. Assignee and reporter stay
-/// raw: resolving aliases such as `@me` or agent profiles is the caller's job.
+/// config, and efforts that are none, are skipped and reported in `rejected`.
+/// Assignee and reporter stay raw: resolving aliases such as `@me` or agent
+/// profiles is the caller's job.
 #[derive(Debug, Default)]
 pub(crate) struct SetPlan<'a> {
     pub status: Option<TaskStatus>,
@@ -3469,8 +3486,8 @@ pub(crate) struct SetPlan<'a> {
     /// Values from the `labels`/`label` alias.
     pub labels: Option<Vec<String>>,
     pub custom_fields: Option<&'a BTreeMap<String, serde_yaml_ng::Value>>,
-    /// Enum inputs (after expansion) that did not parse.
-    pub rejected: Vec<(SetEnumField, String)>,
+    /// Inputs (after expansion) that did not parse.
+    pub rejected: Vec<(CheckedField, String)>,
 }
 
 impl<'a> SetPlan<'a> {
@@ -3480,27 +3497,35 @@ impl<'a> SetPlan<'a> {
             let value = expand(value);
             match TaskStatus::parse_with_config(&value, config) {
                 Ok(status) => plan.status = Some(status),
-                Err(_) => plan.rejected.push((SetEnumField::Status, value)),
+                Err(_) => plan.rejected.push((CheckedField::Status, value)),
             }
         }
         if let Some(value) = set.priority.as_ref() {
             let value = expand(value);
             match Priority::parse_with_config(&value, config) {
                 Ok(priority) => plan.priority = Some(priority),
-                Err(_) => plan.rejected.push((SetEnumField::Priority, value)),
+                Err(_) => plan.rejected.push((CheckedField::Priority, value)),
             }
         }
         if let Some(value) = set.task_type.as_ref() {
             let value = expand(value);
             match TaskType::parse_with_config(&value, config) {
                 Ok(task_type) => plan.task_type = Some(task_type),
-                Err(_) => plan.rejected.push((SetEnumField::Type, value)),
+                Err(_) => plan.rejected.push((CheckedField::Type, value)),
             }
         }
         plan.title = set.title.as_deref().map(&mut expand);
         plan.description = set.description.as_deref().map(&mut expand);
         plan.due_date = set.due_date.as_deref().map(&mut expand);
-        plan.effort = set.effort.as_deref().map(&mut expand);
+        if let Some(value) = set.effort.as_deref() {
+            let value = expand(value);
+            // An empty value clears the effort.
+            match crate::utils::effort::parse_effort(&value) {
+                Ok(parsed) => plan.effort = Some(parsed.canonical),
+                Err(_) if value.trim().is_empty() => plan.effort = Some(String::new()),
+                Err(_) => plan.rejected.push((CheckedField::Effort, value)),
+            }
+        }
         plan.assignee = set.assignee.as_deref().map(&mut expand);
         plan.reporter = set.reporter.as_deref().map(&mut expand);
         plan.tags = set.tags.as_ref().map(StringOrVec::as_vec);
@@ -3520,7 +3545,7 @@ fn apply_set_action(
     updated_tags: &mut Vec<String>,
     custom_fields: &mut crate::types::CustomFields,
     expand: impl FnMut(&str) -> String,
-) -> LoTaRResult<Vec<(SetEnumField, String)>> {
+) -> LoTaRResult<Vec<(CheckedField, String)>> {
     let tasks_dir = storage.root_path.as_path();
     let plan = SetPlan::parse(set, config, expand);
     if let Some(status) = plan.status {

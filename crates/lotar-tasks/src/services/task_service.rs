@@ -291,6 +291,8 @@ struct ParsedFields {
     status: Option<TaskStatus>,
     priority: Option<Priority>,
     task_type: Option<TaskType>,
+    /// `Some(None)` clears it.
+    effort: Option<Option<String>>,
     custom_fields: Option<crate::types::CustomFields>,
 }
 
@@ -300,6 +302,7 @@ impl ParsedFields {
             status: patch.status.as_deref().map(|raw| validation::parse_status(raw, config)).transpose()?,
             priority: patch.priority.as_deref().map(|raw| validation::parse_priority(raw, config)).transpose()?,
             task_type: patch.task_type.as_deref().map(|raw| validation::parse_task_type(raw, config)).transpose()?,
+            effort: patch.effort.as_deref().map(|raw| validation::parse_effort(raw, existing.effort.as_deref())).transpose()?,
             custom_fields: patch
                 .custom_fields
                 .as_ref()
@@ -656,6 +659,7 @@ impl TaskService {
             Some(raw) => Some(validation::parse_task_type(raw, &config)?),
             None => None,
         };
+        let effort = effort.as_deref().map(|raw| validation::parse_effort(raw, None)).transpose()?.flatten();
         let custom_fields = match custom_fields.as_ref() {
             Some(cf) => Some(validation::resolve_custom_fields(cf, &config, None)?),
             None => None,
@@ -726,11 +730,7 @@ impl TaskService {
         t.reporter = t.reporter.map(|v| crate::utils::member::normalize_member_value(&v, is_agent));
         t.assignee = t.assignee.map(|v| crate::utils::member::normalize_member_value(&v, is_agent));
 
-        // Normalize effort on write
-        t.effort = effort.filter(|e| !e.trim().is_empty()).map(|e| match crate::utils::effort::parse_effort(&e) {
-            Ok(parsed) => parsed.canonical,
-            Err(_) => e,
-        });
+        t.effort = effort;
         t.description = description.filter(|v| !v.is_empty());
         let mut normalized_tags = normalize_tags(tags);
         if normalized_tags.is_empty() {
@@ -1800,19 +1800,11 @@ impl TaskService {
                 t.due_date = new_value;
             }
         }
-        if let Some(v) = patch.effort {
-            let parsed = if v.is_empty() {
-                None // empty string means "clear effort"
-            } else {
-                match crate::utils::effort::parse_effort(&v) {
-                    Ok(parsed) => Some(parsed.canonical),
-                    Err(_) => Some(v),
-                }
-            };
+        if let Some(new_value) = parsed.effort {
             let previous = t.effort.clone();
-            if previous != parsed {
-                record_change(&mut changes, "effort", previous, parsed.clone());
-                t.effort = parsed;
+            if previous != new_value {
+                record_change(&mut changes, "effort", previous, new_value.clone());
+                t.effort = new_value;
             }
         }
         if let Some(v) = patch.description {

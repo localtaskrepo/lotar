@@ -2,7 +2,7 @@ use crate::automation::types::{AutomationAction, AutomationComment, AutomationCo
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
-use crate::services::automation_service::{SetEnumField, SetPlan};
+use crate::services::automation_service::SetPlan;
 use crate::types::{Priority, TaskStatus, TaskType};
 use std::time::Duration;
 
@@ -208,12 +208,11 @@ fn validate_action(action: Option<&AutomationAction>, (rule, event): (&str, &str
     if let Some(set) = action.set.as_ref() {
         let plan = SetPlan::parse(set, config, str::to_string);
         for (field, value) in plan.rejected {
-            let label = match field {
-                SetEnumField::Status => "status",
-                SetEnumField::Priority => "priority",
-                SetEnumField::Type => "type",
-            };
-            result.add_error(ValidationError::warning(Some("automation".to_string()), format!("Automation action sets unknown {} '{}'.", label, value)));
+            if field.is_left_to_run(&value) {
+                continue;
+            }
+            result
+                .add_error(ValidationError::warning(Some("automation".to_string()), format!("Automation action sets unknown {} '{}'.", field.label(), value)));
         }
         // An abstract profile runs no job (DEV-1369); templates and
         // directives are left to the run.

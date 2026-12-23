@@ -70,7 +70,7 @@ fn apply_prefers_tags_over_labels_and_skips_unknown_enums() {
     let task = create_task(&mut storage, "Precedence");
     set_automation(
         &tasks_dir,
-        "    - name: mixed\n      when: {status: InProgress}\n      on:\n        updated:\n          set:\n            priority: urgent\n            type: epic\n            tags: [from-tags]\n            labels: [from-labels]\n",
+        "    - name: mixed\n      when: {status: InProgress}\n      on:\n        updated:\n          set:\n            priority: urgent\n            type: epic\n            effort: inf\n            tags: [from-tags]\n            labels: [from-labels]\n",
     );
 
     start_in_progress(&mut storage, &task.id);
@@ -80,9 +80,10 @@ fn apply_prefers_tags_over_labels_and_skips_unknown_enums() {
     assert_eq!(after.priority.to_string(), task.priority.to_string());
     assert_eq!(after.task_type.to_string(), task.task_type.to_string());
     assert_eq!(after.status.to_string(), "InProgress");
+    assert_eq!(after.effort, None);
     // The ticket says what didn't change (DEV-1452).
     let comments: Vec<&str> = after.comments.iter().map(|c| c.text.as_str()).collect();
-    for expected in ["didn't set priority 'urgent'", "didn't set type 'epic'"] {
+    for expected in ["didn't set priority 'urgent'", "didn't set type 'epic'", "didn't set effort 'inf'"] {
         assert!(comments.iter().any(|c| c.contains(expected) && c.contains("'mixed'")), "missing {expected:?} in {comments:?}");
     }
 }
@@ -158,7 +159,7 @@ fn preview_warns_about_values_only_known_at_run_time() {
     start_in_progress(&mut storage, &task.id);
     set_automation(
         &tasks_dir,
-        "    - name: runtime\n      when: {status: InProgress}\n      on:\n        updated:\n          set:\n            assignee: \"@round_robin\"\n            priority: urgent\n            description: \"from ${{previous.status}} for ${{ticket.id}}\"\n          add:\n            tags: [Seed, Extra]\n            sprint: active\n          comment: \"moved by ${{comment.text}}\"\n",
+        "    - name: runtime\n      when: {status: InProgress}\n      on:\n        updated:\n          set:\n            assignee: \"@round_robin\"\n            priority: urgent\n            description: \"from ${{previous.status}} for ${{ticket.id}}\"\n            effort: \"${{comment.text}}\"\n          add:\n            tags: [Seed, Extra]\n            sprint: active\n          comment: \"moved by ${{comment.text}}\"\n",
     );
 
     let first = AutomationService::simulate(&tasks_dir, &task.id, AutomationEvent::Updated).expect("simulate");
@@ -170,6 +171,8 @@ fn preview_warns_about_values_only_known_at_run_time() {
     assert_eq!(second.task_after.unwrap().assignee.as_deref(), Some("@round_robin"));
     // Ticket values expand; event-only values stay literal.
     assert_eq!(preview.description.as_deref(), Some(format!("from ${{{{previous.status}}}} for {}", task.id).as_str()));
+    assert_eq!(preview.effort.as_deref(), Some("${{comment.text}}"));
+    assert!(!first.warnings.iter().any(|warning| warning.contains("effort")), "{:?}", first.warnings);
     // Case-insensitive add keeps the existing `seed` tag once, like apply.
     assert_eq!(preview.tags, vec!["seed".to_string(), "Extra".to_string()]);
     assert_eq!(preview.priority, task.priority);

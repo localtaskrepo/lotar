@@ -123,16 +123,12 @@ impl<'a> CliValidator<'a> {
             .map_err(|_| invalid().into())
     }
 
-    /// Validate effort estimate format
+    /// Validate an effort estimate and return its canonical form
     pub fn validate_effort(&self, effort: &str) -> LoTaRResult<String> {
         // Accept both time and points units as valid effort formats.
-        let t = effort.trim().to_lowercase();
-        match crate::utils::effort::parse_effort(&t) {
-            Ok(_) => Ok(effort.to_string()),
-            Err(_) => {
-                Err("Invalid effort format. Use a number followed by a valid unit (h, d, w, m, pt, points, etc.), e.g., 2h, 1.5d, 1w, 5pt, 3points".into())
-            }
-        }
+        crate::utils::effort::parse_effort(effort).map(|parsed| parsed.canonical).map_err(|reason| {
+            format!("{reason}. Use a number followed by a valid unit (h, d, w, m, pt, points, etc.), e.g., 2h, 1.5d, 1w, 5pt, 3points").into()
+        })
     }
 
     pub fn ensure_task_membership(&self, task: &Task) -> LoTaRResult<()> {

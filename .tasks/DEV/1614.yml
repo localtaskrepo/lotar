@@ -1,11 +1,10 @@
 title: CLI writes give up on a busy storage lock after 2 s, so agents lose comments and tickets and retry by hand
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T02:13:56.005254+00:00
-modified: 2026-12-23T10:40:02.536996+00:00
+modified: 2026-12-23T11:01:24.388472+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -17,6 +16,7 @@ relationships:
   - DEV-1595
   - DEV-1622
   - DEV-1631
+  - DEV-1523
 comments:
 - date: 2026-12-23T07:25:59.457894+00:00
   author: claude
@@ -86,10 +86,49 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1614` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1614` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T10:55:36.996635+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `10f6e9c7e` is on `main` and `origin/main`.
+
+    - **Conflict:** `crates/lotar-lib/tests/integration.rs`, module list only. Main added `dev1597_add_several_links_test` and `dev1611_active_jobs_test`, the branch added `dev1614_busy_lock_cli_test`. I kept all three.
+    - **Rebase:** `730be765e` became `23b7fb632`, on `a0d07f09b`. `worktree.ts create` ran without errors.
+    - **Checks:** CI run https://github.com/localtaskrepo/lotar/actions/runs/51311859730 passed on `23b7fb632`, all jobs including Rust Quality, UI Unit and Smoke. Branch `merge/DEV-1614` deleted.
+    - **Main checkout:** fast-forward, then the open `.tasks` changes amended in, which gives `10f6e9c7e`. Pushed, pre-push hooks passed.
+    - **Trust:** not needed. No rule or config files changed.
+    - **Follow-ups:** none. The fix's next step was the merge. The reviewer decided not to file tickets for the two small points.
+  report:
+    commits:
+    - hash: 10f6e9c7e
+      what: commands wait up to 30 s for a busy storage lock (rebased 730be765e, ticket files amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/51311859730 on 23b7fb632
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/51311859730 on 23b7fb632
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/51311859730 on 23b7fb632
+    next: Delivery from repos.json
+  job: job-20261223T075456.483Z-1282
+- date: 2026-12-23T11:01:13.395551+00:00
+  author: automation
+  text: DEV-1614 is on main (`@localtaskrepo/lotar` at `10f6e9c7e`, `step lotar` at `10f6e9c7e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 10f6e9c7e9ee4b84541ea52d3eb937b94f4e6aee
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e13a865aa01def2ee673048462dbbba968e96bc999df595c19837f66c14a4d1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86d6bb03a13ae45e8d7ef50726edc3f49dc5102eb1671eeecb3e86d2f18ba7ae
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A382c5012b3e534b05730000606ffb84ae353d40225e8a8543be8c686b11e2a5c
+releases:
+- 34
 description: |-
   A `lotar` write from the command line waits 2 s for a busy task or sprint lock (`DEFAULT_STORAGE_LOCK_WAIT` in `crates/lotar-core/src/storage/safety.rs`), then fails with `Storage lock ... is still busy after 2 seconds; ... mutation was not run`. In a script that goes on after the error, that write is simply missing. Automation `run` commands already wait 30 s for this reason (DEV-1265, `RUN_LOCK_WAIT_MS` in `automation_service.rs`); an agent's own commands don't.
 
@@ -200,4 +239,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A382c5012b3e534b05730000606ffb84ae353d40225e8a8543be8c686b11e2a5c
+- at: 2026-12-23T10:55:53.503892+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T11:01:12.991476+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T11:01:14.006183+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T11:01:14.620743+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T11:01:15.637259+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T11:01:24.115049+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T11:01:24.388472+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

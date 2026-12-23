@@ -147,6 +147,9 @@ describe('parseEffort (backend parity)', () => {
     it('rejects mixed and invalid input like the backend', () => {
         expect(parseEffort('1h 3pt')).toBeNull()
         expect(parseEffort('abc')).toBeNull()
+        for (const value of ['nan', 'inf', 'infinity', 'inf h', '1e999h', '1e308w', '1e308h 1e308h']) {
+            expect(parseEffort(value), value).toBeNull()
+        }
         expect(parseEffort('')).toBeNull()
         expect(parseEffort(null)).toBeNull()
     })

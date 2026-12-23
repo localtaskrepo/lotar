@@ -103,6 +103,7 @@ mod dev1543_plain_foreign_ids_test;
 mod dev1590_sprint_dates_test;
 mod dev15_relationship_transport_test;
 mod dev15_relationships_cli_test;
+mod dev1605_effort_values_test;
 mod dev1621_assignment_during_end_rules_test;
 mod dev167_text_search_test;
 mod dev16_dev7_relationship_automation_test;
