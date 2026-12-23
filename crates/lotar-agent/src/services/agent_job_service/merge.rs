@@ -52,6 +52,11 @@ const CI_FIRST_POLL: Duration = Duration::from_secs(5);
 const CI_DEFAULT_TIMEOUT_MINUTES: u64 = 120;
 /// Failed requests in a row after which the merge gives up on GitHub.
 const CI_MAX_ERRORS: usize = 10;
+/// What the merge asks about a failed run's jobs: a run's full answer lists
+/// every step and can outgrow `OUTPUT_TAIL_BYTES`.
+const CI_JOBS_FILTER: &str = "[.jobs[] | {databaseId, name, conclusion, steps: (.steps | length)}]";
+/// GitHub's note on a job it found no runner for.
+const CI_NO_RUNNER_NOTE: &str = "not acquired by Runner";
 /// Lines of a failed run's log (`gh run view --log-failed`) a hand-off quotes.
 const CI_LOG_LINES: usize = 60;
 
@@ -250,7 +255,7 @@ fn ci_remote(root: &Path, main: &str) -> String {
 enum CiRun {
     /// The run passed on the pushed commit: its URL and how long the merge waited.
     Passed { url: String, took: Duration, note: Option<String> },
-    /// GitHub couldn't be used: the checks run here, under the lock.
+    /// GitHub couldn't be used, or had no runner: the checks run here, under the lock.
     Unavailable(String),
 }
 
@@ -269,6 +274,97 @@ struct GhRun {
     head_sha: String,
     #[serde(default)]
     attempt: u64,
+}
+
+/// A job of a run's latest attempt, as `CI_JOBS_FILTER` prints it.
+#[derive(serde::Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct GhJob {
+    database_id: u64,
+    name: String,
+    #[serde(default)]
+    conclusion: String,
+    /// How many steps it has: none when it never got a runner.
+    #[serde(default)]
+    steps: usize,
+}
+
+/// The jobs of a failed run's attempt that didn't pass (DEV-1672).
+#[derive(Default)]
+struct UnsuccessfulJobs {
+    /// Ran and didn't pass.
+    failed: Vec<GhJob>,
+    /// GitHub found no runner for them, and cancelled them.
+    no_runner: Vec<GhJob>,
+    /// Cancelled while they waited for a runner, because another job failed.
+    never_started: Vec<GhJob>,
+}
+
+impl UnsuccessfulJobs {
+    /// Whether missing runners are all that kept the run from passing.
+    fn only_lacked_runners(&self) -> bool {
+        self.failed.is_empty() && !self.no_runner.is_empty()
+    }
+
+    /// A sentence per kind of job: what failed, and what never ran.
+    fn text(&self) -> String {
+        let mut parts = Vec::new();
+        if !self.failed.is_empty() {
+            let failed = self.failed.iter().map(|job| match job.conclusion.as_str() {
+                "failure" => format!("`{}`", job.name),
+                other => format!("`{}` ({other})", job.name),
+            });
+            parts.push(format!("Failed: {}.", failed.collect::<Vec<_>>().join(", ")));
+        }
+        if !self.no_runner.is_empty() {
+            parts.push(format!("GitHub had no runner for {}.", job_names(&self.no_runner)));
+        }
+        if !self.never_started.is_empty() {
+            parts.push(format!("Cancelled before it started: {}.", job_names(&self.never_started)));
+        }
+        parts.join(" ")
+    }
+}
+
+fn job_names(jobs: &[GhJob]) -> String {
+    jobs.iter().map(|job| format!("`{}`", job.name)).collect::<Vec<_>>().join(", ")
+}
+
+/// Why an attempt of a CI run failed.
+struct CiFailure {
+    run: u64,
+    /// `None` when GitHub didn't answer.
+    jobs: Option<UnsuccessfulJobs>,
+    /// The tail of the failed jobs' log.
+    log: String,
+}
+
+impl CiFailure {
+    /// The jobs when only missing runners kept the attempt from passing.
+    fn lacked_runners(&self) -> Option<&UnsuccessfulJobs> {
+        self.jobs.as_ref().filter(|jobs| jobs.only_lacked_runners())
+    }
+
+    /// Whether a job without a runner in this attempt failed in `earlier`,
+    /// or may have: its failure still stands.
+    fn leaves_failure_of(&self, earlier: &Self) -> bool {
+        let (Some(jobs), Some(before)) = (&self.jobs, &earlier.jobs) else {
+            return true;
+        };
+        jobs.no_runner.iter().any(|job| before.failed.iter().any(|failed| failed.name == job.name))
+    }
+
+    /// The jobs and their log, for the merge comment.
+    fn text(&self) -> String {
+        let jobs = self.jobs.as_ref().map(UnsuccessfulJobs::text).filter(|text| !text.is_empty());
+        let command = format!("`gh run view {} --log-failed`", self.run);
+        let log = match (self.log.trim().is_empty(), &jobs) {
+            (false, _) => format!("Its failed jobs' log ({command}):\n```\n{}\n```", self.log),
+            (true, Some(_)) => format!("Its failed jobs' log ({command}) is empty"),
+            (true, None) => format!("Its failed jobs' log ({command}) is empty, and GitHub didn't say which jobs failed"),
+        };
+        jobs.map(|jobs| format!("{jobs} {log}")).unwrap_or(log)
+    }
 }
 
 /// The run a CI wait is for.
@@ -598,8 +694,9 @@ impl Merge<'_> {
     /// `merge/<ticket>`, wait for the workflow's run on that commit, and
     /// delete the branch after, pass or fail. A failed run reruns its failed
     /// jobs once, as a failed local check reruns; failing again it hands off
-    /// with the failed jobs' log. When GitHub can't be used the checks run
-    /// here instead.
+    /// with the failed jobs' log. When GitHub can't be used, or had no
+    /// runner for the jobs that didn't pass (DEV-1672), the checks run here
+    /// instead.
     fn ci(&mut self, ci: &AgentMergeCiConfig, worktree: &Path, head: &str, checks: &[&str]) -> Result<CiRun, Stop> {
         let gh = ci.gh.as_deref().map(str::trim).filter(|gh| !gh.is_empty()).unwrap_or("gh").to_string();
         let workflow = ci.workflow.trim();
@@ -700,30 +797,27 @@ impl Merge<'_> {
         let Some(done) = run.as_ref() else {
             return Ok(CiRun::Unavailable(format!("lost GitHub while the CI run {url} ran")));
         };
-        let mut note = None;
+        let mut first = None;
         if matches!(done.conclusion.as_str(), "failure" | "timed_out") && done.head_sha == head {
-            let first = self.ci_failed_log(gh, dir, done.database_id)?;
+            let failure = self.ci_failure(gh, dir, done.database_id)?;
             self.progress(&format!("Rerunning the failed jobs of the CI run {url} once: its first attempt failed"));
             let attempt = done.attempt.max(1);
             let id = done.database_id.to_string();
-            match self.gh(gh, dir, &["run", "rerun", &id, "--failed"], Some(Duration::from_secs(60)))? {
-                Ok((true, _)) => {
-                    if let Some(previous) = run.take() {
-                        run = self.ci_until_done(target, GhRun { status: String::new(), conclusion: String::new(), ..previous }, attempt)?;
-                    }
-                    note = Some(format!("Its first attempt failed, then its failed jobs passed when rerun. The first attempt's log:\n```\n{first}\n```"));
+            let refused = match self.gh(gh, dir, &["run", "rerun", &id, "--failed"], Some(Duration::from_secs(60)))? {
+                Ok((true, _)) => None,
+                Ok((false, output)) => Some(format!("`gh run rerun --failed` refused: {}", last_lines(&output, 3))),
+                Err(err) => Some(format!("`gh run rerun` could not run: {err}")),
+            };
+            if let Some(refused) = refused {
+                if let Some(jobs) = failure.lacked_runners() {
+                    return Ok(CiRun::Unavailable(format!("GitHub had no runner for {} in the CI run {url}, and {refused}", job_names(&jobs.no_runner))));
                 }
-                Ok((false, output)) => {
-                    return Err(self.ci_failed(
-                        checks,
-                        &url,
-                        format!("the CI run {url} failed, and `gh run rerun --failed` refused: {}\n```\n{first}\n```", last_lines(&output, 3)),
-                    ));
-                }
-                Err(err) => {
-                    return Err(self.ci_failed(checks, &url, format!("the CI run {url} failed, and `gh run rerun` could not run: {err}\n```\n{first}\n```")));
-                }
+                return Err(self.ci_failed(checks, &url, format!("the CI run {url} failed, and {refused}\n\n{}", failure.text())));
             }
+            if let Some(previous) = run.take() {
+                run = self.ci_until_done(target, GhRun { status: String::new(), conclusion: String::new(), ..previous }, attempt)?;
+            }
+            first = Some(failure);
         }
         let Some(done) = run else {
             return Ok(CiRun::Unavailable(format!("lost GitHub while the CI run {url} ran")));
@@ -732,19 +826,33 @@ impl Merge<'_> {
             return Ok(CiRun::Unavailable(format!("the CI run {url} checked `{}`, not `{}`", short(&done.head_sha), short(head))));
         }
         match done.conclusion.as_str() {
-            "success" => Ok(CiRun::Passed { url, took: started.elapsed(), note }),
+            "success" => {
+                let note = first.map(|first| match first.lacked_runners() {
+                    Some(jobs) => format!("GitHub had no runner for {} in its first attempt; the rerun got one.", job_names(&jobs.no_runner)),
+                    None => format!("Its first attempt failed, then its failed jobs passed when rerun. The first attempt: {}", first.text()),
+                });
+                Ok(CiRun::Passed { url, took: started.elapsed(), note })
+            }
             "failure" | "timed_out" => {
-                let log = self.ci_failed_log(gh, dir, done.database_id)?;
-                let again = if note.is_some() { ", and again when its failed jobs reran" } else { "" };
-                Err(self.ci_failed(
-                    checks,
-                    &url,
-                    format!(
-                        "the CI run {url} failed on `{}`{again}. Its failed jobs' log (`gh run view {} --log-failed`):\n```\n{log}\n```",
-                        short(head),
-                        done.database_id
-                    ),
-                ))
+                let last = self.ci_failure(gh, dir, done.database_id)?;
+                // A job that failed and then got no runner still counts as failed.
+                let unproven = first.as_ref().filter(|first| last.leaves_failure_of(first));
+                if let (Some(jobs), None) = (last.lacked_runners(), unproven) {
+                    let names = job_names(&jobs.no_runner);
+                    let before = match &first {
+                        Some(first) if first.lacked_runners().is_none() => {
+                            format!(" when its failed jobs reran. Its first attempt failed on other jobs, which passed since: {}", first.text())
+                        }
+                        Some(_) => ", also when it reran".to_string(),
+                        None => String::new(),
+                    };
+                    return Ok(CiRun::Unavailable(format!("GitHub had no runner for {names} in the CI run {url}{before}")));
+                }
+                let again = if first.is_some() { ", and again when its failed jobs reran" } else { "" };
+                // Without a failed job of its own, the last attempt says nothing about the failure.
+                let earlier =
+                    unproven.filter(|_| last.lacked_runners().is_some()).map(|first| format!("\n\nIts first attempt: {}", first.text())).unwrap_or_default();
+                Err(self.ci_failed(checks, &url, format!("the CI run {url} failed on `{}`{again}. {}{earlier}", short(head), last.text())))
             }
             other => Ok(CiRun::Unavailable(format!("the CI run {url} ended `{}`", if other.is_empty() { "without a conclusion" } else { other }))),
         }
@@ -787,6 +895,45 @@ impl Merge<'_> {
                 }
             }
         }
+    }
+
+    /// Why the latest attempt of run `id` failed.
+    fn ci_failure(&mut self, gh: &str, dir: &Path, id: u64) -> Result<CiFailure, Stop> {
+        let log = self.ci_failed_log(gh, dir, id)?;
+        Ok(CiFailure { run: id, jobs: self.ci_unsuccessful_jobs(gh, dir, id)?, log })
+    }
+
+    /// The jobs of the latest attempt of run `id` that didn't pass; `None`
+    /// when GitHub doesn't answer. GitHub cancels a job it finds no runner
+    /// for, which then has no steps, and the run ends as `failure`
+    /// (DEV-1672). A matrix's fail-fast cancels a waiting job the same way,
+    /// so next to a failed job only GitHub's note tells them apart.
+    fn ci_unsuccessful_jobs(&mut self, gh: &str, dir: &Path, id: u64) -> Result<Option<UnsuccessfulJobs>, Stop> {
+        let args = ["run", "view", &id.to_string(), "--json", "jobs", "--jq", CI_JOBS_FILTER];
+        let Ok((true, output)) = self.gh(gh, dir, &args, Some(Duration::from_secs(60)))? else {
+            return Ok(None);
+        };
+        let Ok(all) = serde_json::from_str::<Vec<GhJob>>(output.trim()) else {
+            return Ok(None);
+        };
+        let unsuccessful = all.into_iter().filter(|job| !matches!(job.conclusion.as_str(), "success" | "skipped" | "neutral"));
+        let (waiting, failed): (Vec<_>, Vec<_>) = unsuccessful.partition(|job| job.conclusion == "cancelled" && job.steps == 0);
+        let mut jobs = UnsuccessfulJobs { failed, ..UnsuccessfulJobs::default() };
+        for job in waiting {
+            if jobs.failed.is_empty() || self.ci_job_lacked_runner(gh, dir, job.database_id)? {
+                jobs.no_runner.push(job);
+            } else {
+                jobs.never_started.push(job);
+            }
+        }
+        Ok(Some(jobs))
+    }
+
+    /// Whether GitHub notes on job `id` that it found no runner for it.
+    fn ci_job_lacked_runner(&mut self, gh: &str, dir: &Path, id: u64) -> Result<bool, Stop> {
+        let path = format!("repos/{{owner}}/{{repo}}/check-runs/{id}/annotations");
+        let notes = self.gh(gh, dir, &["api", &path, "--jq", ".[].message"], Some(Duration::from_secs(60)))?;
+        Ok(matches!(notes, Ok((true, output)) if output.contains(CI_NO_RUNNER_NOTE)))
     }
 
     /// The tail of the failed jobs' log of run `id`.

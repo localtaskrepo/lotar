@@ -1096,7 +1096,11 @@ fn without_a_finding_check_a_finding_ticket_lands() {
 /// `signed-out` makes `gh auth status` fail. While a file `others` holds a
 /// count above 0 and `root` the main checkout, each `gh run list` lands
 /// another merge on main first (an empty commit) and counts down. A file
-/// `in_progress` keeps the run going. It logs its arguments to `gh.log`.
+/// `in_progress` keeps the run going. `jobs-<attempt>` holds what the jobs
+/// question prints; without it GitHub doesn't answer. `log-<attempt>`
+/// replaces the failed jobs' log, `annotations-<job id>` holds a job's
+/// annotations, and `rerun-refused` makes `gh run rerun` fail. It logs its
+/// arguments to `gh.log`.
 fn fake_gh(state: &Path, conclusions: &[&str]) -> PathBuf {
     fs::write(state.join("conclusions"), conclusions.join("\n") + "\n").expect("write conclusions");
     fs::write(state.join("attempt"), "1\n").expect("write attempt");
@@ -1118,8 +1122,12 @@ case "$1 $2" in
   "run list") others=$(cat "{dir}/others" 2>/dev/null || echo 0)
     if [ "$others" -gt 0 ]; then echo $(( others - 1 )) > "{dir}/others"; git -C "$(cat "{dir}/root")" commit -q --allow-empty -m "another merge landed during CI"; fi
     while [ $# -gt 0 ]; do [ "$1" = --commit ] && echo "$2" > "{dir}/sha"; shift; done; printf '['; run; printf ']' ;;
-  "run view") if [ "$4" = --log-failed ]; then echo "rust_checks  Run tests  FAIL lotar::flaky_test"; else run; fi ;;
-  "run rerun") echo $(( $(cat "{dir}/attempt") + 1 )) > "{dir}/attempt" ;;
+  "run view") attempt=$(cat "{dir}/attempt")
+    if [ "$4" = --log-failed ]; then cat "{dir}/log-$attempt" 2>/dev/null || echo "rust_checks  Run tests  FAIL lotar::flaky_test"
+    elif [ "$5" = jobs ]; then cat "{dir}/jobs-$attempt"
+    else run; fi ;;
+  "api repos/"*) id=${{2%/annotations}}; cat "{dir}/annotations-${{id##*/}}" ;;
+  "run rerun") [ -f "{dir}/rerun-refused" ] && {{ echo "run 7 cannot be rerun" >&2; exit 1; }}; echo $(( $(cat "{dir}/attempt") + 1 )) > "{dir}/attempt" ;;
   *) exit 1 ;;
 esac
 "#
@@ -1279,6 +1287,169 @@ fn a_ci_run_that_fails_twice_hands_off_with_its_log_and_how_to_rerun_on_ci() {
     let handed = comments.iter().find(|comment| comment.text.starts_with("lotar's merge needs the merge agent")).expect("the hand-off comment");
     let checks: Vec<_> = handed.report.as_ref().expect("a report").checks.iter().map(|check| (check.command.as_str(), check.result.as_str())).collect();
     assert_eq!(checks, vec![("false", "failed")]);
+}
+
+/// The jobs of a run's attempt, as lotar asks `gh` for them (DEV-1672):
+/// name, conclusion and number of steps; a job's id is its place, from 1.
+fn set_jobs(state: &Path, attempt: usize, jobs: &[(&str, &str, usize)]) {
+    let jobs: Vec<_> = jobs
+        .iter()
+        .enumerate()
+        .map(|(index, (name, conclusion, steps))| serde_json::json!({"databaseId": index + 1, "name": name, "conclusion": conclusion, "steps": steps}))
+        .collect();
+    fs::write(state.join(format!("jobs-{attempt}")), serde_json::to_string(&jobs).expect("json")).expect("write jobs");
+}
+
+const NO_RUNNER: &[(&str, &str, usize)] = &[("check", "success", 8), ("test (macos-latest)", "cancelled", 0), ("publish", "skipped", 0)];
+const NO_RUNNER_NOTE: &str = "The job was not acquired by Runner of type hosted even after multiple attempts\n";
+
+fn check_results(comment: &lotar::types::TaskComment) -> Vec<(&str, &str)> {
+    comment.report.as_ref().expect("a report").checks.iter().map(|check| (check.command.as_str(), check.result.as_str())).collect()
+}
+
+/// A merge whose CI run fails on every attempt, `setup` saying how.
+fn merge_with_failed_ci(check: &str, setup: impl FnOnce(&Path)) -> (Repo, String, Option<String>, String) {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["failure", "failure"]);
+    setup(state.path());
+    let repo = Repo::new(&ci_config(&gh, &format!("['{check}']"), "[]"));
+    repo.commit_fix("feature.txt", "feature\n");
+    let (status, prompt) = repo.merge();
+    let log = fs::read_to_string(state.path().join("gh.log")).expect("gh ran");
+    (repo, status, prompt, log)
+}
+
+/// DEV-1672: GitHub cancels a job it finds no runner for, and the run ends
+/// as `failure` though no check failed.
+#[test]
+fn a_ci_job_without_a_runner_is_rerun_once_then_the_checks_run_here() {
+    let (repo, status, prompt, log) = merge_with_failed_ci("test -f feature.txt", |state| {
+        for attempt in 1..=2 {
+            set_jobs(state, attempt, NO_RUNNER);
+            fs::write(state.join(format!("log-{attempt}")), "").expect("write log");
+        }
+    });
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "no agent started");
+    assert_eq!(log.matches("run rerun 7 --failed").count(), 1, "{log}");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(
+        merged.text.contains("GitHub had no runner for `test (macos-latest)` in the CI run https://github.com/o/r/actions/runs/7, also when it reran"),
+        "{}",
+        merged.text
+    );
+    assert_eq!(check_results(merged), vec![("test -f feature.txt", "passed")]);
+}
+
+#[test]
+fn a_ci_job_without_a_runner_whose_rerun_is_refused_runs_the_checks_here() {
+    let (repo, status, prompt, _) = merge_with_failed_ci("test -f feature.txt", |state| {
+        set_jobs(state, 1, NO_RUNNER);
+        fs::write(state.join("rerun-refused"), "").expect("write rerun-refused");
+    });
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "no agent started");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("GitHub had no runner for `test (macos-latest)`") && merged.text.contains("run 7 cannot be rerun"), "{}", merged.text);
+    assert_eq!(check_results(merged), vec![("test -f feature.txt", "passed")]);
+}
+
+#[test]
+fn a_ci_job_that_gets_its_runner_on_the_rerun_lands_without_an_empty_log() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["failure", "success"]);
+    set_jobs(state.path(), 1, NO_RUNNER);
+    fs::write(state.path().join("log-1"), "").expect("write log");
+    let repo = Repo::new(&ci_config(&gh, "['false']", "[]"));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "no agent started");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("GitHub had no runner for `test (macos-latest)`"), "{}", merged.text);
+    assert!(!merged.text.contains("```\n\n```"), "{}", merged.text);
+}
+
+/// Only GitHub's own note tells a job without a runner from one that
+/// fail-fast cancelled while it waited for one.
+#[test]
+fn a_failed_ci_job_hands_off_and_is_told_from_one_without_a_runner() {
+    let jobs = &[("check", "failure", 8), ("test (macos-latest)", "cancelled", 0), ("test (windows-latest)", "cancelled", 0), ("publish", "skipped", 0)];
+    let (repo, _, prompt, _) = merge_with_failed_ci("true", |state| {
+        set_jobs(state, 1, jobs);
+        set_jobs(state, 2, jobs);
+        fs::write(state.join("annotations-2"), NO_RUNNER_NOTE).expect("write annotations");
+        fs::write(state.join("annotations-3"), "The operation was canceled.\n").expect("write annotations");
+    });
+
+    let prompt = prompt.expect("the merge agent started");
+    assert!(
+        prompt.contains("Failed: `check`. GitHub had no runner for `test (macos-latest)`. Cancelled before it started: `test (windows-latest)`."),
+        "{prompt}"
+    );
+    assert!(prompt.contains("FAIL lotar::flaky_test"), "{prompt}");
+    let comments = repo.comments();
+    let handed = comments.iter().find(|comment| comment.text.contains("needs the merge agent")).expect("the hand-off comment");
+    assert_eq!(check_results(handed), vec![("true", "failed")]);
+}
+
+#[test]
+fn a_failed_ci_job_that_passes_on_the_rerun_leaves_only_the_missing_runner() {
+    let (repo, status, prompt, _) = merge_with_failed_ci("test -f feature.txt", |state| {
+        set_jobs(state, 1, &[("check", "failure", 8), ("test (macos-latest)", "cancelled", 0)]);
+        fs::write(state.join("annotations-2"), NO_RUNNER_NOTE).expect("write annotations");
+        set_jobs(state, 2, NO_RUNNER);
+    });
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "no agent started");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("Failed: `check`.") && merged.text.contains("FAIL lotar::flaky_test"), "{}", merged.text);
+    assert_eq!(check_results(merged), vec![("test -f feature.txt", "passed")]);
+}
+
+/// The rerun didn't disprove the failure: its job never ran again.
+#[test]
+fn a_failed_ci_job_whose_rerun_gets_no_runner_hands_off_with_the_first_log() {
+    let (_repo, _, prompt, _) = merge_with_failed_ci("true", |state| {
+        set_jobs(state, 1, &[("check", "success", 8), ("test (macos-latest)", "failure", 8)]);
+        set_jobs(state, 2, NO_RUNNER);
+        fs::write(state.join("log-2"), "").expect("write log");
+    });
+
+    let prompt = prompt.expect("the merge agent started");
+    assert!(prompt.contains("GitHub had no runner for `test (macos-latest)`"), "{prompt}");
+    assert!(prompt.contains("Failed: `test (macos-latest)`") && prompt.contains("FAIL lotar::flaky_test"), "{prompt}");
+}
+
+#[test]
+fn an_empty_failed_ci_log_is_named_with_the_failed_jobs() {
+    let (_repo, _, prompt, _) = merge_with_failed_ci("true", |state| {
+        for attempt in 1..=2 {
+            set_jobs(state, attempt, &[("check", "timed_out", 3), ("test (macos-latest)", "success", 8)]);
+            fs::write(state.join(format!("log-{attempt}")), "\n").expect("write log");
+        }
+    });
+
+    let prompt = prompt.expect("the merge agent started");
+    assert!(prompt.contains("Failed: `check` (timed_out)."), "{prompt}");
+    assert!(prompt.contains("log (`gh run view 7 --log-failed`) is empty"), "{prompt}");
+    assert!(!prompt.contains("```\n\n```"), "{prompt}");
+}
+
+#[test]
+fn without_an_answer_about_the_jobs_a_failed_ci_run_hands_off() {
+    let (_repo, _, prompt, _) = merge_with_failed_ci("true", |state| {
+        set_jobs(state, 1, NO_RUNNER);
+        fs::write(state.join("log-2"), "").expect("write log");
+    });
+
+    let prompt = prompt.expect("the merge agent started");
+    assert!(prompt.contains("is empty, and GitHub didn't say which jobs failed"), "{prompt}");
 }
 
 #[test]

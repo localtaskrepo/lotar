@@ -1,0 +1,27 @@
+title: A queued job a separate queue worker drops first goes unnamed in the output of the command that cleared the assignee
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-23T22:28:35.990452+00:00
+modified: 2026-12-23T22:28:37.554461+00:00
+effort: 2.34pt
+relationships:
+  related:
+  - DEV-1648
+description: |-
+  Left by DEV-1648 (fix comment #2, review comment #5): when a separate queue worker process drops the queued job just before the CLI's update, the ticket is right and gets its comment, but that command's output (`dropped_job`) doesn't name the job. The in-server order is fixed and tested; the cross-process window is not.
+
+  ## Done when
+  - [ ] A test forces a separate worker to drop the job first, and the command's output still names the dropped job.
+history:
+- at: 2026-12-23T22:28:37.038281+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1648"]}'
+- at: 2026-12-23T22:28:37.554461+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.34pt

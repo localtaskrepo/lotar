@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T15:44:48.819356+00:00
-modified: 2026-12-23T20:03:54.418153+00:00
+modified: 2026-12-23T22:30:14.459314+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -68,9 +68,63 @@ comments:
     - **Reran**: `rustfmt --check` on changed files, `cargo clippy --workspace --all-targets` (no warnings), `prettier --check` on the docs, nextest over list/sum/stats/sort/filter (444 passed), `npm run test:changed` (passed). Full suites not run: the merge runs them.
     - No UI change, no stray files, no findings to file.
   job: job-20261223T195450.612Z-718
+- date: 2026-12-23T22:29:56.947868+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+         right: 1
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 9 tests still running
+    ────────────
+         Summary [ 360.769s] 1376/3816 tests run: 1375 passed (2 slow), 1 failed, 0 skipped
+            FAIL [  78.350s] (1367/3816) lotar-agent services::agent_queue_service::tests::a_full_queue_is_looked_at_once_per_change_not_each_poll
+      stdout ───
+
+        running 1 test
+        test services::agent_queue_service::tests::a_full_queue_is_looked_at_once_per_change_not_each_poll has been running for over 60 seconds
+        test services::agent_queue_service::tests::a_full_queue_is_looked_at_once_per_change_not_each_poll ... FAILED
+
+        failures:
+
+        failures:
+            services::agent_queue_service::tests::a_full_queue_is_looked_at_once_per_change_not_each_poll
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 755 filtered out; finished in 78.27s
+
+      stderr ───
+
+        thread 'services::agent_queue_service::tests::a_full_queue_is_looked_at_once_per_change_not_each_poll' (401984136) panicked at crates/lotar-agent/src/services/agent_queue_service.rs:6413:9:
+        assertion `left == right` failed: 20 polls of an unchanged full queue look at it once
+          left: 2
+         right: 1
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 2440/3816 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    ```.
+
+    - Rebased `agent/DEV-1658` onto `main` (`6d1d7bea604a`): `aa93e9898c38`
+    - Waited 77 min after CI for the other merge job to land or hand off
+    - Ran the checks here, under the machine's check lock: lost GitHub while the CI run https://github.com/localtaskrepo/lotar/actions/runs/51427718304 ran
+    - Waited 1 s for the machine's check lock, held by lotar's queued merge of G-238 (it waits in the agent queue)
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad6257a6361e3b746b625a4c2446e704a129188ce436b5f65c1205458c7544007
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4ce5fac3ff65f1215cc81f356fd83a62d302d837f96b7326fd8238caa58ad34
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fc59d8d7663e7717875c9b9f04184e11d2ab44ad8d829a7f5b2844f2840e3a8
 description: |-
   Two commands print a total that looks right although they didn't use the input.
 
@@ -195,4 +249,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T22:30:14.459314+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fc59d8d7663e7717875c9b9f04184e11d2ab44ad8d829a7f5b2844f2840e3a8
 fix_provider: claude
