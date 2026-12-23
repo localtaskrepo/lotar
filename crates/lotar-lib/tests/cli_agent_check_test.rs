@@ -192,7 +192,7 @@ fn status_finds_a_job_another_process_holds_queued() {
     let _tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", fixtures.tasks_root.to_string_lossy().as_ref());
     let _silent = EnvVarGuard::set("LOTAR_TEST_SILENT", "1");
     // This test process stands for the serve that queued the job.
-    agent_active_jobs::register_queued(&fixtures.tasks_root, "job-dev1299-held", "TEST-1");
+    agent_active_jobs::register_queued(&fixtures.tasks_root, "job-dev1299-held", "TEST-1", None, "2026-12-23T00:00:00Z");
 
     let text = crate::common::lotar_cmd().unwrap().current_dir(root).args(["agent", "status", "job-dev1299-held"]).output().unwrap();
     let json = crate::common::lotar_cmd().unwrap().current_dir(root).args(["--format", "json", "agent", "status", "job-dev1299-held"]).output().unwrap();

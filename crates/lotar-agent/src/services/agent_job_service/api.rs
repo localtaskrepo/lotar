@@ -492,7 +492,13 @@ impl AgentJobService {
                     queued_as,
                     assignee_at_queue: task.assignee.clone(),
                 });
-                crate::services::agent_active_jobs::register_queued(tasks_dir, &job_id, &ticket_id);
+                crate::services::agent_active_jobs::register_queued(
+                    tasks_dir,
+                    &job_id,
+                    &ticket_id,
+                    req.agent.as_deref(),
+                    queued_at.as_deref().unwrap_or(&created_at),
+                );
             } else {
                 // Slot available - increment running count
                 registry.running_count += 1;
@@ -780,7 +786,7 @@ impl AgentJobService {
 
     /// Why the job waits in this process's queue instead of running, or
     /// `None` once it runs (DEV-525). A waiting job has no log yet and
-    /// `lotar agent queue` doesn't list it, so its ticket has to say so.
+    /// `lotar agent queue` gives no such reason, so its ticket has to say so.
     pub fn waiting_reason(job_id: &str) -> Option<String> {
         let (tasks_dir, scope, is_merge_job, ticket_id, light) = {
             let registry = JOB_REGISTRY.lock().ok()?;

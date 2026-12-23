@@ -176,9 +176,9 @@ fn queue(folders: &[PathBuf], ticket_url: &dyn Fn(&str) -> String) -> StatusQueu
             queued_at: entry.queued_at,
             waits_for,
         }));
-        entries.extend(AgentQueueService::queued_in_memory(folder).into_iter().map(|job| StatusQueueEntry {
+        entries.extend(overview.in_memory.into_iter().map(|job| StatusQueueEntry {
             ticket_url: ticket_url(&job.ticket_id),
-            waits_for: format!("waiting in the memory of lotar process {}, which starts it", job.owner_pid),
+            waits_for: job.waits_for(),
             ticket_id: job.ticket_id,
             profile: job.agent.unwrap_or_default(),
             queued_at: job.queued_at.unwrap_or_default(),

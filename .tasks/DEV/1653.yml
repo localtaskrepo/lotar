@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T14:30:41.088769+00:00
-modified: 2026-12-23T17:47:46.825944+00:00
+modified: 2026-12-23T18:29:18.069892+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -89,6 +89,38 @@ comments:
       reason: full suite, the merge runs it
     next: Merge 916f0134b; keep both mod lines in crates/lotar-lib/tests/integration.rs if DEV-1648 lands first
   job: job-20261223T173952.814Z-627
+- date: 2026-12-23T18:29:14.476949+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1653` is in `main`.
+
+    - Rebased `agent/DEV-1653` onto `main` (`641dc01aa338`): `63101f492bb9`
+    - Waited 25 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `63101f492bb9`: https://github.com/localtaskrepo/lotar/actions/runs/51398676035
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1653` onto `main` (`ef05ff279469`): `3556c0409712`
+    - The CI run passed on `63101f492bb9`, and the rebase onto `main` was clean: `3556c0409712` landed without a new run
+    - Fast-forwarded `main` to `3556c0409712`
+    - Amended the pending `.tasks` changes into the merged commit: `9df0e2045a2c`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 46b4614e0
+      what: DEV-1652 lotar comment with an empty text lists the comments and exits 0, so a lost comment looks saved
+    - hash: ef05ff279
+      what: Copy configs/lotar/automation.yml from standards (repo health)
+    - hash: 9df0e2045
+      what: DEV-1653 REST and MCP save any text as assignee or reporter, and add it to the project's members
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51398676035, on `63101f492bb9` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51398676035, on `63101f492bb9` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51398676035, on `63101f492bb9` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abe7601c0e1561f79b04d74359169679f490071fcfcf277b5dd95b3586ad6baf6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a0af642be83157993c8229f85e9c235d7bdcc3ad33baf86ec90cb1882d219b2
@@ -119,6 +151,7 @@ description: |-
   - [x] `docs/openapi.json` and the help pages for assignee, REST and MCP say which values are accepted, where they describe the fields.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-23T14:30:41.774181+00:00
   actor: claude
@@ -242,4 +275,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T18:29:18.069892+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

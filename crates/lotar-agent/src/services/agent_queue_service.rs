@@ -1026,10 +1026,13 @@ impl AgentQueueService {
     /// (DEV-1051). Without a limit in this process's
     /// registry, the configured global limit (DEV-771).
     pub fn queue_stats(tasks_dir: &Path, pending: &[AgentQueueEntry]) -> AgentQueueStats {
-        Self::folder_queue_stats(tasks_dir, pending, AgentJobService::folder_queue_stats(tasks_dir))
+        Self::folder_queue_stats(tasks_dir, pending, AgentJobService::folder_queue_stats(tasks_dir), Self::queued_in_memory(tasks_dir).len())
     }
 
-    fn folder_queue_stats(tasks_dir: &Path, pending: &[AgentQueueEntry], own: AgentQueueStats) -> AgentQueueStats {
+    /// `in_memory` counts [`Self::queued_in_memory`], this process's queued
+    /// jobs included: they left the queue file (DEV-871).
+    fn folder_queue_stats(tasks_dir: &Path, pending: &[AgentQueueEntry], mut own: AgentQueueStats, in_memory: usize) -> AgentQueueStats {
+        own.queued = in_memory;
         // A taken entry a live job holds counts as that job's running slot,
         // not as queued (DEV-1051).
         let taken = read_state(tasks_dir).map(|state| state.taken).unwrap_or_default();
@@ -1040,8 +1043,6 @@ impl AgentQueueService {
                 .ok()
                 .and_then(|config| config.get_resolved_config().agent().agent_worktree.max_parallel_jobs);
         }
-        // Jobs queued in another process's memory left the queue file (DEV-871).
-        stats.queued += crate::services::agent_active_jobs::queued_elsewhere(tasks_dir).len();
         stats
     }
 
@@ -1059,11 +1060,14 @@ impl AgentQueueService {
         Ok(overview)
     }
 
-    /// The folder's jobs queued in a lotar process's memory: this one's, then
-    /// the other processes'. They left the queue file (DEV-871).
+    /// The folder's jobs queued in a lotar process's memory: this one's in start
+    /// order, then the other processes' by the time they were queued. They
+    /// left the queue file (DEV-871).
     pub fn queued_in_memory(tasks_dir: &Path) -> Vec<QueuedJob> {
         let mut jobs = AgentJobService::folder_queued_jobs(tasks_dir);
-        jobs.extend(crate::services::agent_active_jobs::queued_elsewhere(tasks_dir));
+        let mut elsewhere = crate::services::agent_active_jobs::queued_elsewhere(tasks_dir);
+        elsewhere.sort_by(|a, b| (&a.queued_at, &a.job_id).cmp(&(&b.queued_at, &b.job_id)));
+        jobs.extend(elsewhere);
         jobs
     }
 
@@ -1098,8 +1102,9 @@ impl AgentQueueService {
         let (state, reason) = Self::worker_state(tasks_dir, &pending, &holds);
         let waits_for = entries_waits(tasks_dir, state, &pending, &taken, &pauses, &holds, check_hosts);
         let planned = planned_runs(tasks_dir, &pending);
+        let in_memory = Self::queued_in_memory(tasks_dir);
         Ok(QueueOverview {
-            stats: Self::folder_queue_stats(tasks_dir, &pending, own),
+            stats: Self::folder_queue_stats(tasks_dir, &pending, own, in_memory.len()),
             state,
             reason,
             pending: pending
@@ -1114,6 +1119,7 @@ impl AgentQueueService {
                     planned,
                 })
                 .collect(),
+            in_memory,
             parked,
             #[cfg(feature = "machine")]
             memory,
@@ -1723,6 +1729,9 @@ pub struct QueueOverview {
     pub reason: Option<String>,
     /// The waiting entries in start order (DEV-786), each with what it waits for.
     pub pending: Vec<QueuedEntry>,
+    /// The jobs [`AgentQueueService::queued_in_memory`] names, from the
+    /// reading `stats` counts (DEV-1649).
+    pub in_memory: Vec<QueuedJob>,
     pub parked: Vec<ParkedEntry>,
     #[cfg(feature = "machine")]
     pub memory: crate::services::memory_gate::GateStatus,
@@ -4292,7 +4301,7 @@ mod tests {
         let pending = [entry("TEST-1"), entry("TEST-2"), entry("TEST-3")];
         assert_eq!(AgentQueueService::queue_stats(&tasks_dir, &pending).queued, 3);
 
-        crate::services::agent_active_jobs::register_queued(&tasks_dir, "job-1", "TEST-4");
+        crate::services::agent_active_jobs::register_queued(&tasks_dir, "job-1", "TEST-4", None, "2026-12-23T00:00:00Z");
         let records = std::fs::read_dir(queue_dir()).unwrap().flatten().find(|e| e.file_name().to_string_lossy().starts_with("active-")).unwrap().path();
         let record = |job: &str, pid: u32| serde_json::json!({"job_id": job, "ticket_id": "TEST-4", "owner_pid": pid}).to_string();
         // The serving process's record: the test runner, alive and not this process.

@@ -272,8 +272,23 @@ impl AgentHandler {
                 let queue = overview.to_api();
 
                 if matches!(renderer.format, OutputFormat::Json) {
+                    let in_memory: Vec<_> = overview
+                        .in_memory
+                        .iter()
+                        .map(|job| {
+                            serde_json::json!({
+                                "ticket_id": job.ticket_id,
+                                "job_id": job.job_id,
+                                "agent": job.agent.as_deref().unwrap_or_default(),
+                                "queued_at": job.queued_at,
+                                "owner_pid": job.owner_pid,
+                                "waits_for": job.waits_for(),
+                            })
+                        })
+                        .collect();
                     renderer.emit_json(&serde_json::json!({
                         "pending": queue.pending,
+                        "queued_in_memory": in_memory,
                         "waiting_for_prerequisites": queue.waiting_for_prerequisites,
                         "worker_running": state == WorkerState::Active,
                         "worker_state": state.as_str(),
@@ -322,7 +337,9 @@ impl AgentHandler {
                 }
 
                 if overview.pending.is_empty() {
-                    renderer.emit_notice("No pending entries in queue.");
+                    if overview.in_memory.is_empty() {
+                        renderer.emit_notice("No pending entries in queue.");
+                    }
                 } else {
                     // In start order (DEV-786): priority, then kind, then arrival; a moved entry keeps its place.
                     renderer.emit_raw_stdout(format_args!("#\tticket\tkind\tpriority\tagent\tqueued_at\tattempts\tnot_before\tplace\twaits_for"));
@@ -346,6 +363,20 @@ impl AgentHandler {
                                 "-"
                             },
                             queued.waits_for
+                        ));
+                    }
+                }
+                if !overview.in_memory.is_empty() {
+                    renderer.emit_notice("Queued in a lotar process's memory (that process starts them):");
+                    renderer.emit_raw_stdout(format_args!("ticket\tjob\tagent\tqueued_at\twaits_for"));
+                    for job in &overview.in_memory {
+                        renderer.emit_raw_stdout(format_args!(
+                            "{}\t{}\t{}\t{}\t{}",
+                            job.ticket_id,
+                            job.job_id,
+                            job.agent.as_deref().unwrap_or_default(),
+                            job.queued_at.as_deref().unwrap_or("-"),
+                            job.waits_for()
                         ));
                     }
                 }

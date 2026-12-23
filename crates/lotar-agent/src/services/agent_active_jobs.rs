@@ -962,14 +962,22 @@ pub struct QueuedJob {
     pub owner_started: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub queued_at: Option<String>,
-    /// The agent profile, for the jobs of the reading process only.
-    #[serde(skip)]
+    /// The agent profile; `None` for a bare runner, and in the record of an
+    /// earlier lotar (DEV-1649).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
 }
 
-/// Record that this process queues the job. A record that can't be
-/// written only hides the job from the other processes.
-pub fn register_queued(tasks_dir: &Path, job_id: &str, ticket_id: &str) {
+impl QueuedJob {
+    /// Where the job waits, as `lotar agent queue` and `GET /api/status` say it.
+    pub fn waits_for(&self) -> String {
+        format!("waiting in the memory of lotar process {}, which starts it", self.owner_pid)
+    }
+}
+
+/// Record that this process queues the job, since `queued_at`. A record that
+/// can't be written only hides the job from the other processes.
+pub fn register_queued(tasks_dir: &Path, job_id: &str, ticket_id: &str, agent: Option<&str>, queued_at: &str) {
     let Some(name) = safe_name(job_id) else {
         return;
     };
@@ -982,8 +990,8 @@ pub fn register_queued(tasks_dir: &Path, job_id: &str, ticket_id: &str) {
         ticket_id: ticket_id.to_string(),
         owner_pid: std::process::id(),
         owner_started: own_started(),
-        queued_at: Some(crate::utils::time::now_rfc3339()),
-        agent: None,
+        queued_at: Some(queued_at.to_string()),
+        agent: agent.map(str::to_string),
     };
     if let Ok(json) = serde_json::to_string(&record) {
         let _ = crate::storage::safety::atomic_write_file(&dir.join(format!("{name}.queued")), &json);
@@ -1180,7 +1188,7 @@ mod tests {
             std::fs::create_dir_all(dir(tasks.path())).unwrap();
             std::fs::write(dir(tasks.path()).join(format!("{job_id}.queued")), serde_json::to_string(&record).unwrap()).unwrap();
         };
-        register_queued(tasks.path(), "own", "T-1");
+        register_queued(tasks.path(), "own", "T-1", None, "2026-12-23T00:00:00Z");
         assert!(queued_elsewhere(tasks.path()).is_empty(), "this process counts its own queue");
         // The parent process (the test runner) stands for another live one.
         let other = std::os::unix::process::parent_id();

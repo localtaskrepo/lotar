@@ -323,7 +323,7 @@ fn every_interface_filters_by_agent_job_state() {
 
     // A job this process holds in its memory (as `lotar serve` does while its
     // slots are full) is queued for the other processes too.
-    agent_active_jobs::register_queued(&tasks_dir, "job-held", "QP-1");
+    agent_active_jobs::register_queued(&tasks_dir, "job-held", "QP-1", None, "2026-12-23T00:00:00Z");
     let held = cli_ids(&tasks_dir, &["agent:queued"]);
     agent_active_jobs::unregister_queued(&tasks_dir, "job-held");
     assert_eq!(held.unwrap(), ids(&[5, 1]), "cli: held in another process's memory");

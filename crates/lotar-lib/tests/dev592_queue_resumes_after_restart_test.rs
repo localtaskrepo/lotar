@@ -502,3 +502,62 @@ fn resume_reports_a_worker_that_cannot_start_without_failing() {
     assert_eq!(json["worker_state"], "stopped", "{json}");
     assert!(json["error"].as_str().is_some_and(|err| !err.is_empty()), "{json}");
 }
+
+/// DEV-1649: the jobs `lotar serve` holds in its memory while its slots are
+/// full are named, not only counted, also beside an entry in the queue file.
+#[test]
+fn queue_names_the_jobs_another_process_holds_in_memory() {
+    let ws = workspace("agent:\n  memory_gate:\n    enabled: false\n  worktree:\n    max_parallel_jobs: 1\n");
+    for title in ["third", "fourth"] {
+        assert!(lotar(&ws).args(["add", title]).status().unwrap().success());
+    }
+    let server = serve(&ws);
+    let submit = |request: serde_json::Value| -> serde_json::Value {
+        let url = format!("{}/api/jobs", server.origin.trim_end_matches('/'));
+        let reply: serde_json::Value = ureq::post(url).send_json(request).unwrap().body_mut().read_json().unwrap();
+        reply["data"]["job"].clone()
+    };
+    submit(serde_json::json!({"ticket_id": "TEST-1", "agent": "slow", "prompt": "go"}));
+    assert!(wait_for(&ws.marker, Duration::from_secs(15)), "the slow job did not start");
+    let held = [
+        submit(serde_json::json!({"ticket_id": "TEST-3", "agent": "quick", "prompt": "go"})),
+        submit(serde_json::json!({"ticket_id": "TEST-2", "agent": "slow", "prompt": "go"})),
+    ];
+    let waits_for = format!("waiting in the memory of lotar process {}, which starts it", server.child.id());
+    let expected: Vec<serde_json::Value> = held
+        .iter()
+        .map(|job| {
+            serde_json::json!({
+                "ticket_id": job["ticket_id"],
+                "job_id": job["id"],
+                "agent": job["agent"],
+                "queued_at": job["queued_at"],
+                "owner_pid": server.child.id(),
+                "waits_for": waits_for,
+            })
+        })
+        .collect();
+    let rows = || {
+        let out = lotar(&ws).args(["agent", "queue"]).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout).to_string();
+        for job in &expected {
+            let row = ["ticket_id", "job_id", "agent", "queued_at", "waits_for"].map(|key| job[key].as_str().unwrap()).join("\t");
+            assert!(text.lines().any(|line| line == row), "{row}\n{text}");
+        }
+        text
+    };
+
+    let json = queue_json(&ws, &[]);
+    assert_eq!(json["pending"], serde_json::json!([]), "{json}");
+    assert_eq!(json["queued_in_memory"], serde_json::json!(expected), "{json}");
+    assert_eq!(json["queued_jobs"], 2, "{json}");
+    rows();
+
+    queue_without_worker(&ws, "TEST-4", "quick");
+    let json = queue_json(&ws, &[]);
+    assert_eq!(json["pending"].as_array().map(Vec::len), Some(1), "{json}");
+    assert_eq!(json["pending"][0]["ticket_id"], "TEST-4", "{json}");
+    assert_eq!(json["queued_in_memory"], serde_json::json!(expected), "{json}");
+    assert_eq!(json["queued_jobs"], 3, "{json}");
+    assert!(rows().contains("\tTEST-4\t"));
+}
