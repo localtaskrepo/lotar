@@ -2,6 +2,7 @@ import { computed, inject, provide, type ComputedRef, type InjectionKey, type Re
 import { useRouter } from 'vue-router'
 import type { InsightsCompletedTask, InsightsOpenTask, InsightsPeriodStats, InsightsResponse } from '../../api/types'
 import { useTaskPanelController } from '../../composables/useTaskPanelController'
+import { countRows, type BreakdownRow } from '../../utils/breakdown'
 import { required } from '../../utils/lookup'
 import {
     bucketLabel,
@@ -66,6 +67,13 @@ export function median(values: ReadonlyArray<number | null | undefined>): number
     const high = sorted[Math.ceil(rank)] ?? low
     return low + (high - low) * (rank - Math.floor(rank))
 }
+/** Rows for a hover card, or null when there is nothing to break down. */
+export function entryRows(entries: readonly CountEntry[], total: number): BreakdownRow[] | null {
+    return countRows(
+        entries.map(({ key, count }) => ({ key, label: key, count })),
+        total,
+    )
+}
 /** Rows whose key has no matching Tasks-list filter are not clickable. */
 export function rows(entries: CountEntry[], mutedKey = '(none)', clickable = true): BarRow[] {
     return entries.map((entry) => ({
@@ -99,6 +107,16 @@ export interface InsightsInput {
     now: Readonly<Ref<number>>
 }
 
+type TaskKey = (task: OpenTask) => string | string[] | null | undefined
+interface OpenRowsOptions {
+    list?: readonly OpenTask[]
+    order?: readonly string[]
+    /** The key of tasks without a value. */
+    blank?: string
+    /** A bar's parts; per status by default. */
+    partsOf?: (list: readonly OpenTask[]) => BreakdownRow[] | null
+}
+
 export interface InsightsContext extends InsightsInput {
     customRange: ComputedRef<Range | null>
     range: ComputedRef<Range>
@@ -128,6 +146,10 @@ export interface InsightsContext extends InsightsInput {
     openByStatus: ComputedRef<BarRow[]>
     openByTag: ComputedRef<BarRow[]>
 
+    /** `list` per status, in the configured order, for the hover card of its number. */
+    statusParts(list: readonly OpenTask[]): BreakdownRow[] | null
+    /** Bars of open work by `keyOf`, in the configured `order` if given, each with its parts. */
+    openRows(keyOf: TaskKey, options?: OpenRowsOptions): BarRow[]
     /** Count rows for `list` by priority, highest first. */
     priorityRows(list: OpenTask[]): BarRow[]
     /** Days since work on an in-progress task started. */
@@ -234,13 +256,39 @@ export function provideInsights(input: InsightsInput): InsightsContext {
     const waiting = computed(() => open.value.filter((task) => task.waiting))
 
     // -- Breakdowns used by several lenses -----------------------------------------
+    const byStatus = (list: readonly OpenTask[]) =>
+        orderByConfigured(
+            countBy(list, (task) => task.status),
+            statuses.value,
+        )
+    const byPriority = (list: readonly OpenTask[]) =>
+        orderByConfigured(
+            countBy(list, (task) => task.priority),
+            [...priorities.value].reverse(),
+        )
+    function statusParts(list: readonly OpenTask[]) {
+        return entryRows(byStatus(list), list.length)
+    }
+    function openRows(keyOf: TaskKey, options: OpenRowsOptions = {}): BarRow[] {
+        const { list = open.value, order, blank = '(none)', partsOf = statusParts } = options
+        const members = new Map<string, OpenTask[]>()
+        for (const task of list)
+            for (const { key } of countBy([task], keyOf, blank)) {
+                const group = members.get(key)
+                if (group) group.push(task)
+                else members.set(key, [task])
+            }
+        const counts = countBy(list, keyOf, blank)
+        return rows(order ? orderByConfigured(counts, order) : counts, blank).map((row) => ({
+            ...row,
+            breakdown: partsOf(members.get(row.key) ?? []),
+        }))
+    }
     const openByStatus = computed(() =>
-        rows(
-            orderByConfigured(
-                countBy(open.value, (task) => task.status),
-                statuses.value,
-            ),
-        ),
+        openRows((task) => task.status, {
+            order: statuses.value,
+            partsOf: (list) => entryRows(byPriority(list), list.length),
+        }),
     )
     /** Status filter that limits a Tasks-list drill-down to open work. */
     const openStatusFilter = computed(() =>
@@ -249,19 +297,9 @@ export function provideInsights(input: InsightsInput): InsightsContext {
             .filter((key) => key !== '(none)')
             .join(','),
     )
-    const openByTag = computed(() =>
-        rows(
-            countBy(open.value, (task) => (task.tags?.length ? task.tags : null), 'No tag'),
-            'No tag',
-        ),
-    )
+    const openByTag = computed(() => openRows((task) => (task.tags?.length ? task.tags : null), { blank: 'No tag' }))
     function priorityRows(list: OpenTask[]): BarRow[] {
-        return rows(
-            orderByConfigured(
-                countBy(list, (task) => task.priority),
-                [...priorities.value].reverse(),
-            ),
-        )
+        return openRows((task) => task.priority, { list, order: [...priorities.value].reverse() })
     }
     function startedDays(task: OpenTask): number {
         return task.started_at == null ? 0 : Math.max(0, (now.value - task.started_at) / DAY_MS)
@@ -331,6 +369,8 @@ export function provideInsights(input: InsightsInput): InsightsContext {
         waiting,
         openByStatus,
         openByTag,
+        statusParts,
+        openRows,
         priorityRows,
         startedDays,
         waitedDays,

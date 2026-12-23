@@ -24,11 +24,18 @@
         </div>
         <SprintMeta
           :sprint="sprint"
+          :tasks="tasksError ? [] : tasks"
           :start-delay="startDelayLookup.get(sprint.id)"
           :overdue-limit="overdueLimitLookup.get(sprint.id)"
         />
       </div>
-      <span v-if="!tasksError" class="group-count">{{ total }} task{{ total === 1 ? '' : 's' }}</span>
+      <span v-if="!tasksError" class="group-count">
+        <UiHoverButton v-if="statusRows" :label="`${sprint.display_name}: ${total} tasks, count per status`">
+          {{ total }} tasks
+          <template #card><UiBreakdown :rows="statusRows" /></template>
+        </UiHoverButton>
+        <template v-else>{{ total }} task{{ total === 1 ? '' : 's' }}</template>
+      </span>
       <div class="group-actions">
         <UiButton
           class="small"
@@ -112,9 +119,12 @@
 import { computed } from 'vue'
 import type { SprintListItem } from '../../api/types'
 import type { SprintBoard } from '../../composables/sprints/sprintBoard'
+import { taskStatusRows } from '../../utils/breakdown'
 import { recordId } from '../../utils/recordFolders'
 import IconGlyph from '../IconGlyph.vue'
+import UiBreakdown from '../UiBreakdown.vue'
 import UiButton from '../UiButton.vue'
+import UiHoverButton from '../UiHoverButton.vue'
 import UiLoader from '../UiLoader.vue'
 import SprintGroup from './SprintGroup.vue'
 import SprintMeta from './SprintMeta.vue'
@@ -145,7 +155,9 @@ const { overdueLimitLookup, startDelayLookup } = props.board.sprintWindow
 const { taskPanelOpen, sprintAddDisabled, sprintAddTitle, openCreateForSprint } = props.board.taskPanel
 const { tasksError } = props.board.taskState
 
-const total = computed(() => getTasksForSprint(props.sprint.id).length)
+const tasks = computed(() => getTasksForSprint(props.sprint.id))
+const total = computed(() => tasks.value.length)
+const statusRows = computed(() => taskStatusRows(tasks.value))
 
 function badgeClass(state: string) {
   const lowered = (state || '').toLowerCase()

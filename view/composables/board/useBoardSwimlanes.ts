@@ -1,5 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import type { TaskDTO } from '../../api/types'
+import type { PartCount } from '../../utils/breakdown'
 import { customFieldValues } from '../../utils/customFields'
 import { track } from '../../utils/reactivity'
 import { storageGet, storageGetJson, storageSet, storageSetJson } from '../../utils/storage'
@@ -14,7 +15,7 @@ import type { BoardColumnDescriptor, BoardColumns, BoardLane } from './useBoardC
 // `project` groups the all-projects board by project (DEV-1291).
 type GroupByMode = 'none' | 'assignee' | 'priority' | 'type' | 'parent' | 'project' | `field:${string}`
 
-export type LaneCount = { key: string; label: string; count: number }
+export type LaneCount = PartCount
 /** What a stacked lane's count is made of. */
 export type LaneBreakdown = {
     statuses: LaneCount[]
@@ -235,6 +236,15 @@ export function useBoardSwimlanes(options: {
         return count
     }
 
+    /** A swimlane's tickets per status, over all columns or a lane's. */
+    function groupStatusCounts(group: string, columns = boardColumns.value): LaneCount[] {
+        return columns.map((col) => ({
+            key: col.key,
+            label: col.label,
+            count: groupedColumnTasks(col, group).length,
+        }))
+    }
+
     /** A lane's tickets in one swimlane. */
     function laneGroupCount(lane: BoardLane, group: string): number {
         return lane.columns.reduce((sum, col) => sum + groupedColumnTasks(col, group).length, 0)
@@ -289,6 +299,7 @@ export function useBoardSwimlanes(options: {
         allGroupLabels,
         groupLabel,
         groupedColumnTasks,
+        groupStatusCounts,
         groupTotalCount,
         laneGroupCount,
         laneBreakdown,

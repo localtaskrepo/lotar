@@ -28,11 +28,11 @@
       </div>
       <div v-if="!tasksError" class="group-count backlog-count">
         <span class="backlog-count__text">
-          <template v-if="backlogTotalCount === 0">0 tasks</template>
-          <template v-else-if="backlogOffset === 0 && backlogPageEnd === backlogTotalCount">
-            {{ backlogTotalCount }} task{{ backlogTotalCount === 1 ? '' : 's' }}
-          </template>
-          <template v-else>{{ backlogPageStart }}–{{ backlogPageEnd }} / {{ backlogTotalCount }}</template>
+          <UiHoverButton v-if="statusRows" :label="`Backlog: ${countText}, count per status`">
+            {{ countText }}
+            <template #card><UiBreakdown :rows="statusRows" /></template>
+          </UiHoverButton>
+          <template v-else>{{ countText }}</template>
         </span>
       </div>
       <div class="group-actions backlog-actions">
@@ -94,10 +94,14 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { SprintBoard } from '../../composables/sprints/sprintBoard'
+import { taskStatusRows } from '../../utils/breakdown'
 import IconGlyph from '../IconGlyph.vue'
 import LoadErrorCard from '../LoadErrorCard.vue'
+import UiBreakdown from '../UiBreakdown.vue'
 import UiButton from '../UiButton.vue'
+import UiHoverButton from '../UiHoverButton.vue'
 import SprintGroup from './SprintGroup.vue'
 
 const props = defineProps<{ board: SprintBoard }>()
@@ -114,10 +118,23 @@ const {
   backlogPageStart,
   backlogPageEnd,
   pagedBacklogTasks,
+  sortedBacklogTasks,
   goToBacklogPage,
 } = props.board.lists
 const { taskPanelOpen, openCreateForBacklog } = props.board.taskPanel
 const { tasksError, unloadedDoneCount, loadOlderDoneTasks } = props.board.taskState
+
+const countText = computed(() => {
+  const total = backlogTotalCount.value
+  if (backlogOffset.value === 0 && backlogPageEnd.value === total) return `${total} task${total === 1 ? '' : 's'}`
+  return `${backlogPageStart.value}–${backlogPageEnd.value} / ${total}`
+})
+const statusRows = computed(() => {
+  const rows = taskStatusRows(sortedBacklogTasks.value)
+  if (!rows || !unloadedDoneCount.value) return rows
+  const older = { key: ':unloaded', label: 'Older done, not loaded', value: unloadedDoneCount.value }
+  return [...rows, { ...older, part: 'unloaded', muted: true }]
+})
 </script>
 
 <style scoped>

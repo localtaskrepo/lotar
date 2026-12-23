@@ -259,6 +259,41 @@ describe('SprintsList sprint window', () => {
         wrapper.unmount()
     })
 
+    it('breaks the sprint and backlog counts and the capacity down on hover (DEV-1609)', async () => {
+        sprintsState.sprintsRef!.value = [makeSprint(1, { capacity_points: 4, capacity_hours: 10 })]
+        setSprintTasks([
+            makeTask(1, { sprints: [1], effort: '3pts' }),
+            makeTask(2, { sprints: [1], effort: '2pts', status: 'review' }),
+            makeTask(3, { sprints: [1] }),
+            makeTask(4),
+            makeTask(5),
+            makeTask(6, { status: 'review' }),
+        ])
+        const wrapper = mount(SprintsList)
+        await flushPromises()
+        vi.mocked(api.listTasks).mockClear()
+        const cardParts = () =>
+            [...document.querySelectorAll('.ui-hover-card [data-part]')].map((row) => row.textContent)
+        const rows = async (button: string) => {
+            const count = wrapper.get(button)
+            await count.get('.ui-hover').trigger('mouseenter')
+            await flushPromises()
+            const parts = cardParts()
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+            await flushPromises()
+            return parts
+        }
+        expect(wrapper.get('[data-sprint-id="1"] .group-count').text()).toBe('3 tasks')
+        expect(await rows('[data-sprint-id="1"] .group-count')).toEqual(['open2', 'review1', 'Total3'])
+        expect(await rows('#backlog .group-count')).toEqual(['open2', 'review1', 'Total3'])
+        const capacity = wrapper.findAll('.meta-item').find((item) => item.text().startsWith('Capacity'))!
+        await capacity.get('.ui-hover').trigger('focusin')
+        await flushPromises()
+        expect(cardParts()).toEqual(['Estimated5 of 4 pts', 'Estimated0 of 10 h', 'Tasks3', 'Without an estimate1'])
+        expect(api.listTasks).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
     it('badges tasks that belong to multiple sprints when the preference is enabled', async () => {
         localStorage.setItem('lotar.sprints.highlightMultiSprint', 'true')
         sprintsState.sprintsRef!.value = [makeSprint(1), makeSprint(2)]

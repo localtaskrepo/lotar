@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import ChildProgressCount from '../components/ChildProgressCount.vue'
 import TaskPanelChildrenSection from '../components/task-panel/TaskPanelChildrenSection.vue'
@@ -77,11 +77,43 @@ describe('TaskPanelChildrenSection (DEV-1061)', () => {
     })
 })
 
+const ROW = '<div @click="rowClick"><ChildProgressCount :progress="progress" /></div>'
+
 describe('ChildProgressCount (DEV-1061)', () => {
     it('shows done of total and names it', () => {
-        const wrapper = mount(ChildProgressCount, { props: { progress } })
+        const wrapper = mount(ChildProgressCount, { props: { progress, taskId: 'DEV-1' } })
         expect(wrapper.text()).toBe('1/2')
-        expect(wrapper.attributes('title')).toBe('1 of 2 children done')
+        expect(wrapper.get('button').attributes('aria-label')).toBe('DEV-1: 1 of 2 children done')
+        expect(wrapper.attributes('title')).toBeUndefined()
+    })
+
+    it('lists the children per status and the open ones on hover, and leaves the row alone (DEV-1609)', async () => {
+        const rowClick = vi.fn()
+        const wrapper = mount(
+            { components: { ChildProgressCount }, setup: () => ({ progress, rowClick }), template: ROW },
+            { attachTo: document.body },
+        )
+        const count = wrapper.getComponent(ChildProgressCount)
+        await count.get('button').trigger('click')
+        expect(rowClick).not.toHaveBeenCalled()
+        await count.trigger('mouseenter')
+        await flushPromises()
+        const openChild = progress.children.find((child) => !child.done)!
+        const doneChild = progress.children.find((child) => child.done)!
+        const card = document.querySelector('.ui-hover-card')!
+        const rows = [...card.querySelectorAll('[data-part]')].map((row) => row.textContent)
+        expect(rows).toEqual([`${openChild.status}1`, `${doneChild.status}1`, 'Total2'])
+        const items = [...card.querySelectorAll('li')].map((item) => item.textContent)
+        expect(items).toEqual([`${openChild.id}${openChild.title}${openChild.status}`])
+        wrapper.unmount()
+    })
+
+    it('keeps the browser hover text inside a link or when the children are not all known (DEV-1609)', () => {
+        const inLink = mount(ChildProgressCount, { props: { progress, plain: true } })
+        const partly = mount(ChildProgressCount, { props: { progress: { ...progress, total: 3 } } })
+        for (const wrapper of [inLink, partly]) expect(wrapper.find('button').exists()).toBe(false)
+        expect(inLink.attributes('title')).toBe('1 of 2 children done')
+        expect(partly.attributes('title')).toBe('1 of 3 children done')
     })
 
     it('renders nothing without children', () => {

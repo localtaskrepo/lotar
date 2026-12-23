@@ -133,7 +133,7 @@
                       :class="{ 'task-table__title-text--deleted': t.deleted_at != null }"
                       >{{ t.title }}</span
                     >
-                    <ChildProgressCount :progress="t.child_progress" />
+                    <ChildProgressCount :progress="t.child_progress" :task-id="t.id" />
                     <FeatureSlot name="task-badge" :task-id="t.id" label class="task-table__agent" />
                     <OpenQuestion :task="t" class="task-table__question" />
                     <span

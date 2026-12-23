@@ -8,6 +8,7 @@
       label="Open bugs"
       :value="fmt(openBugs.length)"
       :tone="openBugs.length ? 'alert' : 'neutral'"
+      :breakdown="statusParts(openBugs)"
       :clickable="bugTypesPresent"
       @select="openTasks({ type: bugTypeFilter }, true)"
     />
@@ -88,6 +89,7 @@ const {
   prevStats,
   series,
   priorityRows,
+  statusParts,
   delta,
   openTasks,
   openTask,

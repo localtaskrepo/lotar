@@ -1,6 +1,8 @@
 // Types shared by the insights components and insightsContext.ts. They live here, not in the .vue files, so
 // tools without SFC support (the linter's type checker) can resolve them.
 
+import type { BreakdownRow } from '../../utils/breakdown'
+
 export interface BarRow {
     key: string
     label: string
@@ -14,6 +16,8 @@ export interface BarRow {
     muted?: boolean
     /** Set false for rows with no matching drill-down. */
     clickable?: boolean
+    /** What the value is made of, on hover. */
+    breakdown?: BreakdownRow[] | null
 }
 
 export interface StatDelta {

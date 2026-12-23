@@ -61,6 +61,7 @@
             :group="group"
             :label="groupLabel(group)"
             :count="laneGroupCount(activeLane, group)"
+            :statuses="groupStatusCounts(group, activeLane.columns)"
             :collapsed="collapsedGroups.has(group)"
             :member="groupBy === 'assignee'"
             @click="toggleGroup(group)"
@@ -206,6 +207,7 @@ const {
   toggleGroup,
   groupLabel,
   groupedColumnTasks,
+  groupStatusCounts,
   laneGroupCount,
   laneBreakdown,
 } = props.swimlanes

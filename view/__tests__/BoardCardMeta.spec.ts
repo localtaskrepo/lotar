@@ -1,10 +1,12 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import type { TaskDTO } from '../api/types'
 import BoardCardMeta from '../components/BoardCardMeta.vue'
+import { useTaskStore } from '../composables/useTaskStore'
 
 const sprint = { label: (id: number) => `#${id}`, stateClass: () => '', tooltip: (id: number) => `Sprint #${id}` }
 
-function mountCard(relationships: Record<string, unknown>, fields: Record<string, boolean>) {
+function mountCard(relationships: Record<string, unknown>, fields: Record<string, boolean>, plain = false) {
     const task = {
         id: 'DEV-1',
         status: 'Todo',
@@ -14,7 +16,15 @@ function mountCard(relationships: Record<string, unknown>, fields: Record<string
         relationships,
     } as any
     return mount(BoardCardMeta, {
-        props: { task, fields, hasHeader: true, dueInfo: { label: '', overdue: false }, modifiedInfo: '', sprint },
+        props: {
+            task,
+            fields,
+            plain,
+            hasHeader: true,
+            dueInfo: { label: '', overdue: false },
+            modifiedInfo: '',
+            sprint,
+        },
     })
 }
 
@@ -35,12 +45,30 @@ describe('BoardCardMeta relationships (DEV-418)', () => {
         expect(chips[0]!.classes()).toContain('relation-chip--blocks')
     })
 
-    it('shortens long lists and names every ID in the tooltip', () => {
+    it('shortens long lists and lists every task on hover, with title and status when loaded (DEV-1609)', async () => {
         const children = ['DEV-2', 'DEV-3', 'DEV-4', 'DEV-5', 'DEV-6']
-        const chip = mountCard({ children }, { relationships: true }).find('.relation-chip')
+        useTaskStore().upsert({ id: 'DEV-6', title: 'Last child', status: 'Review' } as TaskDTO)
+        const card = mountCard({ children }, { relationships: true })
+        const chip = card.find('.relation-chip')
         expect(chip.findAll('.relation-chip__id').map((id) => id.text())).toEqual(['DEV-2', 'DEV-3', 'DEV-4'])
         expect(chip.find('.relation-chip__more').text()).toBe('+2')
-        expect(chip.attributes('title')).toBe(`Children ${children.join(', ')}`)
+        expect(chip.attributes('title')).toBeUndefined()
+        expect(chip.get('button').attributes('aria-label')).toBe('DEV-1 Children: +2 more')
+        await chip.trigger('mouseenter')
+        await flushPromises()
+        const rows = [...document.querySelectorAll('.ui-hover-card li')].map((row) =>
+            [...row.querySelectorAll('span')].map((cell) => cell.textContent),
+        )
+        expect(rows).toEqual([['DEV-2'], ['DEV-3'], ['DEV-4'], ['DEV-5'], ['DEV-6', 'Last child', 'Review']])
+        card.unmount()
+    })
+
+    it('has no control inside a link, only the browser hover text (DEV-1609)', () => {
+        const children = ['DEV-2', 'DEV-3', 'DEV-4', 'DEV-5']
+        const card = mountCard({ children }, { relationships: true }, true)
+        expect(card.find('button').exists()).toBe(false)
+        expect(card.get('.relation-chip').attributes('title')).toBe(`Children ${children.join(', ')}`)
+        expect(card.get('.relation-chip__more').text()).toBe('+1')
     })
 
     it('shows nothing when the field is off or the task has no relationships', () => {

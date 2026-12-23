@@ -8,6 +8,7 @@
             :group="group"
             :label="groupLabel(group)"
             :count="groupTotalCount(group)"
+            :statuses="groupStatusCounts(group)"
             :collapsed="collapsedGroups.has(group)"
             :member="groupBy === 'assignee'"
             @click="toggleGroup(group)"
@@ -251,6 +252,7 @@ const {
   collapsedGroups,
   toggleGroup,
   groupLabel,
+  groupStatusCounts,
   groupTotalCount,
   groupedColumnTasks,
   laneBreakdown,

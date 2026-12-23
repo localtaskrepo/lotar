@@ -43,6 +43,7 @@ const sprint = { label: (id: number) => `#${id}`, stateClass: () => '', tooltip:
       v-if="task"
       :task="task"
       :fields="fields ?? {}"
+      plain
       :has-header="hasHeader"
       :due-info="dueInfo"
       :modified-info="task.modified ? `Updated ${formatRelativeTime(task.modified)}` : ''"

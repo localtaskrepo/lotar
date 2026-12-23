@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T10:00:14.011593+00:00
-modified: 2026-12-23T10:48:41.838239+00:00
+modified: 2026-12-23T14:26:51.925685+00:00
 effort: 1.51pt
 relationships:
   related:
@@ -46,6 +46,7 @@ comments:
   job: job-20261223T100056.443Z-1408
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01949b0caf5eba2b2494a52aa5c6a86652c26f477c40704874929117a0d4e88b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa57def65dac06a30d0e94e9b69dc5c6e544a66c74724b30fa8945b2390141fcb
 description: |-
   Found by LOCA-1429 (2026-12-23). `git worktree add` writes its own copy of the tracked `.tasks`, which shares no blocks with other worktrees. Per worktree, measured on one each: `@glitchling/app` 0.52 GB (`@attachments` 489 MB), `lotar` 0.49 GB (`DEV`, 5,265 files in `.tasks`), `foundera` 0.32 GB (`@attachments` 300 MB), `gairola` 0.24 GB (`@attachments` 229 MB). Times 14, 19, 19 and 29 worktrees that is roughly 29 GB.
 
@@ -96,4 +97,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-23T14:26:51.925685+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa57def65dac06a30d0e94e9b69dc5c6e544a66c74724b30fa8945b2390141fcb
 fix_provider: claude

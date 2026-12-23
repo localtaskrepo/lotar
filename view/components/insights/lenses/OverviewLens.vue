@@ -1,10 +1,18 @@
 <template>
   <div class="stat-row">
-    <StatTile label="Open" :value="fmt(open.length)" caption="Right now" clickable @select="openTasks({}, true)" />
+    <StatTile
+      label="Open"
+      :value="fmt(open.length)"
+      caption="Right now"
+      :breakdown="statusParts(open)"
+      clickable
+      @select="openTasks({}, true)"
+    />
     <StatTile
       label="Completed"
       :value="fmt(stats.completed)"
       :delta="delta(stats.completed, prevStats.completed, 'up')"
+      :breakdown="completedParts"
     />
     <StatTile
       label="Won't do"
@@ -30,6 +38,7 @@
       :value="fmt(overdue.length)"
       :tone="overdue.length ? 'alert' : 'neutral'"
       caption="Right now"
+      :breakdown="statusParts(overdue)"
       clickable
       @select="openTasks({ due: 'overdue' })"
     />
@@ -38,6 +47,7 @@
       :value="onTimeRate === null ? '—' : pct(onTimeRate)"
       :caption="onTimeCaption"
       hint="Completed tasks with a due date that finished by the end of their due day"
+      :breakdown="onTimeParts"
     />
   </div>
   <div class="chart-grid">
@@ -99,12 +109,13 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { countBy, formatDays, orderByConfigured } from '../../../utils/insightsMetrics'
+import { formatDays } from '../../../utils/insightsMetrics'
 import BarList from '../BarList.vue'
+import { countRows } from '../../../utils/breakdown'
 import type { BarRow } from '../insightsTypes'
 import ChartCard from '../ChartCard.vue'
 import ColumnChart from '../ColumnChart.vue'
-import { fmt, pct, rows, share, useInsights } from '../insightsContext'
+import { entryRows, fmt, pct, share, useInsights } from '../insightsContext'
 import SeriesTable from '../SeriesTable.vue'
 import StatTile from '../StatTile.vue'
 import TrendChart from '../TrendChart.vue'
@@ -125,6 +136,8 @@ const {
   openByStatus,
   openByTag,
   priorityRows,
+  statusParts,
+  openRows,
   delta,
   durationDelta,
   openTasks,
@@ -133,6 +146,24 @@ const {
 const onTimeRate = computed(() => (stats.value.with_due ? stats.value.on_time / stats.value.with_due : null))
 const onTimeCaption = computed(() =>
   stats.value.with_due ? `${stats.value.with_due} with a due date` : 'No completed work had a due date',
+)
+/** The tile's rate covers the first two; the third is the completed work it leaves out. */
+const onTimeParts = computed(() =>
+  countRows(
+    [
+      { key: 'on-time', label: 'On time', count: stats.value.on_time },
+      { key: 'late', label: 'Late', count: stats.value.with_due - stats.value.on_time },
+      { key: 'no-due', label: 'No due date', count: stats.value.completed - stats.value.with_due },
+    ],
+    stats.value.completed,
+    'due',
+  ),
+)
+const completedParts = computed(() =>
+  entryRows(
+    (data.value?.completed_by.task_type ?? []).map((group) => ({ key: group.key || '(none)', count: group.count })),
+    stats.value.completed,
+  ),
 )
 
 const flowSeries = computed(() => [
@@ -161,12 +192,19 @@ const urgentUnassigned = computed(() =>
 )
 const attention = computed<BarRow[]>(() =>
   [
-    { key: 'overdue', label: 'Overdue', value: overdue.value.length, alert: true },
+    {
+      key: 'overdue',
+      label: 'Overdue',
+      value: overdue.value.length,
+      alert: true,
+      breakdown: statusParts(overdue.value),
+    },
     {
       key: 'urgent-unassigned',
       label: `${topPriority.value || 'Top priority'}, unassigned`,
       value: urgentUnassigned.value.length,
       alert: true,
+      breakdown: statusParts(urgentUnassigned.value),
     },
     {
       key: 'stale',
@@ -175,7 +213,12 @@ const attention = computed<BarRow[]>(() =>
       // The Tasks list has no "not updated since" filter to drill into.
       clickable: false,
     },
-    { key: 'unassigned', label: 'Unassigned', value: unassignedOpen.value.length },
+    {
+      key: 'unassigned',
+      label: 'Unassigned',
+      value: unassignedOpen.value.length,
+      breakdown: statusParts(unassignedOpen.value),
+    },
   ].filter((row) => row.value > 0),
 )
 function openAttention(key: string) {
@@ -206,17 +249,9 @@ const openByDimension = computed<BarRow[]>(() => {
     case 'priority':
       return priorityRows(open.value)
     case 'type':
-      return rows(
-        orderByConfigured(
-          countBy(open.value, (task) => task.task_type),
-          types.value,
-        ),
-      )
+      return openRows((task) => task.task_type, { order: types.value })
     case 'assignee':
-      return rows(
-        countBy(open.value, (task) => task.assignee, 'Unassigned'),
-        'Unassigned',
-      )
+      return openRows((task) => task.assignee, { blank: 'Unassigned' })
     case 'tag':
       return openByTag.value
     default:

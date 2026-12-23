@@ -8,8 +8,8 @@
     @focusout="leaveTrigger"
     @click="enterTrigger"
   >
-    <slot :described-by="open ? cardId : undefined" />
-    <Teleport v-if="open" to="body">
+    <slot :described-by="open && !disabled ? cardId : undefined" />
+    <Teleport v-if="open && !disabled" to="body">
       <div
         :id="cardId"
         ref="cardRef"
@@ -32,15 +32,19 @@ import { useHoverCard, type HoverCardPlacement } from '../composables/useHoverCa
 /**
  * Details shown on hover, focus or tap: the trigger in the default slot, any
  * content without controls in `card`. The trigger must be focusable, and takes
- * `describedBy` as its `aria-describedby`.
+ * `describedBy` as its `aria-describedby`. `disabled` leaves the trigger alone, for one with nothing to show.
  */
-const props = withDefaults(defineProps<{ placement?: HoverCardPlacement }>(), { placement: 'below' })
+const props = withDefaults(defineProps<{ placement?: HoverCardPlacement; disabled?: boolean }>(), {
+  placement: 'below',
+  disabled: false,
+})
 
 const cardId = useId()
 const triggerRef = ref<HTMLElement | null>(null)
 const { cardRef, open, cardStyle, close, enterTrigger, leaveTrigger, enterCard, leaveCard } = useHoverCard({
   trigger: () => triggerRef.value,
   placement: () => props.placement,
+  enabled: () => !props.disabled,
 })
 
 function onKeydown(event: KeyboardEvent) {

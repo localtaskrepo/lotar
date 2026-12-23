@@ -4,6 +4,7 @@
       label="Overdue"
       :value="fmt(overdue.length)"
       :tone="overdue.length ? 'alert' : 'neutral'"
+      :breakdown="statusParts(overdue)"
       clickable
       @select="openTasks({ due: 'overdue' })"
     />
@@ -11,6 +12,7 @@
       label="Due in the next 7 days"
       :value="fmt(dueNext7Days.length)"
       caption="From today, open work"
+      :breakdown="statusParts(dueNext7Days)"
       clickable
       @select="openTasks({ due_within: '7' }, true)"
     />
@@ -18,14 +20,16 @@
       label="No due date"
       :value="fmt(noDueDate.length)"
       caption="Open tasks"
+      :breakdown="statusParts(noDueDate)"
       clickable
       @select="openTasks({ needs: 'due' }, true)"
     />
-    <StatTile label="Open effort" :value="effortText(open)" :caption="openEffortCaption" />
+    <StatTile label="Open effort" :value="effortText(open)" :caption="openEffortCaption" :breakdown="effortParts" />
     <StatTile
       label="Unestimated"
       :value="fmt(unestimated.length)"
       caption="Open tasks without effort"
+      :breakdown="statusParts(unestimated)"
       clickable
       @select="openTasks({ needs: 'effort' }, true)"
     />
@@ -75,11 +79,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { countBy, DAY_MS, effortTotals, parseDue, unitsIn } from '../../../utils/insightsMetrics'
+import { DAY_MS, effortTotals, parseDue, unitsIn } from '../../../utils/insightsMetrics'
 import BarList from '../BarList.vue'
+import { totalRow, type BreakdownRow } from '../../../utils/breakdown'
 import type { BarRow } from '../insightsTypes'
 import ChartCard from '../ChartCard.vue'
-import { effortText, fmt, formatDue, rows, useInsights } from '../insightsContext'
+import { effortText, fmt, formatDue, rows, useInsights, type OpenTask } from '../insightsContext'
 import StatTile from '../StatTile.vue'
 import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
 
@@ -95,6 +100,7 @@ const {
   noDueDate,
   waiting,
   openByTag,
+  statusParts,
   openTasks,
   openTask,
 } = useInsights()
@@ -102,6 +108,15 @@ const {
 const openEffortCaption = computed(
   () => `${effortTotals(open.value).estimated} of ${open.value.length} open tasks estimated`,
 )
+/** Effort per status, for the statuses with estimates. */
+const effortParts = computed<BreakdownRow[] | null>(() => {
+  const parts = (statusParts(open.value) ?? [])
+    .filter((row) => row.part === 'status')
+    .map((row) => ({ ...row, estimated: open.value.filter((task) => (task.status.trim() || '(none)') === row.key) }))
+    .filter((row) => effortTotals(row.estimated).estimated)
+    .map(({ estimated, ...row }) => ({ ...row, value: effortText(estimated) }))
+  return parts.length > 1 ? [...parts, totalRow(effortText(open.value))] : null
+})
 /** Matches the server's `needs=effort`: no effort value at all. */
 const unestimated = computed(() => open.value.filter((task) => !(task.effort ?? '').trim()))
 
@@ -122,17 +137,19 @@ const forecastCaption = computed(() => {
 })
 
 const dueOutlook = computed<BarRow[]>(() => {
-  const counts = { overdue: 0, today: 0, soon: 0, later: 0 }
-  for (const task of open.value) {
-    const bucket = task.due_bucket
-    if (bucket) counts[bucket] += 1
-  }
+  const row = (key: string, label: string, list: OpenTask[]): BarRow => ({
+    key,
+    label,
+    value: list.length,
+    breakdown: statusParts(list),
+  })
+  const inBucket = (bucket: OpenTask['due_bucket']) => open.value.filter((task) => task.due_bucket === bucket)
   return [
-    { key: 'overdue', label: 'Overdue', value: counts.overdue, alert: counts.overdue > 0 },
-    { key: 'today', label: 'Due today', value: counts.today },
-    { key: 'soon', label: 'Next 7 days', value: counts.soon },
-    { key: 'later', label: 'Later', value: counts.later },
-    { key: 'none', label: 'No due date', value: noDueDate.value.length, muted: true },
+    { ...row('overdue', 'Overdue', overdue.value), alert: overdue.value.length > 0 },
+    row('today', 'Due today', inBucket('today')),
+    row('soon', 'Next 7 days', inBucket('soon')),
+    row('later', 'Later', inBucket('later')),
+    { ...row('none', 'No due date', noDueDate.value), muted: true },
   ]
 })
 function openDueBucket(key: string) {

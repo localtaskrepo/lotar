@@ -326,7 +326,7 @@ describe('Board columns dialog: order, stacking, hiding, WIP and card rules (DEV
             expect(rows('limit')).toEqual([])
             expect(rows('swimlane')).toEqual([])
             // Lanes with one status have a plain count.
-            expect(wrapper.findAll('.lane-header button.lane-count')).toHaveLength(1)
+            expect(wrapper.findAll('.lane-header .lane-count button')).toHaveLength(1)
             wrapper.unmount()
         })
 
@@ -337,6 +337,28 @@ describe('Board columns dialog: order, stacking, hiding, WIP and card rules (DEV
             expect(rows('swimlane')).toEqual(['High2', 'Low2'])
             expect(rows('more')).toEqual([])
             expect(wrapper.text()).not.toContain('in several swimlanes')
+            wrapper.unmount()
+        })
+
+        it("shows a swimlane's count per status without folding the lane (DEV-1609)", async () => {
+            stackLanes('priority')
+            const wrapper = mountBoard()
+            await flushPromises()
+            const lane = wrapper
+                .findAll('.swimlane-header')
+                .find((header) => header.find('.swimlane-count button').exists())!
+            const total = lane.get('.swimlane-count').text()
+            await lane.get('.swimlane-count button').trigger('click')
+            await lane.get('.swimlane-count').trigger('mouseenter')
+            await flushPromises()
+            expect(lane.get('.swimlane-toggle').attributes('aria-expanded')).toBe('true')
+            const values = wrapper.findAll('[data-part="status"] dd').map((cell) => Number(cell.text()))
+            expect(values.length).toBeGreaterThan(1)
+            expect(values.reduce((sum, value) => sum + value, 0)).toBe(Number(total))
+            expect(wrapper.get('[data-part="total"]').text()).toBe(`Total${total}`)
+
+            await lane.get('.swimlane-toggle').trigger('click')
+            expect(lane.get('.swimlane-toggle').attributes('aria-expanded')).toBe('false')
             wrapper.unmount()
         })
 

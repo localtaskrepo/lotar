@@ -171,9 +171,16 @@
               </div>
             </div>
             <div class="release-progress-block">
-              <span class="group-count" data-testid="release-counts"
-                >{{ countsOf(release).open }} open · {{ countsOf(release).done }} done</span
-              >
+              <span class="group-count" data-testid="release-counts">
+                <UiHoverButton
+                  v-if="statusRowsOf(release)"
+                  :label="`${release.display_name}: ${countsText(release)}, count per status`"
+                >
+                  {{ countsText(release) }}
+                  <template #card><UiBreakdown :rows="statusRowsOf(release) ?? []" /></template>
+                </UiHoverButton>
+                <template v-else>{{ countsText(release) }}</template>
+              </span>
               <div
                 class="release-progress"
                 role="progressbar"
@@ -425,9 +432,11 @@ import IconGlyph from '../components/IconGlyph.vue'
 import PageHeader from '../components/PageHeader.vue'
 import ReleaseTaskTable from '../components/ReleaseTaskTable.vue'
 import { showToast } from '../components/toast'
+import UiBreakdown from '../components/UiBreakdown.vue'
 import UiButton from '../components/UiButton.vue'
 import UiCard from '../components/UiCard.vue'
 import UiEmptyState from '../components/UiEmptyState.vue'
+import UiHoverButton from '../components/UiHoverButton.vue'
 import UiInput from '../components/UiInput.vue'
 import UiLoader from '../components/UiLoader.vue'
 import UiModal from '../components/UiModal.vue'
@@ -439,6 +448,7 @@ import { useRecordProjects } from '../composables/useRecordProjects'
 import { useReleases } from '../composables/useReleases'
 import { useSse } from '../composables/useSse'
 import { useTaskPanelController } from '../composables/useTaskPanelController'
+import { taskStatusRows } from '../utils/breakdown'
 import { formatTaskDate, toDateInputValue } from '../utils/date'
 import { errorMessage } from '../utils/errors'
 import { readTasksPageSizePreference } from '../utils/preferences'
@@ -619,6 +629,9 @@ function countsOf(release: ReleaseListItem): { open: number; done: number; total
   const done = tasks.filter((task) => task.task_state?.is_done).length
   return { open: tasks.length - done, done, total: tasks.length }
 }
+
+const countsText = (release: ReleaseListItem) => `${countsOf(release).open} open · ${countsOf(release).done} done`
+const statusRowsOf = (release: ReleaseListItem) => taskStatusRows(shownTasks(release.id))
 
 function progressPercent(release: ReleaseListItem): number {
   const { done, total } = countsOf(release)

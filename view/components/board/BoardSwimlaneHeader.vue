@@ -1,30 +1,48 @@
 <template>
-  <button type="button" class="swimlane-header" :class="{ collapsed }">
-    <span class="swimlane-chevron" :class="{ open: !collapsed }">▶</span>
-    <span
-      v-if="member"
-      class="member-badge"
-      :style="{ background: memberColor(group === '(none)' ? '' : group) }"
-      :title="group"
-      >{{ memberInitials(group === '(none)' ? '' : group) }}</span
-    >
-    <span class="swimlane-label">{{ label }}</span>
-    <span class="muted swimlane-count">{{ count }}</span>
-  </button>
+  <div class="swimlane-header" :class="{ collapsed }">
+    <button type="button" class="swimlane-toggle" :aria-expanded="!collapsed">
+      <span class="swimlane-chevron" :class="{ open: !collapsed }" aria-hidden="true">▶</span>
+      <span
+        v-if="member"
+        class="member-badge"
+        :style="{ background: memberColor(group === '(none)' ? '' : group) }"
+        :title="group"
+        >{{ memberInitials(group === '(none)' ? '' : group) }}</span
+      >
+      <span class="swimlane-label">{{ label }}</span>
+    </button>
+    <!-- Its own button: a tap shows the card and leaves the lane as it is. -->
+    <UiHoverButton
+      v-if="rows"
+      class="muted swimlane-count"
+      :label="`${label}: ${count} tickets, count per status`"
+      @click.stop
+      >{{ count }}<template #card><UiBreakdown :rows="rows" /></template>
+    </UiHoverButton>
+    <span v-else class="muted swimlane-count">{{ count }}</span>
+  </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { countRows, type PartCount } from '../../utils/breakdown'
 import { memberColor, memberInitials } from '../../utils/member'
+import UiBreakdown from '../UiBreakdown.vue'
+import UiHoverButton from '../UiHoverButton.vue'
 
-/** A swimlane's heading, which folds the lane on a click. */
-defineProps<{
+/** A swimlane's heading, which folds the lane on a click; its count shows the tickets per status on hover. */
+const props = defineProps<{
   group: string
   label: string
   count: number
+  /** The lane's tickets per status, in column order. */
+  statuses: PartCount[]
   collapsed: boolean
   /** The group is an assignee, shown with their badge. */
   member: boolean
 }>()
+
+const rows = computed(() => countRows(props.statuses, props.count))
 </script>
 
 <style scoped>
@@ -33,16 +51,29 @@ defineProps<{
   align-items: center;
   gap: 6px;
   padding: 6px 4px;
-  border: none;
   border-bottom: 1px solid var(--border);
-  background: none;
   font-size: var(--text-sm, 0.875rem);
   font-weight: 600;
+  line-height: normal;
   user-select: none;
   cursor: pointer;
+  box-sizing: border-box;
   width: 100%;
-  text-align: left;
+}
+
+.swimlane-toggle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
   color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: inherit;
 }
 
 .swimlane-header:hover {

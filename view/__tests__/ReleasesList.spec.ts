@@ -85,7 +85,7 @@ function task(id: string, releases: number[] = [], done = false): TaskDTO {
         task_state: { is_done: done, due_bucket: null, calendar_day: '2026-01-01' },
         id,
         title: `Task ${id}`,
-        status: 'Todo',
+        status: done ? 'Done' : 'Todo',
         priority: 'Medium',
         task_type: 'Feature',
         created: '2026-01-01T00:00:00Z',
@@ -201,6 +201,10 @@ describe('ReleasesList', () => {
         expect(autumn.find('[data-testid="release-overdue"]').exists()).toBe(true)
         expect(autumn.text()).toContain('Planned')
         expect(autumn.get('[data-testid="release-counts"]').text()).toBe('3 open · 1 done')
+        await autumn.get('[data-testid="release-counts"] .ui-hover').trigger('mouseenter')
+        await flushPromises()
+        const parts = [...document.querySelectorAll('.ui-hover-card [data-part]')].map((row) => row.textContent)
+        expect(parts).toEqual(['Todo3', 'Done1', 'Total4'])
         expect(autumn.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('1')
         expect(autumn.findAll('tbody tr').map((row) => row.attributes('data-task-id'))).toEqual([
             'A-2',

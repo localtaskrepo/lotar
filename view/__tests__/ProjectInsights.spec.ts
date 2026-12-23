@@ -354,6 +354,53 @@ describe('ProjectInsights', () => {
         expect(routerPush).toHaveBeenCalledWith({ path: '/', query: { due: 'overdue' } })
     })
 
+    it('breaks tiles and bars down on hover, without another request (DEV-1609)', async () => {
+        api.insights.mockResolvedValue(
+            answer({
+                open: [
+                    open('A-1', { priority: 'High' }, 'overdue'),
+                    open('A-2', { status: 'Doing', effort: '3pts' }, 'overdue'),
+                    open('A-3', { effort: '2pts', tags: ['web'] }, 'today'),
+                ],
+                current: stats({ completed: 6, with_due: 4, on_time: 3 }),
+                completed_by: {
+                    task_type: [
+                        { key: 'Feature', count: 4, series: [], cycle_p50: null },
+                        { key: 'Bug', count: 2, series: [], cycle_p50: null },
+                    ],
+                    priority: [],
+                    assignee: [],
+                    project: [],
+                    closer: [],
+                },
+            }),
+        )
+        await mountInsights()
+        const parts = async (selector: string, label: string) => {
+            const found = wrapper!.findAll(selector).find((el) => el.text().startsWith(label))
+            expect(found, label).toBeTruthy()
+            const host = found!.element.closest('.ui-hover')!
+            host.dispatchEvent(new MouseEvent('mouseenter'))
+            await flushPromises()
+            const rows = [...document.querySelectorAll('.ui-hover-card [data-part]')].map((row) => row.textContent)
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+            await flushPromises()
+            expect(document.querySelector('.ui-hover-card')).toBeNull()
+            return rows
+        }
+        expect(await parts('.stat-tile', 'Open')).toEqual(['Todo2', 'Doing1', 'Total3'])
+        expect(await parts('.stat-tile', 'Overdue')).toEqual(['Todo1', 'Doing1', 'Total2'])
+        expect(await parts('.stat-tile', 'Completed')).toEqual(['Feature4', 'Bug2', 'Total6'])
+        expect(await parts('.stat-tile', 'On time')).toEqual(['On time3', 'Late1', 'No due date2', 'Total6'])
+        expect(await parts('.bar-list__item', 'Todo')).toEqual(['High1', 'Medium1', 'Total2'])
+        await openLens('planning')
+        expect(await parts('.stat-tile', 'Open effort')).toEqual(['Todo2pt', 'Doing3pt', 'Total5pt'])
+        // One status, or a number without parts: a plain tile.
+        const dueSoon = wrapper!.findAll('.stat-tile').find((el) => el.text().startsWith('Due in'))!
+        expect(dueSoon.element.closest('.ui-hover')!.querySelector('[aria-describedby]')).toBeNull()
+        expect(api.insights).toHaveBeenCalledTimes(1)
+    })
+
     it('shows the cycle and lead times the server measured', async () => {
         api.insights.mockResolvedValue(
             answer({ total: 1, completed: [done('A-1')], current: stats({ completed: 1, cycle_p50: 4, lead_p50: 6 }) }),

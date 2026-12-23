@@ -67,6 +67,7 @@ describe('Board semantic swimlane order (DEV-87)', () => {
                 expect(wrapper.findAll('article.task')).toHaveLength(6)
                 expect(wrapper.findAll('[data-column-kind="other"] article.task')).toHaveLength(1)
 
+                expect(wrapper.find('.swimlane-count button').exists()).toBe(false) // one status each
                 await wrapper.findAll('.swimlane-header')[0]!.trigger('click')
                 source.value = [...configured].reverse()
                 await nextTick()

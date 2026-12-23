@@ -5,13 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T09:19:01.694901+00:00
-modified: 2026-12-23T14:20:25.744423+00:00
+modified: 2026-12-23T14:26:56.521443+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1623
   - DEV-1628
   - DEV-1645
+  - DEV-1627
+  - DEV-1629
 comments:
 - date: 2026-12-23T10:30:52.295770+00:00
   author: claude
@@ -79,6 +81,33 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51330445838'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T14:26:27.975077+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `b4d060068`.
+
+    - **Conflict** in `docs/help/scan.md`: `main` (DEV-1629) extended the inline attributes bullet with the `due` rules; the branch added a new bullet on the title. Kept `main`'s line and added the branch's bullet after it.
+    - **Rebases**: `main` moved twice during CI (`b13153b6f` automation copy, `898cb3de0` DEV-1627), so CI ran three times; the last run passed on `d4f30de25`, the commit fast-forwarded: https://github.com/localtaskrepo/lotar/actions/runs/51352656928
+    - `.tasks` changes in the main checkout were amended into the merged commit (`b4d060068`); `merge/DEV-1630` deleted.
+    - **Trust**: not needed, the merged commit changes no rules or config.
+    - **Pushed**: `git push` of `main`, hooks passed.
+    - **Follow-ups**: none left by the fix or review.
+  report:
+    commits:
+    - hash: b4d060068
+      what: DEV-1630 scan titles leave out attribute blocks
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51352656928 on d4f30de25
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51352656928 on d4f30de25
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51352656928 on d4f30de25
+    next: 'None: delivery runs from repos.json'
+  job: job-20261223T121823.163Z-483
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a3b36193f5e27647538fcb53146bd8b6f28c6aa3f5d59414c8c298bd4c21c68
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa04ec883327a3ada3c9705452ca42352012c71a67b5b204c1f537eff740bddf3
@@ -103,6 +132,7 @@ description: |-
   - [ ] Titles of existing tickets are not changed.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-23T09:19:02.999124+00:00
   actor: claude
@@ -206,4 +236,15 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1645"]}'
+- at: 2026-12-23T14:26:28.830266+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1627","DEV-1629"]}'
+- at: 2026-12-23T14:26:56.521443+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

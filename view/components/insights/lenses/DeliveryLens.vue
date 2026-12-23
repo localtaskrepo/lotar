@@ -5,12 +5,18 @@
       :value="fmt(throughputPerUnit, 1)"
       :delta="delta(throughputPerUnit, throughputPerUnitPrev, 'up', 1)"
     />
-    <StatTile label="In progress" :value="fmt(wip.length)" caption="Started, not waiting, not done" />
+    <StatTile
+      label="In progress"
+      :value="fmt(wip.length)"
+      caption="Started, not waiting, not done"
+      :breakdown="statusParts(wip)"
+    />
     <StatTile
       label="Waiting"
       :value="fmt(waiting.length)"
       :caption="waiting.length ? `Median wait ${formatDays(medianWait)}` : 'Blocked or waiting for an answer'"
       hint="Open tasks in a waiting status (Blocked, HelpNeeded); the wait runs from the last move into one"
+      :breakdown="statusParts(waiting)"
       clickable
       @select="openWaiting"
     />
@@ -136,6 +142,7 @@ const {
   series,
   wip,
   waiting,
+  statusParts,
   openTasks,
   startedDays,
   waitedDays,

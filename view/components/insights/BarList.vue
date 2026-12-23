@@ -1,27 +1,33 @@
 <template>
   <ol class="bar-list" :aria-label="label">
     <li v-for="row in visibleRows" :key="row.key" class="bar-list__row">
-      <component
-        :is="isClickable(row) ? 'button' : 'div'"
-        :type="isClickable(row) ? 'button' : undefined"
-        class="bar-list__item"
-        :class="{ 'bar-list__item--clickable': isClickable(row) }"
-        :title="row.hint || undefined"
-        @click="isClickable(row) && emit('select', row.key)"
-      >
-        <span class="bar-list__label">
-          <IconGlyph v-if="row.alert" name="flag" class="bar-list__alert" aria-hidden="true" />
-          {{ row.label }}
-        </span>
-        <span class="bar-list__track" aria-hidden="true">
-          <span
-            class="bar-list__bar"
-            :class="{ muted: row.muted }"
-            :style="{ width: `${barPercent(row.value)}%` }"
-          ></span>
-        </span>
-        <span class="bar-list__value">{{ row.display ?? row.value }}</span>
-      </component>
+      <UiHoverCard class="bar-list__card" :disabled="!row.breakdown">
+        <template #default="{ describedBy }">
+          <component
+            :is="isClickable(row) || row.breakdown ? 'button' : 'div'"
+            :type="isClickable(row) || row.breakdown ? 'button' : undefined"
+            class="bar-list__item"
+            :class="{ 'bar-list__item--clickable': isClickable(row) }"
+            :title="(!row.breakdown && row.hint) || undefined"
+            :aria-describedby="describedBy"
+            @click="isClickable(row) && emit('select', row.key)"
+          >
+            <span class="bar-list__label">
+              <IconGlyph v-if="row.alert" name="flag" class="bar-list__alert" aria-hidden="true" />
+              {{ row.label }}
+            </span>
+            <span class="bar-list__track" aria-hidden="true">
+              <span
+                class="bar-list__bar"
+                :class="{ muted: row.muted }"
+                :style="{ width: `${barPercent(row.value)}%` }"
+              ></span>
+            </span>
+            <span class="bar-list__value">{{ row.display ?? row.value }}</span>
+          </component>
+        </template>
+        <template v-if="row.breakdown" #card><UiBreakdown :rows="row.breakdown" /></template>
+      </UiHoverCard>
     </li>
     <li v-if="hiddenCount > 0 || expanded" class="bar-list__more">
       <button type="button" class="bar-list__toggle" :aria-expanded="expanded" @click="expanded = !expanded">
@@ -34,6 +40,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import IconGlyph from '../IconGlyph.vue'
+import UiBreakdown from '../UiBreakdown.vue'
+import UiHoverCard from '../UiHoverCard.vue'
 import type { BarRow } from './insightsTypes'
 
 const props = withDefaults(
@@ -87,7 +95,15 @@ function barPercent(value: number) {
   text-align: left;
 }
 
-.bar-list__item--clickable {
+.bar-list__card {
+  display: grid;
+}
+
+button.bar-list__item {
+  cursor: help;
+}
+
+button.bar-list__item--clickable {
   cursor: pointer;
 }
 
@@ -95,7 +111,7 @@ function barPercent(value: number) {
   background: color-mix(in oklab, var(--color-fg) 5%, transparent);
 }
 
-.bar-list__item--clickable:focus-visible {
+button.bar-list__item:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }

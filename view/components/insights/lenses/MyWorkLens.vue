@@ -8,18 +8,25 @@
         label="Assigned to me"
         :value="fmt(myOpen.length)"
         caption="Open"
+        :breakdown="statusParts(myOpen)"
         clickable
         @select="openTasks({ assignee: '@me' }, true)"
       />
-      <StatTile label="In progress" :value="fmt(myWip.length)" />
+      <StatTile label="In progress" :value="fmt(myWip.length)" :breakdown="statusParts(myWip)" />
       <StatTile
         label="Overdue"
         :value="fmt(myOverdue.length)"
         :tone="myOverdue.length ? 'alert' : 'neutral'"
+        :breakdown="statusParts(myOverdue)"
         clickable
         @select="openTasks({ assignee: '@me', due: 'overdue' })"
       />
-      <StatTile label="Due in the next 7 days" :value="fmt(myDueSoon.length)" caption="From today" />
+      <StatTile
+        label="Due in the next 7 days"
+        :value="fmt(myDueSoon.length)"
+        caption="From today"
+        :breakdown="statusParts(myDueSoon)"
+      />
       <StatTile label="Completed" :value="fmt(myCompleted.length)" :caption="periodLabel" />
     </div>
     <div class="chart-grid">
@@ -53,7 +60,8 @@ import { dayFormat, fmt, formatDue, useInsights } from '../insightsContext'
 import StatTile from '../StatTile.vue'
 import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
 
-const { me, priorities, periodLabel, open, completed, overdue, dueNext7Days, wip, openTasks, openTask } = useInsights()
+const { me, priorities, periodLabel, open, completed, overdue, dueNext7Days, wip, statusParts, openTasks, openTask } =
+  useInsights()
 
 const isMine = (task: { assignee?: string }) => !!me.value && task.assignee === me.value
 const myOpen = computed(() => open.value.filter(isMine))

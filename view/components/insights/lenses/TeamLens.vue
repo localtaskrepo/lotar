@@ -10,6 +10,7 @@
       :value="fmt(unassignedOpen.length)"
       :tone="unassignedOpen.length ? 'alert' : 'neutral'"
       caption="Open tasks without an assignee"
+      :breakdown="statusParts(unassignedOpen)"
       clickable
       @select="openTasks({ assignee: '__none__' }, true)"
     />
@@ -105,7 +106,7 @@ import type { BarRow } from '../insightsTypes'
 import { effortText, fmt, median, rows, useInsights, type OpenTask } from '../insightsContext'
 import StatTile from '../StatTile.vue'
 
-const { data, periodLabel, open, completed, overdue, stats, startedDays, openTasks } = useInsights()
+const { data, periodLabel, open, completed, overdue, stats, statusParts, startedDays, openTasks } = useInsights()
 const cycleP85 = computed(() => stats.value.cycle_p85)
 
 const unassignedOpen = computed(() => open.value.filter((task) => !task.assignee))

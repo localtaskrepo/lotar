@@ -9,6 +9,9 @@ import { taskAttachments } from '../utils/taskAttachments'
 import { taskRecordKey } from '../utils/recordFolders'
 import ChildProgressCount from './ChildProgressCount.vue'
 import IconGlyph from './IconGlyph.vue'
+import RelationChip from './RelationChip.vue'
+import UiHoverButton from './UiHoverButton.vue'
+import UiHoverList from './UiHoverList.vue'
 
 const props = defineProps<{
   task: Pick<
@@ -32,6 +35,8 @@ const props = defineProps<{
   modifiedInfo: string
   /** The project's name (the board of all projects, DEV-1404); empty hides it. */
   projectName?: string
+  /** Inside a link, which holds no control: no hover cards, only the browser's own hover text. */
+  plain?: boolean
   sprint: {
     label: (id: number) => string
     stateClass: (id: number) => string
@@ -53,6 +58,9 @@ const customEntries = computed(() => {
 })
 
 const attachments = computed(() => (visibleFields.value?.isVisible('attachments') ? taskAttachments(props.task) : []))
+const attachmentsLabel = computed(
+  () => `${attachments.value.length} ${attachments.value.length === 1 ? 'attachment' : 'attachments'}`,
+)
 
 const hasPrimaryMeta = computed(() => {
   if (!visibleFields.value) return false
@@ -77,7 +85,6 @@ const showSprints = computed(() => Boolean(visibleFields.value?.isVisible('sprin
 
 // Blocks first: it is what a reader scanning the board needs most.
 const RELATIONSHIP_ORDER = ['blocks', 'depends_on', 'parent', 'children', 'fixes', 'duplicate_of', 'related'] as const
-const RELATIONSHIP_IDS_SHOWN = 3
 
 const relationships = computed(() => {
   const rel = props.task.relationships
@@ -90,9 +97,7 @@ const relationships = computed(() => {
       {
         kind,
         label,
-        ids: ids.slice(0, RELATIONSHIP_IDS_SHOWN),
-        more: ids.length - RELATIONSHIP_IDS_SHOWN,
-        title: `${label} ${ids.join(', ')}`,
+        ids,
       },
     ]
   })
@@ -120,7 +125,7 @@ const hasMeta = computed(() => hasPrimaryMeta.value || showSprints.value || rela
       <span v-if="visibleFields?.isVisible('effort') && (task.effort || '').trim()" class="muted">{{
         task.effort
       }}</span>
-      <ChildProgressCount :progress="task.child_progress" />
+      <ChildProgressCount :progress="task.child_progress" :task-id="task.id" :plain="plain" />
       <span v-if="visibleFields?.isVisible('reporter') && (task.reporter || '').trim()" class="muted"
         >by {{ formatMember(task.reporter) }}</span
       >
@@ -141,13 +146,25 @@ const hasMeta = computed(() => hasPrimaryMeta.value || showSprints.value || rela
       >
       <span v-if="visibleFields?.isVisible('modified') && modifiedInfo" class="muted">{{ modifiedInfo }}</span>
       <span
-        v-if="attachments.length"
+        v-if="attachments.length && plain"
         class="muted task-meta__attachments"
         :title="attachments.map((a) => a.name).join('\n')"
-        :aria-label="`${attachments.length} ${attachments.length === 1 ? 'attachment' : 'attachments'}`"
+        :aria-label="attachmentsLabel"
       >
         <IconGlyph name="paperclip" />{{ attachments.length }}
       </span>
+      <UiHoverButton
+        v-else-if="attachments.length"
+        class="muted task-meta__attachments"
+        :label="`${task.id}: ${attachmentsLabel}`"
+        @click.stop
+        @dblclick.stop
+      >
+        <IconGlyph name="paperclip" />{{ attachments.length }}
+        <template #card>
+          <UiHoverList :items="attachments.map((a, index) => ({ key: `${index}`, text: a.name }))" />
+        </template>
+      </UiHoverButton>
       <template v-if="visibleFields?.isVisible('tags')">
         <span v-for="tag in task.tags || []" :key="tag" class="tag" v-bind="tagAttrs(task.id, tag)">{{ tag }}</span>
       </template>
@@ -157,18 +174,15 @@ const hasMeta = computed(() => hasPrimaryMeta.value || showSprints.value || rela
       </span>
     </div>
     <div v-if="relationships.length" class="row task-meta__relations">
-      <span
+      <RelationChip
         v-for="rel in relationships"
         :key="rel.kind"
-        class="relation-chip"
-        :class="`relation-chip--${rel.kind}`"
-        :title="rel.title"
-        :aria-label="rel.title"
-      >
-        <span class="relation-chip__label">{{ rel.label }}</span>
-        <span v-for="id in rel.ids" :key="id" class="relation-chip__id">{{ id }}</span>
-        <span v-if="rel.more > 0" class="relation-chip__more">+{{ rel.more }}</span>
-      </span>
+        :kind="rel.kind"
+        :label="rel.label"
+        :ids="rel.ids"
+        :task-id="task.id"
+        :plain="plain"
+      />
     </div>
     <div v-if="showSprints" class="row task-meta__sprints">
       <span
@@ -189,38 +203,6 @@ const hasMeta = computed(() => hasPrimaryMeta.value || showSprints.value || rela
   flex-wrap: wrap;
 }
 
-.relation-chip {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px;
-  max-width: 100%;
-  padding: 1px 6px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: var(--text-xs, 0.75rem);
-  color: var(--muted);
-}
-
-.relation-chip__label {
-  font-weight: 500;
-}
-
-.relation-chip__id {
-  color: var(--color-fg);
-  font-variant-numeric: tabular-nums;
-}
-
-.relation-chip--blocks {
-  border-color: color-mix(in oklab, var(--color-warning) 70%, var(--color-border));
-  background: color-mix(in oklab, var(--color-warning) 14%, transparent);
-  color: var(--color-fg);
-}
-
-.relation-chip--blocks .relation-chip__label {
-  font-weight: 600;
-}
-
 .task-meta__project {
   padding: 0 6px;
   border: 1px solid var(--color-border);
@@ -235,6 +217,12 @@ const hasMeta = computed(() => hasPrimaryMeta.value || showSprints.value || rela
   align-items: center;
   gap: 2px;
   font-variant-numeric: tabular-nums;
+}
+
+.task-meta__attachments :deep(button) {
+  display: inline-flex;
+  align-items: inherit;
+  gap: inherit;
 }
 
 .task-meta__attachments .icon-glyph {

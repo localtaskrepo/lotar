@@ -378,7 +378,7 @@ describe('SprintsList pagination', () => {
         expect(rows[0]!.text()).toContain('1')
         // The backlog pager lives in the footer below the table, never in the header.
         expect(wrapper.find('#backlog nav[aria-label="Backlog pagination"]').exists()).toBe(true)
-        expect(wrapper.find('#backlog .group-count button').exists()).toBe(false)
+        expect(wrapper.find('#backlog .group-header nav').exists()).toBe(false)
         wrapper.unmount()
     })
 

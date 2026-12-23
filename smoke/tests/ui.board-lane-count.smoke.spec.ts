@@ -84,7 +84,7 @@ describe.concurrent("UI board: a stacked lane's count (DEV-1606)", () => {
                     const card = page.getByRole('tooltip');
                     await expect(count).toHaveText('5 / 4');
                     // A lane with one status has nothing to break down.
-                    await expect(page.locator('.lane-header button.lane-count')).toHaveCount(1);
+                    await expect(page.locator('.lane-header .lane-count button')).toHaveCount(1);
 
                     await count.hover();
                     await expectStatuses(page);

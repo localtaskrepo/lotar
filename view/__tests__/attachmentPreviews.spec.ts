@@ -142,11 +142,16 @@ describe('imageFit', () => {
 describe('card and hover previews', () => {
     const sprint = { label: () => '', stateClass: () => '', tooltip: () => '' }
 
-    it('counts attachments on cards only while the field is shown', () => {
+    it('counts attachments on cards only while the field is shown, and names the files on hover', async () => {
         const props = { task: mixed, hasHeader: true, dueInfo: { label: '', overdue: false }, modifiedInfo: '', sprint }
         const shown = mount(BoardCardMeta, { props: { ...props, fields: { attachments: true } } })
         expect(shown.find('.task-meta__attachments').text()).toBe('4')
-        expect(shown.find('.task-meta__attachments').attributes('aria-label')).toBe('4 attachments')
+        expect(shown.get('.task-meta__attachments button').attributes('aria-label')).toBe(`${mixed.id}: 4 attachments`)
+        await shown.get('.task-meta__attachments').trigger('mouseenter')
+        await flushPromises()
+        const names = [...document.querySelectorAll('.ui-hover-card li')].map((item) => item.textContent)
+        expect(names).toEqual(taskAttachments(mixed).map((file) => file.name))
+        shown.unmount()
         const hidden = mount(BoardCardMeta, { props: { ...props, fields: { attachments: false } } })
         expect(hidden.find('.task-meta__attachments').exists()).toBe(false)
     })

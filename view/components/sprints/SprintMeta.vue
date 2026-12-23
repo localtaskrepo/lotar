@@ -56,7 +56,16 @@
     </div>
     <div v-if="capacitySummary(sprint)" class="meta-item">
       <span class="meta-label">Capacity</span>
-      <span class="meta-value">{{ capacitySummary(sprint) }}</span>
+      <span class="meta-value">
+        <UiHoverButton
+          v-if="tasks?.length"
+          :label="`${sprint.display_name}: capacity ${capacitySummary(sprint)}, estimated effort`"
+        >
+          {{ capacitySummary(sprint) }}
+          <template #card><UiBreakdown :rows="effortRows" /></template>
+        </UiHoverButton>
+        <template v-else>{{ capacitySummary(sprint) }}</template>
+      </span>
     </div>
     <template v-for="meta in featureSprintMeta" :key="meta.id">
       <div v-if="meta.value(sprint.id)" class="meta-item" :data-testid="`sprint-${meta.id}`">
@@ -134,17 +143,54 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { SprintListItem } from '../../api/types'
+import type { SprintListItem, TaskDTO } from '../../api/types'
 import type { StartDelayInfo } from '../../composables/sprints/useSprintWindow'
 import { useRecordProjects } from '../../composables/useRecordProjects'
 import { featureSprintMeta } from '../../features/registry'
+import type { BreakdownRow } from '../../utils/breakdown'
 import { formatRelativeTime } from '../../utils/date'
+import { effortTotals } from '../../utils/insightsMetrics'
 import { recordId } from '../../utils/recordFolders'
+import UiBreakdown from '../UiBreakdown.vue'
+import UiHoverButton from '../UiHoverButton.vue'
 
-const props = defineProps<{ sprint: SprintListItem; startDelay?: StartDelayInfo; overdueLimit?: string }>()
+const props = defineProps<{
+  sprint: SprintListItem
+  /** The sprint's tasks shown, for the effort next to its capacity. */
+  tasks?: TaskDTO[]
+  startDelay?: StartDelayInfo
+  overdueLimit?: string
+}>()
 
 const { projectsLabel } = useRecordProjects()
 const projects = computed(() => projectsLabel(props.sprint.id))
+
+/** Estimates of the tasks shown against the capacity, per unit; a unit without a capacity shows its sum alone. */
+const effortRows = computed<BreakdownRow[]>(() => {
+  const tasks = props.tasks ?? []
+  const totals = effortTotals(tasks)
+  const round = (value: number) => Math.round(value * 10) / 10
+  const units = [
+    { unit: 'pts', sum: round(totals.points), capacity: props.sprint.capacity_points },
+    { unit: 'h', sum: round(totals.hours), capacity: props.sprint.capacity_hours },
+  ]
+  const rows: BreakdownRow[] = []
+  for (const { unit, sum, capacity } of units) {
+    if (typeof capacity === 'number')
+      rows.push({
+        key: unit,
+        label: 'Estimated',
+        value: `${sum} of ${capacity} ${unit}`,
+        part: 'effort',
+        warn: sum > capacity,
+      })
+    else if (sum) rows.push({ key: unit, label: 'Estimated', value: `${sum} ${unit}`, part: 'effort' })
+  }
+  const missing = tasks.length - totals.estimated
+  rows.push({ key: ':tasks', label: 'Tasks', value: tasks.length, part: 'tasks' })
+  if (missing) rows.push({ key: ':missing', label: 'Without an estimate', value: missing, part: 'unestimated' })
+  return rows
+})
 
 function capacitySummary(sprint: SprintListItem): string {
   const points = typeof sprint.capacity_points === 'number' ? sprint.capacity_points : null
