@@ -384,11 +384,10 @@ fn a_rule_the_agents_comment_fires_applies_at_once_through_the_instance() {
     }
 }
 
-/// A job the instance holds queued in its memory has no shared record the
-/// CLI could see (DEV-1296): `lotar status` back to the current value still
-/// reaches it and drops the status it recorded, as REST does.
+/// A job the instance holds queued in its memory, started by hand on an
+/// unassigned ticket, doesn't hold a status change back (DEV-1648).
 #[test]
-fn the_current_status_set_back_clears_a_job_queued_in_the_instance() {
+fn a_job_queued_in_the_instance_holds_no_status() {
     let ws = workspace();
     assert!(lotar(&ws).args(["add", "second"]).status().unwrap().success());
     let go = ws.root.join("GO");
@@ -422,8 +421,6 @@ fn the_current_status_set_back_clears_a_job_queued_in_the_instance() {
         assert!(out.status.success(), "{text}");
         text
     };
-    assert!(said("HelpNeeded").contains("HelpNeeded will be set when job"), "the queued job recorded the status");
-    let cleared = said("Todo");
-    assert!(cleared.contains("deferred status cleared"), "the current status set back cleared it: {cleared}");
-    assert!(!cleared.contains("already has status"), "{cleared}");
+    assert!(said("HelpNeeded").contains("from Todo to HelpNeeded"), "it applies at once (DEV-1648)");
+    assert!(said("Todo").contains("from HelpNeeded to Todo"));
 }

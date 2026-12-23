@@ -209,6 +209,15 @@ fn cancel_stale_pending_jobs() {
         }) else {
             continue;
         };
+        // One queued for the assignee goes as when an update takes it off
+        // the ticket (DEV-1648): the change came from another process, or its
+        // update hasn't got to its hook yet.
+        if entry.for_assignee
+            && let Some(text) = crate::services::agent_queue_service::unwanted_text(&tasks_dir, &entry)
+        {
+            crate::services::agent_queue_service::drop_for_change(&tasks_dir, &entry, &job_id, &text);
+            continue;
+        }
         let Some(reason) = crate::services::agent_queue_service::held_job_refusal(&tasks_dir, &entry, &req, assignee_at_queue.as_deref()) else {
             continue;
         };

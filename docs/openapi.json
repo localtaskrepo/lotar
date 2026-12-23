@@ -10674,6 +10674,15 @@
         },
         "required": ["job_id"]
       },
+      "DroppedJob": {
+        "type": "object",
+        "description": "A queued agent job a status or assignee change took off the queue before it started (DEV-1648). `job_id` is left out for an entry of the queue file, which has no job yet.",
+        "properties": {
+          "job_id": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "required": ["message"]
+      },
       "FindingReport": {
         "type": "object",
         "description": "How a finding report was handled (DEV-317).",
@@ -10704,10 +10713,11 @@
       },
       "EnvelopeTaskChange": {
         "type": "object",
-        "description": "A task update. `deferred` is present when an agent job runs on the ticket: the status/assignee change was recorded for the job's end instead of applied, and `data` is the ticket as it is now (DEV-320).",
+        "description": "A task update. `deferred` is present when an agent job runs on the ticket: the status/assignee change was recorded for the job's end instead of applied, and `data` is the ticket as it is now (DEV-320). `dropped_job` is present when the change applied and took the ticket's queued job off the queue (DEV-1648).",
         "properties": {
           "data": { "$ref": "#/components/schemas/TaskDTO" },
-          "deferred": { "$ref": "#/components/schemas/JobOutcome" }
+          "deferred": { "$ref": "#/components/schemas/JobOutcome" },
+          "dropped_job": { "$ref": "#/components/schemas/DroppedJob" }
         },
         "required": ["data"]
       },

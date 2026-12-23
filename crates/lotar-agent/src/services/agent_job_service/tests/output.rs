@@ -587,8 +587,20 @@ fn padded_job_start_registers_canonical_and_holds_back_canonical_updates() {
     assert_eq!(err.to_string(), "Validation error: Ticket 'AJB-1' already has an active job");
     assert!(matches!(&err, LoTaRError::TicketBusy(busy) if busy.held_by.is_none()), "{err:?}");
 
-    // Canonical and padded status/assignee updates from unrelated callers
-    // don't touch the ticket; they become the job's outcome (DEV-320).
+    // While it is only queued it holds nothing, unless it goes on with a
+    // paused job (DEV-1648, DEV-604).
+    assert_eq!(AgentJobService::started_job_id("AJB-1"), None);
+    JOB_REGISTRY.lock().unwrap().jobs.get_mut(&job.id).unwrap().after_limit = true;
+    assert_eq!(AgentJobService::started_job_id("AJB-1").as_ref(), Some(&job.id));
+    assert!(AgentJobService::waiting_jobs_on(&tasks_dir, "AJB-1").is_empty(), "no change drops a paused job's retry");
+    {
+        let mut registry = JOB_REGISTRY.lock().unwrap();
+        registry.jobs.get_mut(&job.id).unwrap().after_limit = false;
+        registry.pending_queue.clear();
+    }
+
+    // Once it started, canonical and padded status/assignee updates from
+    // unrelated callers don't touch the ticket; they become the job's outcome (DEV-320).
     let mut storage = Storage::new(&tasks_dir);
     for (id, status) in [("AJB-1", "InProgress"), ("AJB-001", "Done")] {
         let receipt = crate::services::task_service::TaskService::update_with_receipt(

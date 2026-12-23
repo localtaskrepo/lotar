@@ -1,11 +1,10 @@
 title: lotar stats effort --by with a misspelled field prints one total without a name instead of an error
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T14:30:42.343434+00:00
-modified: 2026-12-23T22:09:37.587463+00:00
+modified: 2026-12-23T22:16:23.237051+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -18,6 +17,9 @@ relationships:
   - DEV-1682
   - DEV-1666
   - DEV-1681
+  - DEV-1647
+  - DEV-1664
+  - DEV-1523
 comments:
 - date: 2026-12-23T14:54:29.616155+00:00
   author: claude
@@ -112,10 +114,47 @@ comments:
 
     - It changes how the project is picked without `--project`: `scope_project` in `stats/common.rs`, the `project_filter` block in `changelog.rs`, and the scope lines in `docs/help/stats.md` and `changelog.md`.
     - `git merge-tree` finds no conflict with the branches of DEV-1654 and DEV-1657.
+- date: 2026-12-23T22:13:03.129301+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `90ea94b77` is on `main` and `origin/main`.
+
+    - **Conflict**: `crates/lotar-lib/tests/integration.rs`. DEV-1661 replaced the `mod` list with `lotar_lib_tests!()`, which registers every test file itself, so I kept main's side; `dev1654_effort_by_test.rs` runs through it.
+    - **Main moved 3 times** while CI ran (DEV-1664, DEV-1647, DEV-1657, no overlap with this change); rebased and reran each time. Last run passed on `4bd793c29`, the commit fast-forwarded: https://github.com/localtaskrepo/lotar/actions/runs/51448032612
+    - **lotar files**: the main checkout's `.tasks` changes were amended into the merged commit.
+    - **Trust**: not needed, no rule or config files changed.
+    - **Follow-ups**: none new; DEV-1682 and DEV-1658 already adapt to this change.
+  report:
+    commits:
+    - hash: 90ea94b77
+      what: lotar stats effort --by refuses unknown fields, (none) row for empty values
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51448032612 on 4bd793c29 (90ea94b77 adds only .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51448032612
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51448032612
+  job: job-20261223T191433.447Z-1734
+- date: 2026-12-23T22:16:13.845376+00:00
+  author: automation
+  text: DEV-1654 is on main (`@localtaskrepo/lotar` at `90ea94b77`, `step lotar` at `90ea94b77`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 90ea94b77c3227040707cb8d0d767ce29f53b951
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49bd6e5369e8f39819f1e86973dfa33a89048a1a799e561da80c682a8db788a6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad40359a498fcc5744beef35034448eb184acd74b547c42d2279190a9bce15e7e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7de453e71b5108a9b8f3adc2b0aa76e966a52343341c8fbacb0767027672f0ae
+releases:
+- 34
 description: "`lotar stats effort --by asignee` exits 0 and prints the effort of all tickets as one row without a name, so a typo looks like a result.\n\n**Seen** (scratch workspace, built from `e490a8723`, one ticket with 3h, default config):\n\n```text\n$ lotar stats effort --by asignee\n    3.00h  \n$ lotar list --sort-by asignee\nInvalid --sort-by 'asignee': not a builtin key or declared custom field (use field:asignee for any custom field)\n```\n\n`docs/help/stats.md` says `--by` takes the built-in keys, declared custom fields, or `field:<name>`.\n\nTickets without a value are also an unnamed row (`    0.00h  `) in text output, for example with `--by assignee`. `stats comments-by-author` prints `(no author)` there.\n\n**Cause**: `crates/lotar-lib/src/cli/handlers/stats/effort.rs` turns a key it can't resolve into an empty group (`unwrap_or_else(|| vec![String::new()])`). The check `--sort-by` uses is `sort_key` in `crates/lotar-lib/src/cli/handlers/task/search.rs`.\n\n## Done when\n- [ ] Failing tests come first.\n- [ ] `--by` with a name that is neither a built-in key nor a declared custom field exits 1 with a message like the one of `--sort-by`, which names `field:<name>` as the way to use an undeclared field. Share the check with `--sort-by` where it fits.\n- [ ] With `--global`, a field declared in any of the counted projects is accepted.\n- [ ] `field:<name>` is always accepted, also when no ticket has the field. Every built-in key in the docs still works, in any letter case that works today.\n- [ ] In text output the row of tickets without a value says so, such as `(none)`. JSON keeps `\"key\": \"\"`, so scripts don't break.\n- [ ] `docs/help/stats.md` says both."
 tags:
 - spare
@@ -224,4 +263,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1681"]}'
+- at: 2026-12-23T22:13:03.646106+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1647","DEV-1664"]}'
+- at: 2026-12-23T22:13:18.807522+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T22:16:13.624612+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T22:16:14.157504+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T22:16:14.544093+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T22:16:17.148697+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T22:16:23.004575+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T22:16:23.237051+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

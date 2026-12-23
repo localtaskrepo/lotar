@@ -48,8 +48,8 @@ pub fn clear_task_field(
     }
     .filter(|value| !value.trim().is_empty());
     // A running job records a cleared assignee for its end (DEV-320), also
-    // when the ticket has none now (DEV-340), as does a job queued in a
-    // serving instance, which this process can't see (DEV-1296).
+    // when the ticket has none now (DEV-340), as does a paused job's retry
+    // waiting in a serving instance, which this process can't see (DEV-1296).
     let mut to_job = field == ClearableField::Assignee && !dry_run && crate::services::instance_writes::served(&ctx.tasks_dir.path);
     if field == ClearableField::Assignee
         && let Some(job) = crate::services::running_jobs::running_job_for_ticket(&ctx.tasks_dir.path, &full_id)
@@ -60,6 +60,7 @@ pub fn clear_task_field(
         to_job = !dry_run;
     }
     let label = field.label();
+    let mut dropped_job = None;
     let (status, message, changed) = match (&current, dry_run) {
         (None, _) if !to_job => ("success", format!("Task {full_id} has no {label}; no changes"), false),
         (Some(old), true) => ("preview", format!("DRY RUN: would clear the {label} of {full_id} (now {old})"), false),
@@ -74,6 +75,7 @@ pub fn clear_task_field(
                 crate::cli::handlers::task::render::render_job_outcome(renderer, &full_id, outcome);
                 return Ok(());
             }
+            dropped_job = receipt.dropped_job;
             if current.is_none() {
                 ("success", format!("Task {full_id} has no {label}; no changes"), false)
             } else {
@@ -82,17 +84,24 @@ pub fn clear_task_field(
         }
     };
     if matches!(renderer.format, OutputFormat::Json) {
-        renderer.emit_json(&serde_json::json!({
+        let mut payload = serde_json::json!({
             "status": status,
             "message": message,
             "task_id": full_id,
             "changed": changed,
             format!("old_{}", field.key()): current,
-        }));
+        });
+        if let Some(dropped) = dropped_job {
+            payload["dropped_job"] = serde_json::json!(dropped);
+        }
+        renderer.emit_json(&payload);
     } else if status == "preview" {
         renderer.emit_info(message);
     } else {
         renderer.emit_success(message);
+        if let Some(dropped) = dropped_job {
+            renderer.emit_info(dropped.message);
+        }
     }
     Ok(())
 }

@@ -25,18 +25,25 @@ impl CommandHandler for EditHandler {
         description_edit(&args).validate()?;
         let Some(select) = args.select.as_deref() else {
             let id = args.id.clone().ok_or("Name the task to edit: a task ID, or --select '<query>'")?;
-            let Some((full_id, updated)) = edit_one(&args, &id, project, resolver, renderer)? else {
+            let Some((full_id, receipt)) = edit_one(&args, &id, project, resolver, renderer)? else {
                 return Ok(());
             };
             if matches!(renderer.format, crate::output::OutputFormat::Json) {
-                renderer.emit_json(&serde_json::json!({
+                let mut payload = serde_json::json!({
                     "status": "success",
                     "message": format!("Task '{}' updated successfully", full_id),
                     "task_id": full_id,
-                    "task": updated,
-                }));
+                    "task": receipt.dto,
+                });
+                if let Some(dropped) = receipt.dropped_job {
+                    payload["dropped_job"] = serde_json::json!(dropped);
+                }
+                renderer.emit_json(&payload);
             } else {
                 renderer.emit_success(format_args!("Task '{}' updated successfully", full_id));
+                if let Some(dropped) = receipt.dropped_job {
+                    renderer.emit_info(dropped.message);
+                }
             }
             return Ok(());
         };
@@ -64,21 +71,32 @@ impl CommandHandler for EditHandler {
 
         let mut updated = Vec::new();
         let mut failed: Vec<(String, String)> = Vec::new();
+        let mut dropped_jobs = Vec::new();
         for id in &ids {
             match edit_one(&args, id, project, resolver, renderer) {
-                Ok(Some((full_id, _))) => updated.push(full_id),
+                Ok(Some((full_id, receipt))) => {
+                    dropped_jobs.extend(receipt.dropped_job.map(|dropped| (full_id.clone(), dropped)));
+                    updated.push(full_id);
+                }
                 Ok(None) => {}
                 Err(error) => failed.push((id.clone(), error.to_string())),
             }
         }
         match renderer.format {
-            crate::output::OutputFormat::Json => renderer.emit_json(&serde_json::json!({
+            crate::output::OutputFormat::Json => {
+                let mut payload = serde_json::json!({
                 "status": if failed.is_empty() { "ok" } else { "error" },
                 "action": "task.edit",
                 "dry_run": args.dry_run,
                 "updated": updated,
                 "failed": failed.iter().map(|(id, error)| serde_json::json!({"id": id, "error": error})).collect::<Vec<_>>(),
-            })),
+                });
+                if !dropped_jobs.is_empty() {
+                    payload["dropped_jobs"] =
+                        dropped_jobs.iter().map(|(id, dropped)| serde_json::json!({"id": id, "job_id": dropped.job_id, "message": dropped.message})).collect();
+                }
+                renderer.emit_json(&payload);
+            }
             _ => {
                 if ids.is_empty() {
                     renderer.emit_info("No tasks match the query");
@@ -88,6 +106,9 @@ impl CommandHandler for EditHandler {
                         updated.len(),
                         if updated.is_empty() { String::new() } else { format!(": {}", updated.join(", ")) }
                     ));
+                }
+                for (_, dropped) in &dropped_jobs {
+                    renderer.emit_info(&dropped.message);
                 }
                 for (id, error) in &failed {
                     renderer.emit_error(format_args!("{id}: {error}"));
@@ -102,7 +123,7 @@ fn description_edit(args: &TaskEditArgs) -> DescriptionEdit {
     DescriptionEdit { append: args.append.clone(), check: args.check.clone(), uncheck: args.uncheck.clone() }
 }
 
-/// Apply the edit to one task. Returns the saved task, or `None` after a
+/// Apply the edit to one task. Returns what the update did, or `None` after a
 /// dry run, which renders its preview.
 fn edit_one(
     args: &TaskEditArgs,
@@ -110,7 +131,7 @@ fn edit_one(
     project: Option<&str>,
     resolver: &TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
-) -> LoTaRResult<Option<(String, crate::api_types::TaskDTO)>> {
+) -> LoTaRResult<Option<(String, crate::services::task_service::TaskUpdateReceipt)>> {
     let TaskEditArgs { title, task_type, priority, reporter, assignee, effort, due, description, tags, untag, fields, dry_run, .. } = args;
     let dry_run = *dry_run;
     let mut ctx = TaskCommandContext::new(resolver, project, Some(id))?;
@@ -232,9 +253,9 @@ fn edit_one(
     }
 
     renderer.log_debug("edit: persisting edits via TaskService");
-    let updated =
-        crate::services::instance_writes::update_with_edit(&mut ctx.storage, &full_id, patch, description_edit(args), &|note| renderer.log_info(note))?.dto;
-    Ok(Some((full_id, updated)))
+    let receipt =
+        crate::services::instance_writes::update_with_edit(&mut ctx.storage, &full_id, patch, description_edit(args), &|note| renderer.log_info(note))?;
+    Ok(Some((full_id, receipt)))
 }
 
 #[cfg(test)]

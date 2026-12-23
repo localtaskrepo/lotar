@@ -1,15 +1,50 @@
 title: lotar add and lotar comment refuse or misread text that starts with a dash
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T19:25:53.997576+00:00
-modified: 2026-12-23T21:31:03.677875+00:00
+modified: 2026-12-23T22:24:17.738982+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1674
+  - DEV-1668
+  - DEV-1679
+comments:
+- date: 2026-12-23T22:24:09.185849+00:00
+  author: claude
+  text: |-
+    Titles and comments that start with a dash are now saved as written, or refused with the form that works.
+
+    - **Saved word for word:** `lotar add "--confine-writes allows edits"`, `lotar comment AB-1 "- bullet one"`; also through `task add`, `task comment` and `c`.
+    - **Refused, with the working form in the error:** `lotar add "-p option ignored"` (also `-D`, `-t`) shows `lotar add -- "<text>"`; `lotar comment AB-1 "-F is ignored"` shows `-m "<text>"`. `"-m is ignored"` was a hidden case: `-m` took it as its value, so the comment lost its beginning. It is refused now too.
+    - **Unchanged:** `--prioritty` and `--mesage="two words"` still get the suggestion; `-pHigh`, `--type=Bug`, `-m"two words"` and text after `--` work as before.
+    - **Limit:** a comment such as `"-mixed results"` still reads as `-m` with `ixed results`. The shell passes the same argument for `-m"ixed results"`, so lotar can't tell them apart. The ticket's "Which reading wins" says so.
+    - **Where:** new `crates/lotar-lib/src/cli/dash_text.rs`; the typo rule of the search syntax is now shared (`typo_distance` in `text_search.rs`). Examples are in `docs/help/add.md` and `docs/help/comment.md`.
+    - **Tests:** `dev1677_dash_text_test.rs`; its five tests for the new behaviour failed before the fix.
+    - **Overlap:** none on `main`. DEV-1668 and DEV-1679 edit other lines of the same two help pages.
+  report:
+    commits:
+    - hash: fc1ec9a49
+      what: titles and comments that start with a dash
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts, run side by side
+    - command: npm run test:changed
+      result: passed
+      reason: no UI spec reaches the change
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1677|^dev281|^dev1637|^comment|preprocess|^cli_|^help|search/)'
+      result: passed
+      reason: 479 tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261223T192815.951Z-1753
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbf5bb1a5c7b07974eb149e88a8a9c344d0fdc0ccb00599bdb1cf2bfc32cabba
 description: |-
   A title or comment that starts with a dash is read as an option. Titles that begin with an option name and comments that begin with a list item are ordinary text, and the errors don't say how to pass them.
 
@@ -32,6 +67,18 @@ description: |-
   - [ ] A misspelled option without a space (`--prioritty`) is still refused, with today's suggestion.
   - [ ] Options with attached values (`-pHigh`, `--type=Bug`, `--description="two words"`) and arguments after `--` work as today.
   - [ ] The help of `lotar add` and `lotar comment` gives an example of text that starts with a dash.
+
+  ## Which reading wins
+
+  Settled while building; the criteria above stay as written.
+
+  - Applies to `lotar add`, `lotar comment`, `lotar c`, `lotar task add` and `lotar task comment`.
+  - An argument is looked at only when it starts with a dash and contains white space, comes before `--`, is not the value of the option before it, and no other argument is the title or comment. Otherwise everything stays as today.
+  - [ ] No option can look like it: saved word for word, also `-fix: flaky test` (`ix: ...` is no output format).
+  - [ ] `lotar add`, valid short option: refused, since the title is missing; the error shows `-- "<text>"`.
+  - [ ] `lotar comment`, valid short option: refused with `-m "<text>"` when white space follows the option letter (`"-m is ignored"`), or when the option isn't `-m` or an existing file for `-F`.
+  - [ ] `-m"two words"` and `-F"my notes.txt"` win over the text reading: the shell passes the same argument for both, and they work today.
+  - [ ] `--name=value with spaces` keeps Clap's error when `name` is an option with a bad value, or a typo of one (`--mesage="two words"`: one mistake, two from eight letters on, as in the search syntax). Saving those would store a typo as the comment.
 tags:
 - spare
 history:
@@ -75,3 +122,41 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T22:18:20.891686+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T22:18:23.960455+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbf5bb1a5c7b07974eb149e88a8a9c344d0fdc0ccb00599bdb1cf2bfc32cabba
+- at: 2026-12-23T22:21:38.243433+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +12 -0 lines
+- at: 2026-12-23T22:22:42.698078+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-23T22:24:09.678827+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1668","DEV-1679"]}'
+- at: 2026-12-23T22:24:17.338625+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T22:24:17.738982+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

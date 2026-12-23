@@ -141,10 +141,15 @@ fn task_file_rel(repo_root: &std::path::Path, tasks_rel: &std::path::Path, parse
 }
 
 /// `{ data }`, plus `deferred` when a running agent job holds the status or
-/// assignee change for its end (DEV-320).
+/// assignee change for its end (DEV-320), and `dropped_job` when the change
+/// took a queued job off the ticket (DEV-1648).
 fn task_change_response(receipt: crate::services::task_service::TaskUpdateReceipt) -> crate::api_server::HttpResponse {
-    match receipt.deferred {
-        Some(deferred) => ok_json(200, json!({"data": receipt.dto, "deferred": deferred})),
-        None => ok_json(200, json!({"data": receipt.dto})),
+    let mut body = json!({"data": receipt.dto});
+    if let Some(deferred) = receipt.deferred {
+        body["deferred"] = json!(deferred);
     }
+    if let Some(dropped) = receipt.dropped_job {
+        body["dropped_job"] = json!(dropped);
+    }
+    ok_json(200, body)
 }

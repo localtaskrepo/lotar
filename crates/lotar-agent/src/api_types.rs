@@ -8,7 +8,7 @@ pub use lotar_core::api_types::*;
 /// waits for the job's end and applies there in place of the `set` of the
 /// `job_completed`, `job_failed` or `job_cancelled` rules, which decide the
 /// fields it cleared (DEV-340). The holder is the job's id.
-pub use lotar_tasks::hooks::{HeldChanges as JobOutcome, HeldField as JobOutcomeField};
+pub use lotar_tasks::hooks::{DroppedWork as DroppedJob, HeldChanges as JobOutcome, HeldField as JobOutcomeField};
 
 /// One line per field of a job's outcome, for command output: "HelpNeeded
 /// will be set when job <id> ends".

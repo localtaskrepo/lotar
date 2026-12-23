@@ -1,15 +1,50 @@
 title: A guessed tag or CODEOWNERS owner that isn't allowed stops lotar add and lotar status instead of being skipped
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T19:30:40.806083+00:00
-modified: 2026-12-23T21:34:27.484938+00:00
+modified: 2026-12-23T22:24:19.003430+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1675
+  - DEV-1677
+  - DEV-1648
+  - DEV-1668
+comments:
+- date: 2026-12-23T22:24:10.288391+00:00
+  author: claude
+  text: |-
+    A guessed tag or `CODEOWNERS` owner that isn't allowed is now skipped, and the command succeeds.
+
+    - **Tag:** `auto_tag_from_path` in `crates/lotar-core/src/utils/task_intel.rs` returns only allowed tags. `lotar add`, MCP `task_create` and adds through `lotar serve` all use it, so one check covers them.
+    - **Still an error in `lotar add`:** a tag you type, or one from `default.tags`, that isn't allowed. MCP doesn't check typed or default tags, before or after this change.
+    - **Comments:** in `CODEOWNERS`, a `#` after whitespace starts a comment.
+    - **Owner:** one that `lotar assignee` would refuse is passed over for the next owner on the line, as teams already are, then for the current user.
+    - **Tests:** four new integration tests failed before the fix and pass now. The test for typed and default tags passed before too: it guards what must stay.
+    - **Docs:** `docs/help/add.md` example corrected, and `docs/help/status.md` says which owners are skipped.
+    - **Overlap:** none with main. DEV-1648 also changes `status.rs` and DEV-1668 also changes `docs/help/status.md`; both merge cleanly with this, and I told those threads and DEV-1677's.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: ae409449a
+      what: skip a guessed tag or CODEOWNERS owner that isn't allowed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (245 targeted tests: tags, CODEOWNERS, status, serve, MCP)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261223T193250.703Z-1755
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed9cbbe8183f9d5d79aee2cfcf4692987068b28c251b67b2947a06c978e200d
 description: |-
   LoTaR guesses a tag from the folder and an owner from `CODEOWNERS`. When the guess isn't allowed, the whole command fails, though the user never typed that value. Found in the spare pass DEV-1675, reproduced on a build of `91d342b06`.
 
@@ -92,3 +127,36 @@ history:
   - field: tags
     old: cli
     new: cli, spare
+- at: 2026-12-23T22:19:47.103483+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T22:19:50.516648+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed9cbbe8183f9d5d79aee2cfcf4692987068b28c251b67b2947a06c978e200d
+- at: 2026-12-23T22:24:09.679013+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1677"]}'
+- at: 2026-12-23T22:24:10.505245+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1648","DEV-1668"]}'
+- at: 2026-12-23T22:24:18.503508+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T22:24:19.003430+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -882,6 +882,62 @@ impl AgentJobService {
         JOB_REGISTRY.lock().ok().and_then(|registry| registry.active_by_ticket.get(ticket_id).cloned())
     }
 
+    /// [`Self::active_job_id`], but not one that only waits in this process's
+    /// queue (DEV-1648). A paused job's retry counts: it goes on with that
+    /// job's work (DEV-604).
+    pub(crate) fn started_job_id(ticket_id: &str) -> Option<String> {
+        let registry = JOB_REGISTRY.lock().ok()?;
+        let job_id = registry.active_by_ticket.get(ticket_id)?;
+        let waits = registry.pending_queue.iter().any(|pending| &pending.job_id == job_id) && !registry.jobs.get(job_id).is_some_and(is_paused_retry);
+        (!waits).then(|| job_id.clone())
+    }
+
+    /// The ticket's jobs waiting in this process's queue, each with the entry
+    /// its start is checked by, without paused jobs' retries (DEV-1648).
+    pub(in crate::services) fn waiting_jobs_on(tasks_dir: &std::path::Path, ticket_id: &str) -> Vec<(String, AgentQueueEntry)> {
+        let root = crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir);
+        let Ok(registry) = JOB_REGISTRY.lock() else {
+            return Vec::new();
+        };
+        registry
+            .pending_queue
+            .iter()
+            .filter(|pending| crate::storage::identity::aliases_match(&pending.ticket_id, ticket_id) && in_folder(&pending.tasks_dir, &root))
+            .filter(|pending| !registry.jobs.get(&pending.job_id).is_some_and(is_paused_retry))
+            .map(|pending| (pending.job_id.clone(), pending.queued_as.clone()))
+            .collect()
+    }
+
+    /// Take a job that still waits in this process's queue off it, cancelled
+    /// because of `text` (DEV-1648); `false` when it started or ended
+    /// meanwhile. It never ran, so no `job_cancelled` rules run.
+    pub(in crate::services) fn drop_waiting_job(id: &str, text: &str) -> bool {
+        let (tasks_dir, entry) = {
+            let Ok(mut registry) = JOB_REGISTRY.lock() else {
+                return false;
+            };
+            let Some(pending) = registry.pending_queue.iter().position(|pending| pending.job_id == id).and_then(|index| registry.pending_queue.remove(index))
+            else {
+                return false;
+            };
+            let entry = registry.jobs.get_mut(id).and_then(|state| {
+                state.record.status = AgentJobStatus::Cancelled;
+                state.record.finished_at = Some(time::now_rfc3339());
+                state.record.last_message = Some(text.to_string());
+                record_and_emit(state, "agent_job_cancelled", None);
+                state.queue_entry.take()
+            });
+            (pending.tasks_dir, entry)
+        };
+        crate::services::agent_active_jobs::unregister_queued(&tasks_dir, id);
+        if let Some(entry) = entry {
+            let _ = AgentQueueService::launched(&tasks_dir, &entry);
+        }
+        flush_event_log();
+        settle_cancelled_job(id);
+        true
+    }
+
     /// Whether no worker of this process still works on the job: its end
     /// automation has run (DEV-322). A job that never got a worker (queued,
     /// then cancelled) is settled too.
@@ -1091,14 +1147,15 @@ impl AgentJobService {
             let Ok(mut registry) = JOB_REGISTRY.lock() else {
                 return;
             };
-            let pending: Vec<String> = registry.pending_queue.iter().map(|pending| pending.job_id.clone()).collect();
+            let waiting: Vec<(String, bool)> = registry.pending_queue.iter().map(|pending| (pending.job_id.clone(), pending.queued_as.for_assignee)).collect();
             // Out of this process's queue first, so no freed slot starts it meanwhile.
             let mut unqueued = Vec::new();
-            for id in &pending {
+            for (id, for_assignee) in &waiting {
                 let Some(entry) = registry.jobs.get(id).filter(|state| state.queue_entry.is_none()).and_then(|state| {
                     let request = state.unrouted_request.clone().or_else(|| state.request.clone())?;
                     let mut entry = AgentQueueEntry::retry_of(&request, state.commit_retry.clone(), state.carried_outcome.clone());
                     entry.ticket_id.clone_from(&state.record.ticket_id);
+                    entry.for_assignee = *for_assignee;
                     entry.queued_at = state.record.queued_at.clone().unwrap_or_else(|| state.record.created_at.clone());
                     Some(entry)
                 }) else {
@@ -1113,7 +1170,7 @@ impl AgentJobService {
             let started = registry
                 .jobs
                 .iter()
-                .filter(|(id, state)| state.record.status == AgentJobStatus::Running && !pending.contains(id))
+                .filter(|(id, state)| state.record.status == AgentJobStatus::Running && !waiting.iter().any(|(waiting, _)| waiting == *id))
                 .map(|(id, _)| id.clone())
                 .collect::<Vec<_>>();
             (unqueued, started)
@@ -1305,4 +1362,9 @@ pub(super) fn takeover_branch(
     header
         .and_then(|header| header.worktree_branch.clone())
         .or_else(|| is_merge_job.then(|| build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id))))
+}
+
+/// Whether the job goes on with one that was paused (DEV-604, DEV-833).
+fn is_paused_retry(state: &AgentJobState) -> bool {
+    state.commit_retry.is_some() || state.carried_outcome.is_some() || state.after_limit
 }

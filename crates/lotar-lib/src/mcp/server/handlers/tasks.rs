@@ -364,18 +364,26 @@ pub(crate) fn handle_task_update(req: JsonRpcRequest) -> JsonRpcResponse {
     let mut storage = Storage::new(&resolver.path.clone());
     match crate::services::instance_writes::update_with_edit(&mut storage, id, patch, edit, &|_| {}) {
         // A running agent job holds a status/assignee change for its end
-        // (DEV-320): the task JSON gains `deferred` and a `message`.
-        Ok(receipt) => match receipt.deferred {
-            Some(deferred) => {
-                let mut value = serde_json::to_value(&receipt.dto).unwrap_or_default();
-                if let Some(object) = value.as_object_mut() {
-                    object.insert("message".into(), json!(crate::api_types::describe_job_outcome(&deferred).join("; ")));
+        // (DEV-320), or the change took a queued job off the ticket
+        // (DEV-1648): the task JSON gains `deferred` or `dropped_job`, and a
+        // `message`.
+        Ok(receipt) if receipt.deferred.is_some() || receipt.dropped_job.is_some() => {
+            let mut value = serde_json::to_value(&receipt.dto).unwrap_or_default();
+            if let Some(object) = value.as_object_mut() {
+                let mut messages = Vec::new();
+                if let Some(deferred) = receipt.deferred {
+                    messages.extend(crate::api_types::describe_job_outcome(&deferred));
                     object.insert("deferred".into(), json!(deferred));
                 }
-                text_result(req.id, &value)
+                if let Some(dropped) = receipt.dropped_job {
+                    messages.push(dropped.message.clone());
+                    object.insert("dropped_job".into(), json!(dropped));
+                }
+                object.insert("message".into(), json!(messages.join("; ")));
             }
-            None => text_result(req.id, &receipt.dto),
-        },
+            text_result(req.id, &value)
+        }
+        Ok(receipt) => text_result(req.id, &receipt.dto),
         Err(e) => task_mutation_error(req.id, e, -32005, "Task update failed", enums, enum_hints.as_ref()),
     }
 }
@@ -541,11 +549,17 @@ pub(crate) fn handle_task_bulk_update(req: JsonRpcRequest) -> JsonRpcResponse {
     let mut failed: Vec<Value> = Vec::new();
 
     let mut deferred: Vec<Value> = Vec::new();
+    let mut dropped_jobs: Vec<Value> = Vec::new();
     for id in ids {
         match crate::services::instance_writes::update_with_edit(&mut storage, &id, patch.clone(), edit.clone(), &|_| {}) {
             Ok(receipt) => {
                 if let Some(outcome) = receipt.deferred {
                     deferred.push(json!({"id": receipt.dto.id, "message": crate::api_types::describe_job_outcome(&outcome).join("; "), "outcome": outcome}));
+                }
+                if let Some(dropped) = receipt.dropped_job {
+                    let mut value = json!(dropped);
+                    value["id"] = json!(receipt.dto.id);
+                    dropped_jobs.push(value);
                 }
                 updated.push(receipt.dto);
             }
@@ -563,6 +577,9 @@ pub(crate) fn handle_task_bulk_update(req: JsonRpcRequest) -> JsonRpcResponse {
         "updated": updated,
         "failed": failed,
     });
+    if !dropped_jobs.is_empty() {
+        payload["dropped_jobs"] = json!(dropped_jobs);
+    }
     if !deferred.is_empty() {
         payload["deferred"] = json!(deferred);
     }

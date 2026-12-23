@@ -1037,3 +1037,13 @@ export interface JobOutcome {
     /** The rules the applied change fires don't set another assignee (DEV-1596). */
     keep_assignee?: boolean
 }
+
+/**
+ * A queued job a status or assignee change took off the queue before it
+ * started (DEV-1648), answered as `dropped_job` next to `data`. `job_id` is
+ * left out for an entry of the queue file, which has no job yet.
+ */
+export interface DroppedJob {
+    job_id?: string
+    message: string
+}

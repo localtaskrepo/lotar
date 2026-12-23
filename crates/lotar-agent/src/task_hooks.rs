@@ -1,7 +1,7 @@
 //! The task services' calls into automation and agent jobs
 //! (`lotar_tasks::hooks`, DEV-634).
 
-use crate::api_types::{JobOutcome, TaskDTO, TaskUpdate};
+use crate::api_types::{DroppedJob, JobOutcome, TaskDTO, TaskUpdate};
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::hooks::{TaskEvent, TaskHooks};
@@ -106,8 +106,9 @@ impl TaskHooks for AgentHooks {
         AgentContextService::carry_on_move(tasks_dir, from, to, source, target);
     }
 
-    /// The agent job running or queued for the ticket holds its lease
-    /// (DEV-320): in this process, or another for the same tasks folder.
+    /// The agent job running on the ticket holds its lease (DEV-320): in this
+    /// process, or another for the same tasks folder. One that only waits in
+    /// a queue holds nothing (DEV-1648), but a paused job's retry does.
     fn work_lease(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String> {
         running_job_id(tasks_dir, ticket_id)
     }
@@ -119,6 +120,10 @@ impl TaskHooks for AgentHooks {
     /// Recorded as the job's outcome, applied when it ends.
     fn hold_changes(&self, tasks_dir: &Path, changes: &JobOutcome) -> std::io::Result<Option<JobOutcome>> {
         agent_active_jobs::record_outcome(tasks_dir, changes)
+    }
+
+    fn drop_waiting_work(&self, tasks_dir: &Path, ticket_id: &str, assignee_changed: bool) -> Option<DroppedJob> {
+        AgentQueueService::drop_unwanted(tasks_dir, ticket_id, assignee_changed)
     }
 
     fn comment_lease(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String> {
@@ -154,7 +159,7 @@ impl TaskHooks for AgentHooks {
 }
 
 fn running_job_id(tasks_dir: &Path, ticket_id: &str) -> Option<String> {
-    AgentJobService::active_job_id(ticket_id).or_else(|| agent_active_jobs::for_ticket_elsewhere(tasks_dir, ticket_id).map(|job| job.job_id))
+    AgentJobService::started_job_id(ticket_id).or_else(|| agent_active_jobs::for_ticket_elsewhere(tasks_dir, ticket_id).map(|job| job.job_id))
 }
 
 /// What each ticket's agent jobs do now (DEV-1292): the running jobs of

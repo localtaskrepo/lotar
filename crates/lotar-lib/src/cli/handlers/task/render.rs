@@ -172,6 +172,7 @@ pub struct PropertySuccess {
     pub old_value: Option<String>,
     pub new_value: Option<String>,
     pub extra_json: Vec<(String, Value)>,
+    pub dropped_job: Option<crate::api_types::DroppedJob>,
 }
 
 impl PropertySuccess {
@@ -194,11 +195,18 @@ impl PropertySuccess {
             old_value,
             new_value,
             extra_json: Vec::new(),
+            dropped_job: None,
         }
     }
 
     pub fn with_extra_json(mut self, key: impl Into<String>, value: Value) -> Self {
         self.extra_json.push((key.into(), value));
+        self
+    }
+
+    /// The queued job the change took off the ticket (DEV-1648).
+    pub fn with_dropped_job(mut self, dropped: Option<crate::api_types::DroppedJob>) -> Self {
+        self.dropped_job = dropped;
         self
     }
 }
@@ -310,7 +318,7 @@ pub fn render_property_preview(renderer: &OutputRenderer, payload: PropertyPrevi
 }
 
 pub fn render_property_success(renderer: &OutputRenderer, payload: PropertySuccess) {
-    let PropertySuccess { task_id, json_message, text_message, text_level, old_field, new_field, old_value, new_value, extra_json } = payload;
+    let PropertySuccess { task_id, json_message, text_message, text_level, old_field, new_field, old_value, new_value, extra_json, dropped_job } = payload;
 
     match renderer.format {
         OutputFormat::Json => {
@@ -323,11 +331,17 @@ pub fn render_property_success(renderer: &OutputRenderer, payload: PropertySucce
             for (key, value) in extra_json {
                 root.insert(key, value);
             }
+            if let Some(dropped) = dropped_job {
+                root.insert("dropped_job".to_string(), serde_json::json!(dropped));
+            }
             let payload = Value::Object(root);
             renderer.emit_json(&payload);
         }
         _ => {
             text_level.emit(renderer, &text_message);
+            if let Some(dropped) = dropped_job {
+                renderer.emit_info(dropped.message);
+            }
         }
     }
 }

@@ -406,6 +406,8 @@ pub struct TaskUpdateReceipt {
     /// Status/assignee changes held for the ticket's work lease holder
     /// instead of applied (DEV-320).
     pub deferred: Option<crate::hooks::HeldChanges>,
+    /// The queued job the update took off the ticket (DEV-1648).
+    pub dropped_job: Option<crate::hooks::DroppedWork>,
 }
 
 /// A comment just written by [`TaskService::push_comment`].
@@ -1181,7 +1183,7 @@ impl TaskService {
         if outcome.changed && Self::link_mentions(storage, &canonical, Some(text), previous_text.as_deref()) {
             dto = Self::get(storage, &canonical, Some(&parsed.project)).unwrap_or(dto);
         }
-        Ok(TaskUpdateReceipt { dto, changed: outcome.changed, deferred: None })
+        Ok(TaskUpdateReceipt { dto, changed: outcome.changed, deferred: None, dropped_job: None })
     }
 
     /// Soft-delete a comment (0-based index, DEV-809): set its `deleted_at`
@@ -1237,7 +1239,7 @@ impl TaskService {
         let config = Self::resolve_config_for_project(storage.root_path.as_path(), &parsed.project);
         let sprint_lookup = Self::load_sprint_lookup(storage);
         let dto = Self::to_dto(&canonical, outcome.after, Some(&sprint_lookup), &config, Timestamp::now());
-        Ok(TaskUpdateReceipt { dto, changed: outcome.changed, deferred: None })
+        Ok(TaskUpdateReceipt { dto, changed: outcome.changed, deferred: None, dropped_job: None })
     }
 
     /// Fail fast for comment/reference mutations addressed to a task that
@@ -1596,7 +1598,7 @@ impl TaskService {
             drop(relationship_context);
             let sprint_lookup = Self::load_sprint_lookup(storage);
             let dto = Self::to_dto(&canonical, effective_existing, Some(&sprint_lookup), &config, Timestamp::now());
-            return Ok(TaskUpdateReceipt { dto, changed: false, deferred: None });
+            return Ok(TaskUpdateReceipt { dto, changed: false, deferred: None, dropped_job: None });
         }
 
         // Automation may refuse the update before it is saved (DEV-955), for
@@ -1666,8 +1668,8 @@ impl TaskService {
             Self::invalidate_config_caches(storage.root_path.as_path());
         }
 
-        let dto = Self::after_update(storage, context, &canonical, &derived, (existing, t), &config, fields_changed);
-        Ok(TaskUpdateReceipt { dto, changed: true, deferred: None })
+        let (dto, dropped_job) = Self::after_update(storage, context, &canonical, &derived, (existing, t), &config, fields_changed);
+        Ok(TaskUpdateReceipt { dto, changed: true, deferred: None, dropped_job })
     }
 
     /// The status and assignee changes the update makes, added to `outcome`
@@ -1889,7 +1891,8 @@ impl TaskService {
     }
 
     /// After a committed update: link the mentions, emit the API event, run
-    /// automation and the hooks (DEV-385, DEV-1061); the updated DTO.
+    /// automation and the hooks (DEV-385, DEV-1061); the updated DTO, and the
+    /// queued job the update took off the ticket (DEV-1648).
     fn after_update(
         storage: &mut Storage,
         context: &TaskUpdateContext,
@@ -1898,13 +1901,18 @@ impl TaskService {
         (existing, t): (Task, Task),
         config: &ResolvedConfig,
         fields_changed: bool,
-    ) -> TaskDTO {
+    ) -> (TaskDTO, Option<crate::hooks::DroppedWork>) {
+        // First of all, so an assignment the rules make now gets its own job.
+        let assignee_changed = existing.assignee != t.assignee;
+        let dropped = (assignee_changed || existing.status != t.status)
+            .then(|| crate::hooks::get().drop_waiting_work(storage.root_path.as_path(), canonical, assignee_changed))
+            .flatten();
         let linked = Self::link_mentions(storage, canonical, t.description.as_deref(), existing.description.as_deref());
         let sprint_lookup = Self::load_sprint_lookup(storage);
         let now = Timestamp::now();
         let previous_dto = Self::to_dto(canonical, existing, Some(&sprint_lookup), config, now);
         let mut dto = Self::to_dto(canonical, t, Some(&sprint_lookup), config, now);
-        if linked {
+        if linked || dropped.is_some() {
             dto = Self::get(storage, canonical, Some(derived)).unwrap_or(dto);
         } else {
             crate::services::epic::attach_progress(storage, [&mut dto]);
@@ -1927,7 +1935,7 @@ impl TaskService {
         // The last child to finish closes its Epic (DEV-1061).
         crate::services::epic::close_finished_parents(storage, &previous_dto, &dto);
 
-        dto
+        (dto, dropped)
     }
 
     /// DEV-102 effective-equality between the projected existing state and
@@ -2378,7 +2386,7 @@ impl TaskService {
         if outcome.changed {
             crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Restored, &dto, None, &[]);
         }
-        Ok(TaskUpdateReceipt { dto, changed: outcome.changed, deferred: None })
+        Ok(TaskUpdateReceipt { dto, changed: outcome.changed, deferred: None, dropped_job: None })
     }
 
     /// Archive a task, or bring it back (`archive == false`), DEV-4: the file
@@ -2439,7 +2447,7 @@ impl TaskService {
         if changed && !archive {
             crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Unarchived, &dto, None, &[]);
         }
-        Ok(TaskUpdateReceipt { dto, changed, deferred: None })
+        Ok(TaskUpdateReceipt { dto, changed, deferred: None, dropped_job: None })
     }
 
     /// Restoration and its preview must not silently skip unreadable layers.

@@ -1,15 +1,49 @@
 title: 'Unreadable LOTAR_* variables are ignored without a warning: LOTAR_AUTO_IDENTITY=0 leaves identity detection on'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T19:30:43.986368+00:00
-modified: 2026-12-23T21:38:53.445205+00:00
+modified: 2026-12-23T22:27:41.216352+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1675
+comments:
+- date: 2026-12-23T22:27:31.556629+00:00
+  author: claude
+  text: |-
+    **An unreadable `LOTAR_*` variable now gives one warning on stderr per command, and the command runs on with the next layer's value.**
+
+    - Example: `LOTAR_AUTO_IDENTITY=0 lotar whoami` names the variable, its value and the accepted values. Stdout and the exit code stay the same. With `--format json` the warning is a JSON line on stderr.
+    - `lotar serve` and `lotar mcp` warn once at start. `serve` still refuses an unreadable `LOTAR_PORT` itself, without a second warning.
+    - With two variables for one setting, the first one set decides, even if unreadable.
+    - `lotar completions` doesn't warn: it doesn't read the config, and shell profiles may run it.
+    - `--log-level error` hides the warning, like other warnings.
+    - **Also changed:** the port and sprint capacity errors in `config set` and `--config` now name the accepted range. That is why the two `config_set_golden.json` files have a large diff.
+    - **Not covered:** values the variable parser accepts but `config set` would refuse, such as `LOTAR_SPRINTS_DEFAULT_LENGTH=banana` or `LOTAR_PORT=0`, still give no warning. Applying those checks to variables would also refuse project names in `LOTAR_PROJECT` that work today.
+    - **Tests:** 634 passed. New: `crates/lotar-lib/tests/dev1680_unreadable_env_test.rs` (7) and one in `cli_serve_port_resolution_test.rs`. Before the fix all 7 failed, six for the missing warning; the completions test failed on a mistake in its own command, so it doesn't show the bug. The `serve` one was added later and not run without the fix.
+    - **Code:** `src/main.rs`, `crates/lotar-core/src/config/env_overrides.rs`, `field_kinds.rs`. Docs: `docs/help/environment.md`.
+    - No conflict with `main`, no test added to the `wall-clock` group, no guidance correction needed.
+  report:
+    commits:
+    - hash: 966f4e0e8
+      what: warn once per command about unreadable LOTAR_* variables
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1680|^cli_serve_port|^cli_serve_features|config|golden|env|whoami|mcp_wire|help|completion/)'
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review and merge agent/DEV-1680
+  job: job-20261223T193314.386Z-1756
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A104f6b32fc7bdaf22a50d5ab8dc8cd19cf14239ccac144e1d9e50f7a6932d254
 description: |-
   A `LOTAR_*` variable with a value LoTaR can't read is ignored without a word, so the setting the user turned on or off keeps its old value. Found in the spare pass DEV-1675, reproduced on a build of `91d342b06`.
 
@@ -91,3 +125,26 @@ history:
   - field: tags
     old: cli
     new: cli, spare
+- at: 2026-12-23T22:19:51.207528+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T22:19:52.569354+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A104f6b32fc7bdaf22a50d5ab8dc8cd19cf14239ccac144e1d9e50f7a6932d254
+- at: 2026-12-23T22:27:41.014369+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T22:27:41.216352+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

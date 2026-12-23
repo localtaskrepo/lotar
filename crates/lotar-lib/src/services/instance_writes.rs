@@ -11,7 +11,7 @@
 //! lock, which says nothing was written, is sent again by a command (DEV-1614).
 
 use crate::api_types::{
-    ApiErrorDetails, JobOutcome, TaskCommentResponse, TaskCreate, TaskDTO, TaskDeleteResponse, TaskMoveRequest, TaskMoveResponse, TaskUpdate,
+    ApiErrorDetails, DroppedJob, JobOutcome, TaskCommentResponse, TaskCreate, TaskDTO, TaskDeleteResponse, TaskMoveRequest, TaskMoveResponse, TaskUpdate,
 };
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::description_edit::DescriptionEdit;
@@ -38,6 +38,13 @@ const EDIT_ATTEMPTS: usize = 50;
 
 /// The process said once where its writes go.
 static NOTED: AtomicBool = AtomicBool::new(false);
+
+/// What a running instance answers to an update, as [`TaskUpdateReceipt`].
+struct UpdateAnswer {
+    dto: TaskDTO,
+    deferred: Option<JobOutcome>,
+    dropped_job: Option<DroppedJob>,
+}
 
 /// The running instance a write goes to.
 pub struct Instance {
@@ -66,10 +73,9 @@ pub fn instance_for(tasks_dir: &Path, project: Option<&str>, note: &dyn Fn(&str)
     reachable.then(|| Instance { url, actor: crate::utils::identity::resolve_current_user_for_project(Some(tasks_dir), project) })
 }
 
-/// Whether a running instance serves `tasks_dir`. It may hold a job for a
-/// ticket queued in its memory, which this process can't see, so a change
-/// back to the current value goes to it to drop what that job recorded
-/// (DEV-1296).
+/// Whether a running instance serves `tasks_dir`. A paused job's retry may
+/// wait in its memory, which this process can't see, so a change back to
+/// the current value goes to it to drop what that job recorded (DEV-1296).
 pub fn served(tasks_dir: &Path) -> bool {
     crate::services::instance::instance_url(tasks_dir).is_some()
 }
@@ -127,7 +133,7 @@ impl Instance {
         Err(error_from(status, &json["error"]))
     }
 
-    fn update(&self, id: &str, patch: &TaskUpdate, expected_modified: Option<&str>, keep_assignee: bool) -> LoTaRResult<(TaskDTO, Option<JobOutcome>)> {
+    fn update(&self, id: &str, patch: &TaskUpdate, expected_modified: Option<&str>, keep_assignee: bool) -> LoTaRResult<UpdateAnswer> {
         let mut body = serde_json::to_value(patch).map_err(json_error)?;
         if let Some(fields) = body.as_object_mut() {
             // A null clears a field over REST; a field the patch leaves alone is left out.
@@ -143,7 +149,8 @@ impl Instance {
         let mut json = self.post("/api/tasks/update", &body)?;
         let dto = serde_json::from_value(json["data"].take()).map_err(json_error)?;
         let deferred = serde_json::from_value(json["deferred"].take()).map_err(json_error)?;
-        Ok((dto, deferred))
+        let dropped_job = serde_json::from_value(json["dropped_job"].take()).map_err(json_error)?;
+        Ok(UpdateAnswer { dto, deferred, dropped_job })
     }
 
     fn comment(&self, id: &str, request: &CommentRequest) -> LoTaRResult<AddedComment> {
@@ -240,7 +247,7 @@ fn forward_receipt(
     let before = TaskService::get_including_deleted(storage, id, project.as_deref()).ok().and_then(|task| serde_json::to_value(task).ok());
     let dto: TaskDTO = data(instance.post(path, body)?)?;
     let changed = before != serde_json::to_value(&dto).ok();
-    Ok(TaskUpdateReceipt { dto, changed, deferred: None })
+    Ok(TaskUpdateReceipt { dto, changed, deferred: None, dropped_job: None })
 }
 
 /// The project of a task id, for the identity the instance gets.
@@ -412,9 +419,9 @@ pub fn update_as_named(storage: &mut Storage, id: &str, patch: TaskUpdate, keep_
         return TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext { keep_assignee, ..TaskUpdateContext::default() });
     };
     let before = TaskService::get(storage, id, project.as_deref()).ok().map(|task| task.modified);
-    let (dto, deferred) = instance.update(id, &patch, None, keep_assignee)?;
+    let UpdateAnswer { dto, deferred, dropped_job } = instance.update(id, &patch, None, keep_assignee)?;
     let changed = before.as_deref() != Some(dto.modified.as_str());
-    Ok(TaskUpdateReceipt { dto, changed, deferred })
+    Ok(TaskUpdateReceipt { dto, changed, deferred, dropped_job })
 }
 
 /// [`update`] that also makes `edit` on the description as it is stored when
@@ -436,7 +443,9 @@ pub fn update_with_edit(storage: &mut Storage, id: &str, mut patch: TaskUpdate, 
     loop {
         patch.description = Some(edit.apply(before.description.as_deref())?);
         match instance.update(id, &patch, Some(&before.modified), false) {
-            Ok((dto, deferred)) => return Ok(TaskUpdateReceipt { changed: before.modified != dto.modified, dto, deferred }),
+            Ok(UpdateAnswer { dto, deferred, dropped_job }) => {
+                return Ok(TaskUpdateReceipt { changed: before.modified != dto.modified, dto, deferred, dropped_job });
+            }
             Err(LoTaRError::Conflict(message)) => {
                 let now = TaskService::get(storage, id, project.as_deref())?;
                 if attempt == EDIT_ATTEMPTS || now.modified == before.modified {

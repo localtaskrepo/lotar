@@ -14,7 +14,7 @@ Endpoints with quick examples. For full schema see [OpenAPI](../openapi.json).
   is a 400). `ids` (CSV, at most 100, case-insensitive) returns only those tasks that match the filters, with
   `positions` (each one's index in the full filtered order) and the full `total`; `limit` and `offset` do not apply.
 - GET  /api/tasks/get?id=ID[&project=PREFIX][&include_deleted=true] -> { data: TaskDTO }; deleted tasks are hidden unless explicitly included. Every `TaskDTO` has `url` (`<server.public_url>/task/<ID>`) while [`server.public_url`](./config-reference.md) is set
-- POST /api/tasks/update (TaskUpdateRequest) -> { data: TaskDTO, deferred?: JobOutcome }; `deferred` when an agent job runs on the ticket and holds the status/assignee change for its end ([details](agent.md#status-and-assignee-during-a-job)); optional `expected_modified` -> 409 CONFLICT if the task changed since; optional `keep_assignee: true` with `assignee`: automation rules this change fires set no other assignee
+- POST /api/tasks/update (TaskUpdateRequest) -> { data: TaskDTO, deferred?: JobOutcome, dropped_job?: DroppedJob }; `deferred` when an agent job runs on the ticket and holds the status/assignee change for its end ([details](agent.md#status-and-assignee-during-a-job)); `dropped_job` when the change took the ticket's queued job off the queue; optional `expected_modified` -> 409 CONFLICT if the task changed since; optional `keep_assignee: true` with `assignee`: automation rules this change fires set no other assignee
 - POST /api/tasks/delete ({ id, hard?: bool }[?project=PREFIX]) -> { data: { deleted: bool, hard: bool, warnings: string[] } }; defaults to soft delete; hard deletion retains attachment blobs and warns about their references and incoming task relationships
 - POST /api/tasks/restore ({ id }[?project=PREFIX]) -> { data: TaskDTO }; restores a soft-deleted task without changing `modified`
 - POST /api/tasks/archive and /api/tasks/unarchive ({ id }[?project=PREFIX]) -> { data: TaskDTO }; moves the task into its project's `@archive` folder (read-only) or back, without changing `modified`
@@ -85,7 +85,7 @@ Endpoints with quick examples. For full schema see [OpenAPI](../openapi.json).
 More endpoints (request and response shapes are in [OpenAPI](../openapi.json)):
 
 Tasks
-- POST /api/tasks/status ({ id, status }) -> { data: TaskDTO, deferred?: JobOutcome }; same validation and agent-job handling as `lotar status`
+- POST /api/tasks/status ({ id, status }) -> { data: TaskDTO, deferred?: JobOutcome, dropped_job?: DroppedJob }; same validation and agent-job handling as `lotar status`
 - POST /api/tasks/comment ({ id, text, report? }) -> { data: TaskDTO }; `report` is a hand-off report (`commits`, `checks`, `next`; see [lotar comment](./comment.md#hand-off-reports)), refused with 400 when a commit is not a hash or a check result is not `passed`, `failed` or `not_run`
   With `{ id, text, question }`, the same text and option keys as an open question return HTTP 200 with `{ data: TaskDTO, skipped: true, open_question: "<date>" }`.
 - POST /api/tasks/comment/update ({ id, index, text }) -> { data: TaskDTO }; `index` is the comment's position, starting at 0 and counting deleted comments; a deleted comment is refused

@@ -496,6 +496,12 @@ pub struct AgentQueueEntry {
     /// provider slot on the machine while its provider is full.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub first: bool,
+    /// Queued for the ticket's assignee, with no other job at work on it: the
+    /// entry leaves the queue once the ticket is unassigned or someone
+    /// else's (DEV-1648). Not set for a job someone started for another
+    /// profile, a follow-up to a running job, or a paused job's retry.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub for_assignee: bool,
 }
 
 /// A moved entry and its place in the queue, from 1.
@@ -605,6 +611,7 @@ impl AgentQueueEntry {
             queued_on_done: None,
             quota_function: quota_function_of(req.quota_function.as_deref()),
             first: false,
+            for_assignee: false,
         }
     }
 
@@ -723,11 +730,11 @@ impl WorkerState {
 impl AgentQueueService {
     #[expect(clippy::needless_pass_by_value, reason = "the caller hands this value over and does not use it afterwards")]
     pub fn enqueue(tasks_dir: &Path, req: AgentJobCreateRequest) -> LoTaRResult<bool> {
-        Self::enqueue_entry(tasks_dir, queue_entry(&req)?)
+        Self::enqueue_entry(tasks_dir, mark_for_assignee(tasks_dir, queue_entry(&req)?))
     }
 
     pub(crate) fn enqueue_job(tasks_dir: &Path, req: &AgentJobCreateRequest, id: &str, queued_at: &str) -> LoTaRResult<bool> {
-        let mut entry = queue_entry(req)?;
+        let mut entry = mark_for_assignee(tasks_dir, queue_entry(req)?);
         entry.job_id = Some(id.to_string());
         entry.queued_at = queued_at.to_string();
         Self::enqueue_entry(tasks_dir, entry)
@@ -754,6 +761,10 @@ impl AgentQueueService {
             // An entry left by a deleted ticket whose ID this one reuses
             // gives way to this one (DEV-843).
             state.pending.retain(|item| !(same(item) && is_other_ticket(item, entry.ticket_created.as_deref())));
+            // Now queued for the assignee, whoever asked for it first.
+            if entry.for_assignee {
+                state.pending.iter_mut().filter(|item| same(item)).for_each(|item| item.for_assignee = true);
+            }
             // Asked again on a done ticket: the waiting entry is now that
             // deliberate follow-up, which the done status doesn't stop (DEV-961).
             // It runs the new request, not the one queued before (DEV-961).
@@ -821,9 +832,20 @@ impl AgentQueueService {
             // A retry kept off its usage fallback stays off it until the fallback resets (DEV-1020).
             let (fallback_not_before, fallback_limited) = (parked.fallback_not_before.clone(), parked.fallback_limited.clone());
             let priority = ticket_priority(tasks_dir, &parked.ticket_id);
+            // Only a ticket still its agent's gets its parked job back.
+            let for_assignee = commit_retry.is_none() && carried_outcome.is_none() && !parked.agent.is_empty();
             moved = queue_entry(&parked.request()).map(|entry| {
-                let entry =
-                    AgentQueueEntry { commit_retry, carried_outcome, fallback_not_before, fallback_limited, priority, ticket_created, queued_on_done, ..entry };
+                let entry = AgentQueueEntry {
+                    commit_retry,
+                    carried_outcome,
+                    fallback_not_before,
+                    fallback_limited,
+                    priority,
+                    ticket_created,
+                    queued_on_done,
+                    for_assignee,
+                    ..entry
+                };
                 state.parked.remove(index);
                 if !state.pending.iter().any(|item| {
                     crate::storage::identity::aliases_match(&item.ticket_id, &entry.ticket_id) && item.agent == entry.agent && item.runner == entry.runner
@@ -875,6 +897,45 @@ impl AgentQueueService {
             }
         })?;
         Ok(removed)
+    }
+
+    /// Drop the ticket's jobs that wait to start, in the queue file or this
+    /// process, once it is done or no longer their agent's, and say so on
+    /// the ticket (DEV-1648). A job queued for another reason than the
+    /// assignment goes only from this process's queue, and only when
+    /// `assignee_changed` to another agent: while it waits there, that agent
+    /// gets no job of its own.
+    pub(crate) fn drop_unwanted(tasks_dir: &Path, ticket_id: &str, assignee_changed: bool) -> Option<crate::api_types::DroppedJob> {
+        let mut dropped = Vec::new();
+        let mut drops = CHANGE_DROPS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let already = dropped_for_latest_change(&mut drops, tasks_dir, ticket_id);
+        for (job_id, entry) in AgentJobService::waiting_jobs_on(tasks_dir, ticket_id) {
+            let text =
+                if entry.for_assignee { unwanted_text(tasks_dir, &entry) } else { assignee_changed.then(|| other_agent_text(tasks_dir, &entry)).flatten() };
+            if let Some(text) = text
+                && AgentJobService::drop_waiting_job(&job_id, &text)
+            {
+                dropped.push((entry, Some(job_id), text));
+            }
+        }
+        // Not over the comments: their rules may update a ticket.
+        drop(drops);
+        let queued = read_queue(tasks_dir).ok().flatten().map(|state| state.pending).unwrap_or_default();
+        for entry in queued.into_iter().filter(|entry| entry.for_assignee && crate::storage::identity::aliases_match(&entry.ticket_id, ticket_id)) {
+            if let Some(text) = unwanted_text(tasks_dir, &entry)
+                && take_waiting(tasks_dir, &entry)
+            {
+                dropped.push((entry.clone(), entry.job_id, text));
+            }
+        }
+        for (entry, _, text) in &dropped {
+            let _ = comment_entry_ticket(tasks_dir, entry, text);
+        }
+        let jobs: Vec<_> =
+            already.into_iter().chain(dropped.into_iter().map(|(_, job_id, message)| crate::api_types::DroppedJob { job_id, message })).collect();
+        let message = jobs.iter().map(|job| job.message.as_str()).collect::<Vec<_>>().join(" ");
+        let job_id = jobs.iter().find_map(|job| job.job_id.clone());
+        (!jobs.is_empty()).then_some(crate::api_types::DroppedJob { job_id, message })
     }
 
     /// Remove all pending entries from the queue. Returns the number removed.
@@ -2089,6 +2150,13 @@ fn start_entry(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<bool> {
     if entry.job_id.is_none() && crate::services::automation_service::queued_stage_refusal(tasks_dir, &req).is_some() {
         return Ok(false);
     }
+    if entry.for_assignee
+        && let Some(text) = unwanted_text(tasks_dir, &entry)
+    {
+        eprintln!("[lotar][warn] {}: {text}", entry.ticket_id);
+        let _ = comment_entry_ticket(tasks_dir, &entry, &text);
+        return Ok(false);
+    }
     // A prerequisite can reopen while the job waits, and a check that failed
     // at assignment is tried again here (DEV-524). An open one parks the job
     // until it is done (DEV-530).
@@ -2113,7 +2181,7 @@ fn stale_entry_reason(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option<Strin
 /// one for `req` that knows its ticket as it is now.
 pub(crate) fn held_job_entry(tasks_dir: &Path, req: &AgentJobCreateRequest, queued: Option<&AgentQueueEntry>) -> AgentQueueEntry {
     queued.cloned().unwrap_or_else(|| {
-        let entry = AgentQueueEntry::retry_of(req, None, None);
+        let entry = mark_for_assignee(tasks_dir, AgentQueueEntry::retry_of(req, None, None));
         AgentQueueEntry {
             ticket_created: ticket_created(tasks_dir, &entry.ticket_id),
             queued_on_done: ticket_done(tasks_dir, &entry.ticket_id).map(|done| done.since),
@@ -2145,6 +2213,122 @@ pub(crate) fn held_job_refusal(tasks_dir: &Path, entry: &AgentQueueEntry, req: &
         return None;
     }
     crate::services::automation_service::queued_stage_refusal(tasks_dir, req)
+}
+
+/// `entry` with [`AgentQueueEntry::for_assignee`] as its ticket is now.
+fn mark_for_assignee(tasks_dir: &Path, entry: AgentQueueEntry) -> AgentQueueEntry {
+    let assigned = || {
+        let storage = crate::storage::manager::Storage::new(tasks_dir);
+        let task = crate::services::task_service::TaskService::get(&storage, &entry.ticket_id, None).ok()?;
+        Some(is_agents(task.assignee.as_deref()?, &entry.agent))
+    };
+    // A job that only runs its end rules still assigns the next agent.
+    let busy = || {
+        AgentJobService::has_active_job(&entry.ticket_id)
+            || crate::services::agent_active_jobs::for_ticket(tasks_dir, &entry.ticket_id)
+                .is_some_and(|job| !crate::services::agent_active_jobs::is_ending(tasks_dir, &job.job_id))
+    };
+    let for_assignee = !entry.agent.is_empty() && assigned() == Some(true) && !busy();
+    AgentQueueEntry { for_assignee, ..entry }
+}
+
+/// Whether `assignee` names the agent profile `agent`.
+fn is_agents(assignee: &str, agent: &str) -> bool {
+    assignee.trim().trim_start_matches('@').eq_ignore_ascii_case(agent.trim().trim_start_matches('@'))
+}
+
+/// Why the job of `entry`, queued for its ticket's assignee, isn't wanted
+/// any more (DEV-1648): the ticket is done or no longer its agent's.
+pub(crate) fn unwanted_text(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option<String> {
+    let left = |reason: &str| Some(format!("The queued {} job left the queue without starting: {reason}.", entry_label(entry)));
+    if let Some(reason) = entry_ticket_done(tasks_dir, entry) {
+        return left(&reason);
+    }
+    let storage = crate::storage::manager::Storage::new(tasks_dir);
+    let task = crate::services::task_service::TaskService::get(&storage, &entry.ticket_id, None).ok()?;
+    match task.assignee.as_deref().map(str::trim).filter(|assignee| !assignee.is_empty()) {
+        None => left(&format!("{} was unassigned while it waited", task.id)),
+        Some(assignee) if is_agents(assignee, &entry.agent) => None,
+        Some(assignee) => other_agent_text(tasks_dir, entry).or_else(|| left(&format!("{} was assigned to {assignee} while it waited", task.id))),
+    }
+}
+
+/// [`unwanted_text`] when the ticket is another agent profile's now, worded
+/// as the start check of `queued_stage_refusal`.
+fn other_agent_text(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option<String> {
+    let storage = crate::storage::manager::Storage::new(tasks_dir);
+    let task = crate::services::task_service::TaskService::get(&storage, &entry.ticket_id, None).ok()?;
+    let config = crate::config::resolution::config_for_project(tasks_dir, task.id.rsplit_once('-').map(|(project, _)| project)).ok()?;
+    let now = task.assignee.as_deref()?.strip_prefix('@').filter(|name| config.is_agent(name) && !is_agents(name, &entry.agent))?;
+    Some(format!("The queued {} job didn't start: {} is assigned to @{now} now.", entry_label(entry), task.id))
+}
+
+/// Take `entry` out of the queue file; `false` when a worker took it or it
+/// left meanwhile.
+fn take_waiting(tasks_dir: &Path, entry: &AgentQueueEntry) -> bool {
+    let mut taken = false;
+    let _ = with_locked_queue(tasks_dir, |state| {
+        if let Some(index) = state.pending.iter().position(|item| same_entry(item, entry) && item.queued_at == entry.queued_at) {
+            state.pending.remove(index);
+            taken = true;
+        }
+    });
+    taken
+}
+
+/// A job this process's queue dropped at its own look, and the ticket change
+/// it went for, for the update that made the change to report (DEV-1648).
+struct ChangeDrop {
+    tasks_dir: PathBuf,
+    ticket_id: String,
+    change: Option<String>,
+    job: crate::api_types::DroppedJob,
+}
+
+/// The latest [`ChangeDrop`]s. Locked while jobs are dropped, so an update
+/// finds a job either waiting or here.
+static CHANGE_DROPS: Mutex<Vec<ChangeDrop>> = Mutex::new(Vec::new());
+const CHANGE_DROPS_KEPT: usize = 32;
+
+/// When the ticket's latest recorded change was made, which tells it from others.
+fn latest_change(tasks_dir: &Path, ticket_id: &str) -> Option<String> {
+    let storage = crate::storage::manager::Storage::new(tasks_dir);
+    let task = crate::services::task_service::TaskService::get(&storage, ticket_id, None).ok()?;
+    task.history.last().map(|change| change.at.clone())
+}
+
+/// Drop a job waiting in this process because of its ticket's latest change,
+/// and say so on the ticket.
+pub(crate) fn drop_for_change(tasks_dir: &Path, entry: &AgentQueueEntry, job_id: &str, text: &str) {
+    {
+        let mut drops = CHANGE_DROPS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let change = latest_change(tasks_dir, &entry.ticket_id);
+        if !AgentJobService::drop_waiting_job(job_id, text) {
+            return;
+        }
+        if drops.len() >= CHANGE_DROPS_KEPT {
+            drops.remove(0);
+        }
+        drops.push(ChangeDrop {
+            tasks_dir: canonical_tasks_dir(tasks_dir),
+            ticket_id: entry.ticket_id.clone(),
+            change,
+            job: crate::api_types::DroppedJob { job_id: Some(job_id.to_string()), message: text.to_string() },
+        });
+    }
+    let _ = comment_entry_ticket(tasks_dir, entry, text);
+}
+
+/// The job this process already dropped for the ticket's latest change.
+fn dropped_for_latest_change(drops: &mut Vec<ChangeDrop>, tasks_dir: &Path, ticket_id: &str) -> Option<crate::api_types::DroppedJob> {
+    let root = canonical_tasks_dir(tasks_dir);
+    let on_ticket = |drop: &ChangeDrop| drop.tasks_dir == root && crate::storage::identity::aliases_match(&drop.ticket_id, ticket_id);
+    if !drops.iter().any(on_ticket) {
+        return None;
+    }
+    let change = latest_change(tasks_dir, ticket_id);
+    let index = drops.iter().position(|drop| on_ticket(drop) && drop.change.is_some() && drop.change == change)?;
+    Some(drops.remove(index).job)
 }
 
 /// When the ticket `ticket_id` (or the one it moved to) was created; `None`
@@ -7321,6 +7505,52 @@ agents:
             set_done(&mut storage);
         }
         (tasks_dir, storage)
+    }
+
+    /// DEV-1648: clearing the assignee takes the assignee's entry off the
+    /// queue file at once and says so; a paused job's retry and a job queued
+    /// while the ticket was nobody's stay.
+    #[test]
+    fn clearing_the_assignee_drops_only_the_entry_queued_for_it() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue").to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "default:\n  project: CLR\n").unwrap();
+        let mut storage = crate::storage::manager::Storage::new(&tasks_dir);
+        let req = AgentJobCreateRequest { ticket_id: "CLR-1".into(), prompt: "p".into(), agent: Some("fix".into()), ..Default::default() };
+        let create = crate::api_types::TaskCreate { title: "Clear me".to_string(), project: Some("CLR".to_string()), ..Default::default() };
+        crate::services::task_service::TaskService::create(&mut storage, create).unwrap();
+        let mut assign = |assignee: &str| {
+            let patch = crate::api_types::TaskUpdate { assignee: Some(assignee.into()), ..Default::default() };
+            let context = crate::services::task_service::TaskUpdateContext::default();
+            crate::services::task_service::TaskService::update_with_receipt(&mut storage, "CLR-1", patch, context).unwrap()
+        };
+        let waiting = || AgentQueueService::list_pending(&tasks_dir).unwrap();
+
+        assert!(AgentQueueService::enqueue(&tasks_dir, req.clone()).unwrap());
+        assert!(!waiting()[0].for_assignee, "the ticket is nobody's");
+        assign("@fix");
+        assert_eq!(assign("").dropped_job, None);
+        assert_eq!(waiting().len(), 1, "a job started by hand stays");
+        assert!(AgentQueueService::remove(&tasks_dir, "CLR-1").unwrap());
+
+        assign("@fix");
+        AgentQueueService::enqueue_entry(&tasks_dir, AgentQueueEntry::retry_of(&req, None, None)).unwrap();
+        assert_eq!(assign("").dropped_job, None);
+        assert_eq!(waiting().len(), 1, "a paused job's retry stays");
+        assert!(AgentQueueService::remove(&tasks_dir, "CLR-1").unwrap());
+
+        assign("@fix");
+        assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
+        assert!(waiting()[0].for_assignee);
+        let receipt = assign("");
+        let text = "The queued @fix job left the queue without starting: CLR-1 was unassigned while it waited.";
+        assert_eq!(receipt.dropped_job, Some(crate::api_types::DroppedJob { job_id: None, message: text.to_string() }));
+        assert!(receipt.changed && receipt.deferred.is_none());
+        assert_eq!(receipt.dto.comments.iter().map(|comment| comment.text.as_str()).collect::<Vec<_>>(), [text]);
+        assert!(waiting().is_empty());
     }
 
     /// DEV-961: DEV-940's @fix job, queued while it was open, waited for

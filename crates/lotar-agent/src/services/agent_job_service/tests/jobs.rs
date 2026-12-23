@@ -1410,6 +1410,28 @@ fn a_held_job_does_not_start_once_its_ticket_is_gone() {
     assert_eq!((status.as_str(), summary.as_deref()), ("cancelled", Some("The queued job left the queue without starting: AJB-1 no longer exists.")));
 }
 
+/// DEV-1648: the queue's own look may come between an update's save and its
+/// hook. The update still reports the job, once; a later change doesn't.
+#[test]
+#[cfg(feature = "machine")]
+fn an_update_reports_the_job_the_queue_dropped_for_it_first() {
+    let changed = |at: &str| format!("history:\n  - at: '{at}'\n    changes:\n      - field: assignee\n        old: '@fix'\n");
+    for (later, reported) in [(false, true), (true, false)] {
+        let held = HeldJobTicket::new();
+        held.ticket("@fix", "");
+        let job = held.queue("fix");
+        held.ticket("", &changed("2026-01-02T00:00:00Z"));
+        let (status, summary) = HeldJobTicket::after_a_look(&job);
+        assert_eq!(status, "cancelled");
+        if later {
+            held.ticket("", &changed("2026-01-03T00:00:00Z"));
+        }
+        let expected = crate::api_types::DroppedJob { job_id: Some(job), message: summary.unwrap() };
+        assert_eq!(AgentQueueService::drop_unwanted(&held.tasks_dir, "AJB-1", true), reported.then_some(expected), "later change: {later}");
+        assert_eq!(AgentQueueService::drop_unwanted(&held.tasks_dir, "AJB-1", true), None);
+    }
+}
+
 #[test]
 #[cfg(feature = "machine")]
 fn a_held_job_does_not_start_once_its_ticket_is_done() {
@@ -1422,7 +1444,10 @@ fn a_held_job_does_not_start_once_its_ticket_is_done() {
     )
     .unwrap();
     let (status, summary) = HeldJobTicket::after_a_look(&job);
-    assert_eq!((status.as_str(), summary.as_deref()), ("cancelled", Some("The queued job left the queue without starting: AJB-1 went Done while it waited.")));
+    assert_eq!(
+        (status.as_str(), summary.as_deref()),
+        ("cancelled", Some("The queued @fix job left the queue without starting: AJB-1 went Done while it waited."))
+    );
     assert_eq!(held.last_comment().as_deref(), Some("The queued @fix job left the queue without starting: AJB-1 went Done while it waited."));
 }
 

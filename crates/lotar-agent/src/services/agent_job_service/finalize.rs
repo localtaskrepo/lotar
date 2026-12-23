@@ -4,16 +4,14 @@ use super::*;
 use crate::config::AgentConfigExt;
 use crate::errors::AgentResult;
 
-pub(super) fn finalize_cancelled_job(job_id: &str) {
+/// Close a cancelled job's record and log, once: it no longer counts as its
+/// ticket's job. Returns the record and its agent's session.
+pub(super) fn settle_cancelled_job(job_id: &str) -> Option<(AgentJobRecord, Option<String>)> {
     let record = {
-        let Ok(mut registry) = JOB_REGISTRY.lock() else {
-            return;
-        };
-        let Some(state) = registry.jobs.get_mut(job_id) else {
-            return;
-        };
+        let mut registry = JOB_REGISTRY.lock().ok()?;
+        let state = registry.jobs.get_mut(job_id)?;
         if state.record.status != AgentJobStatus::Cancelled || state.cancellation_finalized {
-            return;
+            return None;
         }
         state.cancellation_finalized = true;
         state.record.finished_at = Some(time::now_rfc3339());
@@ -35,6 +33,13 @@ pub(super) fn finalize_cancelled_job(job_id: &str) {
         job_id,
         crate::services::agent_log_service::JobStatusLine { agent_session: agent_session.clone(), ..record.log_status() },
     );
+    Some((record, agent_session))
+}
+
+pub(super) fn finalize_cancelled_job(job_id: &str) {
+    let Some((record, agent_session)) = settle_cancelled_job(job_id) else {
+        return;
+    };
     // harnessmux can't interrupt a T3 Code thread, so its run went on after the cancel (DEV-899).
     if let Some(thread) = agent_session.as_deref() {
         runner_backend_named(&record.runner).stop_cancelled(job_id, &record.tasks_dir, &record.ticket_id, record.agent_profile.as_deref(), thread);

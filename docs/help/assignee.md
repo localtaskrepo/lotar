@@ -22,7 +22,7 @@ lotar status <TASK_ID> <NEW_STATUS> --assignee <NEW_ASSIGNEE>
 - `--dry-run`, `-n` - Show the change without saving it
 - `--explain`, `-e` - Explain how the value was validated and normalized
 
-While an agent job runs on the ticket, a new or cleared assignee is recorded for the job's end and the command says so (`ravi will be assigned when job <id> ends`); see [Status and assignee during a job](agent.md#status-and-assignee-during-a-job).
+While an agent job runs on the ticket, a new or cleared assignee is recorded for the job's end and the command says so (`ravi will be assigned when job <id> ends`); see [Status and assignee during a job](agent.md#status-and-assignee-during-a-job). A job that is only queued holds nothing: the change applies at once, the assignee's queued job leaves the queue unstarted, and the command says so.
 
 ## Examples
 

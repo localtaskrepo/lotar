@@ -117,8 +117,8 @@ fn handle_set_assignee(
     // A job run by a lotar-agent-wrapper process can't record an outcome
     // (no job record); refuse as before. Other running jobs get the change
     // as their outcome (DEV-320), the current assignee set back included:
-    // it drops a recorded one (DEV-340), also for a job queued in a serving
-    // instance, which this process can't see (DEV-1296).
+    // it drops a recorded one (DEV-340), also for a paused job's retry waiting
+    // in a serving instance, which this process can't see (DEV-1296).
     let running_job = running_job_for_ticket(&ctx.tasks_dir.path, full_id);
     let to_job = !dry_run
         && (running_job.as_ref().is_some_and(|job| job.takes_ticket_changes(&ctx.tasks_dir.path, full_id))
@@ -167,7 +167,7 @@ fn handle_set_assignee(
     }
     let updated = receipt.dto;
 
-    render_assignee_success(renderer, full_id, previous.as_deref(), updated.assignee.as_deref());
+    render_assignee_success(renderer, full_id, previous.as_deref(), updated.assignee.as_deref(), receipt.dropped_job);
     Ok(())
 }
 
@@ -211,7 +211,13 @@ fn render_assignee_dry_run(renderer: &OutputRenderer, task_id: &str, old_assigne
     render_property_preview(renderer, preview);
 }
 
-fn render_assignee_success(renderer: &OutputRenderer, task_id: &str, old_assignee: Option<&str>, new_assignee: Option<&str>) {
+fn render_assignee_success(
+    renderer: &OutputRenderer,
+    task_id: &str,
+    old_assignee: Option<&str>,
+    new_assignee: Option<&str>,
+    dropped_job: Option<crate::api_types::DroppedJob>,
+) {
     let old_display = old_assignee.unwrap_or("-");
     let new_display = new_assignee.unwrap_or("-");
     let success = PropertySuccess::new(
@@ -222,6 +228,7 @@ fn render_assignee_success(renderer: &OutputRenderer, task_id: &str, old_assigne
         new_assignee.map(|value| value.to_string()),
         format!("Task {} assignee changed from {} to {}", task_id, old_display, new_display),
         format!("Task {} assignee changed: {} -> {}", task_id, old_display, new_display),
-    );
+    )
+    .with_dropped_job(dropped_job);
     render_property_success(renderer, success);
 }

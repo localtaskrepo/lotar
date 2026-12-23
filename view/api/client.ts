@@ -116,6 +116,7 @@ import type {
     SyncValidateRequest,
     SyncValidateResponse,
     TaskCreate,
+    TaskChangeResponse,
     TaskDTO,
     TaskOrderRequest,
     TaskOrderResponse,
@@ -271,9 +272,10 @@ async function postTaskChange(path: string, body: unknown): Promise<TaskDTO> {
     })
     forgetSharedGets()
     return parseEnvelope('POST', path, res, (envelope) => {
-        if (!envelope.deferred) return
+        const { deferred } = envelope as Partial<TaskChangeResponse>
+        if (!deferred) return
         for (const feature of features.value) {
-            const held = feature.describeDeferred(envelope.deferred)
+            const held = feature.describeDeferred(deferred)
             if (held) showToast(held.message, held.title, 6000)
         }
     })

@@ -15,6 +15,8 @@ import type {
     AgentProviderHealthConfig,
     AgentStallConfig,
     AgentWorktreeConfig,
+    DroppedJob,
+    JobOutcome,
 } from './agentTypes'
 
 export type TaskStatus = string
@@ -1521,6 +1523,12 @@ export interface ApiEnvelope<T> {
     data: T
     meta?: unknown
     error?: { code: string; message: string; details?: ApiErrorDetails }
+}
+
+/** `/api/tasks/update` and `/api/tasks/status`: the task, and what the change meant for its agent job. */
+export interface TaskChangeResponse extends ApiEnvelope<TaskDTO> {
+    deferred?: JobOutcome
+    dropped_job?: DroppedJob
 }
 
 /** `error.details`: which service error the answer names. Read `reason`, not the message text. */

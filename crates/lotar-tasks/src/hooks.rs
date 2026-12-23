@@ -11,7 +11,9 @@
 //! A ticket's *work lease* (DEV-1209) is held by whoever works on it now:
 //! while it is held, a status or assignee change from anyone but the holder
 //! is held back for it ([`TaskHooks::hold_changes`]) and applied when it lets
-//! go. Other fields stay editable.
+//! go. Other fields stay editable. Work that only waits to start holds no
+//! lease: the change applies at once, and work it leaves without its reason
+//! is dropped ([`TaskHooks::drop_waiting_work`], DEV-1648).
 
 use crate::api_types::{TaskDTO, TaskUpdate};
 use crate::config::types::ResolvedConfig;
@@ -68,6 +70,16 @@ impl HeldChanges {
     pub fn is_empty(&self) -> bool {
         self.status.is_none() && self.assignee.is_none() && self.cleared.is_empty()
     }
+}
+
+/// Work that waited to start and left the queue because an update took its
+/// reason away (DEV-1648).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DroppedWork {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job_id: Option<String>,
+    /// What was dropped and why, also written on the ticket.
+    pub message: String,
 }
 
 /// An update's check, prepared before the task locks (DEV-955).
@@ -179,6 +191,10 @@ pub trait TaskHooks: Sync {
     /// changes recorded so far); `None` when it no longer holds the lease,
     /// so the caller applies them directly.
     fn hold_changes(&self, tasks_dir: &Path, changes: &HeldChanges) -> std::io::Result<Option<HeldChanges>>;
+    /// A saved update changed the ticket's status or assignee: drop the work
+    /// that still waits to start and isn't wanted any more, before automation
+    /// sees the change, and comment on the ticket (DEV-1648).
+    fn drop_waiting_work(&self, tasks_dir: &Path, ticket_id: &str, assignee_changed: bool) -> Option<DroppedWork>;
     /// The lease holder a comment the caller writes on the ticket comes
     /// from, recorded on the comment (DEV-1356).
     fn comment_lease(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String>;
@@ -220,6 +236,9 @@ impl TaskHooks for NoHooks {
     }
     fn hold_changes(&self, _: &Path, _: &HeldChanges) -> std::io::Result<Option<HeldChanges>> {
         Ok(None)
+    }
+    fn drop_waiting_work(&self, _: &Path, _: &str, _: bool) -> Option<DroppedWork> {
+        None
     }
     fn comment_lease(&self, _: &Path, _: &str) -> Option<String> {
         None

@@ -126,8 +126,8 @@ fn handle_set_status(
     // A running agent job keeps the change for its end (DEV-320); what the
     // command names is its outcome, without an auto-assigned assignee. The
     // current status set back drops a recorded one (DEV-340), so it goes
-    // to the job too, and to a serving instance, whose queued job this
-    // process can't see (DEV-1296).
+    // to the job too, and to a serving instance, where a paused job's retry
+    // may wait that this process can't see (DEV-1296).
     let running_job = running_job_for_ticket(&ctx.tasks_dir.path, full_id);
     let old_status = task.status.clone();
     let to_job = !dry_run
@@ -184,7 +184,7 @@ fn handle_set_status(
 
     renderer.log_info("status: updated successfully");
 
-    render_status_success(renderer, full_id, &old_status, &validated_status, updated.assignee.as_deref(), named.as_ref());
+    render_status_success(renderer, full_id, &old_status, &validated_status, updated.assignee.as_deref(), named.as_ref(), receipt.dropped_job);
     Ok(())
 }
 
@@ -262,6 +262,7 @@ fn render_status_success(
     new_status: &TaskStatus,
     assignee: Option<&str>,
     named: Option<&NamedAssignee>,
+    dropped_job: Option<crate::api_types::DroppedJob>,
 ) {
     let mut message = if old_status == new_status {
         format!("Task {} already has status '{}'", task_id, old_status)
@@ -272,7 +273,8 @@ fn render_status_success(
         message = format!("{message}; {}", named.describe(false));
     }
     let mut payload =
-        PropertySuccess::new(task_id, "old_status", "new_status", Some(old_status.to_string()), Some(new_status.to_string()), message.clone(), message);
+        PropertySuccess::new(task_id, "old_status", "new_status", Some(old_status.to_string()), Some(new_status.to_string()), message.clone(), message)
+            .with_dropped_job(dropped_job);
 
     if let Some(value) = assignee {
         payload = payload.with_extra_json("assignee", Value::String(value.to_string()));

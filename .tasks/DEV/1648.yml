@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T12:53:37.437397+00:00
-modified: 2026-12-23T19:26:06.767021+00:00
+modified: 2026-12-23T22:24:10.504640+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -17,6 +17,7 @@ relationships:
   - DEV-1661
   - DEV-1662
   - DEV-1674
+  - DEV-1679
 comments:
 - date: 2026-12-23T15:31:03.712266+00:00
   author: claude
@@ -89,9 +90,16 @@ comments:
     - **Merge with main:** one conflict, in `crates/lotar-lib/tests/integration.rs` (the `mod` list, as comment #4 says). `docs/help/agent.md` merges cleanly with DEV-1649.
     - **Known gap, not filed:** a separate queue worker process can still win the race and drop the job first. The ticket stays right, but that command's output doesn't name the job (the fix agent's comment #2).
   job: job-20261223T161848.332Z-1631
+- date: 2026-12-23T22:13:43.785399+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1648` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1648` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab159277e75e8110736493d8a2b532371848e688e17919eb67547d116c6dd378f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68f24b57d93dbceafe1b58dd27589e90d8c450fea16cd59a0d00dac25a9d1065
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f0555b0687027e401a0498b40fd34550331c62a51bd3699ba23922f0a6b3f62
 description: |-
   Clearing the assignee of a ticket whose agent job is only queued doesn't stop the job. The clear is held until the job ends and then replaces the end rule's assignee, so the next stage (a review, say) never starts.
 
@@ -204,4 +212,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1674"]}'
+- at: 2026-12-23T22:13:44.685573+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f0555b0687027e401a0498b40fd34550331c62a51bd3699ba23922f0a6b3f62
+- at: 2026-12-23T22:24:10.504640+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1679"]}'
 fix_provider: claude
