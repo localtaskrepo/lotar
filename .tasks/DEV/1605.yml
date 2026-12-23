@@ -5,12 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T00:22:33.985583+00:00
-modified: 2026-12-23T10:03:16.886620+00:00
+modified: 2026-12-23T10:10:30.306002+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-1636
   related:
   - DEV-1592
   - DEV-1562
+  - DEV-1636
 comments:
 - date: 2026-12-23T09:28:17.881027+00:00
   author: claude
@@ -47,6 +50,19 @@ comments:
 - date: 2026-12-23T10:01:27.868986+00:00
   author: claude
   text: 'Stalled since 2026-12-23T09:28Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T10:10:30.306002+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `6254855c5` (the only commit on `main..HEAD`), the ticket, DEV-1592 and DEV-1562, AGENTS.md, and the newer commits on main. A trial merge with main `fc57836b1` is clean.
+    - **Done when:** all 4 items hold. One rule (`checked()` in `crates/lotar-core/src/utils/effort.rs`) replaces the check per unit. CLI add/edit/effort, REST add/update and MCP create/update refuse `nan`, `inf`, `infinity`, `inf h`, `nanpt`, `1e999h` and sums that overflow, and write nothing. A held `NaNpt`/`infh` still loads, can be edited, is kept when a client sends it back, and counts as 0 in `stats effort`. `1.5h`, `90m`, `1d 4h`, `3`, `3pt` and `0` give the same results as before.
+    - **Other write paths:** `lotar scan` goes through `AddHandler`, and question option sets go through `task_questions.rs`. Both use the same parser now. Automation `set.effort` skips the value and comments on the ticket.
+    - **Test came first:** I ran `dev1605_effort_values_test.rs` against the old code (`6254855c5~1`, in a detached copy, since removed). All 4 tests failed there.
+    - **Reran:** `cargo nextest run -p lotar-lib --test integration -E 'test(dev1605) | test(effort)'` 34 passed. `-p lotar-agent --test integration -E 'test(dev118) | …'` 5 passed. `npx vitest run view/__tests__/taskSort.spec.ts` 36 passed. `npm run lint` passed. `npm run test:changed` passed. `worktree.ts create` ran without errors.
+    - **Not rerun:** the full `npm test` and `npm run smoke`. The merge runs them.
+    - **Minor, filed:** [DEV-1636](https://lotar.pyxzl.net/task/DEV-1636). Several valid efforts near the largest number can still overflow a group total to `null`. This is the fix agent's known limit; only absurd values reach it. It depends on DEV-1605 and has no assignee.
+  job: job-20261223T100302.079Z-406
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f370143c5a5859d86c1029b76c8d01deb91193bec47b1b2a5bd989150d3f833
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4946df19dcf5c3ec0adc867af5a3cba1f315d4c2c685fddbbb1a73806c8e9306
@@ -160,4 +176,14 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4946df19dcf5c3ec0adc867af5a3cba1f315d4c2c685fddbbb1a73806c8e9306
+- at: 2026-12-23T10:10:12.930523+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1636"]}'
+- at: 2026-12-23T10:10:20.221529+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1636"]}'
 fix_provider: claude

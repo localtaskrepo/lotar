@@ -19,6 +19,7 @@ excludeAgent: ["code-review"]
 
 - Use the repo scripts (see the `testing-strategy` skill): `npm run lint`, `npm run test:rust`, `npm test`.
 - **Do NOT use `cargo test`** — use `cargo nextest` via the scripts.
+- One test file: `cargo nextest run --cargo-profile dev -E 'test(/^<file>::/)'`, not `--test <file>` or `binary(<file>)` (why: `AGENTS.md`, "Verification and contracts").
 
 ## Contract sync
 

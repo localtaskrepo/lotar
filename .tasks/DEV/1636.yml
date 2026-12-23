@@ -1,0 +1,38 @@
+title: Effort totals of several huge valid efforts overflow to null in stats effort
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-23T10:10:10.710560+00:00
+modified: 2026-12-23T10:10:20.221915+00:00
+effort: 2.24pt
+relationships:
+  depends_on:
+  - DEV-1605
+  related:
+  - DEV-1605
+description: |-
+  Found in the DEV-1605 review: each effort is now finite, but `lotar stats effort` (`crates/lotar-lib/src/cli/handlers/stats/effort.rs`, the `agg` sums) adds them without a check, so two tickets of `1e308pt` give an infinite group total that JSON prints as `null`. Only absurd values reach it.
+
+  ## Done when
+  - [ ] A failing test first: two tickets at `1e308pt` in one group.
+  - [ ] A total that would not be finite is reported clearly (for example capped or counted as invalid), never as `null`.
+  - [ ] Normal totals keep their result.
+tags:
+- cli
+history:
+- at: 2026-12-23T10:10:12.931074+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1605"]}'
+- at: 2026-12-23T10:10:14.276324+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-23T10:10:20.221915+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1605"]}'

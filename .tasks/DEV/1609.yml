@@ -1,16 +1,20 @@
 title: 'Web UI: hover cards for totals and short labels whose details are already loaded'
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T01:02:25.421287+00:00
-modified: 2026-12-23T09:36:14.431053+00:00
+modified: 2026-12-23T10:09:41.395567+00:00
 relationships:
   depends_on:
   - DEV-1606
   related:
   - DEV-1606
+  - DEV-1635
+  - DEV-1608
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8e1fd5e72c777cbd794ec79476a346244065feffdbbfcd5fa2ec42542e09301
 description: |-
   Go through the web UI for totals, counts and short labels whose details are already loaded in the browser, and add a hover card that shows them, using the shared component from DEV-1606.
 
@@ -77,3 +81,24 @@ history:
   - field: tags
     old: ui
     new: ui, spare
+- at: 2026-12-23T10:07:25.700954+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1635"]}'
+- at: 2026-12-23T10:07:33.331719+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1608"]}'
+- at: 2026-12-23T10:09:36.422542+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T10:09:41.395567+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8e1fd5e72c777cbd794ec79476a346244065feffdbbfcd5fa2ec42542e09301

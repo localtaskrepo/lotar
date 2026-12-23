@@ -1,0 +1,26 @@
+title: Check that UI tickets follow the hover card rule
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-23T10:07:23.275985+00:00
+due_date: 2027-01-13
+relationships:
+  depends_on:
+  - DEV-1608
+  related:
+  - DEV-1609
+description: |-
+  DEV-1608 added a rule to `.github/instructions/frontend.instructions.md`: a total, count or short label whose details are already in the browser gets a hover card (`UiHoverCard`). Check whether agents follow it.
+
+  ## Plan
+
+  - Read the UI tickets merged since DEV-1608 (`git log --oneline -- view/`), DEV-1609 included.
+  - For each new or changed total, count or short label: does it use `UiHoverCard` with a focusable trigger, and did any card add a server request nobody asked for?
+
+  ## Done when
+
+  - [ ] A comment lists the tickets checked and whether each followed the rule.
+  - [ ] If the rule was missed or caused unwanted cards, its wording is fixed or the rule removed.
+tags:
+- waits

@@ -50,7 +50,11 @@ and report without edits, task mutations, or implementation gates.
   also fails alone is a real failure.
 - Lint requires warning-free Rust, frontend and smoke typechecking, oxlint, ESLint
   (Vue templates), and Rust plus Prettier formatting. Format only the files you changed (`rustfmt --edition 2024
-  <files>`, `npx prettier --write <files>`), not the whole repo: other sessions' files are in progress. Rust tests use **nextest, not `cargo test`**.
+  <files>`, `npx prettier --write <files>`), not the whole repo: other sessions' files are in progress. Rust tests use
+  **nextest, not `cargo test`**. One test file:
+  `cargo nextest run --cargo-profile dev -E 'test(/^<file>::/)'`. `--test <file>` and
+  `binary(<file>)` fail: the files are modules of one `integration` binary per crate
+  (only `nextest_guard_test`, `performance_test` and `windows_regressions` are their own).
 - Lint rules are the owner's shared standard: `oxlintrc.standard.json` is an
   unchanged copy (lotar's additions live in `.oxlintrc.json`), Clippy lints are in
   `Cargo.toml` (`unwrap_used` included). Fix findings instead of suppressing them.

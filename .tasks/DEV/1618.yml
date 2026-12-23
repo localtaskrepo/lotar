@@ -1,16 +1,16 @@
 title: A job log line cut inside a character makes the job's events and status unreadable
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T03:51:59.541552+00:00
-modified: 2026-12-23T10:05:18.583402+00:00
+modified: 2026-12-23T10:06:59.587209+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1602
   - DEV-1611
+  - DEV-1523
 comments:
 - date: 2026-12-23T08:56:51.044119+00:00
   author: claude
@@ -91,9 +91,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51301188560, on `3370b7fd3b57` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-23T10:06:43.375228+00:00
+  author: automation
+  text: DEV-1618 is on main (`@localtaskrepo/lotar` at `fc57836b1`, `step lotar` at `ffc9c1aa4`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: fc57836b14f7e94ec3d7f415a8d84bb36daf2bd8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0787aa5ebf7b739f62385fbbd9da200f04c7556a8a7ec29a81a4e67de270c22c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b3286637ff62c1a164c2c4c7794fae50f775bb79c2adb1305db8ed0d8a2331f
+releases:
+- 34
 description: |-
   Found while fixing DEV-1602, from reading the code (not reproduced). In `crates/lotar-agent/src/services/agent_log_service.rs`, `load_events`, `load_status` and `load_run_inputs` read lotar's own `job-<id>.jsonl` with `lines()` and `line?`: a line that isn't valid UTF-8 (a write cut by a full disk or power loss) fails the whole read. `read_log` there and `record_from_log` in `agent_usage_history.rs` stop at that line, so a later status is missed. The appends (`append_event`, `write_status_with_usage`, usage history `append`) also don't start a new line after a cut one, so the next entry is glued to it and lost.
 
@@ -105,7 +117,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: job-log-utf8:agent_log_service.rs
 history:
@@ -230,4 +241,37 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-23T10:06:42.071596+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T10:06:44.740268+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T10:06:45.845870+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-23T10:06:47.756038+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T10:06:59.312440+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T10:06:59.587209+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

@@ -1,18 +1,54 @@
 title: 'UI instructions: show the details behind totals and short labels in a hover card'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T01:02:20.461821+00:00
-modified: 2026-12-23T09:36:15.071208+00:00
+modified: 2026-12-23T10:07:40.914257+00:00
 relationships:
   depends_on:
   - DEV-1606
+  blocks:
+  - DEV-1635
   related:
   - DEV-1606
+  - DEV-1609
+comments:
+- date: 2026-12-23T10:07:32.744258+00:00
+  author: claude
+  text: |-
+    The UI instructions now tell agents to put the details behind totals, counts and short labels in a hover card.
+
+    - **Changed:** one bullet in `.github/instructions/frontend.instructions.md`, under "Tech + UI conventions". It names `UiHoverCard` (from DEV-1606) and links `BoardLaneCount` as the example. The trigger must be focusable, so the card also opens from the keyboard.
+    - **Limits:** it applies to values an agent shows or changes, when the details are already in the browser. No server request just for a card unless the ticket asks for one.
+    - **Trigger:** your request of 2026-12-22, quoted in the description. No other UI rule covered it.
+    - **Links:** both linked files exist.
+    - **Overlap:** none. `main` has no newer change to this file, the test merge is clean, and no running thread works on it.
+    - **Limit of the check:** whether agents follow the rule is not tested yet.
+
+    **Predicts:** new or changed totals and short labels in UI tickets arrive with a hover card, without you asking for it each time.
+    **Must not change:** no extra server requests for hover cards, and no refactoring of UI outside a ticket's scope. Existing totals are DEV-1609's work.
+    **Check on:** 2027-01-13, in DEV-1635.
+  report:
+    commits:
+    - hash: 4fee476fb31a057c19866d253bb8bc54051f7c32
+      what: hover card rule in the UI instructions
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: it maps no UI or smoke spec to this file, so no tests ran
+    - command: git diff --check
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review, then merge
+  job: job-20261223T083517.589Z-1327
 references:
 - file: .github/instructions/frontend.instructions.md
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31ae52de70e96aabf2f9b6cd65a815c1bc7d0cb92df2a7f989263f25c4e9301a
 description: |-
   Add a rule to the UI instructions: when the UI shows a total, a short label or another combined value, and the details are already loaded in the browser, give it a hover card that shows those details.
 
@@ -25,9 +61,10 @@ description: |-
 
   ## Done when
 
-  - [ ] The rule is in `frontend.instructions.md`, names the component, and its links work.
+  - [x] The rule is in `frontend.instructions.md`, names the component, and its links work.
 tags:
 - spare
+- small-diff
 history:
 - at: 2026-12-23T01:02:24.588656+00:00
   actor: claude
@@ -73,3 +110,44 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T10:05:45.520175+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T10:05:49.295315+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31ae52de70e96aabf2f9b6cd65a815c1bc7d0cb92df2a7f989263f25c4e9301a
+- at: 2026-12-23T10:07:23.009815+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: spare
+    new: spare, small-diff
+- at: 2026-12-23T10:07:25.700810+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1635"]}'
+- at: 2026-12-23T10:07:33.331513+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1609"]}'
+- at: 2026-12-23T10:07:40.611829+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T10:07:40.914257+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

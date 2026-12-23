@@ -1,11 +1,10 @@
 title: A finished job fails when git status takes over 20 s at its end, though the agent's work is done
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T04:10:16.014661+00:00
-modified: 2026-12-23T10:01:41.257505+00:00
+modified: 2026-12-23T10:08:53.475405+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -16,6 +15,8 @@ relationships:
   - DEV-1335
   - DEV-1583
   - DEV-1633
+  - DEV-1523
+  - DEV-1621
 comments:
 - date: 2026-12-23T05:49:47.147864+00:00
   author: claude
@@ -149,10 +150,22 @@ comments:
       result: passed
       reason: same CI run
   job: job-20261223T094559.079Z-395
+- date: 2026-12-23T10:07:01.368480+00:00
+  author: automation
+  text: DEV-1619 is on main (`@localtaskrepo/lotar` at `4cc515536`, `step lotar` at `ffc9c1aa4`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 4cc5155367042f56e1971ea2a984b4554385b6da
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef930598d009859639e2bad17be50ebb88f81d252f6b09a5496588fb8dad66c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A113dfb6d7f05dd4b12195ae16d90a24689f02a8601e2be092002c627773ab08d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93b4f037483c15d4cd828ac82bc0150d9199b0b3f758fd45c094cd06c33119ff
+releases:
+- 34
 description: |-
   One slow `git status --porcelain` at the end of a job marks the whole job failed, and the ticket goes to the owner with a question although nothing is wrong with the work.
 
@@ -173,7 +186,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: job-end:git-status-timeout
 history:
@@ -297,4 +309,42 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-23T10:07:00.879836+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T10:07:01.750026+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T10:07:02.333351+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-23T10:07:03.723592+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T10:07:12.467691+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T10:07:12.825454+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
+- at: 2026-12-23T10:08:53.475405+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1621"]}'
 fix_provider: claude
