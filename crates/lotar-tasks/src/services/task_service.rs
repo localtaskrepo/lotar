@@ -607,6 +607,10 @@ impl TaskService {
             if let Ok(config) = crate::config::resolution::load_and_merge_configs(Some(tasks_root)) {
                 let default = config.default_project.trim();
                 if !default.is_empty() {
+                    // Already the prefix when the environment gave a name.
+                    if crate::config::env_overrides::env_project_name_for(default, tasks_root).is_some() {
+                        return default.to_string();
+                    }
                     return crate::utils::project::resolve_project_input(default, tasks_root);
                 }
             }
@@ -2822,7 +2826,11 @@ impl TaskService {
             config.members = effective;
             project_config
         });
-        if let Some(name) = project_name.map(str::trim).filter(|name| !name.is_empty()) {
+        // Without one, the default project's when it is a full name (DEV-1694).
+        let default_name =
+            crate::config::env_overrides::env_project_name_for(&config.default_project, tasks_root).unwrap_or_else(|| config.default_project.clone());
+        let default_name = Some(default_name.as_str()).filter(|name| crate::utils::project::needs_project_name(name, project, tasks_root));
+        if let Some(name) = project_name.or(default_name).map(str::trim).filter(|name| !name.is_empty()) {
             let members_planned = project_config.is_some();
             let mut named = match project_config.take() {
                 Some(planned) => planned,

@@ -1,6 +1,8 @@
 use crate::config::operations::apply_field_to_global_config;
 use crate::config::types::{ConfigError, GlobalConfig, ResolvedConfig};
+use crate::utils::project::resolve_project_input;
 use std::collections::{BTreeSet, HashSet};
+use std::path::Path;
 
 #[derive(Debug, Clone)]
 pub struct EnvOverrideDefinition {
@@ -117,6 +119,31 @@ pub fn capture_env_override_snapshot() -> EnvOverrideSnapshot {
     let report = apply_env_overrides(&mut global);
     let resolved = ResolvedConfig::from_global(global.clone());
     EnvOverrideSnapshot { global, resolved, report }
+}
+
+/// [`capture_env_override_snapshot`] for a workspace: the default project may be
+/// a full name, so it is the prefix that name has there, never another
+/// project's that shares the generated one (DEV-1694).
+pub fn capture_env_override_snapshot_in(tasks_dir: &Path) -> EnvOverrideSnapshot {
+    let mut snapshot = capture_env_override_snapshot();
+    if let Some(name) = env_project_name() {
+        let prefix = resolve_project_input(&name, tasks_dir);
+        snapshot.global.default_project.clone_from(&prefix);
+        snapshot.resolved.default_project = prefix;
+    }
+    snapshot
+}
+
+/// The default project as the environment gives it: a prefix or a full name.
+pub fn env_project_name() -> Option<String> {
+    let definition = ENV_OVERRIDE_DEFINITIONS.iter().find(|definition| definition.key == "default_project")?;
+    let value = definition.env_vars.iter().find_map(|var| std::env::var(var).ok())?;
+    Some(value.trim().to_string()).filter(|name| !name.is_empty())
+}
+
+/// [`env_project_name`], when it is what makes `prefix` the default project.
+pub fn env_project_name_for(prefix: &str, tasks_dir: &Path) -> Option<String> {
+    env_project_name().filter(|name| resolve_project_input(name, tasks_dir) == prefix)
 }
 
 pub fn apply_env_overrides(config: &mut GlobalConfig) -> EnvOverrideReport {

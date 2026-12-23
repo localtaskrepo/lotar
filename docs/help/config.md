@@ -70,7 +70,7 @@ Details:
 - Use canonical keys such as `server.port`, `issue.tags`, or `custom_fields`, or the shipped flat names (`server_port`, `tags`). Both spellings map to the same field, including the exceptions `default.strict_members` -> `strict_members` and `issue.tags` -> `tags`. Supplying two spellings of one field with different values is rejected; identical values deduplicate. Arrays/maps accept JSON strings (e.g., `"[\"frontend\",\"backend\"]"`) or comma-separated values (e.g., `frontend,backend`).
 - Not every nested YAML path has a dotted mutation alias. For sprint defaults/notifications use the shipped setter fields `sprints_defaults_length`, `sprints_defaults_overdue_after`, `sprints_defaults_capacity_points`, `sprints_defaults_capacity_hours`, and `sprints_notifications_enabled`. Invalid-field errors list accepted flat names; do not assume the YAML nesting alone makes a CLI setter valid.
 - Project scope is chosen via the CLI-wide `--project` flag or the configured `default.project`. Pass `--global` to edit `.tasks/config.yml` instead.
-- `set` never creates a project: a `--project`, or without it the `default.project`, that names no existing project folder fails with a hint to create it with `lotar config init --project=NAME` first.
+- `set` never creates a project: a `--project`, or without it the `default.project`, that names no existing project folder fails with a hint to create it with `lotar config init --project=NAME` first. A name that only shares its generated prefix with another project (`AUTHOR` when only `AUTH` exists) is not found either; the hint then adds a free prefix (`--prefix AUTH2`).
 - `--dry-run` runs the exact validation pipeline of a real write — field/schema checks, resolved-configuration checks, and conflict detection against existing tasks — and exits nonzero without editing files when the change would be rejected. Only the write is skipped; no configuration files are created.
 - `--force` applies the change despite task-compatibility conflicts (an existing task whose status/type/priority would fall outside the new lists). Schema errors (wrong field name/value), malformed configuration or task files, and newly broken resolved-configuration invariants still abort, with or without `--force`.
 - Conflicts reference real task IDs; tasks that were already invalid before the change do not block unrelated updates.
@@ -218,6 +218,8 @@ Projects automatically get prefixes generated from their names:
 - Hyphenated names: First letters (`my-awesome-project` → `MAP`)
 - Underscored names: First letters (`my_cool_app` → `MCA`)
 - Long names: First 4 characters (`longprojectname` → `LONG`)
+
+`--project` finds an existing project by its prefix, in any case, or by its configured `project.name`. A name that matches neither never selects a project with another name, also when both give the same prefix: with a project `AUTH` named `AUTH`, `--project=AUTHOR` means the next free prefix, `AUTH2`. Commands that read find nothing there, and [`lotar add`](./add.md#project-resolution) starts that project. Only a project without a `project.name` answers to every name that gives its prefix.
 
 ### Dry-Run Mode
 Use `--dry-run` to preview changes without applying them:
@@ -551,7 +553,7 @@ branch:
 
 - `LOTAR_TASKS_DIR` - Default tasks directory location (overrides discovery)
 - `LOTAR_PORT` - Web server port override
-- `LOTAR_PROJECT` - Default project name; mapped to a prefix and applied as `default.project`
+- `LOTAR_PROJECT` - Default project name; mapped to a prefix and applied as `default.project` (a name is found as [`--project`](#automatic-prefix-generation) finds it)
 - `LOTAR_ISSUE_DONE_STATES` - Comma-separated explicit default done-state list. Project and CLI overrides retain their higher precedence; the final list must belong to the effective workflow.
 - `LOTAR_DEFAULT_ASSIGNEE` - Default assignee for all new tasks
 - `LOTAR_DEFAULT_REPORTER` - Default reporter identity used for auto reporter/assign

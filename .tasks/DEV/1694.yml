@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T23:28:44.739254+00:00
-modified: 2026-12-24T01:15:32.455518+00:00
+modified: 2026-12-24T01:43:53.162749+00:00
 effort: 2.36pt
 relationships:
   related:
@@ -64,9 +64,16 @@ comments:
     - Merge note: main has moved on to `0d4c30fe6` (DEV-1680). `git merge-tree` shows one conflict, in the `use` lines at the top of `env_overrides.rs`. Keep both sides: `ConfigError` from main, plus `resolve_project_input` and `Path` from this branch. That matches the fix agent's note.
     - Known remaining issue: `config set default.project AUTHOR` is already filed as DEV-1698. No new findings, no tickets filed.
   job: job-20261224T010335.010Z-42
+- date: 2026-12-24T01:43:38.182641+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1694` onto `main` conflicts in `crates/lotar-core/src/config/env_overrides.rs`; lotar aborted the rebase, `agent/DEV-1694` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0655db94e3710e4cb2ce3783aa16b218c555a1952e6be0fbc0307eae92a4d02
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72e9c8283dc70b0063d33adb0e1b0fd1094f9e3b25fa770f028de2ece6fa9a0a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ad6e1b722a9221bc3d203c525fca7c0df75af31692d49a68abe33407a4ae68b
 description: |-
   An unknown `--project` silently uses another project that shares its first four letters.
 
@@ -178,4 +185,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-24T01:43:53.162749+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ad6e1b722a9221bc3d203c525fca7c0df75af31692d49a68abe33407a4ae68b
 fix_provider: claude

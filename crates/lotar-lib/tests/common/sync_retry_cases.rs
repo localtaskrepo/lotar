@@ -66,6 +66,7 @@ fn sync_creation_link_failure_recovers_once_both_providers_and_directions() {
                 SyncDirection::Pull => perform_pull(
                     SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: false },
                     "TEST",
+                    None,
                     &client,
                     SyncSinks { recorder: &mut first, warnings: &mut vec![], journal: &mut journal },
                 )
@@ -94,6 +95,7 @@ fn sync_creation_link_failure_recovers_once_both_providers_and_directions() {
                     perform_pull(
                         SyncTarget { resolver: &resolver, remote: &remote, task_id: Some(retry_alias), dry_run: false },
                         "TEST",
+                        None,
                         &client,
                         SyncSinks { recorder: &mut second, warnings: &mut vec![], journal: &mut journal },
                     )
@@ -101,6 +103,7 @@ fn sync_creation_link_failure_recovers_once_both_providers_and_directions() {
                     perform_pull(
                         SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: false },
                         "TEST",
+                        None,
                         &client,
                         SyncSinks { recorder: &mut second, warnings: &mut vec![], journal: &mut journal },
                     )
@@ -178,6 +181,7 @@ fn sync_dry_run_never_writes_journal_tasks_or_remote() {
                 SyncDirection::Pull => perform_pull(
                     SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: true },
                     "TEST",
+                    None,
                     &client,
                     SyncSinks { recorder: &mut report, warnings: &mut vec![], journal: &mut journal },
                 )
@@ -213,6 +217,7 @@ fn sync_returned_identity_journal_failure_never_recreates() {
                 SyncDirection::Pull => perform_pull(
                     SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: false },
                     "TEST",
+                    None,
                     &client,
                     SyncSinks { recorder: &mut recorder(direction, false), warnings: &mut vec![], journal: &mut journal },
                 ),
@@ -268,6 +273,7 @@ fn sync_dry_recovery_preserves_journal_and_rejects_cross_scope_linking() {
     perform_pull(
         SyncTarget { resolver: &resolver, remote: &remote, task_id: Some(&task.id), dry_run: true },
         "TEST",
+        None,
         &client,
         SyncSinks { recorder: &mut recorder(SyncDirection::Pull, true), warnings: &mut vec![], journal: &mut journal },
     )
@@ -276,6 +282,7 @@ fn sync_dry_recovery_preserves_journal_and_rejects_cross_scope_linking() {
     perform_pull(
         SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: true },
         "TEST",
+        None,
         &client,
         SyncSinks { recorder: &mut preview, warnings: &mut vec![], journal: &mut journal },
     )

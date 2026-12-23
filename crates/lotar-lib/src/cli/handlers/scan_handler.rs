@@ -241,7 +241,8 @@ impl CommandHandler for ScanHandler {
                 renderer,
                 args: &args,
                 check: FindingCheck::new(&line_scanner, &_resolver.path, &project, args.strip_attributes.unwrap_or(cfg_strip)),
-                project: effective_project.as_deref(),
+                // As given: `add` records the name of a project it starts.
+                project: _project.or(effective_project.as_deref()),
                 preview_id: format!("{project}-NEW"),
                 enable_mentions: scan_cfg.enable_mentions,
             };

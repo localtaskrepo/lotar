@@ -385,6 +385,7 @@ mod targeted_pull {
         let result = perform_pull(
             SyncTarget { resolver, remote, task_id: Some(task_id), dry_run },
             "TEST",
+            None,
             &api.client(SyncProvider::Github),
             SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
         );
@@ -431,6 +432,7 @@ mod targeted_pull {
         perform_pull(
             SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: false },
             "TEST",
+            None,
             &api.client(SyncProvider::Jira),
             SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
         )
@@ -449,11 +451,36 @@ mod targeted_pull {
         perform_pull(
             SyncTarget { resolver: &resolver, remote: &remote, task_id: Some("TEST-1"), dry_run: false },
             "TEST",
+            None,
             &api.client(SyncProvider::Jira),
             SyncSinks { recorder: &mut one, warnings: &mut Vec::new(), journal: &mut journal },
         )
         .unwrap();
         assert_eq!(one.summary.updated, 1);
+    }
+
+    /// DEV-1694: the next pull finds the project by the same name.
+    #[test]
+    fn a_pull_records_the_name_of_the_project_it_starts() {
+        let (_temp, resolver, remote) = workspace(SyncProvider::Jira);
+        let mut remote = titled_remote(remote);
+        remote.mapping.insert("assignee".into(), SyncFieldMapping::Simple("assignee".into()));
+        let api = MockApi::start(|_| {
+            let fields = json!({"summary": "Remote", "assignee": {"accountId": "1", "displayName": "Ada"}});
+            ok(json!({"issues": [{"id": "ENG-8", "key": "ENG-8", "fields": fields}], "isLast": true}))
+        });
+        let mut recorder = recorder(SyncDirection::Pull, false);
+        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+        perform_pull(
+            SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: false },
+            "AUTH",
+            Some("AUTHOR"),
+            &api.client(SyncProvider::Jira),
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+        assert_eq!(recorder.summary.created, 1);
+        assert_eq!(crate::utils::project::find_project("AUTHOR", &resolver.path).as_deref(), Some("AUTH"));
     }
 
     #[test]
@@ -626,6 +653,7 @@ mod versions {
         perform_pull(
             SyncTarget { resolver, remote, task_id: Some(task_id), dry_run: false },
             "TEST",
+            None,
             &api.client(remote.provider),
             SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
         )

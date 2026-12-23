@@ -1,0 +1,192 @@
+//! DEV-1694: a `--project` that names no project never falls back to a
+//! project that only shares its generated prefix, and a project created by a
+//! full name is still found by that name.
+
+use crate::common::cli::silent_in;
+use lotar::utils::project::resolve_project_input;
+use std::fs;
+use std::path::PathBuf;
+use std::process::Output;
+use tempfile::TempDir;
+
+struct Workspace(TempDir);
+
+impl Workspace {
+    fn new(projects: &[&str]) -> Self {
+        let workspace = Self(TempDir::new().unwrap());
+        fs::create_dir_all(workspace.tasks()).unwrap();
+        for prefix in projects {
+            workspace.write(prefix, "config.yml", &format!("project:\n  name: {prefix}\n"));
+            workspace.write(prefix, "1.yml", &format!("title: Seed {prefix}\nstatus: Todo\npriority: Medium\ntype: Feature\n"));
+        }
+        workspace
+    }
+
+    fn tasks(&self) -> PathBuf {
+        self.0.path().join(".tasks")
+    }
+
+    fn write(&self, prefix: &str, file: &str, text: &str) {
+        fs::create_dir_all(self.tasks().join(prefix)).unwrap();
+        fs::write(self.tasks().join(prefix).join(file), text).unwrap();
+    }
+
+    fn read(&self, file: &str) -> String {
+        fs::read_to_string(self.tasks().join(file)).unwrap()
+    }
+
+    fn command(&self, args: &[&str]) -> assert_cmd::Command {
+        let mut cmd = silent_in(self.0.path());
+        cmd.env_remove("LOTAR_TASKS_DIR").env_remove("LOTAR_WORKSPACE_ROOT").env("LOTAR_DEFAULT_REPORTER", "ann").args(args);
+        cmd
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        self.command(args).output().unwrap()
+    }
+
+    /// Standard output of a command that succeeds.
+    fn ok(&self, args: &[&str]) -> String {
+        let output = self.run(args);
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    fn projects(&self) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(self.tasks())
+            .unwrap()
+            .map(|entry| entry.unwrap())
+            .filter(|entry| entry.path().is_dir())
+            .map(|entry| entry.file_name().into_string().unwrap())
+            .filter(|name| !name.starts_with('@'))
+            .collect();
+        names.sort();
+        names
+    }
+}
+
+#[test]
+fn config_set_refuses_a_name_that_only_shares_the_prefix() {
+    let ws = Workspace::new(&["AUTH"]);
+    let before = ws.read("AUTH/config.yml");
+    let output = ws.run(&["config", "set", "default.priority", "High", "--project", "AUTHOR"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(!output.status.success(), "{output:?}");
+    assert!(stderr.contains("Project 'AUTHOR' not found"), "{stderr}");
+    assert!(stderr.contains("lotar config init --project AUTHOR --prefix AUTH2"), "{stderr}");
+    assert_eq!(ws.read("AUTH/config.yml"), before);
+    assert_eq!(ws.projects(), ["AUTH"]);
+
+    // The hint works, and the project is then found by its name.
+    ws.ok(&["config", "init", "--project", "AUTHOR", "--prefix", "AUTH2"]);
+    ws.ok(&["config", "set", "default.priority", "High", "--project", "AUTHOR"]);
+    assert!(ws.read("AUTH2/config.yml").contains("priority: High"));
+    assert_eq!(ws.read("AUTH/config.yml"), before);
+}
+
+#[test]
+fn list_shows_no_tickets_of_the_other_project() {
+    let ws = Workspace::new(&["AUTH"]);
+    for (project, found) in [("AUTHOR", false), ("AUTH", true), ("auth", true)] {
+        let output = ws.run(&["list", "--project", project]);
+        assert_eq!(String::from_utf8_lossy(&output.stdout).contains("AUTH-1"), found, "{project}: {output:?}");
+    }
+}
+
+#[test]
+fn add_starts_a_project_of_its_own_and_finds_it_again() {
+    for (existing, prefix) in [(&["AUTH"][..], "AUTH2"), (&["AUTH", "AUTH2"], "AUTH3")] {
+        let ws = Workspace::new(existing);
+        assert!(ws.ok(&["add", "one", "--project", "AUTHOR"]).contains(&format!("{prefix}-1")));
+        assert!(ws.ok(&["add", "two", "--project", "AUTHOR"]).contains(&format!("{prefix}-2")));
+        assert!(ws.read(&format!("{prefix}/config.yml")).contains("name: AUTHOR"));
+        assert!(ws.ok(&["list", "--project", "author"]).contains(&format!("{prefix}-2")));
+        for other in existing {
+            assert!(!ws.tasks().join(other).join("2.yml").exists());
+            assert_eq!(ws.read(&format!("{other}/config.yml")), format!("project:\n  name: {other}\n"));
+        }
+    }
+}
+
+#[test]
+fn many_taken_prefixes_never_lead_back_to_the_first() {
+    let mut taken = vec!["AUTH".to_string()];
+    taken.extend((2..=120).map(|suffix| format!("AUTH{suffix}")));
+    let ws = Workspace::new(&taken.iter().map(String::as_str).collect::<Vec<_>>());
+    assert_eq!(resolve_project_input("AUTHOR", &ws.tasks()), "AUTH121");
+}
+
+/// A project without a configured name is found by any name that gives its
+/// prefix. Writing to it must not end that by naming it after its prefix.
+#[test]
+fn a_project_without_a_name_keeps_answering_to_its_full_name() {
+    let ws = Workspace::new(&[]);
+    ws.write("ALPH", "1.yml", "title: Seed\nstatus: Todo\npriority: Medium\ntype: Feature\n");
+    ws.ok(&["assignee", "ALPH-1", "bob"]);
+    assert!(ws.ok(&["list", "--project", "Alphabet"]).contains("ALPH-1"));
+    assert!(ws.ok(&["add", "two", "--project", "Alphabet"]).contains("ALPH-2"));
+    assert!(ws.read("ALPH/config.yml").contains("name: Alphabet"));
+    assert!(ws.ok(&["add", "three", "--project", "Alphabet"]).contains("ALPH-3"));
+    assert_eq!(ws.projects(), ["ALPH"]);
+}
+
+/// A full name in the environment starts its own project too, and later
+/// creates find it again, over the CLI and MCP.
+#[test]
+fn a_project_name_in_the_environment_never_selects_another_project() {
+    let ws = Workspace::new(&["AUTH"]);
+    for title in ["one", "two"] {
+        let output = ws.command(&["add", title]).env("LOTAR_PROJECT", "AUTHOR").output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+    }
+    mcp_create(&ws, "three", Some("AUTHOR"));
+    assert_eq!(ws.projects(), ["AUTH", "AUTH2"]);
+    assert!(ws.tasks().join("AUTH2/3.yml").exists());
+    assert!(!ws.tasks().join("AUTH/2.yml").exists());
+    assert!(ws.read("AUTH2/config.yml").contains("name: AUTHOR"));
+
+    let ws = Workspace::new(&["AUTH"]);
+    for title in ["one", "two"] {
+        mcp_create(&ws, title, Some("AUTHOR"));
+    }
+    assert_eq!(ws.projects(), ["AUTH", "AUTH2"]);
+    assert!(ws.tasks().join("AUTH2/2.yml").exists());
+    assert!(ws.read("AUTH2/config.yml").contains("name: AUTHOR"));
+}
+
+/// The MCP server (as REST) creates in the default project, which may be
+/// configured by a full name.
+#[test]
+fn creates_without_a_project_record_the_name_of_the_default() {
+    let ws = Workspace::new(&["AUTH"]);
+    fs::write(ws.tasks().join("config.yml"), "default:\n  project: AUTHOR\n").unwrap();
+    for title in ["one", "two"] {
+        mcp_create(&ws, title, None);
+    }
+    assert_eq!(ws.projects(), ["AUTH", "AUTH2"]);
+    assert!(ws.tasks().join("AUTH2/2.yml").exists());
+    assert!(ws.read("AUTH2/config.yml").contains("name: AUTHOR"));
+}
+
+#[test]
+fn scan_records_the_name_of_the_project_it_starts() {
+    let ws = Workspace::new(&["AUTH"]);
+    for file in ["one.rs", "two.rs"] {
+        fs::write(ws.0.path().join(file), format!("// TODO: tidy {file}\n")).unwrap();
+        ws.ok(&["scan", file, "--project", "AUTHOR"]);
+    }
+    assert_eq!(ws.projects(), ["AUTH", "AUTH2"]);
+    assert!(ws.tasks().join("AUTH2/2.yml").exists());
+}
+
+fn mcp_create(ws: &Workspace, title: &str, env_project: Option<&str>) {
+    let init = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}});
+    let ready = serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
+    let call = serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "task/create", "params": {"title": title, "reporter": "ann"}});
+    let mut command = ws.command(&["mcp"]);
+    if let Some(name) = env_project {
+        command.env("LOTAR_PROJECT", name);
+    }
+    let output = command.write_stdin(format!("{init}\n{ready}\n{call}\n")).output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+}

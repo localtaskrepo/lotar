@@ -454,10 +454,13 @@ impl AddHandler {
             sprints: Vec::new(),
             releases: Vec::new(),
         };
-        // A new project records its human-readable name; an existing one
-        // goes to the running instance, if any (DEV-1171).
-        let new_project = !project_folder_exists(&write_root, &project_for_storage);
-        let options = AddOptions { finding: finding_key.clone(), bundle, project_name: original_project_name.clone().filter(|_| new_project) };
+        // A new project, or one found by its full name without having it
+        // configured, records its human-readable name; any other goes to the
+        // running instance, if any (DEV-1171).
+        let records_name = |name: &String| {
+            !project_folder_exists(&write_root, &project_for_storage) || crate::utils::project::needs_project_name(name, &project_for_storage, &write_root)
+        };
+        let options = AddOptions { finding: finding_key.clone(), bundle, project_name: original_project_name.clone().filter(records_name) };
 
         // Created only now: opening storage bootstraps the workspace config,
         // which a dry run must not do.
@@ -552,9 +555,11 @@ impl AddHandler {
         }
         if configured_default && let Some(value) = resolved {
             let env_var = ["LOTAR_PROJECT", "LOTAR_DEFAULT_PROJECT"].into_iter().find(|var| std::env::var(var).is_ok_and(|v| !v.trim().is_empty()));
+            let env_name = crate::config::env_overrides::env_project_name_for(value, tasks_dir);
             // The environment may hold a project name; the configured
             // default is a prefix, kept as written unless it names an
             // existing project (`default.project: HOMEWS` stays HOMEWS).
+            let value = env_name.as_deref().unwrap_or(value);
             let mapped = resolve_project_input(value, tasks_dir);
             let prefix = if env_var.is_some() || project_folder_exists(tasks_dir, &mapped) { mapped } else { value.to_string() };
             let source = env_var.map(|var| format!("the {var} environment variable")).unwrap_or_else(|| "default.project in the configuration".to_string());

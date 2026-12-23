@@ -470,6 +470,11 @@ pub fn plan_auto_populated_project_config(
     }
 
     let mut project_config = crate::config::persistence::load_project_config_from_dir(project_prefix, tasks_dir)?;
+    // The first config of an existing project gives it no name: named after
+    // its prefix, it would no longer be found by its full name (DEV-1694).
+    if tasks_dir.join(project_prefix).is_dir() && !crate::utils::paths::project_config_path(tasks_dir, project_prefix).exists() {
+        project_config.project_name.clear();
+    }
 
     let mut effective: Vec<String> = if let Some(existing) = project_config.members.clone() {
         existing

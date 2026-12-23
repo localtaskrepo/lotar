@@ -343,9 +343,13 @@ impl SyncService {
             let sinks = SyncSinks { recorder: &mut recorder, warnings: &mut warnings, journal: &mut journal };
             match direction {
                 SyncDirection::Push => perform_push(target, project_prefix.as_deref(), client.as_ref(), sinks),
-                SyncDirection::Pull => {
-                    perform_pull(target, pull_project.as_deref().expect("pull project must be resolved"), client.as_ref().expect("sync client required"), sinks)
-                }
+                SyncDirection::Pull => perform_pull(
+                    target,
+                    pull_project.as_deref().expect("pull project must be resolved"),
+                    project,
+                    client.as_ref().expect("sync client required"),
+                    sinks,
+                ),
             }
         })();
 

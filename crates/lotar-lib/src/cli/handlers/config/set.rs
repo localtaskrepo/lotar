@@ -5,7 +5,7 @@ use crate::config::operations::canonicalize_field_name;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::types::{Priority, TaskStatus};
-use crate::utils::project::resolve_project_input;
+use crate::utils::project::{generate_project_prefix, resolve_project_input};
 use crate::workspace::TasksDirectoryResolver;
 
 impl ConfigHandler {
@@ -51,7 +51,9 @@ impl ConfigHandler {
                 // unknown --project used to leave a new project folder behind.
                 Some(prefix) if !Self::project_folder_exists(&resolver.path, &prefix) => {
                     let name = project.unwrap_or_default().trim();
-                    return Err(format!("Project '{}' not found. Hint: create it first with 'lotar config init --project {}'.", name, name).into());
+                    // Its usual prefix may be another project's (DEV-1694).
+                    let prefix = if prefix == generate_project_prefix(name) { String::new() } else { format!(" --prefix {prefix}") };
+                    return Err(format!("Project '{name}' not found. Hint: create it first with 'lotar config init --project {name}{prefix}'.").into());
                 }
                 Some(prefix) => prefix,
                 None => {

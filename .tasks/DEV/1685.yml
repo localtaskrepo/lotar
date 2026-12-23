@@ -1,16 +1,16 @@
 title: A question option can set a tag the project doesn't allow, and the answer saves it
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T19:58:32.072793+00:00
-modified: 2026-12-24T00:52:27.595366+00:00
+modified: 2026-12-24T01:25:54.683708+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1683
   - DEV-1686
+  - DEV-1523
 comments:
 - date: 2026-12-23T23:14:33.278039+00:00
   author: claude
@@ -59,12 +59,54 @@ comments:
     - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev488_question_comments_test::/) | test(/task_questions::/) | test(/validation/)'` 99 passed; `npm run lint` passed. No files changed.
     - **Findings:** none; no UI change.
   job: job-20261224T004953.137Z-29
+- date: 2026-12-24T01:20:27.531752+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1685` is in `main`.
+
+    - Rebased `agent/DEV-1685` onto `main` (`53b4bd7559b3`): `aed795a5f291`
+    - Waited 11 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `aed795a5f291`: https://github.com/localtaskrepo/lotar/actions/runs/51477523309
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1685` onto `main` (`0d4c30fe631c`): `caf865ce5897`
+    - The CI run passed on `aed795a5f291`, and the rebase onto `main` was clean: `caf865ce5897` landed without a new run
+    - Fast-forwarded `main` to `caf865ce5897`
+    - Amended the pending `.tasks` changes into the merged commit: `8c9c31f67628`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 0d4c30fe6
+      what: 'DEV-1680 Unreadable LOTAR_* variables are ignored without a warning: LOTAR_AUTO_IDENTITY=0 leaves identity detection on'
+    - hash: 8c9c31f67
+      what: DEV-1685 A question option can set a tag the project doesn't allow, and the answer saves it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51477523309, on `aed795a5f291` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51477523309, on `aed795a5f291` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51477523309, on `aed795a5f291` before a clean rebase'
+- date: 2026-12-24T01:25:47.683580+00:00
+  author: automation
+  text: DEV-1685 is on main (`@localtaskrepo/lotar` at `8c9c31f67`, `step lotar` at `8c9c31f67`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8c9c31f67628a1c645396c98a29d9094a8888dc9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - file: crates/lotar-tasks/src/services/task_questions.rs
 - file: crates/lotar-lib/src/cli/validation.rs
 - file: crates/lotar-lib/tests/dev488_question_comments_test.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92451b0f2a14e311753edf629cb9279ab96fdb3a862ab13176653176e9ad525f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67b295de1c1fd84befd448792c791874c67c0f4d22e3679ba52af61556868b8d
+releases:
+- 34
 description: |-
   A question option can set a tag the project doesn't allow. lotar accepts it when the question is asked, and the answer then saves the tag on the ticket. `lotar edit --tag` refuses the same tag. Found in DEV-1683 with a build of `6d1d7bea6`.
 
@@ -218,5 +260,44 @@ history:
     new: '@merge'
   - field: tags
     old: backend, spare, review-passed
+    new: backend, spare
+- at: 2026-12-24T01:20:31.458616+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
+- at: 2026-12-24T01:25:47.396685+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T01:25:47.967950+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T01:25:48.280202+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-24T01:25:49.328196+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T01:25:54.505746+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T01:25:54.683708+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
     new: backend, spare
 fix_provider: claude

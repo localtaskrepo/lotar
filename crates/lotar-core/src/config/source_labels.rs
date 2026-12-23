@@ -1,4 +1,4 @@
-use crate::config::env_overrides::capture_env_override_snapshot;
+use crate::config::env_overrides::{capture_env_override_snapshot, capture_env_override_snapshot_in};
 use crate::config::fields::{ConfigFieldMeta, lookup};
 use crate::config::resolution::LayerKeys;
 use crate::config::types::{GlobalConfig, ProjectConfig, ResolvedConfig};
@@ -171,7 +171,7 @@ pub fn build_global_source_labels(resolved: &ResolvedConfig, global_cfg: &Option
 /// request for the built-in default port is credited to `global` instead of
 /// being mislabeled `default` (which would contradict fallback eligibility).
 pub fn build_global_source_labels_with_port(resolved: &ResolvedConfig, layers: Layers<'_>, global_port_explicit: bool) -> HashMap<String, String> {
-    let snapshot = capture_env_override_snapshot();
+    let snapshot = layers.tasks_dir.map_or_else(capture_env_override_snapshot, capture_env_override_snapshot_in);
     let keys = FileKeys::read(layers);
     global_labels(&GlobalScopeContext {
         base_config: resolved,
@@ -242,7 +242,7 @@ pub fn build_project_source_labels_with_port(
     layers: Layers<'_>,
     global_port_explicit: bool,
 ) -> HashMap<String, String> {
-    let snapshot = capture_env_override_snapshot();
+    let snapshot = layers.tasks_dir.map_or_else(capture_env_override_snapshot, capture_env_override_snapshot_in);
     let keys = FileKeys::read(layers);
     let context =
         GlobalScopeContext { base_config, layers, env_resolved: &snapshot.resolved, env_applied: snapshot.applied_keys(), global_port_explicit, keys };

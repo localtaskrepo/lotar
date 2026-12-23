@@ -1,11 +1,11 @@
 title: lotar changelog says 'No task changes' for a deleted or restored ticket
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T18:45:10.506719+00:00
-modified: 2026-12-23T23:03:35.492307+00:00
+modified: 2026-12-24T01:59:43.946375+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -22,6 +22,8 @@ comments:
 
     - It changes how the project is picked without `--project`: `scope_project` in `stats/common.rs`, the `project_filter` block in `changelog.rs`, and the scope lines in `docs/help/stats.md` and `changelog.md`.
     - `git merge-tree` finds no conflict with the branches of DEV-1654 and DEV-1657.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2ae302146d2fad97db2e985a427c26ca599f81af1d9b43c0c4659e68932f36a
 description: |-
   `lotar task delete` only sets `deleted_at` (soft delete), and `lotar changelog` does not compare that field.
 
@@ -84,3 +86,14 @@ history:
   - field: tags
     old: health
     new: health, spare
+- at: 2026-12-24T01:59:35.528710+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T01:59:43.946375+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2ae302146d2fad97db2e985a427c26ca599f81af1d9b43c0c4659e68932f36a

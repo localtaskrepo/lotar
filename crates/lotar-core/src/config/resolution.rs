@@ -421,7 +421,7 @@ fn load_merged_global_chain(tasks_dir: Option<&Path>) -> ResolvedConfig {
     let mut config = file_layers(&root);
 
     // 1. Environment variables (highest priority)
-    let env_snapshot = crate::config::env_overrides::capture_env_override_snapshot();
+    let env_snapshot = crate::config::env_overrides::capture_env_override_snapshot_in(&root);
     let env_keys = env_layer_keys(&env_snapshot);
     merge_global_config_with(&mut config, env_snapshot.global, &env_keys);
 
@@ -801,7 +801,7 @@ pub fn get_project_config(_resolved_config: &ResolvedConfig, project_name: &str,
     apply_project_config_overrides(&mut resolved, project_config);
 
     // 4) Overlay environment variables (higher than project/home/global)
-    let env_snapshot = crate::config::env_overrides::capture_env_override_snapshot();
+    let env_snapshot = crate::config::env_overrides::capture_env_override_snapshot_in(tasks_dir);
     let env_keys = env_layer_keys(&env_snapshot);
     overlay_global_into_resolved_with(&mut resolved, env_snapshot.global, &env_keys);
     apply_cli_overrides(&mut resolved);

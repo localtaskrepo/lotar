@@ -213,10 +213,7 @@ fn find_project_in(input: &str, tasks_dir: &std::path::Path, folders: &[String])
     {
         return Some(folder);
     }
-    let named = |folder: &&String| {
-        let config_path = crate::utils::paths::project_config_path(tasks_dir, folder);
-        crate::utils::config::read_project_name_from_config(&config_path).is_some_and(|name| name == input)
-    };
+    let named = |folder: &&String| configured_name(tasks_dir, folder).is_some_and(|name| name == input);
     folders.iter().find(named).cloned()
 }
 
@@ -231,22 +228,35 @@ pub fn resolve_project_input(input: &str, tasks_dir: &std::path::Path) -> String
     // Otherwise the prefix generated from the name. When that folder belongs
     // to a project with a different configured name (Alpha vs Alphabet both
     // give ALPH), pick the next free prefix instead of merging the two
-    // projects (DEV-269).
+    // projects (DEV-269). A project named after its prefix (AUTH) has a
+    // different name too (DEV-1694); one without a name takes any.
     let generated_prefix = generate_project_prefix(input);
     let mut candidate = generated_prefix.clone();
-    for suffix in 2..100 {
+    let mut suffix = 2;
+    loop {
         let Some(folder) = existing_folder(&folders, &candidate) else {
             return candidate;
         };
-        let config_path = crate::utils::paths::project_config_path(tasks_dir, &folder);
-        match crate::utils::config::read_project_name_from_config(&config_path) {
-            Some(name) if !name.eq_ignore_ascii_case(input) && !name.eq_ignore_ascii_case(&folder) => {
-                candidate = format!("{generated_prefix}{suffix}");
-            }
-            _ => return folder,
+        if configured_name(tasks_dir, &folder).is_none_or(|name| name.eq_ignore_ascii_case(input)) {
+            return folder;
         }
+        candidate = format!("{generated_prefix}{suffix}");
+        suffix += 1;
     }
-    generated_prefix
+}
+
+fn configured_name(tasks_dir: &std::path::Path, folder: &str) -> Option<String> {
+    crate::utils::config::read_project_name_from_config(&crate::utils::paths::project_config_path(tasks_dir, folder))
+}
+
+/// Whether a create in `prefix` must record `name` for the project to be found
+/// by it again: `name` leads there only through its generated prefix, and
+/// the project has no configured name yet.
+pub fn needs_project_name(name: &str, prefix: &str, tasks_dir: &std::path::Path) -> bool {
+    !name.trim().is_empty()
+        && !name.eq_ignore_ascii_case(prefix)
+        && configured_name(tasks_dir, prefix).is_none()
+        && resolve_project_input(name, tasks_dir) == prefix
 }
 
 /// Format a human-friendly project label given a prefix and optional display name.

@@ -203,7 +203,7 @@ lotar config set issue.priorities low,medium,high,critical --global
 
 Tasks are created in the appropriate project:
 
-1. **Explicit project**: `--project=myproject` or `-p myproject`
+1. **Explicit project**: `--project=myproject` or `-p myproject`, a prefix or a configured project name. A name no project has starts a new project, which records it as `project.name`. Its prefix is [generated from the name](./config.md#automatic-prefix-generation); when another project has that prefix, it gets the next free one: `--project=AUTHOR` next to a project `AUTH` creates `AUTH2-1`.
 2. **Task ID prefix**: If title starts with "PROJ-", uses PROJ project  
 3. **Default project**: `default.project` in the configuration, or the `LOTAR_PROJECT` / `LOTAR_DEFAULT_PROJECT` environment variable. A manifest name never overrides it.
 4. **No default project set**: the existing project (the first one alphabetically; a folder with a `config.yml` or task files), else a name detected from the checkout:

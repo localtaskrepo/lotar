@@ -8,7 +8,7 @@ fn pulled() -> TaskUpdateContext {
     TaskUpdateContext { any_person: true, ..TaskUpdateContext::default() }
 }
 
-pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, client: &SyncClient, sinks: SyncSinks<'_>) -> LoTaRResult<()> {
+pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: Option<&str>, client: &SyncClient, sinks: SyncSinks<'_>) -> LoTaRResult<()> {
     let SyncTarget { resolver, remote, task_id, dry_run } = target;
     let SyncSinks { recorder, warnings, journal } = sinks;
     // Remote text mentions remote keys; never link them to local tasks that
@@ -268,7 +268,9 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, client: &SyncC
                 task_id: None,
                 reference: Some(reference.clone()),
             })?;
-            let created_task = match TaskService::create_with(&mut storage, create, CreateOptions { any_person: true, ..CreateOptions::default() }) {
+            let project_name = project_name.filter(|name| crate::utils::project::needs_project_name(name, project, &resolver.path)).map(str::to_string);
+            let options = CreateOptions { any_person: true, project_name, ..CreateOptions::default() };
+            let created_task = match TaskService::create_with(&mut storage, create, options) {
                 Ok(task) => task,
                 Err(err) => {
                     failures.push(format!("Failed to create local task: {}; {}", err, journal.indeterminate()));
