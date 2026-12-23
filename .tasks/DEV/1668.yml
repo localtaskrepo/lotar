@@ -1,16 +1,48 @@
 title: 'A bare ticket number finds different tickets per command: due-date 3 works, due-date 3 --clear says not found, sprint add ignores --project'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T18:50:59.037204+00:00
-modified: 2026-12-23T19:55:39.285769+00:00
+modified: 2026-12-23T21:05:34.327850+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1663
   - DEV-1221
+  - DEV-1689
+  - DEV-1661
+comments:
+- date: 2026-12-23T21:05:22.039117+00:00
+  author: claude
+  text: |-
+    **A ticket number on its own now finds the same ticket in every command the ticket lists.** Committed on the branch, ready for review.
+
+    - **The rule:** with `--project`, only that project. Otherwise the current or default project's ticket, else the only ticket with that number. If several other projects have it, the command lists their IDs, changes nothing and exits 1.
+    - **Also on the rule:** `task unarchive`, `sprint move/remove`, `release add/move/remove`, links in `lotar add`, `agent run`, and adding or removing references for several tickets over MCP. `sprint add 3 7` still reads 3 as the sprint when it exists.
+    - **Links:** the second ticket in `task relationships add AUTH-1 7` is looked up in AUTH first, then as above.
+    - **Changed for scripts:** `-p AAA show 3` used to show another project's ticket 3; it now says `Task 'AAA-3' not found`. A link to a ticket whose file is gone can only be removed by its full ID.
+    - **Left out:** `task move --record` reads the old number as the given or default project's, because that file may be gone. `sprint order`, `agent usage --ticket`, `agent queue` and `agent worktree run` never took numbers; that is DEV-1689.
+    - **Docs:** the eight help pages state the rule, and so do `task.md`, `task-model.md` and `sprints.md`.
+    - **Overlap:** none, main had no new commits. DEV-1661 replaces the test list in `tests/integration.rs`, where this adds one line.
+    - No smoke or UI test reaches this change, so `test:changed` had none to run. The full suites run at the merge.
+  report:
+    commits:
+    - hash: af9f4f76ffa7984cd7b7961ffabbbc3bdf645369
+      what: one shared lookup for ticket numbers, tests and help pages
+    checks:
+    - command: 'cargo nextest run: 9 new tests in dev1668_bare_number_test'
+      result: passed
+    - command: 'cargo nextest run: 1859 tests of the affected areas'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Review the commit, then merge
+  job: job-20261223T185357.360Z-1702
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97d11c6900d0dd88719627ee1213c3427eb8a4a98216c14e67f942559e5cc2a7
 description: |-
   Found by the spare pass DEV-1663 (build of `eb39dc1e0`, scratch workspace with projects `AAA` (default, `AAA-1` only) and `BBB` (`BBB-1` to `BBB-3`)).
 
@@ -69,3 +101,36 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T20:49:00.460210+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T20:49:02.979825+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97d11c6900d0dd88719627ee1213c3427eb8a4a98216c14e67f942559e5cc2a7
+- at: 2026-12-23T21:05:10.575291+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1689"]}'
+- at: 2026-12-23T21:05:22.267376+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1661"]}'
+- at: 2026-12-23T21:05:34.015032+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T21:05:34.327850+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

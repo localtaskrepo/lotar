@@ -59,6 +59,9 @@ tokio.workspace = true
 mach2 = "0.8.1"
 
 [dev-dependencies]
+# The module list of tests/integration.rs (DEV-1661). No version: cargo
+# publish leaves out a dev-dependency that has only a path.
+lotar-test-modules = { path = "../lotar-test-modules" }
 ctor.workspace = true
 # The config goldens with the agent section registered (DEV-1506).
 lotar-core = { workspace = true, features = ["test-support"] }

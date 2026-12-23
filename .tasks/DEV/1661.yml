@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T15:45:32.761326+00:00
-modified: 2026-12-23T19:27:28.420283+00:00
+modified: 2026-12-23T21:05:22.266844+00:00
 effort: 1.54pt
 relationships:
   blocks:
@@ -16,6 +16,7 @@ relationships:
   - DEV-1648
   - DEV-1654
   - DEV-1656
+  - DEV-1668
 comments:
 - date: 2026-12-23T18:46:06.599164+00:00
   author: claude
@@ -78,10 +79,26 @@ comments:
     - **Reran, all passed:** `npm run lint:fmt`, `cargo clippy -p lotar-test-modules -p lotar-agent --all-targets --all-features -D warnings`, `cargo machete`, `npm run test:hooks` (10), the stage-crates tests (3).
     - **Not run:** rust-analyzer, which isn't installed here, and the full suites, which the merge runs.
   job: job-20261223T192210.709Z-696
+- date: 2026-12-23T20:49:11.985706+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/51418939800 failed on `1375cf2beb45`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 51418939800 --log-failed`):\n```\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7847556Z       │   │       │   └── (dev) lotar-lib v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7848351Z       │   │       ├── lotar-agent-t3 v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7849009Z       │   │       └── lotar-lib v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7849725Z       │   ├── async-process v2.6.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7850481Z       │   │   └── agent-client-protocol v5.9.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7851279Z       │   └── async-signal v0.2.15\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7851959Z       │       └── async-process v2.6.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7852591Z       ├── mio v1.2.6\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7853092Z       │   ├── notify v9.0.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7853731Z       │   │   └── lotar-lib v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7854422Z       │   └── tokio v1.54.1\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7854992Z       │       ├── harnessmux v0.6.3 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7855724Z       │       └── lotar-agent v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7856537Z       ├── notify v9.0.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7857080Z       ├── socket2 v0.6.7\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7857658Z       │   └── tokio v1.54.1 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7858258Z       └── tokio v1.54.1 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7858810Z     ^[[0m^[[36m├^[[0m windows-sys v0.101.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7859515Z       ├── agent-client-protocol v5.9.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7860203Z       │   └── harnessmux v0.6.3\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7860837Z       │       ├── lotar-agent v0.18.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7861567Z       │       │   ├── lotar-agent-t3 v0.18.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7862283Z       │       │   │   └── lotar-lib v0.18.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7862886Z       │       │   │       └── lotar v0.18.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7863304Z       │       │   └── (dev) lotar-lib v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7863662Z       │       ├── lotar-agent-t3 v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7864402Z       │       └── lotar-lib v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7865071Z       ├── anstyle-query v1.1.6\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7865749Z       │   └── anstream v1.0.1\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7866666Z       │       └── clap_builder v4.6.10\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7867351Z       │           └── clap v4.6.10\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7867770Z       │               ├── clap_complete v4.6.12\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7868154Z       │               │   └── lotar-lib v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7868758Z       │               ├── harnessmux v0.6.3 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7869552Z       │               ├── lotar v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7870291Z       │               └── lotar-lib v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7871009Z       ├── anstyle-wincon v3.0.12\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7871626Z       │   └── anstream v1.0.1 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7872187Z       ├── async-signal v0.2.15\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7872765Z       │   └── async-process v2.6.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7874036Z       │       └── agent-client-protocol v5.9.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7874885Z       ├── dirs-sys v0.5.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7875442Z       │   └── dirs v7.0.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7876377Z       │       ├── lotar-agent v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7877230Z       │       ├── lotar-agent-t3 v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7877934Z       │       ├── lotar-core v0.18.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7878629Z       │       │   ├── lotar-agent v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7879427Z       │       │   ├── lotar-lib v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7880178Z       │       │   └── lotar-tasks v0.18.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7880825Z       │       │       └── lotar-agent v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7881568Z       │       └── lotar-lib v0.18.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7882546Z       ├── harnessmux v0.6.3 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7883174Z       └── polling v3.12.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7883724Z           └── async-io v2.6.0\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7884357Z               ├── agent-client-protocol v5.9.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7885137Z               ├── async-process v2.6.0 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7886006Z               └── async-signal v0.2.15 (*)\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.7886351Z \nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.8059315Z advisories ^[[32mok^[[0m, bans ^[[31mFAILED^[[0m, licenses ^[[32mok^[[0m, sources ^[[32mok^[[0m\nSecurity Audit\tRun cargo-deny\t2026-12-23T19:42:48.8080051Z ##[error]Process completed with exit code 2.\n```.\n\n- Rebased `agent/DEV-1661` onto `main` (`6d1d7bea604a`): `1375cf2beb45`\n- Waited 66 min after CI for the other merge job to land or hand off"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51418939800'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51418939800'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51418939800'
+    next: The merge agent takes over in a new session
 references:
 - file: crates/lotar-lib/tests/integration.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A27c48f4c62641f91ee18ba3362dca8899663270d5131ab5cac91e620b43c74ee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4204c2497cd91b8d38e7248bd8ff3cc4cbca18ef2a57083b90717e7e3eb21fe
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A796f2c50fe35898780a283b7c75c630de6c98896d4dccc900fe1103a62502705
 description: |-
   Two tickets that each add a Rust test file conflict in `crates/lotar-lib/tests/integration.rs`, because both add a `mod <file>;` line at the same place in one sorted list. The second merge then needs the merge agent. In the four days to 2026-12-23, 16 of this repository's 33 merge hand-offs for a rebase conflict named this file, and in 13 it was the only file (for example DEV-1645). No other file comes near: the next one has 4.
 
@@ -238,4 +255,14 @@ history:
   - field: tags
     old: backend, spare, review-passed
     new: backend, spare
+- at: 2026-12-23T20:49:14.398541+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A796f2c50fe35898780a283b7c75c630de6c98896d4dccc900fe1103a62502705
+- at: 2026-12-23T21:05:22.266844+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1668"]}'
 fix_provider: claude

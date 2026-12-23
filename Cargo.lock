@@ -1527,6 +1527,7 @@ dependencies = [
  "libc",
  "lotar-core",
  "lotar-tasks",
+ "lotar-test-modules",
  "mach2",
  "regex",
  "serde",
@@ -1598,6 +1599,7 @@ dependencies = [
  "lotar-agent",
  "lotar-agent-t3",
  "lotar-core",
+ "lotar-test-modules",
  "notify",
  "predicates",
  "pulldown-cmark",
@@ -1629,6 +1631,10 @@ dependencies = [
  "serde_yaml_ng",
  "tempfile",
 ]
+
+[[package]]
+name = "lotar-test-modules"
+version = "0.18.0"
 
 [[package]]
 name = "lotar-web-assets"

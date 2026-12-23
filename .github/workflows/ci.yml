@@ -306,7 +306,7 @@ jobs:
       run: test -f target/web-embed/index.html.gz
 
     - name: Check code formatting
-      run: cargo fmt --all --check
+      run: npm run lint:fmt
 
         
     - name: Run clippy

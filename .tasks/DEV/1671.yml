@@ -1,11 +1,11 @@
 title: A merge that passed on CI waits for merges of other repositories before it lands, up to 2 hours
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T18:51:45.791316+00:00
-modified: 2026-12-23T19:55:31.656532+00:00
+modified: 2026-12-23T20:50:05.511885+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -17,6 +17,7 @@ relationships:
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/dispatch.rs
 - file: docs/help/agent.md
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9bfa383c0a5eb3707d4a47f8c6783a98690973a98045bcb0615554678b66389f
 description: |-
   A merge whose checks passed on GitHub Actions waits before it lands while a merge of any other repository runs in the same `lotar serve`. The two can't affect each other's `main`. From 2026-12-19 to 2026-12-23, 77 merges waited 2,304 minutes in total (DEV 48, FND 18, HARN 11), 28 of them 30 minutes or more. Found in the friction pass DEV-1662.
 
@@ -91,3 +92,14 @@ history:
   - field: tags
     old: agent
     new: agent, spare
+- at: 2026-12-23T20:50:04.114876+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T20:50:05.511885+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9bfa383c0a5eb3707d4a47f8c6783a98690973a98045bcb0615554678b66389f

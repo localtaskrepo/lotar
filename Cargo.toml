@@ -3,13 +3,14 @@
 # and its tests (crates/lotar-lib) don't depend on the assets. Below the
 # library: lotar-agent-t3 (the T3 Code runner, DEV-1516), then lotar-agent,
 # then lotar-tasks, then lotar-core (DEV-499, DEV-634),
-# so a change in one recompiles only it and the crates above. The binary's
+# so a change in one recompiles only it and the crates above. lotar-test-modules
+# lists the integration test files at build time (DEV-1661). The binary's
 # package is the root one, named `lotar`, so `cargo install lotar` and
 # `cargo install --path .` install the `lotar` command.
 [workspace]
-members = [".", "crates/lotar-core", "crates/lotar-tasks", "crates/lotar-agent", "crates/lotar-agent-t3", "crates/lotar-lib", "crates/lotar-web-assets"]
+members = [".", "crates/lotar-core", "crates/lotar-tasks", "crates/lotar-agent", "crates/lotar-agent-t3", "crates/lotar-lib", "crates/lotar-test-modules", "crates/lotar-web-assets"]
 # Without this, cargo at the root builds and tests only the binary's package.
-default-members = [".", "crates/lotar-core", "crates/lotar-tasks", "crates/lotar-agent", "crates/lotar-agent-t3", "crates/lotar-lib", "crates/lotar-web-assets"]
+default-members = [".", "crates/lotar-core", "crates/lotar-tasks", "crates/lotar-agent", "crates/lotar-agent-t3", "crates/lotar-lib", "crates/lotar-test-modules", "crates/lotar-web-assets"]
 resolver = "3"
 
 [workspace.package]

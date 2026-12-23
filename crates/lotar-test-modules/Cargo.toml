@@ -1,0 +1,18 @@
+# The module lists of the integration test binaries, generated from the files
+# in tests/ (DEV-1661), so parallel tickets that add a test file change no
+# shared line. A crate of its own: in the build.rs of lotar-lib or lotar-agent,
+# every edit of a test file would recompile that library and all above it.
+[package]
+name = "lotar-test-modules"
+description = "Generated module lists of lotar's integration tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+test = false

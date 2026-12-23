@@ -25,7 +25,7 @@ Runner policy:
 - In sandboxes where `.git` creation is denied, everything still compiles: `npm run test:rust`/`test:rust:agent` auto-select the `gitless` nextest profile whose default filter is `not test(/(^|::)git_required::/)` (inheriting every default-profile setting), report why Git is unavailable plus the dynamically computed exclusion inventory, and write JUnit to `target/nextest/gitless/junit.xml` — excluded tests are reported as skipped, never passed. `LOTAR_REQUIRE_GIT=1` forbids the gitless profile entirely, so full-suite zero-skip assertions hold on CI and normal workstations. No copied test-name inventories: exclusion lists come from `cargo nextest list -E 'test(/(^|::)git_required::/)'` at run time.
 
  Lint/format parity with CI:
- - Format: `cargo fmt --all --check` (the pre-commit hook only checks; it never formats).
+ - Format: `npm run lint:fmt` (`cargo fmt` plus the files in `crates/*/tests/`, which `cargo fmt` alone doesn't find: their module lists are generated, DEV-1661; the pre-commit hook only checks; it never formats).
  - Clippy: `cargo clippy --all-targets --all-features -- -D warnings`.
 	 - CI uses these exact flags; the pre-push hook runs clippy on lib and bins only (`--lib --bins --all-features`). Warnings fail both.
 	- Toolchain: repository pins Rust via `rust-toolchain.toml` to ensure clippy lints are consistent across local and CI.

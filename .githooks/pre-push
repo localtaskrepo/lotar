@@ -64,7 +64,8 @@ log_dir="$(mktemp -d)"
 trap 'rm -rf "$log_dir"' EXIT
 
 run_rust() {
-  cargo fmt --all --check && cargo clippy --lib --bins --all-features --quiet --message-format=short -- -D warnings
+  # The files in tests/ by name: cargo fmt doesn't see generated module lists (DEV-1661).
+  cargo fmt --all --check -- crates/*/tests/*.rs && cargo clippy --lib --bins --all-features --quiet --message-format=short -- -D warnings
 }
 
 run_web() {

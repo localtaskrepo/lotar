@@ -35,7 +35,6 @@ fn attempted_windows_smoke_runs_still_require_a_report_but_skipped_runs_do_not()
     // crates; lotar-agent holds the automation tests (DEV-655).
     let lib_binary = include_str!("windows_regressions.rs");
     let agent_binary = include_str!("../../lotar-agent/tests/windows_regressions.rs");
-    let integration = [include_str!("integration.rs"), include_str!("../../lotar-agent/tests/integration.rs")];
     for (binary, others, module) in [
         (lib_binary, agent_binary, "storage_safety_test"),
         (lib_binary, agent_binary, "utils_scan_test"),
@@ -43,7 +42,7 @@ fn attempted_windows_smoke_runs_still_require_a_report_but_skipped_runs_do_not()
     ] {
         let line = format!("mod {module};");
         assert!(binary.contains(&line), "Windows regressions must include {module}");
-        assert!(!others.contains(&line) && !integration.iter().any(|it| it.contains(&line)), "{module} belongs to one test binary only");
+        assert!(!others.contains(&line) && !lotar_test_modules::SOURCE.contains(&line), "{module} belongs to one test binary only");
     }
     assert!(rust_run["run"].as_str().unwrap().contains("--retries 0"));
     assert!(rust_run["run"].as_str().unwrap().contains("--failure-output=immediate-final"));

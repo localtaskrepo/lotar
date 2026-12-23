@@ -1,0 +1,49 @@
+title: agent usage, agent queue, agent worktree run and sprint order don't accept a bare ticket number
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T21:05:09.559765+00:00
+modified: 2026-12-23T21:05:52.220974+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1668
+description: |-
+  Some commands that name a ticket still take only the full ID, while all others accept a number (DEV-1668). Found by reading the code in DEV-1668, not by running each command.
+
+  ## Commands
+
+  - `lotar agent usage --ticket 3`: finds no jobs, without saying the ID was not understood
+  - `lotar agent queue move 3` and `remove 3`
+  - `lotar agent worktree run 3`: says the ticket has no worktree
+  - `lotar sprint order 3 --before 4`
+
+  ## Fix
+
+  Resolve a bare number with `ProjectResolver::get_full_task_id` and pass `--project` on, as `agent run` does in `crates/lotar-lib/src/cli/handlers/agent/run.rs` once DEV-1668 is on main. Leave other forms as typed: the usage history keeps tickets that are gone.
+
+  ## Done when
+
+  - [ ] A failing test first, then each command above accepts a number by the same rule as `lotar status 3`
+  - [ ] The help pages of these commands say so
+tags:
+- spare
+history:
+- at: 2026-12-23T21:05:11.378655+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-23T21:05:51.862264+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T21:05:52.220974+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -37,6 +37,9 @@ confidence-threshold = 0.9
 # without failing so they can be cleaned up deliberately.
 multiple-versions = "warn"
 wildcards = "deny"
+# Path-only dev-dependencies (lotar-test-modules, DEV-1661) are no wildcards:
+# cargo publish leaves them out.
+allow-wildcard-paths = true
 
 [sources]
 unknown-registry = "deny"
