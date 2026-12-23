@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: codex
 created: 2026-12-23T01:55:39.614537+00:00
-modified: 2026-12-23T10:12:46.885922+00:00
+modified: 2026-12-23T10:22:27.112955+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -12,6 +12,7 @@ relationships:
   related:
   - DEV-1582
   - DEV-1523
+  - DEV-1611
 comments:
 - date: 2026-12-23T09:12:57.629456+00:00
   author: claude
@@ -261,4 +262,9 @@ history:
   - field: tags
     old: health, spare, small-diff, live-closing
     new: health, spare, small-diff
+- at: 2026-12-23T10:22:27.112955+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1611"]}'
 fix_provider: claude

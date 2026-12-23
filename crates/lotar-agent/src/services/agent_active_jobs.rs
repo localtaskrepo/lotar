@@ -316,9 +316,31 @@ pub fn unregister(tasks_dir: &Path, job_id: &str) {
     let _ = std::fs::remove_file(dir.join(format!("{name}.prompt")));
     let _ = std::fs::remove_file(dir.join(format!("{name}.queued")));
     let _ = std::fs::remove_file(dir.join(format!("{name}.macwait")));
+    let _ = std::fs::remove_file(ending_path(&dir, name));
     let _lock = lock_outcome(&dir, name);
     mark_ended(&dir, name);
     let _ = std::fs::remove_file(dir.join(format!("{name}.outcome.json")));
+}
+
+fn ending_path(dir: &Path, name: &str) -> PathBuf {
+    dir.join(format!("{name}.ending"))
+}
+
+/// The job's work is over and its end rules run from now on: it doesn't read
+/// the ticket again, so an agent assigned by a command of those rules needs
+/// a job of its own (DEV-1621).
+pub fn mark_ending(tasks_dir: &Path, job_id: &str) {
+    if let Some(name) = safe_name(job_id) {
+        let dir = dir(tasks_dir);
+        if std::fs::create_dir_all(&dir).is_ok() {
+            let _ = std::fs::write(ending_path(&dir, name), b"");
+        }
+    }
+}
+
+/// Whether the job only runs its end rules ([`mark_ending`]).
+pub fn is_ending(tasks_dir: &Path, job_id: &str) -> bool {
+    safe_name(job_id).is_some_and(|name| ending_path(&dir(tasks_dir), name).exists())
 }
 
 /// How long an ended job's marker stays: far longer than any update that
@@ -887,6 +909,8 @@ pub fn claim(tasks_dir: &Path, job_id: &str) -> Option<ActiveJob> {
     job.owner_started = own_started();
     let json = record_json(tasks_dir, &job).ok()?;
     crate::storage::safety::atomic_write_file(&dir.join(format!("{name}.json")), &json).ok()?;
+    // The takeover may continue the job; it marks its own end.
+    let _ = std::fs::remove_file(ending_path(&dir, name));
     Some(job)
 }
 

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T02:00:54.370436+00:00
-modified: 2026-12-23T09:55:12.619560+00:00
+modified: 2026-12-23T10:22:43.076672+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -20,6 +20,9 @@ relationships:
   - DEV-1596
   - DEV-1597
   - DEV-1618
+  - DEV-1610
+  - DEV-1615
+  - DEV-1619
   parent: DEV-1335
 comments:
 - date: 2026-12-23T02:01:57.983097+00:00
@@ -105,6 +108,33 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1611` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1611` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T10:22:26.455935+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `32ec9887a` on main.
+
+    - **Conflict:** `crates/lotar-lib/tests/integration.rs` mod list; kept main's four new `mod` lines and `dev1611_active_jobs_test`.
+    - **Checks on GitHub Actions:** run `51303199438` passed on `75740d86c`. Main moved (DEV-1610, DEV-1618, DEV-1619 agent code), so I rebased and run `51305849585` passed on `a5bb1172f`.
+    - **Last rebase:** main moved again only in `AGENTS.md` and `.github/instructions/backend.instructions.md` (DEV-1615). No code changed, so I didn't rerun CI and fast-forwarded right away.
+    - **`.tasks`:** pending ticket edits were amended into the merge commit, which was then pushed (`216016d50..32ec9887a`).
+    - **Trust:** not needed; no rules or config files changed.
+    - **Left:** the 300 ms measurement on the standards server after the release, already tracked in DEV-1620.
+  report:
+    commits:
+    - hash: 32ec9887a
+      what: DEV-1611 GET /api/jobs reads each job folder once per request; active=true reads only running jobs' logs
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51305849585 on a5bb1172f
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51305849585 on a5bb1172f
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51305849585 on a5bb1172f
+    next: 'DEV-1620: measure under 300 ms on the standards server after the next release'
+  job: job-20261223T075104.221Z-1276
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc4b49bf0f4f06886a0d768061f41696850d69d17b2fde82e7071570817a5857
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2858ff0b15c8230b33ccfb4d4d8090be0df3c105ffc167c3a696ce8cb27fb931
@@ -137,6 +167,8 @@ description: |-
   - [ ] `GET /api/jobs?active=true&limit=50&tickets=true` and `GET /api/jobs?limit=50` answer in under 300 ms on the standards server at load about 40, measured as above and written here.
   - [x] `active=true` does not read ended jobs' logs.
   - [x] A test or perf budget check guards the result.
+tags:
+- live-pending
 history:
 - at: 2026-12-23T02:01:03.094362+00:00
   actor: claude
@@ -231,4 +263,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad08d352b46848b834eb94e32728cc3708260af412fbecd358849b3f901f8d3e1
+- at: 2026-12-23T10:22:27.114998+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1610","DEV-1615","DEV-1619"]}'
+- at: 2026-12-23T10:22:43.076672+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
 fix_provider: claude

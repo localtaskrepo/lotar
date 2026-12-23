@@ -5,13 +5,15 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T07:48:17.228099+00:00
-modified: 2026-12-23T10:21:49.398127+00:00
+modified: 2026-12-23T10:22:04.461268+00:00
 effort: 1.39pt
 relationships:
   depends_on:
   - DEV-1588
   related:
   - DEV-1588
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade5ac89372d84dd320d7167dd404a4f39ed9028453feffdfb5630da1da8dc1cc
 description: |-
   Found in the review of DEV-1588.
 
@@ -83,3 +85,8 @@ history:
   - field: status
     old: Todo
     new: InProgress
+- at: 2026-12-23T10:22:04.461268+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade5ac89372d84dd320d7167dd404a4f39ed9028453feffdfb5630da1da8dc1cc

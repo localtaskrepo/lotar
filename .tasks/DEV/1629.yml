@@ -1,16 +1,18 @@
 title: REST and MCP save any text as a ticket's due date, so the ticket drops out of the due filters
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T09:19:00.199449+00:00
-modified: 2026-12-23T10:20:14.184289+00:00
+modified: 2026-12-23T10:22:08.409143+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1623
   - DEV-1590
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae11240f5d8f13f15955eacf9ddf4be4cb0f9dd9b84011544d6760f6bf879f055
 description: |-
   The CLI checks a due date and turns `tomorrow` into a real date. REST and MCP save whatever text they get, so a ticket can hold a due date nothing can read.
 
@@ -63,3 +65,14 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T10:22:03.947841+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T10:22:08.409143+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae11240f5d8f13f15955eacf9ddf4be4cb0f9dd9b84011544d6760f6bf879f055

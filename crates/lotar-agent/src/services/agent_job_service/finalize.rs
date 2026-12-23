@@ -722,6 +722,7 @@ pub(super) fn apply_job_end_rules(
     event: AutomationEvent,
     job_context: Option<AutomationJobContext>,
 ) {
+    crate::services::agent_active_jobs::mark_ending(tasks_dir, job_id);
     let before = ticket_state(tasks_dir, ticket_id);
     if let (Some(job), Some((_, assignee))) = (job_context.as_ref(), before.as_ref())
         && crate::services::automation_service::reassigned_during_job(job, assignee.as_deref())

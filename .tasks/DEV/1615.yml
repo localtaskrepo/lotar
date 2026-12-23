@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-23T02:13:58.612122+00:00
-modified: 2026-12-23T10:12:29.586762+00:00
+modified: 2026-12-23T10:22:27.115649+00:00
 effort: 1.30pt
 relationships:
   blocks:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1599
   - DEV-1255
   - DEV-1622
+  - DEV-1611
 comments:
 - date: 2026-12-23T09:15:22.555833+00:00
   author: claude
@@ -259,4 +260,9 @@ history:
   - field: tags
     old: spare, small-diff, live-closing
     new: spare, small-diff
+- at: 2026-12-23T10:22:27.115649+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1611"]}'
 fix_provider: claude

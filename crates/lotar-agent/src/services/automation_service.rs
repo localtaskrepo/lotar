@@ -3970,9 +3970,13 @@ fn maybe_queue_agent_on_assignment(
         return Some(reason);
     }
 
-    // Don't queue if there's already an active job for this ticket
+    // Don't queue if there's already an active job for this ticket. One that
+    // only runs its end rules in another process won't read the ticket again:
+    // the new job waits in the queue until it is gone (DEV-1621).
     let watch = step(&task.id, "its running jobs");
-    let has_job = AgentJobService::has_active_job_in(tasks_dir, &task.id);
+    let elsewhere = crate::services::agent_active_jobs::for_ticket_elsewhere(tasks_dir, &task.id);
+    let ending = elsewhere.as_ref().is_some_and(|job| crate::services::agent_active_jobs::is_ending(tasks_dir, &job.job_id));
+    let has_job = AgentJobService::has_active_job(&task.id) || (elsewhere.is_some() && !ending);
     drop(watch);
     if has_job {
         return Some(format!("{} already has a job; it reads the ticket when it starts", task.id));
@@ -4007,7 +4011,7 @@ fn maybe_queue_agent_on_assignment(
         report_automation_failure(&task.id, "agent assignment", &format!("Could not drop the job that waited for the prerequisites: {err}"));
     }
     let ticket = req.ticket_id.clone();
-    let started = if matches!(AgentJobService::orchestrator_mode(), AgentOrchestratorMode::Server) {
+    let started = if !ending && matches!(AgentJobService::orchestrator_mode(), AgentOrchestratorMode::Server) {
         AgentJobService::start_job_with_tasks_dir(req, tasks_dir)
             .map(|job| AgentJobService::waiting_reason(&job.id).map(|reason| format!("Agent job {} is queued: {reason}", job.id)))
     } else {
