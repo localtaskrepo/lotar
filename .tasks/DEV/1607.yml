@@ -5,11 +5,13 @@ type: Feature
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T01:02:07.518957+00:00
-modified: 2026-12-23T07:17:17.274715+00:00
+modified: 2026-12-23T07:19:42.428774+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1606
+  - DEV-1602
+  - DEV-1217
 comments:
 - date: 2026-12-23T04:49:25.525512+00:00
   author: claude
@@ -75,6 +77,18 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261223T044936.659Z-1080
+- date: 2026-12-23T07:19:41.658788+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `7d1c3a292` on `agent/DEV-1607` (only commit over `main`; ticket branch = HEAD).
+    - **Done when:** all met. Toggle button with chevron and `aria-expanded` in flat, swimlane and Compact layouts. Saved as `lotar.boardCollapsedSections::<PROJECT>::<GROUPING>` and reloaded on grouping and project change, the same way as `collapsedGroups`. Drops on a collapsed section still go through the section's existing drop handlers. Single-status lanes ignore the saved state (`lane.stacked &&` in `sectionCollapsed`).
+    - **Scope:** nothing beyond the ticket. Help docs updated (`preferences.md`, `serve.md`). Main has changed none of the touched files since the DEV-1217 split. The DEV-1606 conflict is noted on both tickets.
+    - **Reran:** `npm run lint:frontend`, oxlint, eslint, prettier check on changed files: clean. `vitest view/__tests__/Board*`: 121 passed. `npm run build:smoke`, then `smoke/tests/ui.board*` (includes the new `ui.board-section-collapse.smoke.spec.ts`): 14 passed. Clippy and full suites not run: no Rust changed, and the merge runs the full suites.
+    - **Screenshots:** the fix agent's 24 before and after shots look right. My own after shots (light and dark; 1920, 1440, 390; flat, priority swimlanes, Compact, keyboard focus), from a scratch workspace: no visual problems.
+    - **Findings:** none blocking. No tickets filed.
+  job: job-20261223T045031.403Z-1081
 references:
 - file: view/components/board/BoardGrid.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3853dd7c51a729ef7b98334c0df59a627f3ff5c7a9afd72b1cefdd4c263ec78b
@@ -314,4 +328,14 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af52d719b4a3a396e7f8a178d360a3db30016aea4d6e10be4ddeaa49382aa582e
+- at: 2026-12-23T07:18:10.402868+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1602"]}'
+- at: 2026-12-23T07:19:42.428774+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1217"]}'
 fix_provider: claude

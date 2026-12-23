@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-22T18:50:24.626238+00:00
-modified: 2026-12-23T07:08:38.482928+00:00
+modified: 2026-12-23T07:19:25.588937+00:00
 effort: 3.96pt
 relationships:
   depends_on:
@@ -57,6 +57,18 @@ comments:
     Overlap with DEV-1596 (commit `8f010642c` on `agent/DEV-1596`, not on main yet): it changes the CLI block and the hand-back paragraph of `docs/help/agent-instructions.md`.
 
     - The text is now 2,597 characters; the test `built_in_instructions_stay_short` allows 2,600. If both tickets add text, whoever lands second has to shorten it.
+- date: 2026-12-23T07:19:02.735514+00:00
+  author: claude
+  text: |-
+    Review: blocking. Once rebased onto main, the built-in job prompt is too long and `built_in_instructions_stay_short` fails.
+
+    - DEV-1596 landed on main first (`600bfc0ae`). It changed the `status` line of `docs/help/agent-instructions.md`, so main's file is 2,597 characters.
+    - With `c4642dcff` merged on top (`git merge-tree main HEAD`), the file is 2,637 characters. The limit is 2,600 (`crates/lotar-agent/src/services/agent_job_service/tests/jobs.rs:1183`).
+    - I ran `cargo nextest run -p lotar-agent` on that merged tree, in a detached scratch worktree that I've since removed: `built_in_instructions_stay_short` fails with "2637 characters". The three prompt tests this ticket changed pass.
+    - To fix: rebase onto main, then cut at least 37 characters from `docs/help/agent-instructions.md:8`, for example `# several IDs; in full: --comment 3,5-7, --last <N>; also: task timeline, task relationships`. Update the `instructions_expand_to_literal_ticket_values` assertion to match (`tests/mod.rs:772`).
+    - Otherwise the work does what "Done when" asks: the prompt's comments line (`prompt.rs:460`), the built-in prompt and both skills name several IDs, `--comment 3,5-7` and `--last <N>`, and the tests assert the new text. The fix comment has its Predicts, Must not change and Check on lines, and the diff keeps what Must not change names.
+    - Not run: `worktree.ts create`, because the review needed only Rust tests and no Node checks. I didn't rerun lint.
+  job: job-20261223T070751.102Z-344
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1b2efdd90ea4eb0faaaf7da22d6517fa818a46b9cb023befecad16f61a1eccd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05adba36ec27ff57ee000784c1b28c275b8a92f3c6daca2fada71a06382f4e7
@@ -73,6 +85,7 @@ description: |-
   - [ ] The prompt tests assert the new text.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-22T18:50:25.345867+00:00
   actor: claude
@@ -174,4 +187,19 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05adba36ec27ff57ee000784c1b28c275b8a92f3c6daca2fada71a06382f4e7
+- at: 2026-12-23T07:19:04.804385+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-23T07:19:25.588937+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
 fix_provider: claude

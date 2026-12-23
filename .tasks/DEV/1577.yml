@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-22T20:42:46.356996+00:00
-modified: 2026-12-23T05:05:57.876010+00:00
+modified: 2026-12-23T07:19:07.772812+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -139,6 +139,7 @@ references:
 - attachment: agents-loading-before-light-390.d32ef3e488123d3a2b135325a65b4de8.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e8d8cb0f50ec6b7222eab6b258943e1481b69f55cebf8abbe1de1fd577fa285
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02a2e635d220211dc02235e5f7ee72d00a63e4cf509402e5d71b19fcfe2907f2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee66e368d9dd4eb6bf0d47416ad825d89476e282b552c072414fce4b4e231938
 description: |-
   ## Problem
   On first load of the Agents page (Core hub, under load) the Queue section shows "0 waiting / Nothing waits" while `/api/jobs` is still loading (it took about 6 s); 80 jobs were queued. "Last 24 hours", "Hosts" and "History" correctly say "Loading…" for the same 8 s. A confident empty state before the data arrives is misleading.
@@ -638,4 +639,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-23T07:19:07.772812+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee66e368d9dd4eb6bf0d47416ad825d89476e282b552c072414fce4b4e231938
 fix_provider: claude

@@ -507,11 +507,13 @@ pub enum TaskReferenceKindAdd {
     File { id: String, path: String },
     /// Add a managed attachment reference (stored attachments blob name)
     Attachment { id: String, name: String },
-    /// Upload a local file into the attachments store and attach it
+    /// Upload local files into the attachments store and attach them
     Upload {
         id: String,
-        path: String,
-        /// Stored name of an attachment the upload replaces: the upload takes its place and it is detached (repeatable)
+        /// Local files, attached in this order; if one can't be uploaded, none is
+        #[arg(required = true, value_name = "FILE")]
+        paths: Vec<String>,
+        /// Stored name of an attachment the upload replaces: the upload takes its place and it is detached (repeatable; one file only)
         #[arg(long = "replace", value_name = "STORED_NAME")]
         #[serde(default)]
         replace: Vec<String>,

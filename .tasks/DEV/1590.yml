@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T22:09:30.920547+00:00
-modified: 2026-12-23T07:16:48.574219+00:00
+modified: 2026-12-23T07:18:10.402118+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -15,6 +15,7 @@ relationships:
   - DEV-1557
   - DEV-1574
   - DEV-1578
+  - DEV-1602
 comments:
 - date: 2026-12-23T00:32:30.238657+00:00
   author: claude
@@ -312,4 +313,9 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-23T07:18:10.402118+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1602"]}'
 fix_provider: claude

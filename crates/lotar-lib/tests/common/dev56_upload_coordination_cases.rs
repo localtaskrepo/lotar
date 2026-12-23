@@ -232,3 +232,25 @@ fn mk_remove_req(id: &str, stored_path: &str) -> HttpRequest {
         .unwrap(),
     }
 }
+
+/// A set of files whose attach fails leaves none of the files it stored; one
+/// that was in the store before stays (DEV-1598).
+#[test]
+fn failed_attach_of_several_files_removes_only_the_new_ones() {
+    use crate::services::attachment_service::{AttachmentService, UploadFile, upload_fault};
+    let fixture = upload_fixture();
+    let attachments = fixture.tasks_dir.join("@attachments");
+    let mut seed = crate::storage::manager::Storage::new(&fixture.tasks_dir);
+    let task = crate::storage::task::Task::new(fixture.tasks_dir.clone(), "Target".to_string(), crate::types::Priority::from("Medium"));
+    seed.add(&task, "TP", None).unwrap();
+    let (kept, _) = AttachmentService::store_bytes(&attachments, "old.txt", b"old").unwrap();
+
+    let config = crate::config::resolution::config_for_project(&fixture.tasks_dir, Some("TP")).unwrap();
+    let files = [("new.txt", "new"), ("old.txt", "old"), ("other.txt", "other")]
+        .map(|(name, text)| UploadFile { filename: name.to_string(), bytes: text.as_bytes().to_vec() });
+    upload_fault::fail_next_attach();
+    assert!(AttachmentService::upload_all_and_attach(&fixture.tasks_dir, &config, "TP-1", files.into()).is_err());
+
+    assert_eq!(count_stored_files(&attachments), 1);
+    assert!(attachments.join(kept).is_file());
+}

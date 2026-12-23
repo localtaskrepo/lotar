@@ -320,3 +320,86 @@ fn task_reference_upload_replace_takes_the_old_attachment_slot() {
     assert_eq!(blobs(), before, "nothing stored for a refused replace");
     assert_eq!(attachments(), vec![reworked, second]);
 }
+
+/// `reference add upload` with several files (DEV-1598): all are attached in
+/// the order given with one history entry, a file already attached is no
+/// error, and one bad file stores and attaches nothing.
+#[test]
+fn task_reference_upload_attaches_several_files_at_once() {
+    let temp = TempDir::new().unwrap();
+    let tasks_dir = temp.path().join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    write_minimal_config(&tasks_dir, "TEST", "attachments:\n  max_upload_mb: 1\n");
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+
+    let mut storage = Storage::new(&tasks_dir.clone());
+    let created =
+        TaskService::create(&mut storage, TaskCreate { title: "Several files".to_string(), project: Some("TEST".to_string()), ..TaskCreate::default() })
+            .expect("create task");
+
+    for (file, bytes) in [("b.txt", "bee"), ("a.txt", "ay"), ("twin.txt", "bee"), ("c.txt", "sea"), ("d.txt", "dee")] {
+        std::fs::write(temp.path().join(file), bytes).unwrap();
+    }
+    std::fs::write(temp.path().join("big.bin"), vec![0u8; 1024 * 1024 + 1]).unwrap();
+    std::fs::create_dir(temp.path().join("folder")).unwrap();
+
+    let upload = |args: &[&str]| {
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        cmd.current_dir(temp.path()).args(["task", "reference", "add", "upload", &created.id]).args(args);
+        cmd
+    };
+    let task = || Storage::new(&tasks_dir.clone()).get(&created.id, "TEST").expect("task should exist");
+    let attachments = || -> Vec<String> { task().references.iter().filter_map(|r| r.attachment.clone()).collect() };
+    let store = tasks_dir.join("@attachments");
+    let blobs = || {
+        std::fs::read_dir(&store).map_or(0, |entries| entries.filter(|e| e.as_ref().is_ok_and(|e| !e.file_name().to_string_lossy().starts_with('.'))).count())
+    };
+
+    // Every bad file is named with its reason, and the good one is not stored.
+    let history = task().history.len();
+    upload(&["a.txt", "missing.txt", "folder", "big.bin"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("3 of 4 files"))
+        .stderr(predicate::str::contains("Cannot read 'missing.txt'"))
+        .stderr(predicate::str::contains("'folder' is a folder"))
+        .stderr(predicate::str::contains("'big.bin': Attachment too large"));
+    assert_eq!((blobs(), attachments().len(), task().history.len()), (0, 0, history));
+
+    // In the order given, identical content stored once, one history entry.
+    let output = upload(&["b.txt", "a.txt", "twin.txt"]).assert().success().stdout(predicate::str::contains("Attached 3 files")).get_output().clone();
+    let names = attachments();
+    assert_eq!(names.iter().map(|name| name.split('.').next().unwrap()).collect::<Vec<_>>(), ["b", "a", "twin"]);
+    assert_eq!((blobs(), task().history.len()), (2, history + 1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    for (name, caption) in names.iter().zip(["b", "a", "twin"]) {
+        let line = format!("Stored as {name}: [{caption}](attachment:{name})");
+        assert_eq!(stdout.lines().filter(|l| l.contains(&line)).count(), 1, "{line} in {stdout}");
+    }
+
+    // One already attached and one named twice: reported, no error.
+    upload(&["a.txt", "c.txt", "c.txt"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(format!("Stored as {} (already attached)", names[1])))
+        .stdout(predicate::str::contains("Attached 1 file, 2 already attached"));
+    assert_eq!(attachments().len(), 4);
+
+    let output = upload(&["a.txt", "d.txt", "--format", "json"]).assert().success().get_output().clone();
+    let payload: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json output");
+    let last = attachments().pop().unwrap();
+    assert_eq!(
+        payload["files"],
+        serde_json::json!([{"path": "a.txt", "value": names[1], "changed": false}, {"path": "d.txt", "value": last, "changed": true}])
+    );
+    assert_eq!(payload["changed"], true);
+
+    // Nothing new: no write.
+    let before = task().history.len();
+    upload(&["a.txt", "b.txt"]).assert().success().stdout(predicate::str::contains("Attached 0 files, 2 already attached"));
+    assert_eq!(task().history.len(), before);
+
+    // --replace takes one file.
+    upload(&["a.txt", "b.txt", "--replace", &names[0]]).assert().failure().stderr(predicate::str::contains("one at a time"));
+    assert_eq!(attachments().len(), 5);
+}

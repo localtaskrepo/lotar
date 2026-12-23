@@ -20,6 +20,31 @@ pub struct UploadOutcome {
     pub warnings: Vec<String>,
 }
 
+/// One file to upload.
+pub struct UploadFile {
+    pub filename: String,
+    pub bytes: Vec<u8>,
+}
+
+/// One file of an [`UploadSetOutcome`].
+pub struct StoredUpload {
+    /// The name the task references the file by.
+    pub stored: String,
+    /// False when the task already had this attachment.
+    pub attached: bool,
+    pub metadata_removed: bool,
+    pub warnings: Vec<String>,
+}
+
+/// Result of [`AttachmentService::upload_all_and_attach`].
+pub struct UploadSetOutcome {
+    /// The files in the order given.
+    pub files: Vec<StoredUpload>,
+    /// The one mutation that attached them all; `changed` is false when
+    /// every file was already attached.
+    pub attach: ReferenceMutationOutcome,
+}
+
 /// Why an upload did not attach.
 #[derive(Debug)]
 pub enum UploadFailure {
@@ -346,13 +371,20 @@ impl AttachmentService {
         }
     }
 
-    /// Store `bytes` as an attachment of `task_id` and attach it: the shared
-    /// upload path behind the REST upload route and `lotar task reference
-    /// add upload` (DEV-224). Enforces `attachments.max_upload_mb`, strips
-    /// photo metadata (DEV-216), deduplicates by content, and removes a blob
-    /// this call created when attaching fails. The caller checks that the
-    /// task exists in `tasks_root` first, so a refused target never leaves an
-    /// orphaned file.
+    /// Refuse an upload of `size` bytes that `attachments.max_upload_mb`
+    /// doesn't allow.
+    pub fn check_upload_size(config: &crate::config::types::ResolvedConfig, size: usize) -> Result<(), UploadFailure> {
+        match config.attachments_max_upload_mb {
+            0 => Err(UploadFailure::Rejected("Attachment uploads are disabled by configuration".to_string())),
+            n if n > 0 && size as i128 > i128::from(n) * 1024 * 1024 => {
+                Err(UploadFailure::Rejected(format!("Attachment too large: {size} bytes (max {n} MiB)")))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Store `bytes` as an attachment of `task_id` and attach it: the REST
+    /// upload route's form of [`Self::upload_all_and_attach`].
     pub fn upload_and_attach(
         tasks_root: &Path,
         config: &crate::config::types::ResolvedConfig,
@@ -360,37 +392,50 @@ impl AttachmentService {
         filename: &str,
         bytes: Vec<u8>,
     ) -> Result<UploadOutcome, UploadFailure> {
-        match config.attachments_max_upload_mb {
-            0 => {
-                return Err(UploadFailure::Rejected("Attachment uploads are disabled by configuration".to_string()));
-            }
-            n if n > 0 => {
-                let max_bytes = i128::from(n).checked_mul(1024 * 1024).unwrap_or(i128::MAX);
-                if (bytes.len() as i128) > max_bytes {
-                    return Err(UploadFailure::Rejected(format!("Attachment too large: {} bytes (max {} MiB)", bytes.len(), n)));
-                }
-            }
-            _ => {}
+        let UploadSetOutcome { files, attach } =
+            Self::upload_all_and_attach(tasks_root, config, task_id, vec![UploadFile { filename: filename.to_string(), bytes }])?;
+        let file = files.into_iter().next().ok_or_else(|| UploadFailure::Rejected("No file to upload".to_string()))?;
+        Ok(UploadOutcome { stored: file.stored, attach, metadata_removed: file.metadata_removed, warnings: file.warnings })
+    }
+
+    /// Store `files` as attachments of `task_id` and attach them in the order
+    /// given, with one write of the task: the shared upload path behind the
+    /// REST upload route and `lotar task reference add upload` (DEV-224,
+    /// DEV-1598). Enforces `attachments.max_upload_mb` on every file before
+    /// storing any, strips photo metadata (DEV-216), deduplicates by content,
+    /// and removes the blobs this call created when storing or attaching
+    /// fails. The caller checks that the task exists in `tasks_root` first,
+    /// so a refused target never leaves an orphaned file.
+    pub fn upload_all_and_attach(
+        tasks_root: &Path,
+        config: &crate::config::types::ResolvedConfig,
+        task_id: &str,
+        mut files: Vec<UploadFile>,
+    ) -> Result<UploadSetOutcome, UploadFailure> {
+        for file in &files {
+            Self::check_upload_size(config, file.bytes.len())?;
         }
 
-        // Photos carry GPS position, device serials and capture times, and
-        // attachments end up in git: strip that before storing (DEV-216).
-        // Only container bytes change; pixels are never re-encoded.
-        let mut bytes = bytes;
-        let mut warnings = Vec::new();
-        let extension = filename.rsplit_once('.').map(|(_, ext)| ext.trim().to_ascii_lowercase()).unwrap_or_default();
-        if crate::services::task_query::IMAGE_EXTENSIONS.contains(&extension.as_str())
-            && crate::services::attachment_metadata::sniff_image_format(&bytes).is_none()
-        {
-            warnings.push(format!("{} is named like an image but does not contain one; it was attached as is and will have no preview", filename.trim()));
-        }
-        let metadata_removed = match crate::services::attachment_metadata::strip_metadata(&bytes) {
-            Some(clean) => {
-                bytes = clean;
-                true
+        let mut prepared = Vec::with_capacity(files.len());
+        for file in &mut files {
+            // Photos carry GPS position, device serials and capture times, and
+            // attachments end up in git: strip that before storing (DEV-216).
+            // Only container bytes change; pixels are never re-encoded.
+            let filename = file.filename.as_str();
+            let mut warnings = Vec::new();
+            let extension = filename.rsplit_once('.').map(|(_, ext)| ext.trim().to_ascii_lowercase()).unwrap_or_default();
+            if crate::services::task_query::IMAGE_EXTENSIONS.contains(&extension.as_str())
+                && crate::services::attachment_metadata::sniff_image_format(&file.bytes).is_none()
+            {
+                warnings.push(format!("{} is named like an image but does not contain one; it was attached as is and will have no preview", filename.trim()));
             }
-            None => false,
-        };
+            let clean = crate::services::attachment_metadata::strip_metadata(&file.bytes);
+            let metadata_removed = clean.is_some();
+            if let Some(clean) = clean {
+                file.bytes = clean;
+            }
+            prepared.push((metadata_removed, warnings));
+        }
 
         let root = Self::resolve_attachments_root(tasks_root, config).map_err(UploadFailure::Failed)?;
 
@@ -399,33 +444,61 @@ impl AttachmentService {
         // must never dedupe-and-attach a blob this call might still roll
         // back. Lock order is store-lock -> task-lock (see lock_store). The
         // guard drops with this block, before any post-commit hook runs.
-        let (outcome, stored) = {
+        let (attach, names) = {
             let _store_guard = Self::lock_store(&root).map_err(UploadFailure::Failed)?;
-            let (blob, created) = Self::store_bytes(&root, filename, &bytes).map_err(|e| UploadFailure::Store(e.to_string()))?;
-            // Content already stored under another name keeps the requested
-            // name as its own reference to the same blob (DEV-1439).
-            let stored = Self::alias_for(&blob, filename);
-
-            upload_fault::park_after_store_if_armed();
-
-            let mut storage = Storage::new(tasks_root);
-            let outcome = if upload_fault::take_fail_next_attach() {
-                Err(LoTaRError::ValidationError("injected attach failure".to_string()))
-            } else {
-                Self::attach_managed_reference(&mut storage, task_id, &stored)
-            };
-            drop(storage);
-
-            // A failure here is a write/lock error: remove the file this call
+            let mut created_blobs = Vec::new();
+            let result = Self::store_all_and_attach(tasks_root, &root, task_id, &files, &mut created_blobs);
+            // A failure here is a write/lock error: remove the files this call
             // created, still under the store lock. Deduped pre-existing
-            // content (created == false) stays.
-            if outcome.is_err() && created {
-                Self::remove_created_file(&root, &blob);
+            // content stays.
+            if result.is_err() {
+                for blob in &created_blobs {
+                    Self::remove_created_file(&root, blob);
+                }
             }
-            (outcome, stored)
+            result?
         };
 
-        Ok(UploadOutcome { stored, attach: outcome.map_err(UploadFailure::Failed)?, metadata_removed, warnings })
+        // `previous` is absent when nothing changed: `task` is the state before.
+        let before = attach.previous.as_ref().unwrap_or(&attach.task);
+        let mut known: std::collections::HashSet<String> = before.references.iter().filter_map(|r| r.attachment.clone()).collect();
+        let files = names
+            .into_iter()
+            .zip(prepared)
+            .map(|(stored, (metadata_removed, warnings))| StoredUpload { attached: known.insert(stored.clone()), stored, metadata_removed, warnings })
+            .collect();
+        Ok(UploadSetOutcome { files, attach })
+    }
+
+    /// Store each file and attach them all; returns the names they are
+    /// referenced by. Blobs this call created are added to `created_blobs`,
+    /// also when it fails. The caller holds the store lock.
+    fn store_all_and_attach(
+        tasks_root: &Path,
+        root: &Path,
+        task_id: &str,
+        files: &[UploadFile],
+        created_blobs: &mut Vec<String>,
+    ) -> Result<(ReferenceMutationOutcome, Vec<String>), UploadFailure> {
+        let mut names = Vec::with_capacity(files.len());
+        for file in files {
+            let (blob, created) = Self::store_bytes(root, &file.filename, &file.bytes).map_err(|e| UploadFailure::Store(e.to_string()))?;
+            // Content already stored under another name keeps the requested
+            // name as its own reference to the same blob (DEV-1439).
+            names.push(Self::alias_for(&blob, &file.filename));
+            if created {
+                created_blobs.push(blob);
+            }
+        }
+
+        upload_fault::park_after_store_if_armed();
+
+        if upload_fault::take_fail_next_attach() {
+            return Err(UploadFailure::Failed(LoTaRError::ValidationError("injected attach failure".to_string())));
+        }
+        let mut storage = Storage::new(tasks_root);
+        let attach = Self::attach_managed_references(&mut storage, task_id, &names).map_err(UploadFailure::Failed)?;
+        Ok((attach, names))
     }
 
     /// The name to reference an upload of `filename` by, given the `blob`
@@ -460,17 +533,24 @@ impl AttachmentService {
     /// key: a repository `file` entry with the same text never counts as
     /// membership and is never conflated with the managed reference.
     pub fn attach_managed_reference(storage: &mut Storage, task_id: &str, stored_name: &str) -> LoTaRResult<ReferenceMutationOutcome> {
+        Self::attach_managed_references(storage, task_id, &[stored_name.to_string()])
+    }
+
+    /// [`Self::attach_managed_reference`] for several names in one write of
+    /// the task, with one history entry; names already attached are skipped.
+    fn attach_managed_references(storage: &mut Storage, task_id: &str, stored_names: &[String]) -> LoTaRResult<ReferenceMutationOutcome> {
         ReferenceService::parse_task_id(task_id)?;
-        let name = Self::validate_managed_name(stored_name)?.to_string();
+        let names = stored_names.iter().map(|name| Self::validate_managed_name(name).map(str::to_string)).collect::<LoTaRResult<Vec<_>>>()?;
 
         ReferenceService::commit_reference_change(storage, task_id, "attachment", true, move |task, changed_values| {
-            let already = task.references.iter().any(|r| r.attachment.as_deref() == Some(name.as_str()));
-            if already {
-                return false;
+            for name in names {
+                if task.references.iter().any(|r| r.attachment.as_deref() == Some(name.as_str())) {
+                    continue;
+                }
+                task.references.push(ReferenceEntry { attachment: Some(name.clone()), ..Default::default() });
+                changed_values.push(name);
             }
-            task.references.push(ReferenceEntry { attachment: Some(name.clone()), ..Default::default() });
-            changed_values.push(name.clone());
-            true
+            !changed_values.is_empty()
         })
     }
 

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T22:35:03.897444+00:00
-modified: 2026-12-23T06:32:49.535614+00:00
+modified: 2026-12-23T07:19:30.404689+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -63,9 +63,55 @@ comments:
     - **Setup**: `worktree.ts create` ran without errors.
     - **No tickets filed**: there were no minor findings. The skills `ui-review` and `lotar-workflow` in standards still show the one-file form, as the fix agent noted. That form keeps working.
   job: job-20261223T062951.200Z-330
+- date: 2026-12-23T07:19:22.479575+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1562.yml
+     M .tasks/DEV/1577.yml
+     M .tasks/DEV/1604.yml
+    ```.
+
+    - Rebased `agent/DEV-1598` onto `main` (`cb55fc5b1cae`): `df4e78d34b87`
+    - Waited 31 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `df4e78d34b87`: https://github.com/localtaskrepo/lotar/actions/runs/51266916516
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1598` onto `main` (`724f871e04d5`): `b292e48d5472`
+    - The CI run passed on `df4e78d34b87`, and the rebase onto `main` was clean: `b292e48d5472` landed without a new run
+    - Fast-forwarded `main` to `b292e48d5472`
+    - Amended the pending `.tasks` changes into the merged commit: `a511b3d5541f`
+  report:
+    commits:
+    - hash: 600bfc0ae
+      what: 'DEV-1596 lotar status: set or clear the assignee in the same command'
+    - hash: db241f346
+      what: DEV-1580 Scan, Config and Automation on a hub don't say which folder they act on
+    - hash: 8dcca57c5
+      what: 'DEV-1587 Automation: saving rules over REST deletes a rule lotar can''t parse, and all comments in the file'
+    - hash: c0c4b2b6f
+      what: DEV-1423 Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
+    - hash: c64f3323c
+      what: 'DEV-1590 Sprint dates: ''tomorrow'' is saved as text, so the sprint moves every day; unreadable or reversed dates are saved too'
+    - hash: 724f871e0
+      what: DEV-1602 Job transcript stops at the first event line that isn't valid UTF-8
+    - hash: b292e48d5
+      what: 'DEV-1598 task reference add upload: attach several files in one call'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51266916516, on `df4e78d34b87` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51266916516, on `df4e78d34b87` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51266916516, on `df4e78d34b87` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67f436cf0622894bcb06199ebaed04e4768a8907178831e5affb00629b9a0dfd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A561b0ffec27b638dc1647ff1e5827bb3205b6e4992cc8e43050b5c1f469a5832
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e6ba01697c88cdc86c389877a541ecb4d3b7442921ab0edb010b5ac230133bd
 description: |-
   `lotar task reference add upload <ID> <FILE>` takes one file, so attaching a set of screenshots is a shell loop.
 
@@ -207,4 +253,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T07:19:30.404689+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e6ba01697c88cdc86c389877a541ecb4d3b7442921ab0edb010b5ac230133bd
 fix_provider: claude

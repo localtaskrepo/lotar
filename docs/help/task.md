@@ -532,13 +532,15 @@ lotar task reference add link <TASK_ID> <URL>
 lotar task reference add file <TASK_ID> <REPO_PATH>
 lotar task reference add code <TASK_ID> <PATH#LINE[-LINE]>
 lotar task reference add attachment <TASK_ID> <STORED_NAME>
-lotar task reference add upload <TASK_ID> <LOCAL_FILE> [--replace <STORED_NAME>]...
+lotar task reference add upload <TASK_ID> <LOCAL_FILE>...
+lotar task reference add upload <TASK_ID> <LOCAL_FILE> --replace <STORED_NAME>...
 lotar task reference remove <link|file|code|attachment> <TASK_ID> <VALUE>
 ```
 
 - `upload` copies a local file into the attachments store and attaches it, with the same checks as the web UI: `attachments.max_upload_mb`, photo metadata stripping, and one stored copy per identical file. A file whose content is already stored under another name is attached under its own name too, sharing the stored copy, so a ticket lists both (DEV-1439); the copy stays while any name still refers to it. It prints the stored name (`Stored as <name>`) and the Markdown to paste into a description or comment (`![caption](attachment:<name>)` for an image, `[caption](attachment:<name>)` otherwise; see [comment](./comment.md#attachments)). The task is checked before anything is stored.
+- `upload` with several files, such as `lotar task reference add upload DEV-12 shots/*.png`, attaches them in the order given and writes the ticket once: one history entry and one update event. All files are checked first; if one is missing, unreadable, a folder or over `attachments.max_upload_mb`, nothing is stored or attached and the error names every such file and why. The output has one line per file (`Stored as <name>: <Markdown>`), then the count (`Attached 12 files`); a file the ticket already has is marked `(already attached)` and is no error. With `--format json`, `files` lists each file's `path`, its stored name as `value`, and `changed` (`false`: already attached); one file alone answers with `value` and `changed` at the top level instead.
 - `attachment` attaches a file already in the store by its stored name.
-- `upload --replace <STORED_NAME>` replaces an attachment, such as a screenshot redone in a rework: the upload takes the old attachment's place (a replaced cover image stays the cover) and the old reference is detached, so the ticket shows only the current file. Repeat `--replace` to retire several with one upload. A name the task doesn't carry is refused before anything is stored.
+- `upload --replace <STORED_NAME>` replaces an attachment, such as a screenshot redone in a rework: the upload takes the old attachment's place (a replaced cover image stays the cover) and the old reference is detached, so the ticket shows only the current file. Repeat `--replace` to retire several with one upload. It works with one file per call; several files with `--replace` are refused. A name the task doesn't carry is refused before anything is stored.
 - `remove attachment` retires an attachment without a replacement. Both detach the reference only; the stored file stays in the store.
 - The store is `attachments.dir` of the task's project (default `@attachments` in the tasks directory). A project can point it at a folder inside its own directory, such as `DEV/@attachments`, to keep its attachments in git when other projects are ignored.
 

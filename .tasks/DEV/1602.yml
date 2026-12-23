@@ -5,12 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T23:44:07.696231+00:00
-modified: 2026-12-23T07:17:39.182906+00:00
+modified: 2026-12-23T07:18:30.377794+00:00
 effort: 2.22pt
 relationships:
   related:
   - harnessmux:HARN-131
   - DEV-1618
+  - DEV-1590
+  - DEV-1607
 comments:
 - date: 2026-12-23T03:52:33.861005+00:00
   author: claude
@@ -92,6 +94,31 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51271207842, on `12497abea4d5` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T07:18:09.884422+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `724f871e0`.
+
+    - lotar had already fast-forwarded `main`; the main checkout then had only `.tasks` changes (DEV-1590, DEV-1602, DEV-1607), amended into the merged commit as the merge steps say.
+    - Pushed `c64f3323c..724f871e0` to `origin/main`; main checkout clean, nothing unpushed.
+    - Checks: lotar's CI run passed (link in checks); not rerun here.
+    - No rules or config changed: no `lotar trust` needed.
+    - Finding `transcript-utf8` names no check command; the fix and review covered it. Follow-up job-log flaw already tracked as DEV-1618; no new ticket.
+  report:
+    commits:
+    - hash: 724f871e0
+      what: DEV-1602 cut UTF-8 line skipped in transcript scan and usage history
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51271207842 on 12497abea, clean rebase to d31ae42ba
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51271207842 on 12497abea, clean rebase to d31ae42ba
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51271207842 on 12497abea, clean rebase to d31ae42ba
+  job: job-20261223T065736.354Z-336
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1f6e5e695dda4ef6beb74158c8a83568b531739e9795fe1ac5d3e884be0ae37
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac818df955beb64523dc09df5b22140c2aca8920babd69ee7d964d443516e81e
@@ -107,6 +134,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: transcript-utf8:agent_job_service/transcript.rs
 history:
@@ -231,4 +259,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc716f510313462f79c460fc4456225adf0432f877ac69e16e0a925d19dcfdeb
+- at: 2026-12-23T07:18:10.402543+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1590","DEV-1607"]}'
+- at: 2026-12-23T07:18:30.377794+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

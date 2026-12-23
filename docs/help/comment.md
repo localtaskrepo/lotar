@@ -166,7 +166,7 @@ EOF
 
 ## Attachments
 
-Show a screenshot or file in a comment by linking it by its stored name: `![caption](attachment:<name>)` shows a picture, `[caption](attachment:<name>)` a link. Upload the file first; `lotar task reference add upload <ID> <file>` prints the link to paste. A file name in backticks or prose is no link.
+Show a screenshot or file in a comment by linking it by its stored name: `![caption](attachment:<name>)` shows a picture, `[caption](attachment:<name>)` a link. Upload the file first; `lotar task reference add upload <ID> <file>` prints the link to paste, and takes several files in one call. A file name in backticks or prose is no link.
 
 ```bash
 lotar task reference add upload DEV-12 after-dark-390.png
