@@ -161,6 +161,24 @@ fn normalize_rejects_a_project_that_does_not_exist() {
 }
 
 #[test]
+fn normalize_skips_a_folder_whose_name_is_not_a_project_prefix() {
+    let tmp = crate::common::temp_dir();
+    let tasks = tmp.path().join(".tasks");
+    let bad = write_config(&tasks, "bad name/config.yml", "project_name: Bad\n");
+    let demo = write_config(&tasks, "DEMO/config.yml", "project_name: Demo\n");
+
+    lotar_in(tmp.path())
+        .args(["config", "normalize", "--write"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("Skipping ").and(predicate::str::contains("Invalid project prefix 'bad name'")))
+        .stdout(predicate::str::contains("Normalized project:DEMO").and(predicate::str::contains("(1 file(s) updated)")));
+
+    assert_eq!(fs::read_to_string(&bad).unwrap(), "project_name: Bad\n");
+    assert_eq!(fs::read_to_string(&demo).unwrap(), "project:\n  name: Demo\n");
+}
+
+#[test]
 fn normalize_writes_nothing_when_one_file_is_invalid() {
     let tmp = crate::common::temp_dir();
     let tasks = tmp.path().join(".tasks");

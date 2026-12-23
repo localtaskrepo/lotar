@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T01:02:20.461821+00:00
-modified: 2026-12-23T10:43:40.787213+00:00
+modified: 2026-12-23T11:51:39.790219+00:00
 relationships:
   depends_on:
   - DEV-1606
@@ -61,6 +61,40 @@ comments:
     - Predicts / Must not change / Check on are all present (DEV-1635).
     - No UI pages changed, so no screenshots needed; no checks rerun (docs only).
   job: job-20261223T104310.147Z-423
+- date: 2026-12-23T11:51:33.925372+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1608` is in `main`.
+
+    - Rebased `agent/DEV-1608` onto `main` (`a0d07f09bee7`): `315d7c5958cb`
+    - Waited 57 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `315d7c5958cb`: https://github.com/localtaskrepo/lotar/actions/runs/51312586124
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1608` onto `main` (`8fe92fc98213`): `54e30048f247`
+    - The CI run passed on `315d7c5958cb`, and the rebase onto `main` was clean: `54e30048f247` landed without a new run
+    - Fast-forwarded `main` to `54e30048f247`
+    - Amended the pending `.tasks` changes into the merged commit: `9c8923b511f6`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 10f6e9c7e
+      what: DEV-1614 CLI writes give up on a busy storage lock after 2 s, so agents lose comments and tickets and retry by hand
+    - hash: afa726102
+      what: DEV-1605 Effort accepts nan and inf, which breaks the effort totals
+    - hash: 8fe92fc98
+      what: 'DEV-1576 Agents page counts disagree: 13 running when 4 run, holds listed once per folder'
+    - hash: 9c8923b51
+      what: 'DEV-1608 UI instructions: show the details behind totals and short labels in a hover card'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51312586124, on `315d7c5958cb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51312586124, on `315d7c5958cb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51312586124, on `315d7c5958cb` before a clean rebase'
 references:
 - file: .github/instructions/frontend.instructions.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31ae52de70e96aabf2f9b6cd65a815c1bc7d0cb92df2a7f989263f25c4e9301a
@@ -81,6 +115,7 @@ description: |-
 tags:
 - spare
 - small-diff
+- live-pending
 history:
 - at: 2026-12-23T01:02:24.588656+00:00
   actor: claude
@@ -203,4 +238,10 @@ history:
   - field: tags
     old: spare, small-diff, review-passed
     new: spare, small-diff
+- at: 2026-12-23T11:51:39.790219+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, live-pending
 fix_provider: claude
