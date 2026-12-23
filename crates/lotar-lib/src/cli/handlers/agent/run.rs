@@ -390,6 +390,9 @@ impl AgentHandler {
             return Ok(());
         }
 
+        // Read after the log list and before the logs' ends: a record is written before its job's log and removed
+        // after the log's end, so a job that starts or ends meanwhile isn't taken for one whose process is gone.
+        let running: std::collections::HashSet<String> = crate::services::agent_active_jobs::list(&resolver.path).into_iter().map(|job| job.job_id).collect();
         let mut jobs = Vec::new();
         // Every job that matches, those over the limit too.
         let mut matching = 0;
@@ -408,6 +411,7 @@ impl AgentHandler {
                 continue;
             }
             let status = AgentLogService::load_status(workspace_root, logs_dir, job_id).ok().flatten();
+            let without_end = if running.contains(job_id) { "running" } else { "unknown" };
 
             jobs.push(serde_json::json!({
                 "id": header.job_id,
@@ -417,7 +421,7 @@ impl AgentHandler {
                 "effort": header.effort,
                 "created_at": header.created_at,
                 "queued_at": header.queued_at,
-                "status": status.as_ref().map(|s| s.status.as_str()).unwrap_or("unknown"),
+                "status": status.as_ref().map(|s| s.status.as_str()).unwrap_or(without_end),
                 "exit_code": status.as_ref().and_then(|s| s.exit_code),
                 "summary": status.as_ref().and_then(|s| s.summary.clone()),
                 "usage": status.as_ref().and_then(|s| s.usage.as_ref()),

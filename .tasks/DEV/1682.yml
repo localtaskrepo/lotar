@@ -1,11 +1,10 @@
 title: stats and changelog with --tasks-dir and no default.project take the project from the current folder and come back empty
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T19:32:59.372091+00:00
-modified: 2026-12-24T09:33:28.794491+00:00
+modified: 2026-12-24T09:36:18.535474+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -20,6 +19,8 @@ relationships:
   - DEV-1647
   - DEV-1707
   - DEV-1669
+  - DEV-1670
+  - DEV-1523
 comments:
 - date: 2026-12-23T21:41:11.506538+00:00
   author: claude
@@ -95,9 +96,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51550859590, on `85a31663c012` before a clean rebase'
+- date: 2026-12-24T09:36:08.559933+00:00
+  author: automation
+  text: DEV-1682 is on main (`@localtaskrepo/lotar` at `73101007f`, `step lotar` at `940be91b9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 73101007fe2b59ef8d8d419151cc67b4df3c5826
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96113d909f31cebbd3b93ee850116ee6fac9f59b7c71168ee80372c00298422a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A347d11d12c8e1fbd73fafa1c8ceebbf87faa93e98ab30a3f1a54319fa29a0838
+releases:
+- 34
 description: |-
   Found reviewing DEV-1656, also named in its fix comment.
 
@@ -112,7 +125,6 @@ tags:
 - history
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-23T19:33:14.013704+00:00
   actor: claude
@@ -244,4 +256,42 @@ history:
   - field: tags
     old: history, cli, spare
     new: history, cli, spare, live-pending
+- at: 2026-12-24T09:35:17.102452+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1670"]}'
+- at: 2026-12-24T09:36:08.301931+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T09:36:08.742300+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T09:36:09.966035+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: history, cli, spare, live-pending
+    new: history, cli, spare, live-closing
+- at: 2026-12-24T09:36:11.031672+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T09:36:18.288402+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T09:36:18.535474+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: history, cli, spare, live-closing
+    new: history, cli, spare
 fix_provider: claude

@@ -1,16 +1,50 @@
 title: lotar serve ignores web_ui_path from --config and the home config
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T07:56:35.906096+00:00
-modified: 2026-12-24T08:14:14.392296+00:00
+modified: 2026-12-24T09:44:54.408495+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1704
   - DEV-1706
+comments:
+- date: 2026-12-24T09:44:44.114537+00:00
+  author: claude
+  text: |-
+    Fixed: `lotar serve` now uses the `web_ui_path` that `lotar config show` prints, whichever source sets it.
+
+    - **Order:** `--web-ui-path`, then `--config`, `LOTAR_WEB_UI_PATH`, the folder's `config.yml`, home config.
+    - **Changed behaviour:** `--config web_ui_path=…` now beats `LOTAR_WEB_UI_PATH`, as `config show` already said. An empty `LOTAR_WEB_UI_PATH` now counts as unset.
+    - **How:** new `folder_setting` in `crates/lotar-core/src/config/source_labels.rs`, used by `serve_handler.rs`. DEV-1706 may be able to reuse it for `server.serve`.
+    - **Test:** `serve_uses_the_web_ui_path_of_every_config_source` starts serve for each source, including `--config` and home. It failed before the fix.
+    - **Ticket's check:** `lotar --config web_ui_path=<dir> serve` served that folder's `index.html`.
+    - **Docs:** `docs/help/serve.md` and `serve --help` name the order.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: 94e1a34d2
+      what: serve reads web_ui_path from the lookup config show uses
+    checks:
+    - command: npm run lint (its seven parts, run in parallel)
+      result: passed
+    - command: 'cargo nextest run: cli_serve*, config_explain, dev1680, source_labels, serve_handler, help (180 tests)'
+      result: passed
+    - command: smoke harness.server.smoke.spec.ts
+      result: passed
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: picks no specs for this diff
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T080035.131Z-95
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a18b10671150d923698642ce469971a1d1ac2f4f42200fc5065e7941718a4ac
 description: |-
   Found while fixing DEV-1704: `serve_handler.rs` reads `web_ui_path` only from `--web-ui-path`, `LOTAR_WEB_UI_PATH` and the folder's own config file. `lotar --config web_ui_path=/x serve` and a home config's `web_ui_path` have no effect, while `config show` lists them (cli, home). Seen in the code, not run.
   Check: `lotar --config web_ui_path=<dir with an index.html> serve` serves that folder.
@@ -47,3 +81,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1706"]}'
+- at: 2026-12-24T09:41:09.885356+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T09:41:11.018333+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a18b10671150d923698642ce469971a1d1ac2f4f42200fc5065e7941718a4ac
+- at: 2026-12-24T09:44:54.408495+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
