@@ -1,11 +1,10 @@
 title: 'Agents page counts disagree: 13 running when 4 run, holds listed once per folder'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-22T20:41:44.138470+00:00
-modified: 2026-12-23T11:22:03.451882+00:00
+modified: 2026-12-23T11:38:38.619586+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -14,6 +13,8 @@ relationships:
   - DEV-1574
   - DEV-1595
   - DEV-1609
+  - DEV-1577
+  - DEV-1523
 comments:
 - date: 2026-12-22T22:52:06.049840+00:00
   author: claude
@@ -145,6 +146,46 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1576` onto `main` conflicts in `crates/lotar-agent/src/services/status_feed.rs`, `view/features/agents/AgentJobs.vue`, `view/features/agents/providerUsage.ts`; lotar aborted the rebase, `agent/DEV-1576` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T11:36:29.454681+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `8fe92fc98`.
+
+    - **Conflicts (3), both sides kept:**
+      - `status_feed.rs`: the imports from both sides are combined (DEV-1595's `provider_gate` and `AgentJobService`, plus this ticket's `PauseReason` and `QueueOverview`). The branch had already moved the job titles into `running_jobs`.
+      - `providerUsage.ts`: `PROVIDER_ORDER` stays exported for DEV-1595, and `STALE_AFTER_MS` is added.
+      - `AgentJobs.vue`: DEV-1577's error and Loading states come first, then this ticket's "Nothing waits" check.
+    - **Setup:** `worktree.ts create` passed.
+    - **Checks:** all CI jobs passed on the rebased commit `22bd167c2` (run `51319948442`). The `merge/DEV-1576` branch has been deleted.
+    - **DEV-1611 overlap:** DEV-1611 landed first. `active=true` still lists queued jobs (`routes/jobs.rs:444`), and its tests passed too.
+    - **Main checkout:** fast-forwarded. The `.tasks` changes were amended into the commit, then pushed.
+    - **lotar trust:** not needed, because no rules or config files changed.
+  report:
+    commits:
+    - hash: 8fe92fc98
+      what: DEV-1576 Agents page counts disagree (rebased onto main, conflicts resolved; .tasks changes amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51319948442 on 22bd167c2
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51319948442 on 22bd167c2
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51319948442 on 22bd167c2
+    next: 'None: delivery runs from repos.json'
+  job: job-20261223T081000.245Z-1307
+- date: 2026-12-23T11:38:23.517936+00:00
+  author: automation
+  text: DEV-1576 is on main (`@localtaskrepo/lotar` at `8fe92fc98`, `step lotar` at `8fe92fc98`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8fe92fc98213287513721cd39fd91ae8f9fc62c7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1da772adc15507f2629fd2f556e4f77c25c02e36629568ab82fbdf4b8de2cec4
 - attachment: agents-after-dark-1440.542611ba426a5bfc2047102fedde2e27.png
@@ -163,6 +204,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e6f1967a99efac56531e8a03e24d8170e182875c404048968740f499bc45add
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d3e110b45c13e2de07a9868a22b5127a30d26bd65cc640ae6bdbc7e9ba3ecde
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Addf8221ea94a62d37b007ca07e0e52d1e63a437a0f4e34cdddbd8043b5b9112f
+releases:
+- 34
 description: |-
   ## Problem
   The Agents page on the Core hub (standards, 15 served folders) shows numbers that disagree with each other and with what runs. Measured 2026-12-22:
@@ -182,7 +225,6 @@ description: |-
 tags:
 - web-ui
 - ui
-- review-returned
 history:
 - at: 2026-12-22T20:42:49.635147+00:00
   actor: claude
@@ -495,4 +537,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Addf8221ea94a62d37b007ca07e0e52d1e63a437a0f4e34cdddbd8043b5b9112f
+- at: 2026-12-23T11:36:30.243107+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1577"]}'
+- at: 2026-12-23T11:36:45.521263+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned
+    new: web-ui, ui, live-pending
+- at: 2026-12-23T11:38:22.608315+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T11:38:24.080814+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T11:38:25.282542+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-closing
+- at: 2026-12-23T11:38:27.027192+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T11:38:38.198037+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T11:38:38.619586+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-closing
+    new: web-ui, ui
 fix_provider: claude

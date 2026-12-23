@@ -10,6 +10,7 @@ excludeAgent: ["code-review"]
 - Vue 3 + TypeScript + Vite.
 - Use Composition API with `<script setup lang="ts">`.
 - Prefer existing UI components in `view/components/` (notably the `Ui*` components) and the local class-naming conventions.
+- When you show or change a total, a count, a short label or another combined value, and its details are already in the browser, show them in a hover card: [`UiHoverCard`](../../view/components/UiHoverCard.vue) around a focusable trigger, so it also opens on keyboard focus (example: [`BoardLaneCount`](../../view/components/board/BoardLaneCount.vue)). Add no server request just for a hover card unless the ticket asks for one.
 
 ## API connectivity
 
