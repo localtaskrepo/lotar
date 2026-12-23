@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T21:37:32.091732+00:00
-modified: 2026-12-23T02:23:37.115727+00:00
+modified: 2026-12-23T07:00:01.612259+00:00
 relationships:
   related:
   - DEV-1570
@@ -80,6 +80,60 @@ comments:
       reason: merge gate
     next: Merge through the normal checks
   job: job-20261223T021652.508Z-189
+- date: 2026-12-23T06:59:57.934835+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1587` is in `main`.
+
+    - Rebased `agent/DEV-1587` onto `main` (`df3025a4acce`): `eb2b6ceea26e`
+    - Waited 2 h 58 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `eb2b6ceea26e`: https://github.com/localtaskrepo/lotar/actions/runs/51241135554
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1587` onto `main` (`db241f34653d`): `6643ae25eaad`
+    - The CI run passed on `eb2b6ceea26e`, and the rebase onto `main` was clean: `6643ae25eaad` landed without a new run
+    - Fast-forwarded `main` to `6643ae25eaad`
+    - Amended the pending `.tasks` changes into the merged commit: `8dcca57c5298`
+    - Pushed 14 commits to `origin/main`
+  report:
+    commits:
+    - hash: '011460e52'
+      what: DEV-1571 Calendar hover card runs off the screen when a ticket has many attachments
+    - hash: da3a16310
+      what: DEV-1557 sprint normalize --write skips the sprints lock and can overwrite a change made at the same time
+    - hash: e5e6b3e94
+      what: 'DEV-1578 Queue settings: edit the provider, memory/load, disk and planner limits from the UI'
+    - hash: 4152d34e1
+      what: DEV-1575 Releases, Sprints and sync reports on a hub show none of the served folders' records
+    - hash: 5edd1f7f3
+      what: DEV-1582 Rust CLI tests call a fresh lotar binary stale in a new job checkout
+    - hash: 39a89f2a9
+      what: DEV-1574 Waiting-for-you badge counts only the server's own repo, while its board link lists every registered repo
+    - hash: 4fc4fecb7
+      what: DEV-1572 Calendar days show open tickets first; done ones go last and dim, overdue ones stand out
+    - hash: 82c45eb29
+      what: 'DEV-1568 Lint is at its unused-code limit: remove the dead smoke and web code knip lists, and lower the limit'
+    - hash: 363081c37
+      what: 'DEV-1586 Automation: a misspelled event or action key passes config validate, and the rule silently does nothing'
+    - hash: 784756a29
+      what: DEV-1593 T3 Code and Amp jobs pass bans harnessmux can't enforce; the next harnessmux refuses to start them
+    - hash: cb55fc5b1
+      what: 'DEV-1573 Board: has:waiting never loads on the all-projects board, the list looks up each ticket''s folder on disk'
+    - hash: 600bfc0ae
+      what: 'DEV-1596 lotar status: set or clear the assignee in the same command'
+    - hash: db241f346
+      what: DEV-1580 Scan, Config and Automation on a hub don't say which folder they act on
+    - hash: 8dcca57c5
+      what: 'DEV-1587 Automation: saving rules over REST deletes a rule lotar can''t parse, and all comments in the file'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51241135554, on `eb2b6ceea26e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51241135554, on `eb2b6ceea26e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51241135554, on `eb2b6ceea26e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b59a8e3a861a22981889dad0a2bfcee185e4e2aac31496e21c293beab7ac065
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c495529ed75a73d03e2efa7eb39bfa24a83dbf573c9011b937abb2f0932dcfa
@@ -100,6 +154,7 @@ description: |-
   - [ ] Changing one rule keeps the comments elsewhere in the file, reusing `yaml_patch` if it fits. If it doesn't, the docs and the web UI's editor say that saving drops comments, and the hand-off says why.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-22T21:39:31.788015+00:00
   actor: claude
@@ -198,4 +253,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T07:00:01.612259+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

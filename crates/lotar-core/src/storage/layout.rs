@@ -206,6 +206,16 @@ pub fn entries_read() -> u64 {
     ENTRIES_READ.load(Ordering::Relaxed)
 }
 
+/// Symlinked task files [`walk`] `stat`ed, on any thread.
+static LINKS_FOLLOWED: AtomicU64 = AtomicU64::new(0);
+
+/// How many `stat` calls this process made looking for task files so far,
+/// for tests that check a scan makes none for a plain file (DEV-1423).
+#[doc(hidden)]
+pub fn links_followed() -> u64 {
+    LINKS_FOLLOWED.load(Ordering::Relaxed)
+}
+
 /// Highest task number stored anywhere in the project, archive included, so a
 /// new task never reuses the number of a nested or archived one.
 pub fn max_number(project_dir: &Path) -> u64 {
@@ -298,17 +308,24 @@ fn walk(dir: &Path, archived: bool, wanted: &mut dyn FnMut(u64) -> bool, found: 
                 continue;
             }
             let is_yml = path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("yml"));
-            // Symlinked task files keep working as before (`is_file` follows
-            // them). Last: it `stat`s the file, and a lookup wants one number.
+            // The folder entry already says a plain file is one. Only a
+            // symlinked task file needs the `stat` that follows it: one per
+            // task file made a list of 5,000 tasks take seconds on a busy
+            // disk (DEV-1423).
             if is_yml
                 && let Some(number) = crate::utils::filesystem::file_numeric_stem(&path)
                 && wanted(number)
-                && path.is_file()
+                && (kind.is_file() || (kind.is_symlink() && follows_to_file(&path)))
             {
                 found.push(TaskFile { number, path, archived });
             }
         }
     }
+}
+
+fn follows_to_file(path: &Path) -> bool {
+    LINKS_FOLLOWED.fetch_add(1, Ordering::Relaxed);
+    path.is_file()
 }
 
 #[cfg(test)]
@@ -318,6 +335,30 @@ mod tests {
     fn touch(path: &Path) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, "title: x\n").unwrap();
+    }
+
+    /// DEV-1423: a scan `stat`s only symlinks, which it still follows to a
+    /// task file; a link to a folder or to nothing is no task.
+    #[cfg(unix)]
+    #[test]
+    fn a_scan_stats_only_symlinked_task_files() {
+        use std::os::unix::fs::symlink;
+        let tmp = tempfile::tempdir().unwrap();
+        let dev = tmp.path().join("DEV");
+        for number in 1..=20 {
+            touch(&dev.join(format!("{number}.yml")));
+        }
+        let elsewhere = tmp.path().join("elsewhere.yml");
+        fs::write(&elsewhere, "title: x\n").unwrap();
+        symlink(&elsewhere, dev.join("21.yml")).unwrap();
+        symlink(tmp.path().join("missing.yml"), dev.join("22.yml")).unwrap();
+        symlink(tmp.path(), dev.join("23.yml")).unwrap();
+
+        let before = links_followed();
+        let numbers = task_files(&dev, ArchiveFilter::All).into_iter().map(|file| file.number).collect::<Vec<_>>();
+        assert_eq!(numbers, (1..=21).collect::<Vec<_>>());
+        assert_eq!(links_followed() - before, 3, "one stat per symlink, none for the 20 plain files");
+        assert_eq!(max_number(&dev), 21);
     }
 
     #[test]
