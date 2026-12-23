@@ -3,14 +3,16 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-23T10:41:33.741751+00:00
-modified: 2026-12-23T12:05:04.004646+00:00
+modified: 2026-12-23T12:42:48.031462+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1632
   - DEV-1590
   - DEV-1600
+  - DEV-1629
 comments:
 - date: 2026-12-23T12:04:48.289028+00:00
   author: claude
@@ -44,8 +46,24 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261223T104359.719Z-1459
+- date: 2026-12-23T12:36:22.704253+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T12:05Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T12:42:47.813169+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `171beee6a` (`git diff main...HEAD`, 7 files), the ticket's Done when and fix comment, AGENTS.md, recent main commits to the touched files.
+    - **Done when, all met:** checked arithmetic in `automation_matching.rs` (`moment_before`, `checked_add`/`checked_sub` for `due_date`), `parse_since_until` and the `recent:`/`due_within` filters; validation names field and value ("too large to compute with"); `parse_time_span` adds hours only for `created`/`modified`/`status_changed`; `due_date` refuses hours, documented in `docs/help/automation.md`; sprints still use `parse_duration_like`, unchanged.
+    - **Tests:** `dev1639_huge_time_spans_test.rs` covers older_than, within (past moment and due_date), `--since` exit code 1, `12h`, REST save and an existing rule file. I didn't rerun them on main to confirm they fail there, but they hit the code that panicked or refused `12h` before.
+    - **Reran:** `cargo nextest run --cargo-profile dev --workspace -E 'test(/automation|sprint|stats|dev1639/)'`: 447 passed; `npm run lint`: passed. `worktree.ts create` ran fine.
+    - **Merge note:** the fix comment's "no overlap with main" is out of date. `f6a7adc86` (DEV-1629) landed since, and `git merge-tree` now shows a conflict in the `use` lines at the top of `automation_validation.rs`. To resolve it, keep both imports (`CheckedField` and the `automation_matching` import).
+    - No new tickets filed.
+  job: job-20261223T123702.064Z-492
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ab6aa6c1ce4a26b84a003a72520168cbd953a33bc756449422f04162a6b61a8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1fec3325104e7c412e38ba0c18710ef2ebd34b11910e7aeb08b1d16dd16f4af8
 description: |-
   An automation rule with a very large time span passes `lotar config validate`, then crashes lotar on every ticket change it is checked against. In a release build that ends `lotar serve`. The same validator refuses `12h`, which the docs and its own error message recommend.
 
@@ -130,4 +148,28 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T12:36:19.561853+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T12:36:19.852081+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-23T12:37:13.810880+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1fec3325104e7c412e38ba0c18710ef2ebd34b11910e7aeb08b1d16dd16f4af8
+- at: 2026-12-23T12:42:48.031462+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1629"]}'
 fix_provider: claude

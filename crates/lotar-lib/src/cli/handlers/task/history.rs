@@ -171,16 +171,20 @@ pub fn handle_diff(
 ) -> LoTaRResult<()> {
     let context = resolve_task_file(id, project, resolver)?;
 
-    use crate::services::git_history::GitHistory;
+    use crate::services::git_history::{FileCommitEvent, GitHistory};
     let commits = GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
     let commit_sha =
         if let Some(c) = commit { c } else { commits.first().map(|c| c.commit.clone()).ok_or_else(|| "No commits for this task file".to_string())? };
-    let path_at = |sha: &str| GitHistory::path_at_commit(&commits, sha, &context.file_repo_path).to_path_buf();
 
     if fields {
-        let parent_commit = commits.get(1).map(|c| c.commit.clone());
-        let current = GitHistory::show_file_at(&context.repo_root, &commit_sha, &path_at(&commit_sha))?;
-        let prev = if let Some(pc) = parent_commit { GitHistory::show_file_at(&context.repo_root, &pc, &path_at(&pc)).ok() } else { None };
+        let full_sha = GitHistory::resolve_commit(&context.repo_root, &commit_sha)?;
+        let index = commits.iter().position(|c| c.commit == full_sha).ok_or_else(|| {
+            format!("Commit '{commit_sha}' is not in the history of {id} (merge commits are left out). `lotar task history {id}` lists its commits.")
+        })?;
+        let content_of = |event: &FileCommitEvent| GitHistory::show_file_at(&context.repo_root, &event.commit, &event.path);
+        let current = content_of(&commits[index])?;
+        // Newest first: the next entry is the older commit to compare with.
+        let prev = commits.get(index + 1).and_then(|older| content_of(older).ok());
 
         let cur_task: Option<crate::storage::task::Task> = serde_yaml_ng::from_str(&current).ok();
         let prev_task: Option<crate::storage::task::Task> = prev.as_deref().and_then(|s| serde_yaml_ng::from_str(s).ok());
@@ -253,7 +257,8 @@ pub fn handle_diff(
             }
         }
     } else {
-        let patch = GitHistory::show_file_diff(&context.repo_root, &commit_sha, &path_at(&commit_sha))?;
+        let path = GitHistory::path_at_commit(&commits, &commit_sha, &context.file_repo_path);
+        let patch = GitHistory::show_file_diff(&context.repo_root, &commit_sha, path)?;
         match renderer.format {
             crate::output::OutputFormat::Json => {
                 let obj = serde_json::json!({

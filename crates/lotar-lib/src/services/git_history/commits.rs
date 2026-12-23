@@ -146,6 +146,20 @@ impl GitHistory {
             .unwrap_or(current)
     }
 
+    /// The full hash of a commit given as a short hash, branch, tag or `HEAD~2`.
+    pub fn resolve_commit(repo_root: &Path, rev: &str) -> Result<String, String> {
+        Self::ensure_safe_git_rev(rev)?;
+        let output = crate::utils::git::git_command(repo_root)
+            .args(["rev-parse", "--verify", "--quiet"])
+            .arg(format!("{rev}^{{commit}}"))
+            .output()
+            .map_err(|e| format!("Failed to run git: {}", e))?;
+        if !output.status.success() {
+            return Err(format!("Commit '{rev}' not found, or the short hash is ambiguous"));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    }
+
     /// Show file contents at a specific commit (binary-safe as String lossily)
     pub fn show_file_at(repo_root: &Path, commit: &str, file_rel: &Path) -> Result<String, String> {
         Self::ensure_safe_git_rev(commit)?;

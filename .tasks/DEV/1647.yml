@@ -1,0 +1,37 @@
+title: Removing a worktree without build_root stops at a mode-000 folder a killed test left in its target/
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-23T12:39:15.855573+00:00
+modified: 2026-12-23T12:39:28.366379+00:00
+effort: 2.28pt
+relationships:
+  depends_on:
+  - DEV-1633
+  related:
+  - DEV-1633
+description: |-
+  Found reviewing DEV-1633 (2026-12-23). DEV-1633 makes build-root deletes open folders without owner permissions (`remove_tree`, `build_root.rs`). The renamed worktree folder still goes with plain `fs::remove_dir_all(&trash)` (`crates/lotar-agent/src/services/agent_job_service/worktree.rs:494`, also :529/:533), so a worktree that keeps its build inside (no `agent.worktree.build_root`) and holds a mode-000 folder under `target/tmp` fails removal on every cleanup.
+
+  ## Done when
+
+  - [ ] Removing such a worktree deletes it (use `remove_tree` for the trash folder), with a test that fails before.
+tags:
+- health
+history:
+- at: 2026-12-23T12:39:16.789646+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1633"]}'
+- at: 2026-12-23T12:39:17.263554+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-23T12:39:28.366379+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1633"]}'

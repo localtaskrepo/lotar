@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T10:36:26.467685+00:00
-modified: 2026-12-23T11:37:43.453290+00:00
+modified: 2026-12-23T12:38:50.696390+00:00
 effort: 1.39pt
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
@@ -44,6 +44,18 @@ history:
     old: spare-pass, spare
     new: spare-pass
 - at: 2026-12-23T11:37:43.453290+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-23T12:38:50.137366+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass, spare
+    new: spare-pass
+- at: 2026-12-23T12:38:50.696390+00:00
   actor: claude
   changes:
   - field: tags

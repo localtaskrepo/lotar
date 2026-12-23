@@ -1,11 +1,10 @@
 title: REST and MCP save any text as a ticket's due date, so the ticket drops out of the due filters
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T09:19:00.199449+00:00
-modified: 2026-12-23T12:08:12.199939+00:00
+modified: 2026-12-23T12:42:48.031063+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -13,6 +12,9 @@ relationships:
   - DEV-1590
   - DEV-1626
   - DEV-1621
+  - DEV-1605
+  - DEV-1523
+  - DEV-1639
 comments:
 - date: 2026-12-23T10:40:36.797665+00:00
   author: claude
@@ -98,10 +100,46 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1629` onto `main` conflicts in `crates/lotar-agent/src/services/automation_service.rs`, `crates/lotar-agent/src/services/automation_validation.rs`, `crates/lotar-tasks/src/services/task_service.rs`, `docs/help/automation.md`; lotar aborted the rebase, `agent/DEV-1629` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T12:27:24.197290+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `f6a7adc86` is on `main` and `origin/main`.
+
+    - **Conflicts:** DEV-1605 (on main) added effort checks to the same automation `set` code. I combined the two: one `CheckedField` enum with `Effort` and `DueDate`. Templates in either field are left for the run, and each field's skip comment gives its own reason. Same in `task_service.rs` (both new fields kept) and `docs/help/automation.md` (both sentences kept).
+    - **Local:** `worktree.ts create` ran fine. `cargo nextest` for due-date, set-plan, effort, due and automation-validation tests: 95 passed.
+    - **CI** on `cbb70a091` (the rebased commit): all jobs passed, https://github.com/localtaskrepo/lotar/actions/runs/51329520586. Branch `merge/DEV-1629` deleted.
+    - **Backlog:** the main checkout's `.tasks` changes were amended into the merge commit. No rule or config files changed, so no `lotar trust` was needed. No follow-up tickets.
+  report:
+    commits:
+    - hash: f6a7adc86
+      what: DEV-1629 due dates checked by the task service (rebased onto 81b927a07, with the backlog's .tasks changes)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51329520586
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51329520586
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51329520586
+  job: job-20261223T120725.745Z-474
+- date: 2026-12-23T12:31:05.918171+00:00
+  author: automation
+  text: DEV-1629 is on main (`@localtaskrepo/lotar` at `f6a7adc86`, `step lotar` at `f6a7adc86`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f6a7adc86761bf2bb9f9b8f925ba9fe4b1d00284
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae11240f5d8f13f15955eacf9ddf4be4cb0f9dd9b84011544d6760f6bf879f055
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A047efef26d0e55d693ab31d93412906cf01e00815a4b4fce99da11a308cdb51f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa0afedcca93dc9f292d97c39a1eded57f8a3a98fee1ea27dffc0a3c2b4d54112
+releases:
+- 34
 description: |-
   The CLI checks a due date and turns `tomorrow` into a real date. REST and MCP save whatever text they get, so a ticket can hold a due date nothing can read.
 
@@ -238,4 +276,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa0afedcca93dc9f292d97c39a1eded57f8a3a98fee1ea27dffc0a3c2b4d54112
+- at: 2026-12-23T12:27:24.601739+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1605"]}'
+- at: 2026-12-23T12:27:41.004888+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T12:31:05.650074+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T12:31:06.209275+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T12:31:06.688721+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T12:31:07.448202+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T12:31:13.143368+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T12:31:13.340079+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-23T12:42:48.031063+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1639"]}'
 fix_provider: claude

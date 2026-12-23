@@ -1,17 +1,21 @@
 title: Leftover build of a removed worktree stays when a killed test leaves a mode-000 folder in it
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-23T10:00:10.016505+00:00
-modified: 2026-12-23T12:02:59.949699+00:00
+modified: 2026-12-23T12:39:40.457894+00:00
 effort: 2.25pt
 relationships:
+  blocks:
+  - DEV-1647
   related:
   - DEV-1236
   - DEV-1583
   - local:LOCA-1429
   - DEV-1619
+  - DEV-1647
 comments:
 - date: 2026-12-23T12:02:43.539394+00:00
   author: claude
@@ -41,8 +45,37 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261223T100051.850Z-1407
+- date: 2026-12-23T12:36:25.130923+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T12:02Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T12:39:28.631906+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `58b1930d5` (only commit on `agent/DEV-1633`, no newer rework branch); diff vs `main`: `build_root.rs`, `worktree.rs`, `agent_safety_test.rs`, `docs/help/agent.md`.
+    - Done when 1: `remove_tree` falls back to `remove_opened`, which adds `0o700` to dirs lacking it, walks without following links (`symlink_metadata`), tolerates `NotFound`; used by `sweep_build_roots` and the worktree's build delete. Test now builds a mode-000 folder and expects removal + sweep to delete it.
+    - Done when 2: errors from the retry carry the failing path; new macOS test (`chflags uchg`) checks `gone/debug/deps/locked: ` in the warning.
+    - Old test expected the build to outlive its worktree; that was the bug's behaviour, so the changed expectation is right and fails on main.
+    - `worktree.ts create` ran; reruns above passed, nothing changed in the worktree.
+    - Minor, filed: [DEV-1647](https://lotar.pyxzl.net/task/DEV-1647) — the renamed worktree folder (`worktree.rs:494`) still uses plain `remove_dir_all`, so in-tree builds without `build_root` still stop at such a folder (fix agent named this gap). Depends on DEV-1633.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/leftover_build|build_root|a_leftover_build_that_stays/)'
+      result: passed
+      reason: 8 tests
+    - command: rustfmt --edition 2024 --check <changed files>
+      result: passed
+    - command: cargo clippy -p lotar-agent -p lotar-lib --all-targets
+      result: passed
+      reason: no warnings
+    - command: npm run test:changed
+      result: not_run
+      reason: no UI change
+  job: job-20261223T123723.817Z-493
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c548fb49be52b6f06f8d659d79de20d793cb3bea8af65562df8dd0d2ca1c60b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A725c1b799585e92ac077e2df707688fb249c65aaf268b6b875253d244ff20b5c
 description: |-
   Found by LOCA-1429 (2026-12-23): `/Volumes/Builds/jobs/lotar/DEV-1583` (8 GB, 5.3 GB of it unshared) outlived its worktree while the disk gate held jobs. The standards server logged `Could not delete the leftover build …: Permission denied (os error 13)` 22 times, without naming the path inside.
 
@@ -115,4 +148,51 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-23T12:36:23.597722+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T12:36:23.928126+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-12-23T12:37:32.343957+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A725c1b799585e92ac077e2df707688fb249c65aaf268b6b875253d244ff20b5c
+- at: 2026-12-23T12:39:16.789445+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1647"]}'
+- at: 2026-12-23T12:39:28.366165+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1647"]}'
+- at: 2026-12-23T12:39:39.639681+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-23T12:39:40.457894+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude
