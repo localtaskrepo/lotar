@@ -2,9 +2,11 @@
 
 use crate::api_types::{AgentJob, TaskTimeline, TaskTimelineEntry};
 use crate::cli::handlers::task::elsewhere::ReadTarget;
+use crate::cli::project::ProjectResolver;
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::task_timeline::TaskTimelineService;
+use crate::storage::identity::is_bare_number;
 use crate::utils::time;
 use crate::workspace::TasksDirectoryResolver;
 use jiff::Timestamp;
@@ -13,10 +15,8 @@ pub fn handle_timeline(id: &str, threads: bool, project: Option<&str>, resolver:
     let target = ReadTarget::find(id, resolver)?;
     let (id, resolver) = (target.id.as_str(), &target.resolver);
     let project = project.map(|p| crate::utils::project::resolve_project_input(p, resolver.path.as_path()));
-    // A bare number means a task of the current project, as everywhere else (DEV-283).
-    let id = if !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) {
-        let default = project.clone().unwrap_or_else(|| crate::project::get_effective_project_name(resolver));
-        format!("{default}-{id}")
+    let id = if is_bare_number(id) {
+        ProjectResolver::new(resolver)?.get_full_task_id(id, project.as_deref()).map_err(|e| target.explain(e.to_string()))?
     } else {
         id.to_string()
     };

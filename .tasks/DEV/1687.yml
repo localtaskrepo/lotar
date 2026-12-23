@@ -1,19 +1,49 @@
 title: 'Archived tickets: lotar task at fails and task diff is empty when the commit is given as HEAD~1'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T19:58:34.608192+00:00
-modified: 2026-12-23T22:08:15.388654+00:00
+modified: 2026-12-23T23:26:43.301217+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1683
+  - DEV-1668
+comments:
+- date: 2026-12-23T23:26:30.531869+00:00
+  author: claude
+  text: |-
+    `lotar task at` and `lotar task diff --commit` now find an archived ticket however you name the commit: `HEAD~1`, a branch, a tag, a short or a full hash.
+
+    - **Commits that didn't touch the ticket:** `task at` shows the ticket as it was then. `task diff` still prints nothing there, since nothing changed; the help now says so.
+    - **Before the ticket existed:** both commands say `TEST-2 does not exist in commit 'before': it was added later or on another branch`, instead of git's raw message.
+    - **Second bug, fixed too:** git takes a new ticket that resembles another for a copy of it, so its history also listed the other ticket's commits. `DEV-1650` showed commits of `DEV-1638` and `DEV-1631`. They are gone from `task history`, the timeline and the stats that read it. Without this, a commit from before the ticket existed would have shown the other ticket.
+    - **JSON output:** `commit` still repeats what you typed, as before.
+    - **Test:** `archived_task_is_found_at_any_commit_name` failed before the fix with the error from this ticket and passes now. I also ran the new build on this repo (`DEV-99`, `DEV-1650`).
+    - **Overlap:** none with main. DEV-1668 (merging) changes another function in `task/history.rs`; the two branches merge without conflicts.
+  report:
+    commits:
+    - hash: cc08045e6
+      what: find an archived ticket at any commit name, clear error before it existed
+    checks:
+    - command: npm run lint (its seven parts, run side by side)
+      result: passed
+    - command: cargo nextest run -E 'test(/history|timeline|stats|changelog|archive|move|effort|git/)' (407 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T195906.424Z-1777
 references:
 - file: crates/lotar-lib/src/services/git_history/commits.rs
 - file: crates/lotar-lib/src/cli/handlers/task/history.rs
 - file: crates/lotar-lib/tests/task_history_git_test.rs
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb51f234518f95fd21af12ed2ba3c114508488f27315da0da74b1829ba144596
 description: |-
   For an archived ticket, `lotar task at` fails and `lotar task diff` prints nothing (exit 0) when the commit is given as `HEAD~1` instead of a hash from `lotar task history`. The empty diff reads as "nothing changed". Found in DEV-1683 with a build of `6d1d7bea6`.
 
@@ -36,10 +66,10 @@ description: |-
 
   ## Done when
 
-  - [ ] `task at` and `task diff --commit` give the same result for `HEAD~1`, a branch, a tag, a short hash and the full hash, for archived tickets.
-  - [ ] `task at` shows an archived ticket at an earlier commit that didn't touch it.
-  - [ ] A commit from before the ticket existed gives a clear error, not git's raw message.
-  - [ ] Tests that failed before the fix cover the first two points.
+  - [x] `task at` and `task diff --commit` give the same result for `HEAD~1`, a branch, a tag, a short hash and the full hash, for archived tickets.
+  - [x] `task at` shows an archived ticket at an earlier commit that didn't touch it.
+  - [x] A commit from before the ticket existed gives a clear error, not git's raw message.
+  - [x] Tests that failed before the fix cover the first two points.
 tags:
 - backend
 - spare
@@ -104,3 +134,48 @@ history:
   - field: tags
     old: backend
     new: backend, spare
+- at: 2026-12-23T23:08:50.579897+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend
+- at: 2026-12-23T23:08:50.781676+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-23T23:21:56.417157+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T23:22:00.046277+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb51f234518f95fd21af12ed2ba3c114508488f27315da0da74b1829ba144596
+- at: 2026-12-23T23:26:30.337486+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-23T23:26:30.727542+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1668"]}'
+- at: 2026-12-23T23:26:43.039498+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T23:26:43.301217+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

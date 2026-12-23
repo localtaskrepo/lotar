@@ -1,6 +1,7 @@
 use crate::config::manager::ConfigManager;
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
+use crate::storage::identity::{NumberScope, is_bare_number};
 use crate::utils::project::resolve_project_input;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -130,7 +131,7 @@ impl ProjectResolver {
             Ok(())
         } else {
             // Could be a numeric ID that uses default project (e.g., "123")
-            if task_id.chars().all(|c| c.is_ascii_digit()) {
+            if is_bare_number(task_id) {
                 Ok(())
             } else {
                 Err(format!("Invalid task ID format: '{}'. Expected format: PROJECT-NUMBER (e.g., AUTH-123) or NUMBER (e.g., 123)", task_id).into())
@@ -138,20 +139,35 @@ impl ProjectResolver {
         }
     }
 
-    /// Get the full task ID with project prefix
+    /// The full ID `task_id` names today. A bare number is a ticket of
+    /// `explicit_project` when given, else of the default project, else the
+    /// only ticket with that number (DEV-1668).
     pub fn get_full_task_id(&mut self, task_id: &str, explicit_project: Option<&str>) -> LoTaRResult<String> {
-        // If task ID already has a prefix, use as-is
+        match explicit_project {
+            Some(_) if is_bare_number(task_id) => {
+                let project = self.resolve_project(task_id, explicit_project)?;
+                self.full_task_id_in(task_id, NumberScope::Only(&project))
+            }
+            _ => self.full_task_id_in(task_id, NumberScope::Prefer(&self.preview_default_project())),
+        }
+    }
+
+    /// Replace the bare numbers in `ids` with the full IDs they name.
+    pub fn resolve_numbers(&mut self, ids: &mut [String], explicit_project: Option<&str>) -> LoTaRResult<()> {
+        for id in ids.iter_mut().filter(|id| is_bare_number(id.trim())) {
+            *id = self.get_full_task_id(id.trim(), explicit_project)?;
+        }
+        Ok(())
+    }
+
+    /// [`Self::get_full_task_id`] with the project a bare number is looked up in.
+    pub fn full_task_id_in(&self, task_id: &str, scope: NumberScope) -> LoTaRResult<String> {
+        if is_bare_number(task_id) {
+            return crate::storage::identity::resolve_number(&self.tasks_dir, task_id, scope);
+        }
         if self.extract_project_from_task_id(task_id).is_some() {
             return Ok(self.follow_moves(task_id));
         }
-
-        // If it's just a number, add the project prefix
-        if task_id.chars().all(|c| c.is_ascii_digit()) {
-            let project = self.resolve_project(task_id, explicit_project)?;
-            return Ok(self.follow_moves(&format!("{}-{}", project, task_id)));
-        }
-
-        // Invalid format
         Err(format!("Cannot determine full task ID for: '{}'", task_id).into())
     }
 }

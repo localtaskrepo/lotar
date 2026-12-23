@@ -20,8 +20,8 @@ pub struct LoadedDeletedAwareTask {
     pub task: TaskDTO,
 }
 
-/// Same resolution pipeline as [`load_task`] (prefix resolution, numeric-id
-/// fallback, effective-project update) but resolving through
+/// Same resolution pipeline as [`load_task`] (prefix resolution,
+/// effective-project update) but resolving through
 /// `TaskService::get_including_deleted` so soft-deleted tasks remain
 /// addressable for delete/restore flows.
 pub fn load_task_including_deleted(ctx: &mut TaskCommandContext, raw_id: &str, project: Option<&str>) -> LoTaRResult<LoadedDeletedAwareTask> {
@@ -29,29 +29,12 @@ pub fn load_task_including_deleted(ctx: &mut TaskCommandContext, raw_id: &str, p
         .validate_task_id_format(raw_id)
         .map_err(|e| refusal(raw_id, ctx.storage_root()).unwrap_or_else(|| format!("Invalid task ID: {}", e)))?;
 
-    let mut full_id = ctx.resolve_full_task_id(raw_id, project)?;
-    let mut project_prefix = crate::storage::TaskId::parse(&full_id).map(|parsed| parsed.project).unwrap_or_default();
+    let full_id = ctx.resolve_full_task_id(raw_id, project)?;
+    let project_prefix = crate::storage::TaskId::parse(&full_id).map(|parsed| parsed.project).unwrap_or_default();
 
-    let mut task_opt = TaskService::get_including_deleted(&ctx.storage, &full_id, Some(project_prefix.as_str())).ok();
-
-    if task_opt.is_none() && raw_id.chars().all(|c| c.is_ascii_digit()) {
-        // Clear fail-closed diagnostics for numeric lookups: ambiguous
-        // numbers (stored by more than one project/root) are refused. The
-        // numeric resolver only sees active tasks; a soft-deleted task must
-        // be addressed by its full or prefixed ID.
-        match ctx.storage.resolve_numeric_id(raw_id) {
-            Ok((actual_id, _)) => {
-                project_prefix = crate::storage::TaskId::parse(&actual_id).map(|parsed| parsed.project).unwrap_or_default();
-                full_id = actual_id;
-                task_opt = TaskService::get_including_deleted(&ctx.storage, &full_id, Some(project_prefix.as_str())).ok();
-            }
-            Err(err) => {
-                return Err(format!("Task '{}' not found: {}", raw_id, err).into());
-            }
-        }
-    }
-
-    let task = task_opt.ok_or_else(|| missing_task_message(ctx, raw_id, &full_id))?;
+    let task = TaskService::get_including_deleted(&ctx.storage, &full_id, Some(project_prefix.as_str()))
+        .ok()
+        .ok_or_else(|| missing_task_message(ctx, raw_id, &full_id))?;
 
     ctx.update_effective_project(Some(project_prefix.as_str()))?;
 
@@ -63,27 +46,10 @@ pub fn load_task(ctx: &mut TaskCommandContext, raw_id: &str, project: Option<&st
         .validate_task_id_format(raw_id)
         .map_err(|e| refusal(raw_id, ctx.storage_root()).unwrap_or_else(|| format!("Invalid task ID: {}", e)))?;
 
-    let mut full_id = ctx.resolve_full_task_id(raw_id, project)?;
-    let mut project_prefix = crate::storage::TaskId::parse(&full_id).map(|parsed| parsed.project).unwrap_or_default();
+    let full_id = ctx.resolve_full_task_id(raw_id, project)?;
+    let project_prefix = crate::storage::TaskId::parse(&full_id).map(|parsed| parsed.project).unwrap_or_default();
 
-    let mut task_opt = ctx.storage.get(&full_id, &project_prefix);
-
-    if task_opt.is_none() && raw_id.chars().all(|c| c.is_ascii_digit()) {
-        // Clear fail-closed diagnostics for numeric lookups: ambiguous
-        // numbers (stored by more than one project/root) are refused.
-        match ctx.storage.resolve_numeric_id(raw_id) {
-            Ok((actual_id, task)) => {
-                project_prefix = crate::storage::TaskId::parse(&actual_id).map(|parsed| parsed.project).unwrap_or_default();
-                full_id = actual_id;
-                task_opt = Some(task);
-            }
-            Err(err) => {
-                return Err(format!("Task '{}' not found: {}", raw_id, err).into());
-            }
-        }
-    }
-
-    let task = task_opt.ok_or_else(|| missing_task_message(ctx, raw_id, &full_id))?;
+    let task = ctx.storage.get(&full_id, &project_prefix).ok_or_else(|| missing_task_message(ctx, raw_id, &full_id))?;
 
     if task.deleted_at.is_some() {
         return Err(format!("Task '{}' is soft-deleted; restore it before reading or editing it", raw_id).into());

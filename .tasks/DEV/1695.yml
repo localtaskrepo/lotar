@@ -1,0 +1,59 @@
+title: MCP and REST config set create a project that doesn't exist, the CLI refuses
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T23:28:47.069976+00:00
+modified: 2026-12-23T23:35:20.400239+00:00
+effort: 2.36pt
+relationships:
+  related:
+  - DEV-1049
+  - DEV-1100
+  - DEV-1688
+description: |-
+  Over MCP and REST, setting config for a project that doesn't exist creates it. The CLI refuses since DEV-1049.
+
+  **Reproduced** on `ba687c29f`, scratch workspace with AUTH and FRON (name FRONTEND):
+  - MCP `config_set {"project":"GHOST","values":{"default.priority":"High"}}` answers "Configuration updated" and creates `.tasks/GHOST`.
+  - `POST /api/config/set` with `"project":"GHOSTB"` answers `updated: true` and creates `.tasks/GHOSTB`.
+  - MCP `config_set {"project":"FRONTEND",...}` creates a second project `FRONTEND` beside `FRON`; `project_list` then shows two projects named FRONTEND. The CLI resolves that name to `FRON`.
+
+  **Where:** `ConfigService::set` in `crates/lotar-lib/src/services/config_service.rs` takes the project as given. The CLI's check is in `crates/lotar-lib/src/cli/handlers/config/set.rs` (`project_folder_exists`), including the default-project case from DEV-1100. One shared check in the service would cover all three.
+
+  ## Done when
+  - [ ] MCP `config_set` and `POST /api/config/set` refuse an unknown project with a clear error and create nothing.
+  - [ ] A missing default project is refused the same way.
+  - [ ] A project's full name changes the existing project (`FRONTEND` changes `FRON`).
+  - [ ] The CLI, MCP and REST use the same check; the Preferences page can still save settings of existing projects.
+  - [ ] Tests that failed before the fix cover MCP and REST, and `docs/openapi.json` and the help pages match.
+tags:
+- spare
+history:
+- at: 2026-12-23T23:28:47.637961+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1049","DEV-1100"]}'
+- at: 2026-12-23T23:28:48.443165+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-23T23:28:56.706105+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1688"]}'
+- at: 2026-12-23T23:35:20.247210+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T23:35:20.400239+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

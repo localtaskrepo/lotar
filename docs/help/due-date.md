@@ -52,8 +52,7 @@ lotar due-date 1 2025-09-01 --format=json
 ## Task ID resolution
 
 - Full IDs like AUTH-123 are used as-is
-- Numeric IDs like 123 use the auto-detected or configured default project
-- Add `--project` (or pass the full ID) in multi-project workspaces so the CLI can disambiguate
+- A number on its own (`123`) means the current or default project's ticket. If that project has none, it means the only ticket with that number; if several projects have one, the command lists their IDs, changes nothing and exits 1. With `--project`, only that project is searched.
 - If both the ID prefix and `--project` are given, they must refer to the same project
 
 ## JSON output shapes

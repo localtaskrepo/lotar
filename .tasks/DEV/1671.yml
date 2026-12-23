@@ -1,11 +1,11 @@
 title: A merge that passed on CI waits for merges of other repositories before it lands, up to 2 hours
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T18:51:45.791316+00:00
-modified: 2026-12-23T21:51:22.835369+00:00
+modified: 2026-12-23T23:28:03.899257+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -54,10 +54,49 @@ comments:
 - date: 2026-12-23T21:51:22.835369+00:00
   author: claude
   text: 'Stalled since 2026-12-23T21:21Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T23:25:06.199855+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `56f25902e` (only commit on `agent/DEV-1671`), the ticket's Done when, and DEV-1079/DEV-797 behaviour it keeps.
+    - `dispatch.rs`: `shares_merge_slot` compares `git_common_dir` of each tasks folder's repository, so two tasks folders or linked worktrees of one repository share a slot; an unknown repository shares every slot. `take_merge_slot_back`, the queue dispatch and `has_active_merge_job` all use it.
+    - The queue's waiting reason and the merge comment name the ticket waited for (`it waits for the merge of MRG-1 to end`, `Waited <N> after CI for the merge of MRG-2 ...`). The check lock still applies to every repository. `docs/help/agent.md` and `automation.md` say the slot is per repository.
+    - Reran 64 targeted tests (`dev605_*`, `dev797_*`, merge slot unit tests): all pass. With `shares_merge_slot` forced to `true` (the old shared slot), 3 of the 4 new tests fail and the DEV-1079 test passes. The file is restored and the tree is clean.
+    - `npm run lint` passes. `worktree.ts create` printed nothing and the setup was fine.
+    - Known trade-off, documented: two merges of different repositories can start in the same pass. The second then waits for the check lock inside its job and holds its job slot meanwhile. Not filed.
+    - Heads-up for the merge: `git merge-tree main HEAD` conflicts in `dev605_merge_without_agent_test.rs` and `docs/help/agent.md` (DEV-1660 and DEV-1672 landed), as the fix comment predicted.
+    - No stray files, no `.tasks` changes, no second branch. No minor tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev (dev605, dev797, merge slot tests)
+      result: passed
+      reason: 64 tests
+    - command: new tests with the old shared slot put back
+      result: failed
+      reason: 3 of 4 fail as expected, file restored
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suites run in the merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suites run in the merge
+    next: Merge agent/DEV-1671; the rebase onto main conflicts in two files (DEV-1660, DEV-1672 landed)
+  job: job-20261223T232005.523Z-797
+- date: 2026-12-23T23:27:56.065519+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1671` onto `main` conflicts in `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`, `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-1671` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/dispatch.rs
 - file: docs/help/agent.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9bfa383c0a5eb3707d4a47f8c6783a98690973a98045bcb0615554678b66389f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c64d7c7f37cc57f27a392d4be821271cf3e43d95ebcc05320e073ee9de1ce1f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fc9686d47e370f354c21ac223eb5f787a987129c44e8c78d931219c6134d8ed
 description: |-
   A merge whose checks passed on GitHub Actions waits before it lands while a merge of any other repository runs in the same `lotar serve`. The two can't affect each other's `main`. From 2026-12-19 to 2026-12-23, 77 merges waited 2,304 minutes in total (DEV 48, FND 18, HARN 11), 28 of them 30 minutes or more. Found in the friction pass DEV-1662.
 
@@ -178,4 +217,32 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T23:20:20.901030+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c64d7c7f37cc57f27a392d4be821271cf3e43d95ebcc05320e073ee9de1ce1f
+- at: 2026-12-23T23:25:51.846699+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-23T23:25:53.871806+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
+- at: 2026-12-23T23:28:03.899257+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fc9686d47e370f354c21ac223eb5f787a987129c44e8c78d931219c6134d8ed
 fix_provider: claude

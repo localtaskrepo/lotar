@@ -6,7 +6,7 @@ use crate::cli::validation::CliValidator;
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::output::{LogLevel, OutputFormat, OutputRenderer};
-use crate::storage::{manager::Storage, task::Task};
+use crate::storage::{identity::NumberScope, manager::Storage, task::Task};
 use crate::types::{Priority, TaskStatus, TaskType};
 use crate::utils::project::{generate_project_prefix, resolve_project_input};
 use crate::workspace::TasksDirectoryResolver;
@@ -279,7 +279,8 @@ impl AddHandler {
         task.description = args.description;
         task.tags = validated_tags;
         // Stored in the creating write, so `created` rules see them (DEV-494).
-        task.relationships = relationships::new_task_relationships(args.relationships, &project_for_storage, resolver)?;
+        let scope = project.map_or(NumberScope::Prefer(&project_for_storage), |_| NumberScope::Only(&project_for_storage));
+        task.relationships = relationships::new_task_relationships(args.relationships, scope, resolver)?;
 
         // Determine reporter using explicit argument first, then config defaults and identity detection
         task.reporter = if let Some(reporter) = explicit_reporter {

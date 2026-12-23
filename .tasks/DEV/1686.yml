@@ -1,19 +1,52 @@
 title: Editing an open question's text drops its options from lotar show and lotar comment
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T19:58:33.711698+00:00
-modified: 2026-12-23T22:08:14.124405+00:00
+modified: 2026-12-23T23:11:38.735983+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1683
+  - DEV-1685
+comments:
+- date: 2026-12-23T23:11:25.938516+00:00
+  author: claude
+  text: |-
+    Editing a question now keeps its options in `lotar show` and `lotar comment`.
+
+    - **Question:** the options, the recommended one and "Several options may be chosen." stay after an edit. Text that already has the list doesn't get it twice. If the list in the text was changed, the stored options win; to change options, withdraw the question and ask again.
+    - **Everywhere the same:** the fix is in the shared edit function (`apply_comment_edit` in `task_questions.rs`), which the CLI, REST, MCP and the web UI's editor all use.
+    - **Answers and reviews lost data too, fixed here:** an answer keeps its chosen option and "Relayed by …" line, and its new words also update the stored note the web UI shows. A review keeps its verdict line and findings.
+    - **Refused:** an edit that leaves a question, or an answer without a chosen option, with no words of its own.
+    - Ordinary comments are unchanged.
+    - A question that lost its options earlier gets them back at its next edit, also with the same text.
+    - **Tests:** the CLI and the REST/MCP test in `dev809_comment_delete_test.rs` failed before the fix and pass now; unit tests cover answers and reviews.
+    - **Overlap:** none with `main`. DEV-1685 also changes `task_questions.rs`, but other functions; its agent and I told each other.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: 32783a947
+      what: edits keep a question's options, an answer's choice and a review's verdict
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (122 targeted tests: comments, questions, reviews, edits, docs)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: it found no UI or smoke spec for these files
+    - command: Web UI in a browser
+      result: not_run
+      reason: no UI file changed; its editor saves through the REST route the tests cover
+    next: review agent checks the branch
+  job: job-20261223T195904.662Z-1775
 references:
 - file: crates/lotar-tasks/src/services/task_service.rs
 - file: crates/lotar-tasks/src/services/task_questions.rs
 - file: view/utils/questions.ts
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A142438c036c15715052503ccca9bb38bcc2d857e20e2c0943048df5642c04db5
 description: |-
   Editing the text of an open question removes its options from `lotar comment` and `lotar show`. The question still accepts only those options, so an agent or person reading it in the terminal can't see what to answer. Found in DEV-1683 with a build of `6d1d7bea6`.
 
@@ -35,11 +68,11 @@ description: |-
 
   ## Done when
 
-  - [ ] After `--edit` with a new question text, `lotar show` and `lotar comment` still list the options, the recommended one and "Several options may be chosen."
-  - [ ] An edit whose text already contains the options list doesn't list them twice.
-  - [ ] REST, MCP and the web UI give the same result.
-  - [ ] Editing an ordinary comment is unchanged. Check answers and reviews too: their text also carries stored data, so fix them here if an edit drops it, or say in the outcome comment why not.
-  - [ ] A test that failed before the fix covers the question edit.
+  - [x] After `--edit` with a new question text, `lotar show` and `lotar comment` still list the options, the recommended one and "Several options may be chosen."
+  - [x] An edit whose text already contains the options list doesn't list them twice.
+  - [x] REST, MCP and the web UI give the same result.
+  - [x] Editing an ordinary comment is unchanged. Check answers and reviews too: their text also carries stored data, so fix them here if an edit drops it, or say in the outcome comment why not.
+  - [x] A test that failed before the fix covers the question edit.
 tags:
 - backend
 - spare
@@ -104,3 +137,36 @@ history:
   - field: tags
     old: backend
     new: backend, spare
+- at: 2026-12-23T23:07:26.990307+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T23:07:30.388038+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A142438c036c15715052503ccca9bb38bcc2d857e20e2c0943048df5642c04db5
+- at: 2026-12-23T23:11:25.739750+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-23T23:11:26.306735+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1685"]}'
+- at: 2026-12-23T23:11:38.519100+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T23:11:38.735983+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

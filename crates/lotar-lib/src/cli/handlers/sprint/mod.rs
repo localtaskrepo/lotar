@@ -17,7 +17,7 @@ impl CommandHandler for SprintHandler {
     type Args = SprintArgs;
     type Result = LoTaRResult<()>;
 
-    fn execute(args: Self::Args, _project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
+    fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let tasks_root = resolver.path.clone();
         let Some(action) = args.action else {
             emit_subcommand_overview(renderer, &["sprint"]);
@@ -62,9 +62,9 @@ impl CommandHandler for SprintHandler {
             SprintAction::Burndown(burndown_args) => reporting::handle_burndown(&burndown_args, &tasks_root, renderer),
             SprintAction::CleanupRefs(cleanup_args) => reporting::handle_cleanup_refs(&cleanup_args, &tasks_root, renderer),
             SprintAction::Normalize(normalize_args) => operations::handle_normalize(&normalize_args, &tasks_root, renderer),
-            SprintAction::Add(add_args) => assignment::handle_add(&add_args, &tasks_root, renderer),
-            SprintAction::Move(move_args) => assignment::handle_move(&move_args, &tasks_root, renderer),
-            SprintAction::Remove(remove_args) => assignment::handle_remove(&remove_args, &tasks_root, renderer),
+            SprintAction::Add(add_args) => assignment::handle_add(&add_args, project, &tasks_root, renderer),
+            SprintAction::Move(move_args) => assignment::handle_move(&move_args, project, &tasks_root, renderer),
+            SprintAction::Remove(remove_args) => assignment::handle_remove(&remove_args, project, &tasks_root, renderer),
             SprintAction::Delete(delete_args) => operations::handle_delete(&delete_args, &tasks_root, renderer),
             SprintAction::Backlog(backlog_args) => assignment::handle_backlog(&backlog_args, &tasks_root, renderer),
         }

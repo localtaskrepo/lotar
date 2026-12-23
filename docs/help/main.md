@@ -21,7 +21,7 @@ lotar comment 1 -m "Ready for review"
 lotar serve --open
 ```
 
-> Tip: LoTaR auto-detects your project prefix. Type the numeric ID (`1`) for day‑to‑day commands, and switch to the fully qualified ID (`AUTH-1`) when you hop between projects.
+> Tip: LoTaR auto-detects your project prefix. Type the number (`1`) for day‑to‑day commands, and the full ID (`AUTH-1`) when you hop between projects. See [Status](./status.md#task-id-and-project-resolution) for what a number finds.
 
 ## Everyday Workflow
 

@@ -115,7 +115,7 @@ fn record(ctx: &mut TaskCommandContext, args: &TaskMoveArgs, new_id: &str, proje
     let [old] = args.ids.as_slice() else {
         return Err("--record takes exactly one old task ID".into());
     };
-    let old = if old.chars().all(|c| c.is_ascii_digit()) { format!("{}-{}", ctx.project_prefix_for(project), old) } else { old.clone() };
+    let old = if crate::storage::identity::is_bare_number(old) { format!("{}-{}", ctx.project_prefix_for(project), old) } else { old.clone() };
     let new_id = ctx.resolve_full_task_id(new_id, project)?;
     let changed = TaskService::record_move(&mut ctx.storage, &old, &new_id)?;
     match renderer.format {

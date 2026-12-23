@@ -9,6 +9,7 @@ use crate::cli::args::sprint::{SprintAddArgs, SprintMoveArgs, SprintRemoveArgs, 
 use crate::cli::handlers::sprint::shared::{
     SprintAssignmentIntegrityPayload, build_assignment_integrity, emit_cleanup_summary, emit_missing_report, reports_from_diagnostics,
 };
+use crate::cli::project::ProjectResolver;
 use crate::config::manager::ConfigManager;
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRError;
@@ -22,8 +23,9 @@ use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 
 use super::context::AssignmentContext;
 
-pub(crate) fn handle_add(add_args: &SprintAddArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
+pub(crate) fn handle_add(add_args: &SprintAddArgs, project: Option<&str>, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let change = Change {
+        project,
         sprint: &add_args.sprint,
         items: &add_args.items,
         select: &add_args.select,
@@ -75,8 +77,9 @@ pub(crate) fn handle_add(add_args: &SprintAddArgs, tasks_root: &Path, renderer: 
     Ok(())
 }
 
-pub(crate) fn handle_move(move_args: &SprintMoveArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
+pub(crate) fn handle_move(move_args: &SprintMoveArgs, project: Option<&str>, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let change = Change {
+        project,
         sprint: &move_args.sprint,
         items: &move_args.items,
         select: &move_args.select,
@@ -123,8 +126,9 @@ pub(crate) fn handle_move(move_args: &SprintMoveArgs, tasks_root: &Path, rendere
     Ok(())
 }
 
-pub(crate) fn handle_remove(remove_args: &SprintRemoveArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
+pub(crate) fn handle_remove(remove_args: &SprintRemoveArgs, project: Option<&str>, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let change = Change {
+        project,
         sprint: &remove_args.sprint,
         items: &remove_args.items,
         select: &remove_args.select,
@@ -172,6 +176,8 @@ pub(crate) fn handle_remove(remove_args: &SprintRemoveArgs, tasks_root: &Path, r
 
 /// A sprint membership change, as `sprint add`, `move` and `remove` ask for it.
 struct Change<'a> {
+    /// `--project`: whose tickets bare numbers name.
+    project: Option<&'a str>,
     sprint: &'a Option<String>,
     items: &'a [String],
     select: &'a TaskSelectionArgs,
@@ -205,6 +211,7 @@ impl Change<'_> {
         let mut context = AssignmentContext::for_mutation(tasks_root)?;
 
         let (explicit, mut tasks) = split_assignment_inputs(&context.records, self.sprint, self.items)?;
+        ProjectResolver::new(&resolver)?.resolve_numbers(&mut tasks, self.project)?;
         tasks.extend(select_task_ids(self.select, &context.storage, &resolver, &resolved_config)?);
         tasks.sort();
         tasks.dedup();

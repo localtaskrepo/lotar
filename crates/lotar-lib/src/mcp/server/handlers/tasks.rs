@@ -683,30 +683,17 @@ fn handle_task_bulk_reference_mutation(req: JsonRpcRequest, is_add: bool) -> Jso
     // Repository `file` references can never resolve inside any store
     // (rejected by the service guard), so they stay unlocked.
 
+    let project = req.params.get("project").and_then(|v| v.as_str());
     for id in ids {
-        let normalized_id = if let Some(project_override) = req.params.get("project").and_then(|v| v.as_str()) {
-            let mut project_resolver = match ProjectResolver::new(&resolver) {
-                Ok(r) => r,
-                Err(e) => {
-                    failed.push(json!({"id": id, "error": format!("Failed to initialize project resolver: {}", e)}));
-                    if stop_on_error {
-                        break;
-                    }
-                    continue;
+        let normalized_id = match ProjectResolver::new(&resolver).and_then(|mut projects| projects.get_full_task_id(&id, project)) {
+            Ok(full) => full,
+            Err(e) => {
+                failed.push(json!({"id": id, "error": e.to_string()}));
+                if stop_on_error {
+                    break;
                 }
-            };
-            match project_resolver.get_full_task_id(&id, Some(project_override)) {
-                Ok(full) => full,
-                Err(e) => {
-                    failed.push(json!({"id": id, "error": e.to_string()}));
-                    if stop_on_error {
-                        break;
-                    }
-                    continue;
-                }
+                continue;
             }
-        } else {
-            id.clone()
         };
 
         if kind == "attachment" {

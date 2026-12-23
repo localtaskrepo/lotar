@@ -22,7 +22,7 @@ impl CommandHandler for ReleaseHandler {
     type Args = ReleaseArgs;
     type Result = LoTaRResult<()>;
 
-    fn execute(args: Self::Args, _project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
+    fn execute(args: Self::Args, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let root = resolver.path.as_path();
         let Some(action) = args.action else {
             emit_subcommand_overview(renderer, &["release"]);
@@ -34,9 +34,9 @@ impl CommandHandler for ReleaseHandler {
             ReleaseAction::Show(args) => show(&args.release, root, renderer),
             ReleaseAction::Update(args) => update(&args, root, renderer),
             ReleaseAction::Delete(args) => delete(&args.release, args.force, root, renderer),
-            ReleaseAction::Add(args) => assign(&args, ReleaseAssignmentAction::Add, root, renderer),
-            ReleaseAction::Move(args) => assign(&args, ReleaseAssignmentAction::Move, root, renderer),
-            ReleaseAction::Remove(args) => assign(&args, ReleaseAssignmentAction::Remove, root, renderer),
+            ReleaseAction::Add(args) => assign(&args, project, ReleaseAssignmentAction::Add, root, renderer),
+            ReleaseAction::Move(args) => assign(&args, project, ReleaseAssignmentAction::Move, root, renderer),
+            ReleaseAction::Remove(args) => assign(&args, project, ReleaseAssignmentAction::Remove, root, renderer),
             ReleaseAction::Backlog(args) => backlog(&args, root, renderer),
             ReleaseAction::Release(args) => {
                 let record = ReleaseService::resolve(root, &args.release)?;
@@ -176,7 +176,7 @@ fn delete(reference: &str, force: bool, root: &Path, renderer: &OutputRenderer) 
     Ok(())
 }
 
-fn assign(args: &ReleaseAssignArgs, action: ReleaseAssignmentAction, root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
+fn assign(args: &ReleaseAssignArgs, project: Option<&str>, action: ReleaseAssignmentAction, root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let Some((reference, ids)) = args.items.split_first() else {
         return Err("Name a release: its ID, version or label.".into());
     };
@@ -184,6 +184,7 @@ fn assign(args: &ReleaseAssignArgs, action: ReleaseAssignmentAction, root: &Path
     let resolver = TasksDirectoryResolver { path: root.to_path_buf(), source: TasksDirectorySource::CommandLineFlag };
     let config = crate::config::resolution::load_and_merge_configs(Some(root)).map_err(|e| format!("Failed to load config: {e}"))?;
     let mut tasks = ids.to_vec();
+    crate::cli::project::ProjectResolver::new(&resolver)?.resolve_numbers(&mut tasks, project)?;
     tasks.extend(crate::cli::handlers::sprint::select_task_ids(&args.select, &storage, &resolver, &config)?);
     tasks.sort();
     tasks.dedup();

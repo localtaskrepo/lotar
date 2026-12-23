@@ -13,6 +13,7 @@ use crate::common::env_mutex::EnvVarGuard;
 use lotar::api_server::{ApiServer, HttpRequest};
 use lotar::routes;
 use lotar::services::task_service::TaskService;
+use lotar::storage::identity::{NumberScope, resolve_number};
 use lotar::storage::manager::Storage;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -262,8 +263,8 @@ fn padded_alias_resolves_same_task_through_boundaries() {
     let direct = storage.get("TP-001", "TP").expect("padded storage get");
     assert_eq!(direct.title, "Padded alias target");
 
-    let numeric = storage.resolve_numeric_id("1").expect("numeric resolve");
-    assert_eq!(numeric.0, "TP-1");
+    let numeric = resolve_number(&fx.tasks_dir, "1", NumberScope::Prefer("TP")).expect("numeric resolve");
+    assert_eq!(numeric, "TP-1");
 }
 
 // ---------------------------------------------------------------------------
@@ -297,37 +298,16 @@ fn nested_root_discovery_is_consistent_across_query_shapes() {
     assert_eq!(resp.status, 200, "full-id get across roots");
     assert_eq!(body_of(&resp)["data"]["title"], "NESTED-ROOT-MARKER");
 
-    // NEST-1 and DEV-1 both store number 1 across roots: numeric lookup is
-    // ambiguous and fails closed rather than picking a root arbitrarily.
-    let storage = Storage::try_open(&fx.tasks_dir).unwrap();
-    let err = match storage.resolve_numeric_id("1") {
-        Err(err) => err,
-        Ok((id, _)) => panic!("ambiguous numeric must fail closed, got {id}"),
-    };
-    assert!(err.to_string().contains("matches multiple storage locations"), "{err}");
+    // NEST-1 and DEV-1 both store number 1 across roots: the preferred
+    // project's ticket is meant, and without one there the lookup fails
+    // closed rather than picking a root arbitrarily.
+    let number = |raw, project| resolve_number(&fx.tasks_dir, raw, NumberScope::Prefer(project)).map_err(|error| error.to_string());
+    assert_eq!(number("1", "NEST").unwrap(), "NEST-1");
+    let error = number("1", "OTHER").unwrap_err();
+    assert!(error.contains("DEV-1, NEST-1"), "{error}");
     // A number unique to one root still resolves.
-    write_task_file(&fx.tasks_dir, "DEV", 5, "primary dev five");
-    let resolved = storage.resolve_numeric_id("5").expect("unique numeric");
-    assert_eq!(resolved.0, "DEV-5");
-}
-
-#[test]
-fn nested_root_numeric_lookup_prefers_nothing_when_ambiguous() {
-    let fx = isolated_workspace();
-    // Same number under two projects across two roots: numeric identity is
-    // ambiguous and must fail closed instead of picking arbitrarily.
-    write_task_file(&fx.tasks_dir, "DEV", 1, "primary dev one");
-    let sibling = fx.sibling_tasks_dir("sibling");
-    write_task_file(&sibling, "NEST", 1, "nested one");
-
-    let storage = Storage::try_open(&fx.tasks_dir).unwrap();
-    let err = match storage.resolve_numeric_id("1") {
-        Err(err) => err,
-        Ok((id, _)) => panic!("ambiguous numeric must fail closed, resolved {id}"),
-    };
-    assert!(err.to_string().contains("matches multiple storage locations"), "{err}");
-    // Legacy wrapper degrades to None rather than guessing.
-    assert!(storage.find_task_by_numeric_id("1").is_none());
+    write_task_file(&sibling, "NEST", 5, "nested five");
+    assert_eq!(number("5", "DEV").unwrap(), "NEST-5");
 }
 
 #[test]

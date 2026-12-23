@@ -94,24 +94,6 @@ impl Storage {
         identity::resolve(&self.root_path, id)
     }
 
-    /// Resolve a bare numeric identifier to its single storage location,
-    /// failing closed when more than one project/root stores that number.
-    pub fn resolve_numeric_id(&self, numeric_id: &str) -> Result<(String, Task), TaskLookupError> {
-        let location = identity::resolve_numeric(&self.root_path, numeric_id)?;
-        let task = StorageSearch::load_task_file(&location.file).ok_or_else(|| TaskLookupError::NotFound(location.full_id()))?;
-        Ok((location.full_id(), task))
-    }
-
-    /// Backward-compatible numeric lookup: `None` for not-found AND for
-    /// ambiguous numbers (never an arbitrary pick). Callers that can surface
-    /// a clear error should prefer [`Self::resolve_numeric_id`].
-    pub fn find_task_by_numeric_id(&self, numeric_id: &str) -> Option<(String, Task)> {
-        if !numeric_id.chars().all(|c| c.is_ascii_digit()) {
-            return None;
-        }
-        self.resolve_numeric_id(numeric_id).ok()
-    }
-
     /// Parsed canonical identity, when the string is well-formed.
     pub fn parse_task_id(&self, id: &str) -> Option<TaskId> {
         TaskId::parse(id).ok()

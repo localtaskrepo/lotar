@@ -16,7 +16,7 @@ lotar priority <TASK_ID> <NEW_PRIORITY>
 ```
 
 Flags:
-- `--project <PREFIX>` / `-p <PREFIX>` — Override project auto-detection. Required when using numeric IDs outside the default project.
+- `--project <PREFIX>` / `-p <PREFIX>` — Override project auto-detection. A ticket number is then looked up in that project only.
 - `--format <FORMAT>` — Same renderer options as other commands (text, json, table, markdown).
 - `--tasks-dir <PATH>` — Execute against an alternate `.tasks` workspace.
 
@@ -60,8 +60,7 @@ lotar config show --project=backend --format=json --full | jq -r '.config.issue_
 
 ## Task ID resolution
 
-- Numeric IDs rely on the auto-detected project (current repo or configured `default_project`).
-- Supply `--project` or use the fully-qualified ID when multiple prefixes coexist.
+- A number on its own (`123`) means the current or default project's ticket. If that project has none, it means the only ticket with that number; if several projects have one, the command lists their IDs, changes nothing and exits 1. With `--project`, only that project is searched.
 - If both a prefixed ID and `--project` are provided they must reference the same project.
 
 ## Project Integration

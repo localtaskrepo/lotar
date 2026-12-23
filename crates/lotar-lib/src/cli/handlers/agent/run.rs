@@ -6,9 +6,11 @@ use crate::config::AgentConfigExt;
 use crate::errors::LoTaRResult;
 
 impl AgentHandler {
-    pub(super) fn run(args: AgentRunArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    pub(super) fn run(args: AgentRunArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+        let ticket = args.ticket.trim();
+        let ticket_id = if crate::storage::identity::is_bare_number(ticket) { resolve_ticket(ticket, project, resolver)? } else { args.ticket };
         let req = AgentJobCreateRequest {
-            ticket_id: args.ticket,
+            ticket_id,
             prompt: args.prompt,
             runner: args.runner,
             agent: args.agent,

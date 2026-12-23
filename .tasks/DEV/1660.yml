@@ -1,11 +1,10 @@
 title: A failed commit hook while lotar amends ticket files starts the merge agent for work that already landed
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T15:45:30.334959+00:00
-modified: 2026-12-23T22:50:28.703357+00:00
+modified: 2026-12-23T23:07:52.917530+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -18,6 +17,7 @@ relationships:
   - DEV-1671
   - DEV-1673
   - DEV-1678
+  - DEV-1523
 comments:
 - date: 2026-12-23T15:59:51.114654+00:00
   author: claude
@@ -112,12 +112,53 @@ comments:
     - **Not run:** `npm run test:changed`, because the branch changes no UI. The full suites run at the merge.
     - **Findings:** none. No stray files and no second copy of the fix.
   job: job-20261223T220632.238Z-1853
+- date: 2026-12-23T23:05:12.485130+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1660` is in `main`.
+
+    - Rebased `agent/DEV-1660` onto `main` (`f235a4051a32`): `5b286c66cde8`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `5b286c66cde8`: https://github.com/localtaskrepo/lotar/actions/runs/51457298247
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1660` onto `main` (`5208be28c14e`): `645acabbf93c`
+    - The CI run passed on `5b286c66cde8`, and the rebase onto `main` was clean: `645acabbf93c` landed without a new run
+    - Fast-forwarded `main` to `645acabbf93c`
+    - Amended the pending `.tasks` changes into the merged commit: `ba687c29f293`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 5208be28c
+      what: DEV-1658 list --sum with a misspelled field totals 0, and stats effort ignores --since and --until without --transitions
+    - hash: ba687c29f
+      what: DEV-1660 A failed commit hook while lotar amends ticket files starts the merge agent for work that already landed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51457298247, on `5b286c66cde8` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51457298247, on `5b286c66cde8` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51457298247, on `5b286c66cde8` before a clean rebase'
+- date: 2026-12-23T23:07:44.162723+00:00
+  author: automation
+  text: DEV-1660 is on main (`@localtaskrepo/lotar` at `ba687c29f`, `step lotar` at `ba687c29f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ba687c29f293f0c365ce57782e6584fd24ff2d78
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaed30c8c5a47b356ae156dfb4cfa2d66546ee94a0c23cf5402ac747ad98dbc15
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39c9304aea234a36d7153d0eb802b5f7d63c5e5d45ed193051ed4473a3024f21
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7292f46e36ddca292d90bba8909972ffff4ee4ce12fe77dd6b3bfe0b9798d8e6
+releases:
+- 34
 description: |-
   After landing a merge, lotar amends pending ticket files into the merged commit. That commit runs the repository's commit hook, often the full test gate, and when the hook fails lotar starts the merge agent although the work is landed and its checks passed. In the four days to 2026-12-23 this happened 23 times in 7 repositories (G 12, QIS 6, five others once each). In the G cases read (G-216 to G-224) the hook failed on browser or unit tests that timed out, not always the same ones. The amend only adds ticket files.
 
@@ -274,5 +315,44 @@ history:
     new: '@merge'
   - field: tags
     old: agent, spare, review-passed
+    new: agent, spare
+- at: 2026-12-23T23:05:20.527034+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
+- at: 2026-12-23T23:07:43.848178+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T23:07:44.635503+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T23:07:45.092082+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-23T23:07:45.957898+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T23:07:52.640688+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T23:07:52.917530+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
     new: agent, spare
 fix_provider: claude

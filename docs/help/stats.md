@@ -225,7 +225,7 @@ lotar stats status <TASK_ID> --time-in-status [--since <when>] [--until <when>]
 ```
 
 Notes:
-- `<TASK_ID>` accepts numeric IDs (resolved against the active project) or fully-qualified IDs such as `AUTH-123`.
+- `<TASK_ID>` is a full ID such as `AUTH-123` or a number. A number on its own (`123`) means the current or default project's ticket. If that project has none, it means the only ticket with that number; if several projects have one, the command lists their IDs, changes nothing and exits 1. With `--project`, only that project is searched.
 - `--time-in-status` is currently the only supported mode; the command errors with guidance if it is omitted.
 - Windows default to `--since now-30d` / `--until now` when the flags are not provided.
 - Output matches `time-in-status` but returns a single entry for the selected task and honors global CLI `--format` settings.

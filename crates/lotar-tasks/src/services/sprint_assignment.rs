@@ -1,4 +1,5 @@
 use crate::api_types::TaskDTO;
+use crate::config::manager::ConfigManager;
 use crate::errors::LoTaRResult;
 use jiff::Timestamp;
 use serde::Serialize;
@@ -6,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::services::sprint_service::{SprintRecord, SprintService};
 use crate::services::sprint_status::{self, SprintLifecycleState};
+use crate::storage::identity::{NumberScope, TaskId, TaskLookupError, is_bare_number, resolve_number};
 use crate::storage::manager::Storage;
 use crate::storage::sprint::{Sprint, SprintTaskEntry};
 
@@ -450,26 +452,23 @@ pub fn resolve_task_identifier(storage: &Storage, raw: &str) -> LoTaRResult<Stri
         return Err("Task identifier cannot be empty.".into());
     }
 
-    if token.contains('-') {
+    let token = if is_bare_number(token) {
+        let config = ConfigManager::new_manager_with_tasks_dir_readonly(&storage.root_path).map_err(|e| format!("Failed to load config: {e}"))?;
+        resolve_number(&storage.root_path, token, NumberScope::Prefer(&config.default_project_or_detected(&storage.root_path)))?
+    } else {
         // An old ID of a moved task assigns the task it became (DEV-183).
-        let current = crate::storage::moves::current_id(&storage.root_path, token);
-        let token = current.as_str();
-        return match crate::storage::TaskId::parse(token) {
-            // Canonicalize at this mutation boundary: padded spellings
-            // (TP-001) enter assignment flows as TP-1 so memberships are
-            // persisted and compared under one identity.
-            Ok(parsed) if storage.get(token, &parsed.project).is_some() => Ok(parsed.canonical()),
-            Ok(parsed) => Err(format!("Task {} not found.", parsed.canonical()).into()),
-            Err(err) => Err(format!("Task identifier '{token}' is invalid: {err}").into()),
-        };
-    }
-
-    match storage.resolve_numeric_id(token) {
-        Ok((full_id, _)) => Ok(full_id),
-        Err(crate::storage::identity::TaskLookupError::NotFound(_)) => {
-            Err(format!("Task {} not found. Use the fully-qualified identifier (e.g. TEST-123).", token).into())
-        }
-        Err(err) => Err(err.to_string().into()),
+        crate::storage::moves::current_id(&storage.root_path, token)
+    };
+    // Canonicalize at this mutation boundary: padded spellings (TP-001) enter
+    // assignment flows as TP-1 so memberships are persisted and compared
+    // under one identity.
+    let id = TaskId::parse(&token).map_err(|err| format!("Task identifier '{token}' is invalid: {err}"))?;
+    let project = id.project.clone();
+    let id = id.canonical();
+    match storage.resolve_task_location(&id) {
+        Err(error @ TaskLookupError::Ambiguous { .. }) => Err(error.to_string().into()),
+        _ if storage.get(&id, &project).is_some() => Ok(id),
+        _ => Err(format!("Task {id} not found.").into()),
     }
 }
 

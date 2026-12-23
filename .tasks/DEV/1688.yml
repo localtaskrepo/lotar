@@ -1,12 +1,59 @@
 title: 'Spare pass (2026-12-22, round 13): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T19:59:08.322396+00:00
-modified: 2026-12-23T22:08:16.714396+00:00
+modified: 2026-12-23T23:29:10.422177+00:00
 effort: 1.56pt
+relationships:
+  related:
+  - DEV-1694
+  - DEV-1695
+  - DEV-1696
+  - DEV-1468
+  - DEV-1579
+comments:
+- date: 2026-12-23T23:28:57.378802+00:00
+  author: claude
+  text: |-
+    Repo is healthy; I filed three bugs, all reproduced in a scratch workspace. No code changed, nothing to commit.
+
+    **Filed**
+    - DEV-1694 (Medium): an unknown `--project` uses another project with the same first four letters. `add --project AUTHOR` puts the ticket in AUTH.
+    - DEV-1695 (Medium): config set over MCP and REST creates a project that doesn't exist; the CLI refuses.
+    - DEV-1696 (Low): most sprint commands refuse `active` and `next`, though the docs promise them.
+
+    **Checked, fine**
+    - No open Dependabot, code scanning or secret alerts.
+    - CI on `main` is green for `ba687c29f`.
+    - Test coverage: Rust 91.4 %, UI unit tests 84.1 %. Weakest: MCP agent handler 46 %, `cli/handlers/agent/queue.rs` 53 %; two charts have no unit tests.
+
+    **Seen, not filed**
+    - Small updates for the monthly dependency pass: `dompurify`, `jsdom`, `knip`, `jscpd`, `vue-router`, `vue-tsc`. `mermaid` 13 is a major version.
+    - `AGENTS.md` is just over the 8 KB limit.
+    - Worktree DEV-1468 has 5 uncommitted changes, untouched since 2026-12-19. Worktree DEV-1579 is merged and can go. I left both alone.
+
+    Filed: DEV-1694, DEV-1695, DEV-1696
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 22
+      result: passed
+    - command: cargo build --bin lotar
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed; CI on main is green for ba687c29f
+    next: The planner picks up DEV-1694, DEV-1695 and DEV-1696
+  job: job-20261223T195910.383Z-1778
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f54f75b923473c646689061033f4be14f0443f08e0dffe90435ffb0b49180f7
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -62,3 +109,55 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-23T23:08:49.902998+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass, spare
+    new: spare-pass
+- at: 2026-12-23T23:08:50.122204+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-23T23:24:15.226549+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T23:24:22.831494+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f54f75b923473c646689061033f4be14f0443f08e0dffe90435ffb0b49180f7
+- at: 2026-12-23T23:28:56.336046+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1694"]}'
+- at: 2026-12-23T23:28:56.705954+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1695"]}'
+- at: 2026-12-23T23:28:57.097054+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1696"]}'
+- at: 2026-12-23T23:28:57.624167+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1468","DEV-1579"]}'
+- at: 2026-12-23T23:29:10.422177+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

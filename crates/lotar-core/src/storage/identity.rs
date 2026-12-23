@@ -20,6 +20,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use crate::errors::LoTaRResult;
 use crate::storage::locator::StorageLocator;
 use crate::storage::safety::is_valid_project_prefix;
 
@@ -237,31 +238,54 @@ pub fn resolve(root: &Path, raw: &str) -> Result<TaskLocation, TaskLookupError> 
     single(id.locate(root), raw)
 }
 
-/// Resolve a bare numeric identifier (`"12"`) across every project folder of
-/// every candidate root. A number stored by more than one project is
-/// ambiguous and fails closed.
-pub fn resolve_numeric(root: &Path, raw: &str) -> Result<TaskLocation, TaskLookupError> {
-    if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(TaskLookupError::Invalid(TaskIdError::InvalidNumericSuffix(raw.to_string())));
+/// Which project's ticket a bare number may name.
+#[derive(Debug, Clone, Copy)]
+pub enum NumberScope<'a> {
+    /// That project's only (`--project`).
+    Only(&'a str),
+    /// That project's first, else the only ticket with the number.
+    Prefer(&'a str),
+}
+
+/// Whether `raw` is a ticket number without its project.
+pub fn is_bare_number(raw: &str) -> bool {
+    !raw.is_empty() && raw.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// The ID a bare number names (DEV-1668), after any move. Archived and
+/// soft-deleted tickets count; a number several projects use, none of them
+/// preferred, is refused with their IDs.
+pub fn resolve_number(root: &Path, raw: &str, scope: NumberScope) -> LoTaRResult<String> {
+    if !is_bare_number(raw) {
+        return Err(TaskLookupError::Invalid(TaskIdError::InvalidNumericSuffix(raw.to_string())).to_string().into());
     }
-    let number = raw.parse::<u64>().map_err(|_| TaskLookupError::Invalid(TaskIdError::NumericOverflow(raw.to_string())))?;
-    let mut matches = Vec::new();
+    let number = raw.parse::<u64>().map_err(|_| TaskLookupError::Invalid(TaskIdError::NumericOverflow(raw.to_string())).to_string())?;
+    let current = |id: &TaskId| crate::storage::moves::current_id(root, &id.canonical());
+
+    let (NumberScope::Only(project) | NumberScope::Prefer(project)) = scope;
+    let preferred = TaskId { project: project.to_string(), number };
+    if !preferred.locate(root).is_empty() {
+        return Ok(current(&preferred));
+    }
+    if matches!(scope, NumberScope::Only(_)) {
+        return Err(format!("Task '{preferred}' not found").into());
+    }
+
+    let mut ids = Vec::new();
     for candidate in StorageLocator::candidate_task_roots(root) {
         for (project, dir) in crate::utils::filesystem::list_visible_subdirs(&candidate) {
-            if !is_valid_project_prefix(&project) {
-                continue;
-            }
-            for file in crate::storage::layout::find(&dir, number) {
-                matches.push(TaskLocation {
-                    root: candidate.clone(),
-                    id: TaskId { project: project.clone(), number },
-                    file: file.path,
-                    archived: file.archived,
-                });
+            if is_valid_project_prefix(&project) && !crate::storage::layout::find(&dir, number).is_empty() {
+                ids.push(current(&TaskId { project, number }));
             }
         }
     }
-    single(matches, raw)
+    ids.sort_by(|a, b| compare_task_ids(a, b));
+    ids.dedup();
+    match ids.as_slice() {
+        [] => Err(format!("Task '{raw}' not found").into()),
+        [id] => Ok(id.clone()),
+        _ => Err(format!("Task '{raw}' is not in project {project}, and several others have that number: {}; use the full ID", ids.join(", ")).into()),
+    }
 }
 
 fn single(mut matches: Vec<TaskLocation>, request: &str) -> Result<TaskLocation, TaskLookupError> {
@@ -400,16 +424,26 @@ mod tests {
     }
 
     #[test]
-    fn resolve_numeric_rejects_non_digits_and_overflow() {
+    fn a_number_names_the_preferred_projects_ticket_else_the_only_one() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join(".tasks");
-        std::fs::create_dir_all(root.join("TP")).unwrap();
-        std::fs::write(root.join("TP").join("1.yml"), "x: 1\n").unwrap();
+        for file in ["TP/1.yml", "OPS/1.yml", "OPS/2.yml", "OPS/@archive/3.yml", "OPS/4.yml", "WEB/4.yml"] {
+            let path = root.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "x: 1\n").unwrap();
+        }
+        let prefer = |raw| resolve_number(&root, raw, NumberScope::Prefer("TP")).map_err(|error| error.to_string());
+        assert_eq!(prefer("1").unwrap(), "TP-1");
+        assert_eq!(prefer("002").unwrap(), "OPS-2");
+        assert_eq!(prefer("3").unwrap(), "OPS-3");
+        assert!(prefer("4").unwrap_err().contains("OPS-4, WEB-4"));
+        assert_eq!(prefer("5").unwrap_err(), "Task '5' not found");
+        assert!(prefer("abc").unwrap_err().contains("Invalid task ID"));
+        assert!(prefer("99999999999999999999999").unwrap_err().contains("overflows"));
 
-        assert!(matches!(resolve_numeric(&root, "abc"), Err(TaskLookupError::Invalid(_))));
-        assert!(matches!(resolve_numeric(&root, "99999999999999999999999"), Err(TaskLookupError::Invalid(_))));
-        assert!(matches!(resolve_numeric(&root, "2"), Err(TaskLookupError::NotFound(_))));
-        assert_eq!(resolve_numeric(&root, "1").unwrap().full_id(), "TP-1");
+        let only = |raw| resolve_number(&root, raw, NumberScope::Only("TP")).map_err(|error| error.to_string());
+        assert_eq!(only("1").unwrap(), "TP-1");
+        assert_eq!(only("2").unwrap_err(), "Task 'TP-2' not found");
     }
 }
 

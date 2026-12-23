@@ -149,7 +149,7 @@ Project detection runs in this order:
 3. `default_project` from merged config.
 4. Auto-detected prefix generated from the repo/workspace name when no default exists yet.
 
-Numeric IDs (for example `123`) are expanded with the chosen prefix (AUTH-123). If no prefix can be deduced the command errors and asks for `--project`.
+A number on its own (`123`) means the current or default project's ticket. If that project has none, it means the only ticket with that number; if several projects have one, the command lists their IDs, changes nothing and exits 1. With `--project`, only that project is searched.
 
 ## Output formats
 
@@ -213,7 +213,8 @@ Examples:
 ```
 Status validation failed: Status 'invalid_status' is not enabled for this project. Valid statuses: Todo, InProgress, NeedsReview, Done
 Task 'AUTH-999' not found
-Task '123' not found: Task '123' not found in any workspace tasks root
+Task '123' not found
+Task '4' is not in project AUTH, and several others have that number: OPS-4, WEB-4; use the full ID
 Failed to edit task 'AUTH-7': <filesystem error message>
 ```
 

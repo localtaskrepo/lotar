@@ -29,8 +29,9 @@ lotar status 1 done
 git add .tasks/ && git commit -m "Complete user authentication"
 ```
 
-Numeric IDs such as `1` work when LoTaR can tell which project you mean: there is a single project,
-or `default_project` is set. Otherwise use the full ID (`AUTH-1`) or `--project`.
+A number on its own (`1`) means the current or default project's ticket. If that project has none, it
+means the only ticket with that number; if several projects have one, the command lists their IDs,
+changes nothing and exits 1. With `--project`, only that project is searched.
 
 More: [add](add.md), [list](list.md), [status](status.md), [assignee](assignee.md),
 [comment](comment.md), [scan](scan.md).

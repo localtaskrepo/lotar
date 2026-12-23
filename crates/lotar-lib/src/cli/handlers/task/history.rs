@@ -1,7 +1,6 @@
 use crate::cli::args::task::HistoryField;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
-use crate::utils::project::resolve_project_input;
 use crate::utils::time::Rfc3339;
 use crate::workspace::TasksDirectoryResolver;
 use std::path::PathBuf;
@@ -322,21 +321,8 @@ struct TaskFileContext {
 }
 
 fn resolve_task_file(id: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<TaskFileContext> {
-    // An old ID of a moved task shows the task it became (DEV-183).
-    let current = crate::storage::moves::current_id(&resolver.path, id);
-    let id = if current.contains('-') { current.as_str() } else { id };
-    let default_proj =
-        project.map(|p| resolve_project_input(p, resolver.path.as_path())).unwrap_or_else(|| crate::project::get_effective_project_name(resolver));
-    // A bare number means a task of the current project, as everywhere
-    // else (DEV-283).
-    let qualified;
-    let id = if !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) {
-        qualified = format!("{default_proj}-{id}");
-        qualified.as_str()
-    } else {
-        id
-    };
-    let proj_prefix = crate::storage::operations::StorageOperations::get_project_for_task(id).unwrap_or(default_proj.clone());
+    let id = &crate::cli::project::ProjectResolver::new(resolver)?.get_full_task_id(id, project)?;
+    let proj_prefix = crate::storage::operations::StorageOperations::get_project_for_task(id).ok_or_else(|| format!("Task '{id}' not found"))?;
     let file_rel = crate::storage::operations::StorageOperations::get_file_path_for_id(&resolver.path.join(&proj_prefix), id)
         .ok_or_else(|| format!("Task '{id}' not found"))?;
 

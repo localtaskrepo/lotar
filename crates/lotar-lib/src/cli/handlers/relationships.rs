@@ -5,6 +5,7 @@ use crate::cli::handlers::task::elsewhere::ReadTarget;
 use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::storage::identity::{NumberScope, is_bare_number};
 use crate::types::TaskRelationships;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::{Map as JsonMap, Value as JsonValue};
@@ -77,14 +78,18 @@ pub fn execute_action(
             }
             let source = resolve_id(&id, project.as_deref(), resolver)?;
             let source_project = crate::storage::TaskId::parse(&source).map_err(|e| e.to_string())?.project;
+            let scope = project.as_deref().map_or(NumberScope::Prefer(&source_project), NumberScope::Only);
             let links = requested_links(targets, kind, links)
                 .into_iter()
-                .map(|(kind, raw)| RelationshipLink {
-                    kind: relationship_field(kind),
-                    // An ID that is none goes on as given: the refusal names it with the others.
-                    target: resolve_target(&raw, &source_project, resolver).unwrap_or(raw),
+                .map(|(kind, raw)| {
+                    let target = match resolve_target(&raw, scope, resolver) {
+                        // An ID that is none goes on as given: the refusal names it with the others.
+                        Err(_) if !is_bare_number(&raw) => raw,
+                        found => found?,
+                    };
+                    Ok(RelationshipLink { kind: relationship_field(kind), target })
                 })
-                .collect();
+                .collect::<LoTaRResult<_>>()?;
             let report = add_links(&storage, &RelationshipAddRequest { source: source.clone(), links }, &|note| renderer.log_info(note))?;
             render_added(renderer, &source, &report);
         }
@@ -100,9 +105,10 @@ pub fn execute_action(
             };
             let source = resolve_id(&id, project.as_deref(), resolver)?;
             let source_project = crate::storage::TaskId::parse(&source).map_err(|e| e.to_string())?.project;
-            let target = resolve_target(&target, &source_project, resolver)?;
+            let scope = project.as_deref().map_or(NumberScope::Prefer(&source_project), NumberScope::Only);
+            let target = resolve_target(&target, scope, resolver)?;
             // A parent in another repo (DEV-1063) is named as repo:ID here too.
-            let expected_current = expected.map(|id| resolve_target(&id, &source_project, resolver)).transpose()?;
+            let expected_current = expected.map(|id| resolve_target(&id, scope, resolver)).transpose()?;
             let report = mutate(
                 &storage,
                 &RelationshipMutationRequest {
@@ -203,14 +209,14 @@ pub(crate) fn repair(
     })
 }
 
-/// The links `lotar add` stores with a new task of `project`, its IDs
-/// resolved as `relationships add` resolves them (DEV-494).
-pub(crate) fn new_task_relationships(args: AddRelationshipArgs, project: &str, resolver: &TasksDirectoryResolver) -> LoTaRResult<TaskRelationships> {
-    let one = |raw: String| resolve_target(&raw, project, resolver);
+/// The links `lotar add` stores with a new task, its IDs resolved as
+/// `relationships add` resolves them (DEV-494).
+pub(crate) fn new_task_relationships(args: AddRelationshipArgs, scope: NumberScope, resolver: &TasksDirectoryResolver) -> LoTaRResult<TaskRelationships> {
+    let one = |raw: String| resolve_target(&raw, scope, resolver);
     let list = |values: Vec<String>| -> LoTaRResult<Vec<String>> {
         let mut ids = Vec::new();
         for raw in values {
-            let id = resolve_target(&raw, project, resolver)?;
+            let id = resolve_target(&raw, scope, resolver)?;
             if !ids.contains(&id) {
                 ids.push(id);
             }
@@ -245,20 +251,26 @@ pub(crate) fn describe(relationships: &TaskRelationships) -> Vec<(&'static str, 
     .collect()
 }
 
-/// `repo:ID` names a task in another repo (DEV-386), anything else a task
-/// of `project`.
-fn resolve_target(raw: &str, project: &str, resolver: &TasksDirectoryResolver) -> LoTaRResult<String> {
+/// `repo:ID` names a task in another repo (DEV-386), anything else one here.
+fn resolve_target(raw: &str, scope: NumberScope, resolver: &TasksDirectoryResolver) -> LoTaRResult<String> {
     match crate::services::external_tasks::canonical(raw) {
         Some(reference) => Ok(reference),
-        None => resolve_id(raw, Some(project), resolver),
+        None => {
+            let projects = crate::cli::project::ProjectResolver::new(resolver)?;
+            projects.validate_task_id_format(raw)?;
+            canonical_id(&projects.full_task_id_in(raw, scope)?)
+        }
     }
 }
 
 fn resolve_id(raw: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<String> {
     let mut projects = crate::cli::project::ProjectResolver::new(resolver)?;
     projects.validate_task_id_format(raw)?;
-    let full = projects.get_full_task_id(raw, project)?;
-    crate::storage::TaskId::parse(&full).map(|id| id.canonical()).map_err(|e| e.to_string().into())
+    canonical_id(&projects.get_full_task_id(raw, project)?)
+}
+
+fn canonical_id(full: &str) -> LoTaRResult<String> {
+    crate::storage::TaskId::parse(full).map(|id| id.canonical()).map_err(|e| e.to_string().into())
 }
 
 fn relationship_field(kind: RelationshipKind) -> crate::api_types::RelationshipField {

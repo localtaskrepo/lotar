@@ -41,5 +41,5 @@ lotar effort 12 1w --dry-run --explain
 ```
 
 Notes:
-- Numeric IDs use the current repo or configured `default_project`; supply `--project` or a fully-qualified ID when multiple prefixes coexist.
+- A number on its own (`123`) means the current or default project's ticket. If that project has none, it means the only ticket with that number; if several projects have one, the command lists their IDs, changes nothing and exits 1. With `--project`, only that project is searched.
 - New effort values are normalized before saving (e.g., `1d` -> `8.00h`).

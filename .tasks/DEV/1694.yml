@@ -1,0 +1,74 @@
+title: An unknown --project silently uses another project with the same first four letters
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T23:28:44.739254+00:00
+modified: 2026-12-23T23:35:42.014745+00:00
+effort: 2.36pt
+relationships:
+  related:
+  - DEV-1049
+  - DEV-1688
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0655db94e3710e4cb2ce3783aa16b218c555a1952e6be0fbc0307eae92a4d02
+description: |-
+  An unknown `--project` silently uses another project that shares its first four letters.
+
+  **Reproduced** on `ba687c29f`, scratch workspace:
+  - `lotar config init --project AUTH`, then `lotar add "x" --project AUTHOR` creates `AUTH-1`, without a warning. With AUTH and AUTH2 present it lands in AUTH2.
+  - `lotar config set default.priority High --project AUTHOR` reports success and changes AUTH's config.
+  - `lotar list --project AUTHOR` lists AUTH's tickets.
+  - A name that shares no prefix (`ZZZZZ`) is refused by `config set`, as DEV-1049 intended.
+
+  **Where:** `resolve_project_input` in `crates/lotar-core/src/utils/project.rs` shortens the input to a generated prefix, then accepts an existing folder when its configured name is missing or equals the folder name.
+
+  **Watch out:** full names must keep working (`FRONTEND` finds `FRON` when its name is FRONTEND). `dev269_project_case_test.rs` pins `Alphabet` to `ALPH` for a project without a name. Check what name `add --project <full name>` stores, so a project created that way is still found by that name.
+
+  ## Done when
+  - [ ] With only AUTH (name AUTH), `config set --project AUTHOR` fails with "not found" and changes nothing.
+  - [ ] `list --project AUTHOR` no longer shows AUTH's tickets.
+  - [ ] `add --project AUTHOR` never writes into AUTH or AUTH2; it gets its own prefix, as a differently named project does today.
+  - [ ] Exact prefixes, case variants and configured full names resolve as before.
+  - [ ] A test that failed before the fix covers these cases, and `docs/help/config.md` and `docs/help/add.md` match.
+tags:
+- spare
+history:
+- at: 2026-12-23T23:28:46.655158+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1049"]}'
+- at: 2026-12-23T23:28:47.254432+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-23T23:28:56.336192+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1688"]}'
+- at: 2026-12-23T23:35:18.667890+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T23:35:18.826691+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-23T23:35:32.830573+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T23:35:42.014745+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0655db94e3710e4cb2ce3783aa16b218c555a1952e6be0fbc0307eae92a4d02

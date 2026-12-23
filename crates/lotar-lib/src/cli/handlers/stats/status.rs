@@ -24,8 +24,10 @@ pub(crate) fn run_status(
     let mut project_resolver = crate::cli::project::ProjectResolver::new(resolver)?;
     project_resolver.validate_task_id_format(id)?;
     let final_effective_project = project.map(|p| crate::utils::resolve_project_input(p, resolver.path.as_path()));
-    let resolved_project = project_resolver.resolve_project(id, final_effective_project.as_deref())?;
+    // Refuses an ID of another project than `--project`.
+    let id_project = project_resolver.resolve_project(id, final_effective_project.as_deref())?;
     let full_task_id = project_resolver.get_full_task_id(id, final_effective_project.as_deref())?;
+    let resolved_project = crate::storage::TaskId::parse(&full_task_id).map_or(id_project, |id| id.project);
 
     let mut header = super::common::window_header("stats.time_in_status", since_dt, until_dt, false, Some(&resolved_project));
     // A single task has no global scope.

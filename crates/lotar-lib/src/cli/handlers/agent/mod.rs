@@ -30,7 +30,7 @@ pub struct AgentHandler;
 impl AgentHandler {
     pub fn execute(action: AgentAction, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         match action {
-            AgentAction::Run(args) => Self::run(args, resolver, renderer),
+            AgentAction::Run(args) => Self::run(args, project, resolver, renderer),
             AgentAction::Status { id } => Self::status(&id, resolver, renderer),
             AgentAction::Logs { id, inputs: true } => Self::run_inputs(&id, resolver, renderer),
             AgentAction::Logs { id, inputs: false } => Self::logs(&id, resolver, renderer),

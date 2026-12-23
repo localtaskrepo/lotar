@@ -7,6 +7,10 @@ use lotar::utils::project::{generate_project_prefix, generate_unique_project_pre
 use tempfile::TempDir;
 
 fn make_resolver() -> ProjectResolver {
+    make_resolver_in("/tmp".into())
+}
+
+fn make_resolver_in(tasks_dir: std::path::PathBuf) -> ProjectResolver {
     let cfg = ResolvedConfig {
         review_reviewers: vec![],
         server_port: 8080,
@@ -63,7 +67,7 @@ fn make_resolver() -> ProjectResolver {
         remotes: Default::default(),
         ui: Default::default(),
     };
-    resolver_from_config(cfg, std::path::PathBuf::from("/tmp"))
+    resolver_from_config(cfg, tasks_dir)
 }
 
 #[test]
@@ -108,7 +112,12 @@ fn resolve_project_original_behavior() {
 
 #[test]
 fn get_full_task_id_works() {
-    let mut resolver = make_resolver();
+    let temp = TempDir::new().unwrap();
+    for project in ["TEST", "MOBI"] {
+        std::fs::create_dir(temp.path().join(project)).unwrap();
+        std::fs::write(temp.path().join(project).join("123.yml"), "title: Sample\n").unwrap();
+    }
+    let mut resolver = make_resolver_in(temp.path().to_path_buf());
     assert_eq!(resolver.get_full_task_id("AUTH-123", None).unwrap(), "AUTH-123");
     assert_eq!(resolver.get_full_task_id("123", None).unwrap(), "TEST-123");
     assert_eq!(resolver.get_full_task_id("123", Some("MOBILE")).unwrap(), "MOBI-123");

@@ -60,8 +60,7 @@ Use `lotar whoami --explain` to see how identity is resolved for @me.
 ## Task ID resolution
 
 - Full IDs like AUTH-123 are used as-is
-- Numeric IDs like 123 are resolved against the auto-detected project (current repo or configured `default_project`)
-- Override the project with `--project` when multiple prefixes coexist or when the number alone would be ambiguous
+- A number on its own (`123`) means the current or default project's ticket. If that project has none, it means the only ticket with that number; if several projects have one, the command lists their IDs, changes nothing and exits 1. With `--project`, only that project is searched.
 - If both the ID prefix and `--project` are given, they must refer to the same project
 
 ## JSON output shapes

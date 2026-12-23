@@ -1,0 +1,54 @@
+title: 'Sprint commands and MCP tools refuse active, next and #N although the docs promise them'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T23:28:48.112214+00:00
+modified: 2026-12-23T23:35:21.531100+00:00
+effort: 2.36pt
+relationships:
+  related:
+  - DEV-1688
+description: |-
+  The docs promise sprint keywords everywhere, but most sprint commands refuse them.
+
+  `docs/help/sprints.md` (Tips) says identifiers accept numbers, `#N`, or `next`, `previous` and `active` "wherever a sprint is required". `docs/help/mcp-tools.md` says the same for `sprint_get`.
+
+  **Reproduced** on `ba687c29f`, scratch workspace:
+  - `lotar sprint show active` fails: "invalid value 'active' for '<SPRINT_ID>': invalid digit found in string". Same for `summary`, `review`, `stats`, `burndown`, `update`, `start`, `close`, `delete`, `normalize` and `cleanup-refs`.
+  - `lotar sprint show '#1'` is refused too.
+  - MCP `sprint_get {"sprint":"active"}` and `sprint_summary {"sprint":"next"}` fail with "sprint must be a positive integer" (`#1` works).
+  - `sprint_add` and `sprint_remove` accept `next`.
+
+  **Where:** `parse_sprint_id` against `parse_sprint_reference` in `crates/lotar-lib/src/mcp/server/handlers/sprints.rs`; the CLI's sprint arguments are plain integers.
+
+  ## Done when
+  - [ ] The CLI sprint commands that read one sprint, and MCP `sprint_get`, `sprint_summary` and `sprint_burndown`, accept a number, `#N` and the keywords, through the resolver `sprint add` uses.
+  - [ ] Commands that change a sprint accept `#N`; `delete` takes no keyword, so it can't hit an unexpected sprint. The docs say which commands take keywords.
+  - [ ] A keyword that matches no sprint gives a clear error.
+  - [ ] Tests cover the CLI and MCP, and the help pages and MCP tool schemas match.
+tags:
+- spare
+history:
+- at: 2026-12-23T23:28:48.770770+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-23T23:28:57.097204+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1688"]}'
+- at: 2026-12-23T23:35:21.383500+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T23:35:21.531100+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
