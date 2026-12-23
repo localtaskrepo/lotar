@@ -36,26 +36,18 @@ pub fn normalize_args(raw_args: &[String]) -> Result<Vec<String>, String> {
 }
 
 /// `-status:done` after `lotar list` would reach Clap as `-s tatus:done`.
-/// Pass such excluded filters (DEV-5) to the query through the hidden
-/// `--query-term` option. Only terms that parse as an excluded filter or
-/// field term (`-id:DEV-1`) with a key of two or more characters are moved,
-/// so short flags such as `-s Todo` or `-s=Todo` keep working.
+/// Pass arguments that start with such an excluded filter (DEV-5), alone or
+/// with more of the query after it (DEV-1676), to the query through the
+/// hidden `--query-term` option.
 fn route_query_exclusions(args: &[String]) -> Vec<String> {
-    let takes_query = |idx: usize| {
-        args[..idx]
-            .iter()
-            .enumerate()
-            .any(|(i, arg)| matches!(arg.as_str(), "list" | "ls") || (arg == "backlog" && i > 0 && matches!(args[i - 1].as_str(), "sprint" | "release")))
+    let Some(query_start) = query_start(args) else {
+        return args.to_vec();
     };
-    let mut out = Vec::with_capacity(args.len());
+    let mut out = args[..query_start].to_vec();
     let mut after_separator = false;
-    for (idx, arg) in args.iter().enumerate() {
-        if arg == "--" {
-            after_separator = true;
-        }
-        // `--search -status:done` keeps its value: the option takes the query.
-        let option_value = idx > 0 && matches!(args[idx - 1].as_str(), "--search" | "-q");
-        if !after_separator && !option_value && is_excluded_filter(arg) && takes_query(idx) {
+    for (idx, arg) in args.iter().enumerate().skip(query_start) {
+        after_separator |= arg == "--";
+        if !after_separator && !takes_query_value(&args[idx - 1]) && starts_with_exclusion(arg) {
             out.push("--query-term".to_string());
         }
         out.push(arg.clone());
@@ -63,16 +55,69 @@ fn route_query_exclusions(args: &[String]) -> Vec<String> {
     out
 }
 
-fn is_excluded_filter(arg: &str) -> bool {
+/// Index of the first argument after a command that takes a query:
+/// `list`, `task list`, `sprint backlog` or `release backlog`.
+fn query_start(args: &[String]) -> Option<usize> {
+    let command = command_index(args)?;
+    let subcommand = || command_index(&args[command..]).map(|offset| command + offset);
+    let last = match args[command].as_str() {
+        "list" | "ls" => command,
+        "task" | "tasks" => subcommand().filter(|&idx| args[idx] == "list")?,
+        "sprint" | "release" => subcommand().filter(|&idx| args[idx] == "backlog")?,
+        _ => return None,
+    };
+    Some(last + 1)
+}
+
+/// `--search -status:done` keeps its value: the option takes the query. So
+/// does `-q`, also behind flags without a value (`-Rq`).
+fn takes_query_value(option: &str) -> bool {
+    option == "--search"
+        || option.strip_prefix('-').and_then(|flags| flags.strip_suffix('q')).is_some_and(|flags| flags.chars().all(|c| matches!(c, 'R' | 'v')))
+}
+
+/// Whether the first term of `arg` is an excluded filter (`-status:done`) or
+/// field term (`-id:DEV-1`) with a key of two or more characters, so short
+/// flags such as `-s Todo`, `-s=Todo` or `-sTodo` keep working.
+fn starts_with_exclusion(arg: &str) -> bool {
     if !arg.starts_with('-') || arg.starts_with("--") {
         return false;
     }
-    let parsed = crate::utils::search_syntax::parse(arg);
-    // `-id:DEV-1` and `-title:draft` are search text, not filters (DEV-1627).
-    if parsed.filters.is_empty() && parsed.errors.is_empty() {
-        return crate::utils::text_search::SearchQuery::parse(&parsed.text).is_excluded_field_term();
+    let has_more = arg.trim_end().contains(char::is_whitespace);
+    // `-q'team=a login'` is the flag with its query, not a field `qteam`.
+    if has_more && arg.starts_with("-q") {
+        return false;
     }
-    parsed.text.is_empty() && parsed.errors.is_empty() && parsed.filters.keys().any(|key| key.strip_prefix('-').is_some_and(|k| k.chars().count() >= 2))
+    // The first term ends at the first space outside its quotes: before that
+    // the parser reports an unmatched quote.
+    let ends = arg.char_indices().filter(|(_, c)| c.is_whitespace()).map(|(idx, _)| idx).chain([arg.len()]);
+    let first = ends.map(|end| (&arg[..end], crate::utils::search_syntax::parse(&arg[..end]))).find(|(_, parsed)| parsed.errors.is_empty());
+    let Some((term, parsed)) = first else {
+        return false;
+    };
+    if parsed.filters.is_empty() {
+        // `-id:DEV-1` and `-title:draft` are search text, not filters (DEV-1627).
+        return crate::utils::text_search::SearchQuery::parse(&parsed.text).is_excluded_field_term() || (has_more && is_unknown_key_term(term));
+    }
+    parsed.text.is_empty() && parsed.filters.keys().any(|key| key.strip_prefix('-').is_some_and(|k| k.chars().count() >= 2))
+}
+
+/// `-effort:1h`: no filter, but no short flag of `list` either, so with more
+/// text after it, it is search text. Alone it stays Clap's error, which tells
+/// more than a list that leaves nothing out.
+fn is_unknown_key_term(term: &str) -> bool {
+    let Some((key, value)) = term[1..].split_once(':') else {
+        return false;
+    };
+    let is_key = key.chars().count() >= 2 && key.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-'));
+    is_key && !value.is_empty() && !key.starts_with(is_list_flag)
+}
+
+/// Whether `-<flag>` is a short flag of `lotar list`, global ones included.
+fn is_list_flag(flag: char) -> bool {
+    let cli = <crate::cli::Cli as clap::CommandFactory>::command();
+    let list = cli.find_subcommand("list");
+    flag == 'h' || cli.get_arguments().chain(list.into_iter().flat_map(|list| list.get_arguments())).any(|arg| arg.get_short() == Some(flag))
 }
 
 fn hoist_global_flags(raw_args: &[String]) -> Result<Vec<String>, String> {
@@ -155,7 +200,7 @@ fn try_hoist_global_flag(args: &[String], idx: usize) -> Result<Option<(usize, V
     }
 
     // `-field:area=billing` is an excluded filter (DEV-5), not `-f ield...`.
-    if is_excluded_filter(token) {
+    if starts_with_exclusion(token) {
         return Ok(None);
     }
     // `-fjson` is the format flag; `-fix: flaky test` (a title, comment or

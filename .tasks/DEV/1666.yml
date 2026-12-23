@@ -1,11 +1,11 @@
 title: lotar changelog says 'No task changes' for a deleted or restored ticket
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-23T18:45:10.506719+00:00
-modified: 2026-12-24T01:59:43.946375+00:00
+modified: 2026-12-24T02:28:10.655143+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -22,8 +22,50 @@ comments:
 
     - It changes how the project is picked without `--project`: `scope_project` in `stats/common.rs`, the `project_filter` block in `changelog.rs`, and the scope lines in `docs/help/stats.md` and `changelog.md`.
     - `git merge-tree` finds no conflict with the branches of DEV-1654 and DEV-1657.
+- date: 2026-12-24T02:01:54.398081+00:00
+  author: claude
+  text: |-
+    `lotar changelog` now shows `deleted` for a deleted ticket and `restored` for a restored one.
+
+    - **Deleted:** `APP-1  deleted: true → ∅`, the same text and JSON as a removed file, for the working tree and for `lotar changelog <ref>`.
+    - **Restored:** `APP-1  restored: ∅ → true`.
+    - Other changes in the same file are listed after it. A ticket created and deleted in the same range shows both.
+    - **Also changed:** `lotar task diff --fields` had the same gap and shares the comparison (`services/task_field_diff.rs`), so it shows `deleted` / `restored` too.
+    - **Side effect:** a ticket moved to another project shows `deleted` under its old ID, because the move leaves a soft-deleted stub there.
+    - Tests came first: 5 of the 6 new ones failed before the fix (the sixth guards that a changed deletion time stays unlisted). Docs: `docs/help/changelog.md`, `docs/help/history.md`.
+    - **Overlap:** DEV-1682 (`097dfd979`) also edits `changelog.rs` and its help page; `git merge-tree` finds no conflict with it or with main.
+  report:
+    commits:
+    - hash: b764a90b7
+      what: changelog shows deleted and restored tickets
+    checks:
+    - command: 'cargo nextest run (changelog, task diff, history, move tests: 50)'
+      result: passed
+    - command: npm run lint (its seven parts, run in parallel)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261224T015831.522Z-64
+- date: 2026-12-24T02:27:56.462097+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `b764a90b7` (the only commit on `main..HEAD`; the ticket branch has nothing newer), the ticket, DEV-1657's shared `services/task_field_diff.rs`, and the recent main commits to the touched files.
+    - **Done when:** each point is met. A soft delete shows `deleted: true → ∅` in text and JSON, the same as a removed file, for the working tree and for `changelog HEAD~1`. A restore shows `restored: ∅ → true`. Other changes in the same file follow it. `docs/help/changelog.md` and `docs/help/history.md` say so.
+    - **Failing test first:** with main's `changelog.rs` and `task_field_diff.rs` put back, 5 of the 6 new tests fail. The sixth, `a_changed_deletion_time_is_left_out`, guards against noise and passes either way. With the fix, all of them pass (files restored afterwards, tree clean).
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/^changelog_integration_test::/) | test(/history/)'` passed (78 tests), `cargo clippy --workspace --all-targets -- -D warnings` was clean, and `rustfmt --check` / `prettier --check` on the changed files passed. `worktree.ts create` ran without errors.
+    - **Scope:** `lotar task diff --fields` gets the same `deleted`/`restored` entries through the shared function, and `history.md` documents it. That is consistent and small. The side effect for moved tickets (the old ID shows `deleted`) is correct, because the move leaves a soft-deleted stub. No stray files.
+    - No findings and no tickets filed.
+  job: job-20261224T022358.969Z-89
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2ae302146d2fad97db2e985a427c26ca599f81af1d9b43c0c4659e68932f36a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa255f4751a50e9426a6003ac6f88cf86bfd1f47da5d70c849a0f899fe6e960dc
 description: |-
   `lotar task delete` only sets `deleted_at` (soft delete), and `lotar changelog` does not compare that field.
 
@@ -97,3 +139,36 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2ae302146d2fad97db2e985a427c26ca599f81af1d9b43c0c4659e68932f36a
+- at: 2026-12-24T02:02:43.755384+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T02:24:22.392215+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa255f4751a50e9426a6003ac6f88cf86bfd1f47da5d70c849a0f899fe6e960dc
+- at: 2026-12-24T02:28:09.777102+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-24T02:28:10.655143+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude
