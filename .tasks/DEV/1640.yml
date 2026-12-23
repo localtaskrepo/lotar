@@ -1,15 +1,16 @@
 title: 'Releases: two can share a label, so lotar release delete <label> can delete the wrong one'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T10:41:36.004540+00:00
-modified: 2026-12-23T15:00:01.724781+00:00
+modified: 2026-12-23T15:21:38.063203+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1632
+  - DEV-1644
+  - DEV-1523
 comments:
 - date: 2026-12-23T13:49:43.458916+00:00
   author: claude
@@ -78,9 +79,53 @@ comments:
       result: not_run
       reason: no UI change, merge runs it
   job: job-20261223T145505.793Z-544
+- date: 2026-12-23T15:19:48.187370+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1640` is in `main`.
+
+    - Rebased `agent/DEV-1640` onto `main` (`9460529b920e`): `ec04f8e27222`
+    - Waited 5 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `ec04f8e27222`: https://github.com/localtaskrepo/lotar/actions/runs/51363207196
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1640` onto `main` (`40195ef7abf2`): `9319552a58b4`
+    - The CI run passed on `ec04f8e27222`, and the rebase onto `main` was clean: `9319552a58b4` landed without a new run
+    - Fast-forwarded `main` to `9319552a58b4`
+    - Amended the pending `.tasks` changes into the merged commit: `6ce6346d4ec9`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: d19071a11
+      what: 'DEV-1637 lotar <command> <subcommand> --help prints the whole command page (240 KB for agent): show only that subcommand'
+    - hash: 40195ef7a
+      what: DEV-1643 config validate says 'All configurations are valid' while a project config can't be read
+    - hash: 6ce6346d4
+      what: 'DEV-1640 Releases: two can share a label, so lotar release delete <label> can delete the wrong one'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51363207196, on `ec04f8e27222` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51363207196, on `ec04f8e27222` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51363207196, on `ec04f8e27222` before a clean rebase'
+- date: 2026-12-23T15:21:19.129854+00:00
+  author: automation
+  text: DEV-1640 is on main (`@localtaskrepo/lotar` at `6ce6346d4`, `step lotar` at `6ce6346d4`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6ce6346d4ec9eca3512db73c2a3f98e5a82d5c28
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24e4b1183f2b482edb2ef319696007b81f93e80559f253a20febd79c77e5cc20
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ecb383003daf2caa4c3dada7127750778a812381b0364a3bc012602f263d4af
+releases:
+- 34
 description: |-
   Two releases can have the same label, and a label can look like another release's version or ID. Commands then act on the first match without a word, and `lotar release delete` can delete the wrong release.
 
@@ -200,5 +245,49 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-23T15:19:52.775329+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T15:20:32.976715+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1644"]}'
+- at: 2026-12-23T15:21:18.514963+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T15:21:19.899927+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T15:21:20.636757+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T15:21:22.341674+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T15:21:37.804344+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T15:21:38.063203+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

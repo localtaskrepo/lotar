@@ -12,7 +12,8 @@
 //! Both parsers are checked against the shared
 //! cases in `tests/fixtures/search_syntax_cases.json`, so keep them in step.
 
-use super::text_search::SearchQuery;
+use super::custom_fields::FINDING_FIELD;
+use super::text_search::{SearchQuery, edit_distance, fold};
 use std::collections::BTreeMap;
 
 /// A parsed search: the search text, the filters by canonical key, and the
@@ -523,6 +524,79 @@ pub fn any_word_query(input: &str) -> Option<String> {
     (parse(&query) == expected && SearchQuery::validate(&expected.text).is_ok()).then_some(query)
 }
 
+/// A `key:value` word whose key is no filter, so it is search text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnknownKey {
+    pub key: String,
+    /// Written with a leading minus.
+    pub excluded: bool,
+    /// The closest filter as it is written, if one is close: `assignee:`, or
+    /// `iteration=` for a custom field.
+    pub closest: Option<String>,
+}
+
+/// The unknown keys in `input`, each once (DEV-1644). `custom_fields` are the
+/// declared names. URLs, phrases, regular expressions and text prefixes such
+/// as `title:` are search text on purpose and left out.
+pub fn unknown_keys(input: &str, custom_fields: &[&str]) -> Vec<UnknownKey> {
+    let parsed = parse(input);
+    // `q=` replaces the words.
+    if parsed.filters.contains_key("q") {
+        return Vec::new();
+    }
+    let text = SearchQuery::parse(&parsed.text);
+    let words: Vec<&str> = text.unscoped_words().collect();
+    let mut found: Vec<UnknownKey> = Vec::new();
+    for raw in split_top_level(input, char::is_whitespace) {
+        let term = raw.strip_prefix('-').unwrap_or(&raw);
+        let excluded = term.len() < raw.len();
+        // A quoted value may hold spaces, where a search word ends.
+        let is_word = term.split_whitespace().next().is_some_and(|word| words.contains(&fold(word).as_str()));
+        if !is_word || is_url_like(term) || !parse(term).filters.is_empty() {
+            continue;
+        }
+        let Some((key, value)) = term.split_once(':') else {
+            continue;
+        };
+        // Not `C:\dir`, `12:30`, `main.rs:42` or `std::fs`.
+        let is_key = key.len() > 1 && is_comparison_name(key) && !key.contains('.');
+        if !is_key || value.is_empty() || value.starts_with(':') || find_key(key).is_some() {
+            continue;
+        }
+        if !found.iter().any(|known| known.excluded == excluded && known.key.eq_ignore_ascii_case(key)) {
+            found.push(UnknownKey { key: key.to_string(), excluded, closest: closest_filter(key, excluded, custom_fields) });
+        }
+    }
+    found
+}
+
+/// The filter whose name is a typo away from `key`: one mistake, or two when
+/// the longer name has eight characters or more, as in the text search.
+fn closest_filter(key: &str, excluded: bool, custom_fields: &[&str]) -> Option<String> {
+    let key: Vec<char> = key.to_lowercase().chars().collect();
+    let filters = SEARCH_KEYS.iter().flat_map(|meta| meta.aliases).map(|alias| (*alias, format!("{alias}:")));
+    let settings = UNNEGATABLE_KEYS.iter().filter(|_| !excluded).map(|name| (*name, format!("{name}=")));
+    let fields = custom_fields.iter().copied().chain([FINDING_FIELD]).map(|name| {
+        let written = if is_comparison_name(name) { format!("{name}=") } else { format!("field:\"{name}\"=") };
+        (name, written)
+    });
+    filters
+        .chain(settings)
+        .chain(fields)
+        .filter_map(|(name, written)| {
+            let name: Vec<char> = name.to_lowercase().chars().collect();
+            let limit = match key.len().max(name.len()) {
+                0..=3 => 0,
+                4..=7 => 1,
+                _ => 2,
+            };
+            let distance = edit_distance(&key, &name, limit);
+            (distance <= limit).then_some((distance, written))
+        })
+        .min_by_key(|(distance, _)| *distance)
+        .map(|(_, written)| written)
+}
+
 /// A word as a regular expression that matches it literally. Leaves `-` and
 /// `#` alone, unlike `regex::escape`, and writes quotes as codes, which the
 /// query syntax and a shell would read as quoting.
@@ -577,6 +651,54 @@ mod tests {
             ("login redirect -oauth title:fix", "/login|redirect/ -oauth title:fix"),
         ] {
             assert_eq!(any_word_query(input).as_deref(), Some(expected), "{input}");
+        }
+    }
+
+    #[test]
+    fn unknown_keys_name_the_closest_filter() {
+        for (input, key, closest) in [
+            ("asignee:bob", "asignee", Some("assignee:")),
+            ("Asignee:bob hub status:todo", "Asignee", Some("assignee:")),
+            ("asignee:\"Bob x:y\"", "asignee", Some("assignee:")),
+            ("stauts:todo", "stauts", Some("status:")),
+            ("prioirty:high", "prioirty", Some("priority:")),
+            ("due-within:3", "due-within", Some("due_within:")),
+            ("sort-by:due-date", "sort-by", Some("sort_by=")),
+            ("findng:lint:x", "findng", Some("finding=")),
+            ("Iteration:w2", "Iteration", Some("iteration=")),
+            ("reviewd-by:bob", "reviewd-by", Some("field:\"reviewed by\"=")),
+            ("created:>2026-01-01", "created", None),
+            ("error:42", "error", None),
+        ] {
+            let expected = UnknownKey { key: key.to_string(), excluded: false, closest: closest.map(str::to_string) };
+            assert_eq!(unknown_keys(input, &["iteration", "reviewed by"]), [expected], "{input}");
+        }
+        let excluded = |key: &str, closest: Option<&str>| UnknownKey { key: key.to_string(), excluded: true, closest: closest.map(str::to_string) };
+        assert_eq!(unknown_keys("-asignee:bob -asignee:eve", &[]), [excluded("asignee", Some("assignee:"))]);
+        // `-archived=` is an error, so it is not proposed.
+        assert_eq!(unknown_keys("-archived:all", &[]), [excluded("archived", None)]);
+    }
+
+    #[test]
+    fn search_text_on_purpose_has_no_unknown_key() {
+        for input in [
+            "",
+            "hub zebra",
+            "status:todo -tag:ui owner:bob",
+            "http://example.org/a:b",
+            "-http://example.org",
+            "\"asignee:bob\"",
+            "'asignee:bob'",
+            "-\"asignee:bob\"",
+            "/asignee:bob/",
+            "/hub asignee:bob zebra/",
+            "title:/hub asignee:bob zebra/",
+            "title:hub -title:hub id:DEV-1 ref:x comment:y desc:z criteria:a",
+            "asignee: status:",
+            "12:30 main.rs:42 std::fs C:\\dir",
+            "q=\"hub\" asignee:bob",
+        ] {
+            assert_eq!(unknown_keys(input, &["iteration"]), [], "{input}");
         }
     }
 

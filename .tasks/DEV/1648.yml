@@ -1,11 +1,11 @@
 title: Clearing the assignee of a ticket whose job is only queued is held until the job ends, so the job still runs and its review never starts
-status: Todo
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T12:53:37.437397+00:00
-modified: 2026-12-23T12:54:10.318445+00:00
+modified: 2026-12-23T15:31:03.712266+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -13,6 +13,18 @@ relationships:
   - DEV-604
   - DEV-1638
   - DEV-1649
+comments:
+- date: 2026-12-23T15:31:03.712266+00:00
+  author: claude
+  text: |-
+    Plan: a job that only waits in the queue holds no status or assignee change.
+
+    - The change applies at once. A job queued for its ticket's assignee leaves the queue when that agent is no longer the assignee, or the ticket goes done, and the output says so.
+    - Running jobs, jobs in setup and paused jobs' retries stay as they are.
+    - Failing test first (`lotar serve` with one slot), then CLI, REST, MCP and the help docs.
+  job: job-20261223T125338.936Z-1529
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab159277e75e8110736493d8a2b532371848e688e17919eb67547d116c6dd378f
 description: |-
   Clearing the assignee of a ticket whose agent job is only queued doesn't stop the job. The clear is held until the job ends and then replaces the end rule's assignee, so the next stage (a review, say) never starts.
 
@@ -62,3 +74,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1649"]}'
+- at: 2026-12-23T15:24:32.877853+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T15:24:36.423876+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab159277e75e8110736493d8a2b532371848e688e17919eb67547d116c6dd378f

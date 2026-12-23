@@ -1,17 +1,48 @@
 title: lotar agent queue --format json leaves out jobs queued in lotar serve, so scripts think those tickets have no job
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T12:53:40.645432+00:00
-modified: 2026-12-23T14:59:00.134515+00:00
+modified: 2026-12-23T15:34:21.487136+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-871
   - DEV-1638
   - DEV-1648
+comments:
+- date: 2026-12-23T15:33:54.839267+00:00
+  author: claude
+  text: |-
+    `lotar agent queue` now names every job a lotar process holds in its memory, in JSON and in text.
+
+    - **JSON:** new `queued_in_memory` list with `ticket_id`, `job_id`, `agent`, `queued_at`, `owner_pid` and `waits_for`. `pending` is unchanged.
+    - **Count:** `queued_jobs` and the list come from one reading, so they agree.
+    - **Text:** these jobs get their own table, also when the queue file has entries.
+    - **More than printing:** the record other processes read left out the agent and stored a slightly later time. It now holds the agent and the job's own `queued_at`. A job queued by an older `lotar serve` shows an empty agent until that server restarts.
+    - **Test first:** `queue_names_the_jobs_another_process_holds_in_memory` in `dev592_queue_resumes_after_restart_test.rs` starts a real `lotar serve` and reads it with the CLI. It failed before the fix.
+    - **Docs:** `docs/help/agent.md` names the field, says not to read `pending` alone and points to `lotar list agent:queued`.
+    - **Other readers:** the standards planner reads only `pending`; STD-1355 (in review) covers that. `repos.ts` gets these jobs from `GET /api/jobs` and keeps working.
+    - **Overlap:** nothing new on `main` in these files. DEV-1648 is in progress on queued jobs; I told its thread what changes here (`register_queued` now also takes the agent and time).
+  report:
+    commits:
+    - hash: 10ee7b305
+      what: name the jobs queued in lotar serve's memory in lotar agent queue
+    checks:
+    - command: npm run lint (its seven parts, run separately)
+      result: passed
+    - command: cargo nextest run, 216 tests of the queue, status feed, job records and agent safety
+      result: passed
+    - command: npm run test:changed (9 smoke specs, 76 tests)
+      result: passed
+    - command: npm test and full smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261223T125436.599Z-1531
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40db70b5ad9985d5cfa4681333c0254f4adfd6fb304948c41fd1761d91ade24c
 description: |-
   `lotar agent queue --format json` counts the jobs `lotar serve` holds in memory but never names them. A script that reads `pending` concludes those tickets have no job.
 
@@ -24,10 +55,10 @@ description: |-
   **Cause:** the JSON in `crates/lotar-lib/src/cli/handlers/agent/queue.rs` prints the queue file's entries. `AgentQueueService::queued_in_memory` already returns the others with ticket, agent and time queued; `GET /api/status` uses it. DEV-871 added only the count.
 
   ## Done when
-  - [ ] A failing test comes first: jobs queued in `lotar serve`, read by `lotar agent queue` in another process.
-  - [ ] The JSON names every job `queued_jobs` counts, with ticket, job ID, agent, time queued and where it waits. `pending` keeps its meaning, so existing readers don't break.
-  - [ ] The text output lists them too, also when the queue file has entries.
-  - [ ] `docs/help/agent.md` names the new field, and says that `lotar list agent:queued` finds the tickets.
+  - [x] A failing test comes first: jobs queued in `lotar serve`, read by `lotar agent queue` in another process.
+  - [x] The JSON names every job `queued_jobs` counts, with ticket, job ID, agent, time queued and where it waits. `pending` keeps its meaning, so existing readers don't break.
+  - [x] The text output lists them too, also when the queue file has entries.
+  - [x] `docs/help/agent.md` names the new field, and says that `lotar list agent:queued` finds the tickets.
 tags:
 - spare
 history:
@@ -86,3 +117,31 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T15:25:47.847433+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T15:25:51.194770+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40db70b5ad9985d5cfa4681333c0254f4adfd6fb304948c41fd1761d91ade24c
+- at: 2026-12-23T15:33:54.659031+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-23T15:34:21.146486+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T15:34:21.487136+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

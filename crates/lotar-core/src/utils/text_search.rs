@@ -261,6 +261,15 @@ impl SearchQuery {
         matches!(self.terms.as_slice(), [Term { negated: true, scope: Some(_), .. }])
     }
 
+    /// The words that may match in any field, folded, excluded ones included:
+    /// no phrases, regular expressions or `title:` terms.
+    pub fn unscoped_words(&self) -> impl Iterator<Item = &str> {
+        self.terms.iter().filter(|term| term.scope.is_none()).flat_map(|term| &term.matchers).filter_map(|matcher| match matcher {
+            Matcher::Word(word) => Some(word.as_str()),
+            _ => None,
+        })
+    }
+
     /// Whether the task matches every term and none of the exclusions.
     pub fn matches(&self, doc: &SearchDocument<'_>) -> bool {
         self.score(doc).is_some()
@@ -602,7 +611,7 @@ fn within_typos(term: &[char], word: &str, max_edits: usize) -> bool {
 
 /// Optimal string alignment distance (insertions, deletions, substitutions
 /// and adjacent transpositions), stopping early once it exceeds `limit`.
-fn edit_distance(a: &[char], b: &[char], limit: usize) -> usize {
+pub(crate) fn edit_distance(a: &[char], b: &[char], limit: usize) -> usize {
     if a.len().abs_diff(b.len()) > limit {
         return limit + 1;
     }

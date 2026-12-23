@@ -148,9 +148,34 @@ impl SearchHandler {
         let (offset, limit) = Self::resolve_pagination(args)?;
         let (start, end) = crate::utils::pagination::slice_bounds(total_matching, offset, limit);
         let page = rows.into_iter().skip(start).take(end - start).collect();
-        let any_word = if total_matching == 0 { Self::any_word_command(args, project, resolver) } else { None };
+        let hints = Self::unknown_filter_hints(args, renderer, configs, total_matching == 0);
+        let any_word = if total_matching == 0 && hints.is_empty() { Self::any_word_command(args, project, resolver) } else { None };
         Self::render_results(renderer, page, total_matching, offset, limit, args.details, &Extras { sums, warnings, any_word });
+        for hint in hints {
+            renderer.emit_warning(hint);
+        }
         Ok(())
+    }
+
+    /// What to say about `key:value` words whose key is no filter
+    /// (DEV-1644): all of them after an empty result, else the excluded ones
+    /// that look misspelled, which leave nothing out. None in JSON.
+    fn unknown_filter_hints(args: &TaskSearchArgs, renderer: &crate::output::OutputRenderer, configs: &[&ResolvedConfig], nothing_found: bool) -> Vec<String> {
+        if matches!(renderer.format, crate::output::OutputFormat::Json) {
+            return Vec::new();
+        }
+        let fields: Vec<&str> = configs.iter().flat_map(|config| &config.custom_fields.values).map(String::as_str).filter(|name| *name != "*").collect();
+        crate::utils::search_syntax::unknown_keys(&Self::query_text(args), &fields)
+            .into_iter()
+            .filter(|unknown| nothing_found || (unknown.excluded && unknown.closest.is_some()))
+            .map(|unknown| {
+                let advice = match unknown.closest {
+                    Some(closest) => format!("Did you mean \"{closest}\"?"),
+                    None => "See the filters: lotar help list".to_string(),
+                };
+                format!("\"{}:\" is no filter, so it was searched as text. {advice}", unknown.key)
+            })
+            .collect()
     }
 
     /// The shared query input: the value flags, then the search text in the
