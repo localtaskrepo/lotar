@@ -98,6 +98,9 @@ fn main() {
             {
                 renderer.emit_raw_stderr(hint);
             }
+            if let Some(hint) = lotar::cli::dash_text::dash_text_hint(&args) {
+                renderer.emit_raw_stderr(hint);
+            }
             std::process::exit(1);
         }
     };

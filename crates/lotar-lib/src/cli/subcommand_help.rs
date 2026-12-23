@@ -84,7 +84,7 @@ fn walk(top: &Command, mut rest: &[String]) -> (Option<HelpRequest>, bool) {
 }
 
 /// All commands with the global options and full names (`lotar task edit`) filled in.
-fn built_cli() -> Command {
+pub(super) fn built_cli() -> Command {
     let mut cli = super::base_command();
     cli.build();
     cli
@@ -92,7 +92,7 @@ fn built_cli() -> Command {
 
 /// Index of the first token from `idx` on that is neither an option of
 /// `command` nor such an option's value.
-fn next_word(command: &Command, tokens: &[String], mut idx: usize) -> Option<usize> {
+pub(super) fn next_word(command: &Command, tokens: &[String], mut idx: usize) -> Option<usize> {
     while let Some(token) = tokens.get(idx) {
         if token == "--" {
             return None;

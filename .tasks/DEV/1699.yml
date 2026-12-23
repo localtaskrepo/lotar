@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T23:53:22.676134+00:00
-modified: 2026-12-24T04:21:00.566093+00:00
+modified: 2026-12-24T10:15:02.695900+00:00
 effort: 2.36pt
 relationships:
   depends_on:
@@ -46,6 +46,7 @@ comments:
   text: 'Stalled since 2026-12-24T03:47Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02b7d0d2089549153c6ebd9adc4997a3104426b1315a270fc4b57b265e52f00a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b8f25e71823437bf4dc20c7848c3452e97eb4b8e95081b3f5471e97eaa8b5cd
 description: |-
   Found in the DEV-1676 review. After DEV-1676, `crates/lotar-lib/src/cli/preprocess.rs` `starts_with_exclusion` returns false for any argument that starts with `-q` and holds a space, so `lotar list '-quarter=Q1 merge'` reaches clap as `-q 'uarter=Q1 merge'` and finds nothing. `'-field:quarter=Q1 merge'` and `'merge -quarter=Q1'` work.
 
@@ -103,4 +104,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T10:15:02.695900+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b8f25e71823437bf4dc20c7848c3452e97eb4b8e95081b3f5471e97eaa8b5cd
 fix_provider: claude

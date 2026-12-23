@@ -1,11 +1,10 @@
 title: One sprints key from --config or the environment resets the other sprint settings
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T07:26:16.906943+00:00
-modified: 2026-12-24T10:03:16.321541+00:00
+modified: 2026-12-24T10:16:38.515908+00:00
 effort: 2.34pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1704
   - DEV-1682
   - DEV-1706
+  - DEV-1523
 comments:
 - date: 2026-12-24T08:46:08.770760+00:00
   author: claude
@@ -75,9 +75,53 @@ comments:
     - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev111_/) | test(/config::/) | test(/sprint/)'`: 261 passed. `npm run lint`: passed. `worktree.ts create` ran without errors.
     - **Findings:** none. Nothing was filed.
   job: job-20261224T084728.724Z-115
+- date: 2026-12-24T10:13:39.177193+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1703` is in `main`.
+
+    - Rebased `agent/DEV-1703` onto `main` (`b945ba1c96ec`): `9fe21cbe1608`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `9fe21cbe1608`: https://github.com/localtaskrepo/lotar/actions/runs/51560795049
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1703` onto `main` (`c446e443c249`): `d41cc7bf7cdd`
+    - The CI run passed on `9fe21cbe1608`, and the rebase onto `main` was clean: `d41cc7bf7cdd` landed without a new run
+    - Fast-forwarded `main` to `d41cc7bf7cdd`
+    - Amended the pending `.tasks` changes into the merged commit: `a94d86ce6710`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[cli:sprints-override-resets-siblings]`
+  report:
+    commits:
+    - hash: c446e443c
+      what: DEV-1681 Assigning @me without a known identity removes the present assignee and reports success
+    - hash: a94d86ce6
+      what: DEV-1703 One sprints key from --config or the environment resets the other sprint settings
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51560795049, on `9fe21cbe1608` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51560795049, on `9fe21cbe1608` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51560795049, on `9fe21cbe1608` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-24T10:16:19.815845+00:00
+  author: automation
+  text: DEV-1703 is on main (`@localtaskrepo/lotar` at `a94d86ce6`, `step lotar` at `a94d86ce6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a94d86ce671097b12848bbb427d955eb87ece4c2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8d734f80e5216d4cd07982ed8c916b97437bbd2b57655a1a8090cb70a7edb7d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d9326f5d422faa884ee2675443cdc926638db380bc2768faac9e86b74b44bd3
+releases:
+- 34
 description: |-
   Found while fixing DEV-1702. With `sprints.defaults.capacity_points: 8` in `.tasks/config.yml`, `lotar --config sprints_defaults_length=2w config show --explain` prints only `length: 2w`: the capacity from the file is gone.
 
@@ -164,4 +208,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1706"]}'
+- at: 2026-12-24T10:13:40.669351+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-24T10:16:19.185022+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T10:16:20.509894+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T10:16:21.393337+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-24T10:16:22.956039+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T10:16:38.206693+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T10:16:38.515908+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

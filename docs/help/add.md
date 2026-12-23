@@ -29,6 +29,9 @@ lotar add "Ship the new login" --status=Blocked --depends-on=AUTH-12
 # Feature with custom fields
 lotar add "User Management System" --type=feature --field=story_points=13 --field=sprint=2
 
+# A title that starts with a dash: options first, the title after `--`
+lotar add --type=bug -- "-p option ignored"
+
 # Custom tasks directory
 lotar add "External task" --tasks-dir=/external/projects/tasks --project=external
 
@@ -36,6 +39,8 @@ lotar add "External task" --tasks-dir=/external/projects/tasks --project=externa
 export LOTAR_TASKS_DIR=/project/tasks
 lotar add "Environment task" --project=myapp  # Uses environment directory
 ```
+
+A title that starts with a dash and contains a space is saved as given (`lotar add "--confine-writes allows edits"`), unless it could be an option with its value: `"-p option ignored"` reads as `-p` with a project name and is refused. After `--` every title works.
 
 ## Options
 

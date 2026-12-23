@@ -13,7 +13,7 @@
 //! cases in `tests/fixtures/search_syntax_cases.json`, so keep them in step.
 
 use super::custom_fields::FINDING_FIELD;
-use super::text_search::{SearchQuery, edit_distance, fold};
+use super::text_search::{SearchQuery, fold, typo_distance};
 use std::collections::BTreeMap;
 
 /// A parsed search: the search text, the filters by canonical key, and the
@@ -570,10 +570,8 @@ pub fn unknown_keys(input: &str, custom_fields: &[&str]) -> Vec<UnknownKey> {
     found
 }
 
-/// The filter whose name is a typo away from `key`: one mistake, or two when
-/// the longer name has eight characters or more, as in the text search.
+/// The filter whose name is a typo away from `key`.
 fn closest_filter(key: &str, excluded: bool, custom_fields: &[&str]) -> Option<String> {
-    let key: Vec<char> = key.to_lowercase().chars().collect();
     let filters = SEARCH_KEYS.iter().flat_map(|meta| meta.aliases).map(|alias| (*alias, format!("{alias}:")));
     let settings = UNNEGATABLE_KEYS.iter().filter(|_| !excluded).map(|name| (*name, format!("{name}=")));
     let fields = custom_fields.iter().copied().chain([FINDING_FIELD]).map(|name| {
@@ -583,16 +581,7 @@ fn closest_filter(key: &str, excluded: bool, custom_fields: &[&str]) -> Option<S
     filters
         .chain(settings)
         .chain(fields)
-        .filter_map(|(name, written)| {
-            let name: Vec<char> = name.to_lowercase().chars().collect();
-            let limit = match key.len().max(name.len()) {
-                0..=3 => 0,
-                4..=7 => 1,
-                _ => 2,
-            };
-            let distance = edit_distance(&key, &name, limit);
-            (distance <= limit).then_some((distance, written))
-        })
+        .filter_map(|(name, written)| Some((typo_distance(key, name)?, written)))
         .min_by_key(|(distance, _)| *distance)
         .map(|(_, written)| written)
 }

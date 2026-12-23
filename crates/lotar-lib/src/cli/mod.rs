@@ -12,6 +12,7 @@ pub use args::{
     TaskArchiveArgs, TaskDeleteArgs, TaskEditArgs, TaskMoveArgs, TaskRenumberArgs, TaskRestoreArgs, TaskSearchArgs, TaskShowArgs, TaskStatusArgs,
     parse_key_value,
 };
+pub mod dash_text;
 pub mod preprocess;
 pub mod subcommand_help;
 

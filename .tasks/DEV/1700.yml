@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-24T05:06:51.885122+00:00
-modified: 2026-12-24T08:56:18.718864+00:00
+modified: 2026-12-24T10:14:31.290513+00:00
 effort: 2.36pt
 relationships:
   depends_on:
@@ -42,6 +42,7 @@ comments:
   job: job-20261224T084748.778Z-116
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6159d64b6dd347eefafe603845a92d9c7b794c78f16ee548cfb9be73ccee238
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A410523d39b68e407ecce2b7c30f1ea09f704bc6d6faaa1ca65fc5c699f817589
 description: |-
   Saving automation rules for an unknown project over REST creates its folder. DEV-1695 fixed the same for config set.
 
@@ -103,4 +104,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T10:14:31.290513+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A410523d39b68e407ecce2b7c30f1ea09f704bc6d6faaa1ca65fc5c699f817589
 fix_provider: claude

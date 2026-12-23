@@ -34,6 +34,7 @@ lotar comment <TASK_ID> --deleted
 - An empty text (nothing, or only spaces and line breaks) given as TEXT, `-m`, `-F <file>`, `-F -` or `-` is an error too (exit 1, also with `--dry-run`): `The comment on AUTH-1 was not saved: its text is empty.` So a script whose variable, file or heredoc came out empty notices. Leave the text out to list the comments.
 - If neither TEXT, -m, nor -F are provided, the command reads from stdin when piped and data arrives within a moment; otherwise (a terminal, or a pipe that stays silent, as in many agent and CI harnesses) it lists existing comments for the task right away. An empty pipe without `-F -` or `-` lists them too.
 - Give the text one way: TEXT, -m/--message or -F/--file. More than one of them (also `-m <text> -`) is an error (exit 1) with a hint, so no text is silently dropped.
+- TEXT that starts with a dash and contains a space, such as a list item, is saved as given. Where it could be a short option with its value (`"-F is ignored"`, `"-m is ignored"`) it is refused; pass it with `-m "<text>"` or after `--`. `-m"two words"`, without a space after `-m`, is the message option.
 
 ## Examples
 
@@ -43,6 +44,10 @@ lotar comment 1 "Investigated and will fix tomorrow"
 
 # Message flag (shell-safe)
 lotar comment 1 -m "Re-tested with latest build; still failing"
+
+# Text that starts with a dash
+lotar comment 1 "- first point"
+lotar comment 1 -m "-F is ignored"
 
 # From file
 lotar comment 1 -F notes/update.txt

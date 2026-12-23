@@ -29,8 +29,10 @@ pub fn command_index(raw_args: &[String]) -> Option<usize> {
 ///    the canonical `--port` option Clap expects.
 /// 3. Route excluded filters in a `list`/`backlog` query (`-status:done`)
 ///    to the query instead of letting Clap read them as short flags.
+///
+/// Before that, a title or comment that starts with a dash moves behind `--`.
 pub fn normalize_args(raw_args: &[String]) -> Result<Vec<String>, String> {
-    let hoisted = hoist_global_flags(raw_args)?;
+    let hoisted = hoist_global_flags(&super::dash_text::route_dash_text(raw_args)?)?;
     let serve = normalize_serve_args(&hoisted)?;
     Ok(route_query_exclusions(&serve))
 }

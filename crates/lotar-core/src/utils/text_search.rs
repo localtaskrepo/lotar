@@ -609,9 +609,21 @@ fn within_typos(term: &[char], word: &str, max_edits: usize) -> bool {
     false
 }
 
+/// How many mistakes apart two names are when one may be a typo of the other:
+/// one mistake, or two when the longer name has eight characters or more.
+pub fn typo_distance(a: &str, b: &str) -> Option<usize> {
+    let (a, b): (Vec<char>, Vec<char>) = (a.to_lowercase().chars().collect(), b.to_lowercase().chars().collect());
+    let limit = match a.len().max(b.len()) {
+        0..=3 => 0,
+        4..=7 => 1,
+        _ => 2,
+    };
+    Some(edit_distance(&a, &b, limit)).filter(|distance| *distance <= limit)
+}
+
 /// Optimal string alignment distance (insertions, deletions, substitutions
 /// and adjacent transpositions), stopping early once it exceeds `limit`.
-pub(crate) fn edit_distance(a: &[char], b: &[char], limit: usize) -> usize {
+fn edit_distance(a: &[char], b: &[char], limit: usize) -> usize {
     if a.len().abs_diff(b.len()) > limit {
         return limit + 1;
     }
