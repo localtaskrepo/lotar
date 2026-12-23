@@ -236,7 +236,7 @@ Examples:
 lotar add "Implement endpoint"             # auto-adds --tag=api if allowed
 
 # In repo/apps/web, with no configured 'web' tag
-lotar add "Style header"                   # does NOT add tag (fails validation)
+lotar add "Style header"                   # creates the ticket without the tag
 ```
 
 Configuration toggle:

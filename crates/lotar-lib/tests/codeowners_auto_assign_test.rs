@@ -207,4 +207,44 @@ mod git_required {
 
         // guard drops here
     }
+
+    /// The assignee and status after the first `lotar status <ID> InProgress`
+    /// of an unassigned ticket; `bob` is the current user.
+    fn first_status_change(codeowners: &str, extra: &str) -> (Option<String>, String) {
+        crate::common::require_git();
+        let temp = TempDir::new().unwrap();
+        let repo_root = temp.path();
+        let tasks_dir = repo_root.join(".tasks");
+        init_fake_repo_with_codeowners(repo_root, codeowners);
+        write_minimal_config(&tasks_dir, "TEST", &format!("default.reporter: bob\n{extra}"));
+        let _guard_tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", tasks_dir.to_string_lossy().as_ref());
+
+        let request = TaskCreate { title: "Owned".to_string(), project: Some("TEST".to_string()), ..TaskCreate::default() };
+        let created = TaskService::create(&mut Storage::new(&tasks_dir), request).expect("create task");
+        crate::common::lotar_cmd().unwrap().current_dir(repo_root).args(["status", &created.id, "InProgress"]).assert().success();
+        let task = TaskService::get(&Storage::new(&tasks_dir), &created.id, None).expect("get task");
+        (task.assignee, task.status.to_string())
+    }
+
+    /// DEV-1679: words of a comment at the end of a line are not owners.
+    #[test]
+    fn codeowners_comment_at_the_end_of_a_line_names_no_owner() {
+        for (codeowners, assignee) in
+            [("* @carol # default\n", "carol"), ("* @org/team # core\n", "bob"), ("*  # nobody yet\n", "bob"), ("* @org/team #core\n", "bob")]
+        {
+            assert_eq!(first_status_change(codeowners, ""), (Some(assignee.to_string()), "InProgress".to_string()), "{codeowners:?}");
+        }
+    }
+
+    /// DEV-1679: nobody typed the owner, so one that can't be assigned is
+    /// passed over for the next, then for the current user.
+    #[test]
+    fn codeowners_owner_that_is_no_valid_assignee_is_skipped() {
+        let strict = "members: [bob, carol]\nstrict_members: true\nauto.populate_members: false\n";
+        for (codeowners, extra, assignee) in
+            [("* @bad!name\n", "", "bob"), ("* @bad!name @carol\n", "", "carol"), ("* @stranger\n", strict, "bob"), ("* @stranger @carol\n", strict, "carol")]
+        {
+            assert_eq!(first_status_change(codeowners, extra), (Some(assignee.to_string()), "InProgress".to_string()), "{codeowners:?} {extra:?}");
+        }
+    }
 }

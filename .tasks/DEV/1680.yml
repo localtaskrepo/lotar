@@ -1,11 +1,11 @@
 title: 'Unreadable LOTAR_* variables are ignored without a warning: LOTAR_AUTO_IDENTITY=0 leaves identity detection on'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T19:30:43.986368+00:00
-modified: 2026-12-23T23:47:25.518539+00:00
+modified: 2026-12-24T00:32:24.730139+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -54,8 +54,22 @@ comments:
 
     - Both change the `use` lines at the top of `crates/lotar-core/src/config/env_overrides.rs`: keep both sides.
     - The rest of the file merges cleanly.
+- date: 2026-12-24T00:31:47.164154+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `966f4e0e8` (one commit on `agent/DEV-1680`, the only one; the branch has nothing HEAD lacks), the ticket's Done when, fix comment #1, conflict note #3 (DEV-1694), and the last commits on main to `src/main.rs`, `env_overrides.rs`, `field_kinds.rs` and `environment.md`. Nothing on main changes what the fix relies on.
+    - **Done when:** every point is met. `warn_unreadable_env` in `src/main.rs` runs once per command, after the CLI and tasks dir are parsed. It writes through `log_warn`, so the warning goes to stderr and is a JSON line with `--format json`. `serve` without `--port` leaves `server_port` to its own refusal. The rules for two variables per setting are unchanged (`break` on the first one set). The doc line is in `docs/help/environment.md`.
+    - **Reran:** `cargo nextest` on `dev1680_unreadable_env_test`, `cli_serve_port_resolution_test`, golden and env tests: 102 passed. `npm run lint` passed. `worktree.ts create` ran clean.
+    - **Manual check** in a scratch workspace: `LOTAR_AUTO_IDENTITY=0 lotar whoami` gives one warning and exits 0. `LOTAR_PORT=abc LOTAR_STRICT_MEMBERS=maybe lotar list --format json` gives two JSON warnings on stderr, and stdout still parses.
+    - The new port message says "1 to 65535", the same range `check_port` enforces for `config set`.
+    - **Not rerun:** the before-fix failure of the new tests (the fix agent reports 7 failures on the old code, which had no warning path). The full suites are left to the merge.
+    - **Findings:** none blocking, no minor tickets filed.
+  job: job-20261224T002827.908Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A104f6b32fc7bdaf22a50d5ab8dc8cd19cf14239ccac144e1d9e50f7a6932d254
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A856aba6e6465ea5e5d0533f0a3eacd6e4bbe088b388ab6cdaef584ba129bfa7c
 description: |-
   A `LOTAR_*` variable with a value LoTaR can't read is ignored without a word, so the setting the user turned on or off keeps its old value. Found in the spare pass DEV-1675, reproduced on a build of `91d342b06`.
 
@@ -178,4 +192,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1694"]}'
+- at: 2026-12-24T00:30:23.655187+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A856aba6e6465ea5e5d0533f0a3eacd6e4bbe088b388ab6cdaef584ba129bfa7c
+- at: 2026-12-24T00:32:07.716335+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-24T00:32:24.730139+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

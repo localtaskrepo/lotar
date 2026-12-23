@@ -1,11 +1,10 @@
 title: A merge that passed on CI waits for merges of other repositories before it lands, up to 2 hours
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T18:51:45.791316+00:00
-modified: 2026-12-23T23:28:03.899257+00:00
+modified: 2026-12-24T00:00:50.546788+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -17,6 +16,8 @@ relationships:
   - DEV-1660
   - DEV-1672
   - DEV-1673
+  - DEV-1668
+  - DEV-1523
 comments:
 - date: 2026-12-23T21:06:25.965888+00:00
   author: claude
@@ -91,12 +92,49 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1671` onto `main` conflicts in `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`, `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-1671` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T23:55:14.042510+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `aab15799f`.
+
+    - Rebase conflicts, both additive: `docs/help/agent.md` step 2 takes this branch's per-repository wording, step 3 keeps DEV-1672's no-runner text; `dev605_merge_without_agent_test.rs` keeps DEV-1660's and this branch's tests.
+    - CI passed on the first rebase (run `51463668385`); main then moved on (DEV-1668), the clean rebase got a new commit `a7d939f45`, and CI passed again: https://github.com/localtaskrepo/lotar/actions/runs/51465775888. `merge/DEV-1671` deleted both times.
+    - Pending `.tasks` changes in the main checkout amended into the merge commit, as the rule says.
+    - No rules or config changed: no `lotar trust` needed. No follow-up work left.
+  report:
+    commits:
+    - hash: aab15799f
+      what: DEV-1671 one merge slot per repository (rebased onto main, conflicts resolved)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51465775888 on a7d939f45'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51465775888 on a7d939f45'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51465775888 on a7d939f45'
+    next: 'None: delivery runs from repos.json'
+  job: job-20261223T232725.909Z-801
+- date: 2026-12-24T00:00:43.797994+00:00
+  author: automation
+  text: DEV-1671 is on main (`@localtaskrepo/lotar` at `aab15799f`, `step lotar` at `aab15799f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: aab15799f4da155a273741a84ad9aa127390362f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/dispatch.rs
 - file: docs/help/agent.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9bfa383c0a5eb3707d4a47f8c6783a98690973a98045bcb0615554678b66389f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c64d7c7f37cc57f27a392d4be821271cf3e43d95ebcc05320e073ee9de1ce1f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fc9686d47e370f354c21ac223eb5f787a987129c44e8c78d931219c6134d8ed
+releases:
+- 34
 description: |-
   A merge whose checks passed on GitHub Actions waits before it lands while a merge of any other repository runs in the same `lotar serve`. The two can't affect each other's `main`. From 2026-12-19 to 2026-12-23, 77 merges waited 2,304 minutes in total (DEV 48, FND 18, HARN 11), 28 of them 30 minutes or more. Found in the friction pass DEV-1662.
 
@@ -245,4 +283,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fc9686d47e370f354c21ac223eb5f787a987129c44e8c78d931219c6134d8ed
+- at: 2026-12-23T23:55:14.256066+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1668"]}'
+- at: 2026-12-23T23:55:36.835265+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
+- at: 2026-12-24T00:00:43.521345+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T00:00:43.978337+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T00:00:44.289699+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-24T00:00:45.119690+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T00:00:50.335422+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T00:00:50.546788+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
+    new: agent, spare
 fix_provider: claude

@@ -142,7 +142,7 @@ fn handle_set_status(
 
     let was_unassigned = task.assignee.is_none();
     let should_assign = named.is_none() && running_job.is_none() && should_auto_assign(&ctx.config, &old_status, &validated_status, was_unassigned);
-    let resolved_assignee = if should_assign { resolve_auto_assign_candidate(ctx, &ctx.config) } else { None };
+    let resolved_assignee = if should_assign { resolve_auto_assign_candidate(task, ctx) } else { None };
 
     if dry_run {
         render_status_preview(renderer, full_id, &old_status, &validated_status, resolved_assignee.as_deref(), named.as_ref(), explain);
@@ -296,11 +296,13 @@ fn should_auto_assign(config: &ResolvedConfig, old_status: &TaskStatus, new_stat
     config.effective_default_status().as_ref().map(|default| default == old_status).unwrap_or(false)
 }
 
-fn resolve_auto_assign_candidate(ctx: &TaskCommandContext, config: &ResolvedConfig) -> Option<String> {
-    if config.auto_codeowners_assign
+/// The first `CODEOWNERS` default owner that `lotar assignee` would accept,
+/// else the current user.
+fn resolve_auto_assign_candidate(task: &crate::storage::task::Task, ctx: &TaskCommandContext) -> Option<String> {
+    if ctx.config.auto_codeowners_assign
         && let Some(repo_root) = crate::utils::codeowners::repo_root_from_tasks_root(&ctx.tasks_dir.path)
         && let Some(codeowners) = crate::utils::codeowners::CodeOwners::load_from_repo(&repo_root)
-        && let Some(owner) = codeowners.default_owner()
+        && let Some(owner) = codeowners.default_owner(|owner| validate_new_assignee(owner, task, ctx).is_ok())
     {
         return Some(owner);
     }

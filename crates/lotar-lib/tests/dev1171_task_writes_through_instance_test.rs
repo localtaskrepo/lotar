@@ -243,3 +243,40 @@ fn mcp_task_create_infers_from_its_own_branch_and_folder() {
     let log = std::fs::read_to_string(&ws.log).unwrap_or_default();
     assert!(log.contains("created TEST-3 server"), "{log}");
 }
+
+/// DEV-1679: a folder tag the project doesn't allow is left out, by MCP
+/// `task_create` and `lotar add`, alone and through an instance.
+#[test]
+fn a_folder_tag_that_is_not_allowed_is_skipped() {
+    let ws = workspace();
+    let web = ws.root.join("apps/web");
+    std::fs::create_dir_all(&web).unwrap();
+    let config = |tags: &str| std::fs::write(ws.fixtures.tasks_root.join("config.yml"), format!("default.project: TEST\nissue.tags: [{tags}]\n")).unwrap();
+    let create = |title: &str| {
+        mcp(&ws, &web, &[("task_create", serde_json::json!({"title": title, "project": "TEST"}))]);
+        lotar(&ws, "cli").current_dir(&web).succeeds(&["add", title]);
+    };
+    let tags = |path: &str| task(&ws, path)["tags"].clone();
+
+    config("a");
+    create("alone");
+    for path in ["TEST/2.yml", "TEST/3.yml"] {
+        assert!(tags(path).is_null(), "{path}: {:?}", tags(path));
+    }
+    {
+        let _server = serve(&ws);
+        create("through");
+        for path in ["TEST/4.yml", "TEST/5.yml"] {
+            assert!(tags(path).is_null(), "{path}: {:?}", tags(path));
+        }
+        let log = std::fs::read_to_string(&ws.log).unwrap_or_default();
+        assert!(log.contains("created TEST-4 server") && log.contains("created TEST-5 server"), "{log}");
+    }
+
+    config("a, web");
+    let _server = serve(&ws);
+    create("allowed");
+    for path in ["TEST/6.yml", "TEST/7.yml"] {
+        assert_eq!(tags(path), serde_yaml_ng::to_value(["web"]).unwrap(), "{path}");
+    }
+}

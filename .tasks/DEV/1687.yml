@@ -3,8 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-23T19:58:34.608192+00:00
-modified: 2026-12-23T23:26:43.301217+00:00
+modified: 2026-12-24T00:00:45.633662+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -39,6 +40,9 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261223T195906.424Z-1777
+- date: 2026-12-24T00:00:45.633662+00:00
+  author: claude
+  text: 'Stalled since 2026-12-23T23:26Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - file: crates/lotar-lib/src/services/git_history/commits.rs
 - file: crates/lotar-lib/src/cli/handlers/task/history.rs
@@ -178,4 +182,18 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-24T00:00:43.088810+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-24T00:00:43.330572+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
 fix_provider: claude

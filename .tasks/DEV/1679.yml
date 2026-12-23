@@ -1,11 +1,11 @@
 title: A guessed tag or CODEOWNERS owner that isn't allowed stops lotar add and lotar status instead of being skipped
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T19:30:40.806083+00:00
-modified: 2026-12-23T23:47:26.549659+00:00
+modified: 2026-12-24T00:08:36.529183+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -48,8 +48,22 @@ comments:
 - date: 2026-12-23T22:56:18.468222+00:00
   author: claude
   text: 'Stalled since 2026-12-23T22:24Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-24T00:07:55.378137+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `ae409449a` (only commit on `main..HEAD`, no newer branch copy), the ticket's Done when, the fix comment, and DEV-1648's `4a2187176` on main for `status.rs`: `git merge-tree` with main is clean.
+    - **Tags:** `auto_tag_from_path` (`crates/lotar-core/src/utils/task_intel.rs:192`) keeps only a label that `validate_tag` would accept: exact match or `*`. All three callers use it (`handlers/mod.rs:236`, `task_service.rs:759`, `instance_writes.rs:309`). Typed and `default.tags` values are still validated in `lotar add`.
+    - **CODEOWNERS:** `parse_rules` stops at the first word that starts with `#`, so whole-line comments still work and `c#` inside a pattern stays. `default_owner` skips owners that `validate_new_assignee` refuses. Only the CLI status path reads CODEOWNERS.
+    - **Tests:** they cover every Done when case: `lotar add` alone and through `serve`, MCP, allowed tag, typed and default tag errors, comment forms, invalid and non-member owners.
+    - **Docs:** `docs/help/add.md` and `docs/help/status.md` match the behaviour.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/codeowners/) | test(/auto_tags_from_path_toggle_test::/) | test(/dev1171_task_writes_through_instance_test::/) | test(/task_intel/)'` passed (18 tests). `npm run lint` and `rustfmt --check` on the changed files passed. `worktree.ts create` ran without output. I didn't rerun the tests against the code before the fix, so their failing then is the fix agent's claim.
+    - **Findings:** none. No tickets filed. Not UI work, so no screenshots needed.
+  job: job-20261224T000557.145Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed9cbbe8183f9d5d79aee2cfcf4692987068b28c251b67b2947a06c978e200d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5edea4ae17a763fd9f0323b1f0cc0d8349876b9d52f7da59adb6f1e2b9a82479
 description: |-
   LoTaR guesses a tag from the folder and an owner from `CODEOWNERS`. When the guess isn't allowed, the whole command fails, though the user never typed that value. Found in the spare pass DEV-1675, reproduced on a build of `91d342b06`.
 
@@ -183,4 +197,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1694"]}'
+- at: 2026-12-24T00:06:37.548112+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5edea4ae17a763fd9f0323b1f0cc0d8349876b9d52f7da59adb6f1e2b9a82479
+- at: 2026-12-24T00:08:16.932327+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-24T00:08:36.529183+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

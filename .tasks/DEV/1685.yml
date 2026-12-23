@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T19:58:32.072793+00:00
-modified: 2026-12-23T23:46:41.528521+00:00
+modified: 2026-12-24T00:50:15.640834+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -49,6 +49,7 @@ references:
 - file: crates/lotar-lib/src/cli/validation.rs
 - file: crates/lotar-lib/tests/dev488_question_comments_test.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92451b0f2a14e311753edf629cb9279ab96fdb3a862ab13176653176e9ad525f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67b295de1c1fd84befd448792c791874c67c0f4d22e3679ba52af61556868b8d
 description: |-
   A question option can set a tag the project doesn't allow. lotar accepts it when the question is asked, and the answer then saves the tag on the ticket. `lotar edit --tag` refuses the same tag. Found in DEV-1683 with a build of `6d1d7bea6`.
 
@@ -180,4 +181,9 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-24T00:50:15.640834+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67b295de1c1fd84befd448792c791874c67c0f4d22e3679ba52af61556868b8d
 fix_provider: claude

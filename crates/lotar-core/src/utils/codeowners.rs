@@ -38,9 +38,10 @@ impl CodeOwners {
     }
 
     /// The first individual owner of the catch-all rule. Team slugs
-    /// (`org/team`) are skipped: a team is not an assignee (DEV-287).
-    pub fn default_owner(&self) -> Option<String> {
-        let person = |owners: Vec<String>| owners.into_iter().find(|owner| !owner.contains('/'));
+    /// (`org/team`) are skipped: a team is not an assignee (DEV-287). So are
+    /// the owners `is_assignable` refuses (DEV-1679).
+    pub fn default_owner(&self, is_assignable: impl Fn(&str) -> bool) -> Option<String> {
+        let person = |owners: Vec<String>| owners.into_iter().find(|owner| !owner.contains('/') && is_assignable(owner));
         person(self.owners_for_path("/")).or_else(|| person(self.owners_for_path("any/path.ext")))
     }
 }
@@ -48,11 +49,8 @@ impl CodeOwners {
 fn parse_rules(content: &str) -> Vec<Rule> {
     let mut rules = Vec::new();
     for raw in content.lines() {
-        let line = raw.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let mut parts = line.split_whitespace();
+        // A `#` at the start of a word starts a comment.
+        let mut parts = raw.split_whitespace().take_while(|word| !word.starts_with('#'));
         if let Some(pattern) = parts.next() {
             let owners: Vec<String> = parts.map(|s| s.to_string()).collect();
             if owners.is_empty() {
@@ -136,8 +134,25 @@ docs/**  @docs
         assert_eq!(cfg.owners_for_path("/README.md")[0], "team/default");
         assert_eq!(cfg.owners_for_path("docs/guide.md")[0], "docs");
         // A team slug is not an assignee (DEV-287).
-        assert_eq!(cfg.default_owner(), None);
+        assert_eq!(cfg.default_owner(|_| true), None);
         let mixed = CodeOwners { rules: parse_rules("* @acme/platform @bob\n") };
-        assert_eq!(mixed.default_owner().as_deref(), Some("bob"));
+        assert_eq!(mixed.default_owner(|_| true).as_deref(), Some("bob"));
+    }
+
+    #[test]
+    fn a_comment_after_whitespace_ends_the_line() {
+        let owner = |content: &str| CodeOwners { rules: parse_rules(content) }.default_owner(|_| true);
+        assert_eq!(owner("* @carol # default\n").as_deref(), Some("carol"));
+        assert_eq!(owner("* @carol\t#default @dave\n").as_deref(), Some("carol"));
+        assert_eq!(owner("* @org/team # core\n"), None);
+        assert_eq!(owner("*  # nobody yet\n"), None);
+        assert_eq!(parse_rules("/docs/c#/ @erin\n")[0].pattern, "/docs/c#/", "a # inside a word is no comment");
+    }
+
+    #[test]
+    fn default_owner_skips_owners_that_cannot_be_assigned() {
+        let owners = CodeOwners { rules: parse_rules("* @stranger @carol\n") };
+        assert_eq!(owners.default_owner(|owner| owner != "stranger").as_deref(), Some("carol"));
+        assert_eq!(owners.default_owner(|_| false), None);
     }
 }

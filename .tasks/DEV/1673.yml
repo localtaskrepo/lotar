@@ -1,11 +1,11 @@
 title: lotar's merge gives up on git push after 10 minutes and starts the merge agent for work that already landed
-status: Merging
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-23T18:51:53.221939+00:00
-modified: 2026-12-23T23:44:59.474625+00:00
+modified: 2026-12-23T23:57:59.926233+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -78,6 +78,33 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1673` onto `main` conflicts in `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-1673` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T23:56:33.363367+00:00
+  author: claude
+  text: |-
+    Not merged: one of the branch's new tests fails on CI, so it goes back to the fix agent.
+
+    - **Rebase:** onto main `e9ecd7e27`, giving `053677413` on `agent/DEV-1673`. In `docs/help/agent.md` I kept main's amend text (DEV-1660) and added this branch's "a refused push or one that timed out twice".
+    - **CI:** [run 51466418140](https://github.com/localtaskrepo/lotar/actions/runs/51466418140) on `053677413`. Rust Quality Checks failed. Smoke, UI unit and the builds passed.
+    - **Failure:** `merge::tests::a_push_that_times_out_twice_hands_off_with_its_output` (`merge.rs:1804`). It expects `running the suite\ntest 7 of 90`, but the output said `test 7 of 90\nrunning the suite`.
+    - **Cause:** the test's flaw, not the push code's. The hook writes one line to stdout and one to stderr. `merged_output` reads the two pipes on separate threads, so which line comes first is a race. On Linux, stderr won.
+    - **Fix:** check both lines separately, or write both to the same stream (e.g. `echo ... >&2` twice).
+    - `merge/DEV-1673` deleted on GitHub.
+  report:
+    commits:
+    - hash: '053677413'
+      what: rebased onto main e9ecd7e27, docs conflict resolved, not landed
+    checks:
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: CI run stopped on the Rust test failure; Workflow Lint passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: a_push_that_times_out_twice_hands_off_with_its_output, https://github.com/localtaskrepo/lotar/actions/runs/51466418140
+    - command: npm run -s smoke
+      result: passed
+      reason: Smoke Tests job, https://github.com/localtaskrepo/lotar/actions/runs/51466418140
+    next: '@fix: make the test independent of stdout/stderr order, then merge again'
+  job: job-20261223T234336.113Z-807
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
@@ -127,6 +154,7 @@ description: |-
 tags:
 - agent
 - spare
+- live-pending
 history:
 - at: 2026-12-23T18:51:54.211071+00:00
   actor: claude
@@ -292,4 +320,19 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58f85741a2e320b26f8784df8e9f250f2d156b125c4ab9c69003fa106c8c05b3
+- at: 2026-12-23T23:57:54.134298+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
+- at: 2026-12-23T23:57:59.926233+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
 fix_provider: claude

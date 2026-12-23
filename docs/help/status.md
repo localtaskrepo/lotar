@@ -195,7 +195,7 @@ JSON mode includes the same properties plus the explanation string.
 - Off when `--assignee` names the assignee or clears it.
 - Guarded by `auto.assign_on_status` (true by default, override via config or `LOTAR_AUTO_ASSIGN_ON_STATUS`).
 - CLI path requires the task to be unassigned, the status to actually change, and the previous status to equal the configured default, ensuring the first move away from the default lane assigns an owner.
-- When triggered, the candidate list checks for a CODEOWNERS default (when `auto.codeowners_assign` is true) before falling back to the standard identity chain documented in `docs/help/precedence.md`.
+- When triggered, the candidate list checks for a CODEOWNERS default (when `auto.codeowners_assign` is true; teams and owners `lotar assignee` would refuse are skipped, and a `#` after whitespace starts a comment) before falling back to the standard identity chain documented in `docs/help/precedence.md`.
 - REST/MCP updates use the same toggles but simply check whether the task was unassigned and the status changed.
 - `@me` placeholders on other commands resolve to the same identity before comparisons happen.
 

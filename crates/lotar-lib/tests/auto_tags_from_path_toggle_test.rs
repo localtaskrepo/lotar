@@ -78,3 +78,37 @@ fn enables_path_tag_when_flag_on() {
 
     // restored by guards
 }
+
+/// Run `lotar add` in `<repo>/apps/web` with `issue.tags: [a]` and `extra` config.
+fn add_in_apps_web(extra: &str, args: &[&str]) -> assert_cmd::assert::Assert {
+    let temp = TempDir::new().unwrap();
+    let tasks_dir = temp.path().join(".tasks");
+    let web = temp.path().join("apps").join("web");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    std::fs::create_dir_all(&web).unwrap();
+    std::fs::write(tasks_dir.join("config.yml"), format!("default.project: TEST\nissue.tags: [a]\n{extra}")).unwrap();
+    let _tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+    crate::common::lotar_cmd().unwrap().current_dir(&web).args(["--format=json", "add", "from web"]).args(args).assert()
+}
+
+/// DEV-1679: nobody typed the guessed tag, so it can't fail the command.
+#[test]
+fn a_path_tag_that_is_not_allowed_is_skipped() {
+    let assert = add_in_apps_web("", &[]).success();
+    let output = String::from_utf8_lossy(&assert.get_output().stdout);
+    assert!(!output.contains("web\"]"), "{output}");
+
+    let assert = add_in_apps_web("default.tags: [a]\n", &["--dry-run"]).success();
+    let output = String::from_utf8_lossy(&assert.get_output().stdout);
+    assert!(output.contains("\"tags\":[\"a\"]"), "the default tags stay: {output}");
+}
+
+#[test]
+fn a_typed_or_default_tag_that_is_not_allowed_is_an_error() {
+    for (extra, args) in [("", &["--tag", "web"][..]), ("default.tags: [web]\n", &[])] {
+        let assert = add_in_apps_web(extra, args).failure();
+        let output = assert.get_output();
+        let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+        assert!(text.contains("web") && text.contains("not allowed"), "{extra:?} {args:?}: {text}");
+    }
+}

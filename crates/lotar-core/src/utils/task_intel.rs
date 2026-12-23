@@ -174,6 +174,8 @@ pub fn infer_status_from_branch(config: &ResolvedConfig) -> Option<TaskStatus> {
     alias_prefix_match(&config.branch_status_aliases, &ctx.branch_lower)
 }
 
+/// The tag the current folder suggests, when the project allows it: nobody
+/// typed it, so one that isn't allowed is left out (DEV-1679).
 pub fn auto_tag_from_path(config: &ResolvedConfig) -> Option<String> {
     if !config.auto_tags_from_path || inference_paused() {
         return None;
@@ -187,5 +189,5 @@ pub fn auto_tag_from_path(config: &ResolvedConfig) -> Option<String> {
     {
         return None;
     }
-    crate::utils::workspace_labels::derive_label_from_cwd()
+    crate::utils::workspace_labels::derive_label_from_cwd().filter(|label| config.tags.has_wildcard() || config.tags.values.contains(label))
 }
